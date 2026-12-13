@@ -11,7 +11,7 @@
   <img src="images/raising.webp" alt="橙湾枫田从一片草地发展为领主堡的游戏内加速实录" width="768">
 </picture>
 
-橙湾枫田 · 加速实录　[查看完工实景](images/town.png)
+橙湾枫田 · 加速实录　[查看完工实景](images/town.png)　·　[观看《龙冠诸国》宣传片（哔哩哔哩）](https://www.bilibili.com/video/BV1XcCDzdEf9/)
 
 ## 开始一局新境
 

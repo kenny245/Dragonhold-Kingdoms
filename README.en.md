@@ -11,7 +11,7 @@ Dragonhold Kingdoms is a medieval single-player mod for Minecraft Java 1.18.2. I
   <img src="images/raising.webp" alt="In-game time-lapse of a meadow growing into the walled settlement of Maplefield" width="768">
 </picture>
 
-Maplefield · Time-lapse　[View the completed town](images/town.png)
+Maplefield · Time-lapse　[View the completed town](images/town.png) · [Watch the trailer on Bilibili](https://www.bilibili.com/video/BV1XcCDzdEf9/)
 
 ## Start a Northwind campaign
 
