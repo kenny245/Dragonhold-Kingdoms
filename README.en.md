@@ -6,7 +6,12 @@
 
 Dragonhold Kingdoms is a medieval single-player mod for Minecraft Java 1.18.2. In Northwind, seven neighboring realms choose land based on terrain, water and supplies. A line of tents can grow into a walled town. Ride back through the same valley a few days later and you might find a new banner above the gate.
 
-![A completed settlement under the orange banner](images/town.png)
+<picture>
+  <source media="(prefers-reduced-motion: reduce)" srcset="images/town.png">
+  <img src="images/raising.webp" alt="In-game time-lapse of a meadow growing into the walled settlement of Maplefield" width="768">
+</picture>
+
+Maplefield · Time-lapse　[View the completed town](images/town.png)
 
 ## Start a Northwind campaign
 
@@ -25,6 +30,13 @@ Use **Java 17, Minecraft Java 1.18.2 and Forge 40.3.12** in a separate instance.
 **Use both downloads for the full simulation.** The JAR alone includes human villagers, permanent foreign settlements and patrols. Frontier development requires the Northwind seed and world marker. GitHub's automatic source archives are not installable mods.
 
 The starter is tiny by design. [Its generator](make_starter.py) writes just world settings and a blank marker. Minecraft generates the terrain locally from seed `-5377699103830758403`. The central Dragonhold pin marks the orange realm's home location. **Build your own capital there.** The trailer's custom player capital, 84 named residents, dragon perches, redstone gate, shaders and third-party mods are separate from these downloads.
+
+<details>
+<summary>Can the public download build the town shown here?</summary>
+
+We started a fresh playthrough using the two release files, without the custom capital or Ice and Fire. After the orange charter was signed, Maplefield completed all six construction stages. We counted six residents, five guards and three pioneers on site. A test tool accelerated the simulation for this check. Timing and local terrain can affect site selection, so use the frontier atlas to find your own first town.
+
+</details>
 
 ## The frontier
 
