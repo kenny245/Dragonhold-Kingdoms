@@ -1,0 +1,6 @@
+*.jar
+*.zip
+*.log
+__pycache__/
+*.pyc
+*.tmp
