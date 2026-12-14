@@ -28,7 +28,7 @@ final class Frontier {
     final Muster muster;
     final Audience audience;
     private final Set<UUID> synced=new HashSet<>();
-    private int round,previous;
+    private int round,previous,knownHeir;
     private final Map<Integer,Long> hazard=new HashMap<>();
     boolean dirty=true;
 
@@ -40,6 +40,7 @@ final class Frontier {
         geo=new Survey(w.getSeed(),Survey.northwind(),commander.chart.sites.stream().map(s->new Survey.Hub(s.house(),s.x(),s.z(),s.radius(),s.type())).toList());
         workers=new Labour(this);works=new Masonry(this);causeway=new Causeway(this);muster=new Muster(this);
         audience=new Audience(this);
+        knownHeir=sim.realms[0].peers.line.heir;
         reserve();
     }
     void reserve(){
@@ -55,7 +56,14 @@ final class Frontier {
         var p=new BlockPos(x,y,z);
         return Watch.clear(world,p)?p:null;
     }
-    void changed(){dirty=true;ledger.setDirty();}
+    void changed(){
+        dirty=true;ledger.setDirty();
+        var line=sim.realms[0].peers.line;
+        if(knownHeir!=line.heir){
+            knownHeir=line.heir;
+            for(var player:world.players())if(allowed(player))watch.court.chat(player,line.report);
+        }
+    }
     static void register(){
         var events=MinecraftForge.EVENT_BUS;
         events.addListener(EventPriority.LOWEST,false,BlockEvent.BreakEvent.class,e->touched(e.getWorld(),e.getPos(),e.getState(),true));
@@ -147,6 +155,7 @@ final class Frontier {
         String why=order.apply(sim,Crown.HOME);
         if(!why.isEmpty())watch.court.chat(p,why);
         else{
+            sim.realms[0].peers.line.review(sim,sim.realms[0]);
             changed();
             if(order.action()==Decree.Action.APPOINT)audience.pulse();
         }

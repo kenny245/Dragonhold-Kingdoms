@@ -105,7 +105,17 @@ final class OwnerOrders {
         x.expect(x.m.realms[0].peers.members.stream().filter(v->!v.memories.isEmpty()).count()==1,"no remote hearsay");
         say("P3 CP2 two bread treatments, one memory after NBT reload. Trust "+trust+" -> "+back.trust);
     }
+    private void nomination(){
+        var r=x.m.realms[0];var line=r.peers.line;
+        var request=Decree.designate(x.m,0,8);
+        x.f.order(x.hero,request);
+        x.expect(line.heir==8,"player nomination");
+        r.peers.find(8).loyalty=29;
+        x.m.advance(x.f.geo,k->true,false);x.f.changed();x.f.order(x.hero,request);
+        x.expect(line.heir==0&&x.a.hero.messages.stream().anyMatch(s->s.contains("不再具备继承资格")&&s.contains("忠诚")),"disqualification notice");
+        say("P3 CP6 player nomination and disqualification at 29, stale seal rejected");
+    }
     static void run(Scenario s)throws Exception{
-        var test=new OwnerOrders(s);test.orders();test.payments();test.care();
+        var test=new OwnerOrders(s);test.orders();test.payments();test.care();test.nomination();
     }
 }

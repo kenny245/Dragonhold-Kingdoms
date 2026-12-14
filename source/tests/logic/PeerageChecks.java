@@ -85,7 +85,8 @@ final class PeerageChecks {
         var loaded=copy(m);
         var successor=loaded.realms[1].peers.find(n.id);
         ok(successor.name().equals(n.name())&&successor.identity().equals(n.identity()),"same person after save");
-        ok(!loaded.died(n)&&loaded.died(successor)&&!loaded.died(successor),"ignore retired and repeated bodies");
+        ok(!Succession.deaths(loaded,java.util.List.of(n))&&Succession.deaths(loaded,java.util.List.of(successor))&&
+            !Succession.deaths(loaded,java.util.List.of(successor)),"ignore retired and repeated bodies");
         var land=loaded.town(1);
         ok(land.lord==0&&land.occupier==1&&land.residents==7&&loaded.realms[1].peers.ruler==king.id,"crown resumes, resident rights intact");
         m.occupy(t,2);

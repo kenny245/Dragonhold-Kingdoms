@@ -98,6 +98,7 @@ def launch(ice=False,phase='full',saved=None):
 if __name__=='__main__':
  # All scenarios run against the current build. Reject unknown names before launching Forge.
  batches={
+  'throne':[('crownVacancy','crownDeputy','crownAccession','crownReopen')],
   'editWave':[('editsBefore','editsAfter','editsClosed')],
   'netherHomes':[('vacancyStart','vacancyDue','vacancyClosed')],
   'claimsRestart':[('claimsLight','claimsUndo','claimsFree','claimsClosed')],

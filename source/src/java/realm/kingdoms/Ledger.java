@@ -41,6 +41,7 @@ final class Ledger extends SavedData {
         int edition=raw.get("edition").getAsInt();
         if(edition>=6)for(var r:raw.getAsJsonArray("realms")){
             var peers=BookIO.object(r.getAsJsonObject().get("peers"),"ruler","next","members");
+            if(edition>=11)BookIO.object(peers.get("line"),"heir","regent","until","seal","report");
             for(var peer:peers.getAsJsonArray("members")){
                 var person=BookIO.object(peer,"id","health");
                 if(!person.getAsJsonPrimitive("health").isNumber())throw new IllegalStateException("Invalid peer health");
@@ -68,6 +69,7 @@ final class Ledger extends SavedData {
             if(edition>=9){
                 var accounts=BookIO.object(t.get("accounts"),"rate","next","owed","exempt","notice");
                 if(edition>=10)BookIO.object(accounts,"brokenAt","disappointed");
+                if(edition>=11)BookIO.object(accounts,"brokenBy");
                 for(String key:List.of("tax","aid"))if(accounts.has(key))BookIO.object(accounts.get(key),
                     "house","from","to","job","amount","sent","due","received","returned","lost");
             }

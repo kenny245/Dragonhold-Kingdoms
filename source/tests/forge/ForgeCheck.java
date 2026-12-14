@@ -37,6 +37,7 @@ public final class ForgeCheck {
                 case "crownTax","crownTaxice" -> new CrownOrders(new Scenario(server,w)).accounts();
                 case "crownWrits","crownWritsice" -> new CrownOrders(new Scenario(server,w)).writs();
                 case "crownService","crownServiceice" -> new CrownOrders(new Scenario(server,w)).service();
+                case "crownVacancy","crownDeputy","crownAccession","crownReopen" -> ThroneWorld.run(new Scenario(server,w),phase);
                 case "capitalFresh","capitalBeds" ->
                     CapitalChecks.run(new Scenario(server,w),phase);
                 case "capitalTravel","capitalTravelice" -> CapitalTravel.run(new Scenario(server,w));

@@ -52,11 +52,13 @@ final class Audience {
         f.sim.note(0,-1,2,t,text);f.watch.court.chat(p,text);f.changed();return true;
     }
     void deaths(Set<LivingEntity> confirmed){
+        var lost=new ArrayList<Peerage.Noble>();
         for(var e:confirmed)if(e instanceof Pioneer u&&current(u)){
             present.remove(u.peer);
             var n=f.sim.realms[u.house()].peers.find(u.peer);
-            if(n!=null&&f.sim.died(n))f.changed();
+            if(n!=null)lost.add(n);
         }
+        if(!lost.isEmpty()&&Succession.deaths(f.sim,lost))f.changed();
     }
     void speak(ServerPlayer viewer,Pioneer u){
         if(!current(u)||!u.isAlive())return;
@@ -99,7 +101,10 @@ final class Audience {
     }
     private void invite(Peerage.Noble n,int town,BlockPos seat,boolean surface){
         var u=present.get(n.id);
+        boolean king=f.sim.realms[n.house()].peers.ruler==n.id;
+        String title=(king?"§6":"§e")+Expanse.flag(n.house())+" · "+f.sim.office(n)+" "+n.name();
         if(u!=null){
+            if(!u.getName().getString().equals(title))u.setCustomName(new TextComponent(title));
             u.work(surface?u.blockPosition():seat,"接见来客",false);
             return;
         }
@@ -111,10 +116,9 @@ final class Audience {
             if(p==null||!Watch.clear(f.world,p)||!f.world.getEntitiesOfClass(LivingEntity.class,new AABB(p).inflate(.1)).isEmpty())continue;
             u=Kingdoms.PIONEER.get().create(f.world);
             if(u==null)return;
-            boolean king=f.sim.realms[n.house()].peers.ruler==n.id;
             u.hire(n.house(),king?Pioneer.KING:Pioneer.NOBLE,town,p);
             u.peer=n.id;u.setUUID(n.identity());u.setHealth(n.health);
-            u.setCustomName(new TextComponent((king?"§6":"§e")+Expanse.flag(n.house())+" · "+f.sim.office(n)+" "+n.name()));
+            u.setCustomName(new TextComponent(title));
             u.setCustomNameVisible(true);
             u.work(p,"接见来客",false);
             if(f.world.addFreshEntity(u))present.put(n.id,u);

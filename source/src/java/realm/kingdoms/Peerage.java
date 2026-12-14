@@ -38,7 +38,7 @@ public final class Peerage {
     }
     public record Reply(Answer answer,int amount,String reason){}
 
-    private static String nameOf(int id){
+    static String nameOf(int id){
         int i=id/8-1;
         return NAMES[(i+id%8*7)%NAMES.length]+(i<NAMES.length?"":"·"+(1+i/NAMES.length));
     }
@@ -71,11 +71,20 @@ public final class Peerage {
             return memories.get(memories.size()-1).describe();
         }
         void remember(int turn,Deed deed,int peer){
-            if(memories.size()==4)memories.remove(0);
-            memories.add(new Memory(turn,deed,peer));
+            record(turn,deed,peer);
             loyalty=Expanse.clip(loyalty+deed.loyalty,0,100);
             trust=Expanse.clip(trust+deed.trust,0,100);
             fear=Expanse.clip(fear+deed.fear,0,100);
+        }
+        void record(int turn,Deed deed,int peer){
+            if(memories.size()==4)memories.remove(0);
+            memories.add(new Memory(turn,deed,peer));
+        }
+        void swear(Noble king){
+            int bond=affinity(king.id);
+            loyalty=Expanse.clip(50+honour()*3-ambition()*2+bond,0,100);
+            trust=Expanse.clip(40+king.honour()*3+bond,0,100);
+            fear=10+king.courage()*3-courage()*2;
         }
         int affinity(int peer){
             if(peer==0)return 0;
@@ -111,6 +120,7 @@ public final class Peerage {
     }
 
     public int ruler;
+    public Succession line=new Succession();
     int next;
     public List<Noble> members=new ArrayList<>();
 
@@ -120,7 +130,10 @@ public final class Peerage {
         if(house!=Crown.HOME)ruler=admit().id;
         for(int i=0;i<STAFF;i++)admit();
     }
-    private Noble admit(){
+    void fillVacancy(int house){
+        if(members.size()<STAFF+(house==0?0:1))admit();
+    }
+    Noble admit(){
         var person=new Noble(next);
         next+=8;
         members.add(person);
@@ -130,9 +143,18 @@ public final class Peerage {
         if(id>0)for(var n:members)if(n.id==id)return n;
         return null;
     }
+    /** A late delivery may honour an earlier sovereign's promise. Keep the
+     * memory without treating it as a personal favour from their successor. */
+    void learn(int person,int turn,Deed what,int author){
+        Noble n=find(person);
+        if(n==null)return;
+        if(author==ruler||what==Deed.NEIGHBOUR)n.remember(turn,what,author);
+        else n.record(turn,what,author);
+    }
     public String sovereign(int house){
         if(house==Crown.HOME)return "玩家君主 · 存档主人";
-        return ruler==0?"王室摄政":find(ruler).name();
+        if(ruler!=0)return find(ruler).name();
+        return line.regent==0?"王室摄政":find(line.regent).name()+"摄政";
     }
     void validate(int house){
         if(next<8||next%8!=house||members.size()>STAFF+1||house==0&&ruler!=0||ruler!=0&&find(ruler)==null)

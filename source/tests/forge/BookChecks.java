@@ -141,6 +141,18 @@ final class BookChecks {
             .getAsJsonObject("aid").addProperty("received",21)));
         invalidFrontier("unknownKing",change(sample(),"History",o->o.getAsJsonArray("realms").get(1).getAsJsonObject()
             .getAsJsonObject("peers").addProperty("ruler",9001)));
+        invalidFrontier("foreignHeir",change(sample(),"History",o->o.getAsJsonArray("realms").get(1).getAsJsonObject()
+            .getAsJsonObject("peers").getAsJsonObject("line").addProperty("heir",16)));
+        invalidFrontier("regentAndKing",change(sample(),"History",o->o.getAsJsonArray("realms").get(1).getAsJsonObject()
+            .getAsJsonObject("peers").getAsJsonObject("line").addProperty("regent",17)));
+        var interim=edited(sample(),"History",o->{
+            o.addProperty("edition",10);
+            var peers=o.getAsJsonArray("realms").get(1).getAsJsonObject().getAsJsonObject("peers");
+            peers.addProperty("ruler",0);peers.remove("line");peers.getAsJsonArray("members").remove(0);
+        });
+        var previousThrone=Ledger.read(interim).sim;
+        check(previousThrone.realms[1].peers.line.until==90&&previousThrone.realms[1].peers.ruler==0,
+            "pre-CP6 vacancy enters a timed regency, no revived ruler");
         for(boolean flag:new boolean[]{true,false}){
             var file=CourtBook.load(nbt(sovereign(flag)));
             check(dispatch(file)==!flag,"real boolean "+flag);

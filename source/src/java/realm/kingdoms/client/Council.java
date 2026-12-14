@@ -58,7 +58,7 @@ final class Council extends Screen {
         button(g,396,16,76,"返回拓境志",false,this::back);
         line(g,"王都直辖  ·  "+Crown.of(house).places()[0],16,47,182,IVORY);
         line(g,"在位  ·  "+r.peers.sovereign(house),209,47,259,GOLD);
-        String[] tabs={"名册","封地","财赋","王令"};
+        String[] tabs={"名册","封地","财赋","王令","继承"};
         for(int i=0;i<tabs.length;i++){
             int section=i;
             button(g,208+53*i,62,49,tabs[i],tab==i,()->{tab=section;pending=null;});
@@ -112,6 +112,33 @@ final class Council extends Screen {
                 if(in(mx,my,208,228,260,17))tip="试问由此人治理"+seatTown.name+"，按现有粮 "+stock+" 估算，不实际征收。\n"+reply.reason();
             }else line(g,"封地保留盈余，领主负责民生、纳贡与应召。",208,232,260,IVORY);
         }
+    }
+    private void succession(PoseStack g,Expanse m,Peerage peers){
+        var history=peers.line;
+        var heir=peers.find(history.heir);
+        String who=heir==null?"尚未指定":heir.name()+" · "+m.office(heir);
+        line(g,"继承人  ·  "+who,208,86,260,GOLD);
+        int i=0;
+        for(var n:peers.members)if(n.id!=peers.ruler){
+            String reason=Succession.ineligible(m,house,n.id);
+            int x=208+(i%3)*88,y=101+(i/3)*19;i++;
+            button(g,x,y,84,n.name()+(reason.isEmpty()?"":" ×"),person==n.id,()->{person=n.id;pending=null;});
+            if(in(mx,my,x,y,84,16))tip=m.office(n)+" · "+n.attitude()+"\n"+(reason.isEmpty()?"有资格承继":reason);
+        }
+        if(peers.find(person)==null||person==peers.ruler)person=history.heir;
+        String qualification=person==0?"请选择人选":Succession.ineligible(m,house,person);
+        line(g,qualification.isEmpty()?"具备资格 · "+peers.find(person).name():qualification,208,146,260,
+            qualification.isEmpty()?GREEN:PALE);
+        if(allowed()){
+            var select=Decree.designate(m,house,person);
+            command(g,208,161,126,"指定继承人",select,person==0?"请选择人选":select.refusal(m,house));
+            var revoke=Decree.designate(m,house,0);
+            command(g,342,161,126,"撤回指定",revoke,revoke.refusal(m,house));
+        }else line(g,"封臣过半推举，未决时摄政三轮。",208,164,260,MUTED);
+        line(g,history.report.isEmpty()?"尚无继承变动":history.report,208,186,260,IVORY);
+        line(g,"须忠诚至少 30、在世，且未公开抗命。",208,202,260,MUTED);
+        line(g,house==0?"玩家死亡、重生、离线均保留王位。":"指定优先，无人时由王室补举。",208,217,260,PALE);
+        line(g,"国家领土、国库和生效的运单继续保留。",208,232,260,MUTED);
     }
     private void command(PoseStack g,int x,int y,int w,String label,Decree request,String reason){
         if(!reason.isEmpty()){
@@ -235,6 +262,7 @@ final class Council extends Screen {
         box(g,0,0,W,H,EDGE,0xff69472a);box(g,2,2,W-4,H-4,GOLD,INK);box(g,5,5,W-10,H-10,TAUPE,NAVY);
         header(g,r);lands(g,m,r);
         if(tab==0)roster(g,m,r.peers);
+        else if(tab==4)succession(g,m,r.peers);
         else if(town==0)line(g,"须有已落营的边镇。可在拓境志签发拓境令。",208,98,260,MUTED);
         else if(tab==1)manor(g,m,m.town(town));
         else if(tab==2)accounts(g,m,m.town(town));

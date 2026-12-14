@@ -7,13 +7,23 @@ import static realm.kingdoms.Expanse.*;
 public record Decree(Action action,int town,int choice,int amount,int turn,int seal) {
     public enum Action {
         APPOINT, RATE, WAIVE, DEFER, AID, RECALL,
-        DEMAND, SUPPORT, CALL, FOCUS, ALLOW, INSIST, GRANT, DENY
+        DEMAND, SUPPORT, CALL, FOCUS, ALLOW, INSIST, GRANT, DENY, NOMINATE
     }
 
     public static Decree request(Expanse m,Town t,Action action,int choice,int amount){
         return new Decree(action,t.id,choice,amount,m.turn,t.seal);
     }
+    public static Decree designate(Expanse m,int house,int person){
+        return new Decree(Action.NOMINATE,0,person,0,m.turn,m.realms[house].peers.line.seal);
+    }
     public String refusal(Expanse m,int house){
+        if(action==Action.NOMINATE){
+            var peers=m.realms[house].peers;
+            if(town!=0||m.turn!=turn||peers.line.seal!=seal)return "继承名册有变";
+            if(house==0?m.rebelling():peers.ruler==0)return "当前无权指定";
+            if(choice==peers.line.heir)return "已是当前指定";
+            return choice==0?"":Succession.ineligible(m,house,choice);
+        }
         var t=m.town(town);
         if(t==null||t.occupier!=house||t.stage<1)return "限本国已落营边镇";
         if(t.seal!=seal||m.turn!=turn)return "情形有变，请重新核对";
@@ -48,6 +58,9 @@ public record Decree(Action action,int town,int choice,int amount,int turn,int s
     String apply(Expanse m,int house){
         String why=refusal(m,house);
         if(!why.isEmpty())return why;
+        if(action==Action.NOMINATE){
+            var r=m.realms[house];r.peers.line.nominate(m,r,choice);return "";
+        }
         var t=m.town(town);var a=t.accounts;
         switch(action){
             case APPOINT->{Manors.appoint(m,house,t,choice);return "";}
@@ -59,7 +72,8 @@ public record Decree(Action action,int town,int choice,int amount,int turn,int s
             case AID->a.supply(m,t,choice,amount);
             case RECALL->{
                 if(t.lord!=0&&a.aid.received==0){
-                    a.disappointed=t.lord;a.brokenAt=Math.max(m.turn+1,a.aid.due);
+                    a.disappointed=t.lord;a.brokenBy=m.realms[house].peers.ruler;
+                    a.brokenAt=Math.max(m.turn+1,a.aid.due);
                 }
                 a.recall(m,t);
             }

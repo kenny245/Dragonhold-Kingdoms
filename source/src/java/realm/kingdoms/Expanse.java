@@ -8,7 +8,7 @@ import static realm.kingdoms.Survey.*;
 public final class Expanse {
     public static final int OPEN=0,DRAGON=1,OBSTRUCTED=2,PRIVATE=3,ALARM=4,SIEGE=5,CREW=6,TERRAIN=7,UNLOADED=8,INVALID_WORK=9,UNCERTAIN=10;
     public static final String UNCERTAIN_REASON="保护记录不足，暂无法核实";
-    public static final int PERIOD=1200, DAY=20, CAP=4, LIMIT=32, FIRST_EDITION=2, EDITION=10;
+    public static final int PERIOD=1200, DAY=20, CAP=4, LIMIT=32, FIRST_EDITION=2, EDITION=11;
     public static final String[] RANK={"移民队","营地","农庄","工坊","村镇","关寨","城堡"};
     public static final String[] WORK={"移民抵达","设营","垦田","建工坊","筑民居","修城防","建城堡"};
     public static final String[] SEASONS={"播种季","盛夏","丰收季","霜降季"};
@@ -378,6 +378,7 @@ public final class Expanse {
     public String office(Peerage.Noble n){
         if(realms[n.house()].peers.ruler==n.id)return "君主";
         Town t=fief(n.id);
+        if(realms[n.house()].peers.line.regent==n.id)return t==null?"摄政":"摄政 · "+t.name+"领主";
         return t==null?"受封候选人":t.name+"领主";
     }
     public String governor(Town t){
@@ -386,18 +387,6 @@ public final class Expanse {
         return t.lord==0?"王室直辖":realms[t.occupier].peers.find(t.lord).name()+"领";
     }
     public Stores stores(Town t){return t.lord==0?realms[t.occupier]:t.local;}
-    boolean died(Peerage.Noble n){
-        int h=n.house();
-        var peers=realms[h].peers;
-        String title=office(n);
-        if(!peers.members.remove(n))return false;
-        var t=fief(n.id);
-        if(t!=null)Manors.revert(this,t);
-        boolean king=peers.ruler==n.id;
-        if(king)peers.ruler=0;
-        note(h,-1,4,t,flag(h)+title+n.name()+"身故"+(king?"，王室摄政":t!=null?"，王室接管":""));
-        return true;
-    }
     public Battle contest(int id){for(Battle b:wars)if(b.destination==id)return b;return null;}
     public int count(int id){
         int n=0;for(Town t:towns)if(t.occupier==id&&t.stage>0)n++;return n;
@@ -942,6 +931,7 @@ public final class Expanse {
     public void advance(Survey geo,IntPredicate veto,boolean allowWar){
         develop(geo,veto,allowWar);
         Manors.council(this);
+        for(var r:realms)r.peers.line.step(this,r);
     }
     /** The ordinary watch, also used by the fixed-government siege replay. */
     void develop(Survey geo,IntPredicate veto,boolean allowWar){
@@ -1013,6 +1003,11 @@ public final class Expanse {
                 Math.min(r.grain,Math.min(r.wood,r.stone))<0)throw new IllegalStateException("Economy "+i);
             if(edition<6)r.peers=new Peerage(i);
             r.peers.validate(i);
+            if(edition<11&&i!=0&&r.peers.ruler==0){
+                var line=r.peers.line;
+                line.until=turn+3;line.report="原王位空缺，王室摄政至第 "+line.until+" 轮";
+            }
+            if(!r.peers.line.valid(this,r))throw new IllegalStateException("Invalid succession "+i);
         }
         for(var t:towns)if(t.lord!=0&&(t.fallen()||t.stage<1||realms[t.occupier].peers.find(t.lord)==null||
             t.lord==realms[t.occupier].peers.ruler||fief(t.lord)!=t))throw new IllegalStateException("Invalid fief "+t.id);
