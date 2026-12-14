@@ -34,6 +34,7 @@ public final class Manors {
         boolean protest=popular(m,t);
         var former=r.peers.find(t.lord);
         if(former==null){
+            t.accounts.grant(m.turn);
             for(int job=1;job<=3;job++){
                 int units=endowment(t,job);
                 r.receive(job,-units);t.local.receive(job,units);
@@ -49,6 +50,7 @@ public final class Manors {
         return true;
     }
     static void revert(Expanse m,Town t){
+        t.accounts.end(m,t);
         t.lord=0;t.seal++;
         remit(m,t);
     }
@@ -77,8 +79,12 @@ public final class Manors {
         s.trim();
     }
     static void council(Expanse m){
-        // One scheduled audience per NPC court each day. Keep a royal estate
-        // and use the same authority, candidate and funding checks as the player.
+        for(var t:m.towns)if(t.occupier>0&&t.lord!=0&&t.local.grain<12&&
+            !t.accounts.supplying()&&m.realms[t.occupier].grain>=60){
+            Decree.request(m,t,Decree.Action.AID,1,20).apply(m,t.occupier);
+        }
+        // Leave at least half the towns directly funding the Crown when
+        // making a new grant. Never evict an incumbent after a territorial loss.
         for(int h=1;h<m.realms.length;h++){
             if(m.turn%DAY!=h||m.realms[h].peers.ruler==0)continue;
             var r=m.realms[h];
@@ -89,7 +95,7 @@ public final class Manors {
                 if(t.facilities()>=3&&t.order>=60&&!t.expansionPaused()&&m.contest(t.id)==null&&
                     (seat==null||seat.age<t.age))seat=t;
             }
-            if(direct<2||seat==null)continue;
+            if(seat==null||direct<=(m.count(h)+1)/2)continue;
             Peerage.Noble best=null;int score=-1;
             for(var n:r.peers.members)if(m.candidate(h,n.id)){
                 int fit=n.loyalty+n.honour()*3+(seat.soil<6?n.mercy():n.courage());

@@ -134,6 +134,11 @@ final class BookChecks {
             old.realms[1].grain==94&&old.town(1).residents==9,"edition 5 retains the full royal account");
         invalidFrontier("peerMissing",change(sample(),"History",o->o.getAsJsonArray("realms").get(1).getAsJsonObject().remove("peers")));
         invalidFrontier("foreignLord",change(sample(),"History",o->first(o).addProperty("lord",16)));
+        invalidFrontier("lostLocal",change(sample(),"History",o->first(o).getAsJsonObject("local").remove("grain")));
+        var treasury=sample();var target=treasury.sim.town(1);
+        target.accounts.supply(treasury.sim,target,1,20);
+        invalidFrontier("falseReceipt",change(treasury,"History",o->first(o).getAsJsonObject("accounts")
+            .getAsJsonObject("aid").addProperty("received",21)));
         invalidFrontier("unknownKing",change(sample(),"History",o->o.getAsJsonArray("realms").get(1).getAsJsonObject()
             .getAsJsonObject("peers").addProperty("ruler",9001)));
         for(boolean flag:new boolean[]{true,false}){

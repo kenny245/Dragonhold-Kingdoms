@@ -12,7 +12,7 @@ import net.minecraftforge.network.simple.SimpleChannel;
  * Requests carry the displayed decision, never an issuer or a balance. */
 public final class Chronicle {
     private static final SimpleChannel BUS=NetworkRegistry.newSimpleChannel(
-            ResourceLocation.tryParse(Kingdoms.ID+":frontier"),()->"4","4"::equals,"4"::equals);
+            ResourceLocation.tryParse(Kingdoms.ID+":frontier"),()->"5","5"::equals,"5"::equals);
     public static volatile Expanse current;
     public static boolean owner;
     public static Expanse.Launch launch=Expanse.Launch.UNSIGNED;
@@ -36,11 +36,12 @@ public final class Chronicle {
         }
     }
     private record Permit(boolean granted){}
-    public record Order(int town,int nominee,int seal,int turn){
-        void write(FriendlyByteBuf b){
-            b.writeInt(town);b.writeInt(nominee);b.writeInt(seal);b.writeInt(turn);
-        }
-        static Order read(FriendlyByteBuf b){return new Order(b.readInt(),b.readInt(),b.readInt(),b.readInt());}
+    static void write(Decree p,FriendlyByteBuf b){
+        b.writeEnum(p.action());b.writeInt(p.town());b.writeInt(p.choice());
+        b.writeInt(p.amount());b.writeInt(p.turn());b.writeInt(p.seal());
+    }
+    static Decree read(FriendlyByteBuf b){
+        return new Decree(b.readEnum(Decree.Action.class),b.readInt(),b.readInt(),b.readInt(),b.readInt(),b.readInt());
     }
     static void register(){
         BUS.registerMessage(0,Report.class,Report::write,Report::read,(p,ctx)->{
@@ -61,7 +62,7 @@ public final class Chronicle {
                 });
                 net.setPacketHandled(true);
              },Optional.of(NetworkDirection.PLAY_TO_SERVER));
-        BUS.registerMessage(2,Order.class,Order::write,Order::read,(p,ctx)->{
+        BUS.registerMessage(2,Decree.class,Chronicle::write,Chronicle::read,(p,ctx)->{
             var net=ctx.get();var sender=net.getSender();
             if(sender!=null)net.enqueueWork(()->{
                 Frontier f=Watch.border(sender.getLevel());
@@ -81,5 +82,5 @@ public final class Chronicle {
         BUS.send(PacketDistributor.PLAYER.with(()->player),report(player,f));
     }
     public static void seal(boolean value){if(owner&&current!=null)BUS.sendToServer(new Permit(value));}
-    public static void issue(Order order){if(owner&&current!=null)BUS.sendToServer(order);}
+    public static void issue(Decree order){if(owner&&current!=null)BUS.sendToServer(order);}
 }

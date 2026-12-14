@@ -1,0 +1,53 @@
+package realm.kingdoms;
+
+import static realm.kingdoms.Expanse.*;
+
+/** A request against the displayed watch and office. The caller supplies the
+ * authenticated country. Decisions are checked again on the server thread. */
+public record Decree(Action action,int town,int choice,int amount,int turn,int seal) {
+    public enum Action { APPOINT, RATE, WAIVE, DEFER, AID, RECALL }
+
+    public static Decree request(Expanse m,Town t,Action action,int choice,int amount){
+        return new Decree(action,t.id,choice,amount,m.turn,t.seal);
+    }
+    public String refusal(Expanse m,int house){
+        var t=m.town(town);
+        if(t==null||t.occupier!=house||t.stage<1)return "限本国已落营边镇";
+        if(t.seal!=seal||m.turn!=turn)return "情形有变，请重新核对";
+        var r=m.realms[house];var a=t.accounts;
+        if(action==Action.APPOINT)return Manors.refusal(m,house,t,choice);
+        if(action==Action.AID){
+            if(choice<1||choice>4||amount==0||!Accounts.rateAllowed(amount))return "无效的调拨额";
+            if(t.lord==0&&choice!=1)return "直辖地材料已由王库负担";
+            if(a.supplying())return "已有救济在途";
+            return r.amount(choice)<amount?"王库不足":"";
+        }
+        if(action==Action.RECALL){
+            if(!a.supplying())return "无在途救济";
+            return r.room(a.aid.job)<a.aid.remaining()?"王库无处收回余货":"";
+        }
+        if(t.lord==0)return "直辖地不纳贡";
+        if(action==Action.WAIVE)return (m.turn<a.exempt||a.rate==0)&&a.owed==0?"已免征":"";
+        if(action==Action.DEFER)return a.rate==0&&a.owed==0?"无应征粮":"";
+        if(house==0&&m.rebelling())return "叛乱中，暂缓征调";
+        if(!Accounts.rateAllowed(amount))return "无效的征粮额";
+        return a.rate==amount?"当前定额":"";
+    }
+    String apply(Expanse m,int house){
+        String why=refusal(m,house);
+        if(!why.isEmpty())return why;
+        var t=m.town(town);var a=t.accounts;
+        switch(action){
+            case APPOINT->{Manors.appoint(m,house,t,choice);return "";}
+            case RATE->{
+                a.rate=amount;
+                m.note(house,-1,2,t,t.name+"每期贡粮改为 "+amount+"，原欠不变");
+            }
+            case WAIVE,DEFER->a.waive(m,t,action==Action.DEFER);
+            case AID->a.supply(m,t,choice,amount);
+            case RECALL->a.recall(m,t);
+        }
+        t.seal++;
+        return "";
+    }
+}

@@ -141,15 +141,15 @@ final class Frontier {
         sim.govern(c.loyalty(),c.rebellion());
         if(sim.mandate()!=previous)dirty=true;
     }
-    void order(ServerPlayer p,Chronicle.Order order){
+    void order(ServerPlayer p,Decree order){
         if(!allowed(p))return;
         watch.court.recognize(p);govern();
-        var town=sim.town(order.town());
-        if(town==null||town.seal!=order.seal()||sim.turn!=order.turn())
-            watch.court.chat(p,"王令所据情形有变，请重新核对。");
-        else if(Manors.appoint(sim,Crown.HOME,town,order.nominee())){
-            changed();audience.pulse();
-        }else watch.court.chat(p,Manors.refusal(sim,Crown.HOME,town,order.nominee()));
+        String why=order.apply(sim,Crown.HOME);
+        if(!why.isEmpty())watch.court.chat(p,why);
+        else{
+            changed();
+            if(order.action()==Decree.Action.APPOINT)audience.pulse();
+        }
         send(p);
     }
     void toggle(ServerPlayer p,boolean value){

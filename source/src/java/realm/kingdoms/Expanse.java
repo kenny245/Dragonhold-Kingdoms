@@ -8,7 +8,7 @@ import static realm.kingdoms.Survey.*;
 public final class Expanse {
     public static final int OPEN=0,DRAGON=1,OBSTRUCTED=2,PRIVATE=3,ALARM=4,SIEGE=5,CREW=6,TERRAIN=7,UNLOADED=8,INVALID_WORK=9,UNCERTAIN=10;
     public static final String UNCERTAIN_REASON="保护记录不足，暂无法核实";
-    public static final int PERIOD=1200, DAY=20, CAP=4, LIMIT=32, FIRST_EDITION=2, EDITION=8;
+    public static final int PERIOD=1200, DAY=20, CAP=4, LIMIT=32, FIRST_EDITION=2, EDITION=9;
     public static final String[] RANK={"移民队","营地","农庄","工坊","村镇","关寨","城堡"};
     public static final String[] WORK={"移民抵达","设营","垦田","建工坊","筑民居","修城防","建城堡"};
     public static final String[] SEASONS={"播种季","盛夏","丰收季","霜降季"};
@@ -143,6 +143,7 @@ public final class Expanse {
         public int lord; // 0 = administered by the Crown. Never a flag.
         public int seal;
         public Stores local=new Stores();
+        public Accounts accounts=new Accounts();
         public int id,builder,occupier,x,z,y,turns,ax,az,founded,age,stage=-1,residents,order=90;
         public int soil,forest,rock,water,biome,slope,score,examined,azimuth;
         public int due,progress,waiting,peace,blight,grainDebt,relief,trauma,stalls,reroutes;
@@ -561,6 +562,7 @@ public final class Expanse {
     }
     void occupy(Town t,int next){
         if(t.occupier==next)return;
+        t.accounts.recall(this,t);t.accounts.end(this,t);
         t.lord=0;t.seal++;
         t.occupier=next;
         Manors.remit(this,t);
@@ -727,6 +729,7 @@ public final class Expanse {
     }
     private void desert(Town t,int nation,String why){
         note(nation,-1,4,t,t.name+"因"+why+"降旗");
+        t.accounts.recall(this,t);t.accounts.end(this,t);
         for(var lot:t.loads)if(lot.pending()){
             lot.state=LocalLoad.State.LOST;
             note(lot.owner,nation,4,t,t.name+"荒废，"+flag(lot.owner)+"损失未入库的"+lot.goods());
@@ -935,6 +938,7 @@ public final class Expanse {
     /** The ordinary watch, also used by the fixed-government siege replay. */
     void develop(Survey geo,IntPredicate veto,boolean allowWar){
         turn++;
+        for(var t:towns)t.accounts.step(this,t);
         migration();
         for(Realm r:realms)economy(geo,r);
         for(Town t:towns)settle(geo,t);
@@ -980,6 +984,8 @@ public final class Expanse {
                throw new IllegalStateException("Bad charter "+t.id);
             if(t.hauls<0||t.loads==null||t.loads.length!=3)throw new IllegalStateException("Bad stores "+t.id);
             if(t.local==null||!t.local.valid()||t.seal<0||t.fallen()&&!t.local.empty())throw new IllegalStateException("Bad local account "+t.id);
+            if(edition<9&&t.lord!=0)t.accounts.grant(turn);
+            if(t.accounts==null||!t.accounts.valid(this,t))throw new IllegalStateException("Bad waybill "+t.id);
             for(int i=0;i<t.loads.length;i++)if(t.loads[i]==null||!t.loads[i].valid(i+1,t))
                 throw new IllegalStateException("Bad local cargo "+t.id+"/"+(i+1));
         }

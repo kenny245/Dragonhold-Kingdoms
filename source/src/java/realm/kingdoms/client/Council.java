@@ -8,6 +8,7 @@ import realm.kingdoms.*;
 import java.util.*;
 import static realm.kingdoms.client.Compass.*;
 import static realm.kingdoms.client.FrontierBook.*;
+import static realm.kingdoms.Decree.Action.*;
 
 /** The royal desk uses the same live report and scale as the frontier atlas. */
 final class Council extends Screen {
@@ -15,7 +16,8 @@ final class Council extends Screen {
     private final List<Button> buttons=new ArrayList<>();
     private final FrontierBook back;
     private int house,town,person,ox,oy,mx,my,tab,confirm;
-    private Chronicle.Order pending;
+    private Decree pending;
+    private int units=20;
     private float scale;
     private String tip="";
 
@@ -56,7 +58,7 @@ final class Council extends Screen {
         button(g,396,16,76,"返回拓境志",false,this::back);
         line(g,"王都直辖  ·  "+Crown.of(house).places()[0],16,47,182,IVORY);
         line(g,"在位  ·  "+r.peers.sovereign(house),209,47,259,GOLD);
-        String[] tabs={"名册","封地"};
+        String[] tabs={"名册","封地","财赋"};
         for(int i=0;i<tabs.length;i++){
             int section=i;
             button(g,208+53*i,62,49,tabs[i],tab==i,()->{tab=section;pending=null;});
@@ -110,17 +112,22 @@ final class Council extends Screen {
             }else line(g,"封地保留盈余，领主负责民生、纳贡与应召。",208,232,260,IVORY);
         }
     }
-    private void command(PoseStack g,int x,int y,int w,String label,Chronicle.Order request,String reason){
+    private void command(PoseStack g,int x,int y,int w,String label,Decree request,String reason){
         if(!reason.isEmpty()){
             box(g,x,y,w,16,TAUPE,INK);
-            line(g,reason,x+4,y+4,w-8,MUTED);
+            line(g,label,x+Math.max(3,(w-font.width(label))/2),y+4,w-6,MUTED);
+            if(in(mx,my,x,y,w,16))tip=reason;
             return;
         }
         boolean second=request.equals(pending);
-        button(g,x,y,w,second?"确认"+label:label,second,()->{
+        button(g,x,y,w,second?(w<82?"确认":"确认"+label):label,second,()->{
             if(second){Chronicle.issue(request);pending=null;}
             else{pending=request;confirm=80;}
         });
+    }
+    private void order(PoseStack g,int x,int y,int w,String label,Expanse m,Expanse.Town t,Decree.Action act,int choice,int amount){
+        var request=Decree.request(m,t,act,choice,amount);
+        command(g,x,y,w,label,request,allowed()?request.refusal(m,house):"仅本国君主可下令");
     }
     private void manor(PoseStack g,Expanse m,Expanse.Town t){
         String how=t.lord==0?"王库负担建设和救济，直接调遣":"地方保留盈余、承担开支并应召";
@@ -139,11 +146,43 @@ final class Council extends Screen {
         }
         var candidate=m.candidate(house,person)?m.realms[house].peers.find(person):null;
         line(g,candidate==null?"选择一位无封地的候选人":candidate.name()+" · "+candidate.attitude(),208,190,260,IVORY);
-        int who=pending!=null?pending.nominee():candidate==null?0:person;
+        int who=pending!=null?pending.choice():candidate==null?0:person;
         line(g,Manors.terms(m,t,who),208,206,260,Manors.popular(m,t)?TERRA:PALE);
-        command(g,208,228,126,t.lord==0?"分封":"换任",new Chronicle.Order(t.id,person,t.seal,m.turn),
+        command(g,208,228,126,t.lord==0?"分封":"换任",Decree.request(m,t,APPOINT,person,0),
                 candidate==null?"请先选择人选":Manors.refusal(m,house,t,person));
-        if(t.lord!=0)command(g,342,228,126,"收回直辖",new Chronicle.Order(t.id,0,t.seal,m.turn),Manors.refusal(m,house,t,0));
+        if(t.lord!=0)order(g,342,228,126,"收回直辖",m,t,APPOINT,0,0);
+    }
+    private void receipt(PoseStack g,Expanse m,int y,Accounts.Shipment s,String name){
+        if(s==null){line(g,name+" · 暂无记录",208,y,260,MUTED);return;}
+        line(g,name+" "+s.route(m)+" · "+s.progress(m.turn),208,y,260,s.moving()?PALE:GREEN);
+        if(in(mx,my,208,y-2,260,13))tip=s.route(m)+" · 第 "+s.sent+" 轮启运\n"+s.progress(m.turn);
+    }
+    private void accounts(PoseStack g,Expanse m,Expanse.Town t){
+        var a=t.accounts;
+        line(g,t.name+" · "+(t.lord==0?"直辖":t.local.balance()),208,85,260,GOLD);
+        if(t.lord!=0){
+            String time=m.turn<a.exempt?"免至 "+a.exempt+" 轮":"下次 "+Math.max(0,a.next-m.turn)+" 轮后";
+            line(g,"日贡 "+a.rate+"  欠 "+a.owed+"  留粮 "+t.provision()+"  "+time,208,99,260,IVORY);
+            int i=0;
+            for(int amount:new int[]{0,10,20,50})
+                order(g,208+43*i++,113,41,"征"+amount,m,t,RATE,0,amount);
+            order(g,380,113,42,"免征",m,t,WAIVE,0,0);
+            order(g,425,113,43,"延期",m,t,DEFER,0,0);
+            line(g,a.notice.isEmpty()?"每 20 轮征收。免征清原欠，延期保留欠额。":a.notice,208,135,260,MUTED);
+        }else{
+            line(g,"王库直接负担建设与救济，无须向本镇征税。",208,104,260,IVORY);
+            line(g,"发粮到镇直接赈济，木、石和金由王库统管。",208,123,260,MUTED);
+        }
+        line(g,"调拨 · 两轮后到达",208,154,130,IVORY);
+        for(int i=0;i<3;i++){
+            int n=i==0?10:i==1?20:50;
+            button(g,341+43*i,150,41,""+n,n==units,()->{units=n;pending=null;});
+        }
+        for(int job=1;job<=4;job++)order(g,208+(job-1)*50,172,48,Accounts.GOODS[job]+units,m,t,AID,job,units);
+        order(g,408,172,60,"退运",m,t,RECALL,0,0);
+        receipt(g,m,196,a.tax,"贡赋");
+        receipt(g,m,211,a.aid,"救济");
+        line(g,"再点一次确认 · 悬停查看受阻原因或收据",208,233,260,MUTED);
     }
     @Override public void render(PoseStack g,int x,int y,float partial){
         var m=Chronicle.current;
@@ -156,7 +195,8 @@ final class Council extends Screen {
         header(g,r);lands(g,m,r);
         if(tab==0)roster(g,m,r.peers);
         else if(town==0)line(g,"须有已落营的边镇。可在拓境志签发拓境令。",208,98,260,MUTED);
-        else manor(g,m,m.town(town));
+        else if(tab==1)manor(g,m,m.town(town));
+        else accounts(g,m,m.town(town));
         if(!tip.isEmpty()){
             String[] lines=tip.split("\n");
             int w=Math.min(W-20,Arrays.stream(lines).mapToInt(font::width).max().orElse(0)+12);

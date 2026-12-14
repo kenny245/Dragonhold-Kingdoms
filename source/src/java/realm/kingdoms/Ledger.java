@@ -65,6 +65,11 @@ final class Ledger extends SavedData {
                 BookIO.object(t,"seal");
                 BookIO.object(t.get("local"),"grain","wood","stone","treasury");
             }
+            if(edition>=9){
+                var accounts=BookIO.object(t.get("accounts"),"rate","next","owed","exempt","notice");
+                for(String key:List.of("tax","aid"))if(accounts.has(key))BookIO.object(accounts.get(key),
+                    "house","from","to","job","amount","sent","due","received","returned","lost");
+            }
             if(edition>=3){
                 BookIO.object(t,"loads","hauls");
                 for(var load:t.getAsJsonArray("loads"))BookIO.object(load,"job","source","owner","amount","state");
