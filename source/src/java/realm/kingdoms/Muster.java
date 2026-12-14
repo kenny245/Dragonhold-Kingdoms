@@ -47,14 +47,31 @@ final class Muster {
         if(b.vitality[k]>0)r.setHealth(Math.min(r.getMaxHealth(),b.vitality[k]));
         f.ledger.setDirty();
     }
-    void casualty(Retainer r){
-        boolean expedition=r.campaign!=0;
-        Battle b=expedition?f.sim.battle(r.campaign):post(r);
-        if(b==null)return;
-        int side=expedition?r.company:1,member=expedition?r.member:(r.slot-2000)%8;
-        if((side==0?b.attacker:b.defender)!=r.house()||member<0||member>=b.total(side))return;
-        if(b.people!=null&&b.people[b.seat(side,member)]!=null&&!r.getUUID().equals(b.people[b.seat(side,member)]))return;
-        if(f.sim.casualty(b,side,member))f.changed();
+    private record Loss(Battle battle,int side,int member){}
+    /** The siege may end when the last attacker falls. Identify ALL seats
+     * against the same pre-debit roster, including the standing town watch. */
+    void recordDeaths(Set<LivingEntity> confirmed){
+        if(f.sim.wars.isEmpty())return;
+        var losses=new ArrayList<Loss>();
+        for(var body:confirmed)if(body instanceof Retainer r){
+            var loss=identify(r);
+            if(loss!=null)losses.add(loss);
+        }
+        boolean changed=false;
+        for(var loss:losses)changed|=f.sim.casualty(loss.battle,loss.side,loss.member);
+        if(changed)f.changed();
+    }
+    private Loss identify(Retainer r){
+        boolean field=r.campaign!=0;
+        Battle b=field?f.sim.battle(r.campaign):post(r);
+        if(b==null||b.remaining(0)==0)return null;
+        int side=field?r.company:1,member=field?r.member:(r.slot-2000)%8;
+        if(side<0||side>1||!b.alive(side,member)||(side==0?b.attacker:b.defender)!=r.house())return null;
+        if(field&&r.slot!=b.code(side,member))return null;
+        if(side==1&&f.sim.turn<b.arrival)return null;
+        UUID expected=b.people==null?null:b.people[b.seat(side,member)];
+        if(expected!=null&&!expected.equals(r.getUUID()))return null;
+        return new Loss(b,side,member);
     }
     void remember(Retainer r){
         if(!r.isAlive()||r.isRemoved())return;

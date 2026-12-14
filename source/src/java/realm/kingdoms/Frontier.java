@@ -97,12 +97,9 @@ final class Frontier {
     }
     /** The court has checked final death state after any totem or cancellation. */
     void casualty(LivingEntity body,DamageSource source){
-        if(body instanceof Retainer soldier){
-            muster.casualty(soldier);
-            if(soldier.convoy>0){
-                var escort=sim.town(soldier.convoy);int member=soldier.slot-(4000+soldier.convoy*4);
-                if(escort!=null&&member>=0&&member<3){escort.escortLosses|=1<<member;changed();}
-            }
+        if(body instanceof Retainer soldier&&soldier.convoy>0){
+            var escort=sim.town(soldier.convoy);int member=soldier.slot-(4000+soldier.convoy*4);
+            if(escort!=null&&member>=0&&member<3){escort.escortLosses|=1<<member;changed();}
         }
         if(body instanceof Pioneer p)workers.casualty(p);
         if(body instanceof net.minecraft.world.entity.npc.Villager v)lostHome(v);

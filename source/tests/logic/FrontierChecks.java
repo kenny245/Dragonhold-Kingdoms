@@ -71,7 +71,10 @@ public final class FrontierChecks {
         for(int i=0;i<3;i++)ok(m.casualty(b,0,i),"vanguard died");
         ok(!m.casualty(b,0,1)&&m.realms[1].men==a-3&&m.realms[1].loss==3,"no double-counting");
         ok(b.line(0,false)==0&&Integer.bitCount(b.line(0,true))==4,"no replacement before gate");
-        var restored=copy(m);b=restored.wars.get(0);
+        var restored=copy(m);
+        ok(!restored.casualty(b,0,3)&&restored.realms[1].loss==3,"stale object with matching campaign number");
+        b=restored.wars.get(0);
+        ok(!restored.casualty(b,2,0)&&!restored.casualty(b,-1,1),"unknown sides cannot debit either realm");
         ok((b.line(0,true)&7)==0&&b.remaining(0)==7&&b.rear()==3,"only living rear ranks");
         for(int i=3;i<10;i++)restored.casualty(b,0,i);
         ok(b.line(0,true)==0&&b.line(0,false)==0,"empty field");
@@ -82,6 +85,7 @@ public final class FrontierChecks {
         ok(m.withdrawn==1&&m.wars.isEmpty()&&m.realms[1].loss==2&&m.realms[2].loss==3,"suspension settles actual casualties");
         ok(m.lastCost.contains("军费")&&m.realms[1].peace==m.turn+8&&m.town(1).peace==m.turn+8,"terms of withdrawal");
         int loss=m.realms[1].loss;
+        ok(!m.casualty(b,0,5)&&m.realms[1].loss==loss,"withdrawn campaign cannot be charged");
         m=copy(m);m.advance(geo,k->false,true);
         ok(m.realms[1].loss==loss&&!m.lastBattle.isEmpty(),"withdrawal survives restart");
         b=new Battle();b.gone=99;b.foes=5;b.force=6;b.local=4;b.normalize();

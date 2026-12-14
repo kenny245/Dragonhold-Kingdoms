@@ -24,3 +24,15 @@ The reference build reproduces the published v1.2.1 JAR byte for byte from a cle
 - **回退**　此检查点可作为同刻战损修复的起点。回退到 CP0 时要恢复先前的完整世界，不能让旧版写入已知的异常账本。恢复目录只保存受影响账本的原始输入。
 
 CP1 distinguishes a missing register from an unreadable one. When a core register cannot be trusted, the dependent simulation pauses with a warning instead of reinitializing. An invalid construction cursor is isolated locally only after retaining the exact input file. If that copy cannot be verified, the ledger stays protected. Restore a full matching world on rollback. See the [verification guide](README.md) for the controlled fault cases.
+
+## CP2 · v1.2.1-cp2
+
+- **变化**　先等本刻所有死亡事件确认，再对照扣损前的名册认定席位。固定岗哨与机动队一次结清，最后一位攻方先被处理也不会漏记守方。死亡被取消、救活或正常离场不会扣兵。重复通知不会延长补员等待。
+- **维护**　Watch 把已确认的实体损失交给名册和户籍。Muster 认定参战人员，Expanse 负责实际扣账。证词判定随后独立进行。保留 CP1 账本保护、原有伤亡位和胜负公式，未新增存档字段。
+- **文件**　`DragonholdKingdoms-1.2.1-cp2-forge-1.18.2.jar` · 23,785,349 字节。
+- **SHA-256**　`874685290abfaf420d2cd6c4674832dd7d937d583b4889a1dc32683e1f71f064`
+- **验证**　CP1 对照包的 64 次试验中，攻方先处理的 32 次均漏记岗哨。CP2 在基础和冰火联动环境各重放 64 次，128 次均为攻损 10、守损 1。另在两种环境中各枚举了四人同刻死亡的全部 24 种次序，每次结算为攻损 10、守损 2。取消、救活、重复事件、离场与撤军通过。无人目击和三人作证时，战损与居民损失相同。扣兵、结案、再读分三个独立进程，结算只有一次。这些是受控回归案例，旧版的遍历次序和缺失次数并非固定概率。
+- **回归**　全新检出的 21 个无头进程均正常退出。战损专项基础与联动各 2,511 项断言，另含 CP1 异常存储和工地测试。独立规则为 81 + 264,534 项，20,000 轮推演的 426 个存读点均一致。12,512 个代码引用无缺失。
+- **检查点**　这是独立验证的开发检查点。游戏世界仍建议与对应程序成对保存和回退。未进行图形客户端、光影或联机实测。
+
+CP2 resolves membership for the entire tick before charging casualties. Repeated, cancelled and stale notifications cannot move a post's relief deadline. Witnesses affect criminal charges independently of military and resident losses. The victory formula and CP1 storage protections are unchanged. All 128 two-person trials and all 24 four-person orderings in both test environments produced consistent outcomes. A separate three-process test confirmed a single final report and no second loss. The `loss`, `settlement` and optional `priorLoss` tests are described in the [verification guide](README.md).

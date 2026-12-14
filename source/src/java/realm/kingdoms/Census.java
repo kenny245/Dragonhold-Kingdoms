@@ -157,7 +157,10 @@ final class Census extends SavedData {
         if(seen.get(s.key()))return false;
         seen.set(s.key());setDirty();return true;
     }
-    void loss(int key,long now){relief.put(key,now+12000);setDirty();}
+    void loss(int key,long now){
+        if(depleted(key,now))return;
+        relief.put(key,now+12000);setDirty();
+    }
     boolean depleted(int key,long now){return now<relief.getOrDefault(key,0L);}
     void clash(String message,long tick){clashes++;news=message;when=tick;setDirty();}
     String bulletin(){return news;}

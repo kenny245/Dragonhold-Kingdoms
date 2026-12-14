@@ -30,7 +30,9 @@ final class Court implements Justice.Sink {
     final Justice law;
     final Response response;
     final Market market;
-    private final IdentityHashMap<LivingEntity,DamageSource> deaths=new IdentityHashMap<>();
+    // Keep the event itself until tick end. Later Forge listeners may still
+    // cancel it, and a living entity may be rescued before settlement.
+    private final Map<LivingEntity,LivingDeathEvent> deaths=new IdentityHashMap<>();
     private final List<Blow> blows=new ArrayList<>();
     private final Map<UUID,Hand> hands=new HashMap<>();
     private final Map<UUID,Threat> threats=new HashMap<>();
@@ -79,8 +81,12 @@ final class Court implements Justice.Sink {
         bus.addListener(EventPriority.LOWEST,false,LivingDeathEvent.class,e->{
             var v=e.getEntityLiving();if(!(v.level instanceof ServerLevel w))return;
             var c=Watch.court(w);
-            if(c==null)return;
-            c.deaths.put(v,e.getSource());
+            if(c==null||c.watch.retired(v))return;
+            // A duplicate that is cancelled later must not replace a valid
+            // notification. A cancelled attempt can still be followed by a death.
+            var prior=c.deaths.get(v);
+            if(prior!=null&&!prior.isCanceled())return;
+            c.deaths.put(v,e);
             // Covers a lethal effect that did not take the usual damage path.
             if(attacker(e.getSource())!=null&&citizen(v)&&c.blows.stream().noneMatch(b->b.victim==v&&b.damage==e.getSource()))
                 c.damage(v,e.getSource(),Math.max(v.getMaxHealth(),1));
@@ -193,11 +199,7 @@ final class Court implements Justice.Sink {
         }
         blows.add(new Blow(p,v,source,v.getHealth(),amount,home,v.blockPosition().immutable(),eyes,h));
     }
-    private void funeral(LivingEntity v,DamageSource source){
-        // A same-tick save after a death must also preserve the post's relief timer.
-        if(v instanceof Retainer guard&&!guard.sortie&&guard.slot>=0)watch.book.loss(guard.slot,time());
-        if(watch.frontier!=null)watch.frontier.casualty(v,source);
-        else if(v instanceof Villager villager)watch.book.death(villager,time());
+    private void deathEvidence(LivingEntity v,DamageSource source){
         UUID uid=v.getUUID();
         if(law.silence(uid))dirty();
         if(v instanceof Pioneer p&&p.role()==Pioneer.SCOUT&&attacker(source)==null&&realm(p.house()))book.missing(p.house(),time());
@@ -211,11 +213,22 @@ final class Court implements Justice.Sink {
         threats.remove(uid);
     }
     private void settle(){
-        for(var d:deaths.entrySet())if(d.getKey().isDeadOrDying())funeral(d.getKey(),d.getValue());
+        if(!deaths.isEmpty()){
+            deaths.entrySet().removeIf(pair->{
+                var v=pair.getKey();
+                return pair.getValue().isCanceled()||!v.isDeadOrDying()||
+                    v.isRemoved()&&v.getRemovalReason()!=Entity.RemovalReason.KILLED||
+                    watch.retired(v);
+            });
+            // Commit physical losses before any witness selection or verdict.
+            watch.recordDeaths(deaths);
+            deaths.forEach((body,event)->deathEvidence(body,event.getSource()));
+        }
         if(!blows.isEmpty()){
             var groups=new LinkedHashMap<HitKey,Batch>();
             for(Blow b:blows){
-                var v=b.victim;boolean fatal=deaths.get(v)==b.damage&&v.isDeadOrDying();
+                var v=b.victim;var death=deaths.get(v);
+                boolean fatal=death!=null&&death.getSource()==b.damage;
                 if(!fatal&&v.getHealth()>=b.before)continue;
                 var who=b.player.getUUID();
                 boolean identified=b.eyes.stream().anyMatch(e->e.isAlive()&&!e.isRemoved());

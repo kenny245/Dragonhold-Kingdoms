@@ -23,6 +23,7 @@ import net.minecraft.world.level.storage.ServerLevelData;
 import net.minecraft.world.phys.*;
 import net.minecraft.world.item.*;
 import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.entity.living.LivingDeathEvent;
 import net.minecraftforge.common.util.BlockSnapshot;
 import net.minecraftforge.event.world.BlockEvent;
 import net.minecraftforge.registries.ForgeRegistries;
@@ -194,7 +195,7 @@ final class FrontierWorld {
         var victim=unit(0).get(0);var surv=unit(0).get(1);
         surv.setHealth(7);f.checkMarches();
         var uid=surv.getUUID();kill(victim);
-        f.muster.casualty(victim);
+        MinecraftForge.EVENT_BUS.post(new LivingDeathEvent(victim,DamageSource.OUT_OF_WORLD));pass(1);
         expect(b.gone==1&&m.realms[2].loss==1,"one loss, not two");
         for(int i=0;i<4;i++)deploy(b);
         expect(unit(0).size()==2&&!b.alive(0,0),"no road refill");
@@ -492,7 +493,8 @@ final class FrontierWorld {
         expect(b.posts==5&&fixed==5&&unit(1).size()==3,"finite city watch and mobile ranks "+b.posts+"/"+fixed+"/"+unit(1).size());
         var member=watch.active.get(first+1);var uid=member.getUUID();
         member.setHealth(7);f.checkMarches();
-        var lost=watch.active.get(first);kill(lost);f.muster.casualty(lost);
+        var lost=watch.active.get(first);kill(lost);
+        MinecraftForge.EVENT_BUS.post(new LivingDeathEvent(lost,DamageSource.OUT_OF_WORLD));pass(1);
         expect(b.foes==1&&m.realms[1].loss==1&&watch.book.depleted(first,w.getGameTime()),"casualty and relief posted once before autosave");
         saveCensus();b=m.battle(9);
         for(int n=0;n<6;n++){pass(20);dispatch();f.checkMarches();}

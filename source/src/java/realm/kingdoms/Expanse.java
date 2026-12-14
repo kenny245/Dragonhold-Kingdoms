@@ -504,7 +504,7 @@ public final class Expanse {
     }
     private static void debit(Realm r,int count){r.men=Math.max(0,r.men-count);r.loss+=count;}
     public boolean casualty(Battle b,int side,int index){
-        if(!b.loss(side,index))return false;
+        if(b==null||b!=battle(b.id)||side<0||side>1||!b.loss(side,index))return false;
         account(b);
         if(side==0&&turn<b.arrival&&b.line(0,false)==0&&b.remaining(0)>0){
             var t=town(b.destination);

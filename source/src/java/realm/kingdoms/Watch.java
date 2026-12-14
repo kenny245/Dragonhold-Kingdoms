@@ -16,6 +16,7 @@ import net.minecraft.world.phys.*;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.*;
 import net.minecraftforge.event.server.ServerStoppedEvent;
+import net.minecraftforge.event.entity.living.LivingDeathEvent;
 import net.minecraftforge.server.ServerLifecycleHooks;
 import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.registries.ForgeRegistries;
@@ -150,6 +151,26 @@ public final class Watch {
         for(ServerPlayer p:world.players())if(pos.distToCenterSqr(p.position())<=radius*radius)return true;
         return false;
     }
+    // Ignore callbacks from an earlier occupant of an active slot.
+    boolean retired(LivingEntity body){
+        return body instanceof Retainer r&&active.get(r.slot)!=r;
+    }
+    /** Confirmed deaths have a single settlement path. The active slot is
+     * retired only AFTER every participant in this tick has been identified. */
+    void recordDeaths(Map<LivingEntity,LivingDeathEvent> confirmed){
+        if(confirmed.isEmpty())return;
+        if(frontier!=null)frontier.muster.recordDeaths(confirmed.keySet());
+        long now=world.getGameTime();
+        for(var entry:confirmed.entrySet()){
+            var v=entry.getKey();
+            if(v instanceof Retainer r){
+                active.remove(r.slot);
+                if(!r.sortie&&r.slot>=0)book.loss(r.slot,now);
+            }
+            if(frontier!=null)frontier.casualty(v,entry.getValue().getSource());
+            else if(v instanceof net.minecraft.world.entity.npc.Villager resident)book.death(resident,now);
+        }
+    }
     private void dispatch(){
         if(court==null){
             for(var p:world.players())if(!players.containsKey(p.getUUID())){
@@ -162,9 +183,9 @@ public final class Watch {
         long now=world.getGameTime();
         postBudget=3;settleBudget=2;
         for(var it=active.entrySet().iterator();it.hasNext();){
-            var pair=it.next();Retainer u=pair.getValue();
+            Retainer u=it.next().getValue();
             if(!u.isAlive()||u.isRemoved()){
-                if(!u.sortie&&u.isDeadOrDying()&&!book.depleted(pair.getKey(),now))book.loss(pair.getKey(),now);
+                // Streaming, cancellation and despawn are not confirmations.
                 it.remove();continue;
             }
             if((frontier!=null&&frontier.obsolete(u))||(u.sortie&&u.campaign==0&&(u.tickCount>2500||safeZone(u.blockPosition())||!wildEnabled()))

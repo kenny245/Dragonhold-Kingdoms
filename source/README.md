@@ -2,6 +2,17 @@
 
 [检查点记录 / Checkpoints](CHECKPOINTS.md) · [构建输入 / Locked inputs](build-inputs.json) · [MIT](LICENSE)
 
+## 选择检查点 / Choose a checkpoint
+
+| 源码 / Source | 用途 / Purpose |
+| --- | --- |
+| [v1.2.1-cp0](https://github.com/kenny245/Dragonhold-Kingdoms/tree/v1.2.1-cp0/source) | 重建原版 1.2.1，核对字节 · Reproduce the published binary |
+| [v1.2.1-cp1](https://github.com/kenny245/Dragonhold-Kingdoms/tree/v1.2.1-cp1/source) | 验证账本保护和异常施工进度 · Protect ledgers and isolate invalid work |
+| [v1.2.1-cp2](https://github.com/kenny245/Dragonhold-Kingdoms/tree/v1.2.1-cp2/source) | 包含 CP1，修复同刻战损 · Include CP1 and settle same-tick casualties consistently |
+
+以下专项命令以当前检出为准。复建早期检查点时使用其标签中的说明。
+Use the instructions in the matching tag when building earlier checkpoints.
+
 ## 范围与许可 / Scope and license
 
 本目录包含模组运行代码、Mixin、客户端、全部打包资源、原创美术与建筑生成脚本、数值勘测输入、构建工具和回归测试。项目作者发布的这些原创内容均采用 MIT 许可。地图输入为数值数组，`people.txt` 是 84 名游戏村民的外观索引。这里不包含真实玩家世界、登录信息、Minecraft 本体、第三方模组或启动器缓存。
@@ -83,6 +94,22 @@ python -B tests/quiet.py reuse baseline
 **看到读取失败提示时**　请退出游戏并确认使用了对应的程序版本。保留完整世界，尤其是 `data/dragonkingdoms*.dat`。不要通过删除账本重新初始化。仅施工进度越界时，拓境志会标明对应工地。原始输入单独保存在世界的 `data/dragonkingdoms-recovery/` 下。它只保留受影响的原始账本，不包含地形或其他文件。恢复应使用相互匹配的完整世界副本。
 
 **If a register is unreadable**, close the game and check the version. Keep the complete world, including `data/dragonkingdoms*.dat`. Do not delete the files to force a new register. When only a work cursor is out of range, the frontier atlas identifies the paused site. Its original ledger is preserved under `data/dragonkingdoms-recovery/`. This single file does not contain the rest of the world. Restore a matching full save for rollback.
+
+## CP2 · 同刻阵亡 / Same-tick casualties
+
+```powershell
+python -B tests/quiet.py loss
+python -B tests/quiet.py reuse loss ice
+python -B tests/quiet.py reuse settlement
+```
+
+`loss` 使用真实死亡事件及两种固定顺序，并枚举两名攻方、一名固定岗哨和一名机动守卫同时阵亡时的 24 种排列。另测重复通知、晚取消、救活、普通离场、未参战、已撤军和不同目击人数。`settlement` 在同一临时世界分三个进程依次核对扣兵、战报和再次载入。
+
+The loss suite covers normal map iteration, both two-person orders, all 24 four-person permutations and independent witness outcomes. The settlement test exits after debits but before the verdict, restarts to settle, then restarts again to check the final record and the original relief deadline.
+
+可选的 CP1 反例需要在另一目录检出 `v1.2.1-cp1` 并按照其说明编译。把该目录生成、校验过的 `DragonholdKingdoms-1.2.1-cp1-forge-1.18.2.jar` 复制到当前 `.build`，再运行 `python -B tests/quiet.py priorLoss`。它只用旧包观察修复前的顺序依赖。不同虚拟机的遍历次序和漏记样本数可能不同。
+
+For the optional predecessor comparison, build the `v1.2.1-cp1` tag in a separate checkout. Copy that verified CP1 JAR into the current `.build` and run `python -B tests/quiet.py priorLoss`. This control expects the old behavior. Identity-map iteration order and the number of predecessor failures vary by JVM.
 
 ## 恢复 / Recovery
 

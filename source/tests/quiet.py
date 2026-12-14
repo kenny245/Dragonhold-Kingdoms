@@ -43,6 +43,7 @@ def launch(ice=False,phase='full',saved=None):
  f=mods/'check.jar'
  source=CACHE/JAR
  if phase=='base121':source=reference('1.2.1')
+ if phase=='priorLoss':source=reference('1.2.1-cp1')
  if phase=='legacy':source=reference('1.1.0')
  if phase in ('before','previous'):source=reference('1.2.0')
  shutil.copyfile(source,f)
@@ -87,8 +88,9 @@ def launch(ice=False,phase='full',saved=None):
   raise SystemExit(1)
 if __name__=='__main__':
  if 'reuse' not in sys.argv:assemble_tests()
- if 'books' in sys.argv or 'sites' in sys.argv or 'baseline' in sys.argv:
+ if any(opt in sys.argv for opt in ('books','sites','baseline','settlement')):
   batches=[]
+  if 'settlement' in sys.argv:batches.append(('debit','verdict','closed'))
   if 'books' in sys.argv:batches.extend([('guard0','guard1','guard2'),('all0',),('noBackup0',)])
   if 'sites' in sys.argv:batches.append(('sites0','sites1','sites2'))
   if 'baseline' in sys.argv:batches.append(('base121','read121','continue121'))
@@ -110,6 +112,8 @@ if __name__=='__main__':
  elif 'cold' in sys.argv:
   with tempfile.TemporaryDirectory(prefix='old-world-',dir=QA) as arena:
    for phase in ['previous','modern','reread']:launch(False,phase,SimpleNamespace(name=arena))
+ elif 'priorLoss' in sys.argv:launch(False,'priorLoss')
+ elif 'loss' in sys.argv:launch('ice' in sys.argv,'lossice' if 'ice' in sys.argv else 'loss')
  elif 'before' in sys.argv:launch(False,'before')
  elif 'border' in sys.argv:launch('ice' in sys.argv,'borderice' if 'ice' in sys.argv else 'border')
  elif 'compile' not in sys.argv:launch('ice' in sys.argv)
