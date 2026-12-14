@@ -1,33 +1,47 @@
 # 龙冠诸国 · Dragonhold Kingdoms
 
-简体中文　·　[English](README.en.md)　·　[下载 1.1.0](https://github.com/kenny245/Dragonhold-Kingdoms/releases/tag/v1.1.0)　·　[反馈问题](https://github.com/kenny245/Dragonhold-Kingdoms/issues)
+简体中文　·　[English](README.en.md)　·　[下载 1.2.0](https://github.com/kenny245/Dragonhold-Kingdoms/releases/tag/v1.2.0)　·　[反馈问题](https://github.com/kenny245/Dragonhold-Kingdoms/issues)
 
 **你去屠龙的这几天，谁在河谷里修了一座城？**
 
 《龙冠诸国》是为 Minecraft Java 1.18.2 制作的中世纪单人模组。在「新境」里，七个邻国会自行派出斥候，按水源、坡度和物资需求挑选土地。第一次路过，你也许只见到几顶帐篷。再回来，木桥已经横跨山沟，城门上还可能挂着另一国的旗。
+
+## 1.2.0 · 王国的回声
+
+城外的一名斥候遇害了。你第一次经过城门，卫士照常放行。等幸存者回城作证，你再走到同一扇门前，卫士已经认出了你。如果没有人认出凶手，王国可能只会收到一条失踪消息。
+
+**正在玩 1.1.0？** 退出游戏，备份存档，从 `mods` 移走旧版 JAR，再放入 [1.2.0 模组](https://github.com/kenny245/Dragonhold-Kingdoms/releases/download/v1.2.0/DragonholdKingdoms-1.2.0-forge-1.18.2.jar)，直接进入原世界。**不用重新下载或解压新境模板。** 新版将案件保存在独立的 `data/dragonkingdoms_justice.dat` 中。旧版下载保留在 [1.1.0 发布页](https://github.com/kenny245/Dragonhold-Kingdoms/releases/tag/v1.1.0)。
+
+**按 J 打开图志，按 R 查看声望与通缉，再按 H 查阅律法。** 选择王旗可以查看各地的警戒状态、报信进度和自己的记录。
+
+- **目击与追捕**　首次轻微误伤有收手机会。重伤、致命一击或连续追打会引起干预。墙后的卫兵先赶往现场调查。追兵失去视线后，会围绕最后的目击点搜索，再陆续归岗。
+- **通缉与声望**　各城收到文书的时间不同。一国的通缉不会自动传给别国。救助伤员、守城或抵御野龙能赢得信任，影响商人报价和守军支援。重案会随存档保留，声望簿会说明如何赔偿。
+- **王室民心**　臣民对陛下的失手更宽容。持续伤害居民会拖慢建设，引起人口外流、拒绝派遣，甚至叛乱。民心崩溃前有预警和挽回时间。
+
+[本版校验值](SHA256SUMS) · [完整更新说明](https://github.com/kenny245/Dragonhold-Kingdoms/releases/tag/v1.2.0)
 
 <picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="images/town.png">
   <img src="images/raising.webp" alt="橙湾枫田从一片草地发展为领主堡的游戏内加速实录" width="768">
 </picture>
 
-橙湾枫田 · 加速实录　[查看完工实景](images/town.png)　·　[观看《龙冠诸国》宣传片（哔哩哔哩）](https://www.bilibili.com/video/BV1XcCDzdEf9/)
+橙湾枫田 · 加速实录　[查看完工实景](images/town.png)　·　[观看 1.1 拓境宣传片（哔哩哔哩）](https://www.bilibili.com/video/BV1XcCDzdEf9/)
 
-## 开始一局新境
+## 首次安装与新建世界
 
 需要 **Java 17、Minecraft Java 1.18.2 和 Forge 40.3.12**。推荐使用单独的游戏实例。
 
 | 下载 | 放在哪里 |
 | --- | --- |
-| [龙冠诸国模组 JAR](https://github.com/kenny245/Dragonhold-Kingdoms/releases/download/v1.1.0/DragonholdKingdoms-1.1.0-forge-1.18.2.jar) | 放进该实例的 `mods` 文件夹。只保留一个版本。 |
-| [新境启动模板 ZIP](https://github.com/kenny245/Dragonhold-Kingdoms/releases/download/v1.1.0/Northwind-Starter-1.1.0.zip) | 解压到该实例的 `saves` 文件夹。确认能直接看到 `saves/Northwind/level.dat`。 |
+| [龙冠诸国模组 JAR](https://github.com/kenny245/Dragonhold-Kingdoms/releases/download/v1.2.0/DragonholdKingdoms-1.2.0-forge-1.18.2.jar) | 放进该实例的 `mods` 文件夹。只保留一个版本。 |
+| [新境启动模板 ZIP](https://github.com/kenny245/Dragonhold-Kingdoms/releases/download/v1.2.0/Northwind-Starter-1.2.0.zip) | 解压到该实例的 `saves` 文件夹。确认能直接看到 `saves/Northwind/level.dat`。 |
 
 1. 如果已有同名存档，请先把新解压的目录改为不同的名字。不要把它合并到旧存档。
 2. 选择单人游戏中的 **龙冠诸国 · 新境 / Northwind**。模板从普通难度、生存模式、未探索地形开始。
 3. 按 **J** 查看诸国地图，再按 **Tab** 打开拓境志。选一面王旗，点击边镇，再按 **Enter** 开启方向指引。
 4. 七国默认自行发展。想让橙旗也出发，选择最左侧的王冠，点「签发橙旗拓境令」，再点一次确认。开拓经费来自模拟王库，玩家背包和箱子里的物资不会被取用。
 
-**游玩完整的拓境玩法，请使用这两个文件。** 单独安装 JAR 能体验人类居民、常设外国据点和巡逻等内容。完整拓境以新境种子和标记文件为条件。GitHub 的自动源码压缩包不能代替模组 JAR。
+**游玩完整的拓境玩法，请使用这两个文件。** 在普通世界单独安装 JAR 也能体验人类居民、常设外国据点、巡逻、目击和通缉。完整拓境以新境种子和标记文件为条件。GitHub 的自动源码压缩包不能代替模组 JAR。
 
 ### 为什么模板这么小？
 
@@ -36,7 +50,7 @@
 <details>
 <summary>只下载公开版，也能建出片中的边镇吗？</summary>
 
-我们用发布页上的两个文件重新开局，没有导入展示王城，也没有装冰火传说。签发拓境令后，橙湾枫田走完了六个建设阶段。完工后现场有 6 名居民、5 名守军和 3 名开拓队员。此次验证用了测试工具加速经营时间。签发时机和地块变化都可能影响选址，找自己的第一座新镇请看拓境志。
+录制 1.1 宣传片时，我们用当时发布的两个文件重新开局，没有导入展示王城，也没有装冰火传说。签发拓境令后，橙湾枫田走完了六个建设阶段。完工后现场有 6 名居民、5 名守军和 3 名开拓队员。此次验证用了测试工具加速经营时间。签发时机和地块变化都可能影响选址，找自己的第一座新镇请看拓境志。
 
 </details>
 
@@ -55,7 +69,8 @@
 
 | 操作 | 作用 |
 | --- | --- |
-| J / Tab | 打开图志，切换常设地图与拓境志 |
+| J → R → H | 查看各城通报、声望、通缉与律法。R 返回上一页 |
+| J → Tab | 打开图志，切换常设地图与拓境志 |
 | 拓境志内按 1 / 2 / 3 | 查看领地、国史、战局 |
 | 滚轮或左右键 | 切换王国。国史内用滚轮浏览记录 |
 | 点击新镇后按 Enter | 开始或取消指引，可用鼠标右键直接标记 |
@@ -64,7 +79,7 @@
 
 ## 兼容性与版本边界
 
-- 冰火传说为可选联动。搭配 Ice and Fire 2.1.13 与对应的 Citadel 测试过抄书吏、讲台、龙巢避让和守军识别。单独游玩无需这两项。
+- 冰火传说为可选联动。搭配 Ice and Fire 2.1.13 与 Citadel 1.11.3 测试过抄书吏、讲台、龙巢避让和守军识别。单独游玩无需这两项。
 - 主要为简体中文界面与单人游戏制作。请勿在重要旧档上直接尝试世界生成模组。村民造型替换会作用于安装此包的实例。首次加载新地形可能短暂掉帧。
 - 当前没有手动宣战、外交条约或玩家直接编队界面。说明中的加速演示不属于正常开局进度。
 
