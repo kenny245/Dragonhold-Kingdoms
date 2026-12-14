@@ -7,7 +7,7 @@ import static realm.kingdoms.Survey.*;
  * Randomness is derived from local counters, so saving and reloading cannot reroll an outcome. */
 public final class Expanse {
     public static final int OPEN=0,DRAGON=1,OBSTRUCTED=2,PRIVATE=3,ALARM=4,SIEGE=5,CREW=6,TERRAIN=7,UNLOADED=8,INVALID_WORK=9;
-    public static final int PERIOD=1200, DAY=20, CAP=4, LIMIT=32, EDITION=2;
+    public static final int PERIOD=1200, DAY=20, CAP=4, LIMIT=32, FIRST_EDITION=2, EDITION=3;
     public static final String[] RANK={"移民队","营地","农庄","工坊","村镇","关寨","城堡"};
     public static final String[] WORK={"移民抵达","设营","垦田","建工坊","筑民居","修城防","建城堡"};
     public static final String[] SEASONS={"播种季","盛夏","丰收季","霜降季"};
@@ -52,6 +52,7 @@ public final class Expanse {
         for(int i=0;i<8;i++)realms[i]=new Realm(i);
     }
     public static final class Realm {
+        private static final int GRAIN_CAP=350,WOOD_CAP=340,STONE_CAP=330,GOLD_CAP=550;
         public int id,grain,wood,stone,men,home,launches,next,peace,trade,low,treasury;
         public int foodNet,woodNet,rockNet,forage,harvest,levy,loss,explored,nextMission,missions,received,damaged,lostCrews;
         public String delivery="";
@@ -70,9 +71,51 @@ public final class Expanse {
             if(stone<ROCK[step])return 3;
             return 0;
         }
+        int room(int role){
+            return switch(role){case 1->GRAIN_CAP-grain;case 2->WOOD_CAP-wood;case 3->STONE_CAP-stone;default->GOLD_CAP-treasury;};
+        }
+        void receive(int role,int amount){
+            switch(role){
+                case 1->grain+=amount;
+                case 2->wood+=amount;
+                case 3->stone+=amount;
+                default->treasury+=amount;
+            }
+        }
         void trim(){
-            grain=clip(grain,0,350);wood=clip(wood,0,340);stone=clip(stone,0,330);
-            men=clip(men,0,45);home=clip(home,12,48);treasury=clip(treasury,0,550);
+            grain=clip(grain,0,GRAIN_CAP);wood=clip(wood,0,WOOD_CAP);stone=clip(stone,0,STONE_CAP);
+            men=clip(men,0,45);home=clip(home,12,48);treasury=clip(treasury,0,GOLD_CAP);
+        }
+    }
+    /** At most one open lot per local trade. The last receipt stays until
+     * that trade works again. Workers are temporary views of these lots. */
+    public static final class LocalLoad {
+        private static final int UNITS=2;
+        public enum State { EMPTY, IN_TRANSIT, FULL, RECEIVED, LOST }
+        public int job,source=-1,owner=-1,amount;
+        public State state=State.EMPTY;
+        private LocalLoad(){}
+        LocalLoad(int job){this.job=job;}
+        LocalLoad(int job,int house){
+            this(job);source=owner=house;amount=UNITS;state=State.IN_TRANSIT;
+        }
+        public boolean pending(){return state==State.IN_TRANSIT||state==State.FULL;}
+        public boolean needsTransfer(int crown){return pending()&&owner!=crown;}
+        String goods(){return (job==1?"粮食":job==2?"木料":"石料")+" "+amount;}
+        public String report(int crown){
+            if(state==State.EMPTY)return "";
+            String route=source==owner?flag(owner):flag(source)+" → "+flag(owner);
+            String status=needsTransfer(crown)?"待移交"+flag(crown):switch(state){
+                case IN_TRANSIT->"待入库";case FULL->"仓满暂存";case RECEIVED->"已入库";
+                case LOST->"荒废损失";default->"";
+            };
+            return goods()+"  ·  "+route+"  ·  "+status;
+        }
+        boolean valid(int lane,Town t){
+            if(job!=lane||state==null)return false;
+            if(state==State.EMPTY)return source==-1&&owner==-1&&amount==0;
+            return amount==UNITS&&source>=0&&source<8&&owner>=0&&owner<8&&
+                t.made>=(job==1?2:3)&&(!pending()||!t.fallen())&&(state!=State.RECEIVED||t.hauls>0);
         }
     }
     public static final class Town {
@@ -83,6 +126,7 @@ public final class Expanse {
         public String name="";
         public int revival,hold,roadHold,escortLosses,households;
         public String censusNote="";
+        public LocalLoad[] loads={new LocalLoad(1),new LocalLoad(2),new LocalLoad(3)};
         // Local, persisted construction state. It is independent from simulated economic rank.
         public int made=0,cursor=0,base=-999,paint=-2,stepPct,spent,hauls,blockedAt=-1;
         public int originalX,originalZ,advanceTo=0,erosion,firstFrame,firstRound;
@@ -309,12 +353,44 @@ public final class Expanse {
         t.ravaged=turn;t.trauma+=amount;t.scorched=true;
         drakes++;note(t.occupier,-1,4,t,t.name+"遭"+cause+"，守备受损");
     }
-    /** The production credited here is tied to physical crops and local workshop cycles. */
-    public void localProduce(Town t,int job,int quantity){
-        if(t.fallen()||t.frozen||!active(t.occupier))return;
-        Realm r=realms[t.occupier];
-        if(job==1)r.grain+=quantity;else if(job==2)r.wood+=quantity;else r.stone+=quantity;
-        t.hauls++;r.harvest+=quantity;r.trim();
+    boolean canCollect(Town t){
+        return town(t.id)==t&&!t.invalidWork()&&!t.frozen&&!t.fallen()&&t.made>=2&&active(t.occupier)&&contest(t.id)==null;
+    }
+    /** Called on the server thread after a successful cut. A new lot replaces
+     * only a closed receipt. Stale references (even from before a reload) fail. */
+    LocalLoad harvested(Town t,int job){
+        if(!canCollect(t)||job<1||job>3||job>1&&t.made<3||t.loads[job-1].pending())return null;
+        return t.loads[job-1]=new LocalLoad(job,t.occupier);
+    }
+    private boolean handling(Town t,LocalLoad lot,int carrier){
+        return canCollect(t)&&carrier==t.occupier&&lot!=null&&lot.pending()&&t.loads[lot.job-1]==lot;
+    }
+    boolean handover(Town t,LocalLoad lot,int carrier){
+        if(!handling(t,lot,carrier)||!lot.needsTransfer(carrier))return false;
+        int from=lot.owner;
+        lot.owner=carrier;lot.state=LocalLoad.State.IN_TRANSIT;
+        note(carrier,from,2,t,t.name+"交接"+lot.goods()+"，"+flag(from)+"移交"+flag(carrier)+"，待入库");
+        return true;
+    }
+    boolean deposit(Town t,LocalLoad lot,int carrier){
+        if(!handling(t,lot,carrier)||lot.needsTransfer(carrier))return false;
+        Realm r=realms[carrier];
+        if(r.room(lot.job)<lot.amount){
+            if(lot.state!=LocalLoad.State.FULL){
+                lot.state=LocalLoad.State.FULL;
+                note(carrier,-1,2,t,t.name+"仓位不足，暂存"+lot.goods());
+            }
+            return false;
+        }
+        r.receive(lot.job,lot.amount);
+        t.hauls++;r.harvest+=lot.amount;lot.state=LocalLoad.State.RECEIVED;
+        if(lot.source!=carrier)note(carrier,lot.source,2,t,t.name+"交接物资入库，"+flag(carrier)+"收下"+lot.goods());
+        return true;
+    }
+    void occupy(Town t,int next){
+        t.occupier=next;
+        for(var lot:t.loads)if(lot.needsTransfer(next))
+            note(next,lot.owner,2,t,t.name+"易主，"+flag(lot.owner)+"的"+lot.goods()+"待移交"+flag(next));
     }
     private void economy(Survey geo,Realm r){
         if(!active(r.id))return;
@@ -449,6 +525,10 @@ public final class Expanse {
     }
     private void desert(Town t,int nation,String why){
         note(nation,-1,4,t,t.name+"因"+why+"降旗");
+        for(var lot:t.loads)if(lot.pending()){
+            lot.state=LocalLoad.State.LOST;
+            note(lot.owner,nation,4,t,t.name+"荒废，"+flag(lot.owner)+"损失未入库的"+lot.goods());
+        }
         t.stageAtFall=t.stage;t.fallenAt=turn;t.order=0;t.occupier=-1;t.scorched=true;
         t.residents=0;t.paint=-2;deserted++;
     }
@@ -564,8 +644,8 @@ public final class Expanse {
                 desert(t,b.defender,"战火摧毁守备");
                 summary=t.name+"战后荒废";
             }else if(fire>shield){
-                t.occupier=b.attacker;t.paint=-2;t.order=Math.min(42,t.order);t.peace=turn+39;t.progress=0;
-                int cargo=Math.min(Math.min(18,d.grain),Math.max(0,350-a.grain));d.grain-=cargo;a.grain+=cargo;
+                occupy(t,b.attacker);t.paint=-2;t.order=Math.min(42,t.order);t.peace=turn+39;t.progress=0;
+                int cargo=Math.min(Math.min(18,d.grain),Math.max(0,a.room(1)));d.grain-=cargo;a.grain+=cargo;
                 if(cargo>0)note(b.attacker,b.defender,2,t,t.name+"易主，"+flag(b.attacker)+"接收守方粮食 "+cargo);
                 taken++;summary=t.name+"易帜，"+flag(b.attacker)+"进驻";
             }else{
@@ -591,14 +671,8 @@ public final class Expanse {
     private void deliver(Journey j,Town t){
         Realm r=realms[j.house];
         int aboard=j.carrying();
-        int room=switch(j.role){case 1->350-r.grain;case 2->340-r.wood;case 3->330-r.stone;default->550-r.treasury;};
-        int paid=Math.max(0,Math.min(aboard,room));
-        switch(j.role){
-            case 1->r.grain+=paid;
-            case 2->r.wood+=paid;
-            case 3->r.stone+=paid;
-            default->r.treasury+=paid;
-        }
+        int paid=Math.max(0,Math.min(aboard,r.room(j.role)));
+        r.receive(j.role,paid);
         if(paid>0){r.missions++;r.received+=paid;}
         if(j.lostMask!=0)r.damaged++;
         String condition=j.salvaged!=0?"接回遗货":j.survivors()==1?"折损一人":aboard==0?"空返":"归来";
@@ -660,7 +734,7 @@ public final class Expanse {
         for(Realm r:realms)r.trim();
     }
     public void validate(){
-        if(edition!=EDITION||turn<0||remainder<0||towns.size()>LIMIT||realms.length!=8||wars.size()>2||log.size()>100||journeys.size()>8)throw new IllegalStateException("Unexpected frontier ledger");
+        if(edition<FIRST_EDITION||edition>EDITION||turn<0||remainder<0||towns.size()>LIMIT||realms.length!=8||wars.size()>2||log.size()>100||journeys.size()>8)throw new IllegalStateException("Unexpected frontier ledger");
         Set<Integer> unique=new HashSet<>();
         for(var battle:wars){
             if(battle.id<=0||battle.destination<=0||battle.destination>towns.size()||battle.attacker==battle.defender||
@@ -687,6 +761,9 @@ public final class Expanse {
                t.name==null||t.censusNote==null||t.reason==null||t.biome<0||t.biome>=CLIMATES.length||
                (t.escortLosses&~7)!=0||t.preserve.length>64||t.azimuth<0||t.azimuth>3||t.order<0||t.order>100||t.residents<0)
                throw new IllegalStateException("Bad charter "+t.id);
+            if(t.hauls<0||t.loads==null||t.loads.length!=3)throw new IllegalStateException("Bad stores "+t.id);
+            for(int i=0;i<t.loads.length;i++)if(t.loads[i]==null||!t.loads[i].valid(i+1,t))
+                throw new IllegalStateException("Bad local cargo "+t.id+"/"+(i+1));
         }
         for(int i=0;i<realms.length;i++){
             Realm r=realms[i];
@@ -695,5 +772,6 @@ public final class Expanse {
         }
         if(lastBattle==null||lastCost==null||lastDelivery==null||log.stream().anyMatch(l->l==null||l.text==null))
             throw new IllegalStateException("Invalid report");
+        edition=EDITION;
     }
 }

@@ -46,3 +46,14 @@ CP2 resolves membership for the entire tick before charging casualties. Repeated
 - **验证**　CP2 上复现 `"tru"`、`"NOPE"`、`4294967296`、`-0.5`、`100.5` 与缺失 `escortLosses` 的错误。修复后重复三次启动，原始异常值没有被改写为合法值。正常工地继续推进，1.2.0 在途四户按原记录接续。基础 Forge 和冰火联动各复测 64 次同刻阵亡，未漏记。共 16 个无头测试进程正常退出。所有异常输入均由隔离测试构造。
 
 This patch validates scalar values before Gson can coerce them. Invalid work indices retain their original JSON tokens and pause only the affected sites. A missing modern escort mask blocks unsafe recovery. An actual 1.2.0 save without that field remains readable. The negative controls and regression cases run in isolated Forge worlds.
+
+## CP3 · v1.2.1-cp3 · 本地物资交接 / Local cargo
+
+- **规则**　粮、木、石各有一个独立货位。收割成功后生成两份待交货。换旗后货主暂时不变，新领主的工人须到场接收，再将货物送至仓库。交接和入库的地点分开判定。换工、离场、停工和经过足够长时间都不会单独触发交付。
+- **去向**　仓容不足两份时整批暂存，腾出位置后一次入账。边镇荒废时记明货物损失，复兴不会找回旧货。拓境志显示每个工种的当前货物或最近收据，异常与交接另记入国史。原有攻城缴获和远行队承运仍各自结算。
+- **存档**　拓境账本格式 3 可读格式 2。旧版未保存的待交货无法补回。回退请一并恢复原世界副本。
+- **文件**　`DragonholdKingdoms-1.2.1-cp3-forge-1.18.2.jar` · 23,793,993 字节。
+- **SHA-256**　`3633c3b921b947be4f85b50ceaabeb10fe075ecc657fc13fd496e2b587d5a7cf`
+- **验证**　以 CP2 修补版复现读档丢粮和换旗直接入账。CP3 的四次独立启动依次读得 80/80、80/80、80/82、80/82，实际入库仅一趟。同主六种对照均为 82/80。修复摊位围栏和工坊导致的卡路。覆盖八套满级蓝图的 192 条交付路线，每套另跑三个工种的连续往返。复测木石分开交货、仓满、荒废、复兴、实际战役、损坏输入与存档升级。独立推演含两万次交付及两万轮经营，隔离环境完成 36 次无头 Forge 进程，含冰火传说。未进行图形客户端目测。
+
+Each town keeps one outstanding lot or the latest receipt per trade. A change of flag leaves the former owner on the receipt until a new worker accepts the goods at the handoff point. Only physical arrival at the depot credits the new owner. Full stores hold an entire lot. Abandonment records a loss. Four isolated server starts verified one delivery across both transitions and a final reload. Ledger edition 3 reads edition 2 but cannot reconstruct unrecorded cargo. Revert using a matching world copy.

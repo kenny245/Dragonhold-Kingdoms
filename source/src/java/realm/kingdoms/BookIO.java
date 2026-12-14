@@ -106,11 +106,15 @@ final class BookIO {
         return o;
     }
     static JsonObject json(byte[] bytes,int edition,String... fields){
+        return json(bytes,edition,edition,fields);
+    }
+    static JsonObject json(byte[] bytes,int first,int last,String... fields){
         try{
             String text=StandardCharsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(bytes)).toString();
             var data=object(JsonParser.parseString(text),fields);
             var version=data.getAsJsonPrimitive("edition");
-            if(version==null||!version.isNumber()||!Integer.toString(edition).equals(version.getAsString()))
+            int edition=version!=null&&version.isNumber()?Integer.parseInt(version.getAsString()):-1;
+            if(edition<first||edition>last||!Integer.toString(edition).equals(version.getAsString()))
                 throw new IllegalStateException("Unknown book edition");
             return data;
         }catch(java.nio.charset.CharacterCodingException e){throw new IllegalStateException("Invalid UTF-8 in ledger",e);}

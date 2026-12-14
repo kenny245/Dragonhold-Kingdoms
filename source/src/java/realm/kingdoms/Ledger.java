@@ -33,12 +33,13 @@ final class Ledger extends SavedData {
         var data=new Ledger();
         BookIO.require(n,Tag.TAG_BYTE_ARRAY,"History");
         BookIO.require(n,Tag.TAG_LONG_ARRAY,"FirstGrowth","Private");
-        var raw=BookIO.json(n.getByteArray("History"),Expanse.EDITION,
+        var raw=BookIO.json(n.getByteArray("History"),Expanse.FIRST_EDITION,Expanse.EDITION,
             "turn","remainder","charter","realms","towns","wars","journeys","log","rejected","nextWar");
         for(var r:raw.getAsJsonArray("realms"))BookIO.object(r,"id","grain","wood","stone","men","home","launches","treasury");
         // The two older releases predate precise edits and per-member rosters.
         // A partial *new* record cannot safely use their migration defaults.
-        boolean roster=raw.has("nextJourney")||raw.has("lastDelivery")||n.contains("EditsState");
+        int edition=raw.get("edition").getAsInt();
+        boolean roster=edition>=3||raw.has("nextJourney")||raw.has("lastDelivery")||n.contains("EditsState");
         if(roster){
             BookIO.object(raw,"nextJourney","lastDelivery");
             BookIO.require(n,Tag.TAG_INT_ARRAY,"EditsState");
@@ -48,6 +49,10 @@ final class Ledger extends SavedData {
             var t=BookIO.object(entry,"id","builder","occupier","x","y","z","stage","residents",
                 "order","biome","azimuth","name","made","base","surveyed","preserve");
             if(roster)BookIO.object(t,"escortLosses");
+            if(edition>=3){
+                BookIO.object(t,"loads","hauls");
+                for(var load:t.getAsJsonArray("loads"))BookIO.object(load,"job","source","owner","amount","state");
+            }else if(t.has("loads"))throw new IllegalStateException("Unexpected local cargo in old ledger");
             if(!BookIO.integer(t.get("cursor"))){
                 data.rawCursors.put(index,t.get("cursor"));
                 t.addProperty("cursor",-1);

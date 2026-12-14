@@ -240,6 +240,9 @@ public final class FrontierBook extends Screen {
             String stage=t.invalidWork()?"施工暂停 · "+t.delayReason():t.frozen?"停工 · "+t.reason+"，清障后复核":t.fallen()?"降旗 · 等候移民":
                 t.stage<1?"出发地 "+t.ax+" / "+t.az:!t.surveyed?"远方推演 · 到访后核验地块":
                 "现场 "+(t.made>0?label(t.made):"奠基")+"  ·  登记 "+t.households+" 户  ·  运回 "+t.hauls+" 趟";
+            int pending=0;
+            for(var lot:t.loads)if(lot.pending())pending+=lot.amount;
+            if(pending>0&&!stopped)stage="运回 "+t.hauls+" 趟  ·  待入库 "+pending+" 份  ·  悬停查货";
             text(g,font.plainSubstrByWidth(stage,206),LEFT,193,stopped||t.fallen()?TERRA:GREEN);
             text(g,"土 "+t.soil+"  林 "+t.forest+"  矿 "+t.rock+"  水 "+t.water,LEFT,206,MUTED);
             right(g,"民 "+t.people()+"  民心 "+t.order,RIGHT,206,IVORY);
@@ -254,7 +257,13 @@ public final class FrontierBook extends Screen {
             else if(t.stage==6)work="领主堡完工 · 已铺 "+t.roads+" 段道路";
             else work=WORK[t.stage+1]+"需  粮 "+cost(t.stage+1,1)+"  木 "+cost(t.stage+1,2)+"  石 "+cost(t.stage+1,3);
             text(g,font.plainSubstrByWidth(work,206),LEFT,219,stopped||!t.roadStatus().isEmpty()?TERRA:PALE);
-            if(in(mx,my,LEFT,190,210,42))tip=work+(t.censusNote.isEmpty()?"":" · "+t.censusNote);
+            if(in(mx,my,LEFT,190,210,42)){
+                tip=work+(t.censusNote.isEmpty()?"":" · "+t.censusNote);
+                for(var lot:t.loads){
+                    String cargo=lot.report(t.occupier);
+                    if(!cargo.isEmpty())tip+="\n"+cargo;
+                }
+            }
             button(g,target==t.id+128?"取消指引":"前往此地",LEFT,236,73,in(mx,my,LEFT,236,73,15),target==128+t.id);
         }else{
             mid(g,"选中一面王旗，查看它的边镇",MID,196,FAINT);
@@ -331,10 +340,15 @@ public final class FrontierBook extends Screen {
         orient(m);tip="";map(g,m,mx,my);heading(g,m,mx,my);
         if(mode==1)news(g,m,mx,my);else if(mode==2)battle(g,m,mx,my);else detail(g,m,mx,my);
         if(!tip.isBlank()){
-            tip=font.plainSubstrByWidth(tip,W-32);
-            int length=font.width(tip)+14;
-            int left=Mth.clamp(mx-length/2,8,W-8-length),top=my<36?my+14:my-19;
-            box(g,left,top,length,15,EDGE,INK);mid(g,tip,left+length/2,top+4,IVORY);
+            String[] lines=tip.split("\n",6);
+            int length=14,height=4+11*lines.length;
+            for(int i=0;i<lines.length;i++){
+                lines[i]=font.plainSubstrByWidth(lines[i],W-32);
+                length=Math.max(length,font.width(lines[i])+14);
+            }
+            int left=Mth.clamp(mx-length/2,8,W-8-length),top=my<height+12?my+14:my-height-4;
+            box(g,left,top,length,height,EDGE,INK);
+            for(int i=0;i<lines.length;i++)mid(g,lines[i],left+length/2,top+4+11*i,IVORY);
         }
         g.popPose();
     }

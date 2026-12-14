@@ -10,6 +10,7 @@
 | [v1.2.1-cp1](https://github.com/kenny245/Dragonhold-Kingdoms/tree/v1.2.1-cp1/source) | 验证账本保护和异常施工进度 · Protect ledgers and isolate invalid work |
 | [v1.2.1-cp2](https://github.com/kenny245/Dragonhold-Kingdoms/tree/v1.2.1-cp2/source) | 包含 CP1，修复同刻战损 · Include CP1 and settle same-tick casualties consistently |
 | [v1.2.1-cp2-fix1](https://github.com/kenny245/Dragonhold-Kingdoms/tree/v1.2.1-cp2-fix1/source) | 修复 [#1](https://github.com/kenny245/Dragonhold-Kingdoms/issues/1) 的存档字段误读 · Validate ledger value types |
+| [v1.2.1-cp3](https://github.com/kenny245/Dragonhold-Kingdoms/tree/v1.2.1-cp3/source) | 本地物资交接与入库 · Persist local cargo and settle deliveries once |
 
 以下专项命令以当前检出为准。复建早期检查点时使用其标签中的说明。
 Use the instructions in the matching tag when building earlier checkpoints.
@@ -123,6 +124,25 @@ python -B tests/quiet.py reuse cold
 `types` 核对布尔值、整数边界与护卫阵亡记录。后两条命令分别检查多次退出、施工原值、其他工地的进度和真实 1.2.0 旧记录。损坏的司法记录会暂停依赖它的操作。单个施工游标无法用整数表示时，该工地停止推进，原值仍保留在账本和恢复原件中。
 
 For a negative control, build the [CP2 tag](https://github.com/kenny245/Dragonhold-Kingdoms/tree/v1.2.1-cp2/source) separately. Copy its verified JAR into `.build` and run `python -B tests/quiet.py priorTypes`. Only that comparison expects the old lossy behavior. The current checks verify type and range rejection, preservation of the raw cursor token, unaffected sites, and the difference between missing modern data and a genuine pre-roster save.
+
+## CP3 · 本地产物 / Local cargo
+
+```powershell
+python -B tests/quiet.py cargo
+python -B tests/quiet.py reuse cargoRestart
+python -B tests/quiet.py reuse cargo ice
+python -B tests/quiet.py reuse routes
+python -B tests/quiet.py reuse routes ice
+python -B tests/quiet.py reuse types
+```
+
+在独立目录复建 [CP2 修补版](https://github.com/kenny245/Dragonhold-Kingdoms/tree/v1.2.1-cp2-fix1/source)，把核对过散列的 JAR 放进当前工程的 `.build`。运行 `python -B tests/quiet.py priorCargo` 可复现旧版的两条异常。新版的 `cargo` 验证换工、停工、实地寻路、易主、仓满和荒废。`cargoRestart` 在一个隔离世界里连续启动四个服务端进程，检查收割、交接、入库和再次读档。拓境志中悬停城镇详情可查三类货物的最近记录。
+
+`routes` 在八套满级蓝图的四个朝向中分别检查原主与易主后的粮、木、石路线，共 192 条。路线对照按需预置待交货物，工人自行寻路。另在每套城镇中让三个工种从实际作业到入库各完成至少两次。
+
+拓境账本从格式 2 升至 3。旧账已有的库存和趟数保留，旧版未写入存档的货物无法推算。请使用配套世界副本回退。
+
+For the negative control, build the linked CP2 patch separately, copy the matching JAR into `.build` and run `python -B tests/quiet.py priorCargo`. The four-process restart sequence keeps both stocks at 80 through handover. Only arrival at the depot changes the receiving stock to 82. The `routes` check covers 192 paths using all eight completed layouts, four rotations, two ownership cases and three trades. Its separate production check lets each worker gather and return at least twice. The last receipt per material is visible in the selected town’s tooltip. Edition 3 reads edition 2, retaining existing stocks and trip counts. Lots never written by older builds cannot be recovered.
 
 ## 恢复 / Recovery
 

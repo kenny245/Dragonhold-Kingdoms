@@ -163,6 +163,64 @@ public final class FrontierChecks {
         m.advance(geo,k->false,true);
         ok(m.realms[0].received==0&&m.realms[0].lostCrews==1&&m.journeys.isEmpty(),"recovered cargo lost before deposit");
     }
+    static void localCargo(){
+        // Compare the same real capture with and without three unbanked lots.
+        // Existing war spoils, national upkeep and the verdict must match.
+        boolean captured=false;
+        for(int order=100;order>=90&&!captured;order--){
+            var m=situation(order,15,2,0,2);var t=m.town(1);t.made=3;
+            var control=copy(m);var battle=m.wars.remove(0);
+            for(int job=1;job<=3;job++)ok(m.harvested(t,job)!=null,"local cut");
+            m.wars.add(battle);
+            ok(!m.deposit(t,t.loads[0],2),"siege pause");
+            m.advance(geo,k->false,true);control.advance(geo,k->false,true);
+            ok(m.lastBattle.equals(control.lastBattle)&&m.lastCost.equals(control.lastCost)&&
+                G.toJson(m.realms).equals(G.toJson(control.realms)),"no change to war spoils or casualties");
+            if(t.occupier!=1)continue;
+            captured=true;
+            ok(t.hauls==0&&m.log.stream().filter(l->l.text.contains("待移交")).count()==3,"capture no auto-credit");
+            for(int job=1;job<=3;job++){
+                var lot=t.loads[job-1];int room=m.realms[1].room(job);
+                ok(lot.owner==2&&lot.amount==2&&!m.deposit(t,lot,1)&&!m.deposit(t,lot,2),"old goods held");
+                ok(m.handover(t,lot,1)&&!m.handover(t,lot,1)&&m.realms[1].room(job)==room,"single handover");
+                ok(m.deposit(t,lot,1)&&!m.deposit(t,lot,1)&&m.realms[1].room(job)==room-2,"one receipt");
+            }
+            ok(t.hauls==3&&m.realms[1].harvest==6,"three independent jobs");
+        }
+        ok(captured,"capture fixture");
+        var m=situation(90,7,2,0,0);m.wars.clear();var t=m.town(1);t.made=3;
+        for(int job=1;job<=3;job++){
+            var lot=m.harvested(t,job);
+            ok(lot!=null&&m.harvested(t,job)==null,"one lot per lane");
+            m.occupy(t,3);m.occupy(t,4);t.frozen=true;
+            ok(!m.handover(t,lot,4),"work suspended");t.frozen=false;
+            ok(!m.handover(t,lot,3)&&m.handover(t,lot,4),"only present crown");
+            m.occupy(t,2);
+            ok(!m.deposit(t,lot,2)&&m.handover(t,lot,2),"second change after signature");
+            var r=m.realms[2];r.receive(job,r.room(job));
+            ok(!m.deposit(t,lot,2)&&lot.state==LocalLoad.State.FULL,"full");
+            m=copy(m);t=m.town(1);r=m.realms[2];lot=t.loads[job-1];
+            r.receive(job,-1);
+            ok(!m.deposit(t,lot,2)&&r.room(job)==1,"one free slot held");
+            r.receive(job,-1);
+            ok(m.deposit(t,lot,2)&&r.room(job)==0,"whole lot deposited");
+        }
+        for(int n=0;n<20000;n++){
+            int job=n%3+1;var stale=t.loads[job-1];var lot=m.harvested(t,job);
+            var r=m.realms[2];r.receive(job,-2);
+            ok(!m.deposit(t,stale,2)&&m.deposit(t,lot,2)&&!m.deposit(t,lot,2),"old receipt cannot cash next lot");
+            if(n%101==0){m=copy(m);t=m.town(1);}
+        }
+        ok(t.hauls==20003&&m.realms[2].harvest==40006&&t.loads.length==3,"bounded receipts");
+        for(int j=1;j<=3;j++)m.harvested(t,j);
+        t.order=t.residents=0;m.advance(geo,k->false,false);m=copy(m);t=m.town(1);
+        ok(t.fallen()&&Arrays.stream(t.loads).allMatch(l->l.state==LocalLoad.State.LOST),"fallen town loss");
+        for(int i=0;i<90&&t.fallen();i++)m.advance(geo,k->false,false);
+        ok(!t.fallen()&&t.revival==1,"revival");
+        for(var l:t.loads)ok(!m.deposit(t,l,t.occupier)&&!m.handover(t,l,t.occupier),"no revival of cargo");
+        ok(t.hauls==20003&&m.harvested(t,1)!=null,"new production after recovery");
+        System.out.println("CP3 paired capture, 3 trades, repeated crowns, 20000 receipts, complete loss and revival PASS");
+    }
     static void tick(Expanse m,int n){
         if(n%173==0)m.permit(!m.charter);
         int before=m.realms[0].launches;
@@ -200,7 +258,7 @@ public final class FrontierChecks {
     public static void main(String[] args)throws Exception{
         geo=OldBehaviour.survey();
         historic(Path.of(args[0]));
-        monotone();muster();camps();expeditions();stores();endurance();
+        monotone();muster();camps();expeditions();stores();localCargo();endurance();
         System.out.println("FRONTIER PASS "+tests);
     }
 }

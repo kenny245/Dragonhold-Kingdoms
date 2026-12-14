@@ -14,7 +14,7 @@ import static realm.kingdoms.Expanse.*;
  * when a player is nearby. Farmers, sawyers and masons make bounded work cycles. */
 final class Labour {
     private final Map<Integer,Pioneer> gang=new HashMap<>();
-    private final Map<Integer,Integer> loading=new HashMap<>(),retire=new HashMap<>();
+    private final Map<Integer,Integer> retire=new HashMap<>();
     private int idleTime;
     private final Frontier f;
     private final ServerLevel w;
@@ -216,32 +216,51 @@ final class Labour {
             courier.work(ahead==null?a:ahead,mission.mission()+"队 · "+(back?"返回":"出发自")+t.name,false);
         }
     }
+    private void carry(Town t,Site base,LocalLoad lot,int type){
+        boolean transfer=lot.needsTransfer(t.occupier);
+        BlockPos handoff=base.at(0,1,4),store=base.at(lot.job==1?-3:3,1,0);
+        BlockPos target=transfer?handoff:store;
+        // The inner corners of the market stalls are fenced. A new crew
+        // approaches the handoff from the open road, not from inside a stall.
+        var u=at(t,lot.job+1,type,transfer?base.at(0,1,8):handoff,true);
+        if(u==null||u.hiding()||!Watch.loaded(w,target,1)||f.watch.court.response.unsafe(target))return;
+        boolean waiting=lot.state==LocalLoad.State.FULL;
+        u.equip(!transfer&&!waiting);
+        u.work(target,t.name+(transfer?" · 到场交接":waiting?" · 仓满暂存":" · 运回仓库"),false);
+        // Hiring a replacement is not a receipt. Return on the assigned job
+        // before acknowledging it, even if the worker spawned near the target.
+        if(u.assignment!=lot){u.assignment=lot;return;}
+        if(transfer){
+            if(target.distToCenterSqr(u.position())<6&&Watch.clear(w,target)&&f.sim.handover(t,lot,u.house())){
+                f.changed();u.equip(true);
+            }
+        }else if(target.distToCenterSqr(u.position())<6){
+            if(f.sim.deposit(t,lot,u.house())){
+                w.sendParticles(ParticleTypes.HAPPY_VILLAGER,u.getX(),u.getY()+1.6,u.getZ(),3,.22,.22,.22,.01);
+                u.assignment=null;u.equip(false);f.changed();
+            }else if(!waiting&&lot.state==LocalLoad.State.FULL){
+                u.equip(false);f.changed();
+            }
+        }
+    }
     void collect(Town t,Charter plan){
-        if(t.frozen||t.fallen()||!f.sim.active(t.occupier)||t.made<2||f.sim.contest(t.id)!=null||w.isNight())return;
+        if(w.isNight()||!f.sim.canCollect(t))return;
         Site base=Charter.base(t);
         for(int j=1;j<=(t.made>=3?3:1);j++){
-            int key=t.id*10+j+1;
             int type=j==1?Pioneer.FARMHAND:j==2?Pioneer.LOGGER:Pioneer.MINER;
+            var lot=t.loads[j-1];
+            if(lot.pending()){carry(t,base,lot,type);continue;}
             int round=now+t.id*3+j*4;
             int tick=Math.floorMod(round,32);
-            var stock=base.at(j==1?-3:3,1,0);
             List<Charter.Task> points=j==1?plan.crops:j==2?plan.logs:plan.quarry;
             if(points.isEmpty())continue;
             var task=points.get(Math.floorMod(round/32,points.size()));
             BlockPos pos=base.at(task.x(),task.y(),task.z());
-            BlockPos aim=base.at(j==1?-2:j==2?4:task.x(),1,j==3?16:task.z());
+            // Face the quarry from outdoors. The other side backs onto the
+            // closed workshop and may strand a new hire inside the building.
+            BlockPos aim=base.at(j==1?-2:j==2?4:task.x(),1,j==3?18:task.z());
             var u=at(t,j+1,type,aim,true);
             if(u==null||u.hiding())continue;
-            boolean loaded=loading.containsKey(key);
-            if(loaded){
-                u.equip(true);u.work(stock,t.name+" · 运回仓库",false);
-                if(stock.distToCenterSqr(u.position())<14||tick==31){
-                    f.sim.localProduce(t,j,loading.remove(key));
-                    w.sendParticles(ParticleTypes.HAPPY_VILLAGER,u.getX(),u.getY()+1.6,u.getZ(),3,.22,.22,.22,.01);
-                    f.ledger.setDirty();u.equip(false);
-                }
-                continue;
-            }
             u.work(aim,t.name+(j==1?" · 收割麦田":j==2?" · 整理木材":" · 开采石料"),tick>=9&&tick<=13);
             if(tick<8||tick>16||t.held(pos.getX()-t.x,pos.getZ()-t.z)||f.ledger.claims.at(w,pos))continue;
             // Cut only a marked stack. The working face is replenished from this site's
@@ -251,19 +270,19 @@ final class Labour {
             boolean success=false;
             if(j==1&&s.getBlock() instanceof CropBlock crop){
                 if(crop.isMaxAge(s)){
-                    w.setBlock(pos,crop.getStateForAge(1),Masonry.FLAGS);success=true;
+                    success=w.setBlock(pos,crop.getStateForAge(1),Masonry.FLAGS);
                 }else if(tick==12){
                     w.setBlock(pos,crop.getStateForAge(Math.min(crop.getMaxAge(),s.getValue(crop.getAgeProperty())+2)),Masonry.FLAGS);
                 }
             }else if(j!=1&&s==task.state()){
                 var lower=j==2?Blocks.OAK_SLAB.defaultBlockState():Blocks.COBBLESTONE_SLAB.defaultBlockState();
-                w.setBlock(pos,lower,Masonry.FLAGS);
-                success=true;
+                success=w.setBlock(pos,lower,Masonry.FLAGS);
             }else if(j!=1&&(j==2?s.is(Blocks.OAK_SLAB):s.is(Blocks.COBBLESTONE_SLAB))){
                 w.setBlock(pos,task.state(),Masonry.FLAGS);
             }
             if(success){
-                loading.put(key,2);u.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
+                u.assignment=f.sim.harvested(t,j);f.changed();
+                u.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
                 w.sendParticles(ParticleTypes.COMPOSTER,pos.getX()+.5,pos.getY()+1.15,pos.getZ()+.5,6,.2,.16,.2,.04);
             }
         }

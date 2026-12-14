@@ -25,6 +25,7 @@ public final class Pioneer extends PathfinderMob {
     private int pause,refuge;
     private int work;
     int project,journey,traveller=-1;
+    Expanse.LocalLoad assignment; // temporary work order, never the inventory
     int updated;
     private String dispatch="";
     Pioneer(EntityType<? extends Pioneer> type,Level level){

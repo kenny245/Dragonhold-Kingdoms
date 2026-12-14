@@ -158,6 +158,26 @@ final class BookChecks {
         var kept=Ledger.read(nbt(travelling())).sim.town(1);
         check(kept.escortLosses==1&&kept.residents==4,"valid escort mask retained");
         say("CP2-fix1 exact field checks PASS "+count);
+        cargoFields();
+    }
+    private static JsonObject grain(JsonObject root){
+        return first(root).getAsJsonArray("loads").get(0).getAsJsonObject();
+    }
+    private void cargoFields()throws Exception{
+        var l=sample();var t=l.sim.town(1);t.made=t.stage=2;
+        l.sim.harvested(t,1);l.sim.occupy(t,2);
+        for(String name:List.of("job","source","owner","amount","state"))
+            invalidFrontier("missingLot"+name,change(l,"History",o->grain(o).remove(name)));
+        invalidFrontier("lostLots",change(l,"History",o->first(o).remove("loads")));
+        invalidFrontier("emptyLane",change(l,"History",o->first(o).getAsJsonArray("loads").remove(1)));
+        invalidFrontier("badLotSize",change(l,"History",o->grain(o).addProperty("amount",3)));
+        invalidFrontier("nullOwner",change(l,"History",o->grain(o).add("owner",JsonNull.INSTANCE)));
+        invalidFrontier("badLotOwner",change(l,"History",o->grain(o).addProperty("owner",8)));
+        invalidFrontier("badLotPhase",change(l,"History",o->grain(o).addProperty("state","REPAID")));
+        invalidFrontier("spuriousPayment",change(l,"History",o->grain(o).addProperty("state","RECEIVED")));
+        invalidFrontier("lotWrongVersion",change(l,"History",o->o.addProperty("edition",2)));
+        check(Ledger.read(nbt(l)).sim.town(1).loads[0].needsTransfer(2),"intact load still pending");
+        say("CP3 storage corruption checks PASS "+count);
     }
     private void faults()throws Exception{
         Path empty=Files.createDirectory(sandbox.resolve("fresh"));
