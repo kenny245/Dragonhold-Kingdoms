@@ -177,6 +177,11 @@ public final class Expanse {
         }
         public boolean fallen(){return occupier<0;}
         public boolean invalidWork(){return hold==INVALID_WORK;}
+        /** Do not finance another district while the current paid job
+         * is on hold. A distant town with no observed hold can still grow. */
+        boolean expansionPaused(){
+            return frozen||invalidWork()||stage>made&&hold!=OPEN;
+        }
         public String delayReason(){
             if(invalidWork())return "工序编号越界";
             if(frozen)return reason.isEmpty()?"长期停工":reason;
@@ -598,7 +603,7 @@ public final class Expanse {
         if(rank>0&&(nation!=0||loyalty>=42)&&q.grain>34&&t.order>42&&t.residents<rank*2+3&&t.age%4==0){t.residents++;q.grain-=2;}
         // A paid upgrade retains its rank and construction cursor. Do not
         // reserve another district or spend again while this one is held.
-        if(t.stage>=6||t.invalidWork()||t.frozen)return;
+        if(t.stage>=6||t.expansionPaused())return;
         int k=t.stage+1;
         if(contest(t.id)!=null||t.order<25){t.waiting=4;return;}
         t.waiting=q.need(k);if(t.waiting!=0){t.stalls++;return;}

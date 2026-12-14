@@ -119,7 +119,7 @@ public final class Watch {
         MinecraftServer server=ServerLifecycleHooks.getCurrentServer();
         if(server==null)return;
         var level=server.overworld();
-        if(level==null||level.players().isEmpty()&&live==null)return;
+        if(level==null||server.getPlayerList().getPlayers().isEmpty()&&live==null)return;
         if(live==null||live.world!=level)live=new Watch(level);
         if(live.court==null){
             if(server.getTickCount()%20==0)live.dispatch();

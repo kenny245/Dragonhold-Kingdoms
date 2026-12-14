@@ -16,6 +16,7 @@
 | [v1.2.1-cp6](https://github.com/kenny245/Dragonhold-Kingdoms/tree/v1.2.1-cp6/source) | 扩建受阻时保留城镇经营 · Keep established towns working during construction holds |
 | [v1.2.1-cp7](https://github.com/kenny245/Dragonhold-Kingdoms/tree/v1.2.1-cp7/source) | 容量满额时保护与撤销 · Retain reversible edits under pressure |
 | [v1.2.1-cp8](https://github.com/kenny245/Dragonhold-Kingdoms/tree/v1.2.1-cp8/source) | 统一权限与分段时限 · Align reports and live server decisions |
+| [v1.2.1-cp8-fix1](https://github.com/kenny245/Dragonhold-Kingdoms/tree/v1.2.1-cp8-fix1/source) | 跨维度户籍与停工扣料 · Resident deaths and work holds |
 
 以下专项命令以当前检出为准。复建早期检查点时使用其标签中的说明。
 Use the instructions in the matching tag when building earlier checkpoints.
@@ -226,6 +227,19 @@ python -B tests/quiet.py reuse ownerOrders ice
 - 拓境账本沿用格式 5。拓境志消息协议升至 2，客户端与服务端请配套使用同一检查点。切换版本保留完整世界副本。
 
 In a 36-point case without further events, expulsion ends at tick 4,200 and trade resumes at tick 12,600. Ordinary visitors and the simulated host have separate fixtures. Only the two `ownerOrders` tests attach the synthetic owner fixture to a disposable GameTestServer copy. Production builds exclude test classes and test hooks. The tests check the real report codecs, current decisions at confirmation, repeated relief requests, and normal and quick-move purchases in actual merchant menus. Build CP7 separately for the negative control. CP8 retains ledger edition 5 and uses frontier channel version 2. Use matching game and server builds.
+
+## CP8-Fix1 · [Issue #2](https://github.com/kenny245/Dragonhold-Kingdoms/issues/2) · 户籍和停工 / Residents and holds
+
+```powershell
+python -B tests/quiet.py netherHomes
+python -B tests/quiet.py reuse netherBorder
+python -B tests/quiet.py reuse netherHomes ice
+python -B tests/quiet.py reuse netherBorder ice
+```
+
+将单独复建的 [CP8](https://github.com/kenny245/Dragonhold-Kingdoms/tree/v1.2.1-cp8/source) 成品放入 `.build`，核对散列后可运行 `python -B tests/quiet.py reuse priorAudit1` 复现旧问题。测试在下界加载同一 UUID 的居民，触发实际死亡事件并重启两次。额外测试覆盖取消、获救、重复消息、边镇及等待让路、避龙和避险。使用 `tests/rules.py` 独立检查筹备进度与收费。
+
+Use the verified CP8 JAR for the negative control. The Nether tests transfer the saved resident identity into a second server level, trigger a real fatal event and verify the overworld register. Independent simulations test eight construction holds, continuity across saves, and the single debit after release.
 
 ## 恢复 / Recovery
 

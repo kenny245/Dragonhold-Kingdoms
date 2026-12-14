@@ -48,6 +48,9 @@ public final class ForgeCheck {
                 case "priorNotice" -> NoticeCase.prior(new Scenario(server,w));
                 case "notices","noticesice" -> Notices.run(new Scenario(server,w));
                 case "ownerOrders","ownerOrdersice" -> OwnerOrders.run(new Scenario(server,w));
+                case "priorAudit1" -> LossAndWork.run(new Scenario(server,w),phase);
+                case "netherBorder","netherBorderice" -> LossAndWork.run(new Scenario(server,w),phase);
+                case "vacancyStart","vacancyDue","vacancyClosed" -> LossAndWork.run(new Scenario(server,w),phase);
                 case "cargo","cargoice" -> CargoChecks.run(new Scenario(server,w));
                 case "cut","sign","deliver","receipt" -> CargoChecks.restart(new Scenario(server,w),phase);
                 case "routes","routesice" -> CargoRoutes.run(new Scenario(server,w));

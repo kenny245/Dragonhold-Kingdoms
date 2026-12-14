@@ -103,6 +103,7 @@ final class Frontier {
     void casualty(LivingEntity body,DamageSource source){
         if(body instanceof Pioneer p)workers.casualty(p);
         if(body instanceof net.minecraft.world.entity.npc.Villager v)lostHome(v);
+        if(body.level!=world)return;
         var cause=source.getEntity();
         if(cause==null)return;
         var name=ForgeRegistries.ENTITIES.getKey(cause.getType());
@@ -123,7 +124,7 @@ final class Frontier {
         if(t.residents>0){
             t.residents--;
             Battle b=sim.contest(t.id);
-            if(b!=null&&sim.turn>=b.arrival)b.civilians++;
+            if(v.level==world&&b!=null&&sim.turn>=b.arrival)b.civilians++;
         }
         t.order=Math.max(0,t.order-2);
         t.households=watch.book.occupied(t.id);changed();

@@ -266,6 +266,29 @@ public final class FrontierChecks {
         for(var r:m.realms)r.nextMission=900;
         return m;
     }
+    static void interruptedWorks(){
+        for(int hold:new int[]{PRIVATE,OBSTRUCTED,DRAGON,ALARM,UNLOADED,CREW,SIEGE,UNCERTAIN}){
+            var m=heldSite(2,3);var t=m.town(1);
+            t.frozen=hold==PRIVATE||hold==UNCERTAIN;t.hold=hold;t.progress=39;t.cursor=2;
+            var r=m.realms[2];r.grain=160;r.wood=r.stone=145;
+            var fixed=copy(m);fixed.town(1).frozen=true;fixed.town(1).hold=PRIVATE;
+            m.danger(t,"龙袭",36);fixed.danger(fixed.town(1),"龙袭",36);
+            for(int n=1;n<=28;n++){
+                m.advance(geo,k->false,false);fixed.advance(geo,k->false,false);
+                if(n==3||n==18){m=copy(m);t=m.town(1);}
+                ok(t.age==n&&t.trauma==0&&t.cursor==2&&t.stage==3&&t.made==2&&t.progress==39,"hold "+hold);
+                ok(G.toJson(m.realms).equals(G.toJson(fixed.realms)),"only upkeep and normal production");
+            }
+            t.hold=OPEN;t.frozen=false;
+            m.advance(geo,k->false,false);fixed.advance(geo,k->false,false);
+            r=m.realms[2];var other=fixed.realms[2];
+            ok(t.stage==4&&t.progress==0&&other.grain-r.grain==14&&other.wood-r.wood==36&&other.stone-r.stone==24,"one charge on release");
+            t.hold=hold;m=copy(m);
+            m.advance(geo,k->false,false);
+            ok(m.town(1).stage==4&&m.town(1).progress==0&&m.town(1).cursor==2,"new hold preserves paid work");
+        }
+        System.out.println("Fix1 eight holds, 28 watches, rollback-free progress and one resumed charge PASS");
+    }
     static void settledProduction(){
         var m=heldSite(5,6);var t=m.town(1);m.danger(t,"龙袭",36);
         var clear=copy(m);var control=clear.town(1);control.frozen=false;control.stage=5;
@@ -381,7 +404,7 @@ public final class FrontierChecks {
     public static void main(String[] args)throws Exception{
         geo=OldBehaviour.survey();
         historic(Path.of(args[0]));
-        monotone();muster();camps();expeditions();stores();localCargo();migrations();settledProduction();mandates();endurance();
+        monotone();muster();camps();expeditions();stores();localCargo();migrations();interruptedWorks();settledProduction();mandates();endurance();
         System.out.println("FRONTIER PASS "+tests);
     }
 }

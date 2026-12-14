@@ -83,13 +83,19 @@ final class Court implements Justice.Sink {
         });
         bus.addListener(EventPriority.LOWEST,false,LivingDeathEvent.class,e->{
             var v=e.getEntityLiving();if(!(v.level instanceof ServerLevel w))return;
-            var c=Watch.court(w);
+            // Only residents take their home record across dimensions.
+            // Keep interactions, combat reports and alerts local to the overworld.
+            var main=w.getServer().overworld();
+            if(w!=main&&!(v instanceof Villager resident&&(ResidentIndex.slot(resident)>=0||
+                ResidentIndex.site(resident.getPersistentData())>=3)))return;
+            var c=Watch.court(main);
             if(c==null||c.watch.retired(v))return;
             // A duplicate that is cancelled later must not replace a valid
             // notification. A cancelled attempt can still be followed by a death.
             var prior=c.deaths.get(v);
             if(prior!=null&&!prior.isCanceled())return;
             c.deaths.put(v,e);
+            if(w!=main)return;
             // Covers a lethal effect that did not take the usual damage path.
             if(attacker(e.getSource())!=null&&citizen(v)&&c.blows.stream().noneMatch(b->b.victim==v&&b.damage==e.getSource()))
                 c.damage(v,e.getSource(),Math.max(v.getMaxHealth(),1));

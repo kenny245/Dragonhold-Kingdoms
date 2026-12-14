@@ -113,3 +113,13 @@ The ordinary capacity remains 65,536 simultaneous records. Extra edits with a co
 - **验证**　CP7 对照复现了 630 秒误报、签令资格偏差及过期交易。独立推演比较 4,395 个时限边界，并运行两万轮经营。干净环境共完成 89 次无头 Forge 启动，含历版对照、冰火传说、存档升级及 CP5 至 CP8 的专项回归。主人权限由隔离测试服中的合成身份验证。未打开图形客户端。
 
 Expulsion and trade refusal now have independent deadlines. New dispatches use the same mandate in the report and at confirmation. Existing routes continue under low morale, while the separate revolt rules still apply. A changed debt, stale relief request, revoked trade permission or outdated price cannot complete the original transaction. The host tests use a synthetic role on an isolated GameTestServer. Ledger edition 5 remains supported and the frontier protocol is version 2.
+
+## CP8-Fix1 · v1.2.1-cp8-fix1 · [Issue #2](https://github.com/kenny245/Dragonhold-Kingdoms/issues/2) · P1
+
+- **户籍**　CP8 在下界发生真实死亡后仍保留原 UUID。修复后，同一服务器的居民沿用原户籍及刻末死亡核验。寒枝堡第 200 刻记空缺，重启后第 12,199 刻仍为七户，第 12,200 刻补回八户。其他七人的身份、职业、交易经验和商品使用次数保持不变。边镇扣一次人口，异维度的死亡地点不会触发主世界同坐标的围城伤亡或龙袭。
+- **停工**　二期完工、三期已付、四期进度 39/40。等待让路、避龙、避险在 CP8 的首轮库存为 145/112/125，28 轮后已付到六期。修复后与建筑阻挡组一样，首轮库存为 159/148/149（粮/木/石），28 轮后仍为三期。复工后只付一次 14 粮、36 木、24 石。
+- **验证**　独立推演覆盖八类停工和经营连续性。隔离环境共 8 次无头 Forge 启动，含前序对照、实际下界实体、重启及冰火传说。未打开图形客户端。沿用格式 5，无法从旧记录倒推未登记的历史死亡。
+- **文件**　`DragonholdKingdoms-1.2.1-cp8-fix1-forge-1.18.2.jar` · 23,817,535 字节。
+- **SHA-256**　`b202688cfa0c6e28e6c48eebe6098014ed0a40e23e1a0cf816db03ffd422b49a`
+
+A confirmed death in another dimension clears the original household once. The capital replacement waits 12,000 ticks, including time before restart. A sustained hold preserves paid work and postpones the next debit without interrupting normal upkeep. No save format change.
