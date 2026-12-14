@@ -91,6 +91,38 @@ public final class FrontierChecks {
         b=new Battle();b.gone=99;b.foes=5;b.force=6;b.local=4;b.normalize();
         ok(b.remaining(0)==0&&b.remaining(1)==0&&b.gone==6&&b.foes==4,"clamp old overcount");
     }
+    static void resiting(){
+        var m=OldBehaviour.create(geo,1);var t=m.town(1);
+        for(var realm:m.realms)realm.next=realm.nextMission=2000;
+        while(t.stage!=1)m.advance(geo,k->false,false);
+        int rejected=t.tile();String name=t.name;
+        var r=m.realms[0];int paid=m.claimed;
+        m.unsuitable(geo,t,"私人用地",k->true);
+        ok(t.awaitingSite()&&t.zone()==0&&t.tile()==rejected&&t.siteMessage().contains("暂无合适地块"),"honest pending site");
+        m=copy(m);t=m.town(1);
+        for(int n=0;n<12;n++)m.advance(geo,k->true,false);
+        ok(t.reroutes==1&&t.age==0&&t.residents==4&&m.realms[0].launches==1,"no repeated claim");
+        var held=copy(m);
+        var reserved=geo.seek(m,0,t.id,k->false);
+        ok(reserved!=null,"there is a potential alternative");
+        int protectedLand=reserved.cell().key();
+        m.advance(geo,k->k==protectedLand,false);held.advance(geo,k->true,false);
+        ok(!t.frozen&&t.id==1&&t.name.equals(name)&&t.stage==1&&t.residents==4&&t.tile()!=protectedLand&&
+            t.tile()!=rejected&&t.reroutes==1&&m.realms[0].launches==1&&m.claimed==paid,"existing charter retargeted");
+        r=m.realms[0];var same=held.realms[0];
+        ok(r.grain==same.grain&&r.wood==same.wood&&r.stone==same.stone&&r.home==same.home,"no second fee or migration");
+        var done=copy(m);var chosen=done.town(1).tile();
+        for(int i=0;i<60;i++)done.advance(geo,k->false,false);
+        ok(done.town(1).tile()==chosen&&done.town(1).stage==6&&done.realms[0].launches==1,"stable choice and old paid ranks");
+        var many=OldBehaviour.create(geo,1);
+        while(many.town(1).stage<1)many.advance(geo,k->false,false);
+        many.unsuitable(geo,many.town(1),"断崖",k->true);
+        many=copy(many);
+        while(many.turn<1000)many.advance(geo,k->false,false);
+        ok(many.realms[0].launches==4&&many.towns.stream().filter(a->a.builder==0&&a.stage==6&&!a.frozen).count()==4,
+            "1000 watches: original team recovers, other teams continue");
+        System.out.println("Fix2 original charter resumed, protected alternatives skipped, all four orange towns at rank 6 PASS");
+    }
     static void camps(){
         var s=new Expanse();s.permit(true);s.send(geo,s.realms[0],x->false);
         while(s.town(1).stage!=1)s.advance(geo,x->false,true);
@@ -404,7 +436,7 @@ public final class FrontierChecks {
     public static void main(String[] args)throws Exception{
         geo=OldBehaviour.survey();
         historic(Path.of(args[0]));
-        monotone();muster();camps();expeditions();stores();localCargo();migrations();interruptedWorks();settledProduction();mandates();endurance();
+        monotone();muster();camps();resiting();expeditions();stores();localCargo();migrations();interruptedWorks();settledProduction();mandates();endurance();
         System.out.println("FRONTIER PASS "+tests);
     }
 }

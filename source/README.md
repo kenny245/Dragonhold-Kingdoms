@@ -17,6 +17,7 @@
 | [v1.2.1-cp7](https://github.com/kenny245/Dragonhold-Kingdoms/tree/v1.2.1-cp7/source) | 容量满额时保护与撤销 · Retain reversible edits under pressure |
 | [v1.2.1-cp8](https://github.com/kenny245/Dragonhold-Kingdoms/tree/v1.2.1-cp8/source) | 统一权限与分段时限 · Align reports and live server decisions |
 | [v1.2.1-cp8-fix1](https://github.com/kenny245/Dragonhold-Kingdoms/tree/v1.2.1-cp8-fix1/source) | 跨维度户籍与停工扣料 · Resident deaths and work holds |
+| [v1.2.1-cp8-fix2](https://github.com/kenny245/Dragonhold-Kingdoms/tree/v1.2.1-cp8-fix2/source) | 改址重试与撤销复核 · Retrying sites and draining edit checks |
 
 以下专项命令以当前检出为准。复建早期检查点时使用其标签中的说明。
 Use the instructions in the matching tag when building earlier checkpoints.
@@ -240,6 +241,19 @@ python -B tests/quiet.py reuse netherBorder ice
 将单独复建的 [CP8](https://github.com/kenny245/Dragonhold-Kingdoms/tree/v1.2.1-cp8/source) 成品放入 `.build`，核对散列后可运行 `python -B tests/quiet.py reuse priorAudit1` 复现旧问题。测试在下界加载同一 UUID 的居民，触发实际死亡事件并重启两次。额外测试覆盖取消、获救、重复消息、边镇及等待让路、避龙和避险。使用 `tests/rules.py` 独立检查筹备进度与收费。
 
 Use the verified CP8 JAR for the negative control. The Nether tests transfer the saved resident identity into a second server level, trigger a real fatal event and verify the overworld register. Independent simulations test eight construction holds, continuity across saves, and the single debit after release.
+
+## CP8-Fix2 · [Issue #2](https://github.com/kenny245/Dragonhold-Kingdoms/issues/2) · 再次选址与撤销 / Resiting and edit checks
+
+```powershell
+python -B tests/quiet.py auditSites
+python -B tests/quiet.py reuse auditSites ice
+python -B tests/quiet.py reuse editWave
+python -B tests/quiet.py reuse claims
+```
+
+将核验过的 [CP8-Fix1](https://github.com/kenny245/Dragonhold-Kingdoms/tree/v1.2.1-cp8-fix1/source) 放入 `.build` 后，运行 `python -B tests/quiet.py reuse priorAudit2` 对照旧行为。`python -B tests/quiet.py reuse editRepair` 先用旧程序保存已经耗尽名额的首营和漏复核的四条记录，再以当前版本恢复。测试在隔离 Forge 世界里批量放置和撤销玻璃，调用与玩家编辑事件相同的记录入口。不同批次在自然加载后执行 512 次复核，核对残留、首选地及区块数量。
+
+Use a verified CP8-Fix1 JAR in `.build` to run the negative control and the two-process upgrade. The fixtures exercise a stranded first charter at the launch cap, real block state changes, placement rollback before shutdown, and repeated reads of the same world. No world outside the temporary test server is used.
 
 ## 恢复 / Recovery
 

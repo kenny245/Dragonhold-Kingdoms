@@ -184,6 +184,7 @@ public final class Expanse {
         }
         public String delayReason(){
             if(invalidWork())return "工序编号越界";
+            if(awaitingSite())return "暂无合适地块，等候改址";
             if(frozen)return reason.isEmpty()?"长期停工":reason;
             return switch(hold){
                 case DRAGON->"避龙";case OBSTRUCTED->"等待让路";case ALARM->"避险停工";case SIEGE->"战时停工";
@@ -204,6 +205,10 @@ public final class Expanse {
         }
         boolean blockedCamp(){return frozen&&made==0;}
         public boolean virgin(){return !surveyed&&made==0&&cursor==0;}
+        public boolean awaitingSite(){return frozen&&reroutes>0&&virgin()&&!invalidWork()&&stage>0;}
+        public String siteMessage(){
+            return name+(frozen?"原址因"+reason+"不适用，暂无合适地块，原队将继续选址。":"已重新选址，目的地已更新至 "+x+" / "+z+"。");
+        }
         public boolean held(int dx,int dz){
             int k=(dz+32)*64+dx+32;
             return k>=0&&k<4096&&k/64<preserve.length&&(preserve[k/64]&(1L<<(k&63)))!=0;
@@ -220,7 +225,7 @@ public final class Expanse {
         private int interpolate(int a,int b,int now){return stage>0?b:a+(b-a)*clip(now-turns,0,Math.max(1,due-turns))/Math.max(1,due-turns);}
         public int people(){return fallen()?0:residents;}
         public int standing(){return 1+Math.max(0,stage-1)+order/25;}
-        public int zone(){return stage<1||fallen()?0:96+stage*36+Math.min(60,residents*2);}
+        public int zone(){return stage<1||fallen()||awaitingSite()?0:96+stage*36+Math.min(60,residents*2);}
     }
     /** Two named positions on each expedition. Absence of the local proxy is never a death. */
     public static final class Journey {
@@ -413,16 +418,39 @@ public final class Expanse {
         note(r.id,-1,0,t,flag(r.id)+"斥候出发，勘察"+t.name+"一带");
         return Launch.READY;
     }
-    public void unsuitable(Survey world,Town t,String why,IntPredicate veto){
-        if(!t.virgin())return;
-        int main=t.occupier>=0?t.occupier:t.builder;
-        rejected.add(t.tile());t.relocating=true;t.reroutes++;
-        String old=t.name;
+    public String unsuitable(Survey world,Town t,String why,IntPredicate veto){
+        if(!t.virgin()||t.invalidWork()||t.awaitingSite()||t.stage<1)return null;
+        rejected.add(t.tile());t.reroutes++;t.reason=why;
+        if(!relocate(world,t,veto)){
+            t.frozen=true;
+            note(t.occupier,-1,4,t,t.siteMessage());
+        }
+        return t.siteMessage();
+    }
+    /** Retain the same charter, households, paid rank and work history.
+     * A failed search neither rejects another tile nor creates a new party. */
+    private boolean relocate(Survey world,Town t,IntPredicate veto){
+        int main=t.fallen()?t.builder:t.occupier;
+        t.relocating=true;
         var d=world.seek(this,main,t.id,veto);
-        if(d==null){t.reason=why;t.frozen=true;t.relocating=false;return;}
+        t.relocating=false;
+        if(d==null)return false;
         assign(world,t,d,main);
-        t.firstVisit=-1;
-        note(main,-1,0,t,old+"避开"+why+"，已重新选址");
+        t.firstVisit=-1;t.frozen=false;t.hold=OPEN;t.blockedAt=-1;t.lastNear=0;
+        note(main,-1,0,t,t.siteMessage());
+        return true;
+    }
+    private void retrySite(Survey geo,IntPredicate veto){
+        // At most one additional search per watch. Rotate independently
+        // of the launch cap, including when the former site is unloaded.
+        int n=towns.size();
+        for(int i=0;i<n;i++){
+            var t=towns.get((turn+i)%n);
+            if(t.awaitingSite()){
+                relocate(geo,t,veto);
+                return;
+            }
+        }
     }
     public void danger(Town t,String cause,int amount){
         if(t.fallen()||t.stage<1||t.ravaged+8>turn)return;
@@ -818,7 +846,8 @@ public final class Expanse {
         for(Town t:towns)settle(geo,t);
         if(allowWar)resolve(geo);else standDown("停战");
         mobilize(geo,allowWar);
-        // Only one expensive route search per watch. The crown order rotates.
+        retrySite(geo,veto);
+        // New departures retain their ordinary rotation.
         for(int i=0;i<8;i++){
             int h=(i+turn)%8;
             if(send(geo,realms[h],veto))break;

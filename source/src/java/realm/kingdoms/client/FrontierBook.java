@@ -112,7 +112,7 @@ public final class FrontierBook extends Screen {
             int x=px(t.x),y=py(t.z),id=t.occupier;
             int z=Math.max(0,t.zone()*S/8192);
             if(z>0)solid(g,x-z,y-z,z*2+1,z*2+1,(Crown.of(id).rgb()&0xffffff)|0x41000000);
-            if(t==selected||t.stage<1)road(g,t.ax,t.az,t.x,t.z,0xae4d3525);
+            if(!t.awaitingSite()&&(t==selected||t.stage<1))road(g,t.ax,t.az,t.x,t.z,0xae4d3525);
             if(t.stage<1){
                 int tx=px(t.xNow(m.turn)),tz=py(t.zNow(m.turn));
                 pip(g,tx,tz,2,INK);pip(g,tx,tz,1,0xfff1c759);
@@ -147,7 +147,7 @@ public final class FrontierBook extends Screen {
                 if(t.made>=1)solid(g,x,y,1,1,IVORY);
             }
             if(m.contest(t.id)!=null)solid(g,x-2,y-6,5,2,0xffca3420);
-            if(hover==t.id)tip=t.name+"  ·  "+(t.fallen()?"荒镇":label(t.stage))+"  "+t.x+"  "+t.z;
+            if(hover==t.id)tip=t.name+"  ·  "+(t.fallen()?"荒镇":t.awaitingSite()?"待改址 · 原址":label(t.stage))+"  "+t.x+"  "+t.z;
         }
         if(minecraft.player!=null&&minecraft.level.dimension()==Level.OVERWORLD){
             int x=Mth.clamp(px(minecraft.player.getBlockX()),17,249),y=Mth.clamp(py(minecraft.player.getBlockZ()),17,249);
@@ -181,6 +181,7 @@ public final class FrontierBook extends Screen {
     }
     private String condition(Expanse m,Town t){
         if(t.invalidWork())return "工序异常";
+        if(t.awaitingSite())return "待改址";
         if(t.frozen)return t.fallen()?"荒镇":t.facilities()>0?label(t.facilities()):"待设营";
         if(t.occupier==0&&m.rebelling())return "待命";
         if(t.fallen())return "荒镇";
@@ -233,9 +234,9 @@ public final class FrontierBook extends Screen {
         Town t=m.town(place);
         if(t!=null&&view.contains(t)){
             text(g,t.name+"  ·  "+CLIMATES[t.biome],LEFT,180,WHITE);
-            right(g,"X "+t.x+"   Z "+t.z,RIGHT,180,MUTED);
+            right(g,(t.awaitingSite()?"原址 ":"")+"X "+t.x+"   Z "+t.z,RIGHT,180,MUTED);
             boolean stopped=t.frozen||!t.delayReason().isEmpty();
-            String stage=t.invalidWork()?"施工暂停 · "+t.delayReason():t.frozen?
+            String stage=t.awaitingSite()?t.delayReason():t.invalidWork()?"施工暂停 · "+t.delayReason():t.frozen?
                 (t.facilities()>0?label(t.facilities())+"运转中 · 扩建暂停":t.hold==UNCERTAIN?UNCERTAIN_REASON:"停工 · "+t.reason+"，清障后复核"):t.fallen()?"降旗 · 等候移民":
                 t.stage==0?t.residents+" 户在途  ·  "+t.company():t.stage<0?"出发地 "+t.ax+" / "+t.az:!t.surveyed?"远方推演 · 到访后核验地块":
                 "现场 "+(t.made>0?label(t.made):"奠基")+"  ·  入住 "+t.households+" 户  ·  运回 "+t.hauls+" 趟";
@@ -247,6 +248,7 @@ public final class FrontierBook extends Screen {
             right(g,"民 "+t.people()+"  民心 "+t.order,RIGHT,206,IVORY);
             String work;
             if(t.invalidWork())work="请核对存档与蓝图版本，未跳过工序";
+            else if(t.awaitingSite())work="原队继续选址，无需重新派遣";
             else if(t.frozen)work=t.surveyed?t.reason+" "+t.frozenX+" / "+t.frozenY+" / "+t.frozenZ:"无合适地块 · 其他队伍仍可出发";
             else if(t.fallen())work="暂不扩建，保留原有住房";
             else if(t.stage==0)work="代表伤亡不减户数  ·  还需 "+Math.max(0,t.due-m.turn)+" 轮";

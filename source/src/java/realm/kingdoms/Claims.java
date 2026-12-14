@@ -2,6 +2,7 @@ package realm.kingdoms;
 
 import java.util.*;
 import it.unimi.dsi.fastutil.longs.LongLinkedOpenHashSet;
+import it.unimi.dsi.fastutil.longs.Long2ObjectLinkedOpenHashMap;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.*;
 import net.minecraft.server.level.ServerLevel;
@@ -23,7 +24,10 @@ final class Claims {
     // If the original state cannot be retained, guard just that column.
     // Old full-tile flags have no finer evidence and remain authoritative.
     private final Map<Integer,BitSet> unknown=new HashMap<>();
+    // One queued ID per ordinary edit. Overflow cells share a work mask
+    // per existing section, bounded by the same spatial groups as the data.
     private final LongLinkedOpenHashSet pending=new LongLinkedOpenHashSet();
+    private final Long2ObjectLinkedOpenHashMap<BitSet> queued=new Long2ObjectLinkedOpenHashMap<>();
     private final BitSet full=new BitSet();
     private int size;
     private long retryAt;
@@ -77,8 +81,14 @@ final class Claims {
         }
         // A second event can be a removal. Check it ahead of the backlog
         // once Forge has committed the actual block state.
-        if(known)pending.addAndMoveToFirst(p.asLong());else pending.add(p.asLong());
-        if(pending.size()>LIMIT)pending.removeLastLong();
+        var col=columns.get(column(p));
+        if(col!=null&&col.containsKey(p.getY())){
+            if(known)pending.addAndMoveToFirst(p.asLong());else pending.add(p.asLong());
+        }else{
+            long id=section(p);var bits=known?queued.getAndMoveToFirst(id):queued.get(id);
+            if(bits==null){bits=new BitSet();queued.put(id,bits);}
+            bits.set(offset(p));
+        }
         retryAt=0;
         owner.setDirty();
     }
@@ -93,24 +103,40 @@ final class Claims {
         }else{
             long key=section(p);var page=packed.get(key);
             var bits=page.get(old);bits.clear(offset(p));
+            var todo=queued.get(key);
+            if(todo!=null){todo.clear(offset(p));if(todo.isEmpty())queued.remove(key);}
             if(bits.isEmpty()){page.remove(old);groups--;}
             if(page.isEmpty())packed.remove(key);
         }
         tiles.computeIfPresent(tile(p),(k,n)->n<=1?null:n-1);
         pending.remove(p.asLong());owner.setDirty();
     }
+    private void verify(ServerLevel w,BlockPos p){
+        var old=original(p);
+        if(old!=null&&back(old,w.getBlockState(p)))release(p,old);
+    }
     void finish(ServerLevel w){
-        if(pending.isEmpty()||w.getGameTime()<retryAt)return;
-        int count=Math.min(pending.size(),256);
+        if(pending.isEmpty()&&queued.isEmpty()||w.getGameTime()<retryAt)return;
+        // At most 256 checks. Reserve time for both queues even if one
+        // consists entirely of unloaded chunks. A miss never forces a load.
+        int count=Math.min(pending.size(),queued.isEmpty()?256:128);
         boolean observed=false;
         for(int n=0;n<count;n++){
             long id=pending.removeFirstLong();var p=BlockPos.of(id);
-            // A save can precede the end-of-tick check. Preserve that check
-            // through an unload, without fetching a chunk or spinning on it.
             if(!Watch.loaded(w,p,0)){pending.add(id);continue;}
-            observed=true;
-            var old=original(p);
-            if(old!=null&&back(old,w.getBlockState(p)))release(p,old);
+            observed=true;verify(w,p);
+        }
+        int budget=256-count;
+        for(int n=queued.size();n>0&&budget>0;n--){
+            long id=queued.firstLongKey();var bits=queued.removeFirst();var base=BlockPos.of(id);
+            if(Watch.loaded(w,base,0)){
+                observed=true;
+                for(int bit=bits.nextSetBit(0);bit>=0&&budget>0;bit=bits.nextSetBit(bit+1)){
+                    bits.clear(bit);budget--;
+                    verify(w,base.offset(bit&15,bit>>8,(bit>>4)&15));
+                }
+            }else budget--;
+            if(!bits.isEmpty())queued.put(id,bits);
         }
         if(!observed)retryAt=w.getGameTime()+20;
     }
@@ -174,6 +200,7 @@ final class Claims {
             if(page.size()>=PER_SECTION||page.containsKey(values.get(id))||page.values().stream().anyMatch(bits::intersects))
                 throw new IllegalStateException("Overlapping protected edits");
             page.put(values.get(id),bits);groups++;
+            queued.computeIfAbsent(section(p),k->new BitSet()).or(bits);
             tiles.merge(tile(p),bits.cardinality(),Integer::sum);
         }
         for(int i=0;i<holds.size();i++){
@@ -218,5 +245,10 @@ final class Claims {
             for(long pos:changed)if(original(BlockPos.of(pos))==null||!pending.add(pos))
                 throw new IllegalStateException("Invalid edit pending verification");
         }
+        // CP8 could drop any ID from a full backlog, even leaving an empty
+        // queue after draining it. Rebuild once from the authoritative records.
+        // Only a verified restoration may remove an edit.
+        pending.clear();
+        for(long pos:coordinates)pending.add(pos);
     }
 }

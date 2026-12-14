@@ -42,8 +42,8 @@ final class Frontier {
     }
     void reserve(){
         int[] points=new int[2*sim.towns.size()];int i=0;
-        for(var t:sim.towns){points[i++]=t.x;points[i++]=t.z;}
-        watch.chart.frontier=points;
+        for(var t:sim.towns)if(!t.awaitingSite()){points[i++]=t.x;points[i++]=t.z;}
+        watch.chart.frontier=i==points.length?points:Arrays.copyOf(points,i);
     }
     boolean near(BlockPos at,int radius){return watch.nearby(at,radius);}
     static BlockPos ground(ServerLevel world,int x,int z){
@@ -162,12 +162,12 @@ final class Frontier {
         for(var p:world.players())p.displayClientMessage(new TextComponent("§6◆ §e拓境志  §7·  §f"+text),false);
     }
     boolean open(BlockPos pos){
-        for(Town t:sim.towns)if(!t.fallen()&&Survey.dist(t.x,t.z,pos.getX(),pos.getZ())<72)return false;
+        for(Town t:sim.towns)if(!t.fallen()&&!t.awaitingSite()&&Survey.dist(t.x,t.z,pos.getX(),pos.getZ())<72)return false;
         return true;
     }
     int fieldOwner(int x,int z,int otherwise){
         int best=9999,owner=otherwise;
-        for(var t:sim.towns)if(!t.fallen()&&t.stage>0){
+        for(var t:sim.towns)if(!t.fallen()&&!t.awaitingSite()&&t.stage>0){
             int d=Survey.dist(t.x,t.z,x,z);
             if(d<t.zone()&&d<best){best=d;owner=t.occupier;}
         }
@@ -199,8 +199,9 @@ final class Frontier {
                 workers.depart();
                 if(sim.emigrants==1||sim.emigrants%3==0)announce("有臣民携带行李离开了橙旗领地。");
             }
+            // A deferred relocation may move a charter without changing the count.
+            reserve();
             if(sim.towns.size()!=count){
-                reserve();
                 var start=sim.towns.get(sim.towns.size()-1);
                 if(count==0)announce("第一支斥候已出发。按 J 打开图志，再按 Tab 查看。");
                 else if(start.builder==0)announce("橙旗斥候正前往"+start.name+"。");
@@ -240,6 +241,7 @@ final class Frontier {
             if(!near(center,81))continue;
             if(watch.court.stopped(t)){hold(t,ALARM);continue;}
             if(sim.contest(t.id)!=null){hold(t,SIEGE);continue;}
+            if(t.awaitingSite())continue;
             if(t.occupier==0&&watch.court.loyalty()<55&&stamp%(watch.court.loyalty()<30?3:2)!=0)continue;
             if(!works.safeCell(t)){hold(t,UNLOADED);continue;}
             if(hazard.getOrDefault(t.id,0L)<=stamp||t.hold!=DRAGON&&t.blockedAt==-2){

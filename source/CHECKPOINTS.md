@@ -123,3 +123,13 @@ Expulsion and trade refusal now have independent deadlines. New dispatches use t
 - **SHA-256**　`b202688cfa0c6e28e6c48eebe6098014ed0a40e23e1a0cf816db03ffd422b49a`
 
 A confirmed death in another dimension clears the original household once. The capital replacement waits 12,000 ticks, including time before restart. A sustained hold preserves paid work and postpones the next debit without interrupting normal upkeep. No save format change.
+
+## CP8-Fix2 · v1.2.1-cp8-fix2 · [Issue #2](https://github.com/kenny245/Dragonhold-Kingdoms/issues/2) · P2
+
+- **改址**　原先即使没有候选地也会宣布成功，首营 1,000 轮后仍冻结。现在明确显示原址及等待原因。每轮最多复查一支原队，仍按原有地形和用地限制选址，名额用尽也能重试。保留队伍、住户和已付投入。默认世界的就近改址对照从 (−864, −352) 改到 (−800, −32)。旧档四次派遣已满时，恢复后仍为四次。
+- **撤销**　65,536 / 65,537 / 65,540 处同时待核实，旧版在 512 刻后分别残留 0 / 1 / 4 条。修复后全部为 0，首选地均恢复到 (−864, −352)。常规记录和压缩区段共享每刻 256 次检查预算。启动时从原状态重建复核工作，旧版漏排的记录也能恢复。未加载、建筑未撤销和历史整片保护继续保留。
+- **验证**　独立推演核对旧队继续发展、其他队伍可出发、保护区跳过和费用不重复。隔离环境共 12 次无头 Forge 启动，含前序对照、旧档修复、跨进程大批撤销与冰火传说。未打开图形客户端。沿用账本格式 5。
+- **文件**　`DragonholdKingdoms-1.2.1-cp8-fix2-forge-1.18.2.jar` · 23,819,118 字节。
+- **SHA-256**　`ab3f8a8da085557e2d662d1606e999eb4f652ef4e3c4e96ba4d24863a2d4f67d`
+
+Existing parties retry site selection without another launch. Deferred checks use the protected positions themselves as the recovery source. After 512 ticks with all test blocks loaded and restored, all three batches had zero residual edits. Unverified columns and old whole-parcel holds remain protected.

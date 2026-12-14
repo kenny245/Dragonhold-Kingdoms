@@ -69,9 +69,10 @@ final class Masonry {
     }
     private void fail(Expanse.Town t,String cause){
         checks.remove(t.id);
-        front.sim.unsuitable(front.geo,t,cause,front.ledger::reserved);
-        front.reserve();front.changed();
-        front.announce(t.name+"附近有"+cause+"，目的地已更新。");
+        String message=front.sim.unsuitable(front.geo,t,cause,front.ledger::reserved);
+        if(message==null)return;
+        front.reserve();front.watch.court.map.refresh();front.changed();
+        front.announce(message);
     }
     private boolean inspect(Expanse.Town t,Charter plan){
         if(!front.ledger.newPlot(t)){fail(t,"旧地或私人用地");return false;}

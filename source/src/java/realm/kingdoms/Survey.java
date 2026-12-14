@@ -53,7 +53,7 @@ public final class Survey {
         var r=sim.realms[owner];
         List<int[]> starts=new ArrayList<>();
         for(var h:hubs)if(h.house==owner)starts.add(new int[]{h.x,h.z});
-        for(var s:sim.towns)if(s.occupier==owner&&s.facilities()>=3)starts.add(new int[]{s.x,s.z});
+        for(var s:sim.towns)if(s.occupier==owner&&s.id!=salt&&s.facilities()>=3)starts.add(new int[]{s.x,s.z});
         if(starts.isEmpty())return null;
         int best=-100000,ax=0,az=0,examined=0;
         Cell target=null;
@@ -75,7 +75,7 @@ public final class Survey {
             if(d<224||d>1390)continue;
             int rival=2500;
             for(var s:sim.towns){
-                if(s.id==salt&&s.relocating)continue;
+                if(s.awaitingSite()||s.id==salt&&s.relocating)continue;
                 int sep=dist(s.x,s.z,c.x,c.z);
                 if(sep<237)continue outer;
                 if(s.occupier>=0&&Crown.foes(s.occupier,owner))rival=Math.min(rival,sep);
