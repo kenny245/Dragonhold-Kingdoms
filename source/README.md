@@ -11,6 +11,7 @@
 | [v1.2.1-cp2](https://github.com/kenny245/Dragonhold-Kingdoms/tree/v1.2.1-cp2/source) | 包含 CP1，修复同刻战损 · Include CP1 and settle same-tick casualties consistently |
 | [v1.2.1-cp2-fix1](https://github.com/kenny245/Dragonhold-Kingdoms/tree/v1.2.1-cp2-fix1/source) | 修复 [#1](https://github.com/kenny245/Dragonhold-Kingdoms/issues/1) 的存档字段误读 · Validate ledger value types |
 | [v1.2.1-cp3](https://github.com/kenny245/Dragonhold-Kingdoms/tree/v1.2.1-cp3/source) | 本地物资交接与入库 · Persist local cargo and settle deliveries once |
+| [v1.2.1-cp4](https://github.com/kenny245/Dragonhold-Kingdoms/tree/v1.2.1-cp4/source) | 移民队伤亡与四户落营 · Remember casualties without debiting households |
 
 以下专项命令以当前检出为准。复建早期检查点时使用其标签中的说明。
 Use the instructions in the matching tag when building earlier checkpoints.
@@ -143,6 +144,23 @@ python -B tests/quiet.py reuse types
 拓境账本从格式 2 升至 3。旧账已有的库存和趟数保留，旧版未写入存档的货物无法推算。请使用配套世界副本回退。
 
 For the negative control, build the linked CP2 patch separately, copy the matching JAR into `.build` and run `python -B tests/quiet.py priorCargo`. The four-process restart sequence keeps both stocks at 80 through handover. Only arrival at the depot changes the receiving stock to 82. The `routes` check covers 192 paths using all eight completed layouts, four rotations, two ownership cases and three trades. Its separate production check lets each worker gather and return at least twice. The last receipt per material is visible in the selected town’s tooltip. Edition 3 reads edition 2, retaining existing stocks and trip counts. Lots never written by older builds cannot be recovered.
+
+## CP4 · 移民队 / Migrant parties
+
+```powershell
+python -B tests/quiet.py crew
+python -B tests/quiet.py reuse crewRestart
+python -B tests/quiet.py reuse crew ice
+python -B tests/quiet.py reuse types
+```
+
+另行复建 [CP3](https://github.com/kenny245/Dragonhold-Kingdoms/tree/v1.2.1-cp3/source)，核对散列后把它放入当前工程的 `.build`。运行 `python -B tests/quiet.py priorCrew` 可对照 CP3 的复活问题。`python -B tests/quiet.py reuse crewUpgrade` 用 CP3 写出已有护卫损失和待交物资的世界，由新版读回。
+
+`crew` 核验离场、伤员身份、获救、重复通知、同刻伤亡和落营。`crewRestart` 让四个独立进程先后保存伤亡、重入现场、落营和重读营地。三名代表与一名护卫阵亡时，剩余队伍应为零名代表、两名护卫。只要落营条件满足，仍有四户落户。代表和护卫均按行程记录，绑定住房的村民另行登记。规模对照用一支近处队伍和 31 支远方队伍连续检查两万次名册，验证空闲时不标记写盘，也不加载远方区块。
+
+拓境账本格式 4 接收格式 2 和 3。旧档已记下的护卫损失和待交货物继续生效。旧版没有记录的代表损失无法追溯。回退需使用升级前的完整世界副本。
+
+The field party and the household count have separate roles. After three representative deaths and one guard death, two guards remain on the road. Four households still settle when the expedition arrives. The four-process restart check compares identities, health, time, losses and the final settlement. A separate stress fixture keeps 31 out of 32 parties at a distance and checks for accidental chunk loads or idle saves. For the negative control and upgrade checks above, put a verified CP3 JAR into `.build`. Edition 4 accepts editions 2 and 3 and preserves recorded escort losses and cargo. Deaths never recorded by older builds cannot be inferred.
 
 ## 恢复 / Recovery
 

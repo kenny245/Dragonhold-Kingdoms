@@ -95,12 +95,12 @@ final class Frontier {
     static void tool(LevelAccessor level,BlockPos pos){
         if(level instanceof ServerLevel w&&Watch.loaded(w,pos,0))touched(w,pos,w.getBlockState(pos),false);
     }
+    void recordDeaths(Set<LivingEntity> confirmed){
+        muster.recordDeaths(confirmed);
+        workers.migrantDeaths(confirmed);
+    }
     /** The court has checked final death state after any totem or cancellation. */
     void casualty(LivingEntity body,DamageSource source){
-        if(body instanceof Retainer soldier&&soldier.convoy>0){
-            var escort=sim.town(soldier.convoy);int member=soldier.slot-(4000+soldier.convoy*4);
-            if(escort!=null&&member>=0&&member<3){escort.escortLosses|=1<<member;changed();}
-        }
         if(body instanceof Pioneer p)workers.casualty(p);
         if(body instanceof net.minecraft.world.entity.npc.Villager v)lostHome(v);
         var cause=source.getEntity();
@@ -205,7 +205,7 @@ final class Frontier {
                 muster.recall();announce("战事中止，生还者归队。军费与损失见战局。");changed();
             }
         }
-        if(!sim.journeys.isEmpty())workers.remember();
+        workers.remember();
     }
     void hold(Town t,int why){
         if(t.hold==why)return;
@@ -293,29 +293,5 @@ final class Frontier {
             return t==null||unit.house()!=t.occupier;
         }
         return false;
-    }
-    void escort(Town town,BlockPos origin,Pioneer[] party){
-        int project=town.id,crest=town.occupier,tx=town.x,tz=town.z;
-        if(Arrays.stream(party).allMatch(Objects::isNull))return;
-        if(!watch.wildEnabled()||!near(origin,78)
-           ||!Watch.loaded(world,origin,17)||Watch.nearDragon(world,origin,33)||
-           Math.max(Math.abs(origin.getX()),Math.abs(origin.getZ()))<580)return;
-        double distance=Math.max(1,Math.hypot(tx-origin.getX(),tz-origin.getZ()));
-        int vx=(int)Math.round((tx-origin.getX())*10/distance),vz=(int)Math.round((tz-origin.getZ())*10/distance);
-        for(int i=0;i<3;i++){
-            if((town.escortLosses&(1<<i))!=0)continue;
-            int off=(i-1)*3;
-            int x=origin.getX()+off*vz/10,z=origin.getZ()-off*vx/10;
-            var ground=ground(world,x,z);var end=ground(world,x+vx,z+vz);
-            if(ground==null||end==null)continue;
-            int key=4000+project*4+i;
-            var unit=watch.active.get(key);
-            if(unit==null&&watch.postBudget>0&&watch.active.size()<Watch.MAX){
-                if(watch.spawn(crest,i,key,ground,end,true)){
-                    unit=watch.active.get(key);unit.convoy=project;unit.route=true;watch.postBudget--;
-                }
-            }
-            if(unit!=null){unit.party=party;unit.start=ground;unit.end=end;unit.arrived=false;unit.orderExpiry=world.getGameTime()+65;}
-        }
     }
 }

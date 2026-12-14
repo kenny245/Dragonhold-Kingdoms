@@ -304,6 +304,7 @@ final class FrontierWorld {
         expect(packet.length<140000,"frontier report fits channel");
         String json=new String(packet,java.nio.charset.StandardCharsets.UTF_8);
         expect(!json.contains("\"people\":")&&!json.contains("\"lastAt\":")&&!json.contains("\"vitality\":"),"no internal positions, UUIDs or health sent");
+        expect(!json.contains("\"migrantIds\":")&&!json.contains("\"migrantHealth\":"),"no migrant identity or health on atlas");
         return new com.google.gson.Gson().fromJson(json,Expanse.class);
     }
     void reports()throws Exception{

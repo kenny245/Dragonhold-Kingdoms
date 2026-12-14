@@ -45,6 +45,7 @@ def launch(ice=False,phase='full',saved=None):
  if phase=='base121':source=reference('1.2.1')
  if phase=='priorLoss':source=reference('1.2.1-cp1')
  if phase=='priorTypes':source=reference('1.2.1-cp2')
+ if phase in ('priorCrew','crewBefore'):source=reference('1.2.1-cp3')
  if phase=='priorCargo':source=reference('1.2.1-cp2-fix1')
  if phase=='legacy':source=reference('1.1.0')
  if phase in ('before','previous'):source=reference('1.2.0')
@@ -90,8 +91,10 @@ def launch(ice=False,phase='full',saved=None):
   raise SystemExit(1)
 if __name__=='__main__':
  if 'reuse' not in sys.argv:assemble_tests()
- if any(opt in sys.argv for opt in ('books','sites','baseline','settlement','cargoRestart')):
+ if any(opt in sys.argv for opt in ('books','sites','baseline','settlement','cargoRestart','crewRestart','crewUpgrade')):
   batches=[]
+  if 'crewUpgrade' in sys.argv:batches.append(('crewBefore','crewRead'))
+  if 'crewRestart' in sys.argv:batches.append(('departed','returned','arrive','arrived'))
   if 'cargoRestart' in sys.argv:batches.append(('cut','sign','deliver','receipt'))
   if 'settlement' in sys.argv:batches.append(('debit','verdict','closed'))
   if 'books' in sys.argv:batches.extend([('guard0','guard1','guard2'),('all0',),('noBackup0',)])
@@ -116,6 +119,8 @@ if __name__=='__main__':
   with tempfile.TemporaryDirectory(prefix='old-world-',dir=QA) as arena:
    for phase in ['previous','modern','reread']:launch(False,phase,SimpleNamespace(name=arena))
  elif 'routes' in sys.argv:launch('ice' in sys.argv,'routesice' if 'ice' in sys.argv else 'routes')
+ elif 'priorCrew' in sys.argv:launch(False,'priorCrew')
+ elif 'crew' in sys.argv:launch('ice' in sys.argv,'crewice' if 'ice' in sys.argv else 'crew')
  elif 'cargo' in sys.argv:launch('ice' in sys.argv,'cargoice' if 'ice' in sys.argv else 'cargo')
  elif 'priorCargo' in sys.argv:launch(False,'priorCargo')
  elif 'priorTypes' in sys.argv:launch(False,'priorTypes')

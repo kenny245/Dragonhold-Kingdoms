@@ -18,7 +18,7 @@ public final class Chronicle {
     private static final Gson VIEW=new GsonBuilder().addSerializationExclusionStrategy(new ExclusionStrategy(){
         public boolean shouldSkipClass(Class<?> ignored){return false;}
         public boolean shouldSkipField(FieldAttributes f){
-            return switch(f.getName()){case "preserve","rejected","clock","spent","cursor","effects","people","vitality","lastAt","nextFamily","claimUntil","cargoX","cargoY","cargoZ"->true;default->false;};
+            return switch(f.getName()){case "preserve","rejected","clock","spent","cursor","effects","people","vitality","lastAt","nextFamily","claimUntil","cargoX","cargoY","cargoZ","migrantIds","migrantHealth"->true;default->false;};
         }
     }).create();
     private record Report(boolean grant,byte[] data){}

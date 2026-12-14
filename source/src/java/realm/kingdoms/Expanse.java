@@ -7,7 +7,7 @@ import static realm.kingdoms.Survey.*;
  * Randomness is derived from local counters, so saving and reloading cannot reroll an outcome. */
 public final class Expanse {
     public static final int OPEN=0,DRAGON=1,OBSTRUCTED=2,PRIVATE=3,ALARM=4,SIEGE=5,CREW=6,TERRAIN=7,UNLOADED=8,INVALID_WORK=9;
-    public static final int PERIOD=1200, DAY=20, CAP=4, LIMIT=32, FIRST_EDITION=2, EDITION=3;
+    public static final int PERIOD=1200, DAY=20, CAP=4, LIMIT=32, FIRST_EDITION=2, EDITION=4;
     public static final String[] RANK={"移民队","营地","农庄","工坊","村镇","关寨","城堡"};
     public static final String[] WORK={"移民抵达","设营","垦田","建工坊","筑民居","修城防","建城堡"};
     public static final String[] SEASONS={"播种季","盛夏","丰收季","霜降季"};
@@ -124,7 +124,9 @@ public final class Expanse {
         public int due,progress,waiting,peace,blight,grainDebt,relief,trauma,stalls,reroutes;
         public int stageAtFall,fallenAt,effects,ravaged=-200,firstVisit=-1;
         public String name="";
-        public int revival,hold,roadHold,escortLosses,households;
+        public int revival,hold,roadHold,escortLosses,representativeLosses,households;
+        UUID[] migrantIds=new UUID[6];
+        float[] migrantHealth=new float[6];
         public String censusNote="";
         public LocalLoad[] loads={new LocalLoad(1),new LocalLoad(2),new LocalLoad(3)};
         // Local, persisted construction state. It is independent from simulated economic rank.
@@ -138,6 +140,38 @@ public final class Expanse {
         public int frozenX,frozenY,frozenZ;
         public String reason="";
         public int tile(){return Survey.tile(x,z);}
+        // Seats 0..2 represent the households, 3..5 escort them. These six
+        // field roles never replace the four households in the economy.
+        int marchLosses(){return representativeLosses|(escortLosses<<3);}
+        boolean marching(int seat){
+            return stage==0&&!fallen()&&seat>=0&&seat<6&&(marchLosses()&(1<<seat))==0;
+        }
+        boolean matches(int seat,UUID id){
+            return marching(seat)&&id!=null&&id.equals(migrantIds[seat]);
+        }
+        public int representatives(){return 3-Integer.bitCount(representativeLosses);}
+        public int escorts(){return 3-Integer.bitCount(escortLosses);}
+        public String company(){
+            return "代表 "+representatives()+"/3  ·  护卫 "+escorts()+"/3";
+        }
+        public String toll(){
+            return "代表阵亡 "+Integer.bitCount(representativeLosses)+" 人，护卫阵亡 "+Integer.bitCount(escortLosses)+" 人";
+        }
+        void clearMarch(int seats){
+            for(int i=0;i<6;i++)if((seats&(1<<i))!=0){
+                migrantIds[i]=null;migrantHealth[i]=0;
+            }
+        }
+        boolean validMarch(Set<UUID> seen){
+            if((representativeLosses&~7)!=0||(escortLosses&~7)!=0||stage<0&&marchLosses()!=0||
+               migrantIds==null||migrantIds.length!=6||migrantHealth==null||migrantHealth.length!=6)return false;
+            for(int i=0;i<6;i++){
+                float hp=migrantHealth[i];
+                if(migrantIds[i]==null){if(hp!=0)return false;}
+                else if(!marching(i)||!Float.isFinite(hp)||hp<=0||!seen.add(migrantIds[i]))return false;
+            }
+            return true;
+        }
         public boolean fallen(){return occupier<0;}
         public boolean invalidWork(){return hold==INVALID_WORK;}
         public String delayReason(){
@@ -449,6 +483,17 @@ public final class Expanse {
         }
         r.trim();
     }
+    /** Each expedition belongs to one charter. Accept a tick's confirmed
+     * seats once, independently of which entity happened to die first. */
+    boolean migrantDeaths(Town t,int seats){
+        if(t==null||t!=town(t.id)||t.stage!=0||t.fallen()||(seats&~63)!=0)return false;
+        int lost=seats&~t.marchLosses();
+        if(lost==0)return false;
+        t.representativeLosses|=lost&7;t.escortLosses|=lost>>3;
+        t.clearMarch(lost);
+        note(t.occupier,-1,4,t,t.name+"移民途中累计"+t.toll()+"，仍有 "+t.residents+" 户同行");
+        return true;
+    }
     private void settle(Survey geo,Town t){
         if(t.frozen)return;
         if(t.fallen()){
@@ -487,7 +532,9 @@ public final class Expanse {
                 note(nation,-1,0,t,flag(nation)+"派出四户先民，前往"+t.name);
             }else{
                 t.stage=1;t.founded=turn;t.peace=turn+24;t.claimed=true;
-                claimed++;note(nation,-1,1,t,t.name+"安营，插下"+flag(nation)+"旗");
+                t.clearMarch(63);
+                claimed++;note(nation,-1,1,t,t.name+"安营，插下"+flag(nation)+"旗，"+t.residents+" 户落户"+
+                    (t.marchLosses()==0?"":"，途中"+t.toll()));
             }
             return;
         }
@@ -736,6 +783,7 @@ public final class Expanse {
     public void validate(){
         if(edition<FIRST_EDITION||edition>EDITION||turn<0||remainder<0||towns.size()>LIMIT||realms.length!=8||wars.size()>2||log.size()>100||journeys.size()>8)throw new IllegalStateException("Unexpected frontier ledger");
         Set<Integer> unique=new HashSet<>();
+        Set<UUID> migrants=new HashSet<>();
         for(var battle:wars){
             if(battle.id<=0||battle.destination<=0||battle.destination>towns.size()||battle.attacker==battle.defender||
                battle.attacker<=0||battle.attacker>7||battle.defender<=0||battle.defender>7||battle.arrival<=battle.start||
@@ -759,7 +807,7 @@ public final class Expanse {
             if(t!=town(t.id)||!unique.add(t.tile())||!Survey.inRange(t.x,t.z)||t.occupier>7||t.occupier< -1||
                t.builder<0||t.builder>7||t.stage< -1||t.stage>6||t.made<0||t.made>6||t.made>Math.max(0,t.stage)||
                t.name==null||t.censusNote==null||t.reason==null||t.biome<0||t.biome>=CLIMATES.length||
-               (t.escortLosses&~7)!=0||t.preserve.length>64||t.azimuth<0||t.azimuth>3||t.order<0||t.order>100||t.residents<0)
+               !t.validMarch(migrants)||t.preserve.length>64||t.azimuth<0||t.azimuth>3||t.order<0||t.order>100||t.residents<0)
                throw new IllegalStateException("Bad charter "+t.id);
             if(t.hauls<0||t.loads==null||t.loads.length!=3)throw new IllegalStateException("Bad stores "+t.id);
             for(int i=0;i<t.loads.length;i++)if(t.loads[i]==null||!t.loads[i].valid(i+1,t))

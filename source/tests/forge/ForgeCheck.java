@@ -35,6 +35,10 @@ public final class ForgeCheck {
                 case "cargo","cargoice" -> CargoChecks.run(new Scenario(server,w));
                 case "cut","sign","deliver","receipt" -> CargoChecks.restart(new Scenario(server,w),phase);
                 case "routes","routesice" -> CargoRoutes.run(new Scenario(server,w));
+                case "priorCrew" -> Migrants.compare(new Scenario(server,w));
+                case "crewBefore" -> Migrants.previous(new Scenario(server,w));
+                case "crew","crewice" -> MigrationChecks.run(new Scenario(server,w));
+                case "crewRead","departed","returned","arrive","arrived" -> MigrationChecks.restart(new Scenario(server,w),phase);
                 case "priorCargo" -> Farm.compare(new Scenario(server,w));
                 case "priorTypes","types","guard0","guard1","guard2","all0","noBackup0","sites0","sites1","sites2" -> BookChecks.verify(new Scenario(server,w),phase);
                 case "base121","read121","continue121" -> BaselineWorld.run(new Scenario(server,w),phase);

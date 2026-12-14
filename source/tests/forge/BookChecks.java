@@ -25,6 +25,7 @@ final class BookChecks {
     private final ServerLevel w;
     private final Path sandbox,dir;
     private int count;
+    private boolean reopening;
     BookChecks(Scenario a)throws IOException{
         this.a=a;w=a.w;
         sandbox=Path.of(System.getProperty("check.sandbox")).toRealPath();
@@ -76,7 +77,10 @@ final class BookChecks {
     private <T extends SavedData> void reject(String label,byte[] input,String key,Function<CompoundTag,T> read,Supplier<T> create)throws Exception{
         Path data=Files.createDirectories(sandbox.resolve(label));Path file=data.resolve(key+".dat");
         if(Files.exists(file))check(Arrays.equals(Files.readAllBytes(file),input),"process exit changed "+label);
-        else Files.write(file,input,StandardOpenOption.CREATE_NEW);
+        else{
+            if(reopening)throw new AssertionError("Missing previous sample "+label);
+            Files.write(file,input,StandardOpenOption.CREATE_NEW);
+        }
         int[] calls={0};
         for(int round=0;round<3;round++){
             var db=storage(data);
@@ -158,7 +162,7 @@ final class BookChecks {
         var kept=Ledger.read(nbt(travelling())).sim.town(1);
         check(kept.escortLosses==1&&kept.residents==4,"valid escort mask retained");
         say("CP2-fix1 exact field checks PASS "+count);
-        cargoFields();
+        cargoFields();marchFields();
     }
     private static JsonObject grain(JsonObject root){
         return first(root).getAsJsonArray("loads").get(0).getAsJsonObject();
@@ -178,6 +182,34 @@ final class BookChecks {
         invalidFrontier("lotWrongVersion",change(l,"History",o->o.addProperty("edition",2)));
         check(Ledger.read(nbt(l)).sim.town(1).loads[0].needsTransfer(2),"intact load still pending");
         say("CP3 storage corruption checks PASS "+count);
+    }
+    private void marchFields()throws Exception{
+        var l=travelling();var t=l.sim.town(1);t.representativeLosses=4;
+        t.migrantIds[0]=new UUID(704,17);t.migrantHealth[0]=8.75f;
+        for(String name:List.of("representativeLosses","migrantIds","migrantHealth"))
+            invalidFrontier("noMarch"+name,change(l,"History",o->first(o).remove(name)));
+        // Each input keeps its own directory across all server processes.
+        // The assertion count changes when the on-disk sample already exists.
+        var masks=Map.of("negative","-1","outside","8","fraction","2.5","overflow","4294967297",
+            "null","null","boolean","true","string","\"2\"");
+        for(var item:masks.entrySet()){
+            String label="marchMask-"+item.getKey();
+            invalidFrontier(label,change(l,"History",o->first(o).add("representativeLosses",JsonParser.parseString(item.getValue()))));
+        }
+        invalidFrontier("injuryNoId",change(l,"History",o->first(o).getAsJsonArray("migrantIds").set(0,JsonNull.INSTANCE)));
+        invalidFrontier("shortMarch",change(l,"History",o->first(o).getAsJsonArray("migrantHealth").remove(5)));
+        invalidFrontier("injuryString",change(l,"History",o->first(o).getAsJsonArray("migrantHealth").set(0,new JsonPrimitive("8.75"))));
+        invalidFrontier("deadMarch",change(l,"History",o->first(o).addProperty("representativeLosses",1)));
+        invalidFrontier("ghostMarch",change(l,"History",o->first(o).addProperty("stage",1)));
+        invalidFrontier("wrongMarchEdition",change(l,"History",o->o.addProperty("edition",3)));
+        invalidFrontier("twoSeats",change(l,"History",o->{
+            var seats=first(o).getAsJsonArray("migrantIds");seats.set(1,seats.get(0));
+            first(o).getAsJsonArray("migrantHealth").set(1,new JsonPrimitive(14));
+        }));
+        var clean=Ledger.read(nbt(l)).sim.town(1);
+        check(clean.representativeLosses==4&&clean.escortLosses==1&&clean.matches(0,t.migrantIds[0])&&
+            clean.migrantHealth[0]==8.75f,"known injured survivor");
+        say("CP4 convoy storage checks PASS "+count);
     }
     private void faults()throws Exception{
         Path empty=Files.createDirectory(sandbox.resolve("fresh"));
@@ -245,6 +277,7 @@ final class BookChecks {
         return watch;
     }
     void blocked(int pass,boolean all,boolean blockedBackup)throws Exception{
+        reopening=pass>0;
         if(!all&&!blockedBackup)fieldTypes(false);
         if(pass==0){
             if(!all&&!blockedBackup)faults();

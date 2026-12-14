@@ -159,7 +159,7 @@ public final class Watch {
      * retired only AFTER every participant in this tick has been identified. */
     void recordDeaths(Map<LivingEntity,LivingDeathEvent> confirmed){
         if(confirmed.isEmpty())return;
-        if(frontier!=null)frontier.muster.recordDeaths(confirmed.keySet());
+        if(frontier!=null)frontier.recordDeaths(confirmed.keySet());
         long now=world.getGameTime();
         for(var entry:confirmed.entrySet()){
             var v=entry.getKey();

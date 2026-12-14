@@ -20,6 +20,10 @@ final class Labour {
     private final ServerLevel w;
     private int now;
     static final int BUDGET=12;
+    // Two builders, three local trades, three migrants and two distant couriers.
+    private static final int FIRST_REP=5;
+    private static int gangKey(int project,int index){return project*10+index;}
+    private static final int[] DELEGATES={Pioneer.PORTER,Pioneer.CARPENTER,Pioneer.FARMHAND};
     Labour(Frontier front){f=front;w=f.world;}
     /** Departures represent census population only. Never evict or erase a saved villager. */
     void depart(){
@@ -59,18 +63,21 @@ final class Labour {
     /** A round trip owns exactly two slots. Never treat a delivered or killed
      * traveller as a missing generic worker. */
     private Pioneer at(Town t,int index,int job,BlockPos desire,boolean fixed,Journey mission){
-        int key=t.id*10+index;
+        int key=gangKey(t.id,index);
         int who=index-8;
+        int seat=t.stage==0&&index>=FIRST_REP&&index<FIRST_REP+DELEGATES.length?index-FIRST_REP:-1;
+        if(seat>=0&&!t.marching(seat))return null;
         if(mission!=null&&!mission.alive(who))return null;
         if(f.watch.court.response.unsafe(desire)||t.fallen()||!f.near(desire,95)||!Watch.loaded(w,desire,8))return null;
         var u=gang.get(key);
         if(u!=null){
             if(!u.isAlive()||u.isRemoved()||u.house()!=t.occupier||u.role()!=job||
-               (mission!=null&&u.journey!=mission.id)||!fixed&&u.distanceToSqr(Vec3.atCenterOf(desire))>48*48){
+               (mission!=null&&u.journey!=mission.id)||seat>=0&&!t.matches(seat,u.getUUID())||!fixed&&u.distanceToSqr(Vec3.atCenterOf(desire))>48*48){
                 u.discard();gang.remove(key);
             }else return u;
         }
-        if(gang.size()>=BUDGET||mission==null&&retire.getOrDefault(key,0)>now||Watch.nearDragon(w,desire,19))return null;
+        if(gang.size()>=BUDGET||Watch.nearDragon(w,desire,19))return null;
+        if(mission==null&&seat<0&&retire.getOrDefault(key,0)>now)return null;
         for(int d=0;d<22;d++){
             int x=desire.getX()+(int)Math.round(Math.cos(d*2.4)*(d/4.0+1));
             int z=desire.getZ()+(int)Math.round(Math.sin(d*2.4)*(d/4.0+1));
@@ -80,6 +87,7 @@ final class Labour {
             var person=Kingdoms.PIONEER.get().create(w);
             if(person==null)return null;
             person.hire(t.occupier,job,t.id,spot);
+            if(seat>=0)restore(t,seat,person);
             if(mission!=null){
                 person.journey=mission.id;person.traveller=who;
                 if(mission.people==null)mission.people=new UUID[2];
@@ -92,7 +100,50 @@ final class Labour {
         }
         return null;
     }
+    private static int guardKey(Town t,int i){return 4000+t.id*4+i;}
+    private void restore(Town t,int seat,LivingEntity person){
+        if(t.migrantIds[seat]!=null){
+            person.setUUID(t.migrantIds[seat]);
+            person.setHealth(Math.min(person.getMaxHealth(),t.migrantHealth[seat]));
+        }else{
+            t.migrantIds[seat]=person.getUUID();t.migrantHealth[seat]=person.getHealth();
+            f.ledger.setDirty();
+        }
+    }
+    /** Only the current field actor in this charter's seat can report a
+     * death. A scout, replacement worker, distant courier or stale proxy cannot. */
+    private LivingEntity member(Town t,int seat){
+        if(t.migrantIds[seat]==null)return null;
+        LivingEntity person;
+        if(seat<3){
+            var p=gang.get(gangKey(t.id,FIRST_REP+seat));
+            if(p==null||p.project!=t.id||p.journey!=0||p.house()!=t.occupier||p.role()!=DELEGATES[seat])return null;
+            person=p;
+        }else{
+            var r=f.watch.active.get(guardKey(t,seat-3));
+            if(r==null||r.convoy!=t.id||r.house()!=t.occupier||r.duty()!=seat-3)return null;
+            person=r;
+        }
+        return t.matches(seat,person.getUUID())?person:null;
+    }
+    void migrantDeaths(Set<LivingEntity> confirmed){
+        for(var t:f.sim.towns)if(t.stage==0){
+            int seats=0;
+            for(int i=0;i<6;i++){
+                var actor=member(t,i);
+                if(actor!=null&&confirmed.contains(actor))seats|=1<<i;
+            }
+            if(seats!=0&&f.sim.migrantDeaths(t,seats))f.changed();
+        }
+    }
     void remember(){
+        for(var t:f.sim.towns)if(t.stage==0)for(int i=0;i<6;i++){
+            var actor=member(t,i);
+            if(actor!=null&&actor.isAlive()&&!actor.isRemoved()&&t.migrantHealth[i]!=actor.getHealth()){
+                t.migrantHealth[i]=actor.getHealth();f.ledger.setDirty();
+            }
+        }
+        if(f.sim.journeys.isEmpty())return;
         for(var person:gang.values())if(person.journey!=0&&person.isAlive()&&!person.isRemoved()){
             Journey j=f.sim.journey(person.journey);
             if(j!=null&&j.alive(person.traveller)&&j.vitality[person.traveller]!=person.getHealth()){
@@ -101,14 +152,28 @@ final class Labour {
         }
     }
     void recall(){
-        for(var it=gang.values().iterator();it.hasNext();){
-            Pioneer p=it.next();
-            if(p.journey==0)continue;
-            var j=f.sim.journey(p.journey);
-            if(j==null||!j.alive(p.traveller)){
-                if(p.isAlive())p.discard();
-                it.remove();
+        for(var it=gang.entrySet().iterator();it.hasNext();){
+            var entry=it.next();
+            Pioneer p=entry.getValue();
+            if(p.journey!=0){
+                var j=f.sim.journey(p.journey);
+                if(j!=null&&j.alive(p.traveller))continue;
+            }else{
+                int seat=entry.getKey()-gangKey(p.project,FIRST_REP);
+                if(seat<0||seat>=3)continue;
+                var t=f.sim.town(p.project);
+                if(t!=null&&(p.role()==Pioneer.SCOUT?t.stage<0:t.matches(seat,p.getUUID())))continue;
             }
+            if(p.isAlive())p.discard();
+            it.remove();
+        }
+        for(var it=f.watch.active.values().iterator();it.hasNext();){
+            var r=it.next();
+            if(r.convoy<=0)continue;
+            var t=f.sim.town(r.convoy);
+            if(t!=null&&t.matches(3+r.duty(),r.getUUID()))continue;
+            if(r.isAlive()){r.setTarget(null);r.discard();}
+            it.remove();
         }
     }
     void casualty(Pioneer p){
@@ -148,7 +213,7 @@ final class Labour {
     }
     boolean staffed(Town t){
         for(int i=0;i<2;i++){
-            var u=gang.get(t.id*10+i);
+            var u=gang.get(gangKey(t.id,i));
             if(u!=null&&u.isAlive()&&!u.hiding()&&!u.isRemoved()&&Math.abs(u.getX()-t.x)<45&&Math.abs(u.getZ()-t.z)<45)return true;
         }
         return false;
@@ -180,7 +245,7 @@ final class Labour {
         int count=t.stage==0?3:1;
         Pioneer[] party=new Pioneer[count];
         for(int j=0;j<count;j++){
-            var civilian=at(t,5+j,t.stage<0?Pioneer.SCOUT:j==0?Pioneer.PORTER:j==1?Pioneer.CARPENTER:Pioneer.FARMHAND,p,false);
+            var civilian=at(t,FIRST_REP+j,t.stage<0?Pioneer.SCOUT:DELEGATES[j],p,false);
             if(civilian==null)continue;
             party[j]=civilian;
             double length=Math.max(1,Math.hypot(t.x-x,t.z-z));
@@ -188,7 +253,35 @@ final class Labour {
             var toward=Frontier.ground(w,x+vx+(j==1?2:0),z+vz+(j==2?2:0));
             civilian.work(toward==null?p:toward,(t.stage<0?"勘察 ":"押运物资至 ")+t.name,false);
         }
-        if(t.stage==0)f.escort(t,p,party);
+        if(t.stage==0)escort(t,p,party);
+    }
+    private void escort(Town town,BlockPos origin,Pioneer[] party){
+        var watch=f.watch;
+        int project=town.id,crest=town.occupier,tx=town.x,tz=town.z;
+        if(town.representatives()>0&&Arrays.stream(party).allMatch(Objects::isNull))return;
+        if(!watch.wildEnabled()||!f.near(origin,78)
+           ||!Watch.loaded(w,origin,17)||Watch.nearDragon(w,origin,33)||
+           Math.max(Math.abs(origin.getX()),Math.abs(origin.getZ()))<580)return;
+        double distance=Math.max(1,Math.hypot(tx-origin.getX(),tz-origin.getZ()));
+        int vx=(int)Math.round((tx-origin.getX())*10/distance),vz=(int)Math.round((tz-origin.getZ())*10/distance);
+        for(int i=0;i<3;i++){
+            int seat=3+i;
+            if(!town.marching(seat))continue;
+            int off=(i-1)*3;
+            int x=origin.getX()+off*vz/10,z=origin.getZ()-off*vx/10;
+            var ground=Frontier.ground(w,x,z);var end=Frontier.ground(w,x+vx,z+vz);
+            if(ground==null||end==null)continue;
+            int key=guardKey(town,i);
+            var unit=watch.active.get(key);
+            if(unit==null&&watch.postBudget>0&&watch.active.size()<Watch.MAX){
+                if(watch.spawn(crest,i,key,ground,end,true,r->{
+                    r.convoy=project;r.route=true;restore(town,seat,r);
+                })){
+                    unit=watch.active.get(key);watch.postBudget--;
+                }
+            }
+            if(unit!=null){unit.party=party;unit.start=ground;unit.end=end;unit.arrived=false;unit.orderExpiry=w.getGameTime()+65;}
+        }
     }
     void caravan(Expanse.Journey mission){
         Town t=f.sim.town(mission.base);if(t==null||t.fallen()||t.occupier!=mission.house||f.watch.court.stopped(t))return;

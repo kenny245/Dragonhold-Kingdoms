@@ -221,6 +221,43 @@ public final class FrontierChecks {
         ok(t.hauls==20003&&m.harvested(t,1)!=null,"new production after recovery");
         System.out.println("CP3 paired capture, 3 trades, repeated crowns, 20000 receipts, complete loss and revival PASS");
     }
+    static void migrations(){
+        var initial=new Expanse();initial.realms[1].next=0;
+        ok(initial.send(geo,initial.realms[1],k->false),"charter");
+        for(var r:initial.realms)r.next=900;
+        while(initial.town(1).stage<0)initial.advance(geo,k->false,false);
+        var route=initial.town(1);int home=initial.realms[1].home;
+        ok(route.residents==4&&route.stage==0,"four households on route");
+        for(int mask=0;mask<64;mask++){
+            var m=copy(initial);var t=m.town(1);
+            ok(!m.migrantDeaths(route,mask)&&!m.migrantDeaths(t,64),"stale or invalid seats");
+            ok(m.migrantDeaths(t,mask)==(mask!=0),"confirmed group");
+            ok(!m.migrantDeaths(t,mask),"duplicate group");
+            m=copy(m);t=m.town(1);
+            for(int i=0;i<6;i++)ok(t.marching(i)==((mask&(1<<i))==0),"survivor "+i);
+            ok(t.representatives()==3-Integer.bitCount(mask&7)&&t.escorts()==3-Integer.bitCount(mask>>3)&&
+                t.residents==4&&m.realms[1].home==home,"field roll separate from census");
+            while(m.turn<t.due)m.advance(geo,k->false,false);
+            ok(t.stage==1&&t.residents==4&&t.marchLosses()==mask&&m.claimed==1,"four arrived");
+            String camp=t.name+"安营";
+            ok(!m.migrantDeaths(t,63)&&m.log.stream().filter(l->l.text.contains(camp)&&l.text.contains("4 户落户")).count()==1,
+                "closed march");
+        }
+        var orange=new Expanse();orange.permit(true);
+        ok(orange.send(geo,orange.realms[0],k->false),"orange charter");
+        for(var r:orange.realms)r.next=900;
+        while(orange.town(1).stage<0)orange.advance(geo,k->false,false);
+        var town=orange.town(1);int due=town.due;
+        ok(orange.migrantDeaths(town,19),"prior deaths on held expedition");
+        orange.govern(15,true);
+        for(int n=0;n<7;n++)orange.advance(geo,k->false,false);
+        orange=copy(orange);town=orange.town(1);
+        ok(town.stage==0&&town.marchLosses()==19&&town.due==due+7,"changing dates never resets the party");
+        orange.govern(80,false);
+        while(orange.turn<town.due)orange.advance(geo,k->false,false);
+        ok(town.stage==1&&town.residents==4&&town.marchLosses()==19,"delayed arrival");
+        System.out.println("CP4 all 64 casualty sets, duplicate, stale, reload and four arrivals PASS");
+    }
     static void tick(Expanse m,int n){
         if(n%173==0)m.permit(!m.charter);
         int before=m.realms[0].launches;
@@ -258,7 +295,7 @@ public final class FrontierChecks {
     public static void main(String[] args)throws Exception{
         geo=OldBehaviour.survey();
         historic(Path.of(args[0]));
-        monotone();muster();camps();expeditions();stores();localCargo();endurance();
+        monotone();muster();camps();expeditions();stores();localCargo();migrations();endurance();
         System.out.println("FRONTIER PASS "+tests);
     }
 }

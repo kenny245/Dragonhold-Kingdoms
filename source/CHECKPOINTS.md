@@ -57,3 +57,14 @@ This patch validates scalar values before Gson can coerce them. Invalid work ind
 - **验证**　以 CP2 修补版复现读档丢粮和换旗直接入账。CP3 的四次独立启动依次读得 80/80、80/80、80/82、80/82，实际入库仅一趟。同主六种对照均为 82/80。修复摊位围栏和工坊导致的卡路。覆盖八套满级蓝图的 192 条交付路线，每套另跑三个工种的连续往返。复测木石分开交货、仓满、荒废、复兴、实际战役、损坏输入与存档升级。独立推演含两万次交付及两万轮经营，隔离环境完成 36 次无头 Forge 进程，含冰火传说。未进行图形客户端目测。
 
 Each town keeps one outstanding lot or the latest receipt per trade. A change of flag leaves the former owner on the receipt until a new worker accepts the goods at the handoff point. Only physical arrival at the depot credits the new owner. Full stores hold an entire lot. Abandonment records a loss. Four isolated server starts verified one delivery across both transitions and a final reload. Ledger edition 3 reads edition 2 but cannot reconstruct unrecorded cargo. Revert using a matching world copy.
+
+## CP4 · v1.2.1-cp4 · 移民代表与护卫 / Migrant parties
+
+- **规则**　四户先民由三名代表和三名护卫同行。每名随行者在本次行程中占用固定名额，同一刻的伤亡按队伍汇总。代表阵亡不扣经营户数。三名代表与一名护卫阵亡后，另两名护卫仍可随行。六人全灭也不改变原有落营条件。
+- **记录**　国史写明途中损失与落户数。拓境志区分随行人员、经营户数和实际入住。重进恢复途中幸存者的身份与生命值，落营后释放现场名册，保留本次损失。拓境志只接收队伍人数和伤亡汇总。
+- **存档**　拓境账本格式 4 可读格式 2、3。既有护卫损失和 CP3 待交货物继续有效。旧版未记录的代表损失无法推断。回退需恢复配套世界副本。
+- **文件**　`DragonholdKingdoms-1.2.1-cp4-forge-1.18.2.jar` · 23,797,467 字节。
+- **SHA-256**　`0c9cbec2e28bbd4b6695499783a0471f422f746d8cb2d20f2c264698e9121b0c`
+- **验证**　以 CP3 对照复现代表重新出现。独立推演覆盖六名随行者的 64 种伤亡组合。隔离环境完成 47 次无头 Forge 进程，含冰火传说。连续游玩、离场返回、重启均保留零名代表和两名受伤护卫，最终四户落户。还验证了救回伤员、取消死亡、重复通知、两支移民队同刻受损、全灭、落营重读、旧档升级与 CP3 交接。32 支队伍的两万次名册检查没有额外加载区块或触发空闲写盘。未进行图形客户端目测。
+
+The field roster tracks three representatives and three guards independently of the four households. Only confirmed deaths in the current travelling party count. Departing the area and restarting preserve injuries, identities and recorded losses. The final camp report records both losses and settled households. The new ledger accepts editions 2 and 3. A prior save cannot reveal casualties that were never recorded. The reproducible tests include all 64 loss patterns and four independent server processes.

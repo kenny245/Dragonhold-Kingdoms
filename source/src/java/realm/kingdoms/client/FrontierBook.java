@@ -238,8 +238,8 @@ public final class FrontierBook extends Screen {
             right(g,"X "+t.x+"   Z "+t.z,RIGHT,180,MUTED);
             boolean stopped=t.frozen||!t.delayReason().isEmpty();
             String stage=t.invalidWork()?"施工暂停 · "+t.delayReason():t.frozen?"停工 · "+t.reason+"，清障后复核":t.fallen()?"降旗 · 等候移民":
-                t.stage<1?"出发地 "+t.ax+" / "+t.az:!t.surveyed?"远方推演 · 到访后核验地块":
-                "现场 "+(t.made>0?label(t.made):"奠基")+"  ·  登记 "+t.households+" 户  ·  运回 "+t.hauls+" 趟";
+                t.stage==0?t.residents+" 户在途  ·  "+t.company():t.stage<0?"出发地 "+t.ax+" / "+t.az:!t.surveyed?"远方推演 · 到访后核验地块":
+                "现场 "+(t.made>0?label(t.made):"奠基")+"  ·  入住 "+t.households+" 户  ·  运回 "+t.hauls+" 趟";
             int pending=0;
             for(var lot:t.loads)if(lot.pending())pending+=lot.amount;
             if(pending>0&&!stopped)stage="运回 "+t.hauls+" 趟  ·  待入库 "+pending+" 份  ·  悬停查货";
@@ -250,7 +250,8 @@ public final class FrontierBook extends Screen {
             if(t.invalidWork())work="请核对存档与蓝图版本，未跳过工序";
             else if(t.frozen)work=t.surveyed?"阻碍 "+t.frozenX+" / "+t.frozenY+" / "+t.frozenZ:"无合适地块 · 其他队伍仍可出发";
             else if(t.fallen())work="暂不扩建，保留原有住房";
-            else if(t.stage<1)work="移民与物资在途";
+            else if(t.stage==0)work="代表伤亡不减户数  ·  还需 "+Math.max(0,t.due-m.turn)+" 轮";
+            else if(t.stage<0)work="斥候正在勘察";
             else if(t.hold!=OPEN)work=t.delayReason()+" · 现场进度 "+t.stepPct+"%";
             else if(!t.roadStatus().isEmpty())work=t.roadStatus()+" · 已铺 "+t.roads+" 段";
             else if(t.made<t.stage)work=t.surveyed?WORK[t.made+1]+" · 施工 "+t.stepPct+"%":"待实地施工 · 当前规划为"+label(t.stage);
@@ -259,6 +260,9 @@ public final class FrontierBook extends Screen {
             text(g,font.plainSubstrByWidth(work,206),LEFT,219,stopped||!t.roadStatus().isEmpty()?TERRA:PALE);
             if(in(mx,my,LEFT,190,210,42)){
                 tip=work+(t.censusNote.isEmpty()?"":" · "+t.censusNote);
+                if(t.stage==0)tip+="\n"+t.company()+"  ·  "+t.residents+" 户同行";
+                if(t.representativeLosses!=0||t.escortLosses!=0)tip+="\n初次移民途中"+t.toll();
+                if(t.stage==1&&!t.fallen())tip+="\n落户计入经营户数，住房建成后村民才会入住";
                 for(var lot:t.loads){
                     String cargo=lot.report(t.occupier);
                     if(!cargo.isEmpty())tip+="\n"+cargo;

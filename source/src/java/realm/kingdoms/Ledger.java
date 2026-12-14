@@ -53,6 +53,13 @@ final class Ledger extends SavedData {
                 BookIO.object(t,"loads","hauls");
                 for(var load:t.getAsJsonArray("loads"))BookIO.object(load,"job","source","owner","amount","state");
             }else if(t.has("loads"))throw new IllegalStateException("Unexpected local cargo in old ledger");
+            if(edition>=4){
+                BookIO.object(t,"representativeLosses","migrantIds","migrantHealth");
+                for(var hp:t.getAsJsonArray("migrantHealth"))
+                    if(!hp.isJsonPrimitive()||!hp.getAsJsonPrimitive().isNumber())
+                        throw new IllegalStateException("Non-numeric convoy health");
+            }else if(t.has("representativeLosses")||t.has("migrantIds")||t.has("migrantHealth"))
+                throw new IllegalStateException("Unexpected convoy in old ledger");
             if(!BookIO.integer(t.get("cursor"))){
                 data.rawCursors.put(index,t.get("cursor"));
                 t.addProperty("cursor",-1);
