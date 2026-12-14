@@ -28,7 +28,8 @@ public final class ForgeCheck {
             var tests=List.of(new GameTestBatch("town",List.of(new TestFunction("town","line","empty",1200,0L,true,h->h.succeed())),null,null));
             var access=LevelStorageSource.createDefault(Path.of(System.getProperty("check.sandbox"))).createAccess("court");
             var packs=new PackRepository(PackType.SERVER_DATA,new ServerPacksSource());
-            var server=GameTestServer.create(Thread.currentThread(),access,packs,tests,new BlockPos(0,6,0));
+            var server=phase.startsWith("world")?WorldChecks.server(access,packs,tests,phase):
+                GameTestServer.create(Thread.currentThread(),access,packs,tests,new BlockPos(0,6,0));
             if(!server.initServer())throw new AssertionError("server game test init");
             ServerLevel w=server.overworld();say("Test world loaded at "+w.getSeed());
             switch(phase){
@@ -57,7 +58,10 @@ public final class ForgeCheck {
                 case "loss","lossice" -> LossChecks.run(new Scenario(server,w),false);
                 case "full" -> runSuite(server,w);
                 case "border","borderice" -> new FrontierWorld(new Scenario(server,w)).run();
-                default -> throw new IllegalArgumentException(phase);
+                default -> {
+                    if(!phase.startsWith("world"))throw new IllegalArgumentException(phase);
+                    new WorldChecks(server,w).run(phase);
+                }
             }
             server.stopServer();
             say("FINISHED");System.exit(0);

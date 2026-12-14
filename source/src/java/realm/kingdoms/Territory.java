@@ -22,7 +22,7 @@ final class Territory {
             for(String line;(line=r.readLine())!=null;)if(!line.isBlank())royals.add(UUID.fromString(line.split(" ")[0]));
         }catch(java.io.IOException ex){throw new java.io.UncheckedIOException(ex);}
         for(var a:watch.chart.sites){
-            if(a.house()==0&&!watch.marked||!realm(a.house()))continue;
+            if(a.house()==0&&!watch.marked&&watch.frontier==null||!realm(a.house()))continue;
             sites.put(a.key(),new Place(a.key(),a.house(),a.x(),a.z(),a.label()));
             radii.put(a.key(),a.radius()+9);
             if(a.house()==0)established.add(a.key());
@@ -50,7 +50,8 @@ final class Territory {
     void discover(Site a){established.add(a.key());}
     Place nearest(int h,int x,int z){return Justice.nearest(sites.values(),h,x,z);}
     boolean contains(Place p,int x,int z){
-        if(p==null)return false;
+        // An unbuilt seat is a meeting point. Do not enlist a nearby native village.
+        if(p==null||p.key()==0&&!watch.marked)return false;
         long dx=x-p.x(),dz=z-p.z(),r=radii.getOrDefault(p.key(),0);
         return p.key()==0?Math.max(Math.abs(dx),Math.abs(dz))<=r:dx*dx+dz*dz<=r*r;
     }

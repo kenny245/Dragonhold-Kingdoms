@@ -1,4 +1,9 @@
 {
+ "dragonkingdoms.start.choose": "Northwind",
+ "dragonkingdoms.start.selected": "Undo Northwind",
+ "dragonkingdoms.start.mode": "Apply the recommended seed. Click again to undo.",
+ "dragonkingdoms.start.features": "Keep Default terrain and Generate Structures on.",
+ "dragonkingdoms.start.orders": "Seven realms expand. Sign for Orange in J → Tab.",
  "key.dragonkingdoms.atlas": "Realm atlas / Waypoint",
  "key.categories.dragonkingdoms": "Dragonhold Kingdoms",
  "entity.dragonkingdoms.pioneer": "Pioneer",

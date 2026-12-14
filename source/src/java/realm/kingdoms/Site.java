@@ -28,6 +28,7 @@ public record Site(int house,int type,int x,int y,int z,int turn) {
         final Set<Long> decorated=java.util.concurrent.ConcurrentHashMap.newKeySet();
         public final List<Site> sites;
         public final boolean home;
+        boolean fresh; // Set by the server only while assigning the initial spawn.
         // Workers may only notify the server about land being decorated for the first time.
         final java.util.concurrent.ConcurrentLinkedQueue<Integer> growing=new java.util.concurrent.ConcurrentLinkedQueue<>();
         volatile int[] frontier=new int[0];

@@ -148,10 +148,8 @@ public final class Almanac extends Screen {
         Crown c=Crown.of(current);
         int accent=c.contrast()|0xff000000;
         heading(g,"龙冠诸国",242,14,1.34f,GOLD);
-        if(Chronicle.current!=null){
-            border(g,296,11,56,15,EDGE,hit(mx,my,296,11,56,15)?0xff845430:0xff392d21);
-            mid(g,"拓境  Tab",324,15,GOLD);
-        }else text(g," /  图志",290,16,FAINT);
+        border(g,296,11,56,15,EDGE,hit(mx,my,296,11,56,15)?0xff845430:0xff392d21);
+        mid(g,"拓境  Tab",324,15,issue.restriction().isEmpty()?GOLD:FAINT);
         border(g,360,11,58,15,EDGE,hit(mx,my,360,11,58,15)?0xff845430:0xff392d21);
         mid(g,"声望  R",389,15,GOLD);
         mid(g,"×",436,15,hit(mx,my,427,10,18,17)?IVORY:GOLD);
@@ -164,7 +162,7 @@ public final class Almanac extends Screen {
             border(g,x,37,16,16,EDGE,hit(mx,my,x,37,16,16)?0xff735031:INK);
             mid(g,i==0?"<":">",x+8,41,GOLD);
         }
-        String story=c.lore();
+        String story=current==0?"王国原点是橙旗王廷的会面处。原有建筑随世界保留。":c.lore();
         int mid=story.length()/2,cut=mid;
         for(int i=0;i<story.length()-1;i++){
             if("，。；".indexOf(story.charAt(i))>=0&&Math.abs(i-mid)<=5)cut=i+1;
@@ -195,7 +193,7 @@ public final class Almanac extends Screen {
         }
         if(entries.size()==1){
             mid(g,"「"+c.motto()+"」",342,147,GOLD);
-            mid(g,current==0?"橙旗所属   ·   玩家王国":"独立领地",342,164,FAINT);
+            mid(g,current==0?"王国原点   ·   不自动修筑王城":"独立领地",342,164,FAINT);
         }
         rule(g,182);
         text(g,"边地见闻  ·  已至 "+Long.bitCount(issue.known())+"/"+issue.chart().size(),242,189,GOLD);
@@ -225,6 +223,13 @@ public final class Almanac extends Screen {
         g.popPose();
     }
     private void frontier(){
+        if(Chronicle.current==null){
+            String reason=issue.restriction();
+            minecraft.setScreen(new net.minecraft.client.gui.screens.AlertScreen(()->minecraft.setScreen(this),
+                new TextComponent(reason.isEmpty()?"拓境志正在送达":"拓境未启用"),
+                new TextComponent(reason.isEmpty()?"请在主世界稍候。":reason)));
+            return;
+        }
         FrontierBook.realm=current>7?0:current;FrontierBook.place=0;
         turn();minecraft.setScreen(new FrontierBook());
     }
@@ -233,7 +238,7 @@ public final class Almanac extends Screen {
     @Override public boolean mouseClicked(double x,double y,int button){
         int mx=(int)((x-padX)/ratio),my=(int)((y-padY)/ratio);
         if(hit(mx,my,360,11,58,15)){court();return true;}
-        if(Chronicle.current!=null&&hit(mx,my,296,11,56,15)){frontier();return true;}
+        if(hit(mx,my,296,11,56,15)){frontier();return true;}
         var h=near(mx,my);
         if(h!=null){
             choose(h.house());
@@ -250,7 +255,7 @@ public final class Almanac extends Screen {
     @Override public boolean mouseScrolled(double mx,double my,double d){if(d!=0)next(d>0?-1:1);return true;}
     @Override public boolean keyPressed(int code,int scan,int modifiers){
         if(code==GLFW.GLFW_KEY_R){court();return true;}
-        if(code==GLFW.GLFW_KEY_TAB&&Chronicle.current!=null){frontier();return true;}
+        if(code==GLFW.GLFW_KEY_TAB){frontier();return true;}
         if(key.matches(code,scan)){onClose();return true;}
         if(code==GLFW.GLFW_KEY_LEFT||code==GLFW.GLFW_KEY_RIGHT){next(code==GLFW.GLFW_KEY_LEFT?-1:1);return true;}
         if(code>=GLFW.GLFW_KEY_1&&code<=GLFW.GLFW_KEY_3){

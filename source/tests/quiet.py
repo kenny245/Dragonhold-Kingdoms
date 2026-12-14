@@ -44,7 +44,7 @@ def launch(ice=False,phase='full',saved=None):
  source=CACHE/JAR
  # GameTestServer reports no integrated owner. Only the named, headless
  # ownership fixture injects a host, in its disposable check.jar.
- host=phase in ('ownerOrders','ownerOrdersice')
+ host=phase in ('ownerOrders','ownerOrdersice') or phase.startswith('world')
  if host:
   with zipfile.ZipFile(source) as original,zipfile.ZipFile(f,'w') as copy:
    for member in original.infolist():
@@ -98,6 +98,8 @@ def launch(ice=False,phase='full',saved=None):
 if __name__=='__main__':
  # All scenarios run against the current build. Reject unknown names before launching Forge.
  batches={
+  'starter':[('worldLegacy','worldLegacyBack')],
+  'northwind':[('worldFresh','worldDeparted','worldBuilt')],
   'editWave':[('editsBefore','editsAfter','editsClosed')],
   'netherHomes':[('vacancyStart','vacancyDue','vacancyClosed')],
   'claimsRestart':[('claimsLight','claimsUndo','claimsFree','claimsClosed')],
@@ -123,6 +125,12 @@ if __name__=='__main__':
    continue
   for batch in batches[name]:
    with tempfile.TemporaryDirectory(prefix='checkpoint-',dir=QA) as arena:
+    if batch[0]=='worldLegacy':
+     import runpy
+     fixture=runpy.run_path(str(ROOT.parent/'make_starter.py'))
+     target=Path(arena)/'court';(target/'data').mkdir(parents=True)
+     (target/'level.dat').write_bytes(fixture['world']())
+     (target/'data/dragonhold.guard').write_bytes(bytes(672*672//8))
     for part in batch:
      launch(ice,part,SimpleNamespace(name=arena))
      if part.startswith(('guard','all','noBackup')):

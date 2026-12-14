@@ -2,6 +2,8 @@
 
 简体中文　·　[English](README.en.md)　·　[下载 1.2.2](https://github.com/kenny245/Dragonhold-Kingdoms/releases/tag/v1.2.2)　·　[反馈问题](https://github.com/kenny245/Dragonhold-Kingdoms/issues)
 
+> **开发分支 P2.5**　[只装 JAR 开始拓境，查看实测和回退方法](source/P25.md)。下文是已发布的 1.2.2 指南，正式版仍使用新境模板。
+
 **你去屠龙的这几天，谁在河谷里修了一座城？**
 
 《龙冠诸国》是为 Minecraft Java 1.18.2 制作的中世纪单人模组。在「新境」里，七个邻国会自行派出斥候，按水源、坡度和物资需求挑选土地。第一次路过，你也许只见到几顶帐篷。再回来，木桥已经横跨山沟，城门上还可能挂着另一国的旗。

@@ -9,10 +9,10 @@ import net.minecraftforge.network.simple.SimpleChannel;
 
 /** A read-only, bounded snapshot, sent on joining, crossing a new banner or a fight.
  * Only site coordinates are sent. Nothing about the terrain seed or player identities travels. */
-public record Gazette(boolean north,List<Site> chart,long known,int battles,long tick,String headline) {
+public record Gazette(boolean north,List<Site> chart,long known,int battles,long tick,String headline,String restriction) {
     @SuppressWarnings("removal")
     private static final SimpleChannel CHANNEL=NetworkRegistry.newSimpleChannel(
-        new ResourceLocation(Kingdoms.ID,"atlas"),()->"1","1"::equals,"1"::equals);
+        new ResourceLocation(Kingdoms.ID,"atlas"),()->"2","2"::equals,"2"::equals);
     public static volatile Gazette client;
     static void register(){
         CHANNEL.registerMessage(0,Gazette.class,Gazette::encode,Gazette::decode,(message,ctx)->{
@@ -21,9 +21,9 @@ public record Gazette(boolean north,List<Site> chart,long known,int battles,long
             context.setPacketHandled(true);
         },Optional.of(NetworkDirection.PLAY_TO_CLIENT));
     }
-    static void send(ServerPlayer target,Site.Atlas map,Census book){
+    static void send(ServerPlayer target,Site.Atlas map,Census book,String restriction){
         CHANNEL.send(PacketDistributor.PLAYER.with(()->target),
-                new Gazette(map.home,map.sites,book.visited(),book.count(),book.time(),book.bulletin()));
+                new Gazette(map.home,map.sites,book.visited(),book.count(),book.time(),book.bulletin(),restriction));
     }
     private void encode(FriendlyByteBuf out){
         out.writeBoolean(north);
@@ -32,7 +32,7 @@ public record Gazette(boolean north,List<Site> chart,long known,int battles,long
             out.writeByte(s.house());out.writeByte(s.type());
             out.writeInt(s.x());out.writeShort(s.y());out.writeInt(s.z());out.writeByte(s.turn());
         }
-        out.writeLong(known);out.writeVarInt(battles);out.writeLong(tick);out.writeUtf(headline,256);
+        out.writeLong(known);out.writeVarInt(battles);out.writeLong(tick);out.writeUtf(headline,256);out.writeUtf(restriction,256);
     }
     private static Gazette decode(FriendlyByteBuf in){
         boolean useMap=in.readBoolean();int n=in.readUnsignedByte();
@@ -44,7 +44,7 @@ public record Gazette(boolean north,List<Site> chart,long known,int battles,long
                 throw new IllegalArgumentException("Bad chart key");
             cols.add(s);
         }
-        return new Gazette(useMap,List.copyOf(cols),in.readLong(),in.readVarInt(),in.readLong(),in.readUtf(256));
+        return new Gazette(useMap,List.copyOf(cols),in.readLong(),in.readVarInt(),in.readLong(),in.readUtf(256),in.readUtf(256));
     }
     public boolean known(Site s){return (known&(1L<<s.key()))!=0;}
     public Site find(int key){

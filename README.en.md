@@ -2,6 +2,8 @@
 
 [简体中文](README.md)　·　English　·　[Release 1.2.2](https://github.com/kenny245/Dragonhold-Kingdoms/releases/tag/v1.2.2)　·　[Report an issue](https://github.com/kenny245/Dragonhold-Kingdoms/issues)
 
+> **P2.5 development branch** · [Starting from one JAR, checks and rollback](source/P25.md). The published 1.2.2 instructions below still use the Northwind starter.
+
 **Who built a town in the valley while you were away?**
 
 Dragonhold Kingdoms is a medieval single-player mod for Minecraft Java 1.18.2. In Northwind, seven neighboring realms choose land based on terrain, water and supplies. A line of tents can grow into a walled town. Ride back through the same valley a few days later and you might find a new banner above the gate.
