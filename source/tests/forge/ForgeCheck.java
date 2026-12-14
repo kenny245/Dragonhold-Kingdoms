@@ -55,6 +55,7 @@ public final class ForgeCheck {
                 case "auditSites","auditSitesice" -> SitesAndEdits.run(new Scenario(server,w),phase);
                 case "editsBefore","editsAfter","editsClosed" -> SitesAndEdits.run(new Scenario(server,w),phase);
                 case "oldOrphan","orphanAfter" -> SitesAndEdits.run(new Scenario(server,w),phase);
+                case "walls","wallsice" -> Walls.run(new Scenario(server,w));
                 case "cargo","cargoice" -> CargoChecks.run(new Scenario(server,w));
                 case "cut","sign","deliver","receipt" -> CargoChecks.restart(new Scenario(server,w),phase);
                 case "routes","routesice" -> CargoRoutes.run(new Scenario(server,w));

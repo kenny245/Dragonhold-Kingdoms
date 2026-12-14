@@ -18,6 +18,7 @@
 | [v1.2.1-cp8](https://github.com/kenny245/Dragonhold-Kingdoms/tree/v1.2.1-cp8/source) | 统一权限与分段时限 · Align reports and live server decisions |
 | [v1.2.1-cp8-fix1](https://github.com/kenny245/Dragonhold-Kingdoms/tree/v1.2.1-cp8-fix1/source) | 跨维度户籍与停工扣料 · Resident deaths and work holds |
 | [v1.2.1-cp8-fix2](https://github.com/kenny245/Dragonhold-Kingdoms/tree/v1.2.1-cp8-fix2/source) | 改址重试与撤销复核 · Retrying sites and draining edit checks |
+| [v1.2.1-cp8-fix3](https://github.com/kenny245/Dragonhold-Kingdoms/tree/v1.2.1-cp8-fix3/source) | 城防按完工生效 · Credit completed defences |
 
 以下专项命令以当前检出为准。复建早期检查点时使用其标签中的说明。
 Use the instructions in the matching tag when building earlier checkpoints.
@@ -254,6 +255,24 @@ python -B tests/quiet.py reuse claims
 将核验过的 [CP8-Fix1](https://github.com/kenny245/Dragonhold-Kingdoms/tree/v1.2.1-cp8-fix1/source) 放入 `.build` 后，运行 `python -B tests/quiet.py reuse priorAudit2` 对照旧行为。`python -B tests/quiet.py reuse editRepair` 先用旧程序保存已经耗尽名额的首营和漏复核的四条记录，再以当前版本恢复。测试在隔离 Forge 世界里批量放置和撤销玻璃，调用与玩家编辑事件相同的记录入口。不同批次在自然加载后执行 512 次复核，核对残留、首选地及区块数量。
 
 Use a verified CP8-Fix1 JAR in `.build` to run the negative control and the two-process upgrade. The fixtures exercise a stranded first charter at the launch cap, real block state changes, placement rollback before shutdown, and repeated reads of the same world. No world outside the temporary test server is used.
+
+## CP8-Fix3 · [Issue #2](https://github.com/kenny245/Dragonhold-Kingdoms/issues/2) · 已建城防 / Completed defences
+
+```powershell
+python -B tests/defence.py
+python -B tests/rules.py
+python -B tests/quiet.py walls
+python -B tests/quiet.py reuse walls ice
+python -B tests/quiet.py reuse loss
+```
+
+先按上文准备依赖并构建当前版本。将分别复建、核验过散列的 [CP8](https://github.com/kenny245/Dragonhold-Kingdoms/tree/v1.2.1-cp8/source) 和 [CP8-Fix2](https://github.com/kenny245/Dragonhold-Kingdoms/tree/v1.2.1-cp8-fix2/source) JAR 放入当前 `.build`。
+
+- `defence.py` 分别针对三个成品启动独立推演。以默认世界推演 2,000 轮，在自然战役结算前复制世界，固定为已勘验、二期完工、六户、扩建暂停的状态，仅改变筹备等级。另测实际完工、远方推演、伤亡变化与守备征调。
+- `walls` 在隔离 Forge 世界放置真实蓝图，检查暂停、离场、读档、完工收益、拓境志数据和战报。测试不会打开图形客户端。
+- 前两次修正见 [户籍与停工](https://github.com/kenny245/Dragonhold-Kingdoms/commit/71235a8c8d2df5575fba280f4d05eed15aeb7477) 和 [选址与保护](https://github.com/kenny245/Dragonhold-Kingdoms/commit/bc652da83b018f84b8f5812e5075a29c50c52eb0)。
+
+Build the current JAR and place the verified CP8 and CP8-Fix2 JARs in `.build`. The independent replay compares all three builds at natural siege decisions over 2,000 watches. Only the planned rank differs between the two surveyed farm branches. The Forge fixture places the real districts and checks the transmitted map data and siege record.
 
 ## 恢复 / Recovery
 

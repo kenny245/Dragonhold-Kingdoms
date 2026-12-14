@@ -133,3 +133,13 @@ A confirmed death in another dimension clears the original household once. The c
 - **SHA-256**　`ab3f8a8da085557e2d662d1606e999eb4f652ef4e3c4e96ba4d24863a2d4f67d`
 
 Existing parties retry site selection without another launch. Deferred checks use the protected positions themselves as the recovery source. After 512 ticks with all test blocks loaded and restored, all three batches had zero residual edits. Unverified columns and old whole-parcel holds remain protected.
+
+## CP8-Fix3 · v1.2.1-cp8-fix3 · [Issue #2](https://github.com/kenny245/Dragonhold-Kingdoms/issues/2) · 城防规则
+
+- **判定**　已勘验城镇的守备征调、围城防御、地图标记和领地范围共用已完工等级。后续工序受阻时，原设施继续有效。未到访城镇保留远方推演。既已参战的兵员仍沿用原名册。战报在易主或荒废前记录设施与建设计划。
+- **独立推演**　CP8 和 CP8-Fix2 的 236 组对照中，45 组的战果或民心等结算值不同，其中 28 组从易主变为守住。修复后两项均为 0。征调对照由 9 人与 12 人变为 8 人与 8 人，实际建成六期后为 12 人。第 86 轮第 8 场铁石林坡，三期与六期筹备组的民心由 42 与 88 变为 42 与 42，建成城堡或从未到访的六期对照均为 88。另验 3,918 个伤亡分支。以上是受控对照，不能据此估计正常游玩中的发生率。
+- **Forge 验证**　隔离环境共 14 次无头启动，含冰火传说。实地施工由二期至六期，停工与重进没有额外加成。核对图志传输、围城记录、同刻战损和前两次修正。未目测客户端画面。沿用存档格式 5 和拓境志协议 2。回退时恢复对应的世界副本。
+- **文件**　`DragonholdKingdoms-1.2.1-cp8-fix3-forge-1.18.2.jar` · 23,819,571 字节。
+- **SHA-256**　`921aa4c861ea98d6f9689df878f1284b6a17b9c62b25dde990c9c2f93fc5dc03`
+
+After survey, only completed districts contribute to a town’s defensive strength. The paired replay found no changes in outcomes across 236 decisions when only the planned rank was increased. The previous builds flipped 28 captures into successful defences. Existing rosters and offscreen development remain intact. The Forge fixture verifies real construction and report data without a graphical client.

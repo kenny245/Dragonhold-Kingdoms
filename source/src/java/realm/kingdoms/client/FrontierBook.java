@@ -135,19 +135,20 @@ public final class FrontierBook extends Screen {
         for(Town t:m.towns){
             int x=px(t.x),y=py(t.z);
             int color=t.fallen()?0xff594e43:Crown.of(t.occupier).rgb()|0xff000000;
-            int r=t.stage>=5?3:2;
+            boolean fortified=t.facilities()>=5;
+            int r=fortified?3:2;
             boolean chosen=t.id==place||t.id==hover;
             if(chosen||target==128+t.id)box(g,x-5,y-5,11,11,0xff5a341c,GOLD);
             if(t.fallen()){mid(g,"×",x,y-4,INK);}
             else if(t.stage<=0){pip(g,x,y,3,0xff4b3328);pip(g,x,y,2,color);}
             else{
                 box(g,x-r,y-r,r*2+1,r*2+1,INK,color);
-                if(t.stage>=5)solid(g,x-3,y-4,2,2,INK);
-                if(t.stage>=5)solid(g,x+2,y-4,2,2,INK);
+                if(fortified)solid(g,x-3,y-4,2,2,INK);
+                if(fortified)solid(g,x+2,y-4,2,2,INK);
                 if(t.made>=1)solid(g,x,y,1,1,IVORY);
             }
             if(m.contest(t.id)!=null)solid(g,x-2,y-6,5,2,0xffca3420);
-            if(hover==t.id)tip=t.name+"  ·  "+(t.fallen()?"荒镇":t.awaitingSite()?"待改址 · 原址":label(t.stage))+"  "+t.x+"  "+t.z;
+            if(hover==t.id)tip=t.name+"  ·  "+t.development()+"  "+t.x+"  "+t.z;
         }
         if(minecraft.player!=null&&minecraft.level.dimension()==Level.OVERWORLD){
             int x=Mth.clamp(px(minecraft.player.getBlockX()),17,249),y=Mth.clamp(py(minecraft.player.getBlockZ()),17,249);
@@ -189,7 +190,7 @@ public final class FrontierBook extends Screen {
         if(m.contest(t.id)!=null)return "交战";
         if(t.stage<0)return t.waiting==1?"候粮":"勘察";
         if(t.stage==0)return "迁徙";
-        return label(t.stage);
+        return t.facilities()==0?"待设营":label(t.facilities());
     }
     private void detail(PoseStack g,Expanse m,int mx,int my){
         var r=m.realms[realm];
@@ -224,11 +225,11 @@ public final class FrontierBook extends Screen {
             text(g,t.name,LEFT+5,y+3,focus?GOLD:WHITE);
             text(g,condition(m,t),LEFT+54,y+3,t.fallen()||m.contest(t.id)!=null?TERRA:GREEN);
             String extra=t.invalidWork()?"暂停施工":t.fallen()?"待复兴":t.frozen?(t.facilities()>0?"扩建暂停":"营地暂停"):!t.delayReason().isEmpty()?t.delayReason():!t.roadStatus().isEmpty()?"道路暂停":t.stage<=0?Math.max(0,t.due-m.turn)+" 轮":t.made<t.stage&&t.surveyed?
-                "施工 "+t.stepPct+"%":t.stage>=6?"守备 "+t.order:t.waiting>0?new String[]{"","候粮","缺木","缺石","整备","待命"}[Math.min(t.waiting,5)]:"筹建 "+t.percent()+"%";
+                "施工 "+t.stepPct+"%":t.stage>=6?(t.surveyed?"守备 +"+t.standing():"远方推演"):t.waiting>0?new String[]{"","候粮","缺木","缺石","整备","待命"}[Math.min(t.waiting,5)]:"筹建 "+t.percent()+"%";
             right(g,extra,LEFT+148,y+3,MUTED);
             int dist=distance(Compass.outpost(t));
             right(g,dist+" 格",RIGHT-4,y+3,IVORY);
-            if(hot)tip=t.name+(t.frozen?" · "+t.delayReason():"")+(t.roadStatus().isEmpty()?"":" · "+t.roadStatus())+"   "+t.x+"  "+t.z+"    右击指路";
+            if(hot)tip=t.name+" · "+t.development()+(t.frozen?" · "+t.delayReason():"")+(t.roadStatus().isEmpty()?"":" · "+t.roadStatus())+"   "+t.x+"  "+t.z+"    右击指路";
         }
         line(g,173);
         Town t=m.town(place);
@@ -242,7 +243,9 @@ public final class FrontierBook extends Screen {
                 "现场 "+(t.made>0?label(t.made):"奠基")+"  ·  入住 "+t.households+" 户  ·  运回 "+t.hauls+" 趟";
             int pending=0;
             for(var lot:t.loads)if(lot.pending())pending+=lot.amount;
-            if(pending>0&&!stopped)stage="运回 "+t.hauls+" 趟  ·  待入库 "+pending+" 份  ·  悬停查货";
+            if(t.surveyed&&!t.fallen()&&!t.invalidWork()&&t.stage>t.made)
+                stage=t.development()+(t.frozen?" · 扩建暂停":"");
+            else if(pending>0&&!stopped)stage="运回 "+t.hauls+" 趟  ·  待入库 "+pending+" 份  ·  悬停查货";
             text(g,font.plainSubstrByWidth(stage,206),LEFT,193,stopped||t.fallen()?TERRA:GREEN);
             text(g,"土 "+t.soil+"  林 "+t.forest+"  矿 "+t.rock+"  水 "+t.water,LEFT,206,MUTED);
             right(g,"民 "+t.people()+"  民心 "+t.order,RIGHT,206,IVORY);
@@ -261,6 +264,7 @@ public final class FrontierBook extends Screen {
             text(g,font.plainSubstrByWidth(work,206),LEFT,219,stopped||!t.roadStatus().isEmpty()?TERRA:PALE);
             if(in(mx,my,LEFT,190,210,42)){
                 tip=work+(t.censusNote.isEmpty()?"":" · "+t.censusNote);
+                if(t.stage>0)tip+="\n"+t.development()+" · 入住 "+t.households+" 户 · 运回 "+t.hauls+" 趟";
                 if(t.stage==0)tip+="\n"+t.company()+"  ·  "+t.residents+" 户同行";
                 if(t.representativeLosses!=0||t.escortLosses!=0)tip+="\n初次移民途中"+t.toll();
                 if(t.stage==1&&!t.fallen())tip+="\n落户计入经营户数，住房建成后村民才会入住";
@@ -324,7 +328,7 @@ public final class FrontierBook extends Screen {
             right(g,b.remaining(0)==0?"来军尽失":m.turn<b.arrival?"前锋 "+Integer.bitCount(b.line(0,false)):"后队 "+b.rear(),RIGHT-6,y+19,TERRA);
             int len=196*clip(m.turn-b.start,0,b.finish-b.start)/(b.finish-b.start);
             solid(g,LEFT+6,y+33,196,3,NAVY);solid(g,LEFT+6,y+33,len,3,SEAL);
-            if(in(mx,my,LEFT,y,210,43))tip=t.name+" · 攻损 "+b.gone+" 守损 "+b.foes+" · 后队来自原名册 · "+b.costLine()+" · 点击指路";
+            if(in(mx,my,LEFT,y,210,43))tip=t.name+" · "+t.development()+"\n攻损 "+b.gone+" 守损 "+b.foes+" · 后队来自原名册 · "+b.costLine()+" · 点击指路";
         }
         if(m.wars.isEmpty()){
             mid(g,"此刻没有边镇被围",MID,142,WHITE);
@@ -335,7 +339,7 @@ public final class FrontierBook extends Screen {
         }
         mid(g,m.lastBattle.isEmpty()?"固定王都和玩家领地不参与易帜":font.plainSubstrByWidth(m.lastBattle,205),MID,221,GOLD);
         mid(g,m.lastCost.isEmpty()?"近处的实际战损会改变战局":font.plainSubstrByWidth(m.lastCost,206),MID,237,MUTED);
-        if(in(mx,my,LEFT,214,210,37)&&!m.lastCost.isEmpty())tip=m.lastBattle+" · "+m.lastCost;
+        if(in(mx,my,LEFT,214,210,37)&&!m.lastCost.isEmpty())tip=m.lastBattle+"\n"+m.lastCost;
     }
     @Override public void render(PoseStack g,int x,int y,float partial){
         Expanse m=Chronicle.current;if(m==null){onClose();return;}

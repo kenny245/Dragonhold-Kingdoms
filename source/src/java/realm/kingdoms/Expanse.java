@@ -224,8 +224,23 @@ public final class Expanse {
         public int zNow(int now){return interpolate(az,z,now);}
         private int interpolate(int a,int b,int now){return stage>0?b:a+(b-a)*clip(now-turns,0,Math.max(1,due-turns))/Math.max(1,due-turns);}
         public int people(){return fallen()?0:residents;}
-        public int standing(){return 1+Math.max(0,stage-1)+order/25;}
-        public int zone(){return stage<1||fallen()||awaitingSite()?0:96+stage*36+Math.min(60,residents*2);}
+        public int standing(){
+            int rank=facilities();
+            return rank==0?0:rank+order/25;
+        }
+        public int zone(){
+            int rank=facilities();
+            return rank==0?0:96+rank*36+Math.min(60,residents*2);
+        }
+        public String development(){
+            if(fallen())return "荒镇";
+            if(awaitingSite())return "待改址 · 原址";
+            if(stage<1)return label(stage);
+            int rank=facilities();
+            if(!surveyed&&rank>0)return "远方推演 · "+label(rank);
+            String built=rank==0?"尚未设营":"已建"+label(rank);
+            return rank<stage?built+" · 计划"+label(stage):built;
+        }
     }
     /** Two named positions on each expedition. Absence of the local proxy is never a death. */
     public static final class Journey {
@@ -676,7 +691,7 @@ public final class Expanse {
                 }
                 if(closest>1470)continue;
                 int scarce=r.stone<60?victim.rock:r.grain<80?victim.soil:victim.forest;
-                int value=scarce*2+victim.water+victim.stage*2+(1500-closest)/42+
+                int value=scarce*2+victim.water+victim.facilities()*2+(1500-closest)/42+
                     (100-victim.order)/4+dice(geo,victim.id*97+a,22);
                 if(value>best){best=value;target=victim;ax=sx;az=sz;range=closest;}
             }
@@ -690,7 +705,7 @@ public final class Expanse {
             r.wood-=b.woodUsed;r.stone-=b.stoneUsed;
             r.peace=turn+23+dice(geo,a+666,12);target.peace=b.finish+33;
             wars.add(b);fought++;
-            note(a,b.defender,3,target,flag(a)+"攻"+target.name+"，支出"+b.costLine());
+            note(a,b.defender,3,target,flag(a)+"攻"+target.name+"，支出"+b.costLine()+" · "+target.development());
             break;
         }
     }
@@ -725,7 +740,7 @@ public final class Expanse {
         if(t!=null&&t.occupier==b.defender)t.peace=turn+8;
         withdrawn++;
         note(b.attacker,b.defender,3,t,flag(b.attacker)+"已耗"+b.costLine()+"，攻损"+b.gone+" 守损"+b.foes);
-        aftermath(b,t,(t==null?"远征":t.name)+" · "+why+"撤军",
+        aftermath(b,t,(t==null?"远征":t.name)+" · "+why+"撤军"+(t==null?"":" · "+t.development()),
             flag(b.attacker)+"归队 "+b.remaining(0)+"，军费已耗，休整 8 轮");
     }
     public boolean standDown(String why){
@@ -746,7 +761,10 @@ public final class Expanse {
             if(turn<b.finish&&!routed)continue;
             var a=realms[b.attacker];var d=realms[b.defender];
             int fire=routed?0:Math.max(0,b.force*5+dice(geo,b.id*511,42)-b.gone*10);
-            int shield=b.remaining(1)==0?0:Math.max(0,b.local*4+t.order/6+t.stage*2+dice(geo,b.id*713,36)-b.foes*10);
+            // Keep the mobilized roster. Resolve against the facilities
+            // present now, before the verdict can change ownership.
+            String development=t.development();
+            int shield=b.remaining(1)==0?0:Math.max(0,b.local*4+t.order/6+t.facilities()*2+dice(geo,b.id*713,36)-b.foes*10);
             int extraA=routed?0:Math.min(Math.min(a.men,b.remaining(0)-(fire>shield?1:0)),2+dice(geo,b.id+197,5));
             int extraD=routed?0:Math.min(Math.min(d.men,b.remaining(1)),2+dice(geo,b.id+351,5));
             debit(a,extraA);debit(d,extraD);
@@ -778,7 +796,7 @@ public final class Expanse {
                 }
                 summary=flag(b.defender)+"守住"+t.name+(routed?"，来军尽失":"");
             }
-            aftermath(b,t,summary,"攻损 "+left+" 守损 "+right+" 民 "+(before+b.civilians)+"→"+t.residents+" 民心 "+old+"→"+t.order);
+            aftermath(b,t,summary+" · "+development,"攻损 "+left+" 守损 "+right+" 民 "+(before+b.civilians)+"→"+t.residents+" 民心 "+old+"→"+t.order);
             it.remove();
         }
     }

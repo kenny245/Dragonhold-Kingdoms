@@ -165,6 +165,7 @@ if __name__=='__main__':
  elif 'netherBorder' in sys.argv:launch('ice' in sys.argv,'netherBorderice' if 'ice' in sys.argv else 'netherBorder')
  elif 'priorAudit2' in sys.argv:launch(False,'priorAudit2')
  elif 'auditSites' in sys.argv:launch('ice' in sys.argv,'auditSitesice' if 'ice' in sys.argv else 'auditSites')
+ elif 'walls' in sys.argv:launch('ice' in sys.argv,'wallsice' if 'ice' in sys.argv else 'walls')
  elif 'routes' in sys.argv:launch('ice' in sys.argv,'routesice' if 'ice' in sys.argv else 'routes')
  elif 'priorCrew' in sys.argv:launch(False,'priorCrew')
  elif 'crew' in sys.argv:launch('ice' in sys.argv,'crewice' if 'ice' in sys.argv else 'crew')
