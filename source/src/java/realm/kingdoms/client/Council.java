@@ -14,7 +14,8 @@ final class Council extends Screen {
     private record Button(int x,int y,int w,int h,Runnable click){}
     private final List<Button> buttons=new ArrayList<>();
     private final FrontierBook back;
-    private int house,town,person,ox,oy,mx,my;
+    private int house,town,person,ox,oy,mx,my,tab,confirm;
+    private Chronicle.Order pending;
     private float scale;
     private String tip="";
 
@@ -27,7 +28,10 @@ final class Council extends Screen {
         ox=Math.round((width-W*scale)/2);oy=Math.round((height-H*scale)/2);
     }
     @Override public boolean isPauseScreen(){return false;}
-    private void choose(int h){house=Math.floorMod(h,8);town=person=0;}
+    @Override public void tick(){if(confirm>0&&--confirm==0)pending=null;}
+    private void choose(int h){house=Math.floorMod(h,8);town=person=0;pending=null;}
+    private void select(int id){town=id;pending=null;}
+    private boolean allowed(){return house==Crown.HOME&&Chronicle.owner;}
     private void line(PoseStack g,String s,int x,int y,int w,int color){
         String part=font.plainSubstrByWidth(s,w);
         font.draw(g,part,x,y,color);
@@ -52,6 +56,11 @@ final class Council extends Screen {
         button(g,396,16,76,"返回拓境志",false,this::back);
         line(g,"王都直辖  ·  "+Crown.of(house).places()[0],16,47,182,IVORY);
         line(g,"在位  ·  "+r.peers.sovereign(house),209,47,259,GOLD);
+        String[] tabs={"名册","封地"};
+        for(int i=0;i<tabs.length;i++){
+            int section=i;
+            button(g,208+53*i,62,49,tabs[i],tab==i,()->{tab=section;pending=null;});
+        }
     }
     private void lands(PoseStack g,Expanse m,Expanse.Realm r){
         var list=m.towns.stream().filter(t->t.occupier==house&&t.stage>=1).toList();
@@ -59,25 +68,24 @@ final class Council extends Screen {
         if(i<0){town=list.isEmpty()?0:list.get(0).id;i=0;}
         int first=i/5*5;
         box(g,12,62,181,191,TAUPE,INK);
-        line(g,"王库  ·  "+(house==0&&Chronicle.owner?"可执王印":"只读"),20,71,165,GOLD);
-        line(g,"粮 "+r.grain+"   木 "+r.wood+"   石 "+r.stone+"   金 "+r.treasury,20,86,166,IVORY);
+        line(g,"王库  ·  "+(allowed()?"可执王印":"只读"),20,71,165,GOLD);
+        line(g,r.balance(),20,86,166,IVORY);
         line(g,"只用公账，私产归原主",20,101,166,MUTED);
         line(g,"边镇  "+list.size(),20,121,80,GOLD);
         if(list.size()>5){
             int next=first+5<list.size()?first+5:0;
-            button(g,122,117,62,"下一页",false,()->town=list.get(next).id);
+            button(g,122,117,62,"下一页",false,()->select(list.get(next).id));
         }
         if(list.isEmpty())line(g,"落营后可查地方治理权",20,146,164,MUTED);
         for(int j=first;j<Math.min(first+5,list.size());j++){
             var t=list.get(j);
-            button(g,19,136+(j-first)*18,166,t.name+" · "+m.governor(t),t.id==town,()->town=t.id);
+            button(g,19,136+(j-first)*18,166,t.name+" · "+m.governor(t),t.id==town,()->select(t.id));
         }
         if(town!=0)button(g,19,230,166,target==128+town?"取消边镇指引":"前往所选边镇",false,()->back.guide(town));
     }
     private void roster(PoseStack g,Expanse m,Peerage peers){
         var selected=peers.find(person);
         if(selected==null&&!peers.members.isEmpty()){selected=peers.members.get(0);person=selected.id;}
-        line(g,"名册  ·  空手右击本人可交谈",208,70,260,GOLD);
         int i=0;
         for(var n:peers.members){
             int x=208+(i%2)*131,y=86+(i/2)*19;i++;
@@ -95,12 +103,47 @@ final class Council extends Screen {
                 tip=String.join("\n",selected.memories.stream().map(Peerage.Memory::describe).toList());
             var seatTown=t==null?m.town(town):t;
             if(selected.id!=peers.ruler&&seatTown!=null){
-                int stock=m.realms[house].grain;
+                int stock=m.stores(seatTown).grain;
                 var reply=selected.answer(50,stock,seatTown.provision(),seatTown.order,0,false);
                 line(g,"试问征粮 50 · "+reply.answer().label+" · "+reply.reason(),208,232,260,IVORY);
                 if(in(mx,my,208,228,260,17))tip="试问由此人治理"+seatTown.name+"，按现有粮 "+stock+" 估算，不实际征收。\n"+reply.reason();
             }else line(g,"封地保留盈余，领主负责民生、纳贡与应召。",208,232,260,IVORY);
         }
+    }
+    private void command(PoseStack g,int x,int y,int w,String label,Chronicle.Order request,String reason){
+        if(!reason.isEmpty()){
+            box(g,x,y,w,16,TAUPE,INK);
+            line(g,reason,x+4,y+4,w-8,MUTED);
+            return;
+        }
+        boolean second=request.equals(pending);
+        button(g,x,y,w,second?"确认"+label:label,second,()->{
+            if(second){Chronicle.issue(request);pending=null;}
+            else{pending=request;confirm=80;}
+        });
+    }
+    private void manor(PoseStack g,Expanse m,Expanse.Town t){
+        String how=t.lord==0?"王库负担建设和救济，直接调遣":"地方保留盈余、承担开支并应召";
+        line(g,t.name+" · "+m.governor(t)+"    民心 "+t.order,208,87,260,GOLD);
+        line(g,how,208,102,260,PALE);
+        line(g,(t.lord==0?"王库  ":"地方  ")+m.stores(t).balance(),208,117,260,GREEN);
+        if(t.lord==0&&!t.local.empty())
+            line(g,"暂存  "+t.local.balance(),208,132,260,MUTED);
+        else line(g,"领民私产、床位和王旗不变",208,132,260,MUTED);
+        if(!allowed())return;
+        int i=0;
+        for(var n:m.realms[house].peers.members)if(m.candidate(house,n.id)){
+            int x=208+(i%3)*88,y=147+(i/3)*19;i++;
+            button(g,x,y,84,n.name(),person==n.id,()->{person=n.id;pending=null;});
+            if(in(mx,my,x,y,84,16))tip=n.traits()+"\n"+n.attitude();
+        }
+        var candidate=m.candidate(house,person)?m.realms[house].peers.find(person):null;
+        line(g,candidate==null?"选择一位无封地的候选人":candidate.name()+" · "+candidate.attitude(),208,190,260,IVORY);
+        int who=pending!=null?pending.nominee():candidate==null?0:person;
+        line(g,Manors.terms(m,t,who),208,206,260,Manors.popular(m,t)?TERRA:PALE);
+        command(g,208,228,126,t.lord==0?"分封":"换任",new Chronicle.Order(t.id,person,t.seal,m.turn),
+                candidate==null?"请先选择人选":Manors.refusal(m,house,t,person));
+        if(t.lord!=0)command(g,342,228,126,"收回直辖",new Chronicle.Order(t.id,0,t.seal,m.turn),Manors.refusal(m,house,t,0));
     }
     @Override public void render(PoseStack g,int x,int y,float partial){
         var m=Chronicle.current;
@@ -110,7 +153,10 @@ final class Council extends Screen {
         renderBackground(g);
         g.pushPose();g.translate(ox,oy,0);g.scale(scale,scale,1);
         box(g,0,0,W,H,EDGE,0xff69472a);box(g,2,2,W-4,H-4,GOLD,INK);box(g,5,5,W-10,H-10,TAUPE,NAVY);
-        header(g,r);lands(g,m,r);roster(g,m,r.peers);
+        header(g,r);lands(g,m,r);
+        if(tab==0)roster(g,m,r.peers);
+        else if(town==0)line(g,"须有已落营的边镇。可在拓境志签发拓境令。",208,98,260,MUTED);
+        else manor(g,m,m.town(town));
         if(!tip.isEmpty()){
             String[] lines=tip.split("\n");
             int w=Math.min(W-20,Arrays.stream(lines).mapToInt(font::width).max().orElse(0)+12);

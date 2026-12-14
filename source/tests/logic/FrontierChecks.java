@@ -439,6 +439,7 @@ public final class FrontierChecks {
         geo=OldBehaviour.survey();
         PeerageChecks.identities();
         PeerageChecks.counsel();
+        PeerageChecks.rule();
         historic(Path.of(args[0]));
         monotone();muster();camps();resiting();expeditions();stores();localCargo();migrations();interruptedWorks();settledProduction();mandates();endurance();
         System.out.println("FRONTIER PASS "+tests);

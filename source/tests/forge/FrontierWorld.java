@@ -349,8 +349,10 @@ final class FrontierWorld {
     void populationPulse(int n){
         for(int j=0;j<n;j++){watch.postBudget=0;watch.settleBudget=2;pass(65);f.pulse();}
     }
-    void establish()throws Exception{
+    void establish()throws Exception{establish(1);}
+    void establish(int h)throws Exception{
         base();terrain();
+        town.builder=town.occupier=h;
         hero.moveTo(X-31.5,Y,Z+1.5,0,0);
         town.stage=6;town.made=0;
         // Stamp the exact six production lists with the real placement restrictions.

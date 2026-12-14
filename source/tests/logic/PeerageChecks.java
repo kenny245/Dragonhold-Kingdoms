@@ -7,6 +7,43 @@ import static realm.kingdoms.Peerage.Answer.*;
 import static realm.kingdoms.Peerage.Deed.*;
 
 final class PeerageChecks {
+    static void rule(){
+        var m=FrontierChecks.heldSite(3,3);var t=m.town(1);
+        var r=m.realms[2];var first=r.peers.members.get(1);var second=r.peers.members.get(2);
+        t.frozen=false;t.progress=39;t.soil=9;t.water=7;
+        r.grain=150;r.wood=r.stone=145;
+        ok(!Manors.appoint(m,0,t,8)&&!Manors.appoint(m,2,t,r.peers.ruler),"country and throne protected");
+        ok(Manors.appoint(m,2,t,first.id)&&!Manors.appoint(m,2,t,first.id),"once only");
+        ok(r.grain==120&&r.wood==105&&r.stone==126&&t.local.grain==30,"endowment");
+        t.local.stone=60;
+        var held=copy(m);held.town(1).frozen=true;
+        m.advance(FrontierChecks.geo,k->false,false);held.advance(FrontierChecks.geo,k->false,false);
+        var other=held.town(1).local;
+        ok(t.stage==4&&other.grain-t.local.grain==14&&other.wood-t.local.wood==36&&other.stone-t.local.stone==24,"local paid upgrade");
+        ok(r.balance().equals(held.realms[2].balance()),"no royal debit or duplicate income");
+        var load=m.harvested(t,1);var before=t.local.balance();int crown=r.grain,grain=t.local.grain;
+        ok(Manors.appoint(m,2,t,second.id)&&before.equals(t.local.balance())&&m.fief(first.id)==null,"swap keeps local goods");
+        ok(!load.needsTransfer(2)&&m.deposit(t,load,2)&&!m.deposit(t,load,2)&&r.grain==crown&&t.local.grain==grain+2,"local receive after succession");
+        r.grain=349;grain=t.local.grain;
+        ok(Manors.appoint(m,2,t,0)&&r.grain==350&&t.local.grain==grain-1,"no discarded overflow");
+        m=copy(m);t=m.town(1);r=m.realms[2];r.grain-=grain;
+        Manors.remit(m,t);ok(t.local.grain==0&&r.grain==349&&m.stores(t)==r,"recovered on capacity");
+        r.grain=0;String saved=FrontierChecks.G.toJson(m);
+        ok(!Manors.appoint(m,2,t,first.id)&&saved.equals(FrontierChecks.G.toJson(m)),"insufficient funding");
+        var fort=FrontierChecks.heldSite(5,6);var local=fort.town(1);
+        var host=fort.realms[2];host.men=14;host.grain=130;host.wood=140;host.stone=110;
+        var active=copy(fort);
+        ok(Manors.appoint(fort,2,local,first.id),"completed local fort");
+        fort.advance(FrontierChecks.geo,k->false,false);active.advance(FrontierChecks.geo,k->false,false);
+        ok(host.men==15&&host.men==active.realms[2].men,"fort still supports the national roster after a grant");
+        ok(local.local.wood==40,"one timber for maintenance, no future castle income");
+        var world=OldBehaviour.create(FrontierChecks.geo,1);
+        for(int i=0;i<1000;i++)world.advance(FrontierChecks.geo,k->false,true);
+        world.validate();
+        long count=world.towns.stream().filter(s->s.lord!=0).count();
+        ok(count>0&&world.towns.stream().noneMatch(s->s.builder==0&&s.lord!=0),"only neighbours appoint automatically");
+        System.out.println("P3 CP3 single local payment 14/36/24, estate overflow conserved; NPC estates after 1000="+count);
+    }
     private static Reply ask(Noble n){return n.answer(50,100,80,60,0,false);}
     static void counsel(){
         var m=new Expanse();

@@ -9,10 +9,10 @@ import net.minecraftforge.network.*;
 import net.minecraftforge.network.simple.SimpleChannel;
 
 /** The client gets a read-only report, never the survey seed, player UUIDs or land protection bits.
- * Client -> server has a single boolean and is restricted to the integrated world's owner. */
+ * Requests carry the displayed decision, never an issuer or a balance. */
 public final class Chronicle {
     private static final SimpleChannel BUS=NetworkRegistry.newSimpleChannel(
-            ResourceLocation.tryParse(Kingdoms.ID+":frontier"),()->"3","3"::equals,"3"::equals);
+            ResourceLocation.tryParse(Kingdoms.ID+":frontier"),()->"4","4"::equals,"4"::equals);
     public static volatile Expanse current;
     public static boolean owner;
     public static Expanse.Launch launch=Expanse.Launch.UNSIGNED;
@@ -36,6 +36,12 @@ public final class Chronicle {
         }
     }
     private record Permit(boolean granted){}
+    public record Order(int town,int nominee,int seal,int turn){
+        void write(FriendlyByteBuf b){
+            b.writeInt(town);b.writeInt(nominee);b.writeInt(seal);b.writeInt(turn);
+        }
+        static Order read(FriendlyByteBuf b){return new Order(b.readInt(),b.readInt(),b.readInt(),b.readInt());}
+    }
     static void register(){
         BUS.registerMessage(0,Report.class,Report::write,Report::read,(p,ctx)->{
                  var net=ctx.get();
@@ -55,6 +61,14 @@ public final class Chronicle {
                 });
                 net.setPacketHandled(true);
              },Optional.of(NetworkDirection.PLAY_TO_SERVER));
+        BUS.registerMessage(2,Order.class,Order::write,Order::read,(p,ctx)->{
+            var net=ctx.get();var sender=net.getSender();
+            if(sender!=null)net.enqueueWork(()->{
+                Frontier f=Watch.border(sender.getLevel());
+                if(f!=null)f.order(sender,p);
+            });
+            net.setPacketHandled(true);
+        },Optional.of(NetworkDirection.PLAY_TO_SERVER));
     }
     static Expanse decode(byte[] data){return VIEW.fromJson(new String(data,StandardCharsets.UTF_8),Expanse.class);}
     static byte[] view(Expanse sim){return VIEW.toJson(sim).getBytes(StandardCharsets.UTF_8);}
@@ -67,4 +81,5 @@ public final class Chronicle {
         BUS.send(PacketDistributor.PLAYER.with(()->player),report(player,f));
     }
     public static void seal(boolean value){if(owner&&current!=null)BUS.sendToServer(new Permit(value));}
+    public static void issue(Order order){if(owner&&current!=null)BUS.sendToServer(order);}
 }

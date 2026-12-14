@@ -44,7 +44,7 @@ def launch(ice=False,phase='full',saved=None):
  source=CACHE/JAR
  # GameTestServer reports no integrated owner. Only the named, headless
  # ownership fixture injects a host, in its disposable check.jar.
- host=phase in ('ownerOrders','ownerOrdersice')
+ host=phase in ('ownerOrders','ownerOrdersice') or phase.startswith('crown')
  if host:
   with zipfile.ZipFile(source) as original,zipfile.ZipFile(f,'w') as copy:
    for member in original.infolist():
@@ -108,7 +108,7 @@ if __name__=='__main__':
   'books':[('guard0','guard1','guard2'),('all0',),('noBackup0',)],
   'sites':[('sites0','sites1','sites2')]
  }
- single={'full','royals','capitalFresh','capitalBeds','capitalTravel','towns','claims','notices','ownerOrders',
+ single={'full','royals','crownLand','capitalFresh','capitalBeds','capitalTravel','towns','claims','notices','ownerOrders',
          'netherBorder','auditSites','walls','routes','crew','cargo','types','loss','border','compile'}
  args=[arg for arg in sys.argv[1:] if arg not in ('ice','reuse')] or ['full']
  ice='ice' in sys.argv

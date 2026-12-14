@@ -59,9 +59,24 @@ public final class DefenceCases {
                         " planned3="+low.order+" planned6="+high.order+" built6="+built.order+" remote="+distant.order);
                 }
             }
-            world.advance(geo,k->false,true);
+            // Keep the 236 historical direct-rule decisions paired under the original economy.
+            world.develop(geo,k->false,true);
         }
         if(!witness||total!=236||flips!=0||diff!=0)throw new AssertionError("unexpected paired audit");
         System.out.println("Fix3 candidate decisions="+total+" different outcomes="+diff+" capture-to-hold="+flips+" monotonic="+changed);
+        var autonomous=OldBehaviour.create(geo,0);
+        int paired=0,fiefs=0;
+        for(int tick=1;tick<=2000;tick++){
+            for(int i=0;i<autonomous.wars.size();i++){
+                var b=autonomous.wars.get(i);if(b.finish!=tick)continue;
+                var low=resolve(autonomous,i,3,2,true,b.gone);var high=resolve(autonomous,i,6,2,true,b.gone);
+                if(!low.equals(high))throw new AssertionError("unbuilt benefit under local rule at "+tick);
+                if(autonomous.town(b.destination).lord!=0)fiefs++;
+                paired++;
+            }
+            autonomous.advance(geo,k->false,true);
+        }
+        if(fiefs==0)throw new AssertionError("never attacked a fief");
+        System.out.println("P3 autonomous siege pairs="+paired+" fiefs="+fiefs+" differences=0");
     }
 }

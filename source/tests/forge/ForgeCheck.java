@@ -33,6 +33,7 @@ public final class ForgeCheck {
             ServerLevel w=server.overworld();say("Test world loaded at "+w.getSeed());
             switch(phase){
                 case "royals","royalsice" -> new RoyalChecks(new Scenario(server,w)).check();
+                case "crownLand","crownLandice" -> new CrownOrders(new Scenario(server,w)).land();
                 case "capitalFresh","capitalBeds" ->
                     CapitalChecks.run(new Scenario(server,w),phase);
                 case "capitalTravel","capitalTravelice" -> CapitalTravel.run(new Scenario(server,w));

@@ -8,7 +8,7 @@ import static realm.kingdoms.Survey.*;
 public final class Expanse {
     public static final int OPEN=0,DRAGON=1,OBSTRUCTED=2,PRIVATE=3,ALARM=4,SIEGE=5,CREW=6,TERRAIN=7,UNLOADED=8,INVALID_WORK=9,UNCERTAIN=10;
     public static final String UNCERTAIN_REASON="保护记录不足，暂无法核实";
-    public static final int PERIOD=1200, DAY=20, CAP=4, LIMIT=32, FIRST_EDITION=2, EDITION=7;
+    public static final int PERIOD=1200, DAY=20, CAP=4, LIMIT=32, FIRST_EDITION=2, EDITION=8;
     public static final String[] RANK={"移民队","营地","农庄","工坊","村镇","关寨","城堡"};
     public static final String[] WORK={"移民抵达","设营","垦田","建工坊","筑民居","修城防","建城堡"};
     public static final String[] SEASONS={"播种季","盛夏","丰收季","霜降季"};
@@ -54,19 +54,14 @@ public final class Expanse {
     public Expanse(){
         for(int i=0;i<8;i++)realms[i]=new Realm(i);
     }
-    public static final class Realm {
+    /** Royal and local public stores use the same costs, capacity and units. */
+    public static class Stores {
         private static final int GRAIN_CAP=350,WOOD_CAP=340,STONE_CAP=330,GOLD_CAP=550;
-        public int id,grain,wood,stone,men,home,launches,next,peace,trade,low,treasury;
-        public int foodNet,woodNet,rockNet,forage,harvest,levy,loss,explored,nextMission,missions,received,damaged,lostCrews;
-        public String delivery="";
-        public Peerage peers;
-        // Gson must run field initializers when loading a pre-1.2.1 treasury.
-        private Realm(){}
-        Realm(int type){
-            id=type;peers=new Peerage(id);
-            grain=80+(id==3?32:0);wood=76+(id==1||id==4?22:0);
-            stone=45+(id==2||id==7?18:0);men=13+id%3;home=30+id%6;
-            treasury=42;next=(id+1)%4;
+        public int grain,wood,stone,treasury;
+        public boolean empty(){return grain==0&&wood==0&&stone==0&&treasury==0;}
+        public String balance(){return "粮 "+grain+"  木 "+wood+"  石 "+stone+"  金 "+treasury;}
+        public int amount(int role){
+            return switch(role){case 1->grain;case 2->wood;case 3->stone;default->treasury;};
         }
         boolean fund(int step){return grain>=FOOD[step]+6&&wood>=WOOD[step]&&stone>=ROCK[step];}
         void pay(int step){grain-=FOOD[step];wood-=WOOD[step];stone-=ROCK[step];}
@@ -89,7 +84,28 @@ public final class Expanse {
         }
         void trim(){
             grain=clip(grain,0,GRAIN_CAP);wood=clip(wood,0,WOOD_CAP);stone=clip(stone,0,STONE_CAP);
-            men=clip(men,0,45);home=clip(home,12,48);treasury=clip(treasury,0,GOLD_CAP);
+            treasury=clip(treasury,0,GOLD_CAP);
+        }
+        boolean valid(){
+            for(int job=1;job<=4;job++)if(amount(job)<0||room(job)<0)return false;
+            return true;
+        }
+    }
+    public static final class Realm extends Stores {
+        public int id,men,home,launches,next,peace,trade,low;
+        public int foodNet,woodNet,rockNet,forage,harvest,levy,loss,explored,nextMission,missions,received,damaged,lostCrews;
+        public String delivery="";
+        public Peerage peers;
+        // Gson must run field initializers when loading a pre-1.2.1 treasury.
+        private Realm(){}
+        Realm(int type){
+            id=type;peers=new Peerage(id);
+            grain=80+(id==3?32:0);wood=76+(id==1||id==4?22:0);
+            stone=45+(id==2||id==7?18:0);men=13+id%3;home=30+id%6;
+            treasury=42;next=(id+1)%4;
+        }
+        @Override void trim(){
+            super.trim();men=clip(men,0,45);home=clip(home,12,48);
         }
     }
     /** At most one open lot per local trade. The last receipt stays until
@@ -125,6 +141,8 @@ public final class Expanse {
     }
     public static final class Town {
         public int lord; // 0 = administered by the Crown. Never a flag.
+        public int seal;
+        public Stores local=new Stores();
         public int id,builder,occupier,x,z,y,turns,ax,az,founded,age,stage=-1,residents,order=90;
         public int soil,forest,rock,water,biome,slope,score,examined,azimuth;
         public int due,progress,waiting,peace,blight,grainDebt,relief,trauma,stalls,reroutes;
@@ -360,13 +378,14 @@ public final class Expanse {
         if(t.stage<1)return "尚未落营";
         return t.lord==0?"王室直辖":realms[t.occupier].peers.find(t.lord).name()+"领";
     }
+    public Stores stores(Town t){return t.lord==0?realms[t.occupier]:t.local;}
     boolean died(Peerage.Noble n){
         int h=n.house();
         var peers=realms[h].peers;
         String title=office(n);
         if(!peers.members.remove(n))return false;
         var t=fief(n.id);
-        if(t!=null)t.lord=0;
+        if(t!=null)Manors.revert(this,t);
         boolean king=peers.ruler==n.id;
         if(king)peers.ruler=0;
         note(h,-1,4,t,flag(h)+title+n.name()+"身故"+(king?"，王室摄政":t!=null?"，王室接管":""));
@@ -527,7 +546,7 @@ public final class Expanse {
     }
     boolean deposit(Town t,LocalLoad lot,int carrier){
         if(!handling(t,lot,carrier)||lot.needsTransfer(carrier))return false;
-        Realm r=realms[carrier];
+        var r=stores(t);
         if(r.room(lot.job)<lot.amount){
             if(lot.state!=LocalLoad.State.FULL){
                 lot.state=LocalLoad.State.FULL;
@@ -536,42 +555,53 @@ public final class Expanse {
             return false;
         }
         r.receive(lot.job,lot.amount);
-        t.hauls++;r.harvest+=lot.amount;lot.state=LocalLoad.State.RECEIVED;
+        t.hauls++;realms[carrier].harvest+=lot.amount;lot.state=LocalLoad.State.RECEIVED;
         if(lot.source!=carrier)note(carrier,lot.source,2,t,t.name+"交接物资入库，"+flag(carrier)+"收下"+lot.goods());
         return true;
     }
     void occupy(Town t,int next){
-        if(t.occupier!=next)t.lord=0;
+        if(t.occupier==next)return;
+        t.lord=0;t.seal++;
         t.occupier=next;
+        Manors.remit(this,t);
         for(var lot:t.loads)if(lot.needsTransfer(next))
             note(next,lot.owner,2,t,t.name+"易主，"+flag(lot.owner)+"的"+lot.goods()+"待移交"+flag(next));
+    }
+    int afterMaintenance(int output,int forts,boolean timber){
+        int left=output-(timber?forts:forts/2);
+        return turn>125?Math.max(0,left-forts*2):left;
     }
     private void economy(Survey geo,Realm r){
         if(!active(r.id))return;
         int q=r.id;
         int pop=people(q);
         int phase=(turn/40)%4;
-        int farms=0,wood=0,quarry=0,estates=0,earn=0;
+        int farms=0,wood=0,quarry=0,estates=0,forts=0,earn=0;
+        int climate=noise(geo.seed+2671L*q+31337L*(turn/13),10);
+        int season=phase==2?135:phase==3?70:100;
         for(Town t:towns)if(t.occupier==q){
             int rank=t.facilities();
-            if(rank>=2)farms+=1+(t.soil+t.water)/5;
-            if(rank>=3){wood+=1+t.forest/5;quarry+=1+t.rock/5;}
-            if(rank>=4)earn+=rank-3;
+            int grain=rank>=2?1+(t.soil+t.water)/5:0;
+            int logs=rank>=3?1+t.forest/5:0,stone=rank>=3?1+t.rock/5:0;
+            int gold=Math.max(0,rank-3);
+            if(rank>=5)forts++;
+            if(t.lord!=0){
+                pop-=t.residents;
+                Manors.upkeep(this,t,grain*season/100,logs,stone,gold,climate==0&&turn>32);
+                continue;
+            }
+            Manors.remit(this,t);
+            farms+=grain;wood+=logs;quarry+=stone;earn+=gold;
             if(rank>=5)estates++;
         }
         // Alternating weather and harvests. A famine consumes stores before damaging a village.
-        int climate=noise(geo.seed+2671L*q+31337L*(turn/13),10);
         int growth=10+(q==3?2:0)+farms;
         if(q==0)growth+=loyalty>=85?2:loyalty<55?-2:0;
-        int net=(growth*(phase==2?135:phase==3?70:100))/100-pop/7-r.men/10-estates-1;
+        int net=growth*season/100-pop/7-r.men/10-estates-1;
         if(climate==0&&turn>32)net-=8+farms/2;
         r.foodNet=net;
-        r.woodNet=3+wood+((q==1||q==4)?2:0)-estates;
-        r.rockNet=2+quarry+((q==2||q==7)?2:0)-estates/2;
-        if(turn>125){
-            r.woodNet-=Math.min(r.woodNet,estates*2);
-            r.rockNet-=Math.min(r.rockNet,estates*2);
-        }
+        r.woodNet=afterMaintenance(3+wood+((q==1||q==4)?2:0),estates,true);
+        r.rockNet=afterMaintenance(2+quarry+((q==2||q==7)?2:0),estates,false);
         if(q==0){
             if(loyalty>=85){r.woodNet++;r.rockNet++;}
             else if(loyalty<55){
@@ -582,7 +612,7 @@ public final class Expanse {
         r.grain+=net;r.wood+=r.woodNet;r.stone+=r.rockNet;
         r.forage+=Math.max(0,growth)+r.woodNet+r.rockNet;r.treasury+=earn+(turn%2==0?1:0);
         if((q!=0||loyalty>=42&&!rebelling())&&r.grain>60&&turn%3==q%3&&r.home<44){r.home++;r.grain-=2;}
-        if(r.men<14+3*estates&&r.grain>=35&&r.treasury>0&&turn%2==0){
+        if(r.men<14+3*forts&&r.grain>=35&&r.treasury>0&&turn%2==0){
             r.men++;r.grain-=2;r.treasury--;r.levy++;
         }
         if(r.grain<=0){
@@ -641,8 +671,8 @@ public final class Expanse {
             if(t.stage<1){t.turns++;t.due++;}
             return;
         }
-        var q=realms[nation];
         if(t.stage<1){
+            var q=realms[nation];
             if(turn<t.due)return;
             if(t.stage<0){
                 if(!q.fund(1)||q.home<18){
@@ -659,6 +689,7 @@ public final class Expanse {
             }
             return;
         }
+        var q=stores(t);
         t.age++;
         if(t.trauma>0){t.order-=t.trauma;t.trauma=0;}
         if(t.blight>0){t.blight--;t.order-=4;}
@@ -700,7 +731,11 @@ public final class Expanse {
             lot.state=LocalLoad.State.LOST;
             note(lot.owner,nation,4,t,t.name+"荒废，"+flag(lot.owner)+"损失未入库的"+lot.goods());
         }
-        t.stageAtFall=t.stage;t.fallenAt=turn;t.order=0;t.lord=0;t.occupier=-1;t.scorched=true;
+        if(t.lord!=0||!t.local.empty()){
+            note(nation,-1,4,t,t.name+"散失地方库存 · "+t.local.balance());
+            t.local=new Stores();
+        }
+        t.stageAtFall=t.stage;t.fallenAt=turn;t.order=0;t.lord=0;t.seal++;t.occupier=-1;t.scorched=true;
         t.residents=0;t.paint=-2;deserted++;
     }
     private void mobilize(Survey geo,boolean enabled){
@@ -825,8 +860,9 @@ public final class Expanse {
             }else{
                 t.peace=turn+24;agreed++;
                 if(!routed){
-                    int rock=Math.min(15,d.stone),wood=Math.min(10,d.wood);
-                    d.stone-=rock;d.wood-=wood;
+                    var payer=stores(t);
+                    int rock=Math.min(15,payer.stone),wood=Math.min(10,payer.wood);
+                    payer.stone-=rock;payer.wood-=wood;
                     note(b.attacker,b.defender,2,t,t.name+"修缮，守方支出木 "+wood+" 石 "+rock);
                 }
                 summary=flag(b.defender)+"守住"+t.name+(routed?"，来军尽失":"");
@@ -893,6 +929,11 @@ public final class Expanse {
         r.nextMission=j.finish+5+dice(geo,814+r.id,8);r.grain-=3;
     }
     public void advance(Survey geo,IntPredicate veto,boolean allowWar){
+        develop(geo,veto,allowWar);
+        Manors.council(this);
+    }
+    /** The ordinary watch, also used by the fixed-government siege replay. */
+    void develop(Survey geo,IntPredicate veto,boolean allowWar){
         turn++;
         migration();
         for(Realm r:realms)economy(geo,r);
@@ -938,6 +979,7 @@ public final class Expanse {
                !t.validMarch(migrants)||t.preserve.length>64||t.azimuth<0||t.azimuth>3||t.order<0||t.order>100||t.residents<0)
                throw new IllegalStateException("Bad charter "+t.id);
             if(t.hauls<0||t.loads==null||t.loads.length!=3)throw new IllegalStateException("Bad stores "+t.id);
+            if(t.local==null||!t.local.valid()||t.seal<0||t.fallen()&&!t.local.empty())throw new IllegalStateException("Bad local account "+t.id);
             for(int i=0;i<t.loads.length;i++)if(t.loads[i]==null||!t.loads[i].valid(i+1,t))
                 throw new IllegalStateException("Bad local cargo "+t.id+"/"+(i+1));
         }

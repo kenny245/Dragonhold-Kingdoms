@@ -15,7 +15,7 @@ public abstract class FixtureHost {
             at=@At("HEAD"),remap=false,cancellable=true,require=1)
     private void fixture$host(GameProfile subject,CallbackInfoReturnable<Boolean> result){
         String phase=System.getProperty("check.phase","");
-        if(Boolean.getBoolean("java.awt.headless")&&(phase.equals("ownerOrders")||phase.equals("ownerOrdersice"))
+        if(Boolean.getBoolean("java.awt.headless")&&(phase.equals("ownerOrders")||phase.equals("ownerOrdersice")||phase.startsWith("crown"))
             &&subject!=null&&new UUID(45,781).equals(subject.getId())&&"CourtGuest".equals(subject.getName()))
             result.setReturnValue(true);
     }
