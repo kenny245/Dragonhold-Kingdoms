@@ -224,6 +224,17 @@ public final class Almanac extends Screen {
     }
     private void frontier(){
         if(Chronicle.current==null){
+            var latest=Gazette.client;
+            if(latest!=null&&latest.canJoin()){
+                turn();
+                minecraft.setScreen(new net.minecraft.client.gui.screens.ConfirmScreen(yes->{
+                    if(yes){latest.confirm();minecraft.setScreen(null);}
+                    else minecraft.setScreen(this);
+                },new TextComponent("在此世界开启拓境？"),
+                new TextComponent("请先备份整个世界。七国会自动开拓，橙旗另行签令。边镇和道路只使用接入后新生成的地块，旧区域不补建。若图内已全部探索，将没有合适地点。已落地的工程会随世界保存，回退须恢复备份。"),
+                new TextComponent("确认开启拓境"),new TextComponent("暂不接入")));
+                return;
+            }
             String reason=issue.restriction();
             minecraft.setScreen(new net.minecraft.client.gui.screens.AlertScreen(()->minecraft.setScreen(this),
                 new TextComponent(reason.isEmpty()?"拓境志正在送达":"拓境未启用"),

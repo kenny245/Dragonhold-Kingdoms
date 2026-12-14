@@ -7,7 +7,7 @@ LIB=Path(os.environ.get("MC_HOME",ROOT.parent/'.minecraft')).resolve()/'librarie
 MC=LIB.parent
 ID=os.environ.get('DK_INSTANCE','1.18.2-Forge-Dragonhold')
 INST=MC/'versions'/ID
-VERSION='1.2.2-p2.5-b'
+VERSION='1.2.2-p2.5-c'
 JAR='DragonholdKingdoms-'+VERSION+'-forge-1.18.2.jar'
 JDK=Path(os.environ['JAVA_HOME'])/'bin' if os.environ.get('JAVA_HOME') else Path()
 MCP='1.18.2-20220404.173914'
@@ -173,6 +173,7 @@ def validate(jar):
             if plan[:4]!=b'DKF2' or plan[4]!=5 or plan[40]!=6:
                 raise ValueError('Missing town occupants '+str(i))
         fixtures={x.stem for x in (ROOT/'tests'/'forge').glob('*.java')}|{'TestTarget','ForgeCheck','Scenario','FrontierWorld','BeforeFrontier','ColdFrontier'}
+        fixtures.update(x.stem for x in (ROOT/'tests'/'legacy').glob('*.java'))
         if any(n.startswith('realm/kingdoms/tests/') or n.rsplit('/',1)[-1].split('$')[0].split('.')[0] in fixtures for n in files if n.endswith('.class')):
             raise ValueError('Test entry in mod')
         mixins=json.loads(z.read('dragonkingdoms.mixins.json'))

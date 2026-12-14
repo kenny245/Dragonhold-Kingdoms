@@ -21,8 +21,11 @@ final class Territory {
         try(var r=Crown.resource("people.txt")){
             for(String line;(line=r.readLine())!=null;)if(!line.isBlank())royals.add(UUID.fromString(line.split(" ")[0]));
         }catch(java.io.IOException ex){throw new java.io.UncheckedIOException(ex);}
+        registerSites();
+    }
+    void registerSites(){
         for(var a:watch.chart.sites){
-            if(a.house()==0&&!watch.marked&&watch.frontier==null||!realm(a.house()))continue;
+            if(a.house()==0&&!watch.marked&&watch.frontier==null||!realm(a.house())||sites.containsKey(a.key()))continue;
             sites.put(a.key(),new Place(a.key(),a.house(),a.x(),a.z(),a.label()));
             radii.put(a.key(),a.radius()+9);
             if(a.house()==0)established.add(a.key());

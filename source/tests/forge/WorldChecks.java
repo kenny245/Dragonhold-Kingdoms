@@ -3,21 +3,13 @@ package realm.kingdoms;
 import java.util.*;
 import java.nio.file.*;
 import com.mojang.authlib.GameProfile;
-import com.mojang.datafixers.util.Pair;
-import com.mojang.serialization.*;
-import net.minecraft.Util;
-import net.minecraft.commands.Commands;
 import net.minecraft.core.*;
 import net.minecraft.gametest.framework.*;
 import net.minecraft.network.chat.Component;
-import net.minecraft.resources.RegistryOps;
-import net.minecraft.server.WorldStem;
 import net.minecraft.server.level.*;
 import net.minecraft.server.packs.repository.PackRepository;
 import net.minecraft.util.Unit;
-import net.minecraft.world.Difficulty;
 import net.minecraft.world.level.*;
-import net.minecraft.world.level.levelgen.WorldGenSettings;
 import net.minecraft.world.level.storage.*;
 import net.minecraftforge.common.util.FakePlayer;
 import static realm.kingdoms.ForgeCheck.say;
@@ -31,26 +23,12 @@ final class WorldChecks {
             case "worldFresh","worldDeparted","worldBuilt","worldLegacy","worldLegacyBack" -> Crown.NORTHWIND;
             default -> Long.getLong("check.seed",42L);
         };
-        boolean saved=Files.exists(access.getLevelPath(LevelResource.LEVEL_DATA_FILE));
-        var setup=new WorldStem.InitConfig(packs,Commands.CommandSelection.DEDICATED,4,false);
-        WorldStem.WorldDataSupplier fresh=(resources,config)->{
-            var registries=RegistryAccess.builtinCopy();
-            RegistryOps.createAndLoad(JsonOps.INSTANCE,registries,resources);
-            var lookup=registries.freeze();
-            var gen=WorldGenSettings.makeDefault(lookup).withSeed(false,OptionalLong.of(seed));
-            var settings=new LevelSettings("Frontier check",GameType.SURVIVAL,false,Difficulty.NORMAL,false,new GameRules(),config);
-            return Pair.of(new PrimaryLevelData(settings,gen,Lifecycle.stable()),lookup);
-        };
-        var stem=WorldStem.load(setup,saved?WorldStem.DataPackConfigSupplier.loadFromWorld(access):()->DataPackConfig.DEFAULT,
-                saved?WorldStem.WorldDataSupplier.loadFromWorld(access):fresh,Util.backgroundExecutor(),Runnable::run).get();
-        stem.updateGlobals();
-        say("Noise world "+phase+" from disk="+saved);
-        var spawn=seed==Crown.NORTHWIND?new BlockPos(0,80,-56):
-            stem.worldData().worldGenSettings().overworld().climateSampler().findSpawnPosition();
-        return new GameTestServer(Thread.currentThread(),access,packs,stem,tests,spawn);
+        return NoiseWorld.open(access,packs,tests,seed);
     }
-    private static class Guest extends FakePlayer {
+    static class Guest extends FakePlayer {
         List<String> messages=new ArrayList<>();
+        boolean viewing;
+        @Override public boolean isSpectator(){return viewing||super.isSpectator();}
         Guest(ServerLevel w){super(w,new GameProfile(new UUID(45,781),"CourtGuest"));}
         @Override public net.minecraft.world.phys.Vec3 position(){return new net.minecraft.world.phys.Vec3(getX(),getY(),getZ());}
         @Override public BlockPos blockPosition(){return new BlockPos(getX(),getY(),getZ());}
@@ -100,6 +78,15 @@ final class WorldChecks {
         Integer id;while((id=watch.chart.growing.poll())!=null)f.ledger.wild.set(id);
         verify(f.works.safeCell(town),"loaded footprint");
         say("Visit "+town.name+" "+town.x+","+town.y+","+town.z+" fresh="+f.ledger.newPlot(town)+" wild="+f.ledger.wild.cardinality());
+    }
+    void finishDecoration(){
+        // WorldGenRegion queues POI updates via MinecraftServer.execute.
+        // A blocking getChunk loop alone does not run these server tasks.
+        var done=new java.util.concurrent.atomic.AtomicBoolean();
+        server.tell(new net.minecraft.server.TickTask(server.getTickCount(),()->done.set(true)));
+        long until=System.nanoTime()+9_000_000_000L;
+        server.managedBlock(()->done.get()||System.nanoTime()>until);
+        verify(done.get(),"queued decoration callbacks");
     }
     private void surfaceEvidence(Expanse.Town t){
         int min=512,max=-128,wet=0,far=0;
@@ -234,6 +221,7 @@ final class WorldChecks {
         long wait=System.nanoTime();
         for(int x=-4;x<=4;x++)for(int z=-4;z<=4;z++)w.getChunk(cp.x+x,cp.z+z);
         long elapsed=(System.nanoTime()-wait)/1000000;
+        finishDecoration();
         var status=watch.landmarks.inspect(place);
         say("Fixed site "+place+" gate="+place.waypoint()+" "+status+" first visit 81 chunks ms="+elapsed);
         verify(status.valid()&&status.houses()>0&&status.posts()>0,"foreign fixed site and functioning buildings");
@@ -321,7 +309,7 @@ final class WorldChecks {
     }
     private void random(String phase)throws Exception{
         verify(w.getSeed()==Long.getLong("check.seed",42L),"keep selected seed");
-        verify(f!=null&&f.allowed(host)&&f.ledger.terrain!=null,"frontier for default noise "+watch.restriction);
+        verify(f!=null&&f.allowed(host)&&f.ledger.terrain!=null,"frontier for default noise "+watch.opening);
         var atlas=watch.chart;
         var seat=f.ledger.terrain.seat;
         verify(!atlas.home&&!watch.marked&&atlas.sites.size()==25&&atlas.sites.get(0).equals(seat),"orange and all fixed sites");
@@ -386,6 +374,7 @@ final class WorldChecks {
     }
     void run(String phase)throws Exception{
         if(phase.equals("worldSlope")){slope();return;}
+        if(phase.startsWith("worldExisting")){new ExistingWorld(this).run(phase);return;}
         if(w.getSeed()!=Crown.NORTHWIND){random(phase);return;}
         verify(w.getSeed()==Crown.NORTHWIND&&watch.chart.sites.size()==25,"seed and atlas preserved");
         boolean legacy=phase.startsWith("worldLegacy");
@@ -399,7 +388,7 @@ final class WorldChecks {
             verify((legacy||watch.chart.fresh)&&!m.charter&&m.towns.isEmpty(),"fresh and unsigned");
             if(!legacy){
                 watch.chart.fresh=false;
-                verify(!Opening.restriction(w,watch.chart,false).isEmpty(),"same seed alone cannot activate an old world");
+                verify(Opening.check(w,watch.chart,false)==Opening.ASK,"same seed alone cannot activate an old world");
                 watch.chart.fresh=true;
             }
             int loaded=w.getChunkSource().getLoadedChunksCount();

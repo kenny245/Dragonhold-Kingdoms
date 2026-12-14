@@ -32,6 +32,9 @@ def assemble_tests():
   folder=Path(tmp)
   compile_to([ROOT/'tests/TestTarget.java'],folder/'tools',libs)
   pack(folder/'tools',QA/'tests.jar',True)
+  compile_to([ROOT/'tests/legacy/PriorWorld.java',ROOT/'tests/forge/Household.java',ROOT/'tests/forge/NoiseWorld.java'],folder/'prior',libs)
+  pack(folder/'prior',QA/'prior.jar')
+  remap(QA/'prior.jar',QA/'prior-srg.jar','named','srg',CACHE/'official.jar',CACHE/'forge.jar')
   compile_to(sorted((ROOT/'tests/forge').rglob('*.java')),folder/'suite',[dev]+libs)
   pack(folder/'suite',QA/'suite.jar')
   remap(QA/'suite.jar',QA/'suite-srg.jar','named','srg',CACHE/'official.jar',CACHE/'forge.jar',dev)
@@ -45,21 +48,27 @@ def launch(ice=False,phase='full',saved=None):
  # GameTestServer reports no integrated owner. Only the named, headless
  # ownership fixture injects a host, in its disposable check.jar.
  host=phase in ('ownerOrders','ownerOrdersice') or phase.startswith('world')
- if host:
-  with zipfile.ZipFile(source) as original,zipfile.ZipFile(f,'w') as copy:
-   for member in original.infolist():
-    content=original.read(member)
-    if member.filename=='dragonkingdoms.mixins.json':
-     mix=json.loads(content)
-     assert mix['package']=='realm.kingdoms.mixin' and 'FixtureHost' not in mix['mixins']
-     mix['mixins'].append('FixtureHost')
-     content=json.dumps(mix).encode()
-    copy.writestr(member,content)
- else:shutil.copyfile(source,f)
- with zipfile.ZipFile(f,'a') as z,zipfile.ZipFile(QA/'suite-srg.jar') as tests:
-  for n in tests.namelist():
-   if not host and n.endswith('/FixtureHost.class'):continue
-   put(z,n,tests.read(n))
+ if phase=='beforeWorld':
+  # A minimal writer with no Dragonhold code, data, features or registry entries.
+  with zipfile.ZipFile(QA/'prior-srg.jar') as prior,zipfile.ZipFile(f,'w') as z:
+   for name in prior.namelist():put(z,name,prior.read(name))
+   put(z,'META-INF/mods.toml',b'modLoader="javafml"\nloaderVersion="[40,)"\nlicense="MIT"\n[[mods]]\nmodId="priorworld"\nversion="1"\n')
+ else:
+  if host:
+   with zipfile.ZipFile(source) as original,zipfile.ZipFile(f,'w') as copy:
+    for member in original.infolist():
+     content=original.read(member)
+     if member.filename=='dragonkingdoms.mixins.json':
+      mix=json.loads(content)
+      assert mix['package']=='realm.kingdoms.mixin' and 'FixtureHost' not in mix['mixins']
+      mix['mixins'].append('FixtureHost')
+      content=json.dumps(mix).encode()
+     copy.writestr(member,content)
+  else:shutil.copyfile(source,f)
+  with zipfile.ZipFile(f,'a') as z,zipfile.ZipFile(QA/'suite-srg.jar') as tests:
+   for n in tests.namelist():
+    if not host and n.endswith('/FixtureHost.class'):continue
+    put(z,n,tests.read(n))
  if ice:
   for pat in ['iceandfire*.jar','citadel*.jar','DragonholdWard*.jar','higan*.jar']:
    options=list((INST/'mods').glob(pat))
@@ -98,6 +107,9 @@ def launch(ice=False,phase='full',saved=None):
 if __name__=='__main__':
  # All scenarios run against the current build. Reject unknown names before launching Forge.
  batches={
+  'fixedAdoption':[('beforeWorld','worldExistingBuild','worldExistingWriter','worldExistingWait','worldExistingAccept','worldExistingCheck')],
+  'adopt':[('beforeWorld','worldExistingWait','worldExistingAccept','worldExistingCheck')],
+  'adoptionCut':[('beforeWorld','worldExistingCut','worldExistingResume','worldExistingCheck')],
   'random':[('worldSurvey','worldVoyage','worldBuild','worldFinish','worldReturn')],
   'starter':[('worldLegacy','worldLegacyBack')],
   'northwind':[('worldFresh','worldDeparted','worldBuilt')],

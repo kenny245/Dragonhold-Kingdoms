@@ -139,13 +139,20 @@ final class Frontier {
         t.households=watch.book.occupied(t.id);changed();
     }
     boolean allowed(ServerPlayer p){
-        return p.level==world&&p.isAlive()&&!p.isRemoved()&&!p.isSpectator()&&Court.owner(p);
+        return Opening.owner(p,world);
     }
     void govern(){
         var c=watch.court;
         var previous=sim.mandate();
         sim.govern(c.loyalty(),c.rebellion());
         if(sim.mandate()!=previous)dirty=true;
+    }
+    static final String NO_LAND="图内没有合适的新地块。已探索区域不补建，原有聚落照常运作。可另建默认世界。";
+    boolean exhausted(){
+        if(geo.scouting)return false;
+        for(var cell:geo.cells)
+            if(!ledger.occupied.get(cell.key())&&!sim.rejected.contains(cell.key()))return false;
+        return true;
     }
     void toggle(ServerPlayer p,boolean value){
         if(!allowed(p)||sim.charter==value)return;
@@ -162,6 +169,7 @@ final class Frontier {
                 var launch=sim.attempt(geo,sim.realms[0],ledger::reserved);
                 if(launch==Launch.READY){reserve();message+="斥候已出发。";}
                 else if(launch==Launch.NO_SITE&&geo.scouting)message+="正在勘察新地，找到合适位置后会自动出发。";
+                else if(launch==Launch.NO_SITE&&exhausted())message+=NO_LAND;
                 else message+=launch.label+"。";
             }
         }
@@ -196,7 +204,7 @@ final class Frontier {
                 announce("橙旗斥候正前往"+sim.towns.get(sim.towns.size()-1).name+"。");
             }
             if(!geo.scouting){
-                announce(geo.cells.isEmpty()?"勘测结束，未找到可建镇的地形。常设据点照常运作，可另选默认种子。":
+                announce(exhausted()?NO_LAND:
                     "地形勘测完成，共 "+geo.cells.size()+" 处候选地。队伍抵达后仍会复核地面。");
                 dirty=true;
             }

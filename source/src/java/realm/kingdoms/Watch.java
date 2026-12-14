@@ -33,13 +33,13 @@ public final class Watch {
     final Map<Integer,Retainer> active=new HashMap<>();
     private final Map<UUID,Traveller> players=new HashMap<>();
     int playerCursor,postBudget,settleBudget;
-    final Frontier frontier;
+    Frontier frontier;
     final Court court;
     private final String unavailable;
     static Frontier border(ServerLevel w){return live!=null&&live.world==w?live.frontier:null;}
     private final Random patrolRng;
     final boolean marked;
-    final String restriction;
+    Opening opening;
     private long lastNews=-1000;
     private int patrolIndex;
     private static final int[][] NEAR={{0,0},{1,0},{-1,0},{0,-1},{0,1},{1,-1},{-1,1}};
@@ -54,6 +54,7 @@ public final class Watch {
     private static final class Traveller {
         int welcome=2,delay=11,serial=0;
         int area=-1;
+        boolean offered;
         String condition="";
     }
     static void bind(){
@@ -75,8 +76,8 @@ public final class Watch {
         world=w;chart=Site.chart(w);book=Census.get(w);landmarks=new Landmarks(w);
         marked=chart.home&&java.nio.file.Files.isRegularFile(w.getServer().getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT).resolve("data/dragonhold.guard"));
         var justice=CourtBook.get(w);
-        restriction=Opening.restriction(w,chart,marked);
-        boolean needsFrontier=restriction.isEmpty();
+        opening=Opening.check(w,chart,marked);
+        boolean needsFrontier=opening==Opening.ACTIVE;
         var expansion=needsFrontier?Ledger.get(w):null;
         var errors=new ArrayList<String>();
         if(book==null)errors.add("户籍 "+Census.KEY+".dat");
@@ -196,7 +197,7 @@ public final class Watch {
         if(chart.sites.isEmpty()&&frontier==null){
             for(var p:world.players())if(!players.containsKey(p.getUUID())){
                 players.put(p.getUUID(),new Traveller());
-                p.displayClientMessage(new TextComponent("§6龙冠诸国 · §e"+restriction),false);
+                p.displayClientMessage(new TextComponent("§6龙冠诸国 · §e"+opening.message),false);
                 chartTo(p);
             }
             return;
@@ -277,12 +278,15 @@ public final class Watch {
                 court.book.setDirty();
                 p.displayClientMessage(new TextComponent("§6◆ §e龙冠诸国  §7·  §f按 ").append(new KeybindComponent("key.dragonkingdoms.atlas")).append(" §f打开图志，按 §eR §f看声望与通缉，§eH §f查律法"),false);
             }
-            String state=frontier==null?"§e拓境未启用 · "+restriction:
-                "§a拓境已启用 · 七国自行发展。§f"+(frontier.sim.charter?"橙旗拓境令已签发。":
+            String state=frontier==null?"§e拓境未启用 · "+opening.message:
+                frontier.exhausted()?"§e拓境已启用 · "+Frontier.NO_LAND:
+                (frontier.geo.scouting&&frontier.sim.towns.isEmpty()?"§a拓境已启用 · 七国正在勘测，找到合适地点后逐轮出发。§f":
+                 "§a拓境已启用 · 七国自行发展。§f")+(frontier.sim.charter?"橙旗拓境令已签发。":
                   frontier.allowed(p)?"打开图志按 Tab，选橙冠，点「签发」并确认。":"橙旗拓境令由单人世界主人签发。");
             p.displayClientMessage(new TextComponent("§6龙冠诸国 · "+state),false);
             chartTo(p);
         }
+        if(t.welcome==0&&opening==Opening.ASK&&t.offered!=Opening.owner(p,world))chartTo(p);
         if(t.delay>0)t.delay--;
         Site a=chart.nearest(p.getX(),p.getZ());
         if(a==null)return;
@@ -313,7 +317,36 @@ public final class Watch {
         t.area=area;
     }
     private void chartTo(ServerPlayer player){
-        Gazette.send(player,chart,book,restriction);
+        boolean offer=opening==Opening.ASK&&Opening.owner(player,world);
+        var t=players.get(player.getUUID());
+        if(t!=null)t.offered=offer;
+        Gazette.send(player,chart,book,opening.message,offer);
+    }
+    static void accept(ServerPlayer player){
+        Watch w=live;
+        if(w==null||w.court==null||w.frontier!=null||w.opening!=Opening.ASK||!Opening.owner(player,w.world))return;
+        Ledger ledger;
+        try{
+            ledger=Enrollment.commit(w.world,w.chart);
+        }catch(java.io.IOException|RuntimeException problem){
+            com.mojang.logging.LogUtils.getLogger().warn("Cannot activate Dragonhold frontier",problem);
+            player.displayClientMessage(new TextComponent("§e接入未完成。请检查存档空间和区域文件后重进。若已有拓境账本，请保留原件。"),false);
+            return;
+        }
+        // Keep this court, its witnesses, registered residents and any open
+        // market session. Only the new seat and strategic clock are attached.
+        w.frontier=new Frontier(w,w.world,ledger);
+        w.opening=Opening.ACTIVE;
+        w.court.map.registerSites();w.court.recognize(player);
+        w.frontier.govern();w.frontier.changed();
+        for(var p:w.world.players()){
+            w.chartTo(p);
+            w.frontier.send(p);
+        }
+        w.frontier.announce(w.frontier.exhausted()?Frontier.NO_LAND:
+            "已接入。七国自动拓境，橙旗需由主人在图志 → Tab 签发。原有建筑和旧地保留。");
+        if(!ledger.occupied.isEmpty())w.frontier.announce("已避开旧区块及无法核实的区域，共 "+ledger.occupied.cardinality()+
+            " 个地块。仅在图内新地选址。若全图已探索，可另建世界。");
     }
     void garrison(int h,int role,int slot,BlockPos a,BlockPos b){
         if(postBudget==0||active.size()>=MAX||active.containsKey(slot)||book.depleted(slot,world.getGameTime())
