@@ -36,3 +36,13 @@ CP1 distinguishes a missing register from an unreadable one. When a core registe
 - **检查点**　这是独立验证的开发检查点。游戏世界仍建议与对应程序成对保存和回退。未进行图形客户端、光影或联机实测。
 
 CP2 resolves membership for the entire tick before charging casualties. Repeated, cancelled and stale notifications cannot move a post's relief deadline. Witnesses affect criminal charges independently of military and resident losses. The victory formula and CP1 storage protections are unchanged. All 128 two-person trials and all 24 four-person orderings in both test environments produced consistent outcomes. A separate three-process test confirmed a single final report and no second loss. The `loss`, `settlement` and optional `priorLoss` tests are described in the [verification guide](README.md).
+
+## 存档修复 · v1.2.1-cp2-fix1 · [Issue #1](https://github.com/kenny245/Dragonhold-Kingdoms/issues/1)
+
+- **输入**　沿用 CP2 的存档格式。账本先核验布尔值和整数，再交给经营与司法规则。损坏的叛乱状态、非法民心或新版缺失的护卫阵亡位会阻止依赖该账本的操作。真正的 1.2.0 记录仍按旧格式读取。
+- **工地**　单个游标不是有效整数时，保留异常值，隔离对应工地。正常城镇可继续施工。保存后的账本和独立恢复原件中都能找回原始值。
+- **文件**　`DragonholdKingdoms-1.2.1-cp2-fix1-forge-1.18.2.jar` · 23,788,866 字节。
+- **SHA-256**　`46bf25530b06c6d259bab624f4e01c901471b18df32ea599959042533fba5752`
+- **验证**　CP2 上复现 `"tru"`、`"NOPE"`、`4294967296`、`-0.5`、`100.5` 与缺失 `escortLosses` 的错误。修复后重复三次启动，原始异常值没有被改写为合法值。正常工地继续推进，1.2.0 在途四户按原记录接续。基础 Forge 和冰火联动各复测 64 次同刻阵亡，未漏记。共 16 个无头测试进程正常退出。所有异常输入均由隔离测试构造。
+
+This patch validates scalar values before Gson can coerce them. Invalid work indices retain their original JSON tokens and pause only the affected sites. A missing modern escort mask blocks unsafe recovery. An actual 1.2.0 save without that field remains readable. The negative controls and regression cases run in isolated Forge worlds.

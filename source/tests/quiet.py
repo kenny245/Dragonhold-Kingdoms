@@ -44,6 +44,7 @@ def launch(ice=False,phase='full',saved=None):
  source=CACHE/JAR
  if phase=='base121':source=reference('1.2.1')
  if phase=='priorLoss':source=reference('1.2.1-cp1')
+ if phase=='priorTypes':source=reference('1.2.1-cp2')
  if phase=='legacy':source=reference('1.1.0')
  if phase in ('before','previous'):source=reference('1.2.0')
  shutil.copyfile(source,f)
@@ -112,6 +113,8 @@ if __name__=='__main__':
  elif 'cold' in sys.argv:
   with tempfile.TemporaryDirectory(prefix='old-world-',dir=QA) as arena:
    for phase in ['previous','modern','reread']:launch(False,phase,SimpleNamespace(name=arena))
+ elif 'priorTypes' in sys.argv:launch(False,'priorTypes')
+ elif 'types' in sys.argv:launch(False,'types')
  elif 'priorLoss' in sys.argv:launch(False,'priorLoss')
  elif 'loss' in sys.argv:launch('ice' in sys.argv,'lossice' if 'ice' in sys.argv else 'loss')
  elif 'before' in sys.argv:launch(False,'before')

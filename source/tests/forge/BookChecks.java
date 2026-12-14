@@ -67,17 +67,16 @@ final class BookChecks {
         NbtIo.writeCompressed(root,out);return out.toByteArray();
     }
     private static byte[] change(SavedData v,String field,Consumer<JsonObject> edit)throws IOException{
-        var root=nbt(v);
-        var j=JsonParser.parseString(new String(root.getByteArray(field),StandardCharsets.UTF_8)).getAsJsonObject();
-        edit.accept(j);root.putByteArray(field,j.toString().getBytes(StandardCharsets.UTF_8));return zip(root);
+        return zip(edited(v,field,edit));
     }
     private static byte[] cut(byte[] data,int length){return Arrays.copyOf(data,length);}
     private static DimensionDataStorage storage(Path path){
         return new DimensionDataStorage(path.toFile(),DataFixers.getDataFixer());
     }
     private <T extends SavedData> void reject(String label,byte[] input,String key,Function<CompoundTag,T> read,Supplier<T> create)throws Exception{
-        Path data=Files.createDirectory(sandbox.resolve(label));Path file=data.resolve(key+".dat");
-        Files.write(file,input,StandardOpenOption.CREATE_NEW);
+        Path data=Files.createDirectories(sandbox.resolve(label));Path file=data.resolve(key+".dat");
+        if(Files.exists(file))check(Arrays.equals(Files.readAllBytes(file),input),"process exit changed "+label);
+        else Files.write(file,input,StandardOpenOption.CREATE_NEW);
         int[] calls={0};
         for(int round=0;round<3;round++){
             var db=storage(data);
@@ -93,6 +92,72 @@ final class BookChecks {
     }
     private void invalidCourt(String s,byte[] raw)throws Exception{
         reject(s,raw,CourtBook.KEY,CourtBook::load,CourtBook::new);
+    }
+    private static CourtBook sovereign(boolean revolt){
+        var court=cases();
+        court.law.help(OWNER,0,new UUID(815,3),Justice.Help.DEFENCE,12100,e->{});
+        var f=court.law.peek(OWNER,0);f.loyalty=36;f.revolt=revolt;
+        return court;
+    }
+    private static JsonObject crown(JsonObject root){
+        return root.getAsJsonObject("people").getAsJsonObject(OWNER.toString())
+            .getAsJsonObject("houses").getAsJsonObject("0");
+    }
+    private static CompoundTag edited(SavedData source,String field,Consumer<JsonObject> edit){
+        var tag=nbt(source);
+        var tree=JsonParser.parseString(new String(tag.getByteArray(field),StandardCharsets.UTF_8)).getAsJsonObject();
+        edit.accept(tree);tag.putByteArray(field,tree.toString().getBytes(StandardCharsets.UTF_8));return tag;
+    }
+    private static boolean dispatch(CourtBook c){
+        var file=c.law.peek(OWNER,0);var m=new Expanse();
+        m.govern(file.loyalty,file.revolt);m.permit(true);return m.departures(0);
+    }
+    private static Ledger travelling(){
+        var l=sample();var t=l.sim.town(1);
+        t.stage=0;t.turns=86;t.due=89;t.residents=4;t.escortLosses=1;
+        return l;
+    }
+    private static JsonObject first(JsonObject root){return root.getAsJsonArray("towns").get(0).getAsJsonObject();}
+    /** Run the same malformed inputs on the pinned CP2 release and the candidate. */
+    void fieldTypes(boolean previous)throws Exception{
+        for(boolean flag:new boolean[]{true,false}){
+            var file=CourtBook.load(nbt(sovereign(flag)));
+            check(dispatch(file)==!flag,"real boolean "+flag);
+        }
+        for(String bad:List.of("tru","NOPE")){
+            var n=edited(sovereign(true),"Cases",o->crown(o).addProperty("revolt",bad));
+            if(previous)check(dispatch(CourtBook.load(n)),"CP2 allowed a malformed rebellion");
+            else invalidCourt("wrongType"+bad,zip(n));
+        }
+        for(Number value:List.<Number>of(4294967296L,-0.5)){
+            var n=edited(sample(),"History",o->first(o).addProperty("cursor",value));
+            var read=Ledger.read(n);var t=read.sim.town(1);
+            if(previous)check(t.cursor==0&&!t.invalidWork(),"CP2 cursor coerced to zero");
+            else{
+                check(t.invalidWork()&&!read.sim.town(2).invalidWork(),"bad cursor isolated "+value);
+                var encoded=new String(nbt(read).getByteArray("History"),StandardCharsets.UTF_8);
+                check(first(JsonParser.parseString(encoded).getAsJsonObject()).get("cursor").toString().equals(value.toString()),"retained raw cursor");
+            }
+        }
+        var order=edited(sample(),"History",o->first(o).addProperty("order",100.5));
+        var escort=edited(travelling(),"History",o->first(o).remove("escortLosses"));
+        if(previous){
+            check(Ledger.read(order).sim.town(1).order==100,"CP2 fractional morale");
+            check(Ledger.read(escort).sim.town(1).escortLosses==0,"CP2 lost the escort death");
+            say("CP2 issue 1 reproduced: string revolt granted, two cursors reset, morale truncated, escort lost");
+            return;
+        }
+        invalidFrontier("fractionalOrder",zip(order));
+        invalidFrontier("missingEscort",zip(escort));
+        invalidFrontier("maskedEscort",change(travelling(),"History",o->first(o).addProperty("escortLosses",8)));
+        invalidFrontier("wrappedMask",change(travelling(),"History",o->first(o).addProperty("escortLosses",4294967297L)));
+        invalidFrontier("fractionalStock",change(sample(),"History",o->o.getAsJsonArray("realms").get(1).getAsJsonObject().addProperty("grain",1.5)));
+        invalidFrontier("stringFlag",change(sample(),"History",o->o.addProperty("charter","true")));
+        invalidFrontier("overflowClock",change(sample(),"History",o->o.add("clock",JsonParser.parseString("18446744073709551616"))));
+        invalidCourt("stringLoyalty",change(sovereign(false),"Cases",o->crown(o).addProperty("loyalty","36")));
+        var kept=Ledger.read(nbt(travelling())).sim.town(1);
+        check(kept.escortLosses==1&&kept.residents==4,"valid escort mask retained");
+        say("CP2-fix1 exact field checks PASS "+count);
     }
     private void faults()throws Exception{
         Path empty=Files.createDirectory(sandbox.resolve("fresh"));
@@ -160,6 +225,7 @@ final class BookChecks {
         return watch;
     }
     void blocked(int pass,boolean all,boolean blockedBackup)throws Exception{
+        if(!all&&!blockedBackup)fieldTypes(false);
         if(pass==0){
             if(!all&&!blockedBackup)faults();
             Ledger ledger=sample();if(all)ledger.sim.town(2).order=101;
@@ -168,7 +234,8 @@ final class BookChecks {
                 Files.createFile(dir.resolve("dragonkingdoms-recovery"));
             }
             install(Ledger.KEY,zip(nbt(ledger)));
-            install(CourtBook.KEY,blockedBackup?zip(nbt(cases())):change(cases(),"Cases",o->o.addProperty("edition",999)));
+            install(CourtBook.KEY,blockedBackup?zip(nbt(cases())):all?change(cases(),"Cases",o->o.addProperty("edition",999)):
+                change(sovereign(true),"Cases",o->crown(o).addProperty("revolt","tru")));
             byte[] census=zip(nbt(new Census()));
             install(Census.KEY,all?cut(census,15):census);
         }
@@ -203,7 +270,12 @@ final class BookChecks {
             bad.sim.town(1).cursor=-1;
             bad.sim.towns.add(town(3,limit));bad.sim.towns.add(town(4,1_000_000));
             bad.sim.town(4).frozen=true;bad.sim.town(4).reason="玩家施工";
-            install(Ledger.KEY,zip(nbt(bad)));
+            bad.sim.towns.add(town(5,0));bad.sim.towns.add(town(6,0));
+            install(Ledger.KEY,change(bad,"History",o->{
+                var towns=o.getAsJsonArray("towns");
+                towns.get(4).getAsJsonObject().addProperty("cursor",4294967296L);
+                towns.get(5).getAsJsonObject().addProperty("cursor",-0.5);
+            }));
         }
         a.tableTime(12600+pass*120);x.hero.moveTo(X+45,Y,Z+14,0,0);
         x.watch=activate();x.f=x.watch.frontier;
@@ -213,7 +285,7 @@ final class BookChecks {
         int cursor=two.cursor;
         check(pass==0||cursor>0,"other town made persistent progress");
         check(one.cursor==-1&&x.m.town(3).cursor==limit&&x.m.town(4).cursor==1_000_000,"no clamping or advancing");
-        for(int k:new int[]{1,3,4}){
+        for(int k:new int[]{1,3,4,5,6}){
             var t=x.m.town(k);var bp=Charter.plan(t);
             check(t.invalidWork()&&t.delayReason().contains("越界"),"job hold reason");
             check(!x.f.works.reopen(t,bp,w.getGameTime()),"not automatically resumed");
@@ -229,15 +301,21 @@ final class BookChecks {
         a.hero.messages.clear();x.dispatch();x.dispatch();
         check(a.hero.messages.stream().anyMatch(m->m.contains(one.name)&&m.contains("工序编号越界")),"work site warning");
         x.f.changed();w.getDataStorage().save();w.getDataStorage().save();
+        var persisted=NbtIo.readCompressed(file(Ledger.KEY).toFile()).getCompound("data");
+        var jobs=JsonParser.parseString(new String(persisted.getByteArray("History"),StandardCharsets.UTF_8))
+            .getAsJsonObject().getAsJsonArray("towns");
+        check(jobs.get(4).getAsJsonObject().get("cursor").toString().equals("4294967296")
+            &&jobs.get(5).getAsJsonObject().get("cursor").toString().equals("-0.5"),"raw progress survived disk save");
         Path recovery=dir.resolve("dragonkingdoms-recovery");
         try(var stream=Files.list(recovery)){
             var files=stream.toList();
             check(files.size()==1&&Arrays.equals(Files.readAllBytes(files.get(0)),Files.readAllBytes(sandbox.resolve(Ledger.KEY+".expected"))),"one byte-exact preserved input");
         }
-        say("CP1 sites session "+pass+" held=-1,"+limit+",1000000 liveCursor="+two.cursor+" backup=1 intact");
+        say("CP1 sites session "+pass+" held=-1,"+limit+",1000000,4294967296,-0.5 liveCursor="+two.cursor+" backup=1 intact");
     }
     static void verify(Scenario s,String name)throws Exception{
         var test=new BookChecks(s);
+        if(name.equals("priorTypes")||name.equals("types")){test.fieldTypes(name.equals("priorTypes"));return;}
         int round=name.charAt(name.length()-1)-'0';
         if(name.startsWith("sites"))test.sites(round);
         else test.blocked(round,name.startsWith("all"),name.startsWith("noBackup"));

@@ -9,6 +9,7 @@
 | [v1.2.1-cp0](https://github.com/kenny245/Dragonhold-Kingdoms/tree/v1.2.1-cp0/source) | 重建原版 1.2.1，核对字节 · Reproduce the published binary |
 | [v1.2.1-cp1](https://github.com/kenny245/Dragonhold-Kingdoms/tree/v1.2.1-cp1/source) | 验证账本保护和异常施工进度 · Protect ledgers and isolate invalid work |
 | [v1.2.1-cp2](https://github.com/kenny245/Dragonhold-Kingdoms/tree/v1.2.1-cp2/source) | 包含 CP1，修复同刻战损 · Include CP1 and settle same-tick casualties consistently |
+| [v1.2.1-cp2-fix1](https://github.com/kenny245/Dragonhold-Kingdoms/tree/v1.2.1-cp2-fix1/source) | 修复 [#1](https://github.com/kenny245/Dragonhold-Kingdoms/issues/1) 的存档字段误读 · Validate ledger value types |
 
 以下专项命令以当前检出为准。复建早期检查点时使用其标签中的说明。
 Use the instructions in the matching tag when building earlier checkpoints.
@@ -110,6 +111,18 @@ The loss suite covers normal map iteration, both two-person orders, all 24 four-
 可选的 CP1 反例需要在另一目录检出 `v1.2.1-cp1` 并按照其说明编译。把该目录生成、校验过的 `DragonholdKingdoms-1.2.1-cp1-forge-1.18.2.jar` 复制到当前 `.build`，再运行 `python -B tests/quiet.py priorLoss`。它只用旧包观察修复前的顺序依赖。不同虚拟机的遍历次序和漏记样本数可能不同。
 
 For the optional predecessor comparison, build the `v1.2.1-cp1` tag in a separate checkout. Copy that verified CP1 JAR into the current `.build` and run `python -B tests/quiet.py priorLoss`. This control expects the old behavior. Identity-map iteration order and the number of predecessor failures vary by JVM.
+
+## Issue #1 · 账本字段 / Ledger value types
+
+```powershell
+python -B tests/quiet.py types
+python -B tests/quiet.py reuse books sites
+python -B tests/quiet.py reuse cold
+```
+
+`types` 核对布尔值、整数边界与护卫阵亡记录。后两条命令分别检查多次退出、施工原值、其他工地的进度和真实 1.2.0 旧记录。损坏的司法记录会暂停依赖它的操作。单个施工游标无法用整数表示时，该工地停止推进，原值仍保留在账本和恢复原件中。
+
+For a negative control, build the [CP2 tag](https://github.com/kenny245/Dragonhold-Kingdoms/tree/v1.2.1-cp2/source) separately. Copy its verified JAR into `.build` and run `python -B tests/quiet.py priorTypes`. Only that comparison expects the old lossy behavior. The current checks verify type and range rejection, preservation of the raw cursor token, unaffected sites, and the difference between missing modern data and a genuine pre-roster save.
 
 ## 恢复 / Recovery
 

@@ -1,6 +1,6 @@
 package realm.kingdoms;
 
-import com.google.gson.Gson;
+import static realm.kingdoms.BookIO.JSON;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.server.level.ServerLevel;
@@ -11,7 +11,6 @@ import java.nio.charset.StandardCharsets;
 /** The old census and expansion ledger are left intact. No world tickets. */
 final class CourtBook extends SavedData {
     static final String KEY="dragonkingdoms_justice";
-    private static final Gson JSON=new Gson();
     Justice law=new Justice();
     UUID ruler;
     final Set<UUID> welcome=new HashSet<>();

@@ -1,6 +1,8 @@
 package realm.kingdoms;
 
 import com.google.gson.*;
+import com.google.gson.stream.*;
+import java.math.BigDecimal;
 import java.io.*;
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
@@ -18,6 +20,44 @@ import net.minecraft.world.level.storage.*;
  * permits a new register. A null result means that this session cannot use it. */
 final class BookIO {
     private BookIO(){}
+
+    // The ordinary Gson tree reader truncates fractional numbers, wraps large
+    // integers and accepts strings as booleans. Enforce storage types before
+    // deserialization can turn a bad input into a valid game decision.
+    private static final TypeAdapter<Number> INTEGER=integral(true);
+    private static final TypeAdapter<Number> LONG=integral(false);
+    static final Gson JSON=new GsonBuilder()
+        .registerTypeAdapter(int.class,INTEGER)
+        .registerTypeAdapter(long.class,LONG)
+        .registerTypeAdapter(Long.class,LONG)
+        .registerTypeAdapter(boolean.class,new TypeAdapter<Boolean>(){
+            @Override public Boolean read(JsonReader in)throws IOException{
+                if(in.peek()!=JsonToken.BOOLEAN)throw new JsonSyntaxException("Expected a boolean at "+in.getPath());
+                return in.nextBoolean();
+            }
+            @Override public void write(JsonWriter out,Boolean value)throws IOException{out.value(value);}
+        }).create();
+
+    private static TypeAdapter<Number> integral(boolean narrow){
+        return new TypeAdapter<>(){
+            @Override public Number read(JsonReader in)throws IOException{
+                if(in.peek()!=JsonToken.NUMBER)throw new JsonSyntaxException("Expected an integer at "+in.getPath());
+                try{
+                    var value=new BigDecimal(in.nextString());
+                    if(narrow)return value.intValueExact();
+                    return value.longValueExact();
+                }catch(ArithmeticException|NumberFormatException bad){
+                    throw new JsonSyntaxException("Invalid integer at "+in.getPath(),bad);
+                }
+            }
+            @Override public void write(JsonWriter out,Number value)throws IOException{out.value(value);}
+        };
+    }
+    static boolean integer(JsonElement value){
+        if(value==null)return false;
+        try{INTEGER.fromJsonTree(value);return true;}
+        catch(JsonParseException ex){return false;}
+    }
     static Path directory(ServerLevel world){
         return world.getServer().getWorldPath(LevelResource.ROOT).resolve("data");
     }

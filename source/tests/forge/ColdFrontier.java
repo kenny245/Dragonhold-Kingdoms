@@ -50,6 +50,9 @@ final class ColdFrontier {
         stuck.frozen=true;stuck.reason="玩家施工";stuck.residents=4;
         var cell=Charter.plan(stuck).phases.get(1).get(0);
         stuck.protect(cell.x(),cell.z());m.towns.add(stuck);x.f.ledger.occupied.set(stuck.tile());
+        var pioneers=new Town();pioneers.id=3;pioneers.builder=pioneers.occupier=3;
+        pioneers.name="迁徙中";pioneers.x=1440;pioneers.z=Z;pioneers.y=Y-1;pioneers.ax=1376;pioneers.az=Z;
+        pioneers.stage=0;pioneers.turns=49;pioneers.due=53;pioneers.residents=4;m.towns.add(pioneers);
         m.validate();x.f.changed();x.w.getDataStorage().save();
         say("old 1.2.0 save: 2 living, 4 missing; 1 stuck camp; siege 2/7 lost; journey inbound");
     }
@@ -98,7 +101,9 @@ final class ColdFrontier {
         if(pending!=null){pending.get(45,TimeUnit.SECONDS);c.index.check(x.w,c);}
         say("index "+c.occupied(1)+" active "+x.residents(false).size()+" expected "+(resume?6:2));
         x.expect(!c.unknown()&&!c.unverified,"legacy resident index");
-        x.expect(x.town!=null&&m.towns.size()==2&&x.town.made==6,"old structures retained");
+        x.expect(x.town!=null&&m.towns.size()==3&&x.town.made==6,"old structures retained");
+        var migrants=m.town(3);
+        x.expect(migrants.stage==0&&migrants.residents==4&&migrants.escortLosses==0,"legacy journey predates escort masks");
         var atlas=x.visible();
         x.expect(Arrays.stream(atlas.realms).allMatch(r->r.delivery!=null),"old treasuries can open the battle report");
         travellers(x);

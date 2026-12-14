@@ -1,6 +1,7 @@
 package realm.kingdoms;
 
-import com.google.gson.Gson;
+import com.google.gson.JsonElement;
+import static realm.kingdoms.BookIO.JSON;
 import net.minecraft.nbt.Tag;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
@@ -11,7 +12,9 @@ import java.util.*;
 /** Separate from the original village census, so the 1.0 identity and POI table never needs migration. */
 final class Ledger extends SavedData {
     static final String KEY="dragonkingdoms_frontier";
-    private static final Gson JSON=new Gson();
+    // Only invalid cursor tokens need a lossless side record. Never serialize
+    // the in-memory stop sentinel over what the player actually loaded.
+    private final Map<Integer,JsonElement> rawCursors=new HashMap<>();
     private String original="";
     final BitSet wild=new BitSet(512*512);
     final BitSet occupied=new BitSet(128*128);
@@ -33,14 +36,23 @@ final class Ledger extends SavedData {
         var raw=BookIO.json(n.getByteArray("History"),Expanse.EDITION,
             "turn","remainder","charter","realms","towns","wars","journeys","log","rejected","nextWar");
         for(var r:raw.getAsJsonArray("realms"))BookIO.object(r,"id","grain","wood","stone","men","home","launches","treasury");
-        for(var t:raw.getAsJsonArray("towns"))BookIO.object(t,"id","builder","occupier","x","y","z","stage","residents",
-            "order","biome","azimuth","name","made","cursor","base","surveyed","preserve");
         // The two older releases predate precise edits and per-member rosters.
         // A partial *new* record cannot safely use their migration defaults.
         boolean roster=raw.has("nextJourney")||raw.has("lastDelivery")||n.contains("EditsState");
         if(roster){
             BookIO.object(raw,"nextJourney","lastDelivery");
             BookIO.require(n,Tag.TAG_INT_ARRAY,"EditsState");
+        }
+        int index=0;
+        for(var entry:raw.getAsJsonArray("towns")){
+            var t=BookIO.object(entry,"id","builder","occupier","x","y","z","stage","residents",
+                "order","biome","azimuth","name","made","base","surveyed","preserve");
+            if(roster)BookIO.object(t,"escortLosses");
+            if(!BookIO.integer(t.get("cursor"))){
+                data.rawCursors.put(index,t.get("cursor"));
+                t.addProperty("cursor",-1);
+            }
+            index++;
         }
         for(var b:raw.getAsJsonArray("wars")){
             BookIO.object(b,"id","attacker","defender","destination","start","arrival","finish","force","local","gone","foes");
@@ -63,7 +75,18 @@ final class Ledger extends SavedData {
         return data;
     }
     @Override public CompoundTag save(CompoundTag n){
-        n.putByteArray("History",JSON.toJson(sim).getBytes(StandardCharsets.UTF_8));
+        String history;
+        if(rawCursors.isEmpty())history=JSON.toJson(sim);
+        else{
+            var tree=JSON.toJsonTree(sim).getAsJsonObject();
+            var towns=tree.getAsJsonArray("towns");
+            rawCursors.forEach((i,value)->{
+                var t=towns.get(i).getAsJsonObject();
+                if(value==null)t.remove("cursor");else t.add("cursor",value);
+            });
+            history=tree.toString();
+        }
+        n.putByteArray("History",history.getBytes(StandardCharsets.UTF_8));
         n.putLongArray("FirstGrowth",wild.toLongArray());
         n.putLongArray("Private",occupied.toLongArray());
         claims.save(n);

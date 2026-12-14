@@ -685,7 +685,7 @@ public final class Expanse {
             if(t!=town(t.id)||!unique.add(t.tile())||!Survey.inRange(t.x,t.z)||t.occupier>7||t.occupier< -1||
                t.builder<0||t.builder>7||t.stage< -1||t.stage>6||t.made<0||t.made>6||t.made>Math.max(0,t.stage)||
                t.name==null||t.censusNote==null||t.reason==null||t.biome<0||t.biome>=CLIMATES.length||
-               t.preserve.length>64||t.azimuth<0||t.azimuth>3||t.order<0||t.order>100||t.residents<0)
+               (t.escortLosses&~7)!=0||t.preserve.length>64||t.azimuth<0||t.azimuth>3||t.order<0||t.order>100||t.residents<0)
                throw new IllegalStateException("Bad charter "+t.id);
         }
         for(int i=0;i<realms.length;i++){
