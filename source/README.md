@@ -14,6 +14,7 @@
 | [v1.2.1-cp4](https://github.com/kenny245/Dragonhold-Kingdoms/tree/v1.2.1-cp4/source) | 移民队伤亡与四户落营 · Remember casualties without debiting households |
 | [v1.2.1-cp5](https://github.com/kenny245/Dragonhold-Kingdoms/tree/v1.2.1-cp5/source) | 核实旧王都空户 · Verify legacy fixed-site households |
 | [v1.2.1-cp6](https://github.com/kenny245/Dragonhold-Kingdoms/tree/v1.2.1-cp6/source) | 扩建受阻时保留城镇经营 · Keep established towns working during construction holds |
+| [v1.2.1-cp7](https://github.com/kenny245/Dragonhold-Kingdoms/tree/v1.2.1-cp7/source) | 容量满额时保护与撤销 · Retain reversible edits under pressure |
 
 以下专项命令以当前检出为准。复建早期检查点时使用其标签中的说明。
 Use the instructions in the matching tag when building earlier checkpoints.
@@ -192,6 +193,20 @@ python -B tests/quiet.py reuse cargo
 在独立目录复建 [CP5](https://github.com/kenny245/Dragonhold-Kingdoms/tree/v1.2.1-cp5/source)，核对散列后将 JAR 复制到当前 `.build`。运行 `python -B tests/quiet.py reuse priorTown` 可复现停工导致的整体停摆。`towns` 在五期边镇放置装有 13 颗绿宝石的箱子，阻挡第六期第一道工序，同时记录 36 点龙袭冲击。六轮后应保留箱子，镇龄增加六轮，冲击归零。`townRestart` 在三次独立启动中检查停工、接续、二次受阻、完成及重读。
 
 The CP5 control uses the same settlement and player chest. The CP6 runs check six watches of ordinary upkeep, growth and shock recovery, local deliveries, roads, occupied homes and guards, and a restart before and after resuming the paid construction. The separate cargo pause test uses an active siege. A blocked upgrade alone allows the working depot to accept deliveries.
+
+## CP7 · 保护记录与撤销 / Edit protection
+
+```powershell
+python -B tests/quiet.py claims
+python -B tests/quiet.py reuse claims ice
+python -B tests/quiet.py reuse claimsRestart
+```
+
+另行复建 [CP6](https://github.com/kenny245/Dragonhold-Kingdoms/tree/v1.2.1-cp6/source)，将核对过散列的 JAR 放入当前 `.build`，再运行 `python -B tests/quiet.py reuse priorClaims` 和 `python -B tests/quiet.py reuse claimsUpgrade`。对照组分别保有 65,535 和 65,536 条同时有效的记录。临时火把放拆、上下不同高度的改动、箱子、道路、超额容量和跨进程复查分别核验。
+
+拓境账本格式 5 支持读取格式 2 至 4。旧档只标记整块保护区的位置仍会保留。请勿删掉保护标记强行复工。回退时使用与旧程序匹配的完整世界。
+
+The paired controls fill the ledger with simultaneous edits, then place and remove a real torch. The tests check construction, roads, the exact vertical interval, pending verification on shutdown and retention of old protected parcels. The last two commands require the verified CP6 JAR. Edition 5 reads editions 2–4. Keep the pre-upgrade world for rollback.
 
 ## 恢复 / Recovery
 

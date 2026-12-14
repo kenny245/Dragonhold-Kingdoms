@@ -45,6 +45,8 @@ def launch(ice=False,phase='full',saved=None):
  if phase in ('capital120','empty120','unclear120'):source=reference('1.2.0')
  if phase=='capitalOld':source=reference('1.2.1-cp4')
  if phase=='priorTown':source=reference('1.2.1-cp5')
+ if phase=='priorClaims':source=reference('1.2.1-cp6')
+ if phase=='claimsOld':source=reference('1.2.1-cp6')
  if phase=='base121':source=reference('1.2.1')
  if phase=='priorLoss':source=reference('1.2.1-cp1')
  if phase=='priorTypes':source=reference('1.2.1-cp2')
@@ -94,8 +96,10 @@ def launch(ice=False,phase='full',saved=None):
   raise SystemExit(1)
 if __name__=='__main__':
  if 'reuse' not in sys.argv:assemble_tests()
- if any(opt in sys.argv for opt in ('townRestart','capitalRace','capital','capitalEvidence','priorCapital','books','sites','baseline','settlement','cargoRestart','crewRestart','crewUpgrade')):
+ if any(opt in sys.argv for opt in ('claimsRestart','claimsUpgrade','townRestart','capitalRace','capital','capitalEvidence','priorCapital','books','sites','baseline','settlement','cargoRestart','crewRestart','crewUpgrade')):
   batches=[]
+  if 'claimsRestart' in sys.argv:batches.append(('claimsLight','claimsUndo','claimsFree','claimsClosed',))
+  if 'claimsUpgrade' in sys.argv:batches.append(('claimsOld','claimsRead','claimsRead',))
   if 'townRestart' in sys.argv:batches.append(('obstruct','resumeTown','completedTown',))
   if 'capitalRace' in sys.argv:batches.append(('capital120','capitalRace'))
   if 'capital' in sys.argv:batches.append(('capital120','capitalRead','capitalWait','capitalAgain'))
@@ -131,6 +135,8 @@ if __name__=='__main__':
  elif 'capitalTravel' in sys.argv:launch('ice' in sys.argv,'capitalTravelice' if 'ice' in sys.argv else 'capitalTravel')
  elif 'priorTown' in sys.argv:launch(False,'priorTown')
  elif 'towns' in sys.argv:launch('ice' in sys.argv,'townsice' if 'ice' in sys.argv else 'towns')
+ elif 'priorClaims' in sys.argv:launch(False,'priorClaims')
+ elif 'claims' in sys.argv:launch('ice' in sys.argv,'claimsice' if 'ice' in sys.argv else 'claims')
  elif 'routes' in sys.argv:launch('ice' in sys.argv,'routesice' if 'ice' in sys.argv else 'routes')
  elif 'priorCrew' in sys.argv:launch(False,'priorCrew')
  elif 'crew' in sys.argv:launch('ice' in sys.argv,'crewice' if 'ice' in sys.argv else 'crew')

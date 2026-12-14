@@ -103,9 +103,13 @@ final class Masonry {
         front.changed();return true;
     }
     void freeze(Expanse.Town t,BlockPos at,String why){
-        if(t.frozen)return;
-        t.frozen=true;front.hold(t,Expanse.PRIVATE);t.reason=why;t.frozenX=at.getX();t.frozenY=at.getY();t.frozenZ=at.getZ();
-        front.sim.note(t.occupier,-1,4,t,t.name+"因"+why+"保留现状");
+        boolean unknown=front.ledger.claims.uncertain(at);
+        if(unknown)why=Expanse.UNCERTAIN_REASON;
+        int cause=unknown?Expanse.UNCERTAIN:Expanse.PRIVATE;
+        if(t.frozen&&why.equals(t.reason)&&t.hold==cause&&at.equals(new BlockPos(t.frozenX,t.frozenY,t.frozenZ)))return;
+        boolean first=!t.frozen;
+        t.frozen=true;front.hold(t,cause);t.reason=why;t.frozenX=at.getX();t.frozenY=at.getY();t.frozenZ=at.getZ();
+        if(first)front.sim.note(t.occupier,-1,4,t,t.name+"因"+why+"保留现状");
         front.changed();
     }
     private boolean busy(BlockPos at,int lo,int hi){

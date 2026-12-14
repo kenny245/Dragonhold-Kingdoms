@@ -238,7 +238,7 @@ public final class FrontierBook extends Screen {
             right(g,"X "+t.x+"   Z "+t.z,RIGHT,180,MUTED);
             boolean stopped=t.frozen||!t.delayReason().isEmpty();
             String stage=t.invalidWork()?"施工暂停 · "+t.delayReason():t.frozen?
-                (t.facilities()>0?label(t.facilities())+"运转中 · 扩建暂停":"停工 · "+t.reason+"，清障后复核"):t.fallen()?"降旗 · 等候移民":
+                (t.facilities()>0?label(t.facilities())+"运转中 · 扩建暂停":t.hold==UNCERTAIN?UNCERTAIN_REASON:"停工 · "+t.reason+"，清障后复核"):t.fallen()?"降旗 · 等候移民":
                 t.stage==0?t.residents+" 户在途  ·  "+t.company():t.stage<0?"出发地 "+t.ax+" / "+t.az:!t.surveyed?"远方推演 · 到访后核验地块":
                 "现场 "+(t.made>0?label(t.made):"奠基")+"  ·  入住 "+t.households+" 户  ·  运回 "+t.hauls+" 趟";
             int pending=0;

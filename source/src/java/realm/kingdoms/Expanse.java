@@ -6,8 +6,9 @@ import static realm.kingdoms.Survey.*;
 /** The economy and map have no world or chunk references. One watch = 1,200 active ticks.
  * Randomness is derived from local counters, so saving and reloading cannot reroll an outcome. */
 public final class Expanse {
-    public static final int OPEN=0,DRAGON=1,OBSTRUCTED=2,PRIVATE=3,ALARM=4,SIEGE=5,CREW=6,TERRAIN=7,UNLOADED=8,INVALID_WORK=9;
-    public static final int PERIOD=1200, DAY=20, CAP=4, LIMIT=32, FIRST_EDITION=2, EDITION=4;
+    public static final int OPEN=0,DRAGON=1,OBSTRUCTED=2,PRIVATE=3,ALARM=4,SIEGE=5,CREW=6,TERRAIN=7,UNLOADED=8,INVALID_WORK=9,UNCERTAIN=10;
+    public static final String UNCERTAIN_REASON="保护记录不足，暂无法核实";
+    public static final int PERIOD=1200, DAY=20, CAP=4, LIMIT=32, FIRST_EDITION=2, EDITION=5;
     public static final String[] RANK={"移民队","营地","农庄","工坊","村镇","关寨","城堡"};
     public static final String[] WORK={"移民抵达","设营","垦田","建工坊","筑民居","修城防","建城堡"};
     public static final String[] SEASONS={"播种季","盛夏","丰收季","霜降季"};
@@ -185,7 +186,7 @@ public final class Expanse {
         public String roadStatus(){
             return switch(roadHold){
                 case DRAGON->"道路避龙";case OBSTRUCTED->"道路等候让路";case PRIVATE->"道路遇到设施";
-                case TERRAIN->"路段地形受阻";case UNLOADED->"待路段加载";default->"";
+                case UNCERTAIN->"道路"+UNCERTAIN_REASON;case TERRAIN->"路段地形受阻";case UNLOADED->"待路段加载";default->"";
             };
         }
         /** Untouched sites advance remotely. Once surveyed, only completed

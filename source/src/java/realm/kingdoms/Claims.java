@@ -1,6 +1,7 @@
 package realm.kingdoms;
 
 import java.util.*;
+import it.unimi.dsi.fastutil.longs.LongLinkedOpenHashSet;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.*;
 import net.minecraft.server.level.ServerLevel;
@@ -13,65 +14,120 @@ final class Claims {
     private final Ledger owner;
     private final Map<Long,Map<Integer,BlockState>> columns=new HashMap<>();
     private final Map<Integer,Integer> tiles=new HashMap<>();
-    private final LinkedHashSet<Long> pending=new LinkedHashSet<>();
+    // The normal table keeps its original bound. Additional edits in the
+    // same 16^3 section share one bit per cell for each original state.
+    // Limit payload to 1 MiB plus maps, and at most 16 tests per lookup.
+    static final int LIMIT=65536, GROUPS=2048, PER_SECTION=16;
+    private final Map<Long,Map<BlockState,BitSet>> packed=new HashMap<>();
+    private int groups;
+    // If the original state cannot be retained, guard just that column.
+    // Old full-tile flags have no finer evidence and remain authoritative.
+    private final Map<Integer,BitSet> unknown=new HashMap<>();
+    private final LongLinkedOpenHashSet pending=new LongLinkedOpenHashSet();
     private final BitSet full=new BitSet();
     private int size;
+    private long retryAt;
     Claims(Ledger owner){this.owner=owner;}
     private static long column(BlockPos p){return BlockPos.asLong(p.getX(),0,p.getZ());}
     private static int tile(BlockPos p){return Survey.tile(p.getX(),p.getZ());}
+    private static int local(BlockPos p){return (p.getX()&63)|((p.getZ()&63)<<6);}
+    private static long section(BlockPos p){return BlockPos.asLong(p.getX()&~15,p.getY()&~15,p.getZ()&~15);}
+    private static int offset(BlockPos p){return (p.getX()&15)|((p.getZ()&15)<<4)|((p.getY()&15)<<8);}
     boolean full(int tile){return full.get(tile);}
-    boolean any(int tile){return full(tile)||tiles.containsKey(tile);}
+    boolean any(int tile){return full(tile)||unknown.containsKey(tile)||tiles.containsKey(tile);}
+    boolean uncertain(BlockPos p){
+        int key=tile(p);var columns=unknown.get(key);
+        return full(key)||columns!=null&&columns.get(local(p));
+    }
+    private BlockState original(BlockPos p){
+        var col=columns.get(column(p));
+        var saved=col==null?null:col.get(p.getY());
+        if(saved!=null||groups==0)return saved;
+        var page=packed.get(section(p));
+        if(page!=null)for(var item:page.entrySet())if(item.getValue().get(offset(p)))return item.getKey();
+        return null;
+    }
     private void add(BlockPos p,BlockState old){
-        if(columns.computeIfAbsent(column(p),k->new HashMap<>()).putIfAbsent(p.getY(),old)==null){
-            tiles.merge(tile(p),1,Integer::sum);size++;
+        columns.computeIfAbsent(column(p),k->new HashMap<>()).put(p.getY(),old);
+        tiles.merge(tile(p),1,Integer::sum);size++;
+    }
+    private boolean pack(BlockPos p,BlockState old){
+        long id=section(p);
+        var page=packed.get(id);
+        BitSet used=page==null?null:page.get(old);
+        if(used==null){
+            if(groups==GROUPS||page!=null&&page.size()==PER_SECTION)return false;
+            used=new BitSet();
+            packed.computeIfAbsent(id,k->new IdentityHashMap<>()).put(old,used);groups++;
         }
+        used.set(offset(p));tiles.merge(tile(p),1,Integer::sum);
+        return true;
     }
     void note(BlockPos p,BlockState old,boolean breaking){
         int key=tile(p);
-        if(key<0||key>=128*128||p.getY()<32||full(key))return;
-        var col=columns.get(column(p));
-        boolean known=col!=null&&col.containsKey(p.getY());
-        // Removing an above-ground obstruction from an older save frees its space.
-        // An actual excavation in solid terrain remains protected.
+        if(key<0||key>=128*128||p.getY()<32||uncertain(p))return;
+        boolean known=original(p)!=null;
         if(!known&&breaking&&!Masonry.filler(old))return;
-        if(!known&&size>=65536){full.set(key);owner.setDirty();return;}
-        add(p,old);pending.add(p.asLong());owner.setDirty();
+        if(!known){
+            if(size<LIMIT)add(p,old);
+            else if(!pack(p,old)){
+                unknown.computeIfAbsent(key,k->new BitSet()).set(local(p));
+                owner.setDirty();return;
+            }
+        }
+        // A second event can be a removal. Check it ahead of the backlog
+        // once Forge has committed the actual block state.
+        if(known)pending.addAndMoveToFirst(p.asLong());else pending.add(p.asLong());
+        if(pending.size()>LIMIT)pending.removeLastLong();
+        retryAt=0;
+        owner.setDirty();
     }
     private static boolean back(BlockState old,BlockState now){
         if(now.hasBlockEntity())return false;
         return old==now||now.isAir()&&(old.isAir()||old.is(Blocks.SNOW)||old.is(Blocks.GRASS)||old.is(Blocks.FERN)||old.is(Blocks.TALL_GRASS));
     }
-    private void release(BlockPos p,Map<Integer,BlockState> col){
-        if(col.remove(p.getY())==null)return;
-        size--;
-        if(col.isEmpty())columns.remove(column(p));
+    private void release(BlockPos p,BlockState old){
+        var col=columns.get(column(p));
+        if(col!=null&&col.remove(p.getY())!=null){
+            size--;if(col.isEmpty())columns.remove(column(p));
+        }else{
+            long key=section(p);var page=packed.get(key);
+            var bits=page.get(old);bits.clear(offset(p));
+            if(bits.isEmpty()){page.remove(old);groups--;}
+            if(page.isEmpty())packed.remove(key);
+        }
         tiles.computeIfPresent(tile(p),(k,n)->n<=1?null:n-1);
-        owner.setDirty();
+        pending.remove(p.asLong());owner.setDirty();
     }
     void finish(ServerLevel w){
-        int count=0;
-        for(var it=pending.iterator();it.hasNext()&&count++<256;){
-            BlockPos p=BlockPos.of(it.next());it.remove();
-            var col=columns.get(column(p));if(col==null)continue;
-            var old=col.get(p.getY());
-            if(old!=null&&Watch.loaded(w,p,0)&&back(old,w.getBlockState(p)))release(p,col);
+        if(pending.isEmpty()||w.getGameTime()<retryAt)return;
+        int count=Math.min(pending.size(),256);
+        boolean observed=false;
+        for(int n=0;n<count;n++){
+            long id=pending.removeFirstLong();var p=BlockPos.of(id);
+            // A save can precede the end-of-tick check. Preserve that check
+            // through an unload, without fetching a chunk or spinning on it.
+            if(!Watch.loaded(w,p,0)){pending.add(id);continue;}
+            observed=true;
+            var old=original(p);
+            if(old!=null&&back(old,w.getBlockState(p)))release(p,old);
         }
+        if(!observed)retryAt=w.getGameTime()+20;
     }
     boolean obstructs(ServerLevel w,BlockPos p,int lower,int upper){
-        if(full(tile(p)))return true;
-        var col=columns.get(column(p));
-        if(col==null)return false;
-        if(!Watch.loaded(w,p,0))return true;
-        // Only query the exact proposed write corridor, not the rest of the parcel.
+        if(uncertain(p))return true;
+        if(!tiles.containsKey(tile(p)))return false;
         for(int y=lower;y<=upper;y++){
-            var old=col.get(y);if(old==null)continue;
-            var at=p.atY(y);
-            if(!back(old,w.getBlockState(at)))return true;
-            release(at,col);
+            var at=p.atY(y);var old=original(at);if(old==null)continue;
+            if(!Watch.loaded(w,p,0)||!back(old,w.getBlockState(at)))return true;
+            release(at,old);
         }
         return false;
     }
     boolean at(ServerLevel w,BlockPos p){return obstructs(w,p,p.getY(),p.getY());}
+    private static int stateId(BlockState state,Map<BlockState,Integer> ids,ListTag palette){
+        return ids.computeIfAbsent(state,b->{palette.add(NbtUtils.writeBlockState(b));return palette.size()-1;});
+    }
     void save(CompoundTag root){
         var palette=new ListTag();var ids=new IdentityHashMap<BlockState,Integer>();
         long[] coordinates=new long[size];int[] states=new int[size];int index=0;
@@ -79,34 +135,88 @@ final class Claims {
             BlockPos xz=BlockPos.of(c.getKey());
             for(var e:c.getValue().entrySet()){
                 coordinates[index]=xz.atY(e.getKey()).asLong();
-                states[index++]=ids.computeIfAbsent(e.getValue(),b->{palette.add(NbtUtils.writeBlockState(b));return palette.size()-1;});
+                states[index++]=stateId(e.getValue(),ids,palette);
             }
+        }
+        var pages=new ListTag();var holds=new ListTag();
+        for(var page:packed.entrySet())for(var item:page.getValue().entrySet()){
+            var entry=new CompoundTag();entry.putLong("Section",page.getKey());
+            entry.putInt("State",stateId(item.getKey(),ids,palette));
+            entry.putLongArray("Cells",item.getValue().toLongArray());pages.add(entry);
+        }
+        for(var tile:unknown.entrySet()){
+            var entry=new CompoundTag();entry.putInt("Tile",tile.getKey());
+            entry.putLongArray("Columns",tile.getValue().toLongArray());holds.add(entry);
         }
         root.put("EditsPalette",palette);root.putLongArray("EditsXYZ",coordinates);
         root.putIntArray("EditsState",states);root.putLongArray("EditsFull",full.toLongArray());
+        root.put("EditsPacked",pages);root.put("EditsUnknown",holds);
+        root.putLongArray("EditsPending",pending.toLongArray());
     }
-    void read(CompoundTag root){
+    private static BitSet mask(CompoundTag entry,String field){
+        BookIO.require(entry,Tag.TAG_LONG_ARRAY,field);
+        var bits=BitSet.valueOf(entry.getLongArray(field));
+        if(bits.isEmpty()||bits.length()>4096)throw new IllegalStateException("Invalid "+field);
+        return bits;
+    }
+    private void readPacked(CompoundTag root,List<BlockState> values){
+        var pages=BookIO.list(root,"EditsPacked",Tag.TAG_COMPOUND);
+        var holds=BookIO.list(root,"EditsUnknown",Tag.TAG_COMPOUND);
+        if(pages.size()>GROUPS||holds.size()>128*128)throw new IllegalStateException("Invalid edit capacity");
+        for(int i=0;i<pages.size();i++){
+            var entry=pages.getCompound(i);
+            BookIO.require(entry,Tag.TAG_LONG,"Section");BookIO.require(entry,Tag.TAG_INT,"State");
+            var p=BlockPos.of(entry.getLong("Section"));int id=entry.getInt("State");
+            if(offset(p)!=0||p.getY()<32||tile(p)<0||tile(p)>=128*128||id<0||id>=values.size())
+                throw new IllegalStateException("Invalid edit section");
+            var bits=mask(entry,"Cells");
+            var page=packed.computeIfAbsent(section(p),k->new IdentityHashMap<>());
+            if(page.size()>=PER_SECTION||page.containsKey(values.get(id))||page.values().stream().anyMatch(bits::intersects))
+                throw new IllegalStateException("Overlapping protected edits");
+            page.put(values.get(id),bits);groups++;
+            tiles.merge(tile(p),bits.cardinality(),Integer::sum);
+        }
+        for(int i=0;i<holds.size();i++){
+            var entry=holds.getCompound(i);BookIO.require(entry,Tag.TAG_INT,"Tile");
+            int key=entry.getInt("Tile");
+            if(key<0||key>=128*128||unknown.put(key,mask(entry,"Columns"))!=null)
+                throw new IllegalStateException("Invalid protected columns");
+        }
+    }
+    void read(CompoundTag root,boolean extended){
+        if(extended)BookIO.require(root,Tag.TAG_LONG_ARRAY,"EditsPending");
+        else if(root.contains("EditsPacked")||root.contains("EditsUnknown")||root.contains("EditsPending"))
+            throw new IllegalStateException("Unexpected protection data on legacy ledger");
         // Pre-1.2.1 had no fine-grained section. A partial section must never
         // silently discard the player's protected columns.
-        if(!root.contains("EditsPalette")&&!root.contains("EditsXYZ")&&!root.contains("EditsState")&&!root.contains("EditsFull"))return;
+        if(!extended&&!root.contains("EditsPalette")&&!root.contains("EditsXYZ")&&!root.contains("EditsState")&&!root.contains("EditsFull"))return;
         BookIO.require(root,Tag.TAG_LONG_ARRAY,"EditsXYZ","EditsFull");
         BookIO.require(root,Tag.TAG_INT_ARRAY,"EditsState");
         var palette=BookIO.list(root,"EditsPalette",Tag.TAG_COMPOUND);
         var coordinates=root.getLongArray("EditsXYZ");var states=root.getIntArray("EditsState");
         full.or(BitSet.valueOf(root.getLongArray("EditsFull")));
-        if(full.length()>128*128||coordinates.length>65536||coordinates.length!=states.length)throw new IllegalStateException("Invalid protected edits");
+        if(full.length()>128*128||coordinates.length>LIMIT||coordinates.length!=states.length)throw new IllegalStateException("Invalid protected edits");
         var values=new ArrayList<BlockState>();
         for(int i=0;i<palette.size();i++){
             var entry=palette.getCompound(i);
             BookIO.require(entry,Tag.TAG_STRING,"Name");
-            values.add(NbtUtils.readBlockState(entry));
+            var state=NbtUtils.readBlockState(entry);
+            if(!NbtUtils.writeBlockState(state).equals(entry))throw new IllegalStateException("Unrecognized protected state");
+            values.add(state);
         }
+        if(extended)readPacked(root,values);
         for(int i=0;i<states.length;i++){
             BlockPos pos=BlockPos.of(coordinates[i]);
             if(states[i]<0||states[i]>=values.size()||tile(pos)<0||tile(pos)>=128*128)
                 throw new IllegalStateException("Invalid protected coordinate");
+            if(original(pos)!=null)throw new IllegalStateException("Duplicate protected coordinate");
             add(pos,values.get(states[i]));
         }
-        if(size!=states.length)throw new IllegalStateException("Duplicate protected coordinate");
+        if(extended){
+            long[] changed=root.getLongArray("EditsPending");
+            if(changed.length>LIMIT)throw new IllegalStateException("Change backlog too long");
+            for(long pos:changed)if(original(BlockPos.of(pos))==null||!pending.add(pos))
+                throw new IllegalStateException("Invalid edit pending verification");
+        }
     }
 }

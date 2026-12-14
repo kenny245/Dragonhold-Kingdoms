@@ -90,3 +90,14 @@ CP5 extends the existing census to fixed sites. In a real 1.2.0 upgrade and a ne
 - **验证**　CP5 对照停在 0 轮和 36 点冲击。CP6 经六轮后镇龄增加 6、冲击归零、民心 66、人口 11，原箱中 13 颗绿宝石完整。清障后原址续建，未重复扣料。独立推演覆盖饥荒、复兴和远行资格，隔离环境完成 32 次无头 Forge 启动，含冰火传说。未打开图形客户端。
 
 After a local survey the settlement uses completed districts for output. A blocked project retains its paid work and cursor, while the town continues to age and respond to shortages and dragon attacks. A three-process check preserved the chest, resumed twice and verified completion. The existing ledger format is unchanged.
+
+## CP7 · v1.2.1-cp7 · 满额地块保护 / Edit protection under load
+
+- **修复**　保留原有 65,536 条精确记录。超出后，同一 16×16×16 区段内原状态相同的方块共用位图。核实撤销后释放对应位置。区块暂未加载时保留待复核项，等自然加载后检查。
+- **边界**　额外位图最多 2,048 组，每区段最多 16 种原状态。仍无法记录的新改动仅保留对应地表列，全列暂缓写入。拓境志区分“玩家施工”和“保护记录不足，暂无法核实”。旧档中已经整片封存的范围继续保护。
+- **存档**　拓境账本格式 5 可读格式 2 至 4，旧版程序无法识别新格式。回退时使用升级前的世界副本。
+- **文件**　`DragonholdKingdoms-1.2.1-cp7-forge-1.18.2.jar` · 23,806,859 字节。
+- **SHA-256**　`4db7100f3a0714128376a168b2736902969ad27e29a2044b2634277ac659a0da`
+- **验证**　CP6 在 65,536 条时封存整片，附近道路停在第 27 段。CP7 在 65,535 和 65,536 条时均能拆除临时火把，原记录保留，道路推进到第 28 段。在密集对照里，131,072 条同时有效的记录经读档后保留，后 65,536 处由 16 个位图表示。覆盖两千次放拆、下层开挖、带物品的箱子、保护空间耗尽、关服前尚未复核、旧整片保护及异常输入。隔离环境完成 43 次无头 Forge 启动，含冰火传说。未打开图形客户端。
+
+The ordinary capacity remains 65,536 simultaneous records. Extra edits with a common original state share section bitmaps. If that budget is also exhausted, only the affected column is held. Old whole-parcel holds stay in effect. Both boundary cases cleared the temporary torch and resumed the neighbouring road without losing earlier records. Revert using the matching pre-upgrade world.

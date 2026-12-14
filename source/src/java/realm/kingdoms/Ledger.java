@@ -83,7 +83,7 @@ final class Ledger extends SavedData {
         data.wild.or(BitSet.valueOf(n.getLongArray("FirstGrowth")));
         data.occupied.or(BitSet.valueOf(n.getLongArray("Private")));
         if(data.wild.length()>512*512||data.occupied.length()>128*128)throw new IllegalStateException("Invalid land bitmap");
-        data.claims.read(n);
+        data.claims.read(n,edition>=5);
         return data;
     }
     @Override public CompoundTag save(CompoundTag n){

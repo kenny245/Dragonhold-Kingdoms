@@ -17,7 +17,7 @@ final class Causeway {
     private boolean free(BlockPos at){
         int x=at.getX(),z=at.getZ();
         if(x< -3990||x>3990||z< -3990||z>3990||Math.max(Math.abs(x),Math.abs(z))<700)return false;
-        if(!f.ledger.wild.get(Ledger.chunk(x>>4,z>>4))||f.ledger.claims.full(Survey.tile(x,z)))return false;
+        if(!f.ledger.wild.get(Ledger.chunk(x>>4,z>>4))||f.ledger.claims.uncertain(at))return false;
         if(f.watch.chart.atChunk(x>>4,z>>4)!=null)return false;
         return true;
     }
@@ -57,7 +57,7 @@ final class Causeway {
     }
     private final java.util.Map<Integer,Long> retry=new java.util.HashMap<>();
     private void status(Expanse.Town t,int state){
-        boolean closed=t.lane>=74||state==Expanse.PRIVATE||state==Expanse.TERRAIN;
+        boolean closed=t.lane>=74||state==Expanse.PRIVATE||state==Expanse.UNCERTAIN||state==Expanse.TERRAIN;
         if(t.roadHold!=state||closed!=t.culdesac){t.roadHold=state;t.culdesac=closed;f.changed();}
         if(closed&&t.lane<74)retry.put(t.id,w.getGameTime()+80);
     }
@@ -71,6 +71,7 @@ final class Causeway {
         var mid=base.at(0,0,index);
         if(!f.near(mid,91)||!Watch.loaded(w,mid,5)){status(t,Expanse.UNLOADED);return;}
         if(Watch.nearDragon(w,mid,18)){status(t,Expanse.DRAGON);return;}
+        if(f.ledger.claims.uncertain(mid)){status(t,Expanse.UNCERTAIN);return;}
         int old=t.laneY<0?t.base:t.laneY;
         int surface=natural(mid.getX(),mid.getZ());
         if(surface<0){status(t,Expanse.PRIVATE);return;}
@@ -101,7 +102,7 @@ final class Causeway {
             int bottom=natural(p.getX(),p.getZ());
             if(!free(p)||bottom<0||f.ledger.claims.obstructs(w,p,
                     span?Math.max(level-7,bottom+1):Math.min(level,bottom+1),Math.max(level,bottom)+2)){
-                status(t,Expanse.PRIVATE);return;
+                status(t,f.ledger.claims.uncertain(p)?Expanse.UNCERTAIN:Expanse.PRIVATE);return;
             }
             if(bottom<(span?1:level-7)||bottom>level+4){stop(t);return;}
             if(w.getBlockState(p.atY(bottom)).is(WATER)){
