@@ -87,11 +87,20 @@ final class Council extends Screen {
             var t=m.fief(selected.id);
             String seat=t==null?Crown.of(house).places()[0]:t.name;
             line(g,selected.name()+"  ·  "+m.office(selected)+"  ·  驻 "+seat,208,168,260,IVORY);
-            line(g,t==null?(selected.id==peers.ruler?"王冠掌管国库与直辖领":"尚无封地，无权征调王库或地方物资"):
-                "管理当地收入和开支，向王室纳贡、应召",208,184,260,MUTED);
+            line(g,selected.traits(),208,183,260,PALE);
+            if(selected.id!=peers.ruler)line(g,selected.attitude(),208,198,260,GREEN);
+            else line(g,"王冠掌管国库与直辖领",208,198,260,GREEN);
+            line(g,selected.recall(),208,213,260,MUTED);
+            if(in(mx,my,208,210,260,14)&&!selected.memories.isEmpty())
+                tip=String.join("\n",selected.memories.stream().map(Peerage.Memory::describe).toList());
+            var seatTown=t==null?m.town(town):t;
+            if(selected.id!=peers.ruler&&seatTown!=null){
+                int stock=m.realms[house].grain;
+                var reply=selected.answer(50,stock,seatTown.provision(),seatTown.order,0,false);
+                line(g,"试问征粮 50 · "+reply.answer().label+" · "+reply.reason(),208,232,260,IVORY);
+                if(in(mx,my,208,228,260,17))tip="试问由此人治理"+seatTown.name+"，按现有粮 "+stock+" 估算，不实际征收。\n"+reply.reason();
+            }else line(g,"封地保留盈余，领主负责民生、纳贡与应召。",208,232,260,IVORY);
         }
-        line(g,"直辖由王室收支，分封后领主优先照料本地。",208,212,260,PALE);
-        line(g,"授封只移交治理权，居民、私产和国界不变。",208,229,260,PALE);
     }
     @Override public void render(PoseStack g,int x,int y,float partial){
         var m=Chronicle.current;
@@ -103,10 +112,12 @@ final class Council extends Screen {
         box(g,0,0,W,H,EDGE,0xff69472a);box(g,2,2,W-4,H-4,GOLD,INK);box(g,5,5,W-10,H-10,TAUPE,NAVY);
         header(g,r);lands(g,m,r);roster(g,m,r.peers);
         if(!tip.isEmpty()){
-            int w=Math.min(W-20,font.width(tip)+12);
-            int a=Math.max(8,Math.min(W-w-8,mx-w/2)),b=my>32?my-20:my+15;
-            box(g,a,b,w,16,EDGE,INK);
-            font.draw(g,font.plainSubstrByWidth(tip,w-10),a+5,b+4,IVORY);
+            String[] lines=tip.split("\n");
+            int w=Math.min(W-20,Arrays.stream(lines).mapToInt(font::width).max().orElse(0)+12);
+            int h=4+lines.length*12;
+            int a=Math.max(8,Math.min(W-w-8,mx-w/2)),b=my>h+12?my-h-4:my+15;
+            box(g,a,b,w,h,EDGE,INK);
+            for(int i=0;i<lines.length;i++)font.draw(g,font.plainSubstrByWidth(lines[i],w-10),a+5,b+4+i*12,IVORY);
         }
         g.popPose();
     }

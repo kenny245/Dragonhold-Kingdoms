@@ -12,18 +12,99 @@ public final class Peerage {
     };
     private static final int STAFF=Expanse.CAP+2;
 
+    public enum Deed {
+        AID("亲受救济",6,12,-4), KEPT("王室践约",5,18,-2), BROKEN("王室失信",-12,-26,4),
+        PRESSURE("被迫交出存粮",-9,-8,16), NEIGHBOUR("友邻送来支援",0,0,0);
+        public final String text;
+        final int loyalty,trust,fear;
+        Deed(String text,int loyalty,int trust,int fear){
+            this.text=text;this.loyalty=loyalty;this.trust=trust;this.fear=fear;
+        }
+    }
+    public static final class Memory {
+        int turn,peer;
+        Deed deed;
+        Memory(int turn,Deed deed,int peer){this.turn=turn;this.deed=deed;this.peer=peer;}
+        public String describe(){
+            return "第 "+turn+" 轮 · "+deed.text+(peer>0?" · "+nameOf(peer):"");
+        }
+    }
+    public enum Answer {
+        ACCEPT("遵命"), PART("部分履行"), DEFER("请缓征"), REVIEW("请重议"), REFUSE("拒绝"), DEFY("公开抗命");
+        public final String label;
+        Answer(String label){this.label=label;}
+    }
+    public record Reply(Answer answer,int amount,String reason){}
+
+    private static String nameOf(int id){
+        int i=id/8-1;
+        return NAMES[(i+id%8*7)%NAMES.length]+(i<NAMES.length?"":"·"+(1+i/NAMES.length));
+    }
+
     public static final class Noble {
         public int id;
         float health=20;
+        public int loyalty=56,trust=52,fear=12;
+        public List<Memory> memories=new ArrayList<>();
         private Noble(){}
         Noble(int id){this.id=id;}
         public int house(){return id%8;}
-        public String name(){
-            int i=id/8-1;
-            return NAMES[(i+house()*7)%NAMES.length]+(i<NAMES.length?"":"·"+(1+i/NAMES.length));
-        }
+        public String name(){return nameOf(id);}
         UUID identity(){
             return UUID.nameUUIDFromBytes(("dragonkingdoms:peer/"+id).getBytes(StandardCharsets.UTF_8));
+        }
+        // No campaign RNG or turn counter. A recovered identity has the same disposition.
+        private int trait(int key){return 1+Survey.noise(id*65537L+key,5);}
+        public int ambition(){return trait(1);}
+        public int mercy(){return trait(2);}
+        public int greed(){return trait(3);}
+        public int courage(){return trait(4);}
+        public int honour(){return trait(5);}
+        public String traits(){
+            return "野心 "+ambition()+"  仁慈 "+mercy()+"  贪欲 "+greed()+"  勇气 "+courage()+"  荣誉 "+honour();
+        }
+        public String attitude(){return "忠诚 "+loyalty+"    信任 "+trust+"    畏惧 "+fear;}
+        public String recall(){
+            if(memories.isEmpty())return "尚无亲历记录";
+            return memories.get(memories.size()-1).describe();
+        }
+        void remember(int turn,Deed deed,int peer){
+            if(memories.size()==4)memories.remove(0);
+            memories.add(new Memory(turn,deed,peer));
+            loyalty=Expanse.clip(loyalty+deed.loyalty,0,100);
+            trust=Expanse.clip(trust+deed.trust,0,100);
+            fear=Expanse.clip(fear+deed.fear,0,100);
+        }
+        int affinity(int peer){
+            if(peer==0)return 0;
+            int result=Survey.noise(32771L*id+peer,13)-6;
+            for(var m:memories)if(m.peer==peer&&m.deed==Deed.NEIGHBOUR)result+=15;
+            return result;
+        }
+        /** A considered reply is a quote. Only a fulfilled order moves goods. */
+        public Reply answer(int demand,int stock,int reserve,int order,int neighbour,boolean insist){
+            int free=Math.max(0,stock-reserve);
+            int goodwill=(loyalty+trust)/2+affinity(neighbour)+(order-60)/4;
+            int resolve=goodwill+honour()*3-ambition()*2-greed()*3+fear/(1+courage());
+            String needs="现存 "+stock+"，须留 "+reserve;
+            if(insist&&resolve<28&&courage()>=3)
+                return new Reply(Answer.DEFY,0,"宁失王宠也要守住本地，"+needs);
+            if(resolve<25)return new Reply(Answer.REFUSE,0,trust<40?"不再信任王室，不肯交出余量":"民心与忠诚不足，拒绝出资");
+            if(free>=demand)
+                return new Reply(Answer.ACCEPT,demand,neighbour>0&&affinity(neighbour)>0?"友邻有难，愿以余粮相助":"留足生计后仍有余量");
+            if(stock==0)return new Reply(Answer.DEFER,0,"仓中已空，请待下次收成");
+            if(insist&&stock>=demand&&resolve+fear/2>=34+mercy()*3)
+                return new Reply(Answer.ACCEPT,demand,(fear>trust?"畏惧惩处":"服从王命")+"，将动用口粮");
+            if(trust<40||resolve<36+mercy()*4)
+                return new Reply(Answer.REVIEW,0,(trust<40?"难信王室承诺。":"优先保全民生，请重议。")+needs);
+            if(free==0)return new Reply(Answer.DEFER,0,needs+"，请求延期");
+            return new Reply(Answer.PART,free,needs+"，先交 "+free+"，余 "+(demand-free)+" 请延期");
+        }
+        boolean valid(){
+            if(!Float.isFinite(health)||health<=0||health>20||memories.size()>4||
+                loyalty<0||loyalty>100||trust<0||trust>100||fear<0||fear>100)return false;
+            for(var m:memories)if(m.deed==null||m.turn<0||m.peer!=0&&(m.peer<8||m.peer%8!=house()))return false;
+            return true;
         }
     }
 
@@ -56,7 +137,7 @@ public final class Peerage {
             throw new IllegalStateException("Invalid throne "+house);
         Set<Integer> ids=new HashSet<>();
         for(var n:members)if(n.id<8||n.id>=next||n.house()!=house||!ids.add(n.id)||
-            !Float.isFinite(n.health)||n.health<=0||n.health>20)
+            !n.valid())
             throw new IllegalStateException("Invalid peer "+n.id);
     }
 }

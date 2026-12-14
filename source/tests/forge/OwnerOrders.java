@@ -5,6 +5,8 @@ import io.netty.buffer.Unpooled;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.*;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 import static realm.kingdoms.ForgeCheck.say;
 import static realm.kingdoms.Expanse.Launch;
 import static realm.kingdoms.FrontierWorld.*;
@@ -81,7 +83,29 @@ final class OwnerOrders {
         pay(next);x.expect(stack.getCount()==8&&file.loyalty==67,"only new confirmation debited");
         say("CP8 simulated owner: changed cash/debt, double payment and expired quote across cooldown PASS");
     }
+    private void care()throws Exception{
+        a.pos(0,0);
+        put(x.watch.chart,"sites",List.of(new Site(0,0,0,Scenario.Y-1,0,0)));
+        a.c.map.sites.put(0,new Justice.Place(0,0,0,0,"橙旗王都"));
+        x.f.audience.pulse();
+        Pioneer visitor=null;
+        for(var e:a.w.getAllEntities())if(e instanceof Pioneer p&&p.peer!=0){visitor=p;break;}
+        x.expect(visitor!=null,"orange candidate on open ground, no imported castle");
+        var n=x.m.realms[0].peers.find(visitor.peer);
+        int trust=n.trust;
+        a.hero.setItemInHand(InteractionHand.MAIN_HAND,new ItemStack(Items.BREAD,2));
+        a.hero.setShiftKeyDown(true);visitor.setHealth(5);
+        for(int i=0;i<2;i++)
+            MinecraftForge.EVENT_BUS.post(new PlayerInteractEvent.EntityInteract(a.hero,InteractionHand.MAIN_HAND,visitor));
+        a.hero.setShiftKeyDown(false);
+        x.expect(visitor.getHealth()==17&&n.trust>trust&&n.memories.size()==1,"only credited care changes trust");
+        x.f.checkMarches();x.saveAndReturn();
+        var back=x.visible().realms[0].peers.find(n.id);
+        x.expect(back.trust==n.trust&&back.recall().contains("亲受救济"),"care persisted to atlas");
+        x.expect(x.m.realms[0].peers.members.stream().filter(v->!v.memories.isEmpty()).count()==1,"no remote hearsay");
+        say("P3 CP2 two bread treatments, one memory after NBT reload. Trust "+trust+" -> "+back.trust);
+    }
     static void run(Scenario s)throws Exception{
-        var test=new OwnerOrders(s);test.orders();test.payments();
+        var test=new OwnerOrders(s);test.orders();test.payments();test.care();
     }
 }

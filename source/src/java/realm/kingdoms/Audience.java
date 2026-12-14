@@ -25,6 +25,11 @@ final class Audience {
         }
     }
     boolean current(Pioneer u){return present.get(u.peer)==u;}
+    void aided(Pioneer u){
+        if(!current(u))return;
+        var n=f.sim.realms[u.house()].peers.find(u.peer);
+        if(n!=null){n.remember(f.sim.turn,Peerage.Deed.AID,0);f.changed();}
+    }
     void deaths(Set<LivingEntity> confirmed){
         for(var e:confirmed)if(e instanceof Pioneer u&&current(u)){
             present.remove(u.peer);
@@ -37,7 +42,7 @@ final class Audience {
         var n=f.sim.realms[u.house()].peers.find(u.peer);
         if(n==null)return;
         f.watch.court.chat(viewer,Crown.of(n.house()).name()+" · "+f.sim.office(n)+" "+n.name()+
-            "。"+Crown.of(n.house()).motto()+"  J → Tab → 4 查王廷。");
+            "。"+Crown.of(n.house()).motto()+"  "+n.recall()+"。J → Tab → 4 查王廷。");
     }
     void pulse(){
         for(var it=present.values().iterator();it.hasNext();){

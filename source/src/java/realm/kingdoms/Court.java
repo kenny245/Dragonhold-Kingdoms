@@ -315,7 +315,11 @@ final class Court implements Justice.Sink {
             if(target.getHealth()<=old)return;
             p.getItemInHand(ev.getHand()).shrink(1);
             world.sendParticles(ParticleTypes.HEART,target.getX(),target.getY()+1.7,target.getZ(),3,.25,.12,.25,.015);
-            if(law.help(p.getUUID(),place.house(),target.getUUID(),Help.CARE,time(),this))dirty();
+            if(law.help(p.getUUID(),place.house(),target.getUUID(),Help.CARE,time(),this)){
+                dirty();
+                if(target instanceof Pioneer u&&u.peer!=0&&u.house()==Crown.HOME&&
+                    watch.frontier!=null&&watch.frontier.allowed(p))watch.frontier.audience.aided(u);
+            }
             else hint(p,"§a已包扎伤员。照顾同一人暂不重复记功。",25);
             return;
         }
