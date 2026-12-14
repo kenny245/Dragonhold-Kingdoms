@@ -1,16 +1,29 @@
 # Dragonhold Kingdoms · 龙冠诸国
 
-[简体中文](README.md)　·　English　·　[Release 1.2.0](https://github.com/kenny245/Dragonhold-Kingdoms/releases/tag/v1.2.0)　·　[Report an issue](https://github.com/kenny245/Dragonhold-Kingdoms/issues)
+[简体中文](README.md)　·　English　·　[Release 1.2.1](https://github.com/kenny245/Dragonhold-Kingdoms/releases/tag/v1.2.1)　·　[Report an issue](https://github.com/kenny245/Dragonhold-Kingdoms/issues)
 
 **Who built a town in the valley while you were away?**
 
 Dragonhold Kingdoms is a medieval single-player mod for Minecraft Java 1.18.2. In Northwind, seven neighboring realms choose land based on terrain, water and supplies. A line of tents can grow into a walled town. Ride back through the same valley a few days later and you might find a new banner above the gate.
 
-## 1.2.0 · Echoes of the Realms
+## 1.2.1 · Frontier fixes
+
+In two campaigns, defeating one extra attacker could turn a successful defense into an abandoned town. We replayed both battles from the same starting conditions. Both towns now hold.
+
+**Upgrading from 1.1.0 or 1.2.0?** Close Minecraft, back up the entire world folder, remove the old Dragonhold Kingdoms JAR from `mods`, and install the [1.2.1 JAR](https://github.com/kenny245/Dragonhold-Kingdoms/releases/download/v1.2.1/DragonholdKingdoms-1.2.1-forge-1.18.2.jar). **Keep playing your existing world.** Skip the starter ZIP. To roll back, restore the pre-upgrade save and its matching JAR.
+
+- **Armies and battle reports** — Losses on the march carry into the siege. Reinforcements come from the original roster. Switching to Peaceful or disabling mob spawning recalls survivors and preserves casualties and expenses.
+- **Builders and residents** — Clear a temporary obstruction and return to the site for work to resume. One stalled camp no longer blocks other expeditions. Returning settlers fill vacant homes gradually. Survivors keep their professions and trades. Escorts protect migrants, and local repairs no longer disable an entire capital.
+- **Caravans and supplies** — Pausing departures keeps existing towns and missions running. A party can deliver only what it brings home. If one carrier dies on the return leg, **sneak and right-click the survivor with an empty hand** near the lost cargo. You have up to 30 seconds at normal speed, or until the mission ends.
+
+Press **J → Tab** for the frontier atlas. Use **1 / 2 / 3** for holdings, history and campaigns. Hover over a short entry for details.
+
+[SHA-256 checksums](SHA256SUMS) · [Full release notes](https://github.com/kenny245/Dragonhold-Kingdoms/releases/tag/v1.2.1)
+
+<details>
+<summary>1.2.0 · Echoes of the Realms — Witnesses, warrants and loyalty</summary>
 
 A scout dies outside the walls. The guards let you through the first time. When you return after a survivor has identified you at the gate, they recognize you. If nobody identified the attacker, the realm may hear only that a scout went missing.
-
-**Upgrading from 1.1.0?** Close Minecraft, back up the save and replace the old JAR in `mods` with the [1.2.0 JAR](https://github.com/kenny245/Dragonhold-Kingdoms/releases/download/v1.2.0/DragonholdKingdoms-1.2.0-forge-1.18.2.jar). Open your existing world. **Leave your existing Northwind save in place.** The new court records live in a separate `data/dragonkingdoms_justice.dat` file. The [1.1.0 release](https://github.com/kenny245/Dragonhold-Kingdoms/releases/tag/v1.1.0) remains available.
 
 **Press J for the atlas, R for reputation and warrants, then H for the rules.** Choose a banner to see the status of individual towns, incoming reports and your record.
 
@@ -18,7 +31,7 @@ A scout dies outside the walls. The guards let you through the first time. When 
 - **Reputation and warrants.** Reports reach towns at different times. A warrant in one kingdom does not turn unrelated kingdoms against you. Healing residents and defending towns against raids or wild dragons can earn better prices and greater protection. Serious offenses survive a reload. The ledger explains how to make restitution.
 - **Loyalty to the crown.** Your own subjects are more forgiving of mistakes. Continued abuse can slow building, drive people away, halt new expeditions and lead to rebellion. The game warns you while there is still time to restore trust.
 
-[SHA-256 checksums](SHA256SUMS) · [Full release notes](https://github.com/kenny245/Dragonhold-Kingdoms/releases/tag/v1.2.0)
+</details>
 
 <picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="images/town.png">
@@ -33,8 +46,8 @@ Use **Java 17, Minecraft Java 1.18.2 and Forge 40.3.12** in a separate instance.
 
 | Download | Installation |
 | --- | --- |
-| [Dragonhold Kingdoms JAR](https://github.com/kenny245/Dragonhold-Kingdoms/releases/download/v1.2.0/DragonholdKingdoms-1.2.0-forge-1.18.2.jar) | Put the JAR in your instance's `mods` folder. Keep only one version. |
-| [Northwind starter ZIP](https://github.com/kenny245/Dragonhold-Kingdoms/releases/download/v1.2.0/Northwind-Starter-1.2.0.zip) | Extract into `saves`. You should have `saves/Northwind/level.dat`. |
+| [Dragonhold Kingdoms JAR](https://github.com/kenny245/Dragonhold-Kingdoms/releases/download/v1.2.1/DragonholdKingdoms-1.2.1-forge-1.18.2.jar) | Put the JAR in your instance's `mods` folder. Keep only one version. |
+| [Northwind starter ZIP](https://github.com/kenny245/Dragonhold-Kingdoms/releases/download/v1.2.1/Northwind-Starter-1.2.1.zip) | Extract into `saves`. You should have `saves/Northwind/level.dat`. |
 
 1. If the folder name is already in use, rename the new folder before copying it. Never merge worlds.
 2. Select **龙冠诸国 · 新境 / Northwind** in Singleplayer. The template starts in Survival on Normal difficulty with unexplored terrain.
@@ -73,7 +86,7 @@ For the 1.1 trailer, we started a fresh playthrough using that release’s two f
 | Scroll or use arrow keys | Select another realm. Scroll through past events in history. |
 | Select a settlement and press Enter | Track it or clear your marker. Right-click a pin for a shortcut. |
 
-One economic turn takes roughly one minute at normal game speed. Sleeping advances the simulation. It stops when the world is closed. The map simulates distant activity without keeping distant chunks loaded. When you travel there, crews survey the actual land and build in batches. Unsuitable terrain may cause relocation. Player edits can halt construction. Population and army figures represent the simulation.
+One economic turn takes roughly one minute at normal game speed. Sleeping advances the simulation. It stops when the world is closed. The map simulates distant activity without keeping distant chunks loaded. When you travel there, crews survey the actual land and build in batches. Unsuitable terrain may cause relocation. The atlas explains why a site is waiting for a clear path. Population and army figures represent the simulation.
 
 Ice and Fire 2.1.13 and Citadel 1.11.3 are optional. With them, scribes and their lecterns integrate with the economy, and spacing rules help keep new roosts away from towns. Initial terrain generation can cause short frame drops. Direct army commands, player-issued declarations of war and treaty negotiation are outside this release.
 

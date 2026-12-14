@@ -1,16 +1,29 @@
 # 龙冠诸国 · Dragonhold Kingdoms
 
-简体中文　·　[English](README.en.md)　·　[下载 1.2.0](https://github.com/kenny245/Dragonhold-Kingdoms/releases/tag/v1.2.0)　·　[反馈问题](https://github.com/kenny245/Dragonhold-Kingdoms/issues)
+简体中文　·　[English](README.en.md)　·　[下载 1.2.1](https://github.com/kenny245/Dragonhold-Kingdoms/releases/tag/v1.2.1)　·　[反馈问题](https://github.com/kenny245/Dragonhold-Kingdoms/issues)
 
 **你去屠龙的这几天，谁在河谷里修了一座城？**
 
 《龙冠诸国》是为 Minecraft Java 1.18.2 制作的中世纪单人模组。在「新境」里，七个邻国会自行派出斥候，按水源、坡度和物资需求挑选土地。第一次路过，你也许只见到几顶帐篷。再回来，木桥已经横跨山沟，城门上还可能挂着另一国的旗。
 
-## 1.2.0 · 王国的回声
+## 1.2.1 · 拓境修复
+
+守城时多击退一名敌兵，原本守住的城镇却荒废了。这样的结果曾经出现在铁石鸣坡和赫日枫泉。我们分别从两场战役的战前记录重新结算，现在两座城都能守住。
+
+**从 1.1.0 或 1.2.0 升级**　退出游戏，备份整个存档文件夹，移走 `mods` 里的旧版龙冠诸国，放入 [1.2.1 模组](https://github.com/kenny245/Dragonhold-Kingdoms/releases/download/v1.2.1/DragonholdKingdoms-1.2.1-forge-1.18.2.jar)。直接进入原世界，**不用重新解压模板**。若要回退，恢复升级前的存档副本和对应的旧版模组。
+
+- **兵员和战报**　沿途阵亡会扣减同一支远征军的兵力，攻城后队也有定员。切到和平或关闭生物生成时，生还者撤回，军费和伤亡保留。
+- **工地和住户**　临时障碍撤掉后，回到现场即可继续施工。一座营地受阻，其他队伍仍能出发。复兴的城镇逐户补缺，幸存者保留原职业和交易。移民护卫会保护同行者，常设据点也能承受局部翻修。
+- **行旅和收支**　暂缓新派遣后旧镇照常运转，返程队伍按实际带回的货物入库。若一人遇难，在散货处靠近另一人，**潜行并空手右击幸存者**可协助找回货物。正常速度下最多有 30 秒，需赶在任务结束前。
+
+**J → Tab** 打开拓境志，按 **1 / 2 / 3** 查看领地、国史和战局。把鼠标停在简略记录上可以看详情。
+
+[本版校验值](SHA256SUMS) · [完整更新说明](https://github.com/kenny245/Dragonhold-Kingdoms/releases/tag/v1.2.1)
+
+<details>
+<summary>1.2.0 · 王国的回声　目击、追捕与王室民心</summary>
 
 城外的一名斥候遇害了。你第一次经过城门，卫士照常放行。等幸存者回城作证，你再走到同一扇门前，卫士已经认出了你。如果没有人认出凶手，王国可能只会收到一条失踪消息。
-
-**正在玩 1.1.0？** 退出游戏，备份存档，从 `mods` 移走旧版 JAR，再放入 [1.2.0 模组](https://github.com/kenny245/Dragonhold-Kingdoms/releases/download/v1.2.0/DragonholdKingdoms-1.2.0-forge-1.18.2.jar)，直接进入原世界。**不用重新下载或解压新境模板。** 新版将案件保存在独立的 `data/dragonkingdoms_justice.dat` 中。旧版下载保留在 [1.1.0 发布页](https://github.com/kenny245/Dragonhold-Kingdoms/releases/tag/v1.1.0)。
 
 **按 J 打开图志，按 R 查看声望与通缉，再按 H 查阅律法。** 选择王旗可以查看各地的警戒状态、报信进度和自己的记录。
 
@@ -18,7 +31,7 @@
 - **通缉与声望**　各城收到文书的时间不同。一国的通缉不会自动传给别国。救助伤员、守城或抵御野龙能赢得信任，影响商人报价和守军支援。重案会随存档保留，声望簿会说明如何赔偿。
 - **王室民心**　臣民对陛下的失手更宽容。持续伤害居民会拖慢建设，引起人口外流、拒绝派遣，甚至叛乱。民心崩溃前有预警和挽回时间。
 
-[本版校验值](SHA256SUMS) · [完整更新说明](https://github.com/kenny245/Dragonhold-Kingdoms/releases/tag/v1.2.0)
+</details>
 
 <picture>
   <source media="(prefers-reduced-motion: reduce)" srcset="images/town.png">
@@ -33,8 +46,8 @@
 
 | 下载 | 放在哪里 |
 | --- | --- |
-| [龙冠诸国模组 JAR](https://github.com/kenny245/Dragonhold-Kingdoms/releases/download/v1.2.0/DragonholdKingdoms-1.2.0-forge-1.18.2.jar) | 放进该实例的 `mods` 文件夹。只保留一个版本。 |
-| [新境启动模板 ZIP](https://github.com/kenny245/Dragonhold-Kingdoms/releases/download/v1.2.0/Northwind-Starter-1.2.0.zip) | 解压到该实例的 `saves` 文件夹。确认能直接看到 `saves/Northwind/level.dat`。 |
+| [龙冠诸国模组 JAR](https://github.com/kenny245/Dragonhold-Kingdoms/releases/download/v1.2.1/DragonholdKingdoms-1.2.1-forge-1.18.2.jar) | 放进该实例的 `mods` 文件夹。只保留一个版本。 |
+| [新境启动模板 ZIP](https://github.com/kenny245/Dragonhold-Kingdoms/releases/download/v1.2.1/Northwind-Starter-1.2.1.zip) | 解压到该实例的 `saves` 文件夹。确认能直接看到 `saves/Northwind/level.dat`。 |
 
 1. 如果已有同名存档，请先把新解压的目录改为不同的名字。不要把它合并到旧存档。
 2. 选择单人游戏中的 **龙冠诸国 · 新境 / Northwind**。模板从普通难度、生存模式、未探索地形开始。
@@ -75,7 +88,7 @@
 | 滚轮或左右键 | 切换王国。国史内用滚轮浏览记录 |
 | 点击新镇后按 Enter | 开始或取消指引，可用鼠标右键直接标记 |
 
-一轮约为正常运行时的一分钟。睡眠可以推进经营时间，关闭世界后不会离线结算。远方使用数值推演，靠近后才核验地块、逐批建造并生成住户。地图上的人口和兵力是经营数值。地面不合适时队伍可能改址，玩家改动施工位置也可能导致停工。
+一轮约为正常运行时的一分钟。睡眠可以推进经营时间，关闭世界后不会离线结算。远方使用数值推演，靠近后才核验地块、逐批建造并生成住户。地图上的人口和兵力是经营数值。地面不合适时队伍可能改址，施工位置有障碍时会暂停，靠近现场可查看原因。
 
 ## 兼容性与版本边界
 
