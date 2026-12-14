@@ -126,7 +126,7 @@ final class Masonry {
     }
     void recolor(Expanse.Town t,Charter plan){
         int id=t.fallen()?-1:t.occupier;
-        if((t.paint==id&&t.erosion==(t.fallen()||t.scorched?1:0))||!t.surveyed||t.made<1||t.frozen)return;
+        if((t.paint==id&&t.erosion==(t.fallen()||t.scorched?1:0))||!t.surveyed||t.made<1)return;
         Site origin=Charter.base(t);
         for(var job:plan.emblems){
             var at=origin.at(job.x(),job.y(),job.z());
@@ -282,7 +282,7 @@ final class Masonry {
             if(units>0&&System.nanoTime()>=budget)break;
             var pos=site.at(action.x(),action.y(),action.z());
             int used=place(t,action,pos);
-            if(used==STOP)return;
+            if(used==STOP)break;
             if(used==WAIT){
                 front.hold(t,Expanse.OBSTRUCTED);
                 t.blockedAt=t.cursor;
@@ -294,7 +294,7 @@ final class Masonry {
             front.hold(t,Expanse.OPEN);t.blockedAt=-1;
             t.cursor++;units++;points+=used;
         }
-        if(!t.fallen()&&target!=null&&(w.getGameTime()%4==0||cur==0)){
+        if(!t.frozen&&!t.fallen()&&target!=null&&(w.getGameTime()%4==0||cur==0)){
             front.workers.worksite(t,target,false);
             if(w.getGameTime()%12==0){
                 w.sendParticles(ParticleTypes.POOF,target.getX()+.5,target.getY()+1.12,target.getZ()+.5,3,.24,.1,.24,.014);

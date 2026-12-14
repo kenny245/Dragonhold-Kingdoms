@@ -53,7 +53,7 @@ public final class Survey {
         var r=sim.realms[owner];
         List<int[]> starts=new ArrayList<>();
         for(var h:hubs)if(h.house==owner)starts.add(new int[]{h.x,h.z});
-        for(var s:sim.towns)if(s.occupier==owner&&s.stage>=3&&!s.frozen)starts.add(new int[]{s.x,s.z});
+        for(var s:sim.towns)if(s.occupier==owner&&s.facilities()>=3)starts.add(new int[]{s.x,s.z});
         if(starts.isEmpty())return null;
         int best=-100000,ax=0,az=0,examined=0;
         Cell target=null;

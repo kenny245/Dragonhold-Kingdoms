@@ -259,7 +259,7 @@ final class Frontier {
             int count=watch.book.occupied(t.id);
             String state=watch.book.condition(t.id);
             if(t.households!=count||!state.equals(t.censusNote)){t.households=count;t.censusNote=state;changed();}
-            if(!t.frozen&&t.made>=2&&(previous+t.id)%5==0)watch.book.reconcile(world,t,plan);
+            if(t.made>=2&&(previous+t.id)%5==0)watch.book.reconcile(world,t,plan);
             ix=0;
             for(var p:plan.posts){
                 var sentry=p.station();

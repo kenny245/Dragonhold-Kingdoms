@@ -32,8 +32,8 @@ final class CargoChecks extends Farm {
                     for(int i=0;i<56;i++)x.f.workers.clear();
                 }
                 case 4->{
-                    x.town.frozen=true;move(-3,0);collect();x.saveAndReturn();collect();
-                    x.town.frozen=false;
+                    x.war();move(-3,0);collect();x.saveAndReturn();collect();
+                    x.m.standDown("停战");
                 }
                 case 5->{
                     move(15,15);
@@ -46,7 +46,7 @@ final class CargoChecks extends Farm {
             x.saveAndReturn();collect();move(-3,0);collect();balances(82,80,1);
             x.expect(!x.m.deposit(x.town,lot(),1)&&x.m.realms[1].harvest==2,"receipt final");
         }
-        say("CP3 same owner 6/6: regular, reload, leave, death, freeze, no timeout credit -> 82/80, trips 1");
+        say("CP3 same owner 6/6: regular, reload, leave, death, siege, no timeout credit -> 82/80, trips 1");
     }
     private void transfer()throws Exception{
         start();reap();x.m.occupy(x.town,2);x.cRefresh();

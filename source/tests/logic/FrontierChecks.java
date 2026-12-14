@@ -192,8 +192,9 @@ public final class FrontierChecks {
         for(int job=1;job<=3;job++){
             var lot=m.harvested(t,job);
             ok(lot!=null&&m.harvested(t,job)==null,"one lot per lane");
-            m.occupy(t,3);m.occupy(t,4);t.frozen=true;
-            ok(!m.handover(t,lot,4),"work suspended");t.frozen=false;
+            m.occupy(t,3);m.occupy(t,4);
+            var pause=new Battle();pause.destination=t.id;m.wars.add(pause);
+            ok(!m.handover(t,lot,4),"siege still suspends work");m.wars.clear();
             ok(!m.handover(t,lot,3)&&m.handover(t,lot,4),"only present crown");
             m.occupy(t,2);
             ok(!m.deposit(t,lot,2)&&m.handover(t,lot,2),"second change after signature");
@@ -258,6 +259,61 @@ public final class FrontierChecks {
         ok(town.stage==1&&town.residents==4&&town.marchLosses()==19,"delayed arrival");
         System.out.println("CP4 all 64 casualty sets, duplicate, stale, reload and four arrivals PASS");
     }
+    static Expanse heldSite(int made,int stage){
+        var m=situation(90,7,2,0,0);m.wars.clear();
+        var t=m.town(1);t.made=made;t.stage=stage;t.frozen=t.surveyed=true;
+        t.residents=10;t.base=65;t.reason="玩家施工";
+        for(var r:m.realms)r.nextMission=900;
+        return m;
+    }
+    static void settledProduction(){
+        var m=heldSite(5,6);var t=m.town(1);m.danger(t,"龙袭",36);
+        var clear=copy(m);var control=clear.town(1);control.frozen=false;control.stage=5;
+        for(int i=1;i<=6;i++){
+            m.advance(geo,k->false,false);clear.advance(geo,k->false,false);
+            if(i==3)m=copy(m);
+            t=m.town(1);
+            ok(t.age==i&&t.trauma==0&&t.order==control.order&&t.residents==control.residents,"held town kept ageing");
+            ok(G.toJson(m.realms).equals(G.toJson(clear.realms)),"five operating districts, no early sixth income");
+        }
+        ok(t.order==66&&t.residents==11&&t.stage==6&&t.made==5&&t.cursor==0&&t.frozen,"one shock, population and held work");
+        // Unfinished, unplaced facilities produce nothing. Remote settlements
+        // still develop their strategic ranks before the first site survey.
+        var first=heldSite(0,5);var camp=heldSite(0,1);
+        for(int i=0;i<5;i++){first.advance(geo,k->false,false);camp.advance(geo,k->false,false);}
+        ok(first.town(1).age==0&&first.town(1).facilities()==0&&G.toJson(first.realms).equals(G.toJson(camp.realms)),"no site yield");
+        var remote=heldSite(0,4);t=remote.town(1);t.surveyed=t.frozen=false;
+        ok(t.facilities()==4,"offscreen rank retained");
+        var queued=heldSite(2,3);t=queued.town(1);t.progress=39;
+        var r=queued.realms[2];r.grain=210;r.wood=200;r.stone=200;
+        for(int n=0;n<5;n++)queued.advance(geo,k->false,false);
+        ok(t.stage==3&&t.progress==39&&t.age==5,"no paying for the next upgrade during the hold");
+        t.frozen=false;queued.advance(geo,k->false,false);
+        ok(t.stage==4&&t.progress==0,"resume existing investment");
+        var hungry=heldSite(1,2);t=hungry.town(1);
+        for(int i=2;i<=7;i++){
+            var s=new Town();s.id=i;s.x=992+64*i;s.z=800;s.builder=s.occupier=2;s.stage=s.made=1;
+            s.residents=10;s.surveyed=true;s.frozen=true;hungry.towns.add(s);
+        }
+        r=hungry.realms[2];r.grain=r.treasury=0;r.men=42;int before=t.residents;
+        for(int i=0;i<3;i++)hungry.advance(geo,k->false,false);
+        ok(t.grainDebt==3&&t.residents==before-1&&t.order==72,"famine still affects a blocked town");
+        hungry.danger(t,"龙袭",90);hungry.advance(geo,k->false,false);
+        ok(t.fallen()&&t.frozen,"desertion leaves the work order intact");
+        var patrol=heldSite(2,6);t=patrol.town(1);patrol.turn=25;
+        patrol.realms[2].nextMission=0;patrol.advance(geo,k->false,false);
+        ok(patrol.journeys.isEmpty(),"unbuilt workshop cannot launch a mission");
+        t.made=3;patrol.turn=33;patrol.advance(geo,k->false,false);
+        ok(patrol.journeys.size()==1&&patrol.journeys.get(0).base==1,"old workshop can launch during blockade");
+        var revived=heldSite(5,6);t=revived.town(1);revived.danger(t,"龙袭",120);
+        revived.advance(geo,k->false,false);ok(t.fallen(),"abandoned while held");
+        for(int n=0;n<75&&t.fallen();n++)revived.advance(geo,k->false,false);
+        ok(!t.fallen()&&t.revival==1&&t.made==5&&t.frozen&&t.residents==4,"revive old town, preserve the hold");
+        var war=situation(90,7,4,7,1);t=war.town(1);t.frozen=t.surveyed=true;t.made=5;
+        war.advance(geo,k->false,true);
+        ok(war.wars.isEmpty()&&war.agreed==1&&war.withdrawn==0&&t.age==1,"blocked upgrade does not cancel a siege");
+        System.out.println("CP6 held 5/6, one shock, six watches, food, income, growth, exhaustion, no duplicate funding PASS");
+    }
     static void tick(Expanse m,int n){
         if(n%173==0)m.permit(!m.charter);
         int before=m.realms[0].launches;
@@ -295,7 +351,7 @@ public final class FrontierChecks {
     public static void main(String[] args)throws Exception{
         geo=OldBehaviour.survey();
         historic(Path.of(args[0]));
-        monotone();muster();camps();expeditions();stores();localCargo();migrations();endurance();
+        monotone();muster();camps();expeditions();stores();localCargo();migrations();settledProduction();endurance();
         System.out.println("FRONTIER PASS "+tests);
     }
 }

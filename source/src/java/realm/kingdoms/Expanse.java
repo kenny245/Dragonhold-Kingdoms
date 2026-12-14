@@ -188,6 +188,13 @@ public final class Expanse {
                 case TERRAIN->"路段地形受阻";case UNLOADED->"待路段加载";default->"";
             };
         }
+        /** Untouched sites advance remotely. Once surveyed, only completed
+         * districts provide facilities. A blocked upgrade never unbuilds one. */
+        public int facilities(){
+            if(fallen()||stage<1)return 0;
+            return virgin()&&!frozen&&!invalidWork()?stage:made;
+        }
+        boolean blockedCamp(){return frozen&&made==0;}
         public boolean virgin(){return !surveyed&&made==0&&cursor==0;}
         public boolean held(int dx,int dz){
             int k=(dz+32)*64+dx+32;
@@ -388,7 +395,7 @@ public final class Expanse {
         drakes++;note(t.occupier,-1,4,t,t.name+"遭"+cause+"，守备受损");
     }
     boolean canCollect(Town t){
-        return town(t.id)==t&&!t.invalidWork()&&!t.frozen&&!t.fallen()&&t.made>=2&&active(t.occupier)&&contest(t.id)==null;
+        return town(t.id)==t&&!t.invalidWork()&&!t.fallen()&&t.made>=2&&active(t.occupier)&&contest(t.id)==null;
     }
     /** Called on the server thread after a successful cut. A new lot replaces
      * only a closed receipt. Stale references (even from before a reload) fail. */
@@ -432,11 +439,12 @@ public final class Expanse {
         int pop=people(q);
         int phase=(turn/40)%4;
         int farms=0,wood=0,quarry=0,estates=0,earn=0;
-        for(Town t:towns)if(t.occupier==q&&t.stage>=1&&!t.frozen){
-            if(t.stage>=2)farms+=1+(t.soil+t.water)/5;
-            if(t.stage>=3){wood+=1+t.forest/5;quarry+=1+t.rock/5;}
-            if(t.stage>=4)earn+=t.stage-3;
-            if(t.stage>=5)estates++;
+        for(Town t:towns)if(t.occupier==q){
+            int rank=t.facilities();
+            if(rank>=2)farms+=1+(t.soil+t.water)/5;
+            if(rank>=3){wood+=1+t.forest/5;quarry+=1+t.rock/5;}
+            if(rank>=4)earn+=rank-3;
+            if(rank>=5)estates++;
         }
         // Alternating weather and harvests. A famine consumes stores before damaging a village.
         int climate=noise(geo.seed+2671L*q+31337L*(turn/13),10);
@@ -495,7 +503,7 @@ public final class Expanse {
         return true;
     }
     private void settle(Survey geo,Town t){
-        if(t.frozen)return;
+        if(t.blockedCamp())return;
         if(t.fallen()){
             if(turn<t.fallenAt+16||turn%3!=t.id%3)return;
             int chosen=-1,best=-100000;
@@ -556,8 +564,11 @@ public final class Expanse {
         }
         t.order=Math.min(100,t.order);
         if(t.scorched&&t.order>=75&&t.ravaged+12<turn)t.scorched=false;
-        if((nation!=0||loyalty>=42)&&q.grain>34&&t.order>42&&t.residents<t.stage*2+3&&t.age%4==0){t.residents++;q.grain-=2;}
-        if(t.stage>=6||t.invalidWork())return;
+        int rank=t.facilities();
+        if(rank>0&&(nation!=0||loyalty>=42)&&q.grain>34&&t.order>42&&t.residents<rank*2+3&&t.age%4==0){t.residents++;q.grain-=2;}
+        // A paid upgrade retains its rank and construction cursor. Do not
+        // reserve another district or spend again while this one is held.
+        if(t.stage>=6||t.invalidWork()||t.frozen)return;
         int k=t.stage+1;
         if(contest(t.id)!=null||t.order<25){t.waiting=4;return;}
         t.waiting=q.need(k);if(t.waiting!=0){t.stalls++;return;}
@@ -589,14 +600,14 @@ public final class Expanse {
             int ax=0,az=0,best=24,range=0;
             Town target=null;
             for(Town victim:towns){
-                if(victim.frozen||victim.stage<2||victim.occupier<=0||victim.builder==0||victim.peace>turn||
+                if(victim.facilities()<2||victim.occupier<=0||victim.builder==0||victim.peace>turn||
                    !Crown.foes(a,victim.occupier)||contested(victim.occupier)||contested(a))continue;
                 int closest=2000,sx=0,sz=0;
                 for(Hub h:geo.hubs)if(h.house()==a){
                     int d=dist(h.x(),h.z(),victim.x,victim.z);
                     if(d<closest){closest=d;sx=h.x();sz=h.z();}
                 }
-                for(Town origin:towns)if(origin.occupier==a&&origin.stage>=3&&!origin.frozen){
+                for(Town origin:towns)if(origin.occupier==a&&origin.facilities()>=3){
                     int d=dist(origin.x,origin.z,victim.x,victim.z);
                     if(d<closest){closest=d;sx=origin.x;sz=origin.z;}
                 }
@@ -663,7 +674,7 @@ public final class Expanse {
         for(Iterator<Battle> it=wars.iterator();it.hasNext();){
             Battle b=it.next();Town t=town(b.destination);
             b.normalize();account(b);
-            if(t==null||t.frozen||t.occupier!=b.defender){
+            if(t==null||t.blockedCamp()||t.occupier!=b.defender){
                 withdraw(b,t,t==null||t.occupier!=b.defender?"目标易主":"工地封存");
                 it.remove();continue;
             }
@@ -742,7 +753,7 @@ public final class Expanse {
         if(turn<21)return;
         Realm r=realms[turn%8];
         if(!departures(r.id)||r.nextMission>turn||r.grain<12||journeys.stream().anyMatch(j->j.house==r.id))return;
-        var starts=towns.stream().filter(t->t.occupier==r.id&&!t.frozen&&t.stage>=3&&contest(t.id)==null).toList();
+        var starts=towns.stream().filter(t->t.occupier==r.id&&t.facilities()>=3&&contest(t.id)==null).toList();
         if(starts.isEmpty())return;
         Town home=starts.get(dice(geo,r.id+57,starts.size()));
         int need=r.grain<98?1:r.stone<80?3:r.wood<100?2:1+dice(geo,r.id+29,4);

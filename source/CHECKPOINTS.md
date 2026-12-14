@@ -79,3 +79,14 @@ The field roster tracks three representatives and three guards independently of 
 - **验证**　CP4 对照在第 14,000 刻仍为七户。CP5 在新建和升级的寒枝堡均于第 12,000 刻恢复八户，前一刻仍为七户，七名幸存者的身份、职业、交易经验与商品使用次数相同。隔离环境完成 36 次无头 Forge 启动，覆盖1.2.0 原版存档、跨维度、核验期间死亡、设施损坏与修复、冰火传说及旧版升级。未打开图形客户端。
 
 CP5 extends the existing census to fixed sites. In a real 1.2.0 upgrade and a new capital, only one household returned at tick 12,000. The other seven kept their identities, professions, XP and offer use counts. Ambiguous matches are reserved. The existing census format stores the verified results.
+
+## CP6 · v1.2.1-cp6 · 边镇经营与施工 / Settlement operations
+
+- **修复**　未到访的聚落按远方推演发展。现场勘验后按已完工的设施计算产出和住房容量。工序受阻时暂停扩建与下一期扣料，已建部分继续计时、消耗、生产、处理饥荒与龙袭。尚未落地的受阻营地不提前获得产出。
+- **现场**　原有住房、岗哨、道路和收货点各自核查使用条件。围城和避险规则保留。拓境志显示实际运转的阶段和受阻工序。部分完成的施工批次遇阻时也保存已完成数量。
+- **存档**　沿用拓境账本格式 4。回退时请恢复与程序对应的完整世界。
+- **文件**　`DragonholdKingdoms-1.2.1-cp6-forge-1.18.2.jar` · 23,803,796 字节。
+- **SHA-256**　`ebb94f43253eab99bdb884d90456156ccabba67e3233afedbb07426c613311d8`
+- **验证**　CP5 对照停在 0 轮和 36 点冲击。CP6 经六轮后镇龄增加 6、冲击归零、民心 66、人口 11，原箱中 13 颗绿宝石完整。清障后原址续建，未重复扣料。独立推演覆盖饥荒、复兴和远行资格，隔离环境完成 32 次无头 Forge 启动，含冰火传说。未打开图形客户端。
+
+After a local survey the settlement uses completed districts for output. A blocked project retains its paid work and cursor, while the town continues to age and respond to shortages and dragon attacks. A three-process check preserved the chest, resumed twice and verified completion. The existing ledger format is unchanged.

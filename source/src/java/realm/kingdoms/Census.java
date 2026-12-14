@@ -164,7 +164,7 @@ final class Census extends SavedData {
     }
     boolean repopulate(ServerLevel w,Expanse.Town t,Site p,Blueprint.Bed b,int index){
         int slot=512+t.id*8+index;
-        if(t.fallen()||t.frozen||t.residents<=occupied(t.id)||t.order<25)return false;
+        if(t.fallen()||t.made<1||t.residents<=occupied(t.id)||t.order<25)return false;
         boolean vacancy=empty.containsKey(slot);
         if(!vacancy&&settled.get(slot))return false;
         long now=w.getGameTime();

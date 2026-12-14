@@ -37,6 +37,9 @@ public final class ForgeCheck {
                     CapitalChecks.run(new Scenario(server,w),phase);
                 case "capitalOld" -> Capital.prior(new Scenario(server,w));
                 case "capitalTravel","capitalTravelice" -> CapitalTravel.run(new Scenario(server,w));
+                case "priorTown" -> BlockedTown.prior(new Scenario(server,w));
+                case "towns","townsice" -> TownChecks.run(new Scenario(server,w),phase);
+                case "obstruct","resumeTown","completedTown" -> TownChecks.run(new Scenario(server,w),phase);
                 case "cargo","cargoice" -> CargoChecks.run(new Scenario(server,w));
                 case "cut","sign","deliver","receipt" -> CargoChecks.restart(new Scenario(server,w),phase);
                 case "routes","routesice" -> CargoRoutes.run(new Scenario(server,w));

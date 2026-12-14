@@ -13,6 +13,7 @@
 | [v1.2.1-cp3](https://github.com/kenny245/Dragonhold-Kingdoms/tree/v1.2.1-cp3/source) | 本地物资交接与入库 · Persist local cargo and settle deliveries once |
 | [v1.2.1-cp4](https://github.com/kenny245/Dragonhold-Kingdoms/tree/v1.2.1-cp4/source) | 移民队伤亡与四户落营 · Remember casualties without debiting households |
 | [v1.2.1-cp5](https://github.com/kenny245/Dragonhold-Kingdoms/tree/v1.2.1-cp5/source) | 核实旧王都空户 · Verify legacy fixed-site households |
+| [v1.2.1-cp6](https://github.com/kenny245/Dragonhold-Kingdoms/tree/v1.2.1-cp6/source) | 扩建受阻时保留城镇经营 · Keep established towns working during construction holds |
 
 以下专项命令以当前检出为准。复建早期检查点时使用其标签中的说明。
 Use the instructions in the matching tag when building earlier checkpoints.
@@ -178,6 +179,19 @@ python -B tests/quiet.py reuse capitalRace
 后面三项使用校验过的 1.2.0 JAR 写出旧城。将按上文复建的 [CP4](https://github.com/kenny245/Dragonhold-Kingdoms/tree/v1.2.1-cp4/source) JAR 放入 `.build`，可运行 `python -B tests/quiet.py reuse priorCapital` 对照旧行为。固定城镇和拓荒镇的补户等待各自保留。1.2.0 的固定城镇只有城镇编号时，核对已保存的居民身份及床位、工位记忆。已确认的死亡按死亡时刻计时。旧档已有的真实空缺缺少时间记录时，从核实空缺起等待 12,000 刻。暂离、身份矛盾或旧档缺少足够证据时，保留原户位。
 
 The last three checks start with an actual 1.2.0 town. Use a verified CP4 JAR in `.build` and run `python -B tests/quiet.py reuse priorCapital` for the negative control. A fixed household can be matched by resident identity and the original bed or job site. Old vacancies without a timestamp wait 12,000 ticks from confirmation. Unresolved slots stay reserved. The travel check covers stored passengers and a living resident in the Nether.
+
+## CP6 · 局部停工 / Blocked construction
+
+```powershell
+python -B tests/quiet.py towns
+python -B tests/quiet.py reuse towns ice
+python -B tests/quiet.py reuse townRestart
+python -B tests/quiet.py reuse cargo
+```
+
+在独立目录复建 [CP5](https://github.com/kenny245/Dragonhold-Kingdoms/tree/v1.2.1-cp5/source)，核对散列后将 JAR 复制到当前 `.build`。运行 `python -B tests/quiet.py reuse priorTown` 可复现停工导致的整体停摆。`towns` 在五期边镇放置装有 13 颗绿宝石的箱子，阻挡第六期第一道工序，同时记录 36 点龙袭冲击。六轮后应保留箱子，镇龄增加六轮，冲击归零。`townRestart` 在三次独立启动中检查停工、接续、二次受阻、完成及重读。
+
+The CP5 control uses the same settlement and player chest. The CP6 runs check six watches of ordinary upkeep, growth and shock recovery, local deliveries, roads, occupied homes and guards, and a restart before and after resuming the paid construction. The separate cargo pause test uses an active siege. A blocked upgrade alone allows the working depot to accept deliveries.
 
 ## 恢复 / Recovery
 

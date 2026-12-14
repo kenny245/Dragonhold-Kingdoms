@@ -63,7 +63,7 @@ final class Causeway {
     }
     private void stop(Expanse.Town t){status(t,Expanse.TERRAIN);}
     void build(Expanse.Town t){
-        if(t.fallen()||t.frozen||!f.sim.active(t.occupier)||t.made<5||f.sim.contest(t.id)!=null)return;
+        if(t.fallen()||!f.sim.active(t.occupier)||t.made<5||f.sim.contest(t.id)!=null)return;
         if(t.lane>=74){status(t,Expanse.OPEN);return;}
         if(t.culdesac&&w.getGameTime()<retry.getOrDefault(t.id,0L))return;
         var base=Charter.base(t);
