@@ -39,4 +39,4 @@ def make(out):
         for key,blob in entries.items():
             z.writestr(zipfile.ZipInfo(key,(2026,12,14,0,0,0)),blob,compress_type=zipfile.ZIP_DEFLATED)
 if __name__=='__main__':
-    make(Path('Northwind-Starter-1.2.1.zip'))
+    make(Path('Northwind-Starter-1.2.2.zip'))

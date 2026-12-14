@@ -1,0 +1,57 @@
+{
+  "turn": 153,
+  "cycle": 365,
+  "charter": true,
+  "realms": [
+    {"id":0,"grain":187,"wood":340,"stone":252,"men":26,"home":44,"launches":4,"next":104,"peace":0,"trade":2,"low":0,"treasury":550,"foodNet":-4,"woodNet":2,"rockNet":0,"forage":5026,"harvest":0,"levy":13,"loss":0,"explored":416,"nextMission":157,"missions":8},
+    {"id":1,"grain":161,"wood":340,"stone":186,"men":26,"home":44,"launches":4,"next":110,"peace":175,"trade":3,"low":0,"treasury":550,"foodNet":-5,"woodNet":3,"rockNet":0,"forage":4922,"harvest":0,"levy":35,"loss":23,"explored":635,"nextMission":159,"missions":8},
+    {"id":2,"grain":149,"wood":245,"stone":330,"men":26,"home":44,"launches":4,"next":113,"peace":153,"trade":0,"low":0,"treasury":550,"foodNet":-5,"woodNet":1,"rockNet":2,"forage":5005,"harvest":0,"levy":35,"loss":24,"explored":964,"nextMission":161,"missions":8},
+    {"id":3,"grain":9,"wood":340,"stone":241,"men":24,"home":40,"launches":4,"next":103,"peace":149,"trade":4,"low":11,"treasury":550,"foodNet":-3,"woodNet":2,"rockNet":0,"forage":5891,"harvest":0,"levy":38,"loss":23,"explored":785,"nextMission":134,"missions":7},
+    {"id":4,"grain":16,"wood":340,"stone":158,"men":14,"home":43,"launches":4,"next":96,"peace":162,"trade":11,"low":0,"treasury":550,"foodNet":-5,"woodNet":5,"rockNet":1,"forage":4287,"harvest":0,"levy":36,"loss":32,"explored":598,"nextMission":159,"missions":8},
+    {"id":5,"grain":123,"wood":181,"stone":162,"men":26,"home":44,"launches":4,"next":104,"peace":186,"trade":6,"low":0,"treasury":550,"foodNet":-5,"woodNet":0,"rockNet":0,"forage":4542,"harvest":0,"levy":18,"loss":7,"explored":329,"nextMission":162,"missions":9},
+    {"id":6,"grain":0,"wood":91,"stone":168,"men":25,"home":40,"launches":4,"next":108,"peace":169,"trade":11,"low":11,"treasury":550,"foodNet":-7,"woodNet":0,"rockNet":0,"forage":4263,"harvest":0,"levy":33,"loss":17,"explored":284,"nextMission":136,"missions":7},
+    {"id":7,"grain":18,"wood":156,"stone":330,"men":23,"home":44,"launches":4,"next":107,"peace":175,"trade":6,"low":0,"treasury":550,"foodNet":-4,"woodNet":1,"rockNet":4,"forage":4739,"harvest":0,"levy":32,"loss":23,"explored":380,"nextMission":163,"missions":8}
+  ],
+  "towns": [
+    {"id":1,"builder":0,"occupier":0,"name":"橙湾枫田","x":-864,"z":-352,"stage":6,"residents":15,"order":70,"soil":14,"forest":6,"rock":5,"water":5,"age":148,"due":5,"peace":29,"blight":4,"grainDebt":0,"relief":0,"trauma":0},
+    {"id":2,"builder":3,"occupier":3,"name":"穗原金森","x":1312,"z":-1120,"stage":6,"residents":12,"order":44,"soil":9,"forest":12,"rock":5,"water":4,"age":148,"due":5,"peace":62,"blight":0,"grainDebt":6,"relief":0,"trauma":0},
+    {"id":3,"builder":4,"occupier":4,"name":"青鹿雾森","x":544,"z":-1120,"stage":6,"residents":15,"order":84,"soil":7,"forest":12,"rock":5,"water":1,"age":148,"due":5,"peace":29,"blight":0,"grainDebt":1,"relief":0,"trauma":0},
+    {"id":4,"builder":5,"occupier":5,"name":"潮汐麦泉","x":1184,"z":416,"stage":6,"residents":15,"order":100,"soil":6,"forest":3,"rock":6,"water":4,"age":147,"due":6,"peace":30,"blight":0,"grainDebt":0,"relief":0,"trauma":0},
+    {"id":5,"builder":6,"occupier":6,"name":"赫日枫泉","x":-608,"z":1376,"stage":6,"residents":13,"order":48,"soil":3,"forest":3,"rock":5,"water":0,"age":146,"due":7,"peace":76,"blight":0,"grainDebt":7,"relief":0,"trauma":0},
+    {"id":6,"builder":7,"occupier":6,"name":"铁石鸣坡","x":-1440,"z":672,"stage":6,"residents":13,"order":47,"soil":14,"forest":6,"rock":6,"water":4,"age":144,"due":9,"peace":187,"blight":0,"grainDebt":7,"relief":0,"trauma":0},
+    {"id":7,"builder":1,"occupier":1,"name":"霜杉雾田","x":-1760,"z":-480,"stage":6,"residents":15,"order":100,"soil":14,"forest":6,"rock":6,"water":3,"age":145,"due":8,"peace":71,"blight":0,"grainDebt":0,"relief":0,"trauma":0},
+    {"id":8,"builder":2,"occupier":2,"name":"星钟橡岗","x":-1376,"z":-1248,"stage":6,"residents":15,"order":98,"soil":9,"forest":12,"rock":5,"water":6,"age":142,"due":11,"peace":162,"blight":0,"grainDebt":0,"relief":0,"trauma":0},
+    {"id":9,"builder":3,"occupier":3,"name":"穗原春林","x":-160,"z":-800,"stage":6,"residents":12,"order":43,"soil":8,"forest":12,"rock":5,"water":2,"age":133,"due":20,"peace":149,"blight":0,"grainDebt":6,"relief":0,"trauma":0},
+    {"id":10,"builder":0,"occupier":0,"name":"橙湾蓝森","x":800,"z":-992,"stage":6,"residents":15,"order":100,"soil":9,"forest":12,"rock":5,"water":3,"age":128,"due":25,"peace":49,"blight":0,"grainDebt":0,"relief":0,"trauma":0},
+    {"id":11,"builder":5,"occupier":5,"name":"潮汐鸣林","x":2016,"z":608,"stage":6,"residents":15,"order":100,"soil":9,"forest":12,"rock":6,"water":5,"age":129,"due":24,"peace":48,"blight":0,"grainDebt":0,"relief":0,"trauma":0},
+    {"id":12,"builder":4,"occupier":3,"name":"青鹿溪林","x":96,"z":-864,"stage":6,"residents":11,"order":15,"soil":8,"forest":12,"rock":7,"water":2,"age":129,"due":24,"peace":158,"blight":0,"grainDebt":6,"relief":0,"trauma":0},
+    {"id":13,"builder":1,"occupier":1,"name":"霜杉雾亭","x":-1824,"z":-1248,"stage":6,"residents":15,"order":100,"soil":7,"forest":12,"rock":5,"water":1,"age":128,"due":25,"peace":117,"blight":0,"grainDebt":0,"relief":0,"trauma":0},
+    {"id":14,"builder":6,"occupier":6,"name":"赫日蓝林","x":-1184,"z":480,"stage":6,"residents":13,"order":48,"soil":7,"forest":12,"rock":8,"water":1,"age":126,"due":27,"peace":89,"blight":0,"grainDebt":7,"relief":0,"trauma":0},
+    {"id":15,"builder":7,"occupier":7,"name":"铁石松野","x":-1504,"z":1184,"stage":6,"residents":15,"order":100,"soil":14,"forest":6,"rock":6,"water":3,"age":125,"due":28,"peace":52,"blight":0,"grainDebt":0,"relief":0,"trauma":0},
+    {"id":16,"builder":2,"occupier":2,"name":"星钟月坡","x":-1696,"z":-1568,"stage":6,"residents":15,"order":100,"soil":14,"forest":6,"rock":7,"water":3,"age":123,"due":30,"peace":54,"blight":0,"grainDebt":0,"relief":0,"trauma":0},
+    {"id":17,"builder":3,"occupier":3,"name":"穗原橡森","x":544,"z":-1824,"stage":6,"residents":12,"order":44,"soil":8,"forest":12,"rock":5,"water":2,"age":111,"due":42,"peace":106,"blight":0,"grainDebt":6,"relief":0,"trauma":0},
+    {"id":18,"builder":0,"occupier":0,"name":"橙湾风林","x":2016,"z":-1184,"stage":6,"residents":15,"order":100,"soil":9,"forest":12,"rock":5,"water":7,"age":106,"due":47,"peace":71,"blight":0,"grainDebt":0,"relief":0,"trauma":0},
+    {"id":19,"builder":4,"occupier":3,"name":"青鹿白森","x":1056,"z":-1248,"stage":6,"residents":12,"order":44,"soil":8,"forest":12,"rock":6,"water":2,"age":109,"due":44,"peace":148,"blight":0,"grainDebt":6,"relief":0,"trauma":0},
+    {"id":20,"builder":5,"occupier":5,"name":"潮汐榆林","x":2144,"z":224,"stage":6,"residents":15,"order":100,"soil":9,"forest":12,"rock":6,"water":4,"age":108,"due":45,"peace":69,"blight":0,"grainDebt":0,"relief":0,"trauma":0},
+    {"id":21,"builder":7,"occupier":7,"name":"铁石麦森","x":-1888,"z":608,"stage":6,"residents":15,"order":100,"soil":7,"forest":12,"rock":10,"water":1,"age":105,"due":48,"peace":154,"blight":0,"grainDebt":0,"relief":0,"trauma":0},
+    {"id":22,"builder":1,"occupier":1,"name":"霜杉月坡","x":-1440,"z":-96,"stage":6,"residents":15,"order":100,"soil":14,"forest":6,"rock":6,"water":3,"age":102,"due":51,"peace":129,"blight":0,"grainDebt":0,"relief":0,"trauma":0},
+    {"id":23,"builder":6,"occupier":6,"name":"赫日杉泉","x":-1504,"z":1568,"stage":6,"residents":13,"order":48,"soil":6,"forest":3,"rock":6,"water":5,"age":100,"due":53,"peace":77,"blight":0,"grainDebt":7,"relief":0,"trauma":0},
+    {"id":24,"builder":2,"occupier":2,"name":"星钟澄坡","x":-32,"z":-1696,"stage":6,"residents":15,"order":100,"soil":11,"forest":6,"rock":8,"water":0,"age":99,"due":54,"peace":78,"blight":0,"grainDebt":0,"relief":0,"trauma":0},
+    {"id":25,"builder":4,"occupier":4,"name":"青鹿橡林","x":1888,"z":-672,"stage":6,"residents":15,"order":83,"soil":7,"forest":12,"rock":7,"water":1,"age":82,"due":71,"peace":192,"blight":0,"grainDebt":1,"relief":0,"trauma":0},
+    {"id":26,"builder":0,"occupier":0,"name":"橙湾金森","x":2592,"z":-1760,"stage":6,"residents":15,"order":74,"soil":9,"forest":12,"rock":5,"water":7,"age":79,"due":74,"peace":98,"blight":0,"grainDebt":0,"relief":0,"trauma":0},
+    {"id":27,"builder":3,"occupier":3,"name":"穗原溪坡","x":-544,"z":-800,"stage":6,"residents":12,"order":44,"soil":14,"forest":6,"rock":7,"water":3,"age":80,"due":73,"peace":97,"blight":0,"grainDebt":6,"relief":0,"trauma":0},
+    {"id":28,"builder":5,"occupier":5,"name":"潮汐鹿田","x":2464,"z":992,"stage":6,"residents":15,"order":100,"soil":14,"forest":6,"rock":5,"water":5,"age":76,"due":77,"peace":101,"blight":0,"grainDebt":0,"relief":0,"trauma":0},
+    {"id":29,"builder":6,"occupier":6,"name":"赫日春森","x":-1888,"z":1568,"stage":6,"residents":13,"order":48,"soil":9,"forest":12,"rock":6,"water":5,"age":78,"due":75,"peace":99,"blight":0,"grainDebt":7,"relief":0,"trauma":0},
+    {"id":30,"builder":7,"occupier":7,"name":"铁石雾洲","x":-1952,"z":928,"stage":6,"residents":15,"order":100,"soil":14,"forest":6,"rock":8,"water":3,"age":76,"due":77,"peace":101,"blight":0,"grainDebt":0,"relief":0,"trauma":0},
+    {"id":31,"builder":1,"occupier":1,"name":"霜杉澄林","x":-1568,"z":-1824,"stage":6,"residents":15,"order":100,"soil":9,"forest":12,"rock":6,"water":4,"age":73,"due":80,"peace":104,"blight":0,"grainDebt":0,"relief":0,"trauma":0},
+    {"id":32,"builder":2,"occupier":2,"name":"星钟鸣森","x":-1760,"z":-2080,"stage":6,"residents":15,"order":100,"soil":9,"forest":12,"rock":6,"water":5,"age":67,"due":86,"peace":110,"blight":0,"grainDebt":0,"relief":0,"trauma":0}
+  ],
+  "wars": [
+    {"id":18,"attacker":7,"defender":6,"destination":6,"x":-1888,"z":608,"start":148,"arrival":151,"finish":154,"force":16,"local":15,"gone":0,"foes":0,"field":[0,0]},
+    {"id":19,"attacker":5,"defender":4,"destination":25,"x":2144,"z":224,"start":152,"arrival":156,"finish":159,"force":17,"local":13,"gone":0,"foes":0,"field":[0,0]}
+  ],
+  "journeys": [
+    {"house":7,"role":1,"base":30,"fromX":-1952,"fromZ":928,"toX":-1760,"toZ":1184,"start":151,"arrival":153,"finish":155,"amount":13}
+  ],
+  "nextWar": 20
+}

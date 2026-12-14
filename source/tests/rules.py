@@ -10,7 +10,6 @@ src=ROOT/'src/java/realm/kingdoms'
 compile_to([src/(n+'.java') for n in ('Justice','Crown','Survey','Expanse','Mandate')]+sorted((ROOT/'tests/logic').glob('*.java')),out,[gson])
 run([J17,'-Dfile.encoding=UTF-8','-Djava.awt.headless=true','-XX:ActiveProcessorCount=2','-Xmx350M','-cp',os.pathsep.join(map(str,[out,gson,ROOT/'src/resources'])),'realm.kingdoms.RuleChecks'])
 
-cases=QA/'replays/1.2.0'
-if not all((cases/('before-%d.json'%t)).exists() for t in [154,500]):
- run([sys.executable,'-B','-X','utf8',ROOT/'tests/replay.py','1.2.0'])
+# Fixed battle inputs keep the two defended towns reproducible without old game binaries.
+cases=ROOT/'tests/logic/sieges'
 run([J17,'-Dfile.encoding=UTF-8','-Djava.awt.headless=true','-XX:ActiveProcessorCount=2','-Xmx420M','-cp',os.pathsep.join(map(str,[out,gson,ROOT/'src/resources'])),'realm.kingdoms.FrontierChecks',str(cases)])

@@ -1,12 +1,26 @@
-# Dragonhold Kingdoms · 源码检查点 / Source checkpoints
+# Dragonhold Kingdoms · 正式版与源码记录 / Release and source history
 
-每个标签对应一个可独立构建的源码快照。以对应标签的 `source` 目录和 [说明](README.md) 为准。原版发行附件仍可在 [Releases](https://github.com/kenny245/Dragonhold-Kingdoms/releases) 取得。
+## 正式版 · [v1.2.2](https://github.com/kenny245/Dragonhold-Kingdoms/releases/tag/v1.2.2) · 城防与民生 / Walls and Livelihoods
 
-Each tag identifies a complete snapshot. Build in the matching checkout's `source` folder. For a historical comparison, keep each JAR in a separate test directory. Do not install multiple versions together.
+- **范围**　从 [CP8-Fix3](https://github.com/kenny245/Dragonhold-Kingdoms/tree/v1.2.1-cp8-fix3/source) 直接发布。包含 CP0 到 CP8 及两次审计涉及的全部修复。沿用拓境账本格式 5 和拓境志协议 2。现有世界无需套用模板。退回旧版时请同时恢复升级前的世界。
+- **成品**　`DragonholdKingdoms-1.2.2-forge-1.18.2.jar`，23,819,553 字节。SHA-256 为 `d6a95ba76b4ae1d7e69d50151d5647970fb9446a6314927a5e079ac085522f42`。
+- **模板**　`Northwind-Starter-1.2.2.zip`，844 字节。SHA-256 为 `ec547321130f982a5aa59e08b86772cb59f4aa28e515911237472ddeae60aabe`。与 1.2.1 逐字节相同，核对普通生存、三维度、种子及全零标记。
+- **复建**　私有工程和独立导出的公开源码分别从空缓存构建。74 份依赖输入通过校验，成品和模板均可复建。测试入口移除旧包依赖后，在没有旧模组的目录中再次构建，散列相同。与 CP8-Fix3 对照 516 个包内文件，仅两处版本声明变化。111 个类的 13,607 个引用全部解析成功。
+- **独立推演**　8,872 项规则断言及 285,900 项拓境断言通过。20,000 轮中途存读 426 次。236 组围城对照仅改筹备等级，战果和民心等结算值的差异为零。另验 3,918 个伤亡分支。
+- **无头 Forge**　本轮 1.2.2 共完成 26 次无头启动，其中 6 次读取或继续运行升级测试世界。基础和冰火联动分别完成 388 / 396 项世界断言及 420 / 426 项边镇断言。另有 3 次由历史版本写入起始测试世界，在停止维护前已结束。单版本测试入口在不含旧包的目录中复核冰火城防和三次启动的战损结算。
+- **边界**　未启动图形客户端，未测试多人联机或光影帧率。冰火传说 2.1.13 的龙锻炉重复注册、恐惧女王战利品表解析日志仍会出现。无法还原旧版从未保存的伤亡和货物。
+
+The v1.2.2 release keeps the runtime and assets of CP8-Fix3 intact. The only differences inside the JAR are the version strings in two metadata entries. Clean rebuilds reproduced both download hashes. The release JAR passed 26 headless launches, six of which loaded or continued simulated upgrade worlds. Three separate historical writers ran before retirement. The current suite requires no earlier binaries. No graphical, shader or multiplayer checks were performed. Restore the original world together with its matching JAR to roll back.
+
+---
+
+以下为历史验收记录。旧版成品已停止分发，检查点标签保留源码和当时的测试说明。下方历史文件名与散列仅供审查。当前命令见[复建说明](README.md)。
+
+The entries below preserve historical results. Older binaries are retired. Source tags and historical hashes remain available for review. Use the current [build instructions](README.md) for active checks.
 
 ## CP0 · v1.2.1-cp0
 
-- **基线**　与 [1.2.1 正式版](https://github.com/kenny245/Dragonhold-Kingdoms/releases/tag/v1.2.1) 的游戏源码、资源和产物一致。锁定客户端、库、补丁、映射与工具版本。未改动玩法、存档或网络格式。
+- **基线**　与 最初的 1.2.1 正式版 的游戏源码、资源和产物一致。锁定客户端、库、补丁、映射与工具版本。未改动玩法、存档或网络格式。
 - **文件**　`DragonholdKingdoms-1.2.1-forge-1.18.2.jar`，23,772,602 字节。
 - **SHA-256**　`285f842acc32e5bce0561075bb5dc1ec72f393321dd79bd1d50d11ede6fc2ce6`
 - **验证**　全新目录、全新构建缓存、单独的游戏依赖目录。74 个本地输入散列一致。96 个类的 12,245 个链接无缺失。独立规则断言 81 + 264,531 项通过，20,000 轮中的 426 次存读与连续推演一致。Forge 服务端无头验证为基础 388 + 415 项，冰火联动 396 + 421 项。未运行图形客户端。
@@ -35,7 +49,7 @@ CP1 distinguishes a missing register from an unreadable one. When a core registe
 - **回归**　全新检出的 21 个无头进程均正常退出。战损专项基础与联动各 2,511 项断言，另含 CP1 异常存储和工地测试。独立规则为 81 + 264,534 项，20,000 轮推演的 426 个存读点均一致。12,512 个代码引用无缺失。
 - **检查点**　这是独立验证的开发检查点。游戏世界仍建议与对应程序成对保存和回退。未进行图形客户端、光影或联机实测。
 
-CP2 resolves membership for the entire tick before charging casualties. Repeated, cancelled and stale notifications cannot move a post's relief deadline. Witnesses affect criminal charges independently of military and resident losses. The victory formula and CP1 storage protections are unchanged. All 128 two-person trials and all 24 four-person orderings in both test environments produced consistent outcomes. A separate three-process test confirmed a single final report and no second loss. The `loss`, `settlement` and optional `priorLoss` tests are described in the [verification guide](README.md).
+CP2 resolves membership for the entire tick before charging casualties. Repeated, cancelled and stale notifications cannot move a post's relief deadline. Witnesses affect criminal charges independently of military and resident losses. The victory formula and CP1 storage protections are unchanged. All 128 two-person trials and all 24 four-person orderings in both test environments produced consistent outcomes. A separate three-process test confirmed a single final report and no second loss. Historical comparison commands are documented in the source tags.
 
 ## 存档修复 · v1.2.1-cp2-fix1 · [Issue #1](https://github.com/kenny245/Dragonhold-Kingdoms/issues/1)
 

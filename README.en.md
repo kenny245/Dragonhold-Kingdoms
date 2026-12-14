@@ -1,27 +1,41 @@
 # Dragonhold Kingdoms · 龙冠诸国
 
-[简体中文](README.md)　·　English　·　[Release 1.2.1](https://github.com/kenny245/Dragonhold-Kingdoms/releases/tag/v1.2.1)　·　[Report an issue](https://github.com/kenny245/Dragonhold-Kingdoms/issues)
+[简体中文](README.md)　·　English　·　[Release 1.2.2](https://github.com/kenny245/Dragonhold-Kingdoms/releases/tag/v1.2.2)　·　[Report an issue](https://github.com/kenny245/Dragonhold-Kingdoms/issues)
 
 **Who built a town in the valley while you were away?**
 
 Dragonhold Kingdoms is a medieval single-player mod for Minecraft Java 1.18.2. In Northwind, seven neighboring realms choose land based on terrain, water and supplies. A line of tents can grow into a walled town. Ride back through the same valley a few days later and you might find a new banner above the gate.
 
-## 1.2.1 · Frontier fixes
+## 1.2.2 · Walls and Livelihoods
+
+You left a hamlet with a farm. When you return, the stone for a keep has arrived, but the road to the site is blocked. An army is approaching. What can the town count on?
+
+**Once a site has been surveyed, only finished buildings contribute to its defense.** The farm keeps producing, builders keep their progress and the treasury waits for work to resume before paying for the next phase. Distant towns you have yet to visit keep developing as before.
+
+- **Campaigns and history** — Both sides take their losses when soldiers fall in the same tick. Settler representatives and escorts keep their injuries and casualties across reloads. The four founding households retain their usual settlement rules.
+- **Building and storage** — If a first camp cannot relocate, the same party tries again later. Crews recheck land after temporary structures are removed. Food, wood and stone have separate receipts. A change of banner still requires a handover and delivery to the depot.
+- **Residents and trade** — Travelling residents keep their homes. A confirmed death in another dimension starts the vacancy timer back home. The reputation book shows when you can return and when you can trade. Merchants check prices again at purchase.
+- **Save protection** — The mod preserves unreadable ledgers and pauses the actions that depend on them. A single invalid construction step leaves other towns free to build.
+
+**Already playing?** Close Minecraft and back up the entire world folder. Replace the previous mod in `mods` with the [1.2.2 JAR](https://github.com/kenny245/Dragonhold-Kingdoms/releases/download/v1.2.2/DragonholdKingdoms-1.2.2-forge-1.18.2.jar). Skip the starter ZIP for existing worlds. The frontier ledger uses a newer format. To roll back, restore the pre-upgrade world and its matching JAR together.
+
+Press **J → Tab** for the frontier atlas and **1 / 2 / 3** for holdings, history and campaigns. Use **J → R** for reputation and warrants.
+
+[SHA-256 checksums](SHA256SUMS) · [Full release notes](https://github.com/kenny245/Dragonhold-Kingdoms/releases/tag/v1.2.2)
+
+<details>
+<summary>Armies, escorts and lost cargo</summary>
 
 In two campaigns, defeating one extra attacker could turn a successful defense into an abandoned town. We replayed both battles from the same starting conditions. Both towns now hold.
-
-**Upgrading from 1.1.0 or 1.2.0?** Close Minecraft, back up the entire world folder, remove the old Dragonhold Kingdoms JAR from `mods`, and install the [1.2.1 JAR](https://github.com/kenny245/Dragonhold-Kingdoms/releases/download/v1.2.1/DragonholdKingdoms-1.2.1-forge-1.18.2.jar). **Keep playing your existing world.** Skip the starter ZIP. To roll back, restore the pre-upgrade save and its matching JAR.
 
 - **Armies and battle reports** — Losses on the march carry into the siege. Reinforcements come from the original roster. Switching to Peaceful or disabling mob spawning recalls survivors and preserves casualties and expenses.
 - **Builders and residents** — Clear a temporary obstruction and return to the site for work to resume. One stalled camp no longer blocks other expeditions. Returning settlers fill vacant homes gradually. Survivors keep their professions and trades. Escorts protect migrants, and local repairs no longer disable an entire capital.
 - **Caravans and supplies** — Pausing departures keeps existing towns and missions running. A party can deliver only what it brings home. If one carrier dies on the return leg, **sneak and right-click the survivor with an empty hand** near the lost cargo. You have up to 30 seconds at normal speed, or until the mission ends.
 
-Press **J → Tab** for the frontier atlas. Use **1 / 2 / 3** for holdings, history and campaigns. Hover over a short entry for details.
-
-[SHA-256 checksums](SHA256SUMS) · [Full release notes](https://github.com/kenny245/Dragonhold-Kingdoms/releases/tag/v1.2.1)
+</details>
 
 <details>
-<summary>1.2.0 · Echoes of the Realms — Witnesses, warrants and loyalty</summary>
+<summary>Witnesses, warrants and loyalty</summary>
 
 A scout dies outside the walls. The guards let you through the first time. When you return after a survivor has identified you at the gate, they recognize you. If nobody identified the attacker, the realm may hear only that a scout went missing.
 
@@ -46,8 +60,8 @@ Use **Java 17, Minecraft Java 1.18.2 and Forge 40.3.12** in a separate instance.
 
 | Download | Installation |
 | --- | --- |
-| [Dragonhold Kingdoms JAR](https://github.com/kenny245/Dragonhold-Kingdoms/releases/download/v1.2.1/DragonholdKingdoms-1.2.1-forge-1.18.2.jar) | Put the JAR in your instance's `mods` folder. Keep only one version. |
-| [Northwind starter ZIP](https://github.com/kenny245/Dragonhold-Kingdoms/releases/download/v1.2.1/Northwind-Starter-1.2.1.zip) | Extract into `saves`. You should have `saves/Northwind/level.dat`. |
+| [Dragonhold Kingdoms JAR](https://github.com/kenny245/Dragonhold-Kingdoms/releases/download/v1.2.2/DragonholdKingdoms-1.2.2-forge-1.18.2.jar) | Put the JAR in your instance's `mods` folder. Keep only one version. |
+| [Northwind starter ZIP](https://github.com/kenny245/Dragonhold-Kingdoms/releases/download/v1.2.2/Northwind-Starter-1.2.2.zip) | Extract into `saves`. You should have `saves/Northwind/level.dat`. |
 
 1. If the folder name is already in use, rename the new folder before copying it. Never merge worlds.
 2. Select **龙冠诸国 · 新境 / Northwind** in Singleplayer. The template starts in Survival on Normal difficulty with unexplored terrain.
@@ -94,7 +108,7 @@ Ice and Fire 2.1.13 and Citadel 1.11.3 are optional. With them, scribes and thei
 
 **The mod source, tests, original textures, building plans, terrain inputs and generators are available under the [MIT license](LICENSE).** [Build from source](source/README.md) · [Checkpoint and test records](source/CHECKPOINTS.md)
 
-Development checkpoints are separate from player releases. Use the release linked above for normal play. CP0 reproduces the 1.2.1 binary byte for byte, including its historical license string. The project's original materials are now available under MIT. Minecraft, Forge and third-party works retain their own licenses.
+Only 1.2.2 is maintained and distributed. Earlier source tags remain available for reference. Minecraft, Forge and third-party works retain their own licenses.
 
 Issues and pull requests are welcome. Include the version, steps from a known starting state, expected result and actual result. Please leave out account information, private configuration and personal worlds.
 

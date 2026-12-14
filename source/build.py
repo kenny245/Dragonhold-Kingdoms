@@ -7,7 +7,7 @@ LIB=Path(os.environ.get("MC_HOME",ROOT.parent/'.minecraft')).resolve()/'librarie
 MC=LIB.parent
 ID=os.environ.get('DK_INSTANCE','1.18.2-Forge-Dragonhold')
 INST=MC/'versions'/ID
-VERSION='1.2.1-cp8-fix3'
+VERSION='1.2.2'
 JAR='DragonholdKingdoms-'+VERSION+'-forge-1.18.2.jar'
 JDK=Path(os.environ['JAVA_HOME'])/'bin' if os.environ.get('JAVA_HOME') else Path()
 MCP='1.18.2-20220404.173914'
@@ -22,17 +22,8 @@ def check_inputs():
     mismatches=[str(p) for p,h in expected.items()
                 if not p.is_file() or hashlib.sha256(p.read_bytes()).hexdigest()!=h]
     if mismatches:
-        raise SystemExit('Missing or different 1.2.1 reference inputs:\n'+'\n'.join(mismatches))
+        raise SystemExit('Missing or different reference inputs:\n'+'\n'.join(mismatches))
     print('Verified',len(expected),'Minecraft, Forge and library files against build-inputs.json')
-
-def reference(version):
-    name=f'DragonholdKingdoms-{version}-forge-1.18.2.jar'
-    for p in (CACHE/name,ROOT.parent/'DragonholdRelease'/name):
-        if p.is_file():
-            if hashlib.sha256(p.read_bytes()).hexdigest()!=INPUTS['references'][version]:
-                raise ValueError('Reference digest mismatch: '+version)
-            return p
-    raise FileNotFoundError(f'Download {name} from the v{version} release to .build/')
 
 def table(maps,zipmcp,target):
     raw=maps.read_text(encoding="utf8").splitlines()

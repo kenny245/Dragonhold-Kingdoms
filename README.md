@@ -1,27 +1,41 @@
 # 龙冠诸国 · Dragonhold Kingdoms
 
-简体中文　·　[English](README.en.md)　·　[下载 1.2.1](https://github.com/kenny245/Dragonhold-Kingdoms/releases/tag/v1.2.1)　·　[反馈问题](https://github.com/kenny245/Dragonhold-Kingdoms/issues)
+简体中文　·　[English](README.en.md)　·　[下载 1.2.2](https://github.com/kenny245/Dragonhold-Kingdoms/releases/tag/v1.2.2)　·　[反馈问题](https://github.com/kenny245/Dragonhold-Kingdoms/issues)
 
 **你去屠龙的这几天，谁在河谷里修了一座城？**
 
 《龙冠诸国》是为 Minecraft Java 1.18.2 制作的中世纪单人模组。在「新境」里，七个邻国会自行派出斥候，按水源、坡度和物资需求挑选土地。第一次路过，你也许只见到几顶帐篷。再回来，木桥已经横跨山沟，城门上还可能挂着另一国的旗。
 
-## 1.2.1 · 拓境修复
+## 1.2.2 · 城防与民生
+
+你离开时，镇上只有田庄。回来后，领主堡已经筹齐了石料，可通往工地的小路仍被堵着。这时敌军到了，守军能靠什么守城？
+
+**在已勘验的边镇，建成的设施才算数。** 扩建暂停时，田庄继续收粮，工人保留进度，王库也会等复工后再支付下一期费用。未到访的远方城镇继续按原有规则发展。
+
+- **战局和国史**　双方在同一刻阵亡的人都会计入战损。移民代表和护卫的伤亡随行程保存，四户先民仍按原条件落户。
+- **工地和仓库**　首营找不到合适的新址会稍后重试。拆掉临时建筑后，工人会复核地块。粮、木、石分别记录交接，易主后也要送抵仓库才入账。
+- **居民和商铺**　居民出远门时保留户位，在其他维度确认死亡也会安排补户。声望簿分开显示何时能回城、何时能交易。商人会在成交时复核报价。
+- **存档保护**　遇到无法读取的账本时保留原文件，并暂停相关操作。只有一处工序异常时，其他城镇仍可继续施工。
+
+**已有世界**　退出游戏，备份整个世界文件夹，用 [1.2.2 模组](https://github.com/kenny245/Dragonhold-Kingdoms/releases/download/v1.2.2/DragonholdKingdoms-1.2.2-forge-1.18.2.jar) 替换 `mods` 中的旧版。已有世界无需解压模板。拓境账本已升级到格式 5，回退时请同时恢复升级前的世界和旧版模组。
+
+**J → Tab** 打开拓境志，按 **1 / 2 / 3** 查看领地、国史和战局。**J → R** 查看声望与通缉。
+
+[校验值](SHA256SUMS) · [完整更新说明](https://github.com/kenny245/Dragonhold-Kingdoms/releases/tag/v1.2.2)
+
+<details>
+<summary>行军、护卫与货物找回</summary>
 
 守城时多击退一名敌兵，原本守住的城镇却荒废了。这样的结果曾经出现在铁石鸣坡和赫日枫泉。我们分别从两场战役的战前记录重新结算，现在两座城都能守住。
-
-**从 1.1.0 或 1.2.0 升级**　退出游戏，备份整个存档文件夹，移走 `mods` 里的旧版龙冠诸国，放入 [1.2.1 模组](https://github.com/kenny245/Dragonhold-Kingdoms/releases/download/v1.2.1/DragonholdKingdoms-1.2.1-forge-1.18.2.jar)。直接进入原世界，**不用重新解压模板**。若要回退，恢复升级前的存档副本和对应的旧版模组。
 
 - **兵员和战报**　沿途阵亡会扣减同一支远征军的兵力，攻城后队也有定员。切到和平或关闭生物生成时，生还者撤回，军费和伤亡保留。
 - **工地和住户**　临时障碍撤掉后，回到现场即可继续施工。一座营地受阻，其他队伍仍能出发。复兴的城镇逐户补缺，幸存者保留原职业和交易。移民护卫会保护同行者，常设据点也能承受局部翻修。
 - **行旅和收支**　暂缓新派遣后旧镇照常运转，返程队伍按实际带回的货物入库。若一人遇难，在散货处靠近另一人，**潜行并空手右击幸存者**可协助找回货物。正常速度下最多有 30 秒，需赶在任务结束前。
 
-**J → Tab** 打开拓境志，按 **1 / 2 / 3** 查看领地、国史和战局。把鼠标停在简略记录上可以看详情。
-
-[本版校验值](SHA256SUMS) · [完整更新说明](https://github.com/kenny245/Dragonhold-Kingdoms/releases/tag/v1.2.1)
+</details>
 
 <details>
-<summary>1.2.0 · 王国的回声　目击、追捕与王室民心</summary>
+<summary>目击、追捕与王室民心</summary>
 
 城外的一名斥候遇害了。你第一次经过城门，卫士照常放行。等幸存者回城作证，你再走到同一扇门前，卫士已经认出了你。如果没有人认出凶手，王国可能只会收到一条失踪消息。
 
@@ -46,8 +60,8 @@
 
 | 下载 | 放在哪里 |
 | --- | --- |
-| [龙冠诸国模组 JAR](https://github.com/kenny245/Dragonhold-Kingdoms/releases/download/v1.2.1/DragonholdKingdoms-1.2.1-forge-1.18.2.jar) | 放进该实例的 `mods` 文件夹。只保留一个版本。 |
-| [新境启动模板 ZIP](https://github.com/kenny245/Dragonhold-Kingdoms/releases/download/v1.2.1/Northwind-Starter-1.2.1.zip) | 解压到该实例的 `saves` 文件夹。确认能直接看到 `saves/Northwind/level.dat`。 |
+| [龙冠诸国模组 JAR](https://github.com/kenny245/Dragonhold-Kingdoms/releases/download/v1.2.2/DragonholdKingdoms-1.2.2-forge-1.18.2.jar) | 放进该实例的 `mods` 文件夹。只保留一个版本。 |
+| [新境启动模板 ZIP](https://github.com/kenny245/Dragonhold-Kingdoms/releases/download/v1.2.2/Northwind-Starter-1.2.2.zip) | 解压到该实例的 `saves` 文件夹。确认能直接看到 `saves/Northwind/level.dat`。 |
 
 1. 如果已有同名存档，请先把新解压的目录改为不同的名字。不要把它合并到旧存档。
 2. 选择单人游戏中的 **龙冠诸国 · 新境 / Northwind**。模板从普通难度、生存模式、未探索地形开始。
@@ -100,7 +114,7 @@
 
 **代码、测试、建筑蓝图、原创贴图、勘测输入及生成脚本均已按 [MIT 许可](LICENSE) 开放。** [源码与复建步骤](source/README.md) · [检查点与回归记录](source/CHECKPOINTS.md)
 
-开发检查点与玩家发行版分开管理。下载游玩请使用上方标明的发行版。CP0 能逐字节重建 1.2.1，历史成品里的旧许可文字仅用于复现。新开放的项目原创内容采用 MIT，Minecraft、Forge 与其他第三方作品仍按各自许可使用。
+目前仅维护和分发 1.2.2。历史标签保留用于源码追溯。Minecraft、Forge 与其他第三方作品仍按各自许可使用。
 
 欢迎通过 Issue 或 Pull Request 提交有相同起点的复现步骤，写明预期、实际结果和版本。请勿提交含账号、私密配置或个人世界的文件。
 
