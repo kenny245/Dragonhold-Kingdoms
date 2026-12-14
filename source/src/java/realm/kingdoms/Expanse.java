@@ -456,7 +456,11 @@ public final class Expanse {
     }
     Launch attempt(Survey world,Realm r,IntPredicate veto){
         Plan next=plan(world,r,veto);
-        if(next.status==Launch.NO_SITE)r.next=turn+8;
+        if(next.status==Launch.NO_SITE){
+            // A first signed expedition may depart the moment a probe finds land.
+            // Success still uses the regular launch count, schedule and payment.
+            r.next=world.scouting?(r.id==0&&r.launches==0?turn:turn+1):turn+8;
+        }
         if(next.status!=Launch.READY)return next.status;
         var d=next.location;
         Town t=new Town();t.id=towns.size()+1;t.builder=t.occupier=r.id;

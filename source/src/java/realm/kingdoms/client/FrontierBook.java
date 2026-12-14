@@ -20,6 +20,7 @@ public final class FrontierBook extends Screen {
     static final int INK=0xff132126,NAVY=0xff192d35,EDGE=0xffa78251,TAUPE=0xff7f6647,SEAL=0xffcb8345,
         MUTED=0xffb1bbad,GREEN=0xff94d9ac,TERRA=0xfffc9872,PALE=0xfff4e6bd,WHITE=0xffffedd0;
     static final ResourceLocation MAP=ResourceLocation.tryParse(Kingdoms.ID+":textures/gui/marches.png");
+    static final ResourceLocation BLANK=ResourceLocation.tryParse(Kingdoms.ID+":textures/gui/vellum.png");
     static final ResourceLocation[] FLAGS=new ResourceLocation[11];
     static {for(int i=0;i<11;i++)FLAGS[i]=ResourceLocation.tryParse(Kingdoms.ID+":textures/gui/seal_"+i+".png");}
     static int realm=0,place=0;
@@ -97,7 +98,7 @@ public final class FrontierBook extends Screen {
         return id;
     }
     private void map(PoseStack g,Expanse m,int mx,int my){
-        box(g,8,8,250,250,EDGE,0xff543e2b);art(g,MAP,OX,OY,S,S,1024,1024);
+        box(g,8,8,250,250,EDGE,0xff543e2b);art(g,Gazette.client!=null&&Gazette.client.north()?MAP:BLANK,OX,OY,S,S,1024,1024);
         hover=hit(m,mx,my);
         if(Gazette.client!=null)for(var p:Gazette.client.chart()){
             int x=px(p.x()),y=py(p.z());
@@ -216,7 +217,12 @@ public final class FrontierBook extends Screen {
             for(Journey j:m.journeys)if(j.house==realm)tip=j.mission()+" · 剩 "+j.survivors()+" 人，"+(j.back(m.turn)?"返程载货 "+j.carrying()+j.unit():"尚未取货");
         }
         if(view.isEmpty()){
-            mid(g,realm==0&&Chronicle.owner?Chronicle.launch.label:realm==0&&!m.charter?"橙旗王室尚未签发拓境令":"侦察队正在准备下一次远行",MID,134,WHITE);
+            String status="侦察队正在准备下一次远行";
+            if(realm==0){
+                if(!m.charter)status=Chronicle.owner&&m.accepts()?"签发橙旗拓境令可派出第一队":"橙旗王室尚未签发拓境令";
+                else if(Chronicle.owner)status=Chronicle.launch==Launch.NO_SITE?"找到合适地块后自动出发":Chronicle.launch.label;
+            }
+            mid(g,status,MID,134,WHITE);
             mid(g,"王室自备物资，不动玩家库存",MID,151,MUTED);
         }
         for(int i=0;i<4&&i+page*4<view.size();i++){
@@ -374,6 +380,7 @@ public final class FrontierBook extends Screen {
     @Override public boolean mouseClicked(double xx,double yy,int button){
         int x=(int)((xx-ox)/scale),y=(int)((yy-oy)/scale);
         var m=Chronicle.current;if(m==null)return false;
+        orient(m);
         if(in(x,y,195,15,54,15)){turn();minecraft.setScreen(new Standing(this,realm));return true;}
         if(in(x,y,137,15,54,15)){council();return true;}
         int id=hit(m,x,y);
@@ -432,7 +439,11 @@ public final class FrontierBook extends Screen {
           case GLFW.GLFW_KEY_4->council();
           case GLFW.GLFW_KEY_LEFT->select(realm-1);
           case GLFW.GLFW_KEY_RIGHT->select(realm+1);
-          case GLFW.GLFW_KEY_ENTER->{if(place>0)guide(place);}
+          case GLFW.GLFW_KEY_ENTER->{
+              // A new order report can precede the next rendered frame.
+              orient(Chronicle.current);
+              if(place>0)guide(place);
+          }
           case GLFW.GLFW_KEY_1,GLFW.GLFW_KEY_2,GLFW.GLFW_KEY_3->{mode=code-GLFW.GLFW_KEY_1;confirm=0;turn();}
           default->{return super.keyPressed(code,scan,mods);}
         }

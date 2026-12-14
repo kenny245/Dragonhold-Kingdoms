@@ -72,10 +72,14 @@ final class Masonry {
         String message=front.sim.unsuitable(front.geo,t,cause,front.ledger::reserved);
         if(message==null)return;
         front.reserve();front.watch.court.map.refresh();front.changed();
-        front.announce(message);
+        front.announce(t.awaitingSite()?message:"原址遇到"+cause+"，"+message);
     }
     private boolean inspect(Expanse.Town t,Charter plan){
-        if(!front.ledger.newPlot(t)){fail(t,"旧地或私人用地");return false;}
+        if(!front.ledger.newPlot(t)){
+            // The server may still be draining this visit's decoration events.
+            if(front.watch.chart.growing.isEmpty())fail(t,"旧地或私人用地");
+            return false;
+        }
         var check=checks.computeIfAbsent(t.id,k->new Check());
         var origin=Charter.base(t);
         int stop=Math.min(plan.surfaces.size(),check.index+93);
@@ -86,7 +90,10 @@ final class Masonry {
             int height=top(x,z);
             if(height<t.y-11||height>t.y+49){fail(t,"断崖");return false;}
             int ground=soil(pos,height,t.y);
-            if(ground<t.y-10||ground>t.y+10){fail(t,ground==-1000?"旧址或巢穴":"坡度");return false;}
+            if(ground<t.y-10||ground>t.y+10){
+                fail(t,ground!=-1000?"陡坡":w.getBlockState(pos.atY(height)).is(WATER)?"深水":"旧址或巢穴");
+                return false;
+            }
             check.min=Math.min(check.min,ground);check.max=Math.max(check.max,ground);
             if(w.getBlockState(pos.atY(height)).is(WATER))check.wet++;
             if(check.wet>plan.surfaces.size()*3/10){fail(t,"水面过宽");return false;}

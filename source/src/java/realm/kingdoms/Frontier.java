@@ -37,7 +37,13 @@ final class Frontier {
     }
     Frontier(Watch commander,ServerLevel w,Ledger register){
         watch=commander;world=w;ledger=Objects.requireNonNull(register);sim=ledger.sim;
-        geo=new Survey(w.getSeed(),Survey.northwind(),commander.chart.sites.stream().map(s->new Survey.Hub(s.house(),s.x(),s.z(),s.radius(),s.type())).toList());
+        var chart=commander.chart;
+        var terrain=ledger.terrain;
+        if(terrain!=null)chart.meetingPoint(terrain.seat);
+        var hubs=chart.sites.stream().map(s->new Survey.Hub(s.house(),s.x(),s.z(),s.radius(),s.type())).toList();
+        geo=new Survey(w.getSeed(),terrain==null?Survey.northwind():terrain.observations,hubs);
+        geo.roaming=terrain!=null;geo.scouting=geo.roaming&&!terrain.complete();
+        chart.recording=true;
         workers=new Labour(this);works=new Masonry(this);causeway=new Causeway(this);muster=new Muster(this);
         audience=new Audience(this);
         reserve();
@@ -155,6 +161,7 @@ final class Frontier {
             if(sim.realms[0].launches==0){
                 var launch=sim.attempt(geo,sim.realms[0],ledger::reserved);
                 if(launch==Launch.READY){reserve();message+="斥候已出发。";}
+                else if(launch==Launch.NO_SITE&&geo.scouting)message+="正在勘察新地，找到合适位置后会自动出发。";
                 else message+=launch.label+"。";
             }
         }
@@ -180,6 +187,20 @@ final class Frontier {
         if(world.getServer().getPlayerList().getPlayers().isEmpty())return;
         long stamp=world.getGameTime();
         ledger.claims.finish(world);
+        if(geo.scouting){
+            int count=geo.cells.size();
+            ledger.terrain.tick(world,geo,ledger);
+            if(count!=geo.cells.size()&&sim.charter&&sim.realms[0].launches==0&&
+               sim.attempt(geo,sim.realms[0],ledger::reserved)==Launch.READY){
+                reserve();changed();
+                announce("橙旗斥候正前往"+sim.towns.get(sim.towns.size()-1).name+"。");
+            }
+            if(!geo.scouting){
+                announce(geo.cells.isEmpty()?"勘测结束，未找到可建镇的地形。常设据点照常运作，可另选默认种子。":
+                    "地形勘测完成，共 "+geo.cells.size()+" 处候选地。队伍抵达后仍会复核地面。");
+                dirty=true;
+            }
+        }
         checkMarches();
         int work=0;
         while(work<96){

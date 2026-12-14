@@ -3,6 +3,7 @@ package realm.kingdoms.client;
 import com.mojang.blaze3d.vertex.PoseStack;
 import java.util.List;
 import net.minecraft.client.gui.components.*;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.worldselection.CreateWorldScreen;
 import net.minecraft.network.chat.TranslatableComponent;
 import net.minecraftforge.api.distmarker.Dist;
@@ -26,6 +27,10 @@ public final class Northwind {
                 return;
             }
         }
+    }
+    @SubscribeEvent public static void notice(ScreenEvent.DrawScreenEvent.Post event){
+        if(event.getScreen() instanceof CreateWorldScreen)
+            Minecraft.getInstance().font.drawShadow(event.getPoseStack(),label("notice"),7,10,0xfff4cc79);
     }
     private static TranslatableComponent label(String key){return new TranslatableComponent("dragonkingdoms.start."+key);}
     private static final class Choice extends Button {

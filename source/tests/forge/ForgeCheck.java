@@ -30,7 +30,9 @@ public final class ForgeCheck {
             var packs=new PackRepository(PackType.SERVER_DATA,new ServerPacksSource());
             var server=phase.startsWith("world")?WorldChecks.server(access,packs,tests,phase):
                 GameTestServer.create(Thread.currentThread(),access,packs,tests,new BlockPos(0,6,0));
+            long begin=System.nanoTime();
             if(!server.initServer())throw new AssertionError("server game test init");
+            if(phase.startsWith("world"))say("Initial server load ms="+(System.nanoTime()-begin)/1000000);
             ServerLevel w=server.overworld();say("Test world loaded at "+w.getSeed());
             switch(phase){
                 case "royals","royalsice" -> new RoyalChecks(new Scenario(server,w)).check();

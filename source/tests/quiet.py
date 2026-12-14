@@ -74,7 +74,7 @@ def launch(ice=False,phase='full',saved=None):
   for name,rep in variables.items():v=v.replace(chr(36)+'{'+name+'}',str(rep))
   return v.replace('\\','/')
  sandbox=saved if saved else tempfile.TemporaryDirectory(prefix="world-",dir=scene)
- args=['-Dcheck.phase='+phase,'-Dcheck.sandbox='+Path(sandbox.name).as_posix(),'-Xms256M','-Xmx1830M','-XX:ActiveProcessorCount=2','-XX:+UseSerialGC','-Djava.awt.headless=true',
+ args=['-Dcheck.land='+os.environ.get('DK_TEST_LAND','sea'),'-Dcheck.seed='+str(int(os.environ.get('DK_TEST_SEED','42'))),'-Dcheck.phase='+phase,'-Dcheck.sandbox='+Path(sandbox.name).as_posix(),'-Xms256M','-Xmx1830M','-XX:ActiveProcessorCount=2','-XX:+UseSerialGC','-Djava.awt.headless=true',
   '-Dfile.encoding=UTF-8','-Dfml.earlyprogresswindow=false','-Dforge.logging.console.level=warn','-Djava.net.preferIPv4Stack=true',
   '-Dsun.net.client.defaultConnectTimeout=2300','-Dsun.net.client.defaultReadTimeout=2300','-Dcheck.where='+scene.as_posix(),'-Dcheck.ice='+str(ice).lower()]
  args+=[expand(x)for x in j['arguments']['jvm'] if type(x)==str]
@@ -98,6 +98,7 @@ def launch(ice=False,phase='full',saved=None):
 if __name__=='__main__':
  # All scenarios run against the current build. Reject unknown names before launching Forge.
  batches={
+  'random':[('worldSurvey','worldVoyage','worldBuild','worldFinish','worldReturn')],
   'starter':[('worldLegacy','worldLegacyBack')],
   'northwind':[('worldFresh','worldDeparted','worldBuilt')],
   'editWave':[('editsBefore','editsAfter','editsClosed')],
@@ -110,7 +111,7 @@ if __name__=='__main__':
   'books':[('guard0','guard1','guard2'),('all0',),('noBackup0',)],
   'sites':[('sites0','sites1','sites2')]
  }
- single={'full','royals','capitalFresh','capitalBeds','capitalTravel','towns','claims','notices','ownerOrders',
+ single={'worldSlope','worldTerrain','full','royals','capitalFresh','capitalBeds','capitalTravel','towns','claims','notices','ownerOrders',
          'netherBorder','auditSites','walls','routes','crew','cargo','types','loss','border','compile'}
  args=[arg for arg in sys.argv[1:] if arg not in ('ice','reuse')] or ['full']
  ice='ice' in sys.argv

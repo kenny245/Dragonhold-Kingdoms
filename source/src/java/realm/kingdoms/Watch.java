@@ -82,10 +82,14 @@ public final class Watch {
         if(book==null)errors.add("户籍 "+Census.KEY+".dat");
         if(justice==null)errors.add("司法 "+CourtBook.KEY+".dat");
         if(needsFrontier&&expansion==null)errors.add("拓境 "+Ledger.KEY+".dat");
-        unavailable=String.join("、",errors);
         // Partial activation could authorize orders with default loyalty or
         // expire warrants against an incomplete map. Leave the books untouched.
+        if(expansion!=null&&!chart.home&&expansion.terrain==null&&!chart.fresh)
+            errors.add("拓境勘测 "+Ledger.KEY+".dat");
+        unavailable=String.join("、",errors);
+        chart.recording=needsFrontier&&errors.isEmpty();
         if(errors.isEmpty()){
+            if(expansion!=null&&!chart.home&&expansion.terrain==null)expansion.terrain=Terrain.start(w,chart);
             frontier=needsFrontier?new Frontier(this,w,expansion):null;
             court=new Court(this,justice);
             if(frontier!=null){frontier.govern();if(chart.fresh)expansion.setDirty();}

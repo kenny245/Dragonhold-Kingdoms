@@ -56,6 +56,9 @@ public final class Compass {
         if(mc.level.dimension()==Level.OVERWORLD&&target>=0&&Gazette.client!=null){
             var s=selected();
             if(s==null){target=-1;return;}
+            // A remote flag can move during the first ground inspection.
+            // Keep following its id until the workers confirm the site.
+            if(target>=128&&!Chronicle.current.town(target-128).surveyed)return;
             if(distance(s)<13&&Math.abs(mc.player.getY()-s.y())<28){
                 mc.player.displayClientMessage(new TextComponent("§6◆ §f已抵达  "+destinationName(s)),true);
                 mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_CHIME,1.15f,.55f));

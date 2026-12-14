@@ -26,9 +26,16 @@ public record Site(int house,int type,int x,int y,int z,int turn) {
         private final Map<Long,Site> byChunk=new HashMap<>();
         // Only buckets for the 24 plans can be entered. Never saved or used for retrogen.
         final Set<Long> decorated=java.util.concurrent.ConcurrentHashMap.newKeySet();
-        public final List<Site> sites;
+        public volatile List<Site> sites;
         public final boolean home;
         boolean fresh; // Set by the server only while assigning the initial spawn.
+        volatile boolean recording;
+        void meetingPoint(Site seat){
+            // The orange seat has no building plan and never decorates a chunk.
+            var list=new ArrayList<Site>();list.add(seat);
+            for(var s:sites)if(s.house()!=0)list.add(s);
+            sites=List.copyOf(list);
+        }
         // Workers may only notify the server about land being decorated for the first time.
         final java.util.concurrent.ConcurrentLinkedQueue<Integer> growing=new java.util.concurrent.ConcurrentLinkedQueue<>();
         volatile int[] frontier=new int[0];
@@ -42,14 +49,17 @@ public record Site(int house,int type,int x,int y,int z,int turn) {
             return false;
         }
         void wild(int cx,int cz){
-            if(!home||Math.max(Math.abs(cx),Math.abs(cz))>=256)return;
+            if(!recording||sites.isEmpty()||Math.max(Math.abs(cx),Math.abs(cz))>=256)return;
             if(Survey.inRange(Math.floorDiv(cx,4)*64+32,Math.floorDiv(cz,4)*64+32))growing.offer(Ledger.chunk(cx,cz));
         }
-        private Atlas(ServerLevel level){
+        private Atlas(ServerLevel level){this(level,false);}
+        private Atlas(ServerLevel level,boolean first){
+            fresh=first;
+            recording=first||Opening.recorded(level);
             long seed=level.getSeed();
             home=seed==Crown.NORTHWIND;
             List<Site> world=new ArrayList<>();
-            if(!level.getServer().getWorldData().worldGenSettings().generateFeatures()||seed==26751987L){
+            if(!level.getServer().getWorldData().worldGenSettings().generateFeatures()||seed==26751987L&&!recording){
                 sites=List.of();
                 return;
             }
@@ -121,5 +131,9 @@ public record Site(int house,int type,int x,int y,int z,int turn) {
     }
     private static final Map<ServerLevel,Atlas> CACHE=Collections.synchronizedMap(new WeakHashMap<>());
     public static Atlas chart(ServerLevel world){return CACHE.computeIfAbsent(world,Atlas::new);}
+    static void birth(ServerLevel world){
+        var atlas=CACHE.computeIfAbsent(world,w->new Atlas(w,true));
+        atlas.fresh=true;atlas.recording=true;
+    }
     public static void clear(){CACHE.clear();}
 }
