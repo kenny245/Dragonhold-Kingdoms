@@ -52,7 +52,7 @@ final class Court implements Justice.Sink {
     record Threat(int house,int key,long until,boolean dragon){}
     record HitKey(UUID player,int flag,int seat,long action,boolean identified){}
     record Blow(ServerPlayer player,LivingEntity victim,DamageSource damage,float before,float amount,
-                Place gate,BlockPos point,List<LivingEntity> eyes,Hand hand){}
+                Place gate,BlockPos point,List<LivingEntity> eyes,Hand hand,int monarch){}
     static final class Batch {
         final Testimony caseFile;
         final BlockPos point;
@@ -206,7 +206,10 @@ final class Court implements Justice.Sink {
             if(eyes.size()>=24&&!(e instanceof Retainer))continue;
             if(sees(e,v,27)&&sees(e,p,34))eyes.add(e);
         }
-        blows.add(new Blow(p,v,source,v.getHealth(),amount,home,v.blockPosition().immutable(),eyes,h));
+        // Snapshot the office before the death batch can replace its holder.
+        int monarch=v instanceof Pioneer u&&u.peer!=0&&watch.frontier!=null&&watch.frontier.audience.current(u)&&
+            watch.frontier.sim.realms[u.house()].peers.ruler==u.peer?u.peer:0;
+        blows.add(new Blow(p,v,source,v.getHealth(),amount,home,v.blockPosition().immutable(),eyes,h,monarch));
     }
     private void deathEvidence(LivingEntity v,DamageSource source){
         UUID uid=v.getUUID();
@@ -248,6 +251,7 @@ final class Court implements Justice.Sink {
                 a.add(fatal,!(v instanceof Retainer),v.isBaby(),!graze&&isSerious(b.amount,b.before,v.getMaxHealth()));
                 a.defending|=b.hand.helping;
                 if(fatal||b.amount>=6)a.subject=job(v);
+                if(fatal&&b.monarch!=0)a.monarch=b.monarch;
                 if(v instanceof Pioneer p&&p.peer==0)a.worker=true;
                 group.victims.add(v);
                 for(var eye:b.eyes)if(eye.isAlive()&&!eye.isRemoved()){
@@ -268,6 +272,12 @@ final class Court implements Justice.Sink {
         Place site=map.sites.get(a.gate);
         if(site==null)return;
         boolean local=map.contains(site,a.x,a.z)&&map.real(site);
+        if(a.monarch!=0&&watch.frontier!=null&&!a.eyes.isEmpty()){
+            var f=watch.frontier;
+            for(var n:f.sim.realms[a.house].peers.members)if(a.eyes.containsKey(n.identity())){
+                n.record(f.sim.turn,Peerage.Deed.WITNESS,a.monarch);f.changed();
+            }
+        }
         if(a.deaths>0&&a.eyes.isEmpty()&&batch.victims.stream().anyMatch(v->v instanceof Pioneer u&&u.role()==Pioneer.SCOUT))
             book.missing(a.house,time());
         var ruling=law.report(a,site,local,map.sites.values(),this);
@@ -287,6 +297,11 @@ final class Court implements Justice.Sink {
     }
     @Override public void send(Event e){
         var p=player(e.who());
+        if(e.monarch()!=0&&watch.frontier!=null&&(e.type()==Type.WARRANT||e.type()==Type.ARRIVAL)){
+            var f=watch.frontier;
+            f.sim.realms[e.house()].peers.news(f.sim,e);
+            f.changed();
+        }
         if(e.type()==Type.WARRANT||e.type()==Type.ASSAULT||e.type()==Type.WARNING)
             response.informed(e);
         if(e.type()==Type.RELIEF||e.type()==Type.RECONCILED)response.review(e.who(),e.house());

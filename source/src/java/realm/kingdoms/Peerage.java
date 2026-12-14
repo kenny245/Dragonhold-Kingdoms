@@ -11,12 +11,16 @@ public final class Peerage {
         "琳恩","希尔","伊森","安雅","维克","埃文","米拉","罗恩","蕾拉","奥兰","西尔","菲尔"
     };
     private static final int STAFF=Expanse.CAP+2;
+    static boolean belongs(int id,int house){return id>=8&&id%8==house;}
 
     public enum Deed {
         AID("亲受救济",6,12,-4), KEPT("王室践约",5,18,-2), BROKEN("王室失信",-12,-26,4),
         PRESSURE("被迫交出存粮",-9,-8,16), NEIGHBOUR("友邻送来支援",0,0,0),
         DISMISSED("被解除领主职务",-8,-10,3), OVERRULED("王室驳回本地意见",-3,-6,2),
-        UPHELD("王室支持本地意见",4,5,0);
+        UPHELD("王室支持本地意见",4,5,0),
+        MOURN("悼念先王",0,0,0), PARTING("旧王身故",0,0,0), WITNESS("亲眼目击弑君",0,0,0),
+        VOW("请为先王伸冤",4,0,0), RESTRAINT("闻弑君案，主张按律审理",0,0,0),
+        DEFENCE("协防中酿成弑君案，主张查明原委",0,0,0);
         public final String text;
         final int loyalty,trust,fear;
         Deed(String text,int loyalty,int trust,int fear){
@@ -114,7 +118,7 @@ public final class Peerage {
         boolean valid(){
             if(!Float.isFinite(health)||health<=0||health>20||memories.size()>4||
                 loyalty<0||loyalty>100||trust<0||trust>100||fear<0||fear>100)return false;
-            for(var m:memories)if(m.deed==null||m.turn<0||m.peer!=0&&(m.peer<8||m.peer%8!=house()))return false;
+            for(var m:memories)if(m.deed==null||m.turn<0||m.peer!=0&&!belongs(m.peer,house()))return false;
             return true;
         }
     }
@@ -150,6 +154,19 @@ public final class Peerage {
         if(n==null)return;
         if(author==ruler||what==Deed.NEIGHBOUR)n.remember(turn,what,author);
         else n.record(turn,what,author);
+    }
+    /** Only an actual charge or the arrival of its writ identifies a culprit.
+     * No offender identifier goes into the public chronicle. */
+    void news(Expanse m,Justice.Event e){
+        if(e.type()==Justice.Type.WARRANT)
+            m.note(e.house(),-1,4,null,Expanse.flag(e.house())+"先王"+nameOf(e.monarch())+"遇害，证词已送达，弑君案立案");
+        for(var n:members){
+            var t=m.fief(n.id);
+            int seat=t==null?e.house()*3:Justice.FRONTIER+t.id;
+            if(seat!=e.key())continue;
+            boolean mourns=n.memories.stream().anyMatch(v->v.peer==e.monarch()&&v.deed==Deed.MOURN);
+            n.remember(m.turn,e.defending()?Deed.DEFENCE:mourns?Deed.VOW:Deed.RESTRAINT,e.monarch());
+        }
     }
     public String sovereign(int house){
         if(house==Crown.HOME)return "玩家君主 · 存档主人";

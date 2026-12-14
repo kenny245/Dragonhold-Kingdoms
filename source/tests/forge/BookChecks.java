@@ -272,7 +272,19 @@ final class BookChecks {
         invalidFrontier("emptyFile",new byte[0]);
         invalidFrontier("missingFooter",cut(valid,valid.length-1));
         invalidCourt("cutJustice",cut(zip(nbt(cases())),12));
-        invalidCourt("futureJustice",change(cases(),"Cases",o->o.addProperty("edition",2)));
+        invalidCourt("futureJustice",change(cases(),"Cases",o->o.addProperty("edition",Justice.EDITION+1)));
+        var version1=edited(cases(),"Cases",o->{
+            o.addProperty("edition",1);
+            for(var item:o.getAsJsonArray("runners"))item.getAsJsonObject().remove("monarch");
+            for(var item:o.getAsJsonArray("letters")){
+                item.getAsJsonObject().remove("monarch");item.getAsJsonObject().remove("defending");
+            }
+        });
+        var verdicts=CourtBook.load(version1).law;
+        check(verdicts.edition==Justice.EDITION&&verdicts.peek(OWNER,1).debt==1&&verdicts.waiting(OWNER,5)==1&&
+            verdicts.letters.size()==1&&verdicts.letters.get(0).monarch==0,"preserve old cases without inferring regicide");
+        invalidCourt("impossibleVictim",change(cases(),"Cases",o->o.getAsJsonArray("letters").get(0)
+            .getAsJsonObject().addProperty("monarch",16)));
         invalidCourt("missingLaw",change(cases(),"Cases",o->o.remove("people")));
         invalidCourt("badLoyalty",change(cases(),"Cases",o->o.getAsJsonObject("people")
             .getAsJsonObject(OWNER.toString()).getAsJsonObject("houses").getAsJsonObject("1").addProperty("loyalty",101)));

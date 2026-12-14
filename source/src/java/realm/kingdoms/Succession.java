@@ -93,7 +93,10 @@ public final class Succession {
             var t=m.fief(n.id);
             String title=m.office(n);
             if(t!=null)Manors.revert(m,t);
-            if(n.id==peers.ruler)peers.ruler=0;
+            if(n.id==peers.ruler){
+                for(var v:peers.members)v.record(m.turn,v.loyalty+v.trust>=100?Peerage.Deed.MOURN:Peerage.Deed.PARTING,n.id);
+                peers.ruler=0;
+            }
             if(n.id==peers.line.regent)peers.line.regent=0;
             m.note(h,-1,4,t,flag(h)+title+n.name()+"身故"+(t==null?"":"，王室接管"));
         }

@@ -43,7 +43,7 @@ final class CourtBook extends SavedData {
     }
     static byte[] encode(Justice law){return JSON.toJson(law).getBytes(StandardCharsets.UTF_8);}
     static Justice decode(byte[] payload){
-        var raw=BookIO.json(payload,Justice.EDITION,"sequence","people","runners","letters");
+        var raw=BookIO.json(payload,1,Justice.EDITION,"sequence","people","runners","letters");
         for(var account:raw.getAsJsonObject("people").entrySet()){
             var houses=BookIO.object(account.getValue(),"houses").getAsJsonObject("houses");
             for(var row:houses.entrySet()){
@@ -54,6 +54,10 @@ final class CourtBook extends SavedData {
         }
         for(var r:raw.getAsJsonArray("runners"))BookIO.object(r,"id","offender","at","house","gate","hits","eyes");
         for(var d:raw.getAsJsonArray("letters"))BookIO.object(d,"player","house","key","seal","due");
+        if(raw.get("edition").getAsInt()>=2){
+            for(var r:raw.getAsJsonArray("runners"))BookIO.object(r,"monarch","defending");
+            for(var d:raw.getAsJsonArray("letters"))BookIO.object(d,"monarch","defending");
+        }
         var law=JSON.fromJson(raw,Justice.class);
         if(law==null)throw new IllegalStateException("Unreadable court register");
         law.validate();return law;

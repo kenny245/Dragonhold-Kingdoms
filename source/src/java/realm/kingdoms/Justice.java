@@ -8,7 +8,7 @@ import java.util.*;
  * are deliberately separate. Forwarding a seal can never sentence a player twice.
  */
 public final class Justice {
-    public static final int EDITION=1, FLAGS=10, FRONTIER=128;
+    public static final int EDITION=2, FLAGS=10, FRONTIER=128;
     public static final int CLEAR=0, OBSERVE=1, REFUSE=2, EXPEL=3, WANTED=4;
     public static final int MINUTE=1200, COST=8, MAX_DEBT=12, PEACE_TICKS=300;
     public static final int AFTER_CASE=2*MINUTE, AFTER_PAYMENT=MINUTE;
@@ -85,7 +85,7 @@ public final class Justice {
         public UUID offender;
         public int house,gate,x,z;
         public String label="",subject="";
-        public int deaths,civilians,children,hits;
+        public int deaths,civilians,children,hits,monarch;
         public boolean heavy,worker,defending,immediate;
         // Co-witnesses ride independently. Only the first surviving messenger delivers.
         final Map<UUID,Long> eyes=new LinkedHashMap<>();
@@ -108,12 +108,13 @@ public final class Justice {
     }
     static final class Dispatch {
         UUID player;
-        int house,key,seal;
+        int house,key,seal,monarch;
+        boolean defending;
         long due;
         Dispatch(UUID who,int h,int k,int n,long time){player=who;house=h;key=k;seal=n;due=time;}
     }
     public enum Type { WARNING, ASSAULT, WARRANT, ARRIVAL, DEFENCE, RELIEF, ULTIMATUM, INSURGENCY, RECONCILED, HIGHER, FIELD }
-    public record Event(UUID who,int house,int key,Type type,String text,long caseId){}
+    public record Event(UUID who,int house,int key,Type type,String text,long caseId,int monarch,boolean defending){}
     public interface Sink { void send(Event change); }
     public record Verdict(boolean filed,boolean danger,boolean urgent,boolean felony){}
     public enum Help { CARE, DEFENCE, DRAGON }
@@ -212,10 +213,10 @@ public final class Justice {
         return best;
     }
     private static void emit(Sink sink,UUID player,int h,int k,Type type,String text){
-        sink.send(new Event(player,h,k,type,text,0));
+        sink.send(new Event(player,h,k,type,text,0,0,false));
     }
     private static void sentence(Sink sink,Testimony a,Type type,String text){
-        sink.send(new Event(a.offender,a.house,a.gate,type,text,a.id));
+        sink.send(new Event(a.offender,a.house,a.gate,type,text,a.id,a.monarch,a.defending));
     }
     private Verdict convict(Testimony t,Collection<Place> sites,long now,Sink sink){
         Place gate=place(sites,t.house,t.gate);
@@ -253,7 +254,7 @@ public final class Justice {
         m.hot=now+(murder?1250:t.heavy?750:480);
         boolean felony=murder||prior<52&&m.points>=52;
         boolean severe=felony||t.heavy||f.consecutive>=3;
-        String what=murder?(t.children>0?"杀害幼童":"杀害"+t.subject)+(t.deaths>1?"等"+t.deaths+"人":""):
+        String what=murder?(t.monarch!=0?"弑君":t.children>0?"杀害幼童":"杀害"+t.subject)+(t.deaths>1?"等"+t.deaths+"人":""):
                 (t.heavy?"重伤":"接连袭击")+t.subject;
         f.cause=what;
         f.add(t.label+" · "+what+(felony?" · 立案":" · 驱逐"));
@@ -281,7 +282,9 @@ public final class Justice {
             if(old<=due){previous=old;continue;}
             previous=due;
             letters.removeIf(d->d.house==t.house&&d.key==p.key()&&t.offender.equals(d.player));
-            letters.add(new Dispatch(t.offender,t.house,p.key(),f.serial,due));
+            var letter=new Dispatch(t.offender,t.house,p.key(),f.serial,due);
+            letter.monarch=t.monarch;letter.defending=t.defending;
+            letters.add(letter);
         }
     }
     /** Include a new garrison after a town grows or changes hands. No retroactive hunting. */
@@ -316,7 +319,8 @@ public final class Justice {
             var m=f.seals.computeIfAbsent(d.key,k->new Mark());
             m.writ=d.seal;
             f.add(p.label()+" · 收到通缉令");
-            emit(sink,d.player,d.house,d.key,Type.ARRIVAL,p.label()+"收到通缉文书，守军将按画像认人。");
+            sink.send(new Event(d.player,d.house,d.key,Type.ARRIVAL,p.label()+
+                (d.monarch!=0?"收到弑君通缉文书":"收到通缉文书")+"，守军将按画像认人。",0,d.monarch,d.defending));
         }
         for(var e:people.entrySet()){
             var f=e.getValue().houses.get(0);
@@ -411,7 +415,7 @@ public final class Justice {
         return true;
     }
     public void validate(){
-        if(edition!=EDITION||runners.size()>192)throw new IllegalStateException("Unsupported record of justice");
+        if(edition<1||edition>EDITION||runners.size()>192)throw new IllegalStateException("Unsupported record of justice");
         for(var a:people.values())for(var row:a.houses.entrySet()){
             var f=row.getValue();
             if(!realm(row.getKey())||f==null||f.cause==null||f.where==null||f.grace==null||f.felony==null||
@@ -422,9 +426,13 @@ public final class Justice {
                 throw new IllegalStateException("Invalid local seal");
         }
         for(var t:runners)if(!realm(t.house)||t.offender==null||t.id<=0||t.label==null||t.subject==null||
+                t.monarch!=0&&(t.deaths==0||!royal(t.monarch,t.house))||
                 t.eyes.size()>48||t.eyes.isEmpty()||t.eyes.containsValue(null))
             throw new IllegalStateException("Invalid testimony");
-        for(var letter:letters)if(letter.player==null||!realm(letter.house)||letter.seal<=0)
+        for(var letter:letters)if(letter.player==null||!realm(letter.house)||letter.seal<=0||
+                letter.monarch!=0&&!royal(letter.monarch,letter.house))
             throw new IllegalStateException("Invalid warrant");
+        edition=EDITION;
     }
+    private static boolean royal(int person,int house){return house>0&&Peerage.belongs(person,house);}
 }

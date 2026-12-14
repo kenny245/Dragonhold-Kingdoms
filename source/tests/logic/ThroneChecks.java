@@ -32,7 +32,9 @@ final class ThroneChecks {
         kill(m,9);kill(twin,9);
         ok(r.peers.ruler==41&&r.peers.line.heir==0&&r.peers.line.until==0,"immediate succession");
         ok(G.toJson(m.towns).equals(land)&&G.toJson(campaign).equals(war)&&r.grain==80,"same lots, debts, army, war and stores");
-        ok(old.trust!=before&&old.trust==court(twin).find(b.lord).trust&&old.memories.size()==1,"personal attitudes reassessed");
+        ok(old.trust!=before&&old.trust==court(twin).find(b.lord).trust&&old.memories.get(0).deed==Deed.BROKEN,
+            "personal attitudes reassessed, bad experience retained");
+        ok(old.recall().contains("旧王")&&court(twin).find(b.lord).recall().contains("悼念"),"different opinions of the same predecessor");
         int trust=old.trust;
         m=copy(m);a=m.town(1);b=m.town(2);r=m.realms[1];
         m.turn+=2;

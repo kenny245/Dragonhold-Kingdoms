@@ -32,9 +32,9 @@ public final class Accounts {
             return house>=0&&house<8&&job>=1&&job<=4&&amount>0&&amount<=50&&sent>=0&&sent<=m.turn&&
                 due==sent+2&&received>=0&&received<=amount&&returned>=0&&returned<=amount&&lost>=0&&lost<=amount&&
                 remaining()>=0&&(received==0||m.turn>=due)&&(returned+lost==0||!moving())&&
-                (donor==0||donor>=8&&donor%8==house)&&
+                (donor==0||Peerage.belongs(donor,house))&&
                 (tribute?to==0&&from==t.id&&job==1:to==t.id&&(from==0||
-                    from!=to&&m.town(from)!=null&&job==1&&donor>=8&&donor%8==house)&&(!moving()||t.occupier==house));
+                    from!=to&&m.town(from)!=null&&job==1&&donor!=0)&&(!moving()||t.occupier==house));
         }
     }
     public boolean collecting(){return tax!=null&&tax.moving();}
@@ -128,7 +128,7 @@ public final class Accounts {
     }
     boolean valid(Expanse m,Town t){
         return rateAllowed(rate)&&next>=0&&owed>=0&&owed<=50&&exempt>=0&&notice!=null&&
-            (brokenBy==0||brokenBy>=8&&brokenBy%8==t.occupier)&&
+            (brokenBy==0||Peerage.belongs(brokenBy,t.occupier))&&
             (t.lord!=0||rate==0&&owed==0&&next==0&&exempt==0)&&
             (tax==null||tax.valid(m,t,true))&&(aid==null||aid.valid(m,t,false));
     }

@@ -226,6 +226,7 @@ public final class RuleChecks {
         System.out.println("CP8 deadlines unchanged across "+cases+" clock boundaries");
     }
     public static void main(String[] args)throws Exception{
+        RegicideChecks.run();
         innocence();courier();repair();king();frontier();deadlines();stress();
         System.out.println("RULES PASS "+checks);
     }
