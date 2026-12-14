@@ -1,12 +1,12 @@
 modLoader="javafml"
 loaderVersion="[40,41)"
-license="All Rights Reserved"
+license="MIT"
 [[mods]]
 modId="dragonkingdoms"
 version="@VERSION@"
 displayName="龙冠诸国 | Dragonhold Kingdoms"
 authors="Dragonhold"
-description='''Seven crowns, three free companies and the orange banner of Dragonhold. 
+description='''Seven crowns, three free companies and the orange banner of Dragonhold.
 山海之间，诸城各有其旗。见证、报信、追捕、赈济与橙旗民心。按 J 打开图志，按 R 查看声望。'''
 [[dependencies.dragonkingdoms]]
 modId="minecraft"

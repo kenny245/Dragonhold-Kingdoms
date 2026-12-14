@@ -42,6 +42,7 @@ def launch(ice=False,phase='full',saved=None):
  mods=scene/'mods';mods.mkdir(exist_ok=True)
  f=mods/'check.jar'
  source=CACHE/JAR
+ if phase=='base121':source=reference('1.2.1')
  if phase=='legacy':source=reference('1.1.0')
  if phase in ('before','previous'):source=reference('1.2.0')
  shutil.copyfile(source,f)
@@ -86,7 +87,24 @@ def launch(ice=False,phase='full',saved=None):
   raise SystemExit(1)
 if __name__=='__main__':
  if 'reuse' not in sys.argv:assemble_tests()
- if 'upgrade' in sys.argv:
+ if 'books' in sys.argv or 'sites' in sys.argv or 'baseline' in sys.argv:
+  batches=[]
+  if 'books' in sys.argv:batches.extend([('guard0','guard1','guard2'),('all0',),('noBackup0',)])
+  if 'sites' in sys.argv:batches.append(('sites0','sites1','sites2'))
+  if 'baseline' in sys.argv:batches.append(('base121','read121','continue121'))
+  for batch in batches:
+   with tempfile.TemporaryDirectory(prefix='checkpoint-',dir=QA) as arena:
+    for part in batch:
+     launch('ice' in sys.argv,part,SimpleNamespace(name=arena))
+     if part.startswith(('guard','all','noBackup')):
+      samples=list(Path(arena).glob('*.expected'))
+      assert len(samples)==3
+      for original in samples:
+       persisted=Path(arena)/'court'/'data'/(original.stem+'.dat')
+       if original.read_bytes()!=persisted.read_bytes():
+        raise AssertionError('Shutdown rewrote '+persisted.name)
+      print('CHECK CP1 post-exit identical',part,flush=True)
+ elif 'upgrade' in sys.argv:
   with tempfile.TemporaryDirectory(prefix='compatibility-',dir=QA) as arena:
    for part in ['legacy','upgrade','resume']:launch(False,part,SimpleNamespace(name=arena))
  elif 'cold' in sys.argv:

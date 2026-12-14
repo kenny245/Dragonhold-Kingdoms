@@ -32,7 +32,10 @@ final class Frontier {
     boolean dirty=true;
 
     Frontier(Watch commander,ServerLevel w){
-        watch=commander;world=w;ledger=Ledger.get(w);sim=ledger.sim;
+        this(commander,w,Ledger.get(w));
+    }
+    Frontier(Watch commander,ServerLevel w,Ledger register){
+        watch=commander;world=w;ledger=Objects.requireNonNull(register);sim=ledger.sim;
         geo=new Survey(w.getSeed(),Survey.northwind(),commander.chart.sites.stream().map(s->new Survey.Hub(s.house(),s.x(),s.z(),s.radius(),s.type())).toList());
         workers=new Labour(this);works=new Masonry(this);causeway=new Causeway(this);muster=new Muster(this);
         reserve();
@@ -218,7 +221,7 @@ final class Frontier {
         int n=sim.towns.size();
         for(int j=0;j<n;j++){
             var t=sim.towns.get((j+round)%n);
-            if(t.stage<=t.made||t.stage<=0||!t.fallen()&&!sim.active(t.occupier)||t.fallen()&&t.firstRound>0)continue;
+            if(t.invalidWork()||t.stage<=t.made||t.stage<=0||!t.fallen()&&!sim.active(t.occupier)||t.fallen()&&t.firstRound>0)continue;
             var center=new BlockPos(t.x,t.y,t.z);
             if(!near(center,81))continue;
             if(watch.court.stopped(t)){hold(t,ALARM);continue;}
@@ -247,7 +250,7 @@ final class Frontier {
             if(t.stage<=0){workers.road(t);continue;}
             if(!t.surveyed||t.made<1||!near(new BlockPos(t.x,t.base,t.z),92)||!works.safeCell(t))continue;
             Charter plan=Charter.plan(t);
-            works.recolor(t,plan);
+            if(!t.invalidWork())works.recolor(t,plan);
             if(t.fallen())continue;
             Site site=Charter.base(t);
             int ix=0;
@@ -270,7 +273,7 @@ final class Frontier {
                 }
                 ix++;
             }
-            if(!watch.court.stopped(t)){
+            if(!t.invalidWork()&&!watch.court.stopped(t)){
                 workers.collect(t,plan);
                 causeway.build(t);
             }

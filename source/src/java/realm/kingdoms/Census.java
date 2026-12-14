@@ -14,6 +14,7 @@ import net.minecraft.resources.ResourceLocation;
 
 /** Slot and occupant identities persist independently of chunk visibility. Villager identities, trades and brains remain vanilla. */
 final class Census extends SavedData {
+    static final String KEY="dragonkingdoms";
     private final BitSet settled=new BitSet();
     private final Map<Integer,UUID> homes=new HashMap<>();
     private final Map<Integer,Long> empty=new HashMap<>();
@@ -53,9 +54,15 @@ final class Census extends SavedData {
         }
     }
     private void loadResidents(CompoundTag root){
-        var list=root.getList("Residents",Tag.TAG_COMPOUND);
+        if(!root.contains("Residents"))return;
+        var list=BookIO.list(root,"Residents",Tag.TAG_COMPOUND);
         for(int i=0;i<list.size();i++){
-            var tag=list.getCompound(i);int k=tag.getInt("Slot");if(k<0||k>=776||!settled.get(k))continue;
+            var tag=list.getCompound(i);
+            BookIO.require(tag,Tag.TAG_INT,"Slot");
+            int k=tag.getInt("Slot");
+            if(k<0||k>=776||!settled.get(k)||homes.containsKey(k)||empty.containsKey(k)||
+                    tag.hasUUID("Resident")==tag.contains("Vacant",Tag.TAG_LONG))
+                throw new IllegalStateException("Invalid resident slot "+k);
             if(tag.hasUUID("Resident"))homes.put(k,tag.getUUID("Resident"));
             else if(tag.contains("Vacant"))empty.put(k,tag.getLong("Vacant"));
             if(tag.contains("Generation"))generations.put(k,tag.getInt("Generation"));
@@ -109,16 +116,25 @@ final class Census extends SavedData {
     private String news="";
     private long when;
     static Census get(ServerLevel w){
-        return w.getDataStorage().computeIfAbsent(Census::read,Census::new,"dragonkingdoms");
+        return BookIO.open(w,KEY,Census::read,Census::new);
     }
     static Census read(CompoundTag tag){
+        BookIO.require(tag,Tag.TAG_LONG_ARRAY,"Beds","Roads");
+        BookIO.require(tag,Tag.TAG_INT,"Battles");
+        BookIO.require(tag,Tag.TAG_LONG,"When");
+        BookIO.require(tag,Tag.TAG_STRING,"News");
         Census d=new Census();d.settled.or(BitSet.valueOf(tag.getLongArray("Beds")));
         d.seen.or(BitSet.valueOf(tag.getLongArray("Roads")));
         d.clashes=tag.getInt("Battles");d.news=tag.getString("News");d.when=tag.getLong("When");
-        var records=tag.getList("Relief",Tag.TAG_COMPOUND);
-        for(int i=0;i<records.size();i++){var t=records.getCompound(i);d.relief.put(t.getInt("Post"),t.getLong("Until"));}
-        var roster=tag.getList("Readers",Tag.TAG_COMPOUND);
-        for(int i=0;i<roster.size();i++)if(roster.getCompound(i).hasUUID("Id"))d.welcomed.add(roster.getCompound(i).getUUID("Id"));
+        if(d.settled.length()>776||d.seen.length()>64)throw new IllegalStateException("Unsupported census");
+        var records=BookIO.list(tag,"Relief",Tag.TAG_COMPOUND);
+        for(int i=0;i<records.size();i++){
+            var t=records.getCompound(i);
+            BookIO.require(t,Tag.TAG_INT,"Post");BookIO.require(t,Tag.TAG_LONG,"Until");
+            if(d.relief.put(t.getInt("Post"),t.getLong("Until"))!=null)throw new IllegalStateException("Duplicate post");
+        }
+        var roster=BookIO.list(tag,"Readers",Tag.TAG_COMPOUND);
+        for(int i=0;i<roster.size();i++)d.welcomed.add(roster.getCompound(i).getUUID("Id"));
         d.loadResidents(tag);return d;
     }
     @Override public CompoundTag save(CompoundTag tag){

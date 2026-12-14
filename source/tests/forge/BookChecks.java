@@ -1,0 +1,245 @@
+package realm.kingdoms;
+
+import com.google.gson.*;
+import java.io.*;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.*;
+import java.util.*;
+import java.util.function.*;
+import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.*;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.saveddata.SavedData;
+import net.minecraft.world.level.storage.*;
+import net.minecraft.util.datafix.DataFixers;
+import static realm.kingdoms.ForgeCheck.say;
+import static realm.kingdoms.FrontierWorld.*;
+
+/** Deliberately damaged registers are confined to the disposable TestTarget world.
+ * Forge prints expected loader errors for invalid inputs. Assertions inspect the
+ * actual file bytes after repeated storage saves and clean process exits. */
+final class BookChecks {
+    private static final UUID OWNER=new UUID(175,19);
+    private final Scenario a;
+    private final ServerLevel w;
+    private final Path sandbox,dir;
+    private int count;
+    BookChecks(Scenario a)throws IOException{
+        this.a=a;w=a.w;
+        sandbox=Path.of(System.getProperty("check.sandbox")).toRealPath();
+        dir=BookIO.directory(w).toAbsolutePath().normalize();
+        if(!dir.equals(sandbox.resolve("court/data"))||!Boolean.getBoolean("java.awt.headless"))
+            throw new IllegalStateException("Tests require the throwaway court world");
+        Files.createDirectories(dir);
+    }
+    private void check(boolean ok,String name){
+        count++;
+        if(!ok)throw new AssertionError(name);
+    }
+    private static Expanse.Town town(int id,int cursor){
+        var t=new Expanse.Town();t.id=id;t.x=X+64*(id-1);t.z=Z;t.y=Y-1;t.base=Y;t.surveyed=true;
+        t.stage=1;t.occupier=t.builder=1;t.residents=9;t.peace=300;t.name="校验镇"+id;t.cursor=cursor;
+        return t;
+    }
+    private static Ledger sample(){
+        var ledger=new Ledger();var m=ledger.sim;
+        m.turn=87;m.clock=10200;m.towns.add(town(1,0));m.towns.add(town(2,0));
+        for(var r:m.realms){r.next=r.nextMission=1000;}
+        m.realms[1].grain=94;m.realms[1].launches=2;
+        ledger.wild.set(0,512*512);return ledger;
+    }
+    private static CourtBook cases(){
+        var c=new CourtBook();c.ruler=OWNER;
+        var capital=Scenario.capital;
+        var act=new Justice.Testimony(OWNER,capital,0,0,"居民",10500).add(true,true,false,true);
+        act.tell(UUID.randomUUID(),true);
+        c.law.report(act,capital,true,List.of(capital,Scenario.village),e->{});
+        var pending=new Justice.Testimony(OWNER,Scenario.port,905,730,"商人",10501).add(false,true,false,true);
+        pending.tell(new UUID(7,28),false);
+        c.law.report(pending,Scenario.port,false,List.of(Scenario.port),e->{});
+        return c;
+    }
+    private static CompoundTag nbt(SavedData v){return v.save(new CompoundTag());}
+    private static byte[] zip(CompoundTag n)throws IOException{
+        var root=new CompoundTag();root.putInt("DataVersion",2975);root.put("data",n);
+        var out=new ByteArrayOutputStream();
+        NbtIo.writeCompressed(root,out);return out.toByteArray();
+    }
+    private static byte[] change(SavedData v,String field,Consumer<JsonObject> edit)throws IOException{
+        var root=nbt(v);
+        var j=JsonParser.parseString(new String(root.getByteArray(field),StandardCharsets.UTF_8)).getAsJsonObject();
+        edit.accept(j);root.putByteArray(field,j.toString().getBytes(StandardCharsets.UTF_8));return zip(root);
+    }
+    private static byte[] cut(byte[] data,int length){return Arrays.copyOf(data,length);}
+    private static DimensionDataStorage storage(Path path){
+        return new DimensionDataStorage(path.toFile(),DataFixers.getDataFixer());
+    }
+    private <T extends SavedData> void reject(String label,byte[] input,String key,Function<CompoundTag,T> read,Supplier<T> create)throws Exception{
+        Path data=Files.createDirectory(sandbox.resolve(label));Path file=data.resolve(key+".dat");
+        Files.write(file,input,StandardOpenOption.CREATE_NEW);
+        int[] calls={0};
+        for(int round=0;round<3;round++){
+            var db=storage(data);
+            T value=BookIO.open(db,data,key,read,()->{calls[0]++;return create.get();});
+            check(value==null&&calls[0]==0,label+" did not fall back");
+            check(db.get(read,key)==null,label+" nothing writable in storage");
+            db.save();db.save();
+            check(Arrays.equals(input,Files.readAllBytes(file)),label+" original changed");
+        }
+    }
+    private void invalidFrontier(String s,byte[] raw)throws Exception{
+        reject(s,raw,Ledger.KEY,Ledger::read,Ledger::new);
+    }
+    private void invalidCourt(String s,byte[] raw)throws Exception{
+        reject(s,raw,CourtBook.KEY,CourtBook::load,CourtBook::new);
+    }
+    private void faults()throws Exception{
+        Path empty=Files.createDirectory(sandbox.resolve("fresh"));
+        var db=storage(empty);
+        var first=BookIO.open(db,empty,Ledger.KEY,Ledger::read,Ledger::new);
+        check(first!=null&&first.sim.turn==0&&first.sim.towns.isEmpty(),"new world can initialize");
+        first.sim=sample().sim;first.setDirty();db.save();
+        var again=BookIO.open(storage(empty),empty,Ledger.KEY,Ledger::read,Ledger::new);
+        check(again.sim.turn==87&&again.sim.towns.size()==2,"new and saved values distinguished");
+        for(int order:new int[]{101,-1}){
+            Ledger bad=sample();bad.sim.town(2).order=order;
+            invalidFrontier("order"+order,zip(nbt(bad)));
+        }
+        var unknown=sample();unknown.sim.edition++;
+        invalidFrontier("future",zip(nbt(unknown)));
+        invalidFrontier("missingVersion",change(sample(),"History",o->o.remove("edition")));
+        invalidFrontier("missingClock",change(sample(),"History",o->o.remove("turn")));
+        invalidFrontier("missingOrders",change(sample(),"History",o->o.getAsJsonArray("towns").get(0).getAsJsonObject().remove("order")));
+        invalidFrontier("role",change(sample(),"History",o->o.getAsJsonArray("realms").get(2).getAsJsonObject().addProperty("id",5)));
+        var broken=nbt(sample());broken.putByteArray("History",new byte[]{123,125});
+        invalidFrontier("emptyJson",zip(broken));
+        broken=nbt(sample());broken.remove("EditsState");invalidFrontier("halfClaims",zip(broken));
+        broken=nbt(sample());broken.remove("FirstGrowth");invalidFrontier("noProtection",zip(broken));
+        var cargo=sample();var trip=new Expanse.Journey();
+        trip.id=4;trip.house=1;trip.role=2;trip.base=1;trip.amount=20;trip.start=84;trip.arrival=86;trip.finish=89;
+        trip.lostMask=1;trip.load=20;cargo.sim.journeys.add(trip);
+        invalidFrontier("missingCrewLoss",change(cargo,"History",o->o.getAsJsonArray("journeys").get(0).getAsJsonObject().remove("lostMask")));
+        invalidFrontier("inconsistentCrew",change(cargo,"History",o->o.getAsJsonArray("journeys").get(0).getAsJsonObject().addProperty("base",55)));
+        var valid=zip(nbt(sample()));
+        invalidFrontier("truncated",cut(valid,valid.length/2));
+        invalidFrontier("emptyFile",new byte[0]);
+        invalidFrontier("missingFooter",cut(valid,valid.length-1));
+        invalidCourt("cutJustice",cut(zip(nbt(cases())),12));
+        invalidCourt("futureJustice",change(cases(),"Cases",o->o.addProperty("edition",2)));
+        invalidCourt("missingLaw",change(cases(),"Cases",o->o.remove("people")));
+        invalidCourt("badLoyalty",change(cases(),"Cases",o->o.getAsJsonObject("people")
+            .getAsJsonObject(OWNER.toString()).getAsJsonObject("houses").getAsJsonObject("1").addProperty("loyalty",101)));
+        invalidCourt("emptyLaw",zip(new CompoundTag()));
+        invalidCourt("missingWrit",change(cases(),"Cases",o->o.getAsJsonObject("people")
+            .getAsJsonObject(OWNER.toString()).getAsJsonObject("houses").getAsJsonObject("1")
+            .getAsJsonObject("seals").getAsJsonObject("3").remove("writ")));
+        invalidCourt("badWitness",change(cases(),"Cases",o->o.getAsJsonArray("runners").get(0).getAsJsonObject().remove("eyes")));
+        var census=nbt(new Census());census.remove("Beds");
+        reject("missingBeds",zip(census),Census.KEY,Census::read,Census::new);
+        reject("cutCensus",cut(zip(nbt(new Census())),10),Census.KEY,Census::read,Census::new);
+        var badIndex=nbt(new Census());badIndex.putString("Residents","invalid list");
+        reject("badIndex",zip(badIndex),Census.KEY,Census::read,Census::new);
+        say("CP1 isolated storage, absent, malformed, future, partial and truncated inputs PASS "+count);
+    }
+    private Path file(String key){return dir.resolve(key+".dat");}
+    private void install(String key,byte[] bytes)throws IOException{
+        Files.write(file(key),bytes,StandardOpenOption.CREATE_NEW);
+        Files.write(sandbox.resolve(key+".expected"),bytes,StandardOpenOption.CREATE_NEW);
+    }
+    private Watch activate()throws Exception{
+        var atlas=Site.chart(w);
+        put(atlas,"home",true);
+        put(atlas,"sites",List.of(new Site(0,0,0,80,0,0)));
+        Path mark=dir.resolve("dragonhold.guard");
+        if(Files.notExists(mark))Files.write(mark,new byte[672*672/8],StandardOpenOption.CREATE_NEW);
+        var constructor=Watch.class.getDeclaredConstructor(ServerLevel.class);
+        constructor.setAccessible(true);
+        var watch=constructor.newInstance(w);
+        var live=Watch.class.getDeclaredField("live");live.setAccessible(true);live.set(null,watch);
+        return watch;
+    }
+    void blocked(int pass,boolean all,boolean blockedBackup)throws Exception{
+        if(pass==0){
+            if(!all&&!blockedBackup)faults();
+            Ledger ledger=sample();if(all)ledger.sim.town(2).order=101;
+            if(blockedBackup){
+                ledger.sim.town(2).cursor=-1;
+                Files.createFile(dir.resolve("dragonkingdoms-recovery"));
+            }
+            install(Ledger.KEY,zip(nbt(ledger)));
+            install(CourtBook.KEY,blockedBackup?zip(nbt(cases())):change(cases(),"Cases",o->o.addProperty("edition",999)));
+            byte[] census=zip(nbt(new Census()));
+            install(Census.KEY,all?cut(census,15):census);
+        }
+        var x=new FrontierWorld(a);var watch=activate();x.watch=watch;
+        check(Watch.court(w)==null&&Watch.border(w)==null,"no court or default-loyalty frontier");
+        check((CourtBook.get(w)==null)==!blockedBackup,"only readable judiciary remains");
+        check((Ledger.get(w)==null)==(all||blockedBackup)&&(Census.get(w)==null)==all,"other lookup results");
+        a.hero.messages.clear();
+        for(int k=0;k<6;k++){
+            a.tableTime(12000+100*k);
+            x.dispatch();
+            Frontier.touched(w,new BlockPos(X,Y,Z),Blocks.STONE.defaultBlockState(),true);
+            w.getDataStorage().save();
+        }
+        check(a.hero.messages.size()==2,"one warning per player");
+        String report=String.join(" ",a.hero.messages);
+        check(report.contains((blockedBackup?Ledger.KEY:CourtBook.KEY)+".dat")&&report.contains("派遣")&&report.contains("暂停"),"player sees affected systems");
+        if(all)check(report.contains(Ledger.KEY+".dat")&&report.contains(Census.KEY+".dat"),"all failed files identified");
+        for(String key:List.of(Ledger.KEY,CourtBook.KEY,Census.KEY)){
+            check(Arrays.equals(Files.readAllBytes(file(key)),Files.readAllBytes(sandbox.resolve(key+".expected"))),"original on disk "+key);
+        }
+        say("CP1 blocked session "+pass+" all="+all+" blockedBackup="+blockedBackup+" bytes unchanged, no default authority, one warning");
+    }
+    void sites(int pass)throws Exception{
+        var x=new FrontierWorld(a);x.prepare(X,Z,4);x.prepare(X+64,Z,4);
+        int limit=Charter.plan(town(1,0)).phases.get(1).size();
+        if(pass==0){
+            x.terrain();
+            for(int col=35;col<=95;col++)for(int row=-31;row<=31;row++)
+                w.setBlock(x.at(col,-1,row),Blocks.GRASS_BLOCK.defaultBlockState(),Masonry.FLAGS);
+            var bad=sample();
+            bad.sim.town(1).cursor=-1;
+            bad.sim.towns.add(town(3,limit));bad.sim.towns.add(town(4,1_000_000));
+            bad.sim.town(4).frozen=true;bad.sim.town(4).reason="玩家施工";
+            install(Ledger.KEY,zip(nbt(bad)));
+        }
+        a.tableTime(12600+pass*120);x.hero.moveTo(X+45,Y,Z+14,0,0);
+        x.watch=activate();x.f=x.watch.frontier;
+        check(x.f!=null&&x.watch.court!=null,"only bad sites held");
+        x.m=x.f.sim;x.town=x.m.town(1);
+        var one=x.town;var two=x.m.town(2);
+        int cursor=two.cursor;
+        check(pass==0||cursor>0,"other town made persistent progress");
+        check(one.cursor==-1&&x.m.town(3).cursor==limit&&x.m.town(4).cursor==1_000_000,"no clamping or advancing");
+        for(int k:new int[]{1,3,4}){
+            var t=x.m.town(k);var bp=Charter.plan(t);
+            check(t.invalidWork()&&t.delayReason().contains("越界"),"job hold reason");
+            check(!x.f.works.reopen(t,bp,w.getGameTime()),"not automatically resumed");
+            x.f.works.advance(t,bp);
+        }
+        var before=x.visible();
+        check(before.town(1).invalidWork()&&before.town(4).delayReason().contains("越界"),"map work status");
+        var plan=Charter.plan(one);var step=plan.phases.get(1).get(0);
+        var first=Charter.base(one).at(step.x(),step.y(),step.z());
+        var unchanged=w.getBlockState(first);
+        for(int i=0;i<2;i++)x.f.buildNext(w.getGameTime());
+        check(two.cursor>cursor&&one.cursor==-1&&w.getBlockState(first)==unchanged,"healthy site advanced independently");
+        a.hero.messages.clear();x.dispatch();x.dispatch();
+        check(a.hero.messages.stream().anyMatch(m->m.contains(one.name)&&m.contains("工序编号越界")),"work site warning");
+        x.f.changed();w.getDataStorage().save();w.getDataStorage().save();
+        Path recovery=dir.resolve("dragonkingdoms-recovery");
+        try(var stream=Files.list(recovery)){
+            var files=stream.toList();
+            check(files.size()==1&&Arrays.equals(Files.readAllBytes(files.get(0)),Files.readAllBytes(sandbox.resolve(Ledger.KEY+".expected"))),"one byte-exact preserved input");
+        }
+        say("CP1 sites session "+pass+" held=-1,"+limit+",1000000 liveCursor="+two.cursor+" backup=1 intact");
+    }
+    static void verify(Scenario s,String name)throws Exception{
+        var test=new BookChecks(s);
+        int round=name.charAt(name.length()-1)-'0';
+        if(name.startsWith("sites"))test.sites(round);
+        else test.blocked(round,name.startsWith("all"),name.startsWith("noBackup"));
+    }
+}

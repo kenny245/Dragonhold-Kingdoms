@@ -170,12 +170,18 @@ final class Masonry {
     /** No permissive replacement rule. Only virgin soil and plants, or the one
      * sub-floor of an irrigation channel, can be changed. */
     private final Map<Integer,Long> review=new HashMap<>();
+    private boolean ready(Expanse.Town t){
+        if(t.invalidWork())return false;
+        if(Charter.validCursor(t))return true;
+        front.hold(t,Expanse.INVALID_WORK);
+        return false;
+    }
     boolean reopen(Expanse.Town t,Charter plan,long now){
+        if(!ready(t))return false;
         if(!t.frozen)return true;
         if(!t.surveyed||t.base<0||t.made<0||t.made>=6||now<review.getOrDefault(t.id,0L))return false;
         review.put(t.id,now+40);
         var tasks=plan.phases.get(t.made+1);
-        if(t.cursor<0||t.cursor>=tasks.size())return false;
         var task=tasks.get(t.cursor);
         var at=Charter.base(t).at(task.x(),task.y(),task.z());
         int status=place(t,task,at,true);
@@ -253,7 +259,7 @@ final class Masonry {
         }
     }
     void advance(Expanse.Town t,Charter plan){
-        if(t.frozen||t.stage<=t.made||t.stage<=0||!t.fallen()&&!front.sim.active(t.occupier)||!safeCell(t))return;
+        if(!ready(t)||t.frozen||t.stage<=t.made||t.stage<=0||!t.fallen()&&!front.sim.active(t.occupier)||!safeCell(t))return;
         if(!t.surveyed&&!inspect(t,plan))return;
         if(t.base<0||t.made>=6)return;
         Site site=Charter.base(t);

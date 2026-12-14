@@ -86,12 +86,27 @@ final class Claims {
         root.putIntArray("EditsState",states);root.putLongArray("EditsFull",full.toLongArray());
     }
     void read(CompoundTag root){
-        var palette=root.getList("EditsPalette",Tag.TAG_COMPOUND);
+        // Pre-1.2.1 had no fine-grained section. A partial section must never
+        // silently discard the player's protected columns.
+        if(!root.contains("EditsPalette")&&!root.contains("EditsXYZ")&&!root.contains("EditsState")&&!root.contains("EditsFull"))return;
+        BookIO.require(root,Tag.TAG_LONG_ARRAY,"EditsXYZ","EditsFull");
+        BookIO.require(root,Tag.TAG_INT_ARRAY,"EditsState");
+        var palette=BookIO.list(root,"EditsPalette",Tag.TAG_COMPOUND);
         var coordinates=root.getLongArray("EditsXYZ");var states=root.getIntArray("EditsState");
         full.or(BitSet.valueOf(root.getLongArray("EditsFull")));
-        if(coordinates.length>65536||coordinates.length!=states.length)throw new IllegalStateException("Invalid protected edits");
+        if(full.length()>128*128||coordinates.length>65536||coordinates.length!=states.length)throw new IllegalStateException("Invalid protected edits");
         var values=new ArrayList<BlockState>();
-        for(int i=0;i<palette.size();i++)values.add(NbtUtils.readBlockState(palette.getCompound(i)));
-        for(int i=0;i<states.length;i++)add(BlockPos.of(coordinates[i]),values.get(states[i]));
+        for(int i=0;i<palette.size();i++){
+            var entry=palette.getCompound(i);
+            BookIO.require(entry,Tag.TAG_STRING,"Name");
+            values.add(NbtUtils.readBlockState(entry));
+        }
+        for(int i=0;i<states.length;i++){
+            BlockPos pos=BlockPos.of(coordinates[i]);
+            if(states[i]<0||states[i]>=values.size()||tile(pos)<0||tile(pos)>=128*128)
+                throw new IllegalStateException("Invalid protected coordinate");
+            add(pos,values.get(states[i]));
+        }
+        if(size!=states.length)throw new IllegalStateException("Duplicate protected coordinate");
     }
 }

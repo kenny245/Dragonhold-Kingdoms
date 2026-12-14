@@ -1,6 +1,7 @@
 package realm.kingdoms;
 
 import com.google.gson.Gson;
+import net.minecraft.nbt.Tag;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.saveddata.SavedData;
@@ -9,20 +10,55 @@ import java.util.*;
 
 /** Separate from the original village census, so the 1.0 identity and POI table never needs migration. */
 final class Ledger extends SavedData {
+    static final String KEY="dragonkingdoms_frontier";
     private static final Gson JSON=new Gson();
+    private String original="";
     final BitSet wild=new BitSet(512*512);
     final BitSet occupied=new BitSet(128*128);
     final Claims claims=new Claims(this);
     Expanse sim=new Expanse();
     static Ledger get(ServerLevel w){
-        return w.getDataStorage().computeIfAbsent(Ledger::read,Ledger::new,"dragonkingdoms_frontier");
+        return BookIO.open(w,KEY,tag->{
+            Ledger ledger=read(tag);
+            if(ledger.sim.towns.stream().anyMatch(Expanse.Town::invalidWork)){
+                ledger.original=BookIO.retain(BookIO.directory(w).resolve(KEY+".dat"),tag.getString("CursorOriginal"));
+            }
+            return ledger;
+        },Ledger::new);
     }
     static Ledger read(CompoundTag n){
         var data=new Ledger();
-        data.sim=JSON.fromJson(new String(n.getByteArray("History"),StandardCharsets.UTF_8),Expanse.class);
+        BookIO.require(n,Tag.TAG_BYTE_ARRAY,"History");
+        BookIO.require(n,Tag.TAG_LONG_ARRAY,"FirstGrowth","Private");
+        var raw=BookIO.json(n.getByteArray("History"),Expanse.EDITION,
+            "turn","remainder","charter","realms","towns","wars","journeys","log","rejected","nextWar");
+        for(var r:raw.getAsJsonArray("realms"))BookIO.object(r,"id","grain","wood","stone","men","home","launches","treasury");
+        for(var t:raw.getAsJsonArray("towns"))BookIO.object(t,"id","builder","occupier","x","y","z","stage","residents",
+            "order","biome","azimuth","name","made","cursor","base","surveyed","preserve");
+        // The two older releases predate precise edits and per-member rosters.
+        // A partial *new* record cannot safely use their migration defaults.
+        boolean roster=raw.has("nextJourney")||raw.has("lastDelivery")||n.contains("EditsState");
+        if(roster){
+            BookIO.object(raw,"nextJourney","lastDelivery");
+            BookIO.require(n,Tag.TAG_INT_ARRAY,"EditsState");
+        }
+        for(var b:raw.getAsJsonArray("wars")){
+            BookIO.object(b,"id","attacker","defender","destination","start","arrival","finish","force","local","gone","foes");
+            if(roster)BookIO.object(b,"chargedA","chargedD","posts","deadMask","vitality");
+        }
+        for(var j:raw.getAsJsonArray("journeys")){
+            BookIO.object(j,"house","role","base","start","arrival","finish","amount");
+            if(roster)BookIO.object(j,"id","lostMask","load","salvaged","vitality");
+        }
+        data.sim=JSON.fromJson(raw,Expanse.class);
         data.sim.validate();
+        for(var t:data.sim.towns){
+            if(!Charter.validCursor(t))t.hold=Expanse.INVALID_WORK;
+            else if(t.invalidWork())t.hold=Expanse.OPEN;
+        }
         data.wild.or(BitSet.valueOf(n.getLongArray("FirstGrowth")));
         data.occupied.or(BitSet.valueOf(n.getLongArray("Private")));
+        if(data.wild.length()>512*512||data.occupied.length()>128*128)throw new IllegalStateException("Invalid land bitmap");
         data.claims.read(n);
         return data;
     }
@@ -31,6 +67,7 @@ final class Ledger extends SavedData {
         n.putLongArray("FirstGrowth",wild.toLongArray());
         n.putLongArray("Private",occupied.toLongArray());
         claims.save(n);
+        if(!original.isEmpty())n.putString("CursorOriginal",original);
         return n;
     }
     static int chunk(int x,int z){return (x+256)+512*(z+256);}

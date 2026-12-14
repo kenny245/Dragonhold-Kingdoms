@@ -2,6 +2,7 @@ package realm.kingdoms;
 
 import com.google.gson.Gson;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.saveddata.SavedData;
 import java.util.*;
@@ -9,6 +10,7 @@ import java.nio.charset.StandardCharsets;
 
 /** The old census and expansion ledger are left intact. No world tickets. */
 final class CourtBook extends SavedData {
+    static final String KEY="dragonkingdoms_justice";
     private static final Gson JSON=new Gson();
     Justice law=new Justice();
     UUID ruler;
@@ -18,23 +20,42 @@ final class CourtBook extends SavedData {
     String bulletin="";
     long bulletinAt;
     static CourtBook get(ServerLevel w){
-        return w.getDataStorage().computeIfAbsent(CourtBook::load,CourtBook::new,"dragonkingdoms_justice");
+        return BookIO.open(w,KEY,CourtBook::load,CourtBook::new);
     }
     static CourtBook load(CompoundTag tag){
         var file=new CourtBook();
+        BookIO.require(tag,Tag.TAG_BYTE_ARRAY,"Cases");
+        BookIO.require(tag,Tag.TAG_LONG_ARRAY,"Lost");
+        BookIO.require(tag,Tag.TAG_INT_ARRAY,"Missing");
+        BookIO.require(tag,Tag.TAG_STRING,"News");
+        BookIO.require(tag,Tag.TAG_LONG,"NewsAt");
+        if(tag.contains("Ruler")&&!tag.hasUUID("Ruler"))throw new IllegalStateException("Invalid ruler");
         file.law=decode(tag.getByteArray("Cases"));
         if(tag.hasUUID("Ruler"))file.ruler=tag.getUUID("Ruler");
-        for(var token:tag.getList("Welcome",net.minecraft.nbt.Tag.TAG_INT_ARRAY))file.welcome.add(net.minecraft.nbt.NbtUtils.loadUUID(token));
+        for(var token:BookIO.list(tag,"Welcome",Tag.TAG_INT_ARRAY))file.welcome.add(net.minecraft.nbt.NbtUtils.loadUUID(token));
         long[] times=tag.getLongArray("Lost");
         int[] counts=tag.getIntArray("Missing");
-        System.arraycopy(times,0,file.lost,0,Math.min(file.lost.length,times.length));
-        System.arraycopy(counts,0,file.missing,0,Math.min(file.missing.length,counts.length));
+        if(times.length!=file.lost.length||counts.length!=file.missing.length)
+            throw new IllegalStateException("Unknown missing-person register");
+        System.arraycopy(times,0,file.lost,0,times.length);
+        System.arraycopy(counts,0,file.missing,0,counts.length);
         file.bulletin=tag.getString("News");file.bulletinAt=tag.getLong("NewsAt");
         return file;
     }
     static byte[] encode(Justice law){return JSON.toJson(law).getBytes(StandardCharsets.UTF_8);}
     static Justice decode(byte[] payload){
-        var law=JSON.fromJson(new String(payload,StandardCharsets.UTF_8),Justice.class);
+        var raw=BookIO.json(payload,Justice.EDITION,"sequence","people","runners","letters");
+        for(var account:raw.getAsJsonObject("people").entrySet()){
+            var houses=BookIO.object(account.getValue(),"houses").getAsJsonObject("houses");
+            for(var row:houses.entrySet()){
+                var file=BookIO.object(row.getValue(),"loyalty","revolt","debt","loss","last","serial","seals","history","helped");
+                for(var seal:file.getAsJsonObject("seals").entrySet())
+                    BookIO.object(seal.getValue(),"points","since","writ","hot");
+            }
+        }
+        for(var r:raw.getAsJsonArray("runners"))BookIO.object(r,"id","offender","at","house","gate","hits","eyes");
+        for(var d:raw.getAsJsonArray("letters"))BookIO.object(d,"player","house","key","seal","due");
+        var law=JSON.fromJson(raw,Justice.class);
         if(law==null)throw new IllegalStateException("Unreadable court register");
         law.validate();return law;
     }

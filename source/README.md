@@ -68,6 +68,22 @@ python -B tests/quiet.py reuse border ice
 `art/` 保存资源生成代码和输入。只想编译 JAR 时不需要美术工具。按需使用 Pillow、NumPy、SciPy 运行 `raiment.py`、`marches.py`、`frontier.py`、`vellum.py` 和 `survey.py`。在单独副本中重新生成以免盖掉检查点资源。
 Resource regeneration is optional. The build uses the checked-in outputs. The companion gallery generator expects separate photographs and is independent of the mod build.
 
+## CP1 · 账本与工地 / Ledger and construction checks
+
+```powershell
+python -B tests/quiet.py books
+python -B tests/quiet.py reuse sites
+python -B tests/quiet.py reuse baseline
+```
+
+`books` 只在临时世界创建刻意破损的记录。此项日志中出现加载错误是预期的。请核对 PASS、每个进程退出码和退出后的字节比较。`sites` 在同一临时世界连续启动三次，比较异常与正常工地。`baseline` 先从 1.2.1 发行包写出原始存档，再用当前代码重读两次。
+
+`books` deliberately creates broken records in a disposable world. Loader errors are expected in these negative tests. Check the assertions, process exit codes and post-shutdown byte comparisons. `sites` compares invalid and working job indices across three processes. `baseline` creates a world with the released v1.2.1 JAR and opens it twice with the candidate.
+
+**看到读取失败提示时**　请退出游戏并确认使用了对应的程序版本。保留完整世界，尤其是 `data/dragonkingdoms*.dat`。不要通过删除账本重新初始化。仅施工进度越界时，拓境志会标明对应工地。原始输入单独保存在世界的 `data/dragonkingdoms-recovery/` 下。它只保留受影响的原始账本，不包含地形或其他文件。恢复应使用相互匹配的完整世界副本。
+
+**If a register is unreadable**, close the game and check the version. Keep the complete world, including `data/dragonkingdoms*.dat`. Do not delete the files to force a new register. When only a work cursor is out of range, the frontier atlas identifies the paused site. Its original ledger is preserved under `data/dragonkingdoms-recovery/`. This single file does not contain the rest of the world. Restore a matching full save for rollback.
+
 ## 恢复 / Recovery
 
 从检查点标签检出并重新构建，或下载该标签对应的源文件。公开稳定版仍以 [Releases](https://github.com/kenny245/Dragonhold-Kingdoms/releases) 为准。切换程序版本前退出游戏，保存整个世界的副本。回退时恢复与程序配套的世界，避免单独回退一个账本。

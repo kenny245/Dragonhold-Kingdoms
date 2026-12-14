@@ -7,7 +7,7 @@ LIB=Path(os.environ.get("MC_HOME",ROOT.parent/'.minecraft')).resolve()/'librarie
 MC=LIB.parent
 ID=os.environ.get('DK_INSTANCE','1.18.2-Forge-Dragonhold')
 INST=MC/'versions'/ID
-VERSION='1.2.1'
+VERSION='1.2.1-cp1'
 JAR='DragonholdKingdoms-'+VERSION+'-forge-1.18.2.jar'
 JDK=Path(os.environ['JAVA_HOME'])/'bin' if os.environ.get('JAVA_HOME') else Path()
 MCP='1.18.2-20220404.173914'
@@ -127,6 +127,7 @@ def assemble():
         with zipfile.ZipFile(d/'dest.jar','w') as z,zipfile.ZipFile(d/'mod.jar') as sub:
             mixin='MixinConfigs: dragonkingdoms.mixins.json\r\n'
             put(z,'META-INF/MANIFEST.MF',('Manifest-Version: 1.0\r\nImplementation-Version: '+VERSION+'\r\n'+mixin+'\r\n').encode())
+            put(z,'META-INF/LICENSE',(ROOT/'LICENSE').read_bytes())
             for entry in sorted(sub.namelist()):
                 if not entry.startswith('realm/kingdoms/'):raise ValueError(entry)
                 put(z,entry,sub.read(entry))
@@ -187,7 +188,7 @@ def validate(jar):
         if not {'CourtPrice','LocalGossip','SurfaceSpacing'}.issubset(mixins['mixins']):raise ValueError('Missing runtime hooks')
         if ('version="'+VERSION+'"') not in z.read('META-INF/mods.toml').decode():raise ValueError('Wrong release version')
         for c in ('Court','Justice','CourtBook','Reputation','Response','GuardOrder','Quote','Market','Territory',
-                  'mixin/CourtPrice','mixin/LocalGossip','client/Standing','Chronicle','Charter','Expanse','Watch','Ledger','Masonry','Causeway','Pioneer','Labour','Frontier','Muster','Claims','ResidentIndex','Census','Landmarks','Retainer','client/FrontierBook'):
+                  'mixin/CourtPrice','mixin/LocalGossip','client/Standing','BookIO','Chronicle','Charter','Expanse','Watch','Ledger','Masonry','Causeway','Pioneer','Labour','Frontier','Muster','Claims','ResidentIndex','Census','Landmarks','Retainer','client/FrontierBook'):
             if f'realm/kingdoms/{c}.class' not in files:raise ValueError('Missing '+c)
         if 'assets/dragonkingdoms/textures/gui/marches.png' not in files:raise ValueError('Missing regional chart')
     print('Verified 11 flags, 24 original sites, 814 terrain tiles, 8 progressive towns, 84 identities and 348 outfits')

@@ -13,3 +13,14 @@ Each tag identifies a complete snapshot. Build in the matching checkout's `sourc
 - **已知边界**　此标签保留原有行为，包括异常账本及同刻死亡的待修问题。它是比较起点。
 
 The reference build reproduces the published v1.2.1 JAR byte for byte from a clean directory. Game code and resource bytes are unchanged. This snapshot preserves the known failure cases for comparison. Checks cover isolated simulation, link verification and headless Forge with and without the optional mods. Client visuals were not retested.
+
+## CP1 · v1.2.1-cp1
+
+- **变化**　区分缺失和不可读的户籍、司法与拓境账本。核心账本无法信任时，会提示具体文件并暂停依赖它们的王国活动，避免以空账派遣、补员或结案。只有工序越界时，先保留原始输入，再单独暂停受影响的施工。其他镇仍可推进。
+- **维护**　三个入口共用相同的新建条件，业务校验仍由各账本负责。蓝图提供实际工序边界。可用旧字段继续沿用，未对不明确的数据做猜测性修补。游戏内模组信息标注 MIT，随包附上许可。
+- **文件**　`DragonholdKingdoms-1.2.1-cp1-forge-1.18.2.jar` · 23,783,445 字节。
+- **SHA-256**　`4d13c96118e7f9d50f4e204ab4eaa64816cd7b207e0d217ad83f8e493026c788`
+- **验证**　存储异常与新建对照通过 227 项断言。重复启动三次并在进程退出后复核字节。已测试截断、版本不支持、局部非法记录、多账同时异常及无法保留原始输入。越界工序 −1、320（恰好到末端）、1,000,000 均停止，旁边的工地继续推进，保留的原件逐字节一致且仅有一份。1.2.1 混合世界重启后，住户身份与商品使用次数、受伤的行军队及运货人、工程进度、证词与通缉均可接续。全新目录的 21 个无头测试进程全部正常退出，含 1.1.0 / 1.2.0 对照、基础与冰火联动回归。12,467 个代码引用无缺失，未测试图形客户端。
+- **回退**　此检查点可作为同刻战损修复的起点。回退到 CP0 时要恢复先前的完整世界，不能让旧版写入已知的异常账本。恢复目录只保存受影响账本的原始输入。
+
+CP1 distinguishes a missing register from an unreadable one. When a core register cannot be trusted, the dependent simulation pauses with a warning instead of reinitializing. An invalid construction cursor is isolated locally only after retaining the exact input file. If that copy cannot be verified, the ledger stays protected. Restore a full matching world on rollback. See the [verification guide](README.md) for the controlled fault cases.

@@ -63,7 +63,7 @@ final class ColdFrontier {
                 "trades survived restart");
         }
     }
-    private static void awaitResidents(FrontierWorld x,int count)throws Exception{
+    static void awaitResidents(FrontierWorld x,int count)throws Exception{
         // Manually driving the fixture also requires integrating asynchronous chunk entities.
         for(var field:ServerLevel.class.getDeclaredFields())if(field.getType()==net.minecraft.world.level.entity.PersistentEntitySectionManager.class){
             field.setAccessible(true);

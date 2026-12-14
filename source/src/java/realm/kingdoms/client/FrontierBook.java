@@ -179,6 +179,7 @@ public final class FrontierBook extends Screen {
         line(g,73);
     }
     private String condition(Expanse m,Town t){
+        if(t.invalidWork())return "工序异常";
         if(t.frozen)return "已停工";
         if(t.occupier==0&&Reputation.currentBook!=null){
             var row=Reputation.currentBook.rows().get(0);
@@ -223,7 +224,7 @@ public final class FrontierBook extends Screen {
             solid(g,LEFT,y,210,14,focus?0xff6b4426:hot?0xff36565a:0xff223a40);
             text(g,t.name,LEFT+5,y+3,focus?GOLD:WHITE);
             text(g,condition(m,t),LEFT+54,y+3,t.fallen()||m.contest(t.id)!=null?TERRA:GREEN);
-            String extra=t.frozen?"停工":t.fallen()?"待复兴":!t.delayReason().isEmpty()?t.delayReason():!t.roadStatus().isEmpty()?"道路暂停":t.stage<=0?Math.max(0,t.due-m.turn)+" 轮":t.made<t.stage&&t.surveyed?
+            String extra=t.invalidWork()?"暂停施工":t.frozen?"停工":t.fallen()?"待复兴":!t.delayReason().isEmpty()?t.delayReason():!t.roadStatus().isEmpty()?"道路暂停":t.stage<=0?Math.max(0,t.due-m.turn)+" 轮":t.made<t.stage&&t.surveyed?
                 "施工 "+t.stepPct+"%":t.stage>=6?"守备 "+t.order:t.waiting>0?new String[]{"","候粮","缺木","缺石","整备","待命"}[Math.min(t.waiting,5)]:"筹建 "+t.percent()+"%";
             right(g,extra,LEFT+148,y+3,MUTED);
             int dist=distance(Compass.outpost(t));
@@ -236,14 +237,15 @@ public final class FrontierBook extends Screen {
             text(g,t.name+"  ·  "+CLIMATES[t.biome],LEFT,180,WHITE);
             right(g,"X "+t.x+"   Z "+t.z,RIGHT,180,MUTED);
             boolean stopped=t.frozen||!t.delayReason().isEmpty();
-            String stage=t.frozen?"停工 · "+t.reason+"，清障后复核":t.fallen()?"降旗 · 等候移民":
+            String stage=t.invalidWork()?"施工暂停 · "+t.delayReason():t.frozen?"停工 · "+t.reason+"，清障后复核":t.fallen()?"降旗 · 等候移民":
                 t.stage<1?"出发地 "+t.ax+" / "+t.az:!t.surveyed?"远方推演 · 到访后核验地块":
                 "现场 "+(t.made>0?label(t.made):"奠基")+"  ·  登记 "+t.households+" 户  ·  运回 "+t.hauls+" 趟";
             text(g,font.plainSubstrByWidth(stage,206),LEFT,193,stopped||t.fallen()?TERRA:GREEN);
             text(g,"土 "+t.soil+"  林 "+t.forest+"  矿 "+t.rock+"  水 "+t.water,LEFT,206,MUTED);
             right(g,"民 "+t.people()+"  民心 "+t.order,RIGHT,206,IVORY);
             String work;
-            if(t.frozen)work=t.surveyed?"阻碍 "+t.frozenX+" / "+t.frozenY+" / "+t.frozenZ:"无合适地块 · 其他队伍仍可出发";
+            if(t.invalidWork())work="请核对存档与蓝图版本，未跳过工序";
+            else if(t.frozen)work=t.surveyed?"阻碍 "+t.frozenX+" / "+t.frozenY+" / "+t.frozenZ:"无合适地块 · 其他队伍仍可出发";
             else if(t.fallen())work="暂不扩建，保留原有住房";
             else if(t.stage<1)work="移民与物资在途";
             else if(t.hold!=OPEN)work=t.delayReason()+" · 现场进度 "+t.stepPct+"%";

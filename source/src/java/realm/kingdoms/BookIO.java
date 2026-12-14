@@ -1,0 +1,104 @@
+package realm.kingdoms;
+
+import com.google.gson.*;
+import java.io.*;
+import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.*;
+import java.security.*;
+import java.util.HexFormat;
+import java.util.function.*;
+import java.util.zip.GZIPInputStream;
+import net.minecraft.nbt.*;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.saveddata.SavedData;
+import net.minecraft.world.level.storage.*;
+
+/** Three overworld books share the same rule: only a demonstrably absent file
+ * permits a new register. A null result means that this session cannot use it. */
+final class BookIO {
+    private BookIO(){}
+    static Path directory(ServerLevel world){
+        return world.getServer().getWorldPath(LevelResource.ROOT).resolve("data");
+    }
+    static <T extends SavedData> T open(ServerLevel world,String key,Function<CompoundTag,T> read,Supplier<T> create){
+        return open(world.getDataStorage(),directory(world),key,read,create);
+    }
+    static <T extends SavedData> T open(DimensionDataStorage store,Path dir,String key,
+                                       Function<CompoundTag,T> read,Supplier<T> create){
+        Path file=dir.resolve(key+".dat");
+        boolean absent=Files.notExists(file,LinkOption.NOFOLLOW_LINKS);
+        // Minecraft catches reader exceptions and returns null. computeIfAbsent
+        // would turn that into a writable empty book, losing the original later.
+        T result=store.get(tag->{
+            checkEnvelope(file);
+            return read.apply(tag);
+        },key);
+        if(result!=null)return result;
+        if(!absent||!Files.notExists(file,LinkOption.NOFOLLOW_LINKS))return null;
+        T fresh=create.get();
+        store.set(key,fresh);
+        return fresh;
+    }
+    // NBT may finish parsing before the end of the compressed stream. Force the
+    // gzip trailer and CRC to be checked once, only during the first disk load.
+    private static void checkEnvelope(Path file){
+        try(var raw=new BufferedInputStream(Files.newInputStream(file))){
+            raw.mark(2);
+            if(raw.read()==0x1f&&raw.read()==0x8b){
+                raw.reset();
+                try(var gz=new GZIPInputStream(raw)){gz.transferTo(OutputStream.nullOutputStream());}
+            }
+        }catch(IOException e){throw new UncheckedIOException("Incomplete "+file.getFileName(),e);}
+    }
+    static void require(CompoundTag n,int type,String... fields){
+        for(String key:fields)if(!n.contains(key,type))throw new IllegalStateException("Missing or invalid tag "+key);
+    }
+    static ListTag list(CompoundTag n,String key,int type){
+        if(!(n.get(key) instanceof ListTag values)||!values.isEmpty()&&values.getElementType()!=type)
+            throw new IllegalStateException("Invalid list "+key);
+        return values;
+    }
+    static JsonObject object(JsonElement value,String... fields){
+        JsonObject o=value.getAsJsonObject();
+        for(String name:fields)if(!o.has(name)||o.get(name).isJsonNull())
+            throw new IllegalStateException("Missing record field "+name);
+        return o;
+    }
+    static JsonObject json(byte[] bytes,int edition,String... fields){
+        try{
+            String text=StandardCharsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(bytes)).toString();
+            var data=object(JsonParser.parseString(text),fields);
+            var version=data.getAsJsonPrimitive("edition");
+            if(version==null||!version.isNumber()||!Integer.toString(edition).equals(version.getAsString()))
+                throw new IllegalStateException("Unknown book edition");
+            return data;
+        }catch(java.nio.charset.CharacterCodingException e){throw new IllegalStateException("Invalid UTF-8 in ledger",e);}
+    }
+
+    // A locally quarantined work site still shares its file with healthy towns.
+    // Retain the exact input once, before this ledger is admitted for any write.
+    static String retain(Path file,String saved){
+        try{
+            Path folder=file.resolveSibling("dragonkingdoms-recovery");
+            Files.createDirectories(folder);
+            if(!Files.isDirectory(folder,LinkOption.NOFOLLOW_LINKS))throw new IOException("Not a recovery directory");
+            if(saved.matches("[0-9a-f]{64}")&&verified(folder.resolve(saved+".dat.original"),saved))return saved;
+            String digest=sha(file);
+            Path target=folder.resolve(digest+".dat.original");
+            if(Files.notExists(target,LinkOption.NOFOLLOW_LINKS))Files.copy(file,target);
+            if(!verified(target,digest))throw new IOException("Cannot verify retained ledger");
+            return digest;
+        }catch(IOException e){throw new UncheckedIOException("Could not preserve original work progress",e);}
+    }
+    private static boolean verified(Path file,String digest)throws IOException{
+        return Files.isRegularFile(file,LinkOption.NOFOLLOW_LINKS)&&digest.equals(sha(file));
+    }
+    private static String sha(Path file)throws IOException{
+        try{
+            var hash=MessageDigest.getInstance("SHA-256");
+            try(var in=new DigestInputStream(Files.newInputStream(file),hash)){in.transferTo(OutputStream.nullOutputStream());}
+            return HexFormat.of().formatHex(hash.digest());
+        }catch(NoSuchAlgorithmException e){throw new AssertionError(e);}
+    }
+}

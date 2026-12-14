@@ -57,9 +57,9 @@ final class Court implements Justice.Sink {
         final Set<UUID> seen=new HashSet<>();
         Batch(Testimony t,Blow hit){caseFile=t;point=hit.point;player=hit.player;}
     }
-    Court(Watch watch){
+    Court(Watch watch,CourtBook register){
         this.watch=watch;world=watch.world;map=new Territory(watch);
-        book=CourtBook.get(world);law=book.law;
+        book=Objects.requireNonNull(register);law=book.law;
         response=new Response(this);market=new Market(this);
     }
     static void register(){

@@ -404,10 +404,17 @@ public final class Justice {
         if(edition!=EDITION||runners.size()>192)throw new IllegalStateException("Unsupported record of justice");
         for(var a:people.values())for(var row:a.houses.entrySet()){
             var f=row.getValue();
-            if(!realm(row.getKey())||f.debt<0||f.debt>MAX_DEBT||f.loyalty<0||f.loyalty>100||f.seals.size()>64||f.history.size()>8||f.helped.size()>24)
+            if(!realm(row.getKey())||f==null||f.cause==null||f.where==null||f.grace==null||f.felony==null||
+                   f.history.contains(null)||f.helped.containsValue(null)||f.debt<0||f.debt>MAX_DEBT||
+               f.loyalty<0||f.loyalty>100||f.seals.size()>64||f.history.size()>8||f.helped.size()>24)
                 throw new IllegalStateException("Invalid court ledger");
+            for(var seal:f.seals.values())if(seal==null||seal.points<0||seal.points>100||seal.writ<0)
+                throw new IllegalStateException("Invalid local seal");
         }
-        for(var t:runners)if(!realm(t.house)||t.offender==null||t.eyes.size()>48||t.eyes.isEmpty())
+        for(var t:runners)if(!realm(t.house)||t.offender==null||t.id<=0||t.label==null||t.subject==null||
+                t.eyes.size()>48||t.eyes.isEmpty()||t.eyes.containsValue(null))
             throw new IllegalStateException("Invalid testimony");
+        for(var letter:letters)if(letter.player==null||!realm(letter.house)||letter.seal<=0)
+            throw new IllegalStateException("Invalid warrant");
     }
 }

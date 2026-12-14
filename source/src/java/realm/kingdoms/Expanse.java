@@ -6,7 +6,7 @@ import static realm.kingdoms.Survey.*;
 /** The economy and map have no world or chunk references. One watch = 1,200 active ticks.
  * Randomness is derived from local counters, so saving and reloading cannot reroll an outcome. */
 public final class Expanse {
-    public static final int OPEN=0,DRAGON=1,OBSTRUCTED=2,PRIVATE=3,ALARM=4,SIEGE=5,CREW=6,TERRAIN=7,UNLOADED=8;
+    public static final int OPEN=0,DRAGON=1,OBSTRUCTED=2,PRIVATE=3,ALARM=4,SIEGE=5,CREW=6,TERRAIN=7,UNLOADED=8,INVALID_WORK=9;
     public static final int PERIOD=1200, DAY=20, CAP=4, LIMIT=32, EDITION=2;
     public static final String[] RANK={"移民队","营地","农庄","工坊","村镇","关寨","城堡"};
     public static final String[] WORK={"移民抵达","设营","垦田","建工坊","筑民居","修城防","建城堡"};
@@ -95,7 +95,9 @@ public final class Expanse {
         public String reason="";
         public int tile(){return Survey.tile(x,z);}
         public boolean fallen(){return occupier<0;}
+        public boolean invalidWork(){return hold==INVALID_WORK;}
         public String delayReason(){
+            if(invalidWork())return "工序编号越界";
             if(frozen)return reason.isEmpty()?"长期停工":reason;
             return switch(hold){
                 case DRAGON->"避龙";case OBSTRUCTED->"等待让路";case ALARM->"避险停工";case SIEGE->"战时停工";
@@ -280,7 +282,7 @@ public final class Expanse {
     }
     boolean send(Survey world,Realm r,IntPredicate veto){
         if(!departures(r.id)||r.launches>=CAP||towns.size()>=LIMIT||turn<r.next||!r.fund(1)||r.home<18)return false;
-        for(Town t:towns)if(t.builder==r.id&&t.stage<2&&!t.fallen()&&!t.frozen)return false;
+        for(Town t:towns)if(t.builder==r.id&&t.stage<2&&!t.fallen()&&!t.frozen&&!t.invalidWork())return false;
         var d=world.seek(this,r.id,0,veto);
         if(d==null){r.next=turn+8;return false;}
         Town t=new Town();t.id=towns.size()+1;t.builder=t.occupier=r.id;
@@ -432,7 +434,7 @@ public final class Expanse {
         t.order=Math.min(100,t.order);
         if(t.scorched&&t.order>=75&&t.ravaged+12<turn)t.scorched=false;
         if((nation!=0||loyalty>=42)&&q.grain>34&&t.order>42&&t.residents<t.stage*2+3&&t.age%4==0){t.residents++;q.grain-=2;}
-        if(t.stage>=6)return;
+        if(t.stage>=6||t.invalidWork())return;
         int k=t.stage+1;
         if(contest(t.id)!=null||t.order<25){t.waiting=4;return;}
         t.waiting=q.need(k);if(t.waiting!=0){t.stalls++;return;}
@@ -658,10 +660,13 @@ public final class Expanse {
         for(Realm r:realms)r.trim();
     }
     public void validate(){
-        if(edition!=EDITION||towns.size()>LIMIT||realms.length!=8||wars.size()>2)throw new IllegalStateException("Unexpected frontier ledger");
+        if(edition!=EDITION||turn<0||remainder<0||towns.size()>LIMIT||realms.length!=8||wars.size()>2||log.size()>100||journeys.size()>8)throw new IllegalStateException("Unexpected frontier ledger");
         Set<Integer> unique=new HashSet<>();
         for(var battle:wars){
-            if(battle.attacker<=0||battle.attacker>7||battle.defender<=0||battle.defender>7||battle.arrival<=battle.start||
+            if(battle.id<=0||battle.destination<=0||battle.destination>towns.size()||battle.attacker==battle.defender||
+               battle.attacker<=0||battle.attacker>7||battle.defender<=0||battle.defender>7||battle.arrival<=battle.start||
+               battle.posts< -1||battle.posts>battle.local||battle.chargedA<0||battle.chargedA>battle.gone||
+               battle.chargedD<0||battle.chargedD>battle.foes||
                 battle.finish<battle.arrival||!unique.add(battle.id))throw new IllegalStateException("Bad campaign");
             battle.normalize();nextWar=Math.max(nextWar,battle.id+1);
         }
@@ -669,7 +674,8 @@ public final class Expanse {
         for(var j:journeys)nextJourney=Math.max(nextJourney,j.id+1);
         for(var j:journeys){
             if(j.id==0)j.id=nextJourney++;
-            if(j.people!=null&&j.people.length!=2||!unique.add(j.id)||j.house<0||j.house>7||j.role<1||j.role>4||j.amount<0||
+            if(j.base<=0||j.base>towns.size()||j.id<=0||j.people!=null&&j.people.length!=2||!unique.add(j.id)||
+               j.house<0||j.house>7||j.role<1||j.role>4||j.amount<0||j.load< -1||
                 j.arrival<=j.start||j.finish<=j.arrival||j.vitality==null||j.vitality.length!=2||
                 (j.lostMask&~3)!=0||j.load>j.amount)throw new IllegalStateException("Bad caravan");
             if(j.load<0&&turn>=j.arrival)j.load=j.amount;
@@ -678,9 +684,16 @@ public final class Expanse {
         for(Town t:towns){
             if(t!=town(t.id)||!unique.add(t.tile())||!Survey.inRange(t.x,t.z)||t.occupier>7||t.occupier< -1||
                t.builder<0||t.builder>7||t.stage< -1||t.stage>6||t.made<0||t.made>6||t.made>Math.max(0,t.stage)||
+               t.name==null||t.censusNote==null||t.reason==null||t.biome<0||t.biome>=CLIMATES.length||
                t.preserve.length>64||t.azimuth<0||t.azimuth>3||t.order<0||t.order>100||t.residents<0)
                throw new IllegalStateException("Bad charter "+t.id);
         }
-        for(Realm r:realms)if(r.launches>CAP||Math.min(r.grain,Math.min(r.wood,r.stone))<0)throw new IllegalStateException("Economy "+r.id);
+        for(int i=0;i<realms.length;i++){
+            Realm r=realms[i];
+            if(r==null||r.id!=i||r.launches<0||r.launches>CAP||r.men<0||r.treasury<0||r.delivery==null||
+                Math.min(r.grain,Math.min(r.wood,r.stone))<0)throw new IllegalStateException("Economy "+i);
+        }
+        if(lastBattle==null||lastCost==null||lastDelivery==null||log.stream().anyMatch(l->l==null||l.text==null))
+            throw new IllegalStateException("Invalid report");
     }
 }

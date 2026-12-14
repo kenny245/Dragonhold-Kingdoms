@@ -22,6 +22,12 @@ final class Charter {
     static Charter plan(Expanse.Town t){
         return cache.computeIfAbsent(t.builder*4+t.azimuth,k->new Charter(t.builder,t.azimuth));
     }
+    /** The cursor is the next unwritten task. A completed phase always stores zero. */
+    static boolean validCursor(Expanse.Town t){
+        if(t.cursor==0)return true;
+        return t.cursor>0&&t.made>=0&&t.made<6&&t.stage>t.made&&
+                t.cursor<plan(t).phases.get(t.made+1).size();
+    }
     boolean includes(int x,int z){return claimed.contains(x*256+z);}
     static Site base(Expanse.Town t){return new Site(t.builder,0,t.x,t.base,t.z,t.azimuth);}
     private Charter(int builder,int turn){

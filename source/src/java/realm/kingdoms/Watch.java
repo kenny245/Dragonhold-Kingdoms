@@ -34,6 +34,7 @@ public final class Watch {
     int playerCursor,postBudget,settleBudget;
     final Frontier frontier;
     final Court court;
+    private final String unavailable;
     static Frontier border(ServerLevel w){return live!=null&&live.world==w?live.frontier:null;}
     private final Random patrolRng;
     final boolean marked;
@@ -60,7 +61,8 @@ public final class Watch {
         f.addListener(net.minecraftforge.eventbus.api.EventPriority.LOWEST,false,
             net.minecraftforge.event.entity.EntityJoinWorldEvent.class,e->{
                 if(e.loadedFromDisk()&&e.getWorld() instanceof ServerLevel w&&e.getEntity() instanceof net.minecraft.world.entity.npc.Villager v&&
-                    ResidentIndex.slot(v)>=0&&w.getServer().overworld()!=null)Census.get(w.getServer().overworld()).adopt(v);
+                    ResidentIndex.slot(v)>=0&&live!=null&&live.court!=null&&live.world==w.getServer().overworld())
+                    live.book.adopt(v);
             });
         Frontier.register();
         Court.register();
@@ -68,8 +70,24 @@ public final class Watch {
     private Watch(ServerLevel w){
         world=w;chart=Site.chart(w);book=Census.get(w);landmarks=new Landmarks(w);
         marked=chart.home&&java.nio.file.Files.isRegularFile(w.getServer().getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT).resolve("data/dragonhold.guard"));
-        frontier=marked&&!chart.sites.isEmpty()?new Frontier(this,w):null;
-        court=new Court(this);
+        var justice=CourtBook.get(w);
+        boolean needsFrontier=marked&&!chart.sites.isEmpty();
+        var expansion=needsFrontier?Ledger.get(w):null;
+        var errors=new ArrayList<String>();
+        if(book==null)errors.add("户籍 "+Census.KEY+".dat");
+        if(justice==null)errors.add("司法 "+CourtBook.KEY+".dat");
+        if(needsFrontier&&expansion==null)errors.add("拓境 "+Ledger.KEY+".dat");
+        unavailable=String.join("、",errors);
+        // Partial activation could authorize orders with default loyalty or
+        // expire warrants against an incomplete map. Leave the books untouched.
+        if(errors.isEmpty()){
+            frontier=needsFrontier?new Frontier(this,w,expansion):null;
+            court=new Court(this,justice);
+            if(frontier!=null)frontier.sim.govern(court.loyalty(),court.rebellion());
+        }else{
+            court=null;frontier=null;
+            com.mojang.logging.LogUtils.getLogger().error("Dragonhold paused; cannot read {}",unavailable);
+        }
         patrolRng=new Random(w.getSeed()^w.getGameTime());
     }
     public static boolean recordsPlayerIncidents(net.minecraft.world.entity.npc.Villager v,Entity actor){
@@ -78,13 +96,16 @@ public final class Watch {
     }
     static Court court(Level w){return live!=null&&live.world==w?live.court:null;}
     private static void stop(ServerStoppedEvent e){
-        if(live!=null){live.court.market.clear();live.book.index.cancel();}
+        if(live!=null){
+            if(live.court!=null)live.court.market.clear();
+            if(live.book!=null)live.book.index.cancel();
+        }
         live=null;Site.clear();
     }
     private static void logout(PlayerEvent.PlayerLoggedOutEvent e){
         if(live!=null&&e.getPlayer() instanceof ServerPlayer p){
             live.players.remove(p.getUUID());
-            live.court.logout(p);
+            if(live.court!=null)live.court.logout(p);
             if(live.frontier!=null)live.frontier.remove(p.getUUID());
         }
     }
@@ -95,6 +116,10 @@ public final class Watch {
         var level=server.overworld();
         if(level==null||level.players().isEmpty()&&live==null)return;
         if(live==null||live.world!=level)live=new Watch(level);
+        if(live.court==null){
+            if(server.getTickCount()%20==0)live.dispatch();
+            return;
+        }
         if(!live.chart.sites.isEmpty())live.court.step();
         if(live.frontier!=null)live.frontier.step();
         if(server.getTickCount()%20==0&&!live.chart.sites.isEmpty())live.dispatch();
@@ -126,6 +151,14 @@ public final class Watch {
         return false;
     }
     private void dispatch(){
+        if(court==null){
+            for(var p:world.players())if(!players.containsKey(p.getUUID())){
+                players.put(p.getUUID(),new Traveller());
+                p.displayClientMessage(new TextComponent("§c龙冠诸国 · 账本读取失败或版本不兼容，原件已保留。§f"+unavailable),false);
+                p.displayClientMessage(new TextComponent("§e本次暂停王国经营、派遣、驻军、入住、司法和图志。请退出后核查版本或恢复匹配的完整存档，勿删除账本。"),false);
+            }
+            return;
+        }
         long now=world.getGameTime();
         postBudget=3;settleBudget=2;
         for(var it=active.entrySet().iterator();it.hasNext();){
@@ -189,6 +222,14 @@ public final class Watch {
     private void notify(ServerPlayer p,long now){
         var t=players.computeIfAbsent(p.getUUID(),k->new Traveller());
         if(t.welcome>0&&--t.welcome==0){
+            if(frontier!=null){
+                var blocked=frontier.sim.towns.stream().filter(Expanse.Town::invalidWork).toList();
+                if(!blocked.isEmpty()){
+                    var names=blocked.stream().limit(3).map(town->town.name).toList();
+                    p.displayClientMessage(new TextComponent("§e拓境账 · "+String.join("、",names)+
+                        (blocked.size()>3?"等 "+blocked.size()+" 处":"")+"工序编号越界，施工暂停，其他城镇照常运行。原件见 data/dragonkingdoms-recovery。"),false);
+                }
+            }
             boolean known=book.greeted(p);
             if(court.book.welcome.add(p.getUUID())||!known){
                 court.book.setDirty();
