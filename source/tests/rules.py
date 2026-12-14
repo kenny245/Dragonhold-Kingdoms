@@ -7,7 +7,7 @@ QA.mkdir(exist_ok=True,parents=True)
 gson=next(p for p in CLASSPATH if p.name.startswith('gson-'))
 out=QA/'rules'
 src=ROOT/'src/java/realm/kingdoms'
-compile_to([src/(n+'.java') for n in ('Justice','Crown','Survey','Expanse')]+sorted((ROOT/'tests/logic').glob('*.java')),out,[gson])
+compile_to([src/(n+'.java') for n in ('Justice','Crown','Survey','Expanse','Mandate')]+sorted((ROOT/'tests/logic').glob('*.java')),out,[gson])
 run([J17,'-Dfile.encoding=UTF-8','-Djava.awt.headless=true','-XX:ActiveProcessorCount=2','-Xmx350M','-cp',os.pathsep.join(map(str,[out,gson,ROOT/'src/resources'])),'realm.kingdoms.RuleChecks'])
 
 cases=QA/'replays/1.2.0'

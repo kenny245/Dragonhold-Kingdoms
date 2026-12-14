@@ -16,17 +16,17 @@ final class Market {
     private final Map<UUID,Visit> visits=new HashMap<>();
     private final Map<UUID,Bill> open=new HashMap<>();
     private record Visit(AbstractVillager npc,long at){}
-    private record Bill(AbstractVillager npc,int menu,MerchantOffers offers){}
+    private record Bill(AbstractVillager npc,MerchantMenu menu,MerchantOffers offers,int house,int site,int percent){}
     Market(Court court){this.court=court;}
     private boolean denied(ServerPlayer p,AbstractVillager v,Place at){
-        if(court.response.sealed(at.key())||court.response.frightened(v,at)){
-            court.hint(p,"§e市集暂歇，居民正在避难。",40);return true;
-        }
-        if(court.law.grade(p.getUUID(),at.house(),at.key(),court.time())>=REFUSE){
-            court.hint(p,"§c"+at.label()+"拒绝与你交易。按 J → R 查看案由和赈济办法。",55);
-            return true;
-        }
-        return false;
+        String reason;
+        if(court.response.sealed(at.key())||court.response.frightened(v,at))reason="§e市集暂歇，居民正在避难。";
+        else if(court.law.grade(p.getUUID(),at.house(),at.key(),court.time())>=REFUSE)
+            reason="§c"+at.label()+"拒绝与你交易。按 J → R 查看案由和赈济办法。";
+        else return false;
+        if(v.getTradingPlayer()==p)court.chat(p,reason);
+        else court.hint(p,reason,40);
+        return true;
     }
     void meet(PlayerInteractEvent.EntityInteract ev,ServerPlayer p,AbstractVillager v,Place place){
         if(denied(p,v,place)){
@@ -36,16 +36,42 @@ final class Market {
         }
         visits.put(p.getUUID(),new Visit(v,court.time()));
     }
+    private int price(ServerPlayer p,Place at){
+        var file=court.law.peek(p.getUUID(),at.house());
+        return file==null?0:file.trade(at.key(),court.time());
+    }
+    /** Check the same NPC, jurisdiction and price the player saw. This
+     * also runs immediately before vanilla processes a merchant click. */
+    boolean current(ServerPlayer p,MerchantMenu menu){
+        var b=open.get(p.getUUID());
+        if(b==null||b.menu!=menu)return true; // vanilla and other merchants
+        var v=b.npc;
+        if(p.containerMenu!=menu||v.getTradingPlayer()!=p||!v.isAlive()||v.isRemoved()){
+            if(p.containerMenu==menu)p.closeContainer();
+            close(p.getUUID());return false;
+        }
+        var place=court.map.home(v);
+        boolean same=Court.actual(p)&&p.level==court.world&&place!=null&&
+            place.house()==b.house&&place.key()==b.site&&menu.getOffers()==b.offers;
+        if(same&&denied(p,v,place)){interrupt(v);return false;}
+        if(!same||price(p,place)!=b.percent){
+            court.chat(p,"领地或报价已经变化，请重新打开交易。");
+            interrupt(v);return false;
+        }
+        return true;
+    }
     void open(ServerPlayer p,AbstractContainerMenu menu){
         if(!(menu instanceof MerchantMenu trade))return;
         Visit visit=visits.remove(p.getUUID());
-        if(visit==null||court.time()!=visit.at||visit.npc.getTradingPlayer()!=p||trade.getOffers()!=visit.npc.getOffers())return;
-        var place=court.map.home(visit.npc);if(place==null)return;
-        var f=court.law.peek(p.getUUID(),place.house());
-        int percent=f==null?0:f.trade(place.key(),court.time());
+        if(visit==null||visit.npc.getTradingPlayer()!=p||trade.getOffers()!=visit.npc.getOffers())return;
+        var place=court.map.home(visit.npc);
+        if(place==null||!Court.actual(p)||!visit.npc.isAlive()||denied(p,visit.npc,place)){
+            interrupt(visit.npc);return;
+        }
+        int percent=price(p,place);
         close(p.getUUID());
         var offers=trade.getOffers();
-        open.put(p.getUUID(),new Bill(visit.npc,menu.containerId,offers));
+        open.put(p.getUUID(),new Bill(visit.npc,trade,offers,place.house(),place.key(),percent));
         if(percent==0)return;
         boolean adjusted=false;
         for(var offer:offers)if(offer instanceof Quote quote){
@@ -79,9 +105,8 @@ final class Market {
         visits.values().removeIf(v->v.at<court.time());
         for(var id:List.copyOf(open.keySet())){
             var p=court.player(id);var b=open.get(id);
-            if(p==null||p.containerMenu.containerId!=b.menu||b.npc.getTradingPlayer()!=p||!b.npc.isAlive()){close(id);continue;}
-            Place place=court.map.home(b.npc);
-            if(place!=null&&denied(p,b.npc,place))interrupt(b.npc);
+            if(p==null){close(id);continue;}
+            current(p,b.menu);
         }
     }
 }

@@ -305,7 +305,9 @@ final class FrontierWorld {
         String json=new String(packet,java.nio.charset.StandardCharsets.UTF_8);
         expect(!json.contains("\"people\":")&&!json.contains("\"lastAt\":")&&!json.contains("\"vitality\":"),"no internal positions, UUIDs or health sent");
         expect(!json.contains("\"migrantIds\":")&&!json.contains("\"migrantHealth\":"),"no migrant identity or health on atlas");
-        return new com.google.gson.Gson().fromJson(json,Expanse.class);
+        // CP1 predates the live mandate and the protocol 2 decoder.
+        if("priorLoss".equals(System.getProperty("check.phase")))return new com.google.gson.Gson().fromJson(json,Expanse.class);
+        return Chronicle.decode(packet);
     }
     void reports()throws Exception{
         base();

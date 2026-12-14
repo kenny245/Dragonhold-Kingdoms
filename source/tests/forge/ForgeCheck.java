@@ -45,6 +45,9 @@ public final class ForgeCheck {
                 case "claimsOld" -> ClaimFixture.old(new Scenario(server,w),phase);
                 case "claimsRead" -> ClaimChecks.run(new Scenario(server,w),phase);
                 case "claimsLight","claimsUndo","claimsFree","claimsClosed" -> ClaimChecks.run(new Scenario(server,w),phase);
+                case "priorNotice" -> NoticeCase.prior(new Scenario(server,w));
+                case "notices","noticesice" -> Notices.run(new Scenario(server,w));
+                case "ownerOrders","ownerOrdersice" -> OwnerOrders.run(new Scenario(server,w));
                 case "cargo","cargoice" -> CargoChecks.run(new Scenario(server,w));
                 case "cut","sign","deliver","receipt" -> CargoChecks.restart(new Scenario(server,w),phase);
                 case "routes","routesice" -> CargoRoutes.run(new Scenario(server,w));

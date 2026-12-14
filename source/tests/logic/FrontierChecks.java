@@ -348,10 +348,40 @@ public final class FrontierChecks {
                 snapshots,peak,plain.towns.size(),plain.fought,plain.withdrawn,
                 Arrays.stream(plain.realms).mapToInt(x->x.missions).sum(),Arrays.stream(plain.realms).mapToInt(x->x.lostCrews).sum());
     }
+    static void mandates(){
+        for(int n:new int[]{29,30,31,85})for(boolean rebel:new boolean[]{false,true}){
+            var m=new Expanse();m.govern(n,rebel);var r=m.realms[0];var before=G.toJson(r);
+            boolean sign=n>=30&&!rebel;
+            ok(m.accepts()==sign&&!m.charter&&!m.departures(0),"can sign versus already signed");
+            m.permit(true);ok(m.charter==sign,"no unlawful signing");
+            if(!sign){ok(!m.send(geo,r,k->false)&&G.toJson(r).equals(before),"rejected order costs nothing");continue;}
+            var snap=G.toJson(m);
+            ok(m.preview(geo,k->true)==Launch.NO_SITE&&m.preview(geo,k->false)==Launch.READY,"same site eligibility");
+            ok(G.toJson(m).equals(snap),"preview is side effect free");
+            int grain=r.grain;r.grain=0;
+            ok(m.preview(geo,k->false)==Launch.SUPPLIES&&!m.send(geo,r,k->false),"funds change after display");
+            r.grain=grain;int home=r.home;r.home=17;
+            ok(m.preview(geo,k->false)==Launch.PEOPLE&&!m.send(geo,r,k->false),"short of households");
+            r.home=home;r.next=m.turn+1;ok(m.preview(geo,k->false)==Launch.WAIT,"cooldown");
+            r.next=m.turn;r.launches=CAP;ok(m.preview(geo,k->false)==Launch.LIMIT_REACHED,"cap");r.launches=0;
+            m.govern(99,true);ok(m.charter&&!m.accepts()&&m.preview(geo,k->false)==Launch.BLOCKED,"already signed in revolt");
+            ok(!m.send(geo,r,k->false),"cannot leave during revolt");m.permit(false);ok(!m.charter,"pause while revolting");
+        }
+        var m=new Expanse();m.permit(true);var r=m.realms[0];
+        ok(m.send(geo,r,k->false),"existing expedition");
+        var t=m.town(1);r.next=m.turn;ok(m.preview(geo,k->false)==Launch.PREVIOUS,"first charter pending");
+        m.govern(29,false);m.permit(false);int launch=r.launches;
+        for(int n=0;n<20;n++)m.advance(geo,k->false,false);
+        ok(t.stage>=1&&t.age>0&&r.launches==launch&&!m.charter,"existing route and old town continue at 29");
+        var trip=caravan();trip.govern(12,false);trip.permit(false);
+        trip.advance(geo,k->false,false);trip.advance(geo,k->false,false);
+        ok(trip.realms[0].received==20,"existing shipment still settles");
+        System.out.println("CP8 signature, current order, funds, households, cap, site, cooldown, pause and existing routes PASS");
+    }
     public static void main(String[] args)throws Exception{
         geo=OldBehaviour.survey();
         historic(Path.of(args[0]));
-        monotone();muster();camps();expeditions();stores();localCargo();migrations();settledProduction();endurance();
+        monotone();muster();camps();expeditions();stores();localCargo();migrations();settledProduction();mandates();endurance();
         System.out.println("FRONTIER PASS "+tests);
     }
 }

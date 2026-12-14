@@ -38,10 +38,12 @@ final class Response {
     }
     Response(Court c){court=c;world=c.world;watch=c.watch;}
     boolean live(){return !alarms.isEmpty();}
-    boolean sealed(int k){
-        for(Scene s:alarms)if(s.local&&s.gate==k&&s.bell&&s.ends>court.time())return true;
-        return false;
+    long sealedUntil(int k){
+        long end=0;
+        for(Scene s:alarms)if(s.local&&s.gate==k&&s.bell)end=Math.max(end,s.ends);
+        return end;
     }
+    boolean sealed(int k){return sealedUntil(k)>court.time();}
     boolean paused(Expanse.Town t){
         for(var s:alarms)if(s.ends>court.time()&&s.danger&&
                 (s.local&&s.gate==FRONTIER+t.id||Math.abs(s.noise.getX()-t.x)<38&&Math.abs(s.noise.getZ()-t.z)<38))return true;

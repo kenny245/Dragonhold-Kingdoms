@@ -24,6 +24,7 @@ public final class FrontierBook extends Screen {
     static {for(int i=0;i<11;i++)FLAGS[i]=ResourceLocation.tryParse(Kingdoms.ID+":textures/gui/seal_"+i+".png");}
     static int realm=0,place=0;
     int ox,oy,mode,offset,confirm,hover=-1,page,online;
+    boolean requested;
     float scale;
     private String tip="";
     final List<Town> view=new ArrayList<>();
@@ -181,10 +182,7 @@ public final class FrontierBook extends Screen {
     private String condition(Expanse m,Town t){
         if(t.invalidWork())return "工序异常";
         if(t.frozen)return t.fallen()?"荒镇":t.facilities()>0?label(t.facilities()):"待设营";
-        if(t.occupier==0&&Reputation.currentBook!=null){
-            var row=Reputation.currentBook.rows().get(0);
-            if(row.revolt()||row.loyalty()<30&&t.stage<1)return "待命";
-        }
+        if(t.occupier==0&&m.rebelling())return "待命";
         if(t.fallen())return "荒镇";
         if(!m.active(t.occupier))return "暂停";
         if(m.contest(t.id)!=null)return "交战";
@@ -215,7 +213,7 @@ public final class FrontierBook extends Screen {
             for(Journey j:m.journeys)if(j.house==realm)tip=j.mission()+" · 剩 "+j.survivors()+" 人，"+(j.back(m.turn)?"返程载货 "+j.carrying()+j.unit():"尚未取货");
         }
         if(view.isEmpty()){
-            mid(g,realm==0&&!m.charter?"橙旗王室尚未签发拓境令":"侦察队正在准备下一次远行",MID,134,WHITE);
+            mid(g,realm==0&&Chronicle.owner?Chronicle.launch.label:realm==0&&!m.charter?"橙旗王室尚未签发拓境令":"侦察队正在准备下一次远行",MID,134,WHITE);
             mid(g,"王室自备物资，不动玩家库存",MID,151,MUTED);
         }
         for(int i=0;i<4&&i+page*4<view.size();i++){
@@ -276,11 +274,14 @@ public final class FrontierBook extends Screen {
         }
         boolean active=realm==0&&Chronicle.owner;
         if(active){
-            var standing=Reputation.currentBook;
-            boolean refused=standing!=null&&(standing.rows().get(0).revolt()||standing.rows().get(0).loyalty()<30);
-            String label=refused&&!m.charter?"民心不足 · R 查看":confirm>0?m.charter?"确认暂停新派遣":"确认派遣开拓队":m.charter?"暂缓新派遣":"签发橙旗拓境令";
+            if(confirm>0&&(requested==m.charter||requested&&!m.accepts()))confirm=0;
+            String label=confirm>0?(requested?"确认签发拓境令":"确认暂停新派遣"):
+                m.charter?"已签令 · 暂停新队":!m.accepts()?(m.rebelling()?"叛乱 · R 查看":"民心不足 · R 查看"):"未签令 · 签发";
             button(g,label,344,236,133,in(mx,my,344,236,133,15),confirm>0);
-            if(in(mx,my,344,236,133,15))tip=refused?"恢复民心并平息叛乱后可出发":m.charter?"只暂停新队，旧镇生产与在途任务继续":"仅用王室物资，最多建立四处橙旗聚落";
+            if(in(mx,my,344,236,133,15)){
+                tip=m.mandate().reason()+"  ·  "+(m.charter?"已签令":"未签令")+"  ·  "+Chronicle.launch.label;
+                tip+="\n"+(m.charter?"可暂停新队，保留原城镇和在途行程":"开拓使用王室物资，最多建立 "+CAP+" 处橙旗聚落");
+            }
         }else right(g,"滚轮选国  ·  Tab 返回",RIGHT,240,MUTED);
     }
     private static final int FAINT=0xffb2b8ac;
@@ -388,11 +389,13 @@ public final class FrontierBook extends Screen {
             }
             if(place>0&&in(x,y,LEFT,236,73,15)){guide(place);return true;}
             if(realm==0&&Chronicle.owner&&in(x,y,344,236,133,15)){
-                var standing=Reputation.currentBook;
-                if(!m.charter&&standing!=null&&(standing.rows().get(0).revolt()||standing.rows().get(0).loyalty()<30)){
+                if(!m.charter&&!m.accepts()){
                     turn();minecraft.setScreen(new Standing(this,0));return true;
                 }
-                if(confirm>0){Chronicle.seal(!m.charter);confirm=0;}else confirm=85;
+                if(confirm>0){
+                    if(requested!=m.charter)Chronicle.seal(requested);
+                    confirm=0;
+                }else{requested=!m.charter;confirm=85;}
                 turn();return true;
             }
         }else if(mode==1){

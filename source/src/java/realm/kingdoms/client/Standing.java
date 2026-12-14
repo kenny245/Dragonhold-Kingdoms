@@ -98,6 +98,7 @@ public final class Standing extends Screen {
         fillBox(g,past?210:154,107,37,1,GOLD);
         if(pages>1)right(g,"<   "+(page+1)+" / "+pages+"   >",459,97,WHITE);
         else right(g,past?"最近记录在前":"点击地名开启指引",459,97,SUB);
+        String detail=null;
         for(int i=0;i<4;i++){
             int k=page*4+i,yy=111+i*16;
             if(past){
@@ -109,6 +110,7 @@ public final class Standing extends Screen {
             }
             if(k>=r.towns().size())break;
             var point=r.towns().get(k);boolean here=rep.seat()==point.key();
+            if(hit(x,y,152,yy,310,15)&&font.width(point.detail())>215)detail=point.detail();
             fillBox(g,152,yy,310,15,hit(x,y,152,yy,310,15)?0xff3a5054:here?0xff634729:i%2==0?0xff17292f:0xff1b3036);
             text(g,(here?"◆ ":"")+point.site(),156,yy+3,84,here?GOLD:WHITE);
             text(g,point.detail(),244,yy+3,215,point.grade()>=Justice.REFUSE?RED:point.grade()==Justice.OBSERVE||point.detail().contains("在途")?GOLD:TEAL);
@@ -125,7 +127,7 @@ public final class Standing extends Screen {
             frame(g,275,221,183,19,confirm>0?GOLD:LINE,confirm>0?0xff843f26:hot?0xff6e4627:INK);
             middle(g,(confirm>0?"确认支付 ":"自愿赈济  ")+Justice.COST+" 颗普通绿宝石",366,226,confirm>0?IVORY:GOLD);
             text(g,"仅扣背包 · 点击两次",155,226,114,IVORY);
-        }else text(g,flag==0?"民心低于 30 暂停派遣，达到 85 拓境加快。":"赈济每份 8 颗绿宝石，脱战后再办理。",155,225,303,SUB);
+        }else text(g,flag==0?"民心低于 "+Mandate.MINIMUM+" 暂停新派遣，85 起拓境加快。":"赈济每份 "+Justice.COST+" 颗普通绿宝石。",155,225,303,SUB);
         text(g,rep.news(),155,244,302,0xffcab181);
         if(help){
             frame(g,149,47,318,206,LINE,INK);
@@ -137,13 +139,17 @@ public final class Standing extends Screen {
                 "修复关系",
                 "潜行、手持面包右击缺两颗心的伤员。不能刚伤人就领功。",
                 "守城、抵御野龙能赢得优待。重案只能逐份赔偿。",
-                "等最后一桩案子两分钟，脱战 15 秒后可用普通绿宝石赈济。",
+                "案后等 "+Justice.AFTER_CASE/20+" 秒，赈济间隔 "+Justice.AFTER_PAYMENT/20+" 秒，脱战满 "+Justice.PEACE_TICKS/20+" 秒。",
                 "橙旗民心",
-                "低于 55 发展放缓，42 以下有人离乡，低于 30 停派新队。",
+                "低于 55 发展放缓，42 以下有人离乡，低于 "+Mandate.MINIMUM+" 停派新队。",
                 "低于 22 禁卫抗命。民心不高于 12 持续三分钟会叛乱。",
                 "守护臣民、驻城维持安定或赈济。平乱须清偿并恢复到 40。"
             };
             for(int n=0;n<notes.length;n++)text(g,notes[n],156,54+16*n,303,n%4==0?GOLD:IVORY);
+        }
+        if(!help&&detail!=null){
+            int w=Math.min(W-20,font.width(detail)+12);
+            frame(g,W-10-w,y-20,w,16,LINE,INK);text(g,detail,W-4-w,y-16,w-12,IVORY);
         }
         g.popPose();
     }

@@ -28,8 +28,7 @@ public record Reputation(int current,int seat,String news,List<Row> rows){
                 if(p!=null&&realm(o.flag))net.enqueueWork(()->{
                     var service=Watch.court(p.level);
                     if(service==null)return;
-                    var f=service.law.peek(p.getUUID(),o.flag);
-                    if(f!=null&&f.last==o.stamp&&f.debt==o.due)service.pay(p,o.flag);
+                    service.pay(p,o.flag,o.due,o.stamp);
                 });
                 net.setPacketHandled(true);
             },Optional.of(NetworkDirection.PLAY_TO_SERVER));
@@ -70,7 +69,7 @@ public record Reputation(int current,int seat,String news,List<Row> rows){
         }
         return new Reputation(h,here,news,List.copyOf(rows));
     }
-    private static String left(long when,long now){
+    static String left(long when,long now){
         return (Math.max(0,when-now)+19)/20+" 秒";
     }
     private static Entry notice(Court c,Place site,UUID id,File f,long now){
@@ -78,27 +77,36 @@ public record Reputation(int current,int seat,String news,List<Row> rows){
         int grade=f==null?CLEAR:f.grade(key,now);
         long arriving=c.law.nextNews(id,site.house(),key);
         Mark m=f==null?null:f.seals.get(key);
+        long sealed=c.response.sealedUntil(key);
+        long trade=m==null?sealed:Math.max(m.tradeAt(),sealed);
+        if(grade==EXPEL)c.refreshAt(m.returnAt());
+        if(grade==REFUSE||grade==EXPEL)c.refreshAt(trade);
         String info=switch(grade){
             case WANTED->f.revolt?"叛军据守 · 禁止靠近":"已接通缉令 · 见面追捕";
-            case EXPEL->"驱逐 · 暂勿返回 "+left(m.safeAfter(),now);
-            case REFUSE->"拒绝交易 · 等 "+left(m.safeAfter(),now);
+            case EXPEL->"驱逐 · "+left(m.returnAt(),now)+"后可返回 · "+left(trade,now)+"后可交易";
+            case REFUSE->"可返回 · 拒市还剩 "+left(trade,now);
             case OBSERVE->"卫兵观察 · 报价提高";
-            default->f!=null&&f.esteem>=10?"可通行 · 优待价":"可通行 · 正常交易";
+            default->f!=null&&f.trade(key,now)<0?"可通行 · 优待价":"可通行 · 正常交易";
         };
-        if(arriving!=Long.MAX_VALUE&&grade!=WANTED)info="通缉文书在途 · 约 "+left(arriving,now);
-        for(var s:c.response.alarms)if(s.local&&s.gate==key&&s.ends>now){
-            if(s.bell)info="全镇警报 "+left(s.ends,now)+(grade==WANTED?" · 通缉":" · 封街");
-            else if(grade<REFUSE)info=s.proven&&id.equals(s.culprit)?"警戒中 · 已认出你 "+left(s.ends,now):"调查中 · 身份未明";
+        if(arriving!=Long.MAX_VALUE&&grade!=WANTED)
+            info=grade>=REFUSE?info+" · 文书在途":"通缉文书在途 · 约 "+left(arriving,now);
+        if(sealed>now){
+            c.refreshAt(sealed);
+            if(grade<REFUSE)info="全镇警报 · 暂停交易 "+left(sealed,now);
+            else info+=" · 封街";
             grade=Math.max(grade,OBSERVE);
-            if(s.bell)break;
+        }else if(grade<REFUSE&&arriving==Long.MAX_VALUE){
+            for(var s:c.response.alarms)if(s.local&&s.gate==key&&s.ends>now){
+                info=s.proven&&id.equals(s.culprit)?"警戒中 · 已认出你 "+left(s.ends,now):"调查中 · 身份未明";
+                grade=Math.max(grade,OBSERVE);break;
+            }
         }
         return new Entry(key,grade,site.label(),info);
     }
     static Reputation make(Court c,ServerPlayer player){
         UUID who=player.getUUID();long now=c.time();
         Place here=c.map.at(player.getBlockX(),player.getBlockZ());
-        boolean owner=c.world.getServer().isSingleplayerOwner(player.getGameProfile());
-        boolean quiet=c.atPeace(player);
+        boolean owner=Court.owner(player);
         List<Row> rows=new ArrayList<>();
         String news=c.book.bulletin;
         if(news.isEmpty()||now-c.book.bulletinAt>3600)news="各国独立记案。按 R 返回图志。";
@@ -132,20 +140,16 @@ public record Reputation(int current,int seat,String news,List<Row> rows){
                 if(debt==0)rank="待报";
             }
             if(f!=null&&f.needsRelief(h,now)){
-                if(!quiet)recovery="先远离交战区域，脱战至少 15 秒。";
-                else if(runner!=Long.MAX_VALUE)recovery="仍有证言在途中，请等候裁定。";
-                else if(f.readyAt()>now)recovery="可赈济前还需 "+left(f.readyAt(),now)+"。重案须逐份赔偿。";
-                else if(owner&&Court.actual(player)){
-                    payment=true;
-                    recovery=debt>0?"一次赔偿抵一份重案。普通战功不能抵罪。":"可用赈济化解怨气，也可救助居民。";
-                }else recovery="赔偿须由单人世界主人在主世界生存模式办理。";
+                var decision=owner?c.payment(player,h):Court.Payment.denied("赈济须由单人世界主人办理。");
+                payment=decision.allowed();
+                recovery=payment?(debt>0?"一次赔偿抵一份重案。普通战功不能抵罪。":"可用赈济化解怨气，也可救助居民。"):decision.message();
             }
             if(h==Crown.WOLVES){
                 rank="敌对";recent="绯狼团主动劫掠，正当自卫不会获罪。";
                 thanks="绯狼团不接受赈济，也不参与诸国通缉。";
                 recovery="保护居民免遭劫掠，可以获得当地信任。";
             }
-            rows.add(new Row(score,debt,loyalty,f==null?0:f.dead,rebel,f==null?0:f.last,
+            rows.add(new Row(score,debt,loyalty,f==null?0:f.dead,rebel,f==null?0:f.quoteStamp(),
                     rank,recent,thanks,recovery,payment,List.copyOf(towns),f==null?List.of():List.copyOf(f.history)));
         }
         return new Reputation(here==null?-1:here.house(),here==null?-1:here.key(),news,List.copyOf(rows));

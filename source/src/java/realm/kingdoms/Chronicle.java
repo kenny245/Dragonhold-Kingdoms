@@ -12,25 +12,36 @@ import net.minecraftforge.network.simple.SimpleChannel;
  * Client -> server has a single boolean and is restricted to the integrated world's owner. */
 public final class Chronicle {
     private static final SimpleChannel BUS=NetworkRegistry.newSimpleChannel(
-            ResourceLocation.tryParse(Kingdoms.ID+":frontier"),()->"1","1"::equals,"1"::equals);
+            ResourceLocation.tryParse(Kingdoms.ID+":frontier"),()->"2","2"::equals,"2"::equals);
     public static volatile Expanse current;
     public static boolean owner;
-    private static final Gson VIEW=new GsonBuilder().addSerializationExclusionStrategy(new ExclusionStrategy(){
+    public static Expanse.Launch launch=Expanse.Launch.UNSIGNED;
+    // The live signing decision is derived from the court. It is omitted
+    // from the save, and is the only transient field sent to the charter desk.
+    private static final Gson VIEW=new GsonBuilder().excludeFieldsWithModifiers(java.lang.reflect.Modifier.STATIC)
+        .addSerializationExclusionStrategy(new ExclusionStrategy(){
         public boolean shouldSkipClass(Class<?> ignored){return false;}
         public boolean shouldSkipField(FieldAttributes f){
+            if(f.hasModifier(java.lang.reflect.Modifier.TRANSIENT))return f.getDeclaredClass()!=Mandate.class;
             return switch(f.getName()){case "preserve","rejected","clock","spent","cursor","effects","people","vitality","lastAt","nextFamily","claimUntil","cargoX","cargoY","cargoZ","migrantIds","migrantHealth"->true;default->false;};
         }
     }).create();
-    private record Report(boolean grant,byte[] data){}
+    record Report(boolean grant,Expanse.Launch launch,byte[] data){
+        void write(FriendlyByteBuf buf){
+            buf.writeBoolean(grant);buf.writeEnum(launch);buf.writeByteArray(data);
+        }
+        static Report read(FriendlyByteBuf buf){
+            return new Report(buf.readBoolean(),buf.readEnum(Expanse.Launch.class),buf.readByteArray(140000));
+        }
+    }
     private record Permit(boolean granted){}
     static void register(){
-        BUS.registerMessage(0,Report.class,(p,buf)->{buf.writeBoolean(p.grant);buf.writeByteArray(p.data);},
-             buf->new Report(buf.readBoolean(),buf.readByteArray(140000)),(p,ctx)->{
+        BUS.registerMessage(0,Report.class,Report::write,Report::read,(p,ctx)->{
                  var net=ctx.get();
                  net.enqueueWork(()->{
-                     Expanse exp=VIEW.fromJson(new String(p.data,StandardCharsets.UTF_8),Expanse.class);
+                     Expanse exp=decode(p.data);
                      if(exp.realms.length!=8||exp.towns.size()>Expanse.LIMIT||exp.log.size()>100||exp.wars.size()>2)return;
-                     current=exp;owner=p.grant;
+                     owner=p.grant;launch=p.launch;current=exp;
                  });
                  net.setPacketHandled(true);
              },Optional.of(NetworkDirection.PLAY_TO_CLIENT));
@@ -39,15 +50,20 @@ public final class Chronicle {
                 var net=ctx.get();ServerPlayer sender=net.getSender();
                 if(sender!=null)net.enqueueWork(()->{
                     Frontier f=Watch.border(sender.getLevel());
-                    if(f!=null&&f.allowed(sender))f.toggle(sender,p.granted);
+                    if(f!=null)f.toggle(sender,p.granted);
                 });
                 net.setPacketHandled(true);
              },Optional.of(NetworkDirection.PLAY_TO_SERVER));
     }
+    static Expanse decode(byte[] data){return VIEW.fromJson(new String(data,StandardCharsets.UTF_8),Expanse.class);}
     static byte[] view(Expanse sim){return VIEW.toJson(sim).getBytes(StandardCharsets.UTF_8);}
+    static Report report(ServerPlayer player,Frontier f){
+        boolean allowed=f.allowed(player);
+        var status=allowed?f.sim.preview(f.geo,f.ledger::reserved):Expanse.Launch.UNSIGNED;
+        return new Report(allowed,status,view(f.sim));
+    }
     static void send(ServerPlayer player,Frontier f){
-        byte[] payload=view(f.sim);
-        BUS.send(PacketDistributor.PLAYER.with(()->player),new Report(f.allowed(player),payload));
+        BUS.send(PacketDistributor.PLAYER.with(()->player),report(player,f));
     }
     public static void seal(boolean value){if(owner&&current!=null)BUS.sendToServer(new Permit(value));}
 }

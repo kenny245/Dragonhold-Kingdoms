@@ -46,6 +46,8 @@ final class Court implements Justice.Sink {
     private long handId;
     long quietSince=-1;
     private boolean update=true;
+    private long nextNotice=Long.MAX_VALUE;
+    void refreshAt(long at){if(at>time())nextNotice=Math.min(nextNotice,at);}
     record Hand(long at,long action,boolean helping){}
     record Threat(int house,int key,long until,boolean dragon){}
     record HitKey(UUID player,int flag,int seat,long action,boolean identified){}
@@ -63,6 +65,7 @@ final class Court implements Justice.Sink {
         this.watch=watch;world=watch.world;map=new Territory(watch);
         book=Objects.requireNonNull(register);law=book.law;
         response=new Response(this);market=new Market(this);
+        for(var p:world.players())recognize(p);
     }
     static void register(){
         var bus=MinecraftForge.EVENT_BUS;
@@ -312,25 +315,54 @@ final class Court implements Justice.Sink {
         }
         if(target instanceof AbstractVillager v)market.meet(ev,p,v,place);
     }
+    private long calmAt(ServerPlayer p){return lastFought.getOrDefault(p.getUUID(),OLD)+PEACE_TICKS;}
     boolean atPeace(ServerPlayer p){
-        return time()-lastFought.getOrDefault(p.getUUID(),OLD)>=300&&!response.inCombat(p);
+        return time()>=calmAt(p)&&!response.inCombat(p);
     }
-    void pay(ServerPlayer p,int h){
-        if(!world.getServer().isSingleplayerOwner(p.getGameProfile()))return;
+    static boolean owner(ServerPlayer p){
+        var server=p.getServer();
+        return server!=null&&!server.isDedicatedServer()&&server.isSingleplayerOwner(p.getGameProfile());
+    }
+    // A price is valid for the specific incident and the most recent payment.
+    // Replaying an old quote after its cooldown cannot pay a second instalment.
+    void pay(ServerPlayer p,int h,int quotedDebt,long stamp){
+        if(!owner(p)||p.level!=world||!realm(h))return;
+        var f=law.peek(p.getUUID(),h);
+        if(f==null||!f.matches(quotedDebt,stamp)){
+            chat(p,"赈济条件已变化，请重新核对。未扣除物品。");update=true;return;
+        }
         relief(p,h);
     }
-    void relief(ServerPlayer p,int h){
-        if(!actual(p)||!realm(h)||p.level!=world)return;
-        var who=p.getUUID();
-        if(!atPeace(p)||!law.canPay(who,h,time())){
-            hint(p,"§e请先离开交战现场，等报信和冷静期结束。",25);update=true;return;
+    private static boolean plain(net.minecraft.world.item.ItemStack item){
+        return item.is(Items.EMERALD)&&!item.hasTag();
+    }
+    record Payment(boolean allowed,String message){
+        static Payment denied(String reason){return new Payment(false,reason);}
+    }
+    Payment payment(ServerPlayer p,int h){
+        if(!actual(p)||p.level!=world||!realm(h))return Payment.denied("需在主世界生存模式办理。");
+        if(!atPeace(p)){
+            long end=calmAt(p);refreshAt(end);
+            return Payment.denied(end>time()?"避开追兵，脱战等待还剩 "+Reputation.left(end,time())+"。":"仍有追兵，先离开交战区。");
         }
-        var bag=p.getInventory();int count=0;
-        for(var item:bag.items)if(item.is(Items.EMERALD)&&!item.hasTag())count+=item.getCount();
-        if(count<COST){chat(p,"背包里需要 "+COST+" 颗普通绿宝石，物品未扣除。");return;}
-        if(!law.pay(who,h,time(),this))return;
-        int due=COST;
-        for(var item:bag.items)if(item.is(Items.EMERALD)&&!item.hasTag()){
+        switch(law.relief(p.getUUID(),h,time())){
+            case NONE: return Payment.denied("当前无需赈济。");
+            case TESTIMONY: return Payment.denied("仍有证言在途中，请等候裁定。");
+            case COOLDOWN:
+                long due=law.peek(p.getUUID(),h).readyAt();refreshAt(due);
+                return Payment.denied("可赈济前还需 "+Reputation.left(due,time())+"。重案须逐份赔偿。");
+            case READY: break;
+        }
+        int count=0;
+        for(var item:p.getInventory().items)if(plain(item))count+=item.getCount();
+        return count<COST?Payment.denied("需 "+COST+" 颗普通绿宝石，背包现有 "+count+" 颗。"):new Payment(true,"");
+    }
+    void relief(ServerPlayer p,int h){
+        var decision=payment(p,h);
+        if(!decision.allowed){chat(p,decision.message+"未扣除物品。");update=true;return;}
+        if(!law.pay(p.getUUID(),h,time(),this))return;
+        var bag=p.getInventory();int due=COST;
+        for(var item:bag.items)if(plain(item)){
             int n=Math.min(due,item.getCount());item.shrink(n);due-=n;if(due==0)break;
         }
         bag.setChanged();p.inventoryMenu.broadcastChanges();dirty();
@@ -359,29 +391,35 @@ final class Court implements Justice.Sink {
             lastFought.values().removeIf(t->now-t>600);
             if(law.forward(map.sites.values(),now))dirty();
         }
-        if(watch.frontier!=null)watch.frontier.sim.govern(loyalty(),rebellion());
-        if(update&&now%10==0)sync();
+        if(watch.frontier!=null)watch.frontier.govern();
+        if(now>=nextNotice){nextNotice=Long.MAX_VALUE;sync(true);}
+        else if(update&&now%10==0)sync(false);
+    }
+    void recognize(ServerPlayer p){
+        if(!p.getUUID().equals(book.ruler)&&owner(p)){
+            book.ruler=p.getUUID();dirty();
+        }
     }
     void second(){
         long now=time();
         market.clean();
         book.review(now);response.second();
         for(ServerPlayer p:world.players()){
-            if(!world.getServer().isSingleplayerOwner(p.getGameProfile()))continue;
-            if(!p.getUUID().equals(book.ruler)){book.ruler=p.getUUID();dirty();}
+            if(!owner(p))continue;
+            recognize(p);
             var local=map.at(p.getBlockX(),p.getBlockZ());
             if(actual(p)&&local!=null&&local.house()==0&&atPeace(p)&&!response.sealed(local.key())){
                 if(quietSince<0)quietSince=now;
                 if(now-quietSince>=MINUTE&&law.stability(p.getUUID(),now,this)){dirty();quietSince=now;}
             }else quietSince=-1;
         }
-        sync();
+        sync(false);
     }
-    private void sync(){
+    private void sync(boolean boundary){
         for(var p:world.players()){
             long since=time()-lastDelivery.getOrDefault(p.getUUID(),OLD);
-            if(!update&&since<((response.live()||!law.runners.isEmpty()||!law.letters.isEmpty())?20:80))continue;
-            if(since<10)continue;
+            if(!boundary&&!update&&since<((nextNotice!=Long.MAX_VALUE||response.live()||!law.runners.isEmpty()||!law.letters.isEmpty())?20:80))continue;
+            if(!boundary&&since<10)continue;
             Reputation.send(this,p);lastDelivery.put(p.getUUID(),time());
         }
         update=false;

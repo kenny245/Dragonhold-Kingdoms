@@ -15,6 +15,7 @@
 | [v1.2.1-cp5](https://github.com/kenny245/Dragonhold-Kingdoms/tree/v1.2.1-cp5/source) | 核实旧王都空户 · Verify legacy fixed-site households |
 | [v1.2.1-cp6](https://github.com/kenny245/Dragonhold-Kingdoms/tree/v1.2.1-cp6/source) | 扩建受阻时保留城镇经营 · Keep established towns working during construction holds |
 | [v1.2.1-cp7](https://github.com/kenny245/Dragonhold-Kingdoms/tree/v1.2.1-cp7/source) | 容量满额时保护与撤销 · Retain reversible edits under pressure |
+| [v1.2.1-cp8](https://github.com/kenny245/Dragonhold-Kingdoms/tree/v1.2.1-cp8/source) | 统一权限与分段时限 · Align reports and live server decisions |
 
 以下专项命令以当前检出为准。复建早期检查点时使用其标签中的说明。
 Use the instructions in the matching tag when building earlier checkpoints.
@@ -207,6 +208,24 @@ python -B tests/quiet.py reuse claimsRestart
 拓境账本格式 5 支持读取格式 2 至 4。旧档只标记整块保护区的位置仍会保留。请勿删掉保护标记强行复工。回退时使用与旧程序匹配的完整世界。
 
 The paired controls fill the ledger with simultaneous edits, then place and remove a real torch. The tests check construction, roads, the exact vertical interval, pending verification on shutdown and retention of old protected parcels. The last two commands require the verified CP6 JAR. Edition 5 reads editions 2–4. Keep the pre-upgrade world for rollback.
+
+## CP8 · 时限与权限 / Deadlines and permissions
+
+```powershell
+python -B tests/quiet.py notices
+python -B tests/quiet.py reuse notices ice
+python -B tests/quiet.py reuse ownerOrders
+python -B tests/quiet.py reuse ownerOrders ice
+```
+
+将单独复建、核对过散列的 [CP7](https://github.com/kenny245/Dragonhold-Kingdoms/tree/v1.2.1-cp7/source) JAR 放入 `.build`，可用 `python -B tests/quiet.py reuse priorNotice` 复现上一版的提示偏差，以及商店已打开、权限刚失效时仍能成交的问题。
+
+- 36 点本地标记在没有其他事件时，4,200 刻后可返城，12,600 刻后恢复交易。声望簿按剩余时长向上取整到秒。通缉、追击和警报仍按实际情况处理。
+- 无叛乱时，民心达到 30 可以签令。民心门槛只决定新派遣，已签令时仍可暂停。物资、人口、名额、间隔、前队进度和选址另行决定出发条件。施工、离乡、禁卫抗命仍使用各自的原有规则。
+- `notices` 核验实际消息编解码、访客权限、商店点击和结算。专用测试服默认不承认世界主人。只有 `ownerOrders` 两个测试在临时 `check.jar` 中给测试服的合成玩家分配主人角色。正式模组不含该测试类或测试配置。
+- 拓境账本沿用格式 5。拓境志消息协议升至 2，客户端与服务端请配套使用同一检查点。切换版本保留完整世界副本。
+
+In a 36-point case without further events, expulsion ends at tick 4,200 and trade resumes at tick 12,600. Ordinary visitors and the simulated host have separate fixtures. Only the two `ownerOrders` tests attach the synthetic owner fixture to a disposable GameTestServer copy. Production builds exclude test classes and test hooks. The tests check the real report codecs, current decisions at confirmation, repeated relief requests, and normal and quick-move purchases in actual merchant menus. Build CP7 separately for the negative control. CP8 retains ledger edition 5 and uses frontier channel version 2. Use matching game and server builds.
 
 ## 恢复 / Recovery
 

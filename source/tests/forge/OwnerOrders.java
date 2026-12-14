@@ -1,0 +1,87 @@
+package realm.kingdoms;
+
+import java.util.*;
+import io.netty.buffer.Unpooled;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.*;
+import static realm.kingdoms.ForgeCheck.say;
+import static realm.kingdoms.Expanse.Launch;
+import static realm.kingdoms.FrontierWorld.*;
+
+/** Requests from a synthetic owner in a disposable GameTest world. Production
+ * ownership checks, both messages, and both server actions are unmodified. */
+final class OwnerOrders {
+    final Scenario a;
+    final FrontierWorld x;
+    final Justice.File file;
+    OwnerOrders(Scenario s)throws Exception{
+        a=s;x=new FrontierWorld(a);x.prepare(X,Z,4);x.base();
+        x.expect(Court.owner(a.hero)&&a.hero.getUUID().equals(a.c.book.ruler),"synthetic integrated owner");
+        x.m.towns.clear();put(x.f,"geo",OldWorld.geo());x.f.reserve();x.cRefresh();
+        a.law.help(a.hero.getUUID(),0,new UUID(5,8),Justice.Help.CARE,a.c.time(),a.c);
+        file=a.law.peek(a.hero.getUUID(),0);
+    }
+    private void report(Mandate gate,boolean signed,Launch status){
+        x.f.govern();
+        var before=BookIO.JSON.toJson(x.m);
+        var buf=new FriendlyByteBuf(Unpooled.buffer());
+        try{
+            Chronicle.report(a.hero,x.f).write(buf);
+            var data=Chronicle.Report.read(buf);
+            var m=Chronicle.decode(data.data());
+            x.expect(data.grant()&&m.mandate()==gate&&m.charter==signed&&data.launch()==status&&buf.readableBytes()==0,
+                "live order report "+m.mandate()+"/"+m.charter+"/"+data.launch());
+        }finally{buf.release();}
+        x.expect(before.equals(BookIO.JSON.toJson(x.m)),"preview never sends, pays, or changes a cooldown");
+    }
+    private void orders(){
+        var r=x.m.realms[0];
+        file.loyalty=30;report(Mandate.ELIGIBLE,false,Launch.UNSIGNED);
+        file.loyalty=29;x.f.toggle(a.hero,true);
+        report(Mandate.LOW_MORALE,false,Launch.UNSIGNED);
+        x.expect(r.launches==0,"changed authority blocked");
+        file.loyalty=30;r.grain=0;x.f.toggle(a.hero,true);
+        report(Mandate.ELIGIBLE,true,Launch.SUPPLIES);
+        x.expect(r.launches==0&&a.hero.messages.stream().anyMatch(v->v.contains("物资不足")),"signed, supply shortfall visible");
+        r.grain=80;report(Mandate.ELIGIBLE,true,Launch.READY);
+        file.loyalty=29;report(Mandate.LOW_MORALE,true,Launch.BLOCKED);
+        x.f.toggle(a.hero,false);report(Mandate.LOW_MORALE,false,Launch.UNSIGNED);
+        file.loyalty=99;file.revolt=true;x.f.toggle(a.hero,true);
+        report(Mandate.REVOLT,false,Launch.UNSIGNED);
+        x.expect(a.hero.messages.stream().anyMatch(v->v.contains("叛乱")),"specific rebellion reason");
+        file.revolt=false;file.loyalty=31;r.grain=80;x.f.toggle(a.hero,true);x.f.toggle(a.hero,true);
+        x.expect(x.m.charter&&r.launches==1&&x.m.towns.size()==1,"one new party after duplicate request");
+        file.revolt=true;report(Mandate.REVOLT,true,Launch.BLOCKED);
+        x.f.toggle(a.hero,false);report(Mandate.REVOLT,false,Launch.UNSIGNED);
+        file.revolt=false;
+        for(int i=0;i<12;i++){x.f.govern();x.m.advance(x.f.geo,k->false,false);}
+        x.expect(x.m.town(1).stage>0&&r.launches==1,"old party continues without another signature");
+        say("CP8 simulated owner: live report, revocation, shortage, duplicate signing, pause and one party PASS");
+    }
+    private Reputation.Row quote(){
+        var b=new FriendlyByteBuf(Unpooled.buffer());
+        try{Reputation.make(a.c,a.hero).write(b);return Reputation.read(b).rows().get(0);}
+        finally{b.release();}
+    }
+    private void pay(Reputation.Row q){a.c.pay(a.hero,0,q.debt(),q.stamp());}
+    private void payments(){
+        file.loyalty=31;file.debt=0;
+        var stack=new ItemStack(Items.EMERALD,24);a.hero.setItemInHand(InteractionHand.MAIN_HAND,stack);
+        var q=quote();x.expect(q.pay(),"owner eligible");
+        stack.setCount(7);pay(q);
+        x.expect(!quote().pay()&&stack.getCount()==7&&file.loyalty==31,"cash changed after quote");
+        stack.setCount(24);file.debt=1;pay(q);
+        x.expect(stack.getCount()==24&&file.debt==1,"changed debt did not collect");
+        file.debt=0;q=quote();pay(q);pay(q);
+        x.expect(stack.getCount()==16&&file.loyalty==49&&!quote().pay(),"one instalment and cooldown");
+        a.tableTime(a.c.time()+Justice.MINUTE);var next=quote();
+        x.expect(next.pay()&&next.stamp()!=q.stamp(),"new offer after cooldown");
+        pay(q);x.expect(stack.getCount()==16&&file.loyalty==49,"old confirmation expired");
+        pay(next);x.expect(stack.getCount()==8&&file.loyalty==67,"only new confirmation debited");
+        say("CP8 simulated owner: changed cash/debt, double payment and expired quote across cooldown PASS");
+    }
+    static void run(Scenario s)throws Exception{
+        var test=new OwnerOrders(s);test.orders();test.payments();
+    }
+}

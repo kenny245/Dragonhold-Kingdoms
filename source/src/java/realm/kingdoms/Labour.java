@@ -236,7 +236,7 @@ final class Labour {
         }
     }
     void road(Town t){
-        if(t.stage>0||t.frozen||t.fallen()||!f.sim.active(t.occupier)||t.occupier==0&&!f.sim.accepts())return;
+        if(t.stage>0||t.frozen||t.fallen()||!f.sim.active(t.occupier)||t.occupier==0&&f.sim.rebelling())return;
         float speed=(f.sim.turn-t.turns+f.sim.remainder/(float)PERIOD)/Math.max(1,t.due-t.turns);
         speed=Math.min(1,Math.max(0,speed));
         int x=Math.round(t.ax+(t.x-t.ax)*speed),z=Math.round(t.az+(t.z-t.az)*speed);

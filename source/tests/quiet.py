@@ -47,6 +47,7 @@ def launch(ice=False,phase='full',saved=None):
  if phase=='priorTown':source=reference('1.2.1-cp5')
  if phase=='priorClaims':source=reference('1.2.1-cp6')
  if phase=='claimsOld':source=reference('1.2.1-cp6')
+ if phase=='priorNotice':source=reference('1.2.1-cp7')
  if phase=='base121':source=reference('1.2.1')
  if phase=='priorLoss':source=reference('1.2.1-cp1')
  if phase=='priorTypes':source=reference('1.2.1-cp2')
@@ -54,9 +55,23 @@ def launch(ice=False,phase='full',saved=None):
  if phase=='priorCargo':source=reference('1.2.1-cp2-fix1')
  if phase=='legacy':source=reference('1.1.0')
  if phase in ('before','previous'):source=reference('1.2.0')
- shutil.copyfile(source,f)
+ # GameTestServer reports no integrated owner. Only the named, headless
+ # ownership fixture injects a host, in its disposable check.jar.
+ host=phase in ('ownerOrders','ownerOrdersice')
+ if host:
+  with zipfile.ZipFile(source) as original,zipfile.ZipFile(f,'w') as copy:
+   for member in original.infolist():
+    content=original.read(member)
+    if member.filename=='dragonkingdoms.mixins.json':
+     mix=json.loads(content)
+     assert mix['package']=='realm.kingdoms.mixin' and 'FixtureHost' not in mix['mixins']
+     mix['mixins'].append('FixtureHost')
+     content=json.dumps(mix).encode()
+    copy.writestr(member,content)
+ else:shutil.copyfile(source,f)
  with zipfile.ZipFile(f,'a') as z,zipfile.ZipFile(QA/'suite-srg.jar') as tests:
   for n in tests.namelist():
+   if not host and n.endswith('/FixtureHost.class'):continue
    if phase=='legacy' and not n.endswith(('/OldWorld.class','/ForgeCheck.class')):continue
    put(z,n,tests.read(n))
  if ice:
@@ -137,6 +152,9 @@ if __name__=='__main__':
  elif 'towns' in sys.argv:launch('ice' in sys.argv,'townsice' if 'ice' in sys.argv else 'towns')
  elif 'priorClaims' in sys.argv:launch(False,'priorClaims')
  elif 'claims' in sys.argv:launch('ice' in sys.argv,'claimsice' if 'ice' in sys.argv else 'claims')
+ elif 'priorNotice' in sys.argv:launch(False,'priorNotice')
+ elif 'notices' in sys.argv:launch('ice' in sys.argv,'noticesice' if 'ice' in sys.argv else 'notices')
+ elif 'ownerOrders' in sys.argv:launch('ice' in sys.argv,'ownerOrdersice' if 'ice' in sys.argv else 'ownerOrders')
  elif 'routes' in sys.argv:launch('ice' in sys.argv,'routesice' if 'ice' in sys.argv else 'routes')
  elif 'priorCrew' in sys.argv:launch(False,'priorCrew')
  elif 'crew' in sys.argv:launch('ice' in sys.argv,'crewice' if 'ice' in sys.argv else 'crew')

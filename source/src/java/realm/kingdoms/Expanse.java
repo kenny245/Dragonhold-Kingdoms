@@ -33,13 +33,15 @@ public final class Expanse {
     public int emigrants;
     // Derived from the separate personal ledger on the server every tick.
     private transient int loyalty=72;
-    private transient boolean rebellion;
+    private transient Mandate mandate=Mandate.ELIGIBLE;
     public void govern(int level,boolean uprising){
-        loyalty=clip(level,0,100);rebellion=uprising;
+        loyalty=clip(level,0,100);mandate=Mandate.assess(loyalty,uprising);
     }
-    public boolean accepts(){return !rebellion&&loyalty>=30;}
+    public Mandate mandate(){return mandate;}
+    public boolean accepts(){return mandate==Mandate.ELIGIBLE;}
+    public boolean rebelling(){return mandate==Mandate.REVOLT;}
     private void migration(){
-        if(loyalty>=42&&!rebellion||turn%3!=0)return;
+        if(loyalty>=42&&!rebelling()||turn%3!=0)return;
         Realm r=realms[0];
         Town origin=null;
         for(Town t:towns)if(t.occupier==0&&t.stage>0&&t.residents>3&&(origin==null||origin.residents<t.residents))origin=t;
@@ -333,7 +335,7 @@ public final class Expanse {
         cycle++;
     }
     public void permit(boolean on){
-        if(charter==on)return;
+        if(charter==on||on&&!accepts())return;
         charter=on;
         if(on&&realms[0].launches==0)realms[0].next=turn;
         note(0,-1,0,null,on?"橙冠获准派遣开拓队":"橙冠暂停新派遣，旧镇照常运作");
@@ -366,18 +368,45 @@ public final class Expanse {
         t.relocating=false;t.reason="";
         realms[owner].explored+=t.examined;
     }
-    boolean send(Survey world,Realm r,IntPredicate veto){
-        if(!departures(r.id)||r.launches>=CAP||towns.size()>=LIMIT||turn<r.next||!r.fund(1)||r.home<18)return false;
-        for(Town t:towns)if(t.builder==r.id&&t.stage<2&&!t.fallen()&&!t.frozen&&!t.invalidWork())return false;
+    public enum Launch {
+        UNSIGNED("尚不能出发"), BLOCKED("暂停新派遣"), LIMIT_REACHED("开拓名额已满"), WAIT("等候下轮派遣"),
+        SUPPLIES("王库物资不足"), PEOPLE("王都人口不足"), PREVIOUS("前队尚未立稳"),
+        NO_SITE("尚无合适地点"), READY("已具备出发条件");
+        public final String label;
+        Launch(String value){label=value;}
+    }
+    private Launch preparation(Realm r){
+        if(!departures(r.id))return r.id==0&&!charter?Launch.UNSIGNED:Launch.BLOCKED;
+        if(r.launches>=CAP||towns.size()>=LIMIT)return Launch.LIMIT_REACHED;
+        if(turn<r.next)return Launch.WAIT;
+        if(!r.fund(1))return Launch.SUPPLIES;
+        if(r.home<18)return Launch.PEOPLE;
+        for(Town t:towns)if(t.builder==r.id&&t.stage<2&&!t.fallen()&&!t.frozen&&!t.invalidWork())return Launch.PREVIOUS;
+        return Launch.READY;
+    }
+    private record Plan(Launch status,Survey.Discovery location){}
+    private Plan plan(Survey world,Realm r,IntPredicate veto){
+        var status=preparation(r);
+        if(status!=Launch.READY)return new Plan(status,null);
         var d=world.seek(this,r.id,0,veto);
-        if(d==null){r.next=turn+8;return false;}
+        return new Plan(d==null?Launch.NO_SITE:Launch.READY,d);
+    }
+    Launch preview(Survey world,IntPredicate veto){return plan(world,realms[0],veto).status;}
+    boolean send(Survey world,Realm r,IntPredicate veto){
+        return attempt(world,r,veto)==Launch.READY;
+    }
+    Launch attempt(Survey world,Realm r,IntPredicate veto){
+        Plan next=plan(world,r,veto);
+        if(next.status==Launch.NO_SITE)r.next=turn+8;
+        if(next.status!=Launch.READY)return next.status;
+        var d=next.location;
         Town t=new Town();t.id=towns.size()+1;t.builder=t.occupier=r.id;
         assign(world,t,d,r.id);
         towns.add(t);r.launches++;
         r.next=turn+12+4*r.launches+dice(world,483+r.id,8)+(r.id==0?(loyalty>=85?-4:loyalty<55?8:0):0);
         travelled++;
         note(r.id,-1,0,t,flag(r.id)+"斥候出发，勘察"+t.name+"一带");
-        return true;
+        return Launch.READY;
     }
     public void unsuitable(Survey world,Town t,String why,IntPredicate veto){
         if(!t.virgin())return;
@@ -469,7 +498,7 @@ public final class Expanse {
         }
         r.grain+=net;r.wood+=r.woodNet;r.stone+=r.rockNet;
         r.forage+=Math.max(0,growth)+r.woodNet+r.rockNet;r.treasury+=earn+(turn%2==0?1:0);
-        if((q!=0||loyalty>=42&&!rebellion)&&r.grain>60&&turn%3==q%3&&r.home<44){r.home++;r.grain-=2;}
+        if((q!=0||loyalty>=42&&!rebelling())&&r.grain>60&&turn%3==q%3&&r.home<44){r.home++;r.grain-=2;}
         if(r.men<14+3*estates&&r.grain>=35&&r.treasury>0&&turn%2==0){
             r.men++;r.grain-=2;r.treasury--;r.levy++;
         }
@@ -524,7 +553,7 @@ public final class Expanse {
         }
         int nation=t.occupier;
         if(!active(nation))return;
-        if(nation==0&&(rebellion||t.stage<1&&!accepts())){
+        if(nation==0&&rebelling()){
             t.waiting=4;
             if(t.stage<1){t.turns++;t.due++;}
             return;

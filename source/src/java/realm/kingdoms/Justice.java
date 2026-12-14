@@ -10,7 +10,9 @@ import java.util.*;
 public final class Justice {
     public static final int EDITION=1, FLAGS=10, FRONTIER=128;
     public static final int CLEAR=0, OBSERVE=1, REFUSE=2, EXPEL=3, WANTED=4;
-    public static final int MINUTE=1200, COST=8, MAX_DEBT=12;
+    public static final int MINUTE=1200, COST=8, MAX_DEBT=12, PEACE_TICKS=300;
+    public static final int AFTER_CASE=2*MINUTE, AFTER_PAYMENT=MINUTE;
+    private static final int DECAY=MINUTE/2, EXPEL_AT=32, REFUSE_AT=18, WATCH_AT=5;
     static final long OLD=-10_000_000L;
     public int edition=EDITION;
     long sequence;
@@ -49,18 +51,20 @@ public final class Justice {
             var m=seals.get(key);
             if(m==null)return CLEAR;
             if(m.writ>0&&debt>0)return WANTED;
-            if(now<m.hot)return EXPEL;
-            int p=m.penalty(now);
-            return p>=32?EXPEL:p>=18?REFUSE:p>=5?OBSERVE:CLEAR;
+            if(now<m.returnAt())return EXPEL;
+            if(now<m.tradeAt())return REFUSE;
+            return m.penalty(now)>=WATCH_AT?OBSERVE:CLEAR;
         }
         public int trade(int key,long now){
             if(grade(key,now)>=REFUSE)return 0;
             var m=seals.get(key);
             int bad=m==null?0:m.penalty(now);
-            if(bad>=5)return bad>=12?24:12;
+            if(bad>=WATCH_AT)return bad>=12?24:12;
             return esteem>=50?-20:esteem>=20?-12:esteem>=10?-6:0;
         }
-        public long readyAt(){return Math.max(last+2L*MINUTE,paidAt+MINUTE);}
+        public long quoteStamp(){return Math.max(last,paidAt);}
+        public boolean matches(int quotedDebt,long stamp){return quotedDebt==debt&&stamp==quoteStamp();}
+        public long readyAt(){return Math.max(last+AFTER_CASE,paidAt+AFTER_PAYMENT);}
         public boolean needsRelief(int h,long now){
             return debt>0||remainder(loss,last,now)>0||h==0&&(loyalty<68||revolt);
         }
@@ -69,9 +73,11 @@ public final class Justice {
         int points, writ;
         long since,hot;
         public int penalty(long now){return remainder(points,since,now);}
-        public long safeAfter(){
-            return Math.max(hot,points>=18?since+MINUTE+(points-17L)*600:0L);
+        private long below(int threshold){
+            return points<threshold?0L:since+MINUTE+(points-threshold+1L)*DECAY;
         }
+        public long returnAt(){return Math.max(hot,below(EXPEL_AT));}
+        public long tradeAt(){return Math.max(hot,below(REFUSE_AT));}
     }
     /** One completed action (including a whole sweep) witnessed at one incident. */
     public static final class Testimony {
@@ -114,7 +120,7 @@ public final class Justice {
     private static final Verdict NONE=new Verdict(false,false,false,false);
     public static int cap(int n,int a,int b){return Math.max(a,Math.min(n,b));}
     static int remainder(int value,long since,long now){
-        return Math.max(0,value-(int)Math.min(110,Math.max(0,now-since-MINUTE)/600));
+        return Math.max(0,value-(int)Math.min(110,Math.max(0,now-since-MINUTE)/DECAY));
     }
     public static boolean realm(int h){return h>=0&&h<FLAGS;}
     public static boolean isSerious(float damage,float health,float max){
@@ -328,7 +334,7 @@ public final class Justice {
         if(rebel)return "叛乱";
         if(value<=12)return "濒临叛乱";
         if(value<22)return "禁卫抗命";
-        if(value<30)return "拒绝出征";
+        if(Mandate.assess(value,false)==Mandate.LOW_MORALE)return "拒绝出征";
         if(value<42)return "居民出走";
         if(value<55)return "民心不安";
         if(value>=85)return "万众一心";
@@ -378,10 +384,14 @@ public final class Justice {
         f.peaceAt=now;
         loyalty(ruler,f,2,now,sink);return true;
     }
-    public boolean canPay(UUID who,int h,long now){
+    public enum Relief { NONE, TESTIMONY, COOLDOWN, READY }
+    public Relief relief(UUID who,int h,long now){
         var f=peek(who,h);
-        return f!=null&&f.needsRelief(h,now)&&now>=f.readyAt()&&waiting(who,h)==0;
+        if(f==null||!f.needsRelief(h,now))return Relief.NONE;
+        if(waiting(who,h)>0)return Relief.TESTIMONY;
+        return now<f.readyAt()?Relief.COOLDOWN:Relief.READY;
     }
+    public boolean canPay(UUID who,int h,long now){return relief(who,h,now)==Relief.READY;}
     /** Caller atomically checks & removes the quoted amount on the server thread. */
     public boolean pay(UUID who,int h,long now,Sink sink){
         if(!canPay(who,h,now))return false;

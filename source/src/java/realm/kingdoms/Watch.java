@@ -84,12 +84,16 @@ public final class Watch {
         if(errors.isEmpty()){
             frontier=needsFrontier?new Frontier(this,w,expansion):null;
             court=new Court(this,justice);
-            if(frontier!=null)frontier.sim.govern(court.loyalty(),court.rebellion());
+            if(frontier!=null)frontier.govern();
         }else{
             court=null;frontier=null;
             com.mojang.logging.LogUtils.getLogger().error("Dragonhold paused; cannot read {}",unavailable);
         }
         patrolRng=new Random(w.getSeed()^w.getGameTime());
+    }
+    public static boolean validTrade(ServerPlayer player,net.minecraft.world.inventory.MerchantMenu menu){
+        var c=live!=null&&live.world.getServer()==player.getServer()?live.court:null;
+        return c==null||c.market.current(player,menu);
     }
     public static boolean recordsPlayerIncidents(net.minecraft.world.entity.npc.Villager v,Entity actor){
         if(!(actor instanceof ServerPlayer))return false;

@@ -205,8 +205,28 @@ public final class RuleChecks {
         ok(new Gson().toJson(j).length()<24000,"bounded history");
         System.out.println("12000 incidents and save cycles ms="+((System.nanoTime()-st)/1000000));
     }
+    static void deadlines(){
+        var profile=new Justice.File();var m=new Justice.Mark();
+        profile.seals.put(3,m);m.since=11000;
+        int cases=0;
+        for(int points=0;points<=100;points++)for(int hot:new int[]{0,480,750,1250,6000}){
+            m.points=points;m.hot=hot==0?0:m.since+hot;
+            long[] times={m.since,m.since+1,m.returnAt()-1,m.returnAt(),m.returnAt()+1,
+                m.tradeAt()-1,m.tradeAt(),m.tradeAt()+1,m.since+60000};
+            for(long at:times)if(at>=m.since){
+                int p=m.penalty(at);
+                int old=at<m.hot||p>=32?Justice.EXPEL:p>=18?Justice.REFUSE:p>=5?Justice.OBSERVE:Justice.CLEAR;
+                ok(profile.grade(3,at)==old,"unchanged penalties near deadline");
+                ok((at<m.returnAt())==(old==Justice.EXPEL)&&(at<m.tradeAt())==(old>=Justice.REFUSE),"time and grade agree");
+                cases++;
+            }
+        }
+        m.points=36;m.hot=0;
+        ok(m.returnAt()-m.since==4200&&m.tradeAt()-m.since==12600,"36 points, two independent deadlines");
+        System.out.println("CP8 deadlines unchanged across "+cases+" clock boundaries");
+    }
     public static void main(String[] args)throws Exception{
-        innocence();courier();repair();king();frontier();stress();
+        innocence();courier();repair();king();frontier();deadlines();stress();
         System.out.println("RULES PASS "+checks);
     }
 }

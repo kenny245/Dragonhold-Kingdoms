@@ -101,3 +101,15 @@ After a local survey the settlement uses completed districts for output. A block
 - **验证**　CP6 在 65,536 条时封存整片，附近道路停在第 27 段。CP7 在 65,535 和 65,536 条时均能拆除临时火把，原记录保留，道路推进到第 28 段。在密集对照里，131,072 条同时有效的记录经读档后保留，后 65,536 处由 16 个位图表示。覆盖两千次放拆、下层开挖、带物品的箱子、保护空间耗尽、关服前尚未复核、旧整片保护及异常输入。隔离环境完成 43 次无头 Forge 启动，含冰火传说。未打开图形客户端。
 
 The ordinary capacity remains 65,536 simultaneous records. Extra edits with a common original state share section bitmaps. If that budget is also exhausted, only the affected column is held. Old whole-parcel holds stay in effect. Both boundary cases cleared the temporary torch and resumed the neighbouring road without losing earlier records. Revert using the matching pre-upgrade world.
+
+## CP8 · v1.2.1-cp8 · 时限与权限 / Deadlines and permissions
+
+- **声望簿**　司法记录分别计算驱逐和拒市到期时刻。36 点对照中，最初显示 210 秒后可返回、630 秒后可交易。驱逐结束时，拒市还剩 420 秒。第 12,600 刻转为观察，交易恢复并执行当前报价。两个时点都触发报告刷新。
+- **拓境志**　签令资格、现有签令和出发条件分别显示。无叛乱时民心 29 不可签令，30 和 31 可以。高民心不能绕过叛乱。已有授权仍能暂停。单纯民心不足不再冻结旧镇和在途队伍，叛乱及现场危险仍有各自的停工规则。
+- **交易和赈济**　打开商店和点击交易时核对商人、领地、权限与价格。原报价失效时退回交易栏物品。赈济复核当前案件、付款记录、普通绿宝石余额与冷却期。冷却结束后旧确认仍无效。
+- **兼容**　沿用拓境账本格式 5。拓境志通信协议升至 2，请使用配套的客户端和服务端。回退时恢复对应世界副本。
+- **文件**　`DragonholdKingdoms-1.2.1-cp8-forge-1.18.2.jar` · 23,817,219 字节。
+- **SHA-256**　`0f656ed1ad247714493e0dc6d9039b3f00331ed8dbbc8383968d5ca534e64af3`
+- **验证**　CP7 对照复现了 630 秒误报、签令资格偏差及过期交易。独立推演比较 4,395 个时限边界，并运行两万轮经营。干净环境共完成 89 次无头 Forge 启动，含历版对照、冰火传说、存档升级及 CP5 至 CP8 的专项回归。主人权限由隔离测试服中的合成身份验证。未打开图形客户端。
+
+Expulsion and trade refusal now have independent deadlines. New dispatches use the same mandate in the report and at confirmation. Existing routes continue under low morale, while the separate revolt rules still apply. A changed debt, stale relief request, revoked trade permission or outdated price cannot complete the original transaction. The host tests use a synthetic role on an isolated GameTestServer. Ledger edition 5 remains supported and the frontier protocol is version 2.

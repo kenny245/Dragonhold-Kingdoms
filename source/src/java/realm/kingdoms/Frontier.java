@@ -129,17 +129,33 @@ final class Frontier {
         t.households=watch.book.occupied(t.id);changed();
     }
     boolean allowed(ServerPlayer p){
-        return !world.getServer().isDedicatedServer()&&world.getServer().isSingleplayerOwner(p.getGameProfile())&&p.level==world;
+        return p.level==world&&Court.owner(p);
+    }
+    void govern(){
+        var c=watch.court;
+        var previous=sim.mandate();
+        sim.govern(c.loyalty(),c.rebellion());
+        if(sim.mandate()!=previous)dirty=true;
     }
     void toggle(ServerPlayer p,boolean value){
         if(!allowed(p)||sim.charter==value)return;
+        watch.court.recognize(p);govern();
         if(value&&!sim.accepts()){
-            watch.court.chat(p,"陛下，民心不足，开拓队拒绝出发。按 J → R 查看。");return;
+            watch.court.chat(p,"陛下，"+sim.mandate().reason()+"。按 J → R 查看。");
+            send(p);return;
         }
         sim.permit(value);
-        if(value&&sim.realms[0].launches==0&&sim.send(geo,sim.realms[0],ledger::reserved))reserve();
-        p.displayClientMessage(new TextComponent(value?"§6橙旗拓境令已签发，王室自备物资。":"§e暂停新派遣。旧镇照常生产，在途队伍继续行动。"),true);
-        changed();
+        String message="§e暂停新派遣，已有城镇和在途队伍保留。";
+        if(value){
+            message="§6拓境令已签发，王室自备物资。";
+            if(sim.realms[0].launches==0){
+                var launch=sim.attempt(geo,sim.realms[0],ledger::reserved);
+                if(launch==Launch.READY){reserve();message+="斥候已出发。";}
+                else message+=launch.label+"。";
+            }
+        }
+        p.displayClientMessage(new TextComponent(message),true);
+        changed();send(p);
     }
     void announce(String text){
         for(var p:world.players())p.displayClientMessage(new TextComponent("§6◆ §e拓境志  §7·  §f"+text),false);
