@@ -15,7 +15,8 @@ public final class Peerage {
     public enum Deed {
         AID("亲受救济",6,12,-4), KEPT("王室践约",5,18,-2), BROKEN("王室失信",-12,-26,4),
         PRESSURE("被迫交出存粮",-9,-8,16), NEIGHBOUR("友邻送来支援",0,0,0),
-        DISMISSED("被解除领主职务",-8,-10,3);
+        DISMISSED("被解除领主职务",-8,-10,3), OVERRULED("王室驳回本地意见",-3,-6,2),
+        UPHELD("王室支持本地意见",4,5,0);
         public final String text;
         final int loyalty,trust,fear;
         Deed(String text,int loyalty,int trust,int fear){

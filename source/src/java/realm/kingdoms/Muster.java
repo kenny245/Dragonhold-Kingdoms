@@ -14,18 +14,73 @@ final class Muster {
     final Watch watch;
     final ServerLevel w;
     Muster(Frontier f){this.f=f;watch=f.watch;w=f.world;}
+    private static int home(Town t,int post){return 2000+t.id*8+post;}
+    private static int temporary(Town t){return 3000+t.id;}
+    private Town onDuty(Retainer r){
+        var t=f.sim.town(r.slot-3000);
+        return t!=null&&t.detached()&&!t.service.lost&&t.service.person.equals(r.getUUID())?t:null;
+    }
+    boolean released(Retainer r){return r.slot>3000&&r.slot<=3000+LIMIT&&onDuty(r)==null;}
+    int lossPost(Retainer r){
+        var t=onDuty(r);
+        if(t==null)return released(r)?-1:r.slot;
+        t.service.lost=true;
+        f.sim.note(t.occupier,-1,4,t,t.name+"应召者阵亡，原岗待补");f.changed();
+        return home(t,t.service.post);
+    }
+    private void summon(Town t){
+        if(t.service!=null||f.sim.contest(t.id)!=null||watch.court.stopped(t))return;
+        for(int post=Charter.plan(t).posts.size()-1;post>=0;post--){
+            var r=watch.active.get(home(t,post));
+            if(r==null||r.house()!=t.occupier||!r.isAlive()||r.isRemoved()||r.getTarget()!=null||r.order.hunting())continue;
+            t.service=new Service(post,r.duty(),f.sim.turn+8,r.getUUID(),r.getHealth());
+            watch.active.remove(r.slot);r.discard();
+            t.writ.completed=t.writ.proposed=1;t.writ.amount=1;
+            t.writ.close(f.sim,t,"一人出发，赴王都执勤 8 轮");f.changed();return;
+        }
+    }
+    void levies(){
+        for(var t:f.sim.towns){
+            if(t.writ!=null&&t.writ.state==Writ.State.MUSTER)summon(t);
+            var s=t.service;
+            if(s==null||!s.away||s.lost||watch.active.containsKey(temporary(t))||watch.postBudget<=0)continue;
+            for(var city:watch.chart.sites)if(city.house()==t.occupier&&city.type()==Site.CAPITAL){
+                var gate=city.waypoint();
+                if(!f.near(gate,87)||!Watch.loaded(w,gate,9))break;
+                if(city.house()!=0&&!watch.landmarks.status(city).valid())break;
+                for(int j=0;j<8;j++){
+                    var a=city.at(j%3-1,1,city.approach()-3-j);
+                    if(city.house()==0)a=watch.surface(a.getX(),a.getZ());
+                    if(a==null||!empty(a)||Watch.nearDragon(w,a,12))continue;
+                    if(watch.spawn(t.occupier,s.role,temporary(t),a,a,false,r->{
+                        r.setUUID(s.person);r.setHealth(s.health);
+                        r.setCustomName(new net.minecraft.network.chat.TextComponent(t.name+" · 应召卫士"));
+                    }))watch.postBudget--;
+                    break;
+                }
+                break;
+            }
+        }
+    }
+    // A detached post must not occupy a second seat in a subsequent siege.
+    private static int seat(Town t,int post){
+        if(!t.detached()||post<t.service.post)return post;
+        return post==t.service.post?-1:post-1;
+    }
     private Battle siege(Town t){
         Battle b=f.sim.contest(t.id);
         if(b==null||b.defender!=t.occupier||f.sim.turn<b.arrival||b.remaining(0)==0)return null;
         if(b.posts<0){
             int n=0;
             if(t.made>0)for(var p:Charter.plan(t).posts)if(p.rank()<=t.made)n++;
-            b.posts=Math.min(n,b.local);
+            b.posts=Math.min(Math.max(0,n-(t.detached()?1:0)),b.local);
             f.changed();
         }
         return b;
     }
     boolean usable(Town t,int i){
+        i=seat(t,i);
+        if(i<0)return false;
         Battle b=siege(t);
         return b==null||i<b.posts&&b.alive(1,i);
     }
@@ -34,11 +89,27 @@ final class Muster {
         var t=f.sim.town((r.slot-2000)/8);
         if(t==null||t.occupier!=r.house())return null;
         Battle b=siege(t);
-        return b!=null&&(r.slot-2000)%8<b.posts?b:null;
+        int index=seat(t,(r.slot-2000)%8);
+        return b!=null&&index>=0&&index<b.posts?b:null;
+    }
+    private int postSeat(Retainer r){
+        return seat(f.sim.town((r.slot-2000)/8),(r.slot-2000)%8);
     }
     void restorePost(Retainer r){
+        if(r.slot<2000||r.slot>=2500)return;
+        var t=f.sim.town((r.slot-2000)/8);
+        if(t!=null&&t.service!=null&&!t.detached()&&r.slot==home(t,t.service.post)){
+            r.setUUID(t.service.person);r.setHealth(t.service.health);
+        }
         Battle b=post(r);if(b==null)return;
-        restore(b,r,1,(r.slot-2000)%8);
+        restore(b,r,1,postSeat(r));
+    }
+    void returned(Retainer r){
+        if(r.slot<2000||r.slot>=2500)return;
+        var t=f.sim.town((r.slot-2000)/8);
+        if(t!=null&&t.service!=null&&!t.detached()&&r.slot==home(t,t.service.post)){
+            t.service=null;f.changed();
+        }
     }
     private void restore(Battle b,Retainer r,int side,int who){
         int k=b.seat(side,who);
@@ -65,7 +136,7 @@ final class Muster {
         boolean field=r.campaign!=0;
         Battle b=field?f.sim.battle(r.campaign):post(r);
         if(b==null||b.remaining(0)==0)return null;
-        int side=field?r.company:1,member=field?r.member:(r.slot-2000)%8;
+        int side=field?r.company:1,member=field?r.member:postSeat(r);
         if(side<0||side>1||!b.alive(side,member)||(side==0?b.attacker:b.defender)!=r.house())return null;
         if(field&&r.slot!=b.code(side,member))return null;
         if(side==1&&f.sim.turn<b.arrival)return null;
@@ -77,7 +148,7 @@ final class Muster {
         if(!r.isAlive()||r.isRemoved())return;
         Battle b=r.campaign!=0?f.sim.battle(r.campaign):post(r);
         if(b==null)return;
-        int side=r.campaign!=0?r.company:1,member=r.campaign!=0?r.member:(r.slot-2000)%8;
+        int side=r.campaign!=0?r.company:1,member=r.campaign!=0?r.member:postSeat(r);
         if(!b.alive(side,member))return;
         int k=b.seat(side,member);
         if(b.people==null)b.people=new UUID[32];
@@ -88,8 +159,13 @@ final class Muster {
         }
     }
     void remember(){
-        if(f.sim.wars.isEmpty())return;
-        for(var u:watch.active.values())if(u.campaign!=0||u.slot>=2000&&u.slot<2500)remember(u);
+        for(var u:watch.active.values()){
+            if(!f.sim.wars.isEmpty()&&(u.campaign!=0||u.slot>=2000&&u.slot<2500))remember(u);
+            if(u.slot>3000&&u.slot<=3000+LIMIT&&u.isAlive()&&!u.isRemoved()){
+                var t=onDuty(u);
+                if(t!=null&&t.service.health!=u.getHealth()){t.service.health=u.getHealth();f.ledger.setDirty();}
+            }
+        }
     }
     boolean ended(Retainer u){
         var b=f.sim.battle(u.campaign);

@@ -8,7 +8,7 @@ import static realm.kingdoms.Survey.*;
 public final class Expanse {
     public static final int OPEN=0,DRAGON=1,OBSTRUCTED=2,PRIVATE=3,ALARM=4,SIEGE=5,CREW=6,TERRAIN=7,UNLOADED=8,INVALID_WORK=9,UNCERTAIN=10;
     public static final String UNCERTAIN_REASON="保护记录不足，暂无法核实";
-    public static final int PERIOD=1200, DAY=20, CAP=4, LIMIT=32, FIRST_EDITION=2, EDITION=9;
+    public static final int PERIOD=1200, DAY=20, CAP=4, LIMIT=32, FIRST_EDITION=2, EDITION=10;
     public static final String[] RANK={"移民队","营地","农庄","工坊","村镇","关寨","城堡"};
     public static final String[] WORK={"移民抵达","设营","垦田","建工坊","筑民居","修城防","建城堡"};
     public static final String[] SEASONS={"播种季","盛夏","丰收季","霜降季"};
@@ -144,6 +144,11 @@ public final class Expanse {
         public int seal;
         public Stores local=new Stores();
         public Accounts accounts=new Accounts();
+        public Writ writ;
+        public Service service;
+        public int defiantUntil,reviewAfter,progressLocal;
+        public Development focus=Development.AUTO,project=Development.AUTO;
+        public String lastJob="";
         public int id,builder,occupier,x,z,y,turns,ax,az,founded,age,stage=-1,residents,order=90;
         public int soil,forest,rock,water,biome,slope,score,examined,azimuth;
         public int due,progress,waiting,peace,blight,grainDebt,relief,trauma,stalls,reroutes;
@@ -249,8 +254,9 @@ public final class Expanse {
         public int provision(){return 20+4*people();}
         public int standing(){
             int rank=facilities();
-            return rank==0?0:rank+order/25;
+            return rank==0?0:Math.max(0,rank+order/25-(detached()?1:0));
         }
+        public boolean detached(){return service!=null&&service.away;}
         public int zone(){
             int rank=facilities();
             return rank==0?0:96+rank*36+Math.min(60,residents*2);
@@ -562,6 +568,7 @@ public final class Expanse {
     }
     void occupy(Town t,int next){
         if(t.occupier==next)return;
+        Writ.changeFlag(this,t);
         t.accounts.recall(this,t);t.accounts.end(this,t);
         t.lord=0;t.seal++;
         t.occupier=next;
@@ -729,6 +736,7 @@ public final class Expanse {
     }
     private void desert(Town t,int nation,String why){
         note(nation,-1,4,t,t.name+"因"+why+"降旗");
+        Writ.changeFlag(this,t);
         t.accounts.recall(this,t);t.accounts.end(this,t);
         for(var lot:t.loads)if(lot.pending()){
             lot.state=LocalLoad.State.LOST;
@@ -939,9 +947,16 @@ public final class Expanse {
     void develop(Survey geo,IntPredicate veto,boolean allowWar){
         turn++;
         for(var t:towns)t.accounts.step(this,t);
+        for(var t:towns){
+            if(t.writ!=null)t.writ.step(this,t);
+            if(t.service!=null)t.service.step(this,t);
+        }
         migration();
         for(Realm r:realms)economy(geo,r);
-        for(Town t:towns)settle(geo,t);
+        for(Town t:towns){
+            settle(geo,t);
+            if(t.stage>=1&&!t.fallen()&&(t.lord!=0||t.focus!=Development.AUTO))Development.work(this,t);
+        }
         if(allowWar)resolve(geo);else standDown("停战");
         mobilize(geo,allowWar);
         retrySite(geo,veto);
@@ -986,6 +1001,9 @@ public final class Expanse {
             if(t.local==null||!t.local.valid()||t.seal<0||t.fallen()&&!t.local.empty())throw new IllegalStateException("Bad local account "+t.id);
             if(edition<9&&t.lord!=0)t.accounts.grant(turn);
             if(t.accounts==null||!t.accounts.valid(this,t))throw new IllegalStateException("Bad waybill "+t.id);
+            if(t.focus==null||t.project==null||t.progressLocal<0||t.progressLocal>=3||t.lastJob==null||
+               t.writ!=null&&!t.writ.valid(this,t)||t.service!=null&&!t.service.valid(this,t))
+                throw new IllegalStateException("Bad local mandate "+t.id);
             for(int i=0;i<t.loads.length;i++)if(t.loads[i]==null||!t.loads[i].valid(i+1,t))
                 throw new IllegalStateException("Bad local cargo "+t.id+"/"+(i+1));
         }

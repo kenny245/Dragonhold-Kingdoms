@@ -4,7 +4,10 @@ import io.netty.buffer.Unpooled;
 import java.util.*;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.*;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import static realm.kingdoms.Decree.Action.*;
@@ -31,6 +34,80 @@ final class CrownOrders extends Farm {
         for(var e:x.w.getAllEntities())if(e instanceof Pioneer p&&p.peer!=0&&!p.isRemoved()&&p.project==1)court.add(p);
         x.expect(court.size()==1&&court.get(0).peer==x.town.lord,"one resident governor "+court.size());
         return court.get(0);
+    }
+    private boolean interact(Entity target){
+        return MinecraftForge.EVENT_BUS.post(new PlayerInteractEvent.EntityInteract(x.hero,InteractionHand.MAIN_HAND,target));
+    }
+    private void reply(){
+        x.m.turn++;x.town.writ.step(x.m,x.town);
+    }
+    void writs()throws Exception{
+        x.establish(0);send(appointment(8));
+        var t=x.town;t.residents=15;t.local.grain=100;t.order=60;
+        send(Decree.request(x.m,t,DEMAND,0,50));reply();
+        x.expect(x.visible().town(1).writ.proposed==20&&t.local.grain==100,"counter-offer, no debit");
+        var stale=Decree.request(x.m,t,ALLOW,0,0);
+        x.saveCensus();t=x.town;x.f.audience.pulse();
+        var peer=lord();var player=x.hero;
+        var stack=new ItemStack(Items.WHEAT,48);player.setItemInHand(InteractionHand.MAIN_HAND,stack);
+        player.setShiftKeyDown(true);
+        x.expect(!interact(peer)&&stack.getCount()==48,"no long-distance donation");
+        player.moveTo(peer.getX()+.7,peer.getY(),peer.getZ(),0,0);
+        player.setShiftKeyDown(false);x.expect(!interact(peer)&&stack.getCount()==48,"no implicit payment");
+        player.setShiftKeyDown(true);
+        x.expect(interact(peer)&&stack.getCount()==18&&t.local.grain==130,"30 hand delivered");
+        interact(peer);send(stale);
+        x.expect(stack.getCount()==18&&t.writ.state==Writ.State.CLOSED&&!t.accounts.collecting()&&t.accounts.owed==0,"no stale collection");
+        t.local.grain=100;t.order=60;
+        send(Decree.request(x.m,t,DEMAND,0,50));reply();
+        send(Decree.request(x.m,t,INSIST,0,0));
+        x.expect(t.local.grain==50&&t.order==50&&t.accounts.tax.remaining()==50,"pressure and shortfall");
+        var villager=x.residents(false).get(0);player.setItemInHand(InteractionHand.MAIN_HAND,ItemStack.EMPTY);
+        player.moveTo(villager.getX()+.7,villager.getY(),villager.getZ(),0,0);
+        x.expect(interact(villager)&&x.a.hero.messages.stream().anyMatch(s->s.contains("居民申诉")),"real registered appellant");
+        var judgement=Decree.request(x.m,t,GRANT,Petition.APPEAL.ordinal(),0);
+        int reserve=x.m.realms[0].grain;
+        send(judgement);send(judgement);
+        x.expect(t.order==54&&x.m.realms[0].grain==reserve-20&&t.accounts.supplying(),"one relief decision");
+        x.saveCensus();t=x.town;x.m.turn+=2;t.accounts.step(x.m,t);
+        x.expect(t.writ.completed==50&&t.local.grain==70&&x.m.realms[0].grain==reserve+30,"aid and tribute accounted independently");
+        say("P3 CP5 hand wheat 48 -> 18, stale order rejected, second demand 50, real villager appeal paid 20 once");
+    }
+    void service()throws Exception{
+        x.establish(0);
+        put(x.watch.chart,"sites",List.of(new Site(0,0,0,Scenario.Y-1,0,0)));
+        var t=x.town;
+        x.watch.postBudget=5;x.f.pulse();
+        x.expect(x.watch.active.size()==5,"five original posts "+x.watch.active.size());
+        int defence=t.standing();
+        var roster=new HashMap<Integer,UUID>();
+        for(var unit:x.watch.active.values()){unit.setHealth(13);roster.put(unit.slot,unit.getUUID());}
+        send(Decree.request(x.m,t,CALL,0,0));reply();x.f.muster.levies();
+        x.expect(t.detached()&&t.standing()==defence-1&&x.watch.active.size()==4,"one less guard");
+        int vacated=2008+t.service.post;
+        var uuid=roster.get(vacated);
+        x.expect(uuid.equals(t.service.person)&&!new String(Chronicle.view(x.m),java.nio.charset.StandardCharsets.UTF_8)
+            .contains(uuid.toString()),"service identity and private record");
+        for(int i=0;i<4;i++){x.watch.postBudget=5;x.f.pulse();x.expect(!x.watch.active.containsKey(vacated),"not refilled");}
+        x.a.pos(0,0);x.dispatch();
+        var field=x.watch.active.get(3001);
+        x.expect(field!=null&&field.getUUID().equals(uuid)&&field.getHealth()==13,"same person at capital");
+        field.setHealth(7);x.f.checkMarches();x.saveAndReturn();t=x.town;
+        x.dispatch();field=x.watch.active.get(3001);
+        x.expect(field!=null&&field.getUUID().equals(uuid)&&field.getHealth()==7,"injured and reloaded");
+        x.m.turn=t.service.until;t.service.step(x.m,t);
+        x.hero.moveTo(X-30,Y,Z,0,0);x.dispatch();x.dispatch();
+        var returned=x.watch.active.get(vacated);
+        x.expect(!x.watch.active.containsKey(3001)&&returned!=null&&returned.getUUID().equals(uuid)&&returned.getHealth()==7&&
+            t.service==null&&t.standing()==defence,"original slot restored");
+        send(appointment(8));send(Decree.request(x.m,t,CALL,0,0));reply();x.f.muster.levies();
+        x.expect(t.detached(),"lord accepts levy");
+        vacated=2008+t.service.post;
+        x.a.pos(0,0);x.dispatch();x.kill(x.watch.active.get(3001));
+        x.expect(t.service.lost&&x.watch.book.depleted(vacated,x.w.getGameTime()),"death charged against original post");
+        x.hero.moveTo(X-30,Y,Z,0,0);x.dispatch();x.dispatch();
+        x.expect(!x.watch.active.containsKey(vacated)&&!x.watch.active.containsKey(3001),"no double post on death");
+        say("P3 CP5 actual posts 5 -> 4 -> 5, 13 -> 7 HP same UUID at capital and home; second levy died, post waits");
     }
     void accounts()throws Exception{
         x.base();x.terrain();

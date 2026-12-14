@@ -17,7 +17,7 @@ final class Council extends Screen {
     private final FrontierBook back;
     private int house,town,person,ox,oy,mx,my,tab,confirm;
     private Decree pending;
-    private int units=20;
+    private int units=20,recipient;
     private float scale;
     private String tip="";
 
@@ -58,7 +58,7 @@ final class Council extends Screen {
         button(g,396,16,76,"返回拓境志",false,this::back);
         line(g,"王都直辖  ·  "+Crown.of(house).places()[0],16,47,182,IVORY);
         line(g,"在位  ·  "+r.peers.sovereign(house),209,47,259,GOLD);
-        String[] tabs={"名册","封地","财赋"};
+        String[] tabs={"名册","封地","财赋","王令"};
         for(int i=0;i<tabs.length;i++){
             int section=i;
             button(g,208+53*i,62,49,tabs[i],tab==i,()->{tab=section;pending=null;});
@@ -81,7 +81,8 @@ final class Council extends Screen {
         if(list.isEmpty())line(g,"落营后可查地方治理权",20,146,164,MUTED);
         for(int j=first;j<Math.min(first+5,list.size());j++){
             var t=list.get(j);
-            button(g,19,136+(j-first)*18,166,t.name+" · "+m.governor(t),t.id==town,()->select(t.id));
+            boolean waiting=t.writ!=null&&t.writ.state==Writ.State.PETITION||Petition.current(m,t)!=Petition.NONE;
+            button(g,19,136+(j-first)*18,166,(waiting?"! ":"")+t.name+" · "+m.governor(t),t.id==town,()->select(t.id));
         }
         if(town!=0)button(g,19,230,166,target==128+town?"取消边镇指引":"前往所选边镇",false,()->back.guide(town));
     }
@@ -184,6 +185,46 @@ final class Council extends Screen {
         receipt(g,m,211,a.aid,"救济");
         line(g,"再点一次确认 · 悬停查看受阻原因或收据",208,233,260,MUTED);
     }
+    private void orders(PoseStack g,Expanse m,Expanse.Town t){
+        var w=t.writ;
+        boolean hearing=w!=null&&w.state==Writ.State.PETITION;
+        String brief=w==null?"尚未发令":w.summary(m);
+        if(m.turn<t.defiantUntil)brief+=" · 抗命余 "+(t.defiantUntil-m.turn)+" 轮";
+        line(g,t.name+" · "+brief,208,85,260,GOLD);
+        line(g,w==null?"发令后一轮答复，候复时可亲赴当地。":w.reason,208,99,260,IVORY);
+        line(g,w==null?"向封地征粮或求援，可调遣已建岗哨。":w.progress(),208,112,260,hearing?TERRA:GREEN);
+        if(hearing){
+            order(g,208,125,126,"准许答复",m,t,ALLOW,0,0);
+            order(g,342,125,126,"坚持原令",m,t,INSIST,0,0);
+        }else{
+            var others=m.towns.stream().filter(z->z.occupier==house&&z.stage>0&&z!=t).toList();
+            int i=others.indexOf(m.town(recipient));
+            if(i<0)recipient=others.isEmpty()?0:others.get(0).id;
+            order(g,208,125,56,"征粮50",m,t,DEMAND,0,50);
+            order(g,267,125,52,"召一岗",m,t,CALL,0,0);
+            order(g,322,125,59,"援粮20",m,t,SUPPORT,recipient,20);
+            if(recipient>0){
+                int next=others.get((Math.max(i,0)+1)%others.size()).id;
+                button(g,384,125,84,"→ "+m.town(recipient).name,false,()->{recipient=next;pending=null;});
+                if(in(mx,my,384,125,84,16))tip="点击切换受援镇，左侧选择出粮的封地。";
+            }
+        }
+        int i=0;
+        for(var d:Development.values())order(g,208+i++*66,145,62,d.label,m,t,FOCUS,d.ordinal(),0);
+        var job=t.focus==Development.AUTO?t.project:t.focus;
+        String held=job.obstacle(m,t);
+        line(g,t.focus.label+" · "+(job==Development.AUTO?"日常经营":job.label+" "+t.progressLocal+"/3")+
+            "  "+(held.isEmpty()?t.lastJob:held),208,166,260,PALE);
+        var plea=Petition.current(m,t);
+        String source=plea==Petition.APPEAL||plea==Petition.NONE?"":t.lord==0?"镇民 · ":"领主 · ";
+        line(g,source+plea.text+"   存粮 "+m.stores(t).grain+" / 留 "+t.provision(),208,181,260,plea==Petition.NONE?MUTED:TERRA);
+        if(plea!=Petition.NONE){
+            order(g,208,195,126,plea.remedy(t),m,t,GRANT,plea.ordinal(),0);
+            order(g,342,195,126,"驳回请愿",m,t,DENY,plea.ordinal(),0);
+        }else line(g,"选择行动后再点确认 · 悬停查看受阻原因",208,199,260,MUTED);
+        line(g,t.service==null?"应召者须在岗，出发后在王都服役 8 轮":t.service.status(m.turn),208,217,260,IVORY);
+        line(g,"亲赈 · 潜行持普通小麦右击领主，按缺口交付",208,232,260,MUTED);
+    }
     @Override public void render(PoseStack g,int x,int y,float partial){
         var m=Chronicle.current;
         if(m==null){onClose();return;}
@@ -196,7 +237,8 @@ final class Council extends Screen {
         if(tab==0)roster(g,m,r.peers);
         else if(town==0)line(g,"须有已落营的边镇。可在拓境志签发拓境令。",208,98,260,MUTED);
         else if(tab==1)manor(g,m,m.town(town));
-        else accounts(g,m,m.town(town));
+        else if(tab==2)accounts(g,m,m.town(town));
+        else orders(g,m,m.town(town));
         if(!tip.isEmpty()){
             String[] lines=tip.split("\n");
             int w=Math.min(W-20,Arrays.stream(lines).mapToInt(font::width).max().orElse(0)+12);

@@ -170,7 +170,8 @@ public final class Watch {
             var v=entry.getKey();
             if(v instanceof Retainer r){
                 active.remove(r.slot);
-                if(!r.sortie&&r.slot>=0)book.loss(r.slot,now);
+                int post=frontier==null?r.slot:frontier.muster.lossPost(r);
+                if(!r.sortie&&post>=0)book.loss(post,now);
             }
             if(frontier!=null)frontier.casualty(v,entry.getValue().getSource());
             else if(v instanceof net.minecraft.world.entity.npc.Villager resident)book.death(resident,now);
@@ -317,6 +318,7 @@ public final class Watch {
         if(bind!=null)bind.accept(u);
         if(!field&&frontier!=null)frontier.muster.restorePost(u);
         if(!world.addFreshEntity(u))return false;
+        if(!field&&frontier!=null)frontier.muster.returned(u);
         active.put(slot,u);return true;
     }
     boolean wildEnabled(){

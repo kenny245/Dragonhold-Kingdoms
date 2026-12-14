@@ -5,6 +5,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.TextComponent;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.AABB;
 
 /** A courtier appears only at their current seat, on loaded ground. They have
@@ -30,6 +31,26 @@ final class Audience {
         var n=f.sim.realms[u.house()].peers.find(u.peer);
         if(n!=null){n.remember(f.sim.turn,Peerage.Deed.AID,0);f.changed();}
     }
+    boolean donate(ServerPlayer p,Pioneer u){
+        if(!current(u)||!f.allowed(p)||!Court.actual(p)||!p.isShiftKeyDown()||!u.isAlive()||
+            p.distanceToSqr(u)>36||!p.hasLineOfSight(u)||u.house()!=0)return false;
+        var t=f.sim.town(u.project);var wheat=p.getMainHandItem();
+        if(t==null||t.lord!=u.peer||!wheat.is(Items.WHEAT)||wheat.hasTag())return false;
+        int reserve=t.provision();
+        boolean request=t.writ!=null&&t.writ.state==Writ.State.PETITION&&t.writ.action==Decree.Action.DEMAND;
+        boolean need=request||Petition.current(f.sim,t)!=Petition.NONE;
+        if(request)reserve+=t.writ.amount;
+        int units=Math.min(wheat.getCount(),Math.min(t.local.room(1),reserve-t.local.grain));
+        if(units<=0){f.watch.court.chat(p,"口粮已足，未收小麦。");return true;}
+        wheat.shrink(units);t.local.grain+=units;t.seal++;
+        t.grainDebt=Math.max(0,t.grainDebt-units/5);
+        if(need&&t.local.grain>=reserve){
+            aided(u);t.order=Math.min(100,t.order+6);
+            Petition.helped(f.sim,t);
+        }
+        String text=t.name+"亲赈，交付小麦 "+units+"，现存粮 "+t.local.grain;
+        f.sim.note(0,-1,2,t,text);f.watch.court.chat(p,text);f.changed();return true;
+    }
     void deaths(Set<LivingEntity> confirmed){
         for(var e:confirmed)if(e instanceof Pioneer u&&current(u)){
             present.remove(u.peer);
@@ -43,6 +64,10 @@ final class Audience {
         if(n==null)return;
         f.watch.court.chat(viewer,Crown.of(n.house()).name()+" · "+f.sim.office(n)+" "+n.name()+
             "。"+Crown.of(n.house()).motto()+"  "+n.recall()+"。J → Tab → 4 查王廷。");
+        var t=f.sim.fief(n.id);
+        if(t!=null&&t.occupier==0&&f.allowed(viewer))
+            f.watch.court.chat(viewer,t.local.balance()+" · "+Petition.current(f.sim,t).text+
+                "。潜行持普通小麦右击，按缺口收取手中小麦。");
     }
     void pulse(){
         for(var it=present.values().iterator();it.hasNext();){

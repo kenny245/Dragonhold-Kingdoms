@@ -44,12 +44,13 @@ public final class Manors {
             if(protest)t.order-=12;
         }
         if(nominee==0)revert(m,t);
-        else{t.lord=nominee;t.seal++;}
+        else{Writ.changedOffice(m,t);t.lord=nominee;t.seal++;}
         String who=former==null?"分封":former.name()+"卸任，";
         m.note(house,-1,1,t,t.name+" · "+who+m.governor(t)+(protest?"，领民不满，民心 −12":""));
         return true;
     }
     static void revert(Expanse m,Town t){
+        Writ.changedOffice(m,t);
         t.accounts.end(m,t);
         t.lord=0;t.seal++;
         remit(m,t);
@@ -79,9 +80,10 @@ public final class Manors {
         s.trim();
     }
     static void council(Expanse m){
-        for(var t:m.towns)if(t.occupier>0&&t.lord!=0&&t.local.grain<12&&
-            !t.accounts.supplying()&&m.realms[t.occupier].grain>=60){
-            Decree.request(m,t,Decree.Action.AID,1,20).apply(m,t.occupier);
+        for(var t:m.towns)if(t.occupier>0&&t.lord!=0){
+            var request=Petition.current(m,t);
+            if(request!=Petition.NONE&&(request.waive(t)||m.realms[t.occupier].amount(request.job)>=60))
+                Decree.request(m,t,Decree.Action.GRANT,request.ordinal(),0).apply(m,t.occupier);
         }
         // Leave at least half the towns directly funding the Crown when
         // making a new grant. Never evict an incumbent after a territorial loss.

@@ -51,6 +51,13 @@ final class RoyalChecks extends Capital {
         x.saveAndReturn();near();x.f.audience.pulse();
         x.expect(id.equals(king().getUUID())&&king().getHealth()==9,"reload without replacement");
         x.expect(people.equals(people().stream().map(this::trades).toList()),"same eight villagers, professions, xp, offer uses");
+        var town=new Expanse.Town();town.id=1;town.x=864;town.z=800;town.stage=6;town.residents=15;
+        x.m.towns.add(town);
+        var safety=BookIO.JSON.toJson(x.m);
+        x.f.order(x.a.hero,Decree.request(x.m,town,Decree.Action.APPOINT,8,0));
+        x.f.order(x.a.hero,Decree.request(x.m,town,Decree.Action.AID,1,20));
+        x.f.order(x.a.hero,Decree.request(x.m,town,Decree.Action.FOCUS,1,0));
+        x.expect(safety.equals(BookIO.JSON.toJson(x.m)),"guest cannot appoint, pay or govern");
         say("P3 CP1 guest denied, profiles="+ids.size()+", capital residents="+people.size()+", one king at 9 HP after return and reload");
     }
 }

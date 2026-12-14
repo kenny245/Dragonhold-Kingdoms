@@ -5,13 +5,14 @@ import static realm.kingdoms.Expanse.*;
 /** One assessment and two waybills per town. Money already in a wagon is in
  * neither store. Retain the last receipt until a new consignment takes its place. */
 public final class Accounts {
-    public int rate,next,owed,exempt;
+    public int rate,next,owed,exempt,brokenAt,disappointed;
     public Shipment tax,aid;
     public String notice="";
     public static final String[] GOODS={"","粮","木","石","金"};
 
     public static final class Shipment {
         public int house,from,to,job,amount,sent,due,received,returned,lost;
+        int donor;
         private Shipment(){}
         Shipment(int h,int from,int to,int job,int amount,int turn){
             house=h;this.from=from;this.to=to;this.job=job;this.amount=amount;sent=turn;due=turn+2;
@@ -31,7 +32,8 @@ public final class Accounts {
             return house>=0&&house<8&&job>=1&&job<=4&&amount>0&&amount<=50&&sent>=0&&sent<=m.turn&&
                 due==sent+2&&received>=0&&received<=amount&&returned>=0&&returned<=amount&&lost>=0&&lost<=amount&&
                 remaining()>=0&&(received==0||m.turn>=due)&&(returned+lost==0||!moving())&&
-                (tribute?to==0&&from==t.id&&job==1:to==t.id&&from==0&&(!moving()||t.occupier==house));
+                (tribute?to==0&&from==t.id&&job==1:to==t.id&&(from==0||
+                    from!=to&&m.town(from)!=null&&job==1&&donor>=8&&donor%8==house)&&(!moving()||t.occupier==house));
         }
     }
     public boolean collecting(){return tax!=null&&tax.moving();}
@@ -40,7 +42,7 @@ public final class Accounts {
     void grant(int turn){rate=10;next=turn+DAY;}
     void end(Expanse m,Town t){
         if(owed>0)m.note(t.occupier,-1,2,t,t.name+"撤封，未起运欠粮 "+owed+" 注销");
-        owed=rate=next=exempt=0;notice="";
+        owed=rate=next=exempt=brokenAt=disappointed=0;notice="";
         // Cargo already sent as tribute remains payable to the original Crown.
     }
     void waive(Expanse m,Town t,boolean defer){
@@ -63,12 +65,23 @@ public final class Accounts {
         aid=new Shipment(t.occupier,0,t.id,job,units,m.turn);
         m.note(t.occupier,-1,2,t,aid.route(m)+" 起运");
     }
+    void support(Expanse m,Town source,Town target,int units){
+        source.local.grain-=units;
+        aid=new Shipment(source.occupier,source.id,target.id,1,units,m.turn);
+        aid.donor=source.lord;
+        target.seal++;
+        m.note(source.occupier,-1,2,target,aid.route(m)+" 起运");
+    }
     void recall(Expanse m,Town t){
         if(!supplying())return;
-        var store=m.realms[aid.house];
-        aid.returned=Math.max(0,Math.min(store.room(aid.job),aid.remaining()));
-        store.receive(aid.job,aid.returned);
+        var source=m.town(aid.from);
+        Stores store=source==null?m.realms[aid.house]:source.occupier==aid.house?m.stores(source):null;
+        if(store!=null){
+            aid.returned=Math.max(0,Math.min(store.room(aid.job),aid.remaining()));
+            store.receive(aid.job,aid.returned);
+        }
         aid.lost=aid.remaining();
+        Writ.receipt(m,aid);
         m.note(aid.house,-1,2,t,aid.route(m)+" · "+aid.progress(m.turn));
     }
     private void arrive(Expanse m,Town t,Shipment s){
@@ -87,19 +100,29 @@ public final class Accounts {
                 t.order=Math.min(100,t.order+Math.min(12,units/2));
                 t.grainDebt=Math.max(0,t.grainDebt-units/5);t.relief++;
             }
-            if(t.lord!=0)m.realms[t.occupier].peers.find(t.lord).remember(m.turn,Peerage.Deed.AID,0);
+            if(t.lord!=0)m.realms[t.occupier].peers.find(t.lord).remember(m.turn,
+                s.from==0?Peerage.Deed.AID:Peerage.Deed.NEIGHBOUR,s.donor);
         }
+        if(s.to!=0&&s.job==1)Petition.helped(m,t);
+        Writ.receipt(m,s);
         if(!s.moving()&&(s.to!=0||s.house==0))m.note(s.house,-1,2,t,s.route(m)+" · "+s.progress(m.turn));
     }
     void step(Expanse m,Town t){
+        if(brokenAt!=0&&m.turn>=brokenAt){
+            var peer=m.realms[t.occupier].peers.find(disappointed);
+            if(peer!=null)peer.remember(m.turn,Peerage.Deed.BROKEN,0);
+            brokenAt=disappointed=0;
+        }
         arrive(m,t,tax);arrive(m,t,aid);
-        if(t.lord==0||m.turn<next||collecting()||t.occupier==0&&m.rebelling())return;
+        if(t.lord==0||m.turn<next||collecting()||t.occupier==0&&m.rebelling()||m.turn<t.defiantUntil||
+           t.writ!=null&&t.writ.action==Decree.Action.DEMAND&&t.writ.deciding())return;
         if(owed==0)owed=rate;
         next=m.turn+DAY;
         if(owed==0)return;
-        int pay=Math.min(owed,Math.max(0,t.local.grain-t.provision()));
+        var reply=m.realms[t.occupier].peers.find(t.lord).answer(owed,t.local.grain,t.provision(),t.order,0,false);
+        int pay=reply.amount();
         if(pay>0)levy(m,t,pay);
-        notice="应征 "+(pay+owed)+"，起运 "+pay+"，欠 "+owed;
+        notice=reply.answer().label+" · 起运 "+pay+"，欠 "+owed+" · "+reply.reason();
         if(t.occupier==0)m.note(0,-1,2,t,t.name+" · "+notice);
     }
     boolean valid(Expanse m,Town t){

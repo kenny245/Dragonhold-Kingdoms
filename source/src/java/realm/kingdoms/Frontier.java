@@ -231,8 +231,8 @@ final class Frontier {
         buildNext(stamp);
     }
     void checkMarches(){
+        muster.remember();
         if(!sim.wars.isEmpty()){
-            muster.remember();
             if(!watch.wildEnabled()&&sim.standDown(world.getDifficulty()==net.minecraft.world.Difficulty.PEACEFUL?"和平":"停战")){
                 muster.recall();announce("战事中止，生还者归队。军费与损失见战局。");changed();
             }
@@ -311,6 +311,7 @@ final class Frontier {
         }
         for(var mission:sim.journeys)workers.caravan(mission);
         for(var war:sim.wars)muster.deploy(war);
+        muster.levies();
         audience.pulse();
         for(ServerPlayer p:world.players()){
             if(synced.add(p.getUUID())||dirty||previous%5==0)send(p);
@@ -321,6 +322,7 @@ final class Frontier {
     void send(ServerPlayer p){Chronicle.send(p,this);}
     void remove(UUID uuid){synced.remove(uuid);}
     boolean obsolete(Retainer unit){
+        if(muster.released(unit))return true;
         if(unit.campaign!=0)return muster.ended(unit);
         if(unit.route&&unit.orderExpiry<=world.getGameTime())return true;
         if(unit.slot>=2000&&unit.slot<2500){

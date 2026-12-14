@@ -67,8 +67,17 @@ final class Ledger extends SavedData {
             }
             if(edition>=9){
                 var accounts=BookIO.object(t.get("accounts"),"rate","next","owed","exempt","notice");
+                if(edition>=10)BookIO.object(accounts,"brokenAt","disappointed");
                 for(String key:List.of("tax","aid"))if(accounts.has(key))BookIO.object(accounts.get(key),
                     "house","from","to","job","amount","sent","due","received","returned","lost");
+            }
+            if(edition>=10){
+                BookIO.object(t,"defiantUntil","reviewAfter","progressLocal","focus","project","lastJob");
+                if(t.has("writ"))BookIO.object(t.get("writ"),"action","choice","amount","issued","proposed","completed","state","reason","result","pressured");
+                if(t.has("service")){
+                    var duty=BookIO.object(t.get("service"),"post","role","person","health","until","away","lost");
+                    if(!duty.getAsJsonPrimitive("health").isNumber())throw new IllegalStateException("Invalid guard health");
+                }
             }
             if(edition>=3){
                 BookIO.object(t,"loads","hauls");

@@ -304,6 +304,19 @@ final class Court implements Justice.Sink {
     private void interact(PlayerInteractEvent.EntityInteract ev,ServerPlayer p,LivingEntity target){
         var place=map.home(target);
         if(place==null||!target.isAlive())return;
+        if(ev.getHand()==InteractionHand.MAIN_HAND&&p.isShiftKeyDown()&&watch.frontier!=null&&place.house()==0){
+            var f=watch.frontier;
+            if(target instanceof Pioneer u&&u.peer!=0&&f.audience.donate(p,u)){
+                ev.setCanceled(true);ev.setCancellationResult(InteractionResult.SUCCESS);return;
+            }
+            if(target instanceof Villager&&p.getMainHandItem().isEmpty()&&f.allowed(p)&&!response.frightened(target,place)){
+                var t=f.sim.town(place.key()-FRONTIER);
+                if(t!=null&&Petition.current(f.sim,t)==Petition.APPEAL){
+                    chat(p,t.name+"居民申诉：征粮妨碍生计。J → Tab → 4 → 王令 可裁定。");
+                    ev.setCanceled(true);ev.setCancellationResult(InteractionResult.SUCCESS);return;
+                }
+            }
+        }
         if(p.isShiftKeyDown()&&p.getItemInHand(ev.getHand()).is(Items.BREAD)&&
                 !(target instanceof Retainer r&&r.house()==Crown.WOLVES)&&target.getHealth()<=target.getMaxHealth()-4){
             ev.setCanceled(true);ev.setCancellationResult(InteractionResult.SUCCESS);

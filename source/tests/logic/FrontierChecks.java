@@ -441,6 +441,7 @@ public final class FrontierChecks {
         PeerageChecks.counsel();
         PeerageChecks.rule();
         AccountChecks.audit();
+        WritChecks.run();
         historic(Path.of(args[0]));
         monotone();muster();camps();resiting();expeditions();stores();localCargo();migrations();interruptedWorks();settledProduction();mandates();endurance();
         System.out.println("FRONTIER PASS "+tests);
