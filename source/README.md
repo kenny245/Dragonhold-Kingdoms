@@ -1,5 +1,9 @@
 # 龙冠诸国 · 从源码复建 / Rebuilding Dragonhold Kingdoms
 
+本分支为 [P3 · 王冠与封臣](P3.md) 开发检查点，沿用下方构建环境。当前源码产物的文件名取自 `build.py` 的 VERSION，勿用正式版校验值核对开发包。公开新境模板仍使用 1.2.2。
+
+This branch builds a [P3 development checkpoint](P3.md). Use the environment below and the 1.2.2 starter. The release checksums apply only to the stable release.
+
 [检查点记录 / Checkpoints](CHECKPOINTS.md) · [构建输入 / Locked inputs](build-inputs.json) · [MIT](LICENSE)
 
 ## 1.2.2 · 正式版 / Stable release

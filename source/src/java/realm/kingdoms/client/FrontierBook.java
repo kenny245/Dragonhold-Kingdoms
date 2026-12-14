@@ -58,18 +58,18 @@ public final class FrontierBook extends Screen {
     private int px(int block){return OX+S/2+Math.round(block*S/8192f);}
     private int py(int block){return OY+S/2+Math.round(block*S/8192f);}
     private static void solid(PoseStack g,int x,int y,int w,int h,int col){if(w>0&&h>0)fill(g,x,y,x+w,y+h,col);}
-    private static void box(PoseStack g,int x,int y,int w,int h,int pen,int fill){
+    static void box(PoseStack g,int x,int y,int w,int h,int pen,int fill){
         solid(g,x,y,w,h,pen);solid(g,x+1,y+1,w-2,h-2,fill);
     }
     private static void pip(PoseStack g,int x,int y,int r,int c){
         for(int i=-r;i<=r;i++)solid(g,x-r+Math.abs(i),y+i,2*r+1-2*Math.abs(i),1,c);
     }
-    private static void art(PoseStack g,ResourceLocation src,int x,int y,int w,int h,int a,int b){
+    static void art(PoseStack g,ResourceLocation src,int x,int y,int w,int h,int a,int b){
         RenderSystem.enableBlend();RenderSystem.defaultBlendFunc();
         RenderSystem.setShaderColor(1,1,1,1);RenderSystem.setShader(GameRenderer::getPositionTexShader);RenderSystem.setShaderTexture(0,src);
         blit(g,x,y,w,h,0,0,a,b,a,b);RenderSystem.disableBlend();
     }
-    private static boolean in(int x,int y,int u,int v,int w,int h){return x>=u&&x<u+w&&y>=v&&y<v+h;}
+    static boolean in(int x,int y,int u,int v,int w,int h){return x>=u&&x<u+w&&y>=v&&y<v+h;}
     private void text(PoseStack g,String str,int x,int y,int col){font.draw(g,str,x,y,col);}
     private void mid(PoseStack g,String str,int x,int y,int col){text(g,str,x-font.width(str)/2,y,col);}
     private void right(PoseStack g,String str,int x,int y,int col){text(g,str,x-font.width(str),y,col);}
@@ -159,6 +159,7 @@ public final class FrontierBook extends Screen {
         box(g,16,16,font.width(d)+10,14,0xff735333,0xffe5ce96);
         text(g,d,21,19,0xff482e1e);
         button(g,"声望  R",195,15,54,in(mx,my,195,15,54,15),false);
+        button(g,"王廷  4",137,15,54,in(mx,my,137,15,54,15),false);
         String legend="◆ 勘察    ■ 聚落    红线 远征";
         int size=font.width(legend)+14;
         box(g,133-size/2,236,size,15,0xff71512c,0xffe9d29a);
@@ -369,10 +370,12 @@ public final class FrontierBook extends Screen {
         else onClose();
     }
     void guide(int id){target=target==128+id?-1:128+id;turn();}
+    private void council(){turn();minecraft.setScreen(new Council(this,realm,place));}
     @Override public boolean mouseClicked(double xx,double yy,int button){
         int x=(int)((xx-ox)/scale),y=(int)((yy-oy)/scale);
         var m=Chronicle.current;if(m==null)return false;
         if(in(x,y,195,15,54,15)){turn();minecraft.setScreen(new Standing(this,realm));return true;}
+        if(in(x,y,137,15,54,15)){council();return true;}
         int id=hit(m,x,y);
         if(id>=256){select(id-256);return true;}
         if(id>0){focus(id);if(button==1)guide(id);return true;}
@@ -426,6 +429,7 @@ public final class FrontierBook extends Screen {
         if(key.matches(code,scan)){onClose();return true;}
         switch(code){
           case GLFW.GLFW_KEY_TAB->back();
+          case GLFW.GLFW_KEY_4->council();
           case GLFW.GLFW_KEY_LEFT->select(realm-1);
           case GLFW.GLFW_KEY_RIGHT->select(realm+1);
           case GLFW.GLFW_KEY_ENTER->{if(place>0)guide(place);}

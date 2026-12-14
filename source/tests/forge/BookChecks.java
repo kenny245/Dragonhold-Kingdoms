@@ -124,6 +124,18 @@ final class BookChecks {
     private static JsonObject first(JsonObject root){return root.getAsJsonArray("towns").get(0).getAsJsonObject();}
     /** Run the same malformed inputs on the pinned CP2 release and the candidate. */
     void fieldTypes(boolean previous)throws Exception{
+        var legacy=edited(sample(),"History",o->{
+            o.addProperty("edition",5);
+            for(var r:o.getAsJsonArray("realms"))r.getAsJsonObject().remove("peers");
+            for(var t:o.getAsJsonArray("towns"))t.getAsJsonObject().remove("lord");
+        });
+        var old=Ledger.read(legacy).sim;
+        check(old.realms[1].peers.ruler!=0&&old.town(1).lord==0&&old.town(1).occupier==1&&
+            old.realms[1].grain==94&&old.town(1).residents==9,"edition 5 retains the full royal account");
+        invalidFrontier("peerMissing",change(sample(),"History",o->o.getAsJsonArray("realms").get(1).getAsJsonObject().remove("peers")));
+        invalidFrontier("foreignLord",change(sample(),"History",o->first(o).addProperty("lord",16)));
+        invalidFrontier("unknownKing",change(sample(),"History",o->o.getAsJsonArray("realms").get(1).getAsJsonObject()
+            .getAsJsonObject("peers").addProperty("ruler",9001)));
         for(boolean flag:new boolean[]{true,false}){
             var file=CourtBook.load(nbt(sovereign(flag)));
             check(dispatch(file)==!flag,"real boolean "+flag);

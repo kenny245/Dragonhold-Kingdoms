@@ -26,6 +26,7 @@ final class Frontier {
     final Masonry works;
     final Causeway causeway;
     final Muster muster;
+    final Audience audience;
     private final Set<UUID> synced=new HashSet<>();
     private int round,previous;
     private final Map<Integer,Long> hazard=new HashMap<>();
@@ -38,6 +39,7 @@ final class Frontier {
         watch=commander;world=w;ledger=Objects.requireNonNull(register);sim=ledger.sim;
         geo=new Survey(w.getSeed(),Survey.northwind(),commander.chart.sites.stream().map(s->new Survey.Hub(s.house(),s.x(),s.z(),s.radius(),s.type())).toList());
         workers=new Labour(this);works=new Masonry(this);causeway=new Causeway(this);muster=new Muster(this);
+        audience=new Audience(this);
         reserve();
     }
     void reserve(){
@@ -98,6 +100,7 @@ final class Frontier {
     void recordDeaths(Set<LivingEntity> confirmed){
         muster.recordDeaths(confirmed);
         workers.migrantDeaths(confirmed);
+        audience.deaths(confirmed);
     }
     /** The court has checked final death state after any totem or cancellation. */
     void casualty(LivingEntity body,DamageSource source){
@@ -130,7 +133,7 @@ final class Frontier {
         t.households=watch.book.occupied(t.id);changed();
     }
     boolean allowed(ServerPlayer p){
-        return p.level==world&&Court.owner(p);
+        return p.level==world&&p.isAlive()&&!p.isRemoved()&&!p.isSpectator()&&Court.owner(p);
     }
     void govern(){
         var c=watch.court;
@@ -224,6 +227,7 @@ final class Frontier {
             }
         }
         workers.remember();
+        audience.remember();
     }
     void hold(Town t,int why){
         if(t.hold==why)return;
@@ -296,6 +300,7 @@ final class Frontier {
         }
         for(var mission:sim.journeys)workers.caravan(mission);
         for(var war:sim.wars)muster.deploy(war);
+        audience.pulse();
         for(ServerPlayer p:world.players()){
             if(synced.add(p.getUUID())||dirty||previous%5==0)send(p);
         }

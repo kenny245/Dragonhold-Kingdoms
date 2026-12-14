@@ -248,7 +248,7 @@ final class Court implements Justice.Sink {
                 a.add(fatal,!(v instanceof Retainer),v.isBaby(),!graze&&isSerious(b.amount,b.before,v.getMaxHealth()));
                 a.defending|=b.hand.helping;
                 if(fatal||b.amount>=6)a.subject=job(v);
-                if(v instanceof Pioneer)a.worker=true;
+                if(v instanceof Pioneer p&&p.peer==0)a.worker=true;
                 group.victims.add(v);
                 for(var eye:b.eyes)if(eye.isAlive()&&!eye.isRemoved()){
                     boolean guard=eye instanceof Retainer;

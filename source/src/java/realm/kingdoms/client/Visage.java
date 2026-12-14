@@ -47,6 +47,8 @@ public final class Visage<T extends Mob> extends MobRenderer<T, Citizen<T>> {
     }
     static Job job(Mob e){
         if(e instanceof Pioneer p)return switch(p.role()){
+            case Pioneer.NOBLE->Job.SCRIBE;
+            case Pioneer.KING->Job.CLERIC;
             case Pioneer.SCOUT->Job.CARTOGRAPHER;
             case Pioneer.PORTER->Job.LEATHERWORKER;
             case Pioneer.CARPENTER->Job.TOOLSMITH;

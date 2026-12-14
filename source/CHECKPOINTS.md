@@ -1,5 +1,7 @@
 # Dragonhold Kingdoms · 正式版与源码记录 / Release and source history
 
+**开发分支**　[王冠与封臣 · P3 分段验收与回退说明](P3.md) · [Issue #3](https://github.com/kenny245/Dragonhold-Kingdoms/issues/3)
+
 ## 正式版 · [v1.2.2](https://github.com/kenny245/Dragonhold-Kingdoms/releases/tag/v1.2.2) · 城防与民生 / Walls and Livelihoods
 
 - **范围**　从 [CP8-Fix3](https://github.com/kenny245/Dragonhold-Kingdoms/tree/v1.2.1-cp8-fix3/source) 直接发布。包含 CP0 到 CP8 及两次审计涉及的全部修复。沿用拓境账本格式 5 和拓境志协议 2。现有世界无需套用模板。退回旧版时请同时恢复升级前的世界。

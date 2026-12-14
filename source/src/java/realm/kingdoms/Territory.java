@@ -74,6 +74,7 @@ final class Territory {
             return nearest(r.house(),x,z);
         }
         if(who instanceof Pioneer p){
+            if(p.peer!=0&&p.project==0)return sites.get(p.house()*3);
             var t=sites.get(FRONTIER+p.project);
             if(t!=null&&t.house()==p.house()&&real(t))return t;
             return nearest(p.house(),x,z);

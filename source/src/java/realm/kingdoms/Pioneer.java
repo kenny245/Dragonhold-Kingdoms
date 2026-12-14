@@ -18,13 +18,14 @@ import net.minecraftforge.network.NetworkHooks;
 /** Surveyors and work crews are short-range representations of a persistent expedition.
  * They never own or withdraw items from a vanilla player inventory. */
 public final class Pioneer extends PathfinderMob {
-    public static final int SCOUT=0,PORTER=1,CARPENTER=2,MINER=3,FARMHAND=4,LOGGER=5;
-    static final String[] ROLES={"斥候","移民领队","木匠","石工","田工","樵夫"};
+    public static final int SCOUT=0,PORTER=1,CARPENTER=2,MINER=3,FARMHAND=4,LOGGER=5,NOBLE=6,KING=7;
+    static final String[] ROLES={"斥候","移民领队","木匠","石工","田工","樵夫","贵族","君主"};
     private static final EntityDataAccessor<Integer> UNIFORM=SynchedEntityData.defineId(Pioneer.class,EntityDataSerializers.INT);
     private BlockPos destination;
     private int pause,refuge;
     private int work;
     int project,journey,traveller=-1;
+    int peer;
     Expanse.LocalLoad assignment; // temporary work order, never the inventory
     int updated;
     private String dispatch="";
@@ -63,6 +64,8 @@ public final class Pioneer extends PathfinderMob {
             default->Items.WHEAT;
         }:switch(role()){
             case SCOUT->Items.MAP;
+            case NOBLE->Items.WRITABLE_BOOK;
+            case KING->Items.GOLDEN_APPLE;
             case CARPENTER->Items.OAK_PLANKS;
             case FARMHAND->Items.STONE_HOE;
             case PORTER->Items.CHEST;
@@ -117,6 +120,11 @@ public final class Pioneer extends PathfinderMob {
     }
     @Override protected InteractionResult mobInteract(Player p,InteractionHand hand){
         if(hand!=InteractionHand.MAIN_HAND||!p.getMainHandItem().isEmpty())return InteractionResult.PASS;
+        if(peer!=0&&p instanceof ServerPlayer viewer){
+            Frontier f=Watch.border(viewer.getLevel());
+            if(f!=null)f.audience.speak(viewer,this);
+            return InteractionResult.SUCCESS;
+        }
         if(!level.isClientSide&&p instanceof ServerPlayer viewer&&journey!=0&&p.isShiftKeyDown()){
             Frontier service=Watch.border(viewer.getLevel());
             if(service!=null&&service.workers.recover(viewer,this))return InteractionResult.SUCCESS;

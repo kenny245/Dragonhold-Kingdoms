@@ -157,6 +157,7 @@ public final class Watch {
     }
     // Ignore callbacks from an earlier occupant of an active slot.
     boolean retired(LivingEntity body){
+        if(body instanceof Pioneer p&&p.peer!=0)return frontier==null||!frontier.audience.current(p);
         return body instanceof Retainer r&&active.get(r.slot)!=r;
     }
     /** Confirmed deaths have a single settlement path. The active slot is

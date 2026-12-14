@@ -17,6 +17,8 @@ public final class FrontierChecks {
     static void historic(Path root)throws Exception{
         for(int turn:new int[]{154,500}){
             var m=G.fromJson(Files.readString(root.resolve("before-"+turn+".json")),Expanse.class);
+            // These two extracts omit the NBT envelope and edition. They predate the peerage.
+            m.edition=FIRST_EDITION;
             m.validate();
             ok(Arrays.stream(m.realms).allMatch(r->r.delivery!=null),"pre-upgrade realms must have a readable delivery report");
             var old=m.wars.stream().filter(b->b.finish==turn).findFirst().orElseThrow();
@@ -435,6 +437,7 @@ public final class FrontierChecks {
     }
     public static void main(String[] args)throws Exception{
         geo=OldBehaviour.survey();
+        PeerageChecks.identities();
         historic(Path.of(args[0]));
         monotone();muster();camps();resiting();expeditions();stores();localCargo();migrations();interruptedWorks();settledProduction();mandates();endurance();
         System.out.println("FRONTIER PASS "+tests);

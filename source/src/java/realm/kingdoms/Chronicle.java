@@ -12,7 +12,7 @@ import net.minecraftforge.network.simple.SimpleChannel;
  * Client -> server has a single boolean and is restricted to the integrated world's owner. */
 public final class Chronicle {
     private static final SimpleChannel BUS=NetworkRegistry.newSimpleChannel(
-            ResourceLocation.tryParse(Kingdoms.ID+":frontier"),()->"2","2"::equals,"2"::equals);
+            ResourceLocation.tryParse(Kingdoms.ID+":frontier"),()->"3","3"::equals,"3"::equals);
     public static volatile Expanse current;
     public static boolean owner;
     public static Expanse.Launch launch=Expanse.Launch.UNSIGNED;
@@ -22,6 +22,7 @@ public final class Chronicle {
         .addSerializationExclusionStrategy(new ExclusionStrategy(){
         public boolean shouldSkipClass(Class<?> ignored){return false;}
         public boolean shouldSkipField(FieldAttributes f){
+            if(f.getDeclaringClass()==Peerage.Noble.class&&f.getName().equals("health"))return true;
             if(f.hasModifier(java.lang.reflect.Modifier.TRANSIENT))return f.getDeclaredClass()!=Mandate.class;
             return switch(f.getName()){case "preserve","rejected","clock","spent","cursor","effects","people","vitality","lastAt","nextFamily","claimUntil","cargoX","cargoY","cargoZ","migrantIds","migrantHealth"->true;default->false;};
         }

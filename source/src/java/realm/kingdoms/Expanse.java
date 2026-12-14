@@ -8,7 +8,7 @@ import static realm.kingdoms.Survey.*;
 public final class Expanse {
     public static final int OPEN=0,DRAGON=1,OBSTRUCTED=2,PRIVATE=3,ALARM=4,SIEGE=5,CREW=6,TERRAIN=7,UNLOADED=8,INVALID_WORK=9,UNCERTAIN=10;
     public static final String UNCERTAIN_REASON="保护记录不足，暂无法核实";
-    public static final int PERIOD=1200, DAY=20, CAP=4, LIMIT=32, FIRST_EDITION=2, EDITION=5;
+    public static final int PERIOD=1200, DAY=20, CAP=4, LIMIT=32, FIRST_EDITION=2, EDITION=6;
     public static final String[] RANK={"移民队","营地","农庄","工坊","村镇","关寨","城堡"};
     public static final String[] WORK={"移民抵达","设营","垦田","建工坊","筑民居","修城防","建城堡"};
     public static final String[] SEASONS={"播种季","盛夏","丰收季","霜降季"};
@@ -59,10 +59,12 @@ public final class Expanse {
         public int id,grain,wood,stone,men,home,launches,next,peace,trade,low,treasury;
         public int foodNet,woodNet,rockNet,forage,harvest,levy,loss,explored,nextMission,missions,received,damaged,lostCrews;
         public String delivery="";
+        public Peerage peers;
         // Gson must run field initializers when loading a pre-1.2.1 treasury.
         private Realm(){}
         Realm(int type){
-            id=type;grain=80+(id==3?32:0);wood=76+(id==1||id==4?22:0);
+            id=type;peers=new Peerage(id);
+            grain=80+(id==3?32:0);wood=76+(id==1||id==4?22:0);
             stone=45+(id==2||id==7?18:0);men=13+id%3;home=30+id%6;
             treasury=42;next=(id+1)%4;
         }
@@ -122,6 +124,7 @@ public final class Expanse {
         }
     }
     public static final class Town {
+        public int lord; // 0 = administered by the Crown. Never a flag.
         public int id,builder,occupier,x,z,y,turns,ax,az,founded,age,stage=-1,residents,order=90;
         public int soil,forest,rock,water,biome,slope,score,examined,azimuth;
         public int due,progress,waiting,peace,blight,grainDebt,relief,trauma,stalls,reroutes;
@@ -338,6 +341,36 @@ public final class Expanse {
         if(id<=0||id>towns.size())return null;
         Town s=towns.get(id-1);return s.id==id?s:null;
     }
+    public Town fief(int person){
+        if(person>0)for(var t:towns)if(t.lord==person)return t;
+        return null;
+    }
+    public boolean candidate(int house,int person){
+        var peers=realms[house].peers;
+        return peers.find(person)!=null&&person!=peers.ruler&&fief(person)==null;
+    }
+    public String office(Peerage.Noble n){
+        if(realms[n.house()].peers.ruler==n.id)return "君主";
+        Town t=fief(n.id);
+        return t==null?"受封候选人":t.name+"领主";
+    }
+    public String governor(Town t){
+        if(t.fallen())return "已降旗";
+        if(t.stage<1)return "尚未落营";
+        return t.lord==0?"王室直辖":realms[t.occupier].peers.find(t.lord).name()+"领";
+    }
+    boolean died(Peerage.Noble n){
+        int h=n.house();
+        var peers=realms[h].peers;
+        String title=office(n);
+        if(!peers.members.remove(n))return false;
+        var t=fief(n.id);
+        if(t!=null)t.lord=0;
+        boolean king=peers.ruler==n.id;
+        if(king)peers.ruler=0;
+        note(h,-1,4,t,flag(h)+title+n.name()+"身故"+(king?"，王室摄政":t!=null?"，王室接管":""));
+        return true;
+    }
     public Battle contest(int id){for(Battle b:wars)if(b.destination==id)return b;return null;}
     public int count(int id){
         int n=0;for(Town t:towns)if(t.occupier==id&&t.stage>0)n++;return n;
@@ -507,6 +540,7 @@ public final class Expanse {
         return true;
     }
     void occupy(Town t,int next){
+        if(t.occupier!=next)t.lord=0;
         t.occupier=next;
         for(var lot:t.loads)if(lot.needsTransfer(next))
             note(next,lot.owner,2,t,t.name+"易主，"+flag(lot.owner)+"的"+lot.goods()+"待移交"+flag(next));
@@ -665,7 +699,7 @@ public final class Expanse {
             lot.state=LocalLoad.State.LOST;
             note(lot.owner,nation,4,t,t.name+"荒废，"+flag(lot.owner)+"损失未入库的"+lot.goods());
         }
-        t.stageAtFall=t.stage;t.fallenAt=turn;t.order=0;t.occupier=-1;t.scorched=true;
+        t.stageAtFall=t.stage;t.fallenAt=turn;t.order=0;t.lord=0;t.occupier=-1;t.scorched=true;
         t.residents=0;t.paint=-2;deserted++;
     }
     private void mobilize(Survey geo,boolean enabled){
@@ -910,7 +944,11 @@ public final class Expanse {
             Realm r=realms[i];
             if(r==null||r.id!=i||r.launches<0||r.launches>CAP||r.men<0||r.treasury<0||r.delivery==null||
                 Math.min(r.grain,Math.min(r.wood,r.stone))<0)throw new IllegalStateException("Economy "+i);
+            if(edition<6)r.peers=new Peerage(i);
+            r.peers.validate(i);
         }
+        for(var t:towns)if(t.lord!=0&&(t.fallen()||t.stage<1||realms[t.occupier].peers.find(t.lord)==null||
+            t.lord==realms[t.occupier].peers.ruler||fief(t.lord)!=t))throw new IllegalStateException("Invalid fief "+t.id);
         if(lastBattle==null||lastCost==null||lastDelivery==null||log.stream().anyMatch(l->l==null||l.text==null))
             throw new IllegalStateException("Invalid report");
         edition=EDITION;
