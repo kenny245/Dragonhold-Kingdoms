@@ -62,7 +62,7 @@ public final class Watch {
         f.addListener(net.minecraftforge.eventbus.api.EventPriority.LOWEST,false,
             net.minecraftforge.event.entity.EntityJoinWorldEvent.class,e->{
                 if(e.loadedFromDisk()&&e.getWorld() instanceof ServerLevel w&&e.getEntity() instanceof net.minecraft.world.entity.npc.Villager v&&
-                    ResidentIndex.slot(v)>=0&&live!=null&&live.court!=null&&live.world==w.getServer().overworld())
+                    (ResidentIndex.slot(v)>=0||ResidentIndex.site(v.getPersistentData())>=3)&&live!=null&&live.court!=null&&live.world==w.getServer().overworld())
                     live.book.adopt(v);
             });
         Frontier.register();
@@ -195,7 +195,7 @@ public final class Watch {
             }
         }
         if(world.players().isEmpty())return;
-        if(frontier!=null)book.index.check(world,book);
+        book.index.check(world,book);
         if(marked){
             for(int i=0;i<INNER.length;i++){
                 int[] f=INNER[i];
@@ -274,6 +274,8 @@ public final class Watch {
                 return;
             }
             String notice=condition==null?"":condition.warning().trim();
+            String census=a.house()==0?"":book.fixedStatus(a,now);
+            if(!census.isEmpty())notice=notice.isEmpty()?census:notice+" · "+census;
             if(t.area!=area||!notice.equals(t.condition)){
                 if(book.discover(a))for(ServerPlayer s:world.players())chartTo(s);
                 var c=Crown.of(a.house());

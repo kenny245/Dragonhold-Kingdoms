@@ -12,6 +12,7 @@
 | [v1.2.1-cp2-fix1](https://github.com/kenny245/Dragonhold-Kingdoms/tree/v1.2.1-cp2-fix1/source) | 修复 [#1](https://github.com/kenny245/Dragonhold-Kingdoms/issues/1) 的存档字段误读 · Validate ledger value types |
 | [v1.2.1-cp3](https://github.com/kenny245/Dragonhold-Kingdoms/tree/v1.2.1-cp3/source) | 本地物资交接与入库 · Persist local cargo and settle deliveries once |
 | [v1.2.1-cp4](https://github.com/kenny245/Dragonhold-Kingdoms/tree/v1.2.1-cp4/source) | 移民队伤亡与四户落营 · Remember casualties without debiting households |
+| [v1.2.1-cp5](https://github.com/kenny245/Dragonhold-Kingdoms/tree/v1.2.1-cp5/source) | 核实旧王都空户 · Verify legacy fixed-site households |
 
 以下专项命令以当前检出为准。复建早期检查点时使用其标签中的说明。
 Use the instructions in the matching tag when building earlier checkpoints.
@@ -161,6 +162,22 @@ python -B tests/quiet.py reuse types
 拓境账本格式 4 接收格式 2 和 3。旧档已记下的护卫损失和待交货物继续生效。旧版没有记录的代表损失无法追溯。回退需使用升级前的完整世界副本。
 
 The field party and the household count have separate roles. After three representative deaths and one guard death, two guards remain on the road. Four households still settle when the expedition arrives. The four-process restart check compares identities, health, time, losses and the final settlement. A separate stress fixture keeps 31 out of 32 parties at a distance and checks for accidental chunk loads or idle saves. For the negative control and upgrade checks above, put a verified CP3 JAR into `.build`. Edition 4 accepts editions 2 and 3 and preserves recorded escort losses and cargo. Deaths never recorded by older builds cannot be inferred.
+
+## CP5 · 固定城镇的旧户籍 / Legacy households
+
+```powershell
+python -B tests/quiet.py capitalFresh
+python -B tests/quiet.py reuse capitalBeds
+python -B tests/quiet.py reuse capitalTravel
+python -B tests/quiet.py reuse capitalTravel ice
+python -B tests/quiet.py reuse capital
+python -B tests/quiet.py reuse capitalEvidence
+python -B tests/quiet.py reuse capitalRace
+```
+
+后面三项使用校验过的 1.2.0 JAR 写出旧城。将按上文复建的 [CP4](https://github.com/kenny245/Dragonhold-Kingdoms/tree/v1.2.1-cp4/source) JAR 放入 `.build`，可运行 `python -B tests/quiet.py reuse priorCapital` 对照旧行为。固定城镇和拓荒镇的补户等待各自保留。1.2.0 的固定城镇只有城镇编号时，核对已保存的居民身份及床位、工位记忆。已确认的死亡按死亡时刻计时。旧档已有的真实空缺缺少时间记录时，从核实空缺起等待 12,000 刻。暂离、身份矛盾或旧档缺少足够证据时，保留原户位。
+
+The last three checks start with an actual 1.2.0 town. Use a verified CP4 JAR in `.build` and run `python -B tests/quiet.py reuse priorCapital` for the negative control. A fixed household can be matched by resident identity and the original bed or job site. Old vacancies without a timestamp wait 12,000 ticks from confirmation. Unresolved slots stay reserved. The travel check covers stored passengers and a living resident in the Nether.
 
 ## 恢复 / Recovery
 

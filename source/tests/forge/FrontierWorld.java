@@ -414,7 +414,7 @@ final class FrontierWorld {
         var root=new CompoundTag();root.put("Entities",batch);
         try(var file=new net.minecraft.world.level.chunk.storage.RegionFile(temp.resolve("r.2.2.mca"),temp,true);
             var data=file.getChunkDataOutputStream(new ChunkPos(65,67))){NbtIo.write(root,data);}
-        var found=ResidentIndex.scan(List.of(temp));
+        var found=ResidentIndex.scan(List.of(temp)).settlers;
         expect(uuid.equals(found.get(520)),"read actual saved villager UUID without loading chunk");
         oldBook.completeIndex(found);expect(!oldBook.unknown()&&oldBook.occupied(1)==1,"old orphaned slots recovered, traveller reserved");
         say("read-only legacy entity index pass");

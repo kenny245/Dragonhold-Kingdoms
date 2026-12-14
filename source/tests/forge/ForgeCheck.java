@@ -32,6 +32,11 @@ public final class ForgeCheck {
             if(!server.initServer())throw new AssertionError("server game test init");
             ServerLevel w=server.overworld();say("Test world loaded at "+w.getSeed());
             switch(phase){
+                case "capital120","empty120","unclear120" -> Capital.write(new Scenario(server,w),phase);
+                case "capitalRace","capitalFresh","capitalBeds","capitalRead","capitalWait","capitalAgain","capitalEmpty","capitalUnclear" ->
+                    CapitalChecks.run(new Scenario(server,w),phase);
+                case "capitalOld" -> Capital.prior(new Scenario(server,w));
+                case "capitalTravel","capitalTravelice" -> CapitalTravel.run(new Scenario(server,w));
                 case "cargo","cargoice" -> CargoChecks.run(new Scenario(server,w));
                 case "cut","sign","deliver","receipt" -> CargoChecks.restart(new Scenario(server,w),phase);
                 case "routes","routesice" -> CargoRoutes.run(new Scenario(server,w));

@@ -23,8 +23,72 @@ final class Census extends SavedData {
     boolean unverified;
     // Absence from a loaded area is NEVER a vacancy. A death must refer to the
     // current registered occupant. A replacement gets its own identity and trades.
-    void adopt(Villager v){
+    private static final long REPLACEMENT_WAIT=12000L;
+    private int registered(int key,UUID id){
+        if(key<3||key>511/ResidentIndex.STRIDE)return -1;
+        int start=key*ResidentIndex.STRIDE;
+        for(int k=start;k<start+ResidentIndex.STRIDE;k++)if(id.equals(homes.get(k)))return k;
+        return -1;
+    }
+    private int identify(Villager v){
         int slot=ResidentIndex.slot(v);
+        if(slot>=0)return slot;
+        var data=v.getPersistentData();
+        if(data.contains("DragonholdHome")||data.contains("DragonholdSettler"))return -1;
+        int known=registered(ResidentIndex.site(data),v.getUUID());
+        if(known>=0)data.putInt("DragonholdHome",known);
+        return known;
+    }
+    private boolean unknown(int k){
+        return settled.get(k)&&!homes.containsKey(k)&&!empty.containsKey(k);
+    }
+    /** A missing identity at one site must not release a neighbour's place.
+     * A verified legacy vacancy has no recorded death time. Start its wait
+     * at the first complete observation and persist it just like a new loss. */
+    void completeSite(Site site,ResidentIndex.Snapshot snapshot,long now){
+        int key=site.key(),start=key*ResidentIndex.STRIDE;
+        int slot=settled.nextSetBit(start);
+        if(slot<0||slot>=start+ResidentIndex.STRIDE||snapshot.disputed.contains(key))return;
+        var beds=Blueprint.forSite(site).beds;
+        var found=new HashMap<Integer,UUID>();
+        boolean certain=true;
+        for(var e:snapshot.fixed.entrySet()){
+            var hint=e.getValue();if(hint.key()!=key)continue;
+            UUID id=e.getKey();
+            // A partial live set (for instance a dimension still loading)
+            // can establish presence, but cannot establish a vacancy.
+            if(!snapshot.archived.contains(id))certain=false;
+            int k=registered(key,id);
+            if(k<0)k=hint.resolve(site,beds);
+            if(k<0||!settled.get(k)||empty.containsKey(k)||homes.containsKey(k)&&!id.equals(homes.get(k))){
+                certain=false;continue;
+            }
+            if(found.put(k,id)!=null)return; // two people claim the same home
+        }
+        // Older unlabelled sites and unavailable records cannot prove absence.
+        if(found.isEmpty())return;
+        for(int k=start;k<start+beds.size();k++)if(unknown(k)){
+            UUID id=found.get(k);
+            Long death=id==null?null:index.deathTime(id);
+            if(death!=null)empty.put(k,death);
+            else if(id!=null)homes.put(k,id);
+            else if(certain)empty.put(k,now);
+            else continue;
+            setDirty();
+        }
+    }
+    String fixedStatus(Site site,long now){
+        int start=site.key()*ResidentIndex.STRIDE;
+        String status="";
+        for(int k=start;k<start+ResidentIndex.STRIDE;k++){
+            if(unknown(k))return index.checking()?"正在核对旧户籍":unverified?
+                "旧户籍读取未完成，保留原户位":"身份或床位未能核实，保留原户位";
+            if(empty.containsKey(k))status=now-empty.get(k)<REPLACEMENT_WAIT?"住户空缺，等候迁入":"空户待补，需空闲床位与工位";
+        }
+        return status;
+    }
+    void adopt(Villager v){
+        int slot=identify(v);
         if(slot<0||slot>=776||!v.isAlive())return;
         UUID old=homes.get(slot);
         if(old!=null&&!old.equals(v.getUUID()))return;
@@ -33,16 +97,21 @@ final class Census extends SavedData {
         }
     }
     boolean death(Villager v,long now){
-        int k=ResidentIndex.slot(v);
-        if(k<0||k>=776||!settled.get(k)||empty.containsKey(k)||!v.isDeadOrDying())return false;
+        if(!v.isDeadOrDying())return false;
+        int k=identify(v);
+        if(k<0){
+            if(ResidentIndex.site(v.getPersistentData())>=3)index.death(v.getUUID(),now);
+            return false;
+        }
+        if(k>=776||!settled.get(k)||empty.containsKey(k))return false;
         var previous=homes.get(k);
-        if(previous!=null&&!previous.equals(v.getUUID()))return false;
+        if(previous==null?ResidentIndex.fixed(k):!previous.equals(v.getUUID()))return false;
         homes.remove(k);empty.put(k,now);setDirty();
         return true;
     }
     boolean unknown(){
-        for(int s=settled.nextSetBit(520);s>=0;s=settled.nextSetBit(s+1))
-            if(ResidentIndex.border(s)&&!homes.containsKey(s)&&!empty.containsKey(s))return true;
+        for(int s=settled.nextSetBit(0);s>=0;s=settled.nextSetBit(s+1))
+            if((ResidentIndex.fixed(s)||ResidentIndex.border(s))&&unknown(s))return true;
         return false;
     }
     void completeIndex(Map<Integer,UUID> living){
@@ -171,8 +240,8 @@ final class Census extends SavedData {
     private static final String[] LAST={"恩","莉","斯","安","恩娜","尔","缇","勒","米尔","娜","瑟","兰","德","尔莎","昂","文","奥","洛","蕾","伊","尔曼","拉","因","维尔","塔","雅","森","恩达","迪","莉娅","雅娜"};
     boolean house(ServerLevel w,Site p,Blueprint.Bed b,int i){
         if(p.house()==0)return false;
-        int slot=p.key()*12+i;
-        boolean replacement=empty.containsKey(slot)&&w.getGameTime()-empty.get(slot)>=12000;
+        int slot=p.key()*ResidentIndex.STRIDE+i;
+        boolean replacement=empty.containsKey(slot)&&w.getGameTime()-empty.get(slot)>=REPLACEMENT_WAIT;
         return moveIn(w,p,b,slot,Crown.of(p.house()).badge(),replacement);
     }
     boolean home(ServerLevel w,Site p,Blueprint.Bed b,int slot,String badge){

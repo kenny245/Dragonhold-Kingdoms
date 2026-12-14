@@ -68,3 +68,14 @@ Each town keeps one outstanding lot or the latest receipt per trade. A change of
 - **验证**　以 CP3 对照复现代表重新出现。独立推演覆盖六名随行者的 64 种伤亡组合。隔离环境完成 47 次无头 Forge 进程，含冰火传说。连续游玩、离场返回、重启均保留零名代表和两名受伤护卫，最终四户落户。还验证了救回伤员、取消死亡、重复通知、两支移民队同刻受损、全灭、落营重读、旧档升级与 CP3 交接。32 支队伍的两万次名册检查没有额外加载区块或触发空闲写盘。未进行图形客户端目测。
 
 The field roster tracks three representatives and three guards independently of the four households. Only confirmed deaths in the current travelling party count. Departing the area and restarting preserve injuries, identities and recorded losses. The final camp report records both losses and settled households. The new ledger accepts editions 2 and 3. A prior save cannot reveal casualties that were never recorded. The reproducible tests include all 64 loss patterns and four independent server processes.
+
+## CP5 · v1.2.1-cp5 · 旧王都补户 / Legacy capital vacancies
+
+- **修复**　旧版固定城镇沿用户籍账本。只读扫描现有实体区，再核对各维度的在场居民。按身份和原住房记录核实户号。缺失、冲突或暂时无法核实的证据会保留未确认的户位，并在抵达城镇时说明情况。居民离开视野不会启动补户。
+- **等待**　已知死亡沿用死亡时间。旧档有可信空缺却没有原始时间时，从确认时开始等待 12,000 刻。在此期间重启不重置进度。床与工位仍须完整且可用。未改动边镇的补员规则。
+- **存档**　沿用已有户籍字段，保存核实的身份和空缺时间。没有证据的早期记录不补造身份。回退使用升级前的完整世界副本。
+- **文件**　`DragonholdKingdoms-1.2.1-cp5-forge-1.18.2.jar` · 23,803,562 字节。
+- **SHA-256**　`61a9b0cb8cb9cd09f552aa3876b1cbbd1deb624034c5d24e59eea784a355d93e`
+- **验证**　CP4 对照在第 14,000 刻仍为七户。CP5 在新建和升级的寒枝堡均于第 12,000 刻恢复八户，前一刻仍为七户，七名幸存者的身份、职业、交易经验与商品使用次数相同。隔离环境完成 36 次无头 Forge 启动，覆盖1.2.0 原版存档、跨维度、核验期间死亡、设施损坏与修复、冰火传说及旧版升级。未打开图形客户端。
+
+CP5 extends the existing census to fixed sites. In a real 1.2.0 upgrade and a new capital, only one household returned at tick 12,000. The other seven kept their identities, professions, XP and offer use counts. Ambiguous matches are reserved. The existing census format stores the verified results.
