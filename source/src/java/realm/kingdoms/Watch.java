@@ -1,0 +1,338 @@
+package realm.kingdoms;
+
+import java.util.*;
+import net.minecraft.core.*;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.world.level.*;
+import net.minecraft.world.level.block.*;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.entity.*;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.server.level.*;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.network.chat.*;
+import net.minecraft.world.phys.*;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.*;
+import net.minecraftforge.event.server.ServerStoppedEvent;
+import net.minecraftforge.server.ServerLifecycleHooks;
+import net.minecraftforge.event.entity.player.PlayerEvent;
+import net.minecraftforge.registries.ForgeRegistries;
+
+/** Server-thread, distance-limited settlement streaming. No tickets or forced chunk reads.
+ * 36 active guards maximum per server. Only one patrol action is attempted per second. */
+public final class Watch {
+    static final int MAX=36;
+    private static Watch live;
+    final ServerLevel world;
+    final Site.Atlas chart;
+    final Census book;
+    final Landmarks landmarks;
+    final Map<Integer,Retainer> active=new HashMap<>();
+    private final Map<UUID,Traveller> players=new HashMap<>();
+    int playerCursor,postBudget,settleBudget;
+    final Frontier frontier;
+    final Court court;
+    static Frontier border(ServerLevel w){return live!=null&&live.world==w?live.frontier:null;}
+    private final Random patrolRng;
+    final boolean marked;
+    private long lastNews=-1000;
+    private int patrolIndex;
+    private static final int[][] NEAR={{0,0},{1,0},{-1,0},{0,-1},{0,1},{1,-1},{-1,1}};
+    private static final int[][] INNER={
+        // Posts avoid both ends of the main tripwire and the dragon platforms.
+        {0,-10,87,-56,-27,-56},{1,10,87,-56,27,-56},
+        {2,-12,71,0,-31,0},{1,12,71,0,31,0},
+        {0,-10,71,13,-10,31},{1,10,71,13,10,31},
+        {1,-3,71,62,-3,83},{2,3,71,62,3,83},
+        {0,-4,71,121,-4,143},{1,4,71,121,4,143}
+    };
+    private static final class Traveller {
+        int welcome=2,delay=11,serial=0;
+        int area=-1;
+        String condition="";
+    }
+    static void bind(){
+        var f=MinecraftForge.EVENT_BUS;
+        f.addListener(Watch::tick);f.addListener(Watch::stop);
+        f.addListener(Watch::logout);
+        f.addListener(net.minecraftforge.eventbus.api.EventPriority.LOWEST,false,
+            net.minecraftforge.event.entity.EntityJoinWorldEvent.class,e->{
+                if(e.loadedFromDisk()&&e.getWorld() instanceof ServerLevel w&&e.getEntity() instanceof net.minecraft.world.entity.npc.Villager v&&
+                    ResidentIndex.slot(v)>=0&&w.getServer().overworld()!=null)Census.get(w.getServer().overworld()).adopt(v);
+            });
+        Frontier.register();
+        Court.register();
+    }
+    private Watch(ServerLevel w){
+        world=w;chart=Site.chart(w);book=Census.get(w);landmarks=new Landmarks(w);
+        marked=chart.home&&java.nio.file.Files.isRegularFile(w.getServer().getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT).resolve("data/dragonhold.guard"));
+        frontier=marked&&!chart.sites.isEmpty()?new Frontier(this,w):null;
+        court=new Court(this);
+        patrolRng=new Random(w.getSeed()^w.getGameTime());
+    }
+    public static boolean recordsPlayerIncidents(net.minecraft.world.entity.npc.Villager v,Entity actor){
+        if(!(actor instanceof ServerPlayer))return false;
+        var c=court(v.level);return c!=null&&c.map.home(v)!=null;
+    }
+    static Court court(Level w){return live!=null&&live.world==w?live.court:null;}
+    private static void stop(ServerStoppedEvent e){
+        if(live!=null){live.court.market.clear();live.book.index.cancel();}
+        live=null;Site.clear();
+    }
+    private static void logout(PlayerEvent.PlayerLoggedOutEvent e){
+        if(live!=null&&e.getPlayer() instanceof ServerPlayer p){
+            live.players.remove(p.getUUID());
+            live.court.logout(p);
+            if(live.frontier!=null)live.frontier.remove(p.getUUID());
+        }
+    }
+    private static void tick(TickEvent.ServerTickEvent e){
+        if(e.phase!=TickEvent.Phase.END)return;
+        MinecraftServer server=ServerLifecycleHooks.getCurrentServer();
+        if(server==null)return;
+        var level=server.overworld();
+        if(level==null||level.players().isEmpty()&&live==null)return;
+        if(live==null||live.world!=level)live=new Watch(level);
+        if(!live.chart.sites.isEmpty())live.court.step();
+        if(live.frontier!=null)live.frontier.step();
+        if(server.getTickCount()%20==0&&!live.chart.sites.isEmpty())live.dispatch();
+    }
+    static boolean loaded(ServerLevel w,BlockPos p,int margin){
+        for(int x=(p.getX()-margin)>>4;x<=((p.getX()+margin)>>4);x++)
+            for(int z=(p.getZ()-margin)>>4;z<=((p.getZ()+margin)>>4);z++)
+                if(w.getChunkSource().getChunkNow(x,z)==null)return false;
+        return true;
+    }
+    static boolean clear(ServerLevel w,BlockPos p){
+        var b=w.getBlockState(p.below());
+        if(b.is(BlockTags.LEAVES)||b.is(Blocks.MAGMA_BLOCK)||b.is(Blocks.CACTUS)||!b.isFaceSturdy(w,p.below(),Direction.UP))return false;
+        for(int i=0;i<2;i++){
+            var q=p.above(i);var s=w.getBlockState(q);
+            if(!s.getFluidState().isEmpty()||!s.getCollisionShape(w,q).isEmpty()||s.is(Blocks.TRIPWIRE)||s.is(BlockTags.FIRE)||
+                s.is(Blocks.POWDER_SNOW)||s.is(Blocks.SWEET_BERRY_BUSH))return false;
+        }
+        return true;
+    }
+    static boolean nearDragon(ServerLevel w,BlockPos p,int radius){
+        return !w.getEntitiesOfClass(LivingEntity.class,new AABB(p).inflate(radius),e->{
+            var key=ForgeRegistries.ENTITIES.getKey(e.getType());
+            return key!=null&&key.getNamespace().equals("iceandfire")&&key.getPath().endsWith("_dragon");
+        }).isEmpty();
+    }
+    boolean nearby(BlockPos pos,double radius){
+        for(ServerPlayer p:world.players())if(pos.distToCenterSqr(p.position())<=radius*radius)return true;
+        return false;
+    }
+    private void dispatch(){
+        long now=world.getGameTime();
+        postBudget=3;settleBudget=2;
+        for(var it=active.entrySet().iterator();it.hasNext();){
+            var pair=it.next();Retainer u=pair.getValue();
+            if(!u.isAlive()||u.isRemoved()){
+                if(!u.sortie&&u.isDeadOrDying()&&!book.depleted(pair.getKey(),now))book.loss(pair.getKey(),now);
+                it.remove();continue;
+            }
+            if((frontier!=null&&frontier.obsolete(u))||(u.sortie&&u.campaign==0&&(u.tickCount>2500||safeZone(u.blockPosition())||!wildEnabled()))
+                ||!nearby(u.blockPosition(),u.sortie?106:118)
+                ||(!u.sortie&&!nearby(u.start,120))||u.getY()<world.getMinBuildHeight()){
+                u.discard();it.remove();
+            }
+        }
+        if(world.players().isEmpty())return;
+        if(frontier!=null)book.index.check(world,book);
+        if(marked){
+            for(int i=0;i<INNER.length;i++){
+                int[] f=INNER[i];
+                var a=new BlockPos(f[1],f[2],f[3]);
+                if(!nearby(a,78))continue;
+                if(!loaded(world,a,3)||!clear(world,a))continue;
+                // The same seed without Dragonhold is not a place to summon palace guards.
+
+                garrison(0,f[0],i,a,new BlockPos(f[4],f[2],f[5]));
+            }
+        }
+        for(Site place:chart.sites){
+            if(place.house()==0)continue;
+            var center=place.at(0,-1,0);
+            if(!nearby(center,119)||!landmarks.inspect(place).valid())continue;
+            court.map.discover(place);
+            var plan=Blueprint.forSite(place);
+            int i=0;
+            for(var b:plan.beds){
+                if(settleBudget<1)break;
+                if(book.house(world,place,b,i++))settleBudget--;
+            }
+            i=0;
+            for(var post:plan.posts){
+                if(postBudget<=0)break;
+                var a=place.at(post.x(),post.floor()+1,post.z());
+                var b=place.at(post.toX(),post.floor()+1,post.toZ());
+                int key=place.key()*20+i++;
+                if(Landmarks.post(world,a,b))garrison(place.house(),post.role(),key,a,b);
+            }
+        }
+        if(frontier!=null)frontier.pulse();
+        var humans=world.players();
+        for(ServerPlayer p:humans)notify(p,now);
+        court.second();
+        if(wildEnabled()&&active.size()<=MAX-6){
+            ServerPlayer p=humans.get(Math.floorMod(playerCursor++,humans.size()));
+            var t=players.get(p.getUUID());
+            if(!p.isSpectator()&&t.delay<=0&&openField(p.blockPosition())) {
+                boolean ok=sendPair(p,t);
+                t.delay=ok?128+patrolRng.nextInt(82):9;
+            }
+        }
+    }
+    private void notify(ServerPlayer p,long now){
+        var t=players.computeIfAbsent(p.getUUID(),k->new Traveller());
+        if(t.welcome>0&&--t.welcome==0){
+            boolean known=book.greeted(p);
+            if(court.book.welcome.add(p.getUUID())||!known){
+                court.book.setDirty();
+                p.displayClientMessage(new TextComponent("§6◆ §e龙冠诸国  §7·  §f按 ").append(new KeybindComponent("key.dragonkingdoms.atlas")).append(" §f打开图志，按 §eR §f看声望与通缉，§eH §f查律法"),false);
+            }
+            chartTo(p);
+        }
+        if(t.delay>0)t.delay--;
+        Site a=chart.nearest(p.getX(),p.getZ());
+        if(a==null)return;
+        double r=a.house()==0?287:a.radius()+15;
+        int area=a.d2(p.getX(),p.getZ())>r*r?-1:a.key();
+        if(area!=-1){
+            if(a.house()==0&&!marked)return;
+            var condition=a.house()==0?null:landmarks.status(a);
+            if(condition!=null&&!condition.valid()){
+                if(t.area!=-2&&(book.visited()&(1L<<a.key()))!=0&&!p.isSpectator()&&!condition.partial()){
+                    p.displayClientMessage(new TextComponent("§e"+a.label()+" · "+condition.warning()),true);
+                    t.area=-2;t.condition=condition.warning();
+                }
+                return;
+            }
+            String notice=condition==null?"":condition.warning().trim();
+            if(t.area!=area||!notice.equals(t.condition)){
+                if(book.discover(a))for(ServerPlayer s:world.players())chartTo(s);
+                var c=Crown.of(a.house());
+                String change=notice.isEmpty()?((t.area==area||t.area==-2)&&!t.condition.isEmpty()?"  §a设施已恢复":""):"  §e"+notice;
+                if(!p.isSpectator())p.displayClientMessage(new TextComponent("◆  "+a.label()+"  ·  "+c.name()+change)
+                    .withStyle(s->s.withColor(TextColor.fromRgb(c.contrast()))),true);
+            }
+            t.condition=notice;
+        }
+        t.area=area;
+    }
+    private void chartTo(ServerPlayer player){
+        Gazette.send(player,chart,book);
+    }
+    void garrison(int h,int role,int slot,BlockPos a,BlockPos b){
+        if(postBudget==0||active.size()>=MAX||active.containsKey(slot)||book.depleted(slot,world.getGameTime())
+            ||!nearby(a,82)||!loaded(world,a,6)||!loaded(world,b,1)||!clear(world,a)||nearDragon(world,a,12))return;
+        // A passer-by on a post must not suppress that whole post or cause a collision.
+        for(int[] d:NEAR){
+            var here=a.offset(d[0],0,d[1]);
+            if(!clear(world,here)||!world.getEntitiesOfClass(LivingEntity.class,new AABB(here).inflate(.12),e->!e.isSpectator()).isEmpty())continue;
+            if(spawn(h,role,slot,here,b,false))postBudget--;
+            return;
+        }
+    }
+    boolean spawn(int h,int role,int slot,BlockPos a,BlockPos b,boolean field){
+        return spawn(h,role,slot,a,b,field,null);
+    }
+    boolean spawn(int h,int role,int slot,BlockPos a,BlockPos b,boolean field,java.util.function.Consumer<Retainer> bind){
+        if(active.size()>=MAX||active.containsKey(slot))return false;
+        var u=Kingdoms.RETAINER.get().create(world);
+        if(u==null)return false;
+        u.muster(h,role,slot,a,b,field);
+        if(bind!=null)bind.accept(u);
+        if(!field&&frontier!=null)frontier.muster.restorePost(u);
+        if(!world.addFreshEntity(u))return false;
+        active.put(slot,u);return true;
+    }
+    boolean wildEnabled(){
+        return world.getDifficulty()!=Difficulty.PEACEFUL&&world.getGameRules().getBoolean(GameRules.RULE_DOMOBSPAWNING);
+    }
+    private boolean safeZone(BlockPos p){return Math.max(Math.abs(p.getX()),Math.abs(p.getZ()))<470;}
+    private boolean openField(BlockPos p){
+        if(safeZone(p)||p.getY()<46||frontier!=null&&!frontier.open(p))return false;
+        for(Site a:chart.sites){
+            int buffer=a.radius()+37;
+            if(a.d2(p.getX(),p.getZ())<buffer*buffer)return false;
+        }
+        return true;
+    }
+    BlockPos surface(int x,int z){
+        var c=world.getChunkSource().getChunkNow(x>>4,z>>4);
+        if(c==null)return null;
+        int y=c.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,x,z)+1;
+        BlockPos p=new BlockPos(x,y,z);
+        if(world.getBlockState(p.below()).is(Blocks.SNOW))p=p.below();
+        return clear(world,p)?p:null;
+    }
+    private boolean sendPair(ServerPlayer p,Traveller t){
+        var here=p.blockPosition();
+        if(Math.max(Math.abs(here.getX()),Math.abs(here.getZ()))<529||!p.isOnGround()&&!p.getAbilities().flying)return false;
+        for(Retainer man:active.values())if(man.sortie&&man.distanceToSqr(p)<155*155)return false;
+        // Look for two traversable converging paths, not two spawn points across a river.
+        double initial=Math.toRadians(p.getYRot());
+        for(int attempt=0;attempt<10;attempt++){
+            double rad=initial+attempt*(Math.PI*.618034);
+            int x=here.getX()-(int)Math.round(Math.sin(rad)*32),z=here.getZ()+(int)Math.round(Math.cos(rad)*32);
+            int a=Math.abs(Math.cos(rad))>.70?1:0,b=1-a;
+            BlockPos center=surface(x,z);
+            if(center==null||Math.abs(center.getY()-here.getY())>10||!openField(center)||!loaded(world,center,18))continue;
+            boolean ok=true;
+            BlockPos[] path=new BlockPos[25];
+            for(int j=-12;j<=12;j++){
+                var test=surface(x+a*j,z+b*j);
+                if(test==null||Math.abs(test.getY()-center.getY())>3||j>-12&&Math.abs(test.getY()-path[j+11].getY())>1){ok=false;break;}
+                path[j+12]=test;
+            }
+            if(!ok||nearDragon(world,center,32))continue;
+            BlockPos[] soldiers=new BlockPos[6];
+            for(int i=0;i<6;i++){
+                int j=i%3;
+                var side=i<3?1:-1;
+                int d=(10+j)*side;
+                int dz=(j==0?0:j==1?-2:2)*side;
+                var pos=surface(x+a*d+b*dz,z+b*d+a*dz);
+                if(pos==null||Math.abs(pos.getY()-center.getY())>3||!openField(pos)||
+                    !world.getEntitiesOfClass(LivingEntity.class,new AABB(pos).inflate(.12)).isEmpty()){ok=false;break;}
+                soldiers[i]=pos;
+            }
+            if(!ok)continue;
+            var closest=chart.nearest(x,z);
+            int primary=frontier==null?closest.house():frontier.fieldOwner(x,z,closest.house()),enemy=Crown.WOLVES;
+            if(primary==0&&!marked)primary=1;
+            double min=Double.MAX_VALUE;
+            for(var site:chart.sites){
+                if(site.house()==0||!Crown.foes(primary,site.house()))continue;
+                double d=site.d2(x,z);
+                if(d<min){enemy=site.house();min=d;}
+            }
+            if(primary>0&&primary<=7&&enemy==Crown.WOLVES&&t.serial%2==0){
+                var opponents=Crown.of(primary).enemies();
+                enemy=opponents[patrolRng.nextInt(2)];
+            }
+            boolean both=t.serial++%3!=2;
+            for(int i=0;i<(both?6:3);i++){
+                spawn(i<3?primary:enemy,i%3,10000+(patrolIndex++&0x7fffff),soldiers[i],path[i<3?1:23],true);
+            }
+            p.displayClientMessage(new TextComponent("§6◆  §f"+Crown.of(primary).regiment()+
+                (both?" §7与 §f"+Crown.of(enemy).regiment()+" §7在附近相遇":" §7正在附近巡视")),true);
+            return true;
+        }
+        return false;
+    }
+    static void engaged(Retainer a,Retainer b){
+        Watch w=live;
+        if(w==null||w.world!=a.level||w.world.getGameTime()-w.lastNews<600)return;
+        w.lastNews=w.world.getGameTime();
+        var region=w.chart.nearest(a.getX(),a.getZ());
+        if(region==null)return;
+        String item=region.label()+"附近  "+Crown.of(a.house()).badge()+"与"+Crown.of(b.house()).badge()+"交锋";
+        w.book.clash(item,w.lastNews);
+        for(ServerPlayer s:w.world.players())w.chartTo(s);
+    }
+}

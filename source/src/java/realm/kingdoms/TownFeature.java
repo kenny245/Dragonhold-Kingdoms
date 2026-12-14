@@ -1,0 +1,171 @@
+package realm.kingdoms;
+import net.minecraft.core.*;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.network.chat.TextComponent;
+import net.minecraft.world.level.*;
+import net.minecraft.world.level.block.*;
+import net.minecraft.world.level.block.entity.*;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.*;
+import net.minecraft.world.level.levelgen.feature.*;
+import net.minecraft.world.level.levelgen.feature.configurations.*;
+import net.minecraft.world.level.levelgen.placement.PlacedFeature;
+import net.minecraft.world.level.storage.loot.BuiltInLootTables;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.world.BiomeLoadingEvent;
+import net.minecraftforge.eventbus.api.EventPriority;
+import net.minecraftforge.registries.*;
+import java.util.*;
+import static net.minecraft.world.level.block.Blocks.*;
+
+/** Runs only in decoration of new chunks. Buildings touch the central chunk.
+ * The vanilla feature border may receive pruning in adjacent non-live protochunks.
+ * No retrogen or load-time edits, including on an older Realm save. */
+public final class TownFeature extends Feature<NoneFeatureConfiguration> {
+    public static final DeferredRegister<Feature<?>> REG=DeferredRegister.create(ForgeRegistries.FEATURES,Kingdoms.ID);
+    private static final RegistryObject<TownFeature> TOWN=REG.register("marches",TownFeature::new);
+    private static Holder<PlacedFeature> feature;
+    public TownFeature(){super(NoneFeatureConfiguration.CODEC);}
+    public static void listen(){
+        MinecraftForge.EVENT_BUS.addListener(EventPriority.LOWEST,false,BiomeLoadingEvent.class,TownFeature::add);
+    }
+    private static synchronized void add(BiomeLoadingEvent e){
+        if(!TOWN.isPresent())return;
+        if(feature==null)feature=Holder.direct(new PlacedFeature(Holder.direct(new ConfiguredFeature<>(TOWN.get(),NoneFeatureConfiguration.INSTANCE)),List.of()));
+        net.minecraft.world.level.biome.BiomeGenerationSettings.Builder builder=e.getGeneration();
+        builder.addFeature(GenerationStep.Decoration.TOP_LAYER_MODIFICATION,feature);
+    }
+    @Override public boolean place(FeaturePlaceContext<NoneFeatureConfiguration> c){
+        WorldGenLevel region=c.level();
+        if(!(region instanceof net.minecraft.server.level.WorldGenRegion gen)||region.getLevel().dimension()!=Level.OVERWORLD)return false;
+        ChunkPos cp=gen.getCenter();
+        var atlas=Site.chart(region.getLevel());
+        Site p=atlas.atChunk(cp.x,cp.z);
+        if(p==null){atlas.wild(cp.x,cp.z);return false;}
+        var plan=Blueprint.forSite(p);
+        int x0=cp.getMinBlockX(),z0=cp.getMinBlockZ();
+        int put=0;
+        for(int z=z0;z<z0+16;z++)for(int x=x0;x<x0+16;x++){
+            int a=x-p.x(),b=z-p.z();
+            var col=plan.column(p.dx(a,-b),-p.dz(a,-b));
+            if(col!=null&&write(region,p,x,z,col,plan.palette))put++;
+        }
+        if(put>0){
+            atlas.decorated.add(cp.toLong());
+            clearOverhangs(region,atlas,p,plan,cp);
+        }
+        return put>0;
+    }
+    // Adjacent vanilla trees can place a canopy over streets decorated earlier. Trim
+    // only natural foliage on the newly generated side of these seams. Never touch
+    // an existing level chunk, a block entity, or anything authored by another mod.
+    private static void clearOverhangs(WorldGenLevel gen,Site.Atlas atlas,Site p,Blueprint plan,ChunkPos cp){
+        var pos=new BlockPos.MutableBlockPos();
+        for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++){
+            if(i==0&&j==0)continue;
+            int cx=cp.x+i,cz=cp.z+j;
+            if(!atlas.decorated.contains(ChunkPos.asLong(cx,cz))||atlas.atChunk(cx,cz)!=p)continue;
+            var chunk=gen.getChunk(cx,cz);
+            if(!(chunk instanceof net.minecraft.world.level.chunk.ProtoChunk)||
+                 chunk instanceof net.minecraft.world.level.chunk.ImposterProtoChunk)continue;
+            int minX=16*cx+(i<0?11:0),maxX=16*cx+(i>0?4:15);
+            int minZ=16*cz+(j<0?11:0),maxZ=16*cz+(j>0?4:15);
+            for(int x=minX;x<=maxX;x++)for(int z=minZ;z<=maxZ;z++){
+                var col=plan.column(p.dx(x-p.x(),p.z()-z),-p.dz(x-p.x(),p.z()-z));
+                if(col==null||col.margin!=0)continue;
+                int top=Math.min(24,chunk.getHeight(Heightmap.Types.WORLD_SURFACE,x,z)-p.y());
+                int cursor=1;
+                for(int y=1;y<=top;y++){
+                    if(cursor<col.heights.length&&col.heights[cursor]==y){cursor++;continue;}
+                    pos.set(x,p.y()+y,z);
+                    var s=chunk.getBlockState(pos);
+                    if(s.isAir())continue;
+                    if((s.getBlock() instanceof LeavesBlock&&!s.getValue(LeavesBlock.PERSISTENT)||
+                       s.is(Blocks.GRASS)||s.is(Blocks.TALL_GRASS)||s.is(Blocks.FERN)||s.is(Blocks.LARGE_FERN)||
+                       s.is(Blocks.SWEET_BERRY_BUSH)||s.is(BlockTags.LOGS)||s.is(Blocks.VINE))&&
+                       Registry.BLOCK.getKey(s.getBlock()).getNamespace().equals("minecraft")&&!s.hasBlockEntity()
+                       &&gen.ensureCanWrite(pos))gen.setBlock(pos.immutable(),AIR.defaultBlockState(),FLAGS);
+                }
+            }
+        }
+    }
+    private static boolean plant(BlockState b){
+        return b.is(BlockTags.LOGS)||b.is(BlockTags.LEAVES)||b.is(BlockTags.FLOWERS)||b.is(VINE)||b.is(Blocks.BAMBOO)||
+            b.is(CACTUS)||b.is(MUSHROOM_STEM)||b.is(RED_MUSHROOM_BLOCK)||b.is(BROWN_MUSHROOM_BLOCK)||
+            b.is(SNOW)||b.is(SUGAR_CANE)||b.isAir()||!b.getMaterial().isSolid()||!b.getFluidState().isEmpty();
+    }
+    private static boolean reserved(BlockState s){
+        if(s.isAir())return false;
+        if(s.hasBlockEntity())return true;
+        var id=Registry.BLOCK.getKey(s.getBlock());
+        if(id.getNamespace().equals("minecraft"))return false;
+        // Wild lilies are surface vegetation. Treat them like vanilla flowers, not
+        // like a roost: one flower should not cut a hole through a tower or doorway.
+        if(id.getNamespace().equals("iceandfire")&&switch(id.getPath()){
+            case "fire_lily","frost_lily","lightning_lily" -> true;
+            default -> false;
+        })return false;
+        return true;
+    }
+    private static final int FLAGS=Block.UPDATE_CLIENTS|Block.UPDATE_KNOWN_SHAPE|Block.UPDATE_SUPPRESS_DROPS;
+    private boolean write(WorldGenLevel level,Site p,int x,int z,Blueprint.Column col,BlockState[] palette){
+        // The WG heightmap can pre-date vegetation. Read the live surface as well.
+        int top=Math.max(level.getHeight(Heightmap.Types.WORLD_SURFACE,x,z),level.getHeight(Heightmap.Types.WORLD_SURFACE_WG,x,z))-1;
+        int surface=top;
+        var work=new BlockPos.MutableBlockPos(x,top,z);
+        while(surface>level.getMinBuildHeight()+1&&surface>p.y()-50&&plant(level.getBlockState(work.setY(surface))))surface--;
+        double factor=col.margin*.01;
+        int y=p.y()+(int)Math.round((surface-p.y())*factor);
+        int begin=Math.min(surface,y);
+        if(y<=level.getMinBuildHeight()+2||y+54>=level.getMaxBuildHeight()||top>y+65)return false;
+        // Do not carve through foreign nests, treasure chests or mod machines.
+        for(int check=y;check<=top;check++){
+            var state=level.getBlockState(work.setY(check));
+            if(reserved(state))return false;
+        }
+        BlockState base=palette[col.states[0]];
+        boolean sand=p.house()==5||p.house()==6||p.house()==9;
+        if(col.margin>0){
+            if(surface==y&&col.margin>65)return false;
+            if(surface<62&&y<63&&col.margin>30)return false;
+            if(col.margin>40)base=(sand?SAND:GRASS_BLOCK).defaultBlockState();
+        }
+        // Fill down to the first solid face. A retaining band avoids floating houses above shallow ravines.
+        int bottom=Math.max(level.getMinBuildHeight()+1,Math.min(begin,y-3));
+        for(int h=bottom;h<y;h++){
+            work.setY(h);
+            var old=level.getBlockState(work);
+            if(reserved(old))continue;
+            if(h<surface&&h<y-1&&old.getMaterial().isSolid())continue;
+            var fill=(sand?SANDSTONE:p.house()==7?DEEPSLATE:h<y-4?STONE:DIRT).defaultBlockState();
+            if(h==p.y()-1&&x==p.x()&&z==p.z())fill=CHISELED_POLISHED_BLACKSTONE.defaultBlockState();
+            if(old!=fill)level.setBlock(work.immutable(),fill,FLAGS);
+        }
+        int cursor=0,last=Math.max(top,y+col.heights[col.heights.length-1]);
+        for(int h=y;h<=last;h++){
+            boolean explicit=cursor<col.heights.length&&h-y==col.heights[cursor];
+            BlockState state=explicit?(cursor==0?base:palette[col.states[cursor]]):AIR.defaultBlockState();
+            if(explicit)cursor++;
+            work.setY(h);
+            if(level.getBlockState(work)==state)continue;
+            BlockPos at=work.immutable();
+            level.setBlock(at,state,FLAGS);
+            if(state.hasBlockEntity())details(level,p,at);
+        }
+        return true;
+    }
+    private void details(WorldGenLevel level,Site p,BlockPos at){
+        BlockEntity entity=level.getBlockEntity(at);
+        if(entity instanceof BannerBlockEntity banner){
+            banner.load(Devices.heraldry(p.house()));
+        }else if(entity instanceof SignBlockEntity sign){
+            String[] lines={"◆",p.label(),Crown.of(p.house()).name(),"━  "+Crown.of(p.house()).badge()+"  ━"};
+            for(int i=0;i<4;i++)sign.setMessage(i,new TextComponent(lines[i]));
+        }else if(entity instanceof ChestBlockEntity chest){
+            var loot=p.type()==2?BuiltInLootTables.VILLAGE_ARMORER:p.house()==8?BuiltInLootTables.VILLAGE_TEMPLE:
+                p.house()==5?BuiltInLootTables.VILLAGE_FISHER:BuiltInLootTables.VILLAGE_PLAINS_HOUSE;
+            chest.setLootTable(loot,level.getSeed()^at.asLong());
+        }
+    }
+}

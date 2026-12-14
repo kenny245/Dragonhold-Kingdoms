@@ -1,0 +1,308 @@
+package realm.kingdoms;
+
+import net.minecraft.core.*;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.network.chat.TextComponent;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.*;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.world.entity.*;
+import net.minecraft.world.level.*;
+import net.minecraft.world.level.block.*;
+import net.minecraft.world.level.block.entity.*;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.phys.AABB;
+import java.util.*;
+import static net.minecraft.world.level.block.Blocks.*;
+
+/** Budgeted physical jobs on the main thread. All reads and writes stay in already loaded chunks.
+ * No rollback or reconstruction of a completed house, even if it has since been edited or destroyed. */
+final class Masonry {
+    static final int FLAGS=Block.UPDATE_CLIENTS|Block.UPDATE_KNOWN_SHAPE|Block.UPDATE_SUPPRESS_DROPS;
+    final Frontier front;
+    final ServerLevel w;
+    final Map<Integer,Check> checks=new HashMap<>();
+    int delay;
+    private static class Check {
+        int index,wet;
+        int min=400,max=-100;
+    }
+    Masonry(Frontier f){front=f;w=f.world;}
+    static boolean filler(BlockState b){
+        var k=b.getBlock();
+        return k==GRASS_BLOCK||k==DIRT||k==COARSE_DIRT||k==PODZOL||k==SAND||k==RED_SAND||k==STONE||k==ANDESITE
+            ||k==GRANITE||k==DIORITE||k==GRAVEL||k==SANDSTONE||k==RED_SANDSTONE||k==TERRACOTTA||k==ROOTED_DIRT
+            ||k==CLAY||k==TUFF||k==CALCITE||k==MOSS_BLOCK||k==SNOW_BLOCK||k==MYCELIUM||k==ORANGE_TERRACOTTA
+            ||k==BROWN_TERRACOTTA||k==RED_TERRACOTTA||k==YELLOW_TERRACOTTA||k==WHITE_TERRACOTTA||k==LIGHT_GRAY_TERRACOTTA
+            ||k==COAL_ORE||k==IRON_ORE||k==COPPER_ORE;
+    }
+    static boolean cover(BlockState b){
+        if(b.isAir())return true;
+        if(b.hasBlockEntity())return false;
+        var k=b.getBlock();
+        if(b.is(BlockTags.LOGS)&&Registry.BLOCK.getKey(k).getNamespace().equals("minecraft"))return true;
+        if(k instanceof LeavesBlock)return !b.getValue(LeavesBlock.PERSISTENT);
+        if(k instanceof BushBlock&&!b.is(BlockTags.CROPS)||b.is(BlockTags.FLOWERS))return true;
+        return k==COCOA||k==VINE||k==TALL_GRASS||k==GRASS||k==SNOW||k==BAMBOO||k==CACTUS||k==LILY_PAD||k==SUGAR_CANE
+            ||k==MUSHROOM_STEM||k==RED_MUSHROOM_BLOCK||k==BROWN_MUSHROOM_BLOCK||k==SEAGRASS||k==TALL_SEAGRASS
+            ||k==WATER||k==KELP||k==KELP_PLANT||k==DEAD_BUSH||k==FERN;
+    }
+    int top(int x,int z){
+        var c=w.getChunkSource().getChunkNow(x>>4,z>>4);
+        return c==null?-1000:c.getHeight(Heightmap.Types.WORLD_SURFACE,x,z);
+    }
+    private int soil(BlockPos p,int top,int expected){
+        BlockPos.MutableBlockPos q=p.mutable();
+        for(int h=top;h>=expected-11;h--){
+            var b=w.getBlockState(q.setY(h));
+            if(cover(b))continue;
+            if(!filler(b))return -1000;
+            return h;
+        }
+        return -1000;
+    }
+    boolean safeCell(Expanse.Town t){
+        // Four by four whole chunks, one extra safe ring for lighting and neighbour updates.
+        return Watch.loaded(w,new BlockPos(t.x,t.y,t.z),36);
+    }
+    private void fail(Expanse.Town t,String cause){
+        checks.remove(t.id);
+        front.sim.unsuitable(front.geo,t,cause,front.ledger::reserved);
+        front.reserve();front.changed();
+        front.announce(t.name+"附近有"+cause+"，目的地已更新。");
+    }
+    private boolean inspect(Expanse.Town t,Charter plan){
+        if(!front.ledger.newPlot(t)){fail(t,"旧地或私人用地");return false;}
+        var check=checks.computeIfAbsent(t.id,k->new Check());
+        var origin=Charter.base(t);
+        int stop=Math.min(plan.surfaces.size(),check.index+93);
+        for(;check.index<stop;check.index++){
+            Charter.Task job=plan.surfaces.get(check.index);
+            int x=t.x+origin.dx(job.x(),job.z()),z=t.z+origin.dz(job.x(),job.z());
+            var pos=new BlockPos(x,t.y,z);
+            int height=top(x,z);
+            if(height<t.y-11||height>t.y+49){fail(t,"断崖");return false;}
+            int ground=soil(pos,height,t.y);
+            if(ground<t.y-10||ground>t.y+10){fail(t,ground==-1000?"旧址或巢穴":"坡度");return false;}
+            check.min=Math.min(check.min,ground);check.max=Math.max(check.max,ground);
+            if(w.getBlockState(pos.atY(height)).is(WATER))check.wet++;
+            if(check.wet>plan.surfaces.size()*3/10){fail(t,"水面过宽");return false;}
+        }
+        if(check.index<plan.surfaces.size())return false;
+        // Raise the floor a little. This reduces excavation, and keeps riverbanks dry.
+        int base=Math.max(64,Math.max(t.y+1,check.max-3));
+        if(base-check.min>13){fail(t,"地基过高");return false;}
+        t.surveyed=true;t.base=base;
+        t.firstRound=t.fallen()?0:front.sim.turn;
+        if(t.fallen())t.advanceTo=t.stage;
+        checks.remove(t.id);
+        t.firstVisit=front.sim.turn;
+        front.sim.note(t.occupier,-1,1,t,t.name+"完成实地勘验，工匠进场");
+        front.changed();return true;
+    }
+    void freeze(Expanse.Town t,BlockPos at,String why){
+        if(t.frozen)return;
+        t.frozen=true;front.hold(t,Expanse.PRIVATE);t.reason=why;t.frozenX=at.getX();t.frozenY=at.getY();t.frozenZ=at.getZ();
+        front.sim.note(t.occupier,-1,4,t,t.name+"因"+why+"保留现状");
+        front.changed();
+    }
+    private boolean busy(BlockPos at,int lo,int hi){
+        var test=new AABB(at.getX()+.01,lo,at.getZ()+.01,at.getX()+.99,hi+1.0,at.getZ()+.99);
+        return !w.getEntitiesOfClass(LivingEntity.class,test,e->!e.isSpectator()&&e.isAlive()).isEmpty();
+    }
+    private void decorate(Expanse.Town t,BlockPos at){
+        var be=w.getBlockEntity(at);
+        if(be instanceof BannerBlockEntity banner){
+            banner.load(Devices.heraldry(t.fallen()?7:t.occupier));
+        }else if(be instanceof SignBlockEntity sign){
+            String[] lines={"◇  拓 境  ◇",t.name,t.fallen()?"无主荒镇":Crown.of(t.occupier).name(),"建于第 "+(1+t.founded/Expanse.DAY)+" 日"};
+            for(int i=0;i<lines.length;i++)sign.setMessage(i,new TextComponent(lines[i]));
+        }else if(be instanceof ChestBlockEntity chest){
+            chest.setLootTable(net.minecraft.world.level.storage.loot.BuiltInLootTables.VILLAGE_PLAINS_HOUSE,w.getSeed()^at.asLong());
+        }
+        if(be!=null){be.setChanged();var s=w.getBlockState(at);w.sendBlockUpdated(at,s,s,Block.UPDATE_CLIENTS);}
+    }
+    void recolor(Expanse.Town t,Charter plan){
+        int id=t.fallen()?-1:t.occupier;
+        if((t.paint==id&&t.erosion==(t.fallen()||t.scorched?1:0))||!t.surveyed||t.made<1||t.frozen)return;
+        Site origin=Charter.base(t);
+        for(var job:plan.emblems){
+            var at=origin.at(job.x(),job.y(),job.z());
+            if(t.held(at.getX()-t.x,at.getZ()-t.z)||front.ledger.claims.at(w,at))continue;
+            var state=w.getBlockState(at);
+            if(state.getBlock() instanceof WallBannerBlock){
+                var banner=Registry.BLOCK.get(ResourceLocation.tryParse("minecraft:"+(t.fallen()?"gray":Crown.of(id).dye())+"_wall_banner"));
+                if(!(banner instanceof WallBannerBlock))continue;
+                if(state.getBlock()!=banner)w.setBlock(at,banner.withPropertiesOf(state),FLAGS);
+                decorate(t,at);
+            }else if(state.getBlock() instanceof SignBlock)decorate(t,at);
+        }
+        for(var task:plan.standards){
+            if(!task.state().is(Registry.BLOCK.get(ResourceLocation.tryParse("minecraft:"+Crown.of(t.builder).dye()+"_wool"))))continue;
+            var at=origin.at(task.x(),task.y(),task.z());
+            if(t.held(at.getX()-t.x,at.getZ()-t.z)||front.ledger.claims.at(w,at))continue;
+            if(w.getBlockState(at).is(BlockTags.WOOL)){
+                var color=t.fallen()?"gray":Crown.of(t.occupier).dye();
+                var block=Registry.BLOCK.get(ResourceLocation.tryParse("minecraft:"+color+"_wool"));
+                if(!block.defaultBlockState().isAir()&&!w.getBlockState(at).is(block))w.setBlock(at,block.defaultBlockState(),FLAGS);
+            }
+        }
+        boolean worn=t.fallen()||t.scorched;
+        for(var task:plan.tracery){
+            var at=origin.at(task.x(),task.y(),task.z());
+            if(t.held(at.getX()-t.x,at.getZ()-t.z)||front.ledger.claims.at(w,at))continue;
+            var aged=task.state().is(DEEPSLATE_BRICKS)?CRACKED_DEEPSLATE_BRICKS:CRACKED_STONE_BRICKS;
+            if(worn&&w.getBlockState(at)==task.state())w.setBlock(at,aged.defaultBlockState(),FLAGS);
+            else if(!worn&&t.erosion!=0&&w.getBlockState(at).is(aged))w.setBlock(at,task.state(),FLAGS);
+        }
+        t.erosion=worn?1:0;t.paint=id;front.ledger.setDirty();
+    }
+    private BlockState flag(Expanse.Town t,BlockState intended){
+        if(intended.getBlock() instanceof WallBannerBlock&&t.occupier!=t.builder&&t.occupier>=0){
+            var b=Registry.BLOCK.get(ResourceLocation.tryParse("minecraft:"+Crown.of(t.occupier).dye()+"_wall_banner"));
+            if(b instanceof WallBannerBlock)return b.withPropertiesOf(intended);
+        }
+        return intended;
+    }
+    private static final int WAIT=-1,STOP=-2;
+    /** No permissive replacement rule. Only virgin soil and plants, or the one
+     * sub-floor of an irrigation channel, can be changed. */
+    private final Map<Integer,Long> review=new HashMap<>();
+    boolean reopen(Expanse.Town t,Charter plan,long now){
+        if(!t.frozen)return true;
+        if(!t.surveyed||t.base<0||t.made<0||t.made>=6||now<review.getOrDefault(t.id,0L))return false;
+        review.put(t.id,now+40);
+        var tasks=plan.phases.get(t.made+1);
+        if(t.cursor<0||t.cursor>=tasks.size())return false;
+        var task=tasks.get(t.cursor);
+        var at=Charter.base(t).at(task.x(),task.y(),task.z());
+        int status=place(t,task,at,true);
+        if(status==STOP)return false;
+        t.frozen=false;t.reason="";t.frozenX=t.frozenY=t.frozenZ=0;
+        front.hold(t,status==WAIT?Expanse.OBSTRUCTED:Expanse.OPEN);
+        front.sim.note(t.occupier,-1,1,t,t.name+"已复核现场，继续施工");
+        front.changed();return true;
+    }
+    private boolean conflict(Expanse.Town t,BlockPos at,int lo,int hi){
+        if(front.ledger.claims.obstructs(w,at,lo,hi))return true;
+        // Older saves only recorded a whole column. Re-test what remains in the
+        // write interval. Do not remove legacy timber or an authored block entity.
+        if(t.held(at.getX()-t.x,at.getZ()-t.z)){
+            for(int h=lo;h<=hi;h++){
+                BlockState state=w.getBlockState(at.atY(h));
+                if(state.is(BlockTags.LOGS)||state.hasBlockEntity())return true;
+            }
+        }
+        return false;
+    }
+    int place(Expanse.Town t,Charter.Task task,BlockPos at){
+        return place(t,task,at,false);
+    }
+    private int place(Expanse.Town t,Charter.Task task,BlockPos at,boolean probe){
+        if(conflict(t,at,at.getY(),at.getY())){freeze(t,at,"玩家施工");return STOP;}
+        var next=flag(t,task.state());
+        var old=w.getBlockState(at);
+        if(old==next&&!task.ground())return 0;
+        if(task.ground()){
+            int top=top(at.getX(),at.getZ());
+            if(top>t.y+50||top<t.y-11){freeze(t,at,"地形变化");return STOP;}
+            int floor=soil(at,top,t.y);
+            if(floor<t.y-11||floor>t.y+10||top>t.y+50){freeze(t,at,"地形变化");return STOP;}
+            int y=t.base;
+            if(conflict(t,at,Math.min(y,floor+1),Math.max(y,top))){freeze(t,at,"玩家施工");return STOP;}
+            for(int check=y;check<=top;check++){
+                var b=w.getBlockState(at.atY(check));
+                if(!filler(b)&&!cover(b)){freeze(t,at,"已有建筑");return STOP;}
+            }
+            if(y>floor&&busy(at,floor+1,y))return WAIT;
+            if(y<floor&&busy(at,floor,floor+1))return WAIT;
+            if(probe)return 0;
+            int work=0;
+            for(int h=top;h>y;h--){
+                var p=at.atY(h);
+                if(!w.getBlockState(p).isAir()){w.setBlock(p,AIR.defaultBlockState(),FLAGS);work++;}
+            }
+            var fill=(t.biome==4?SANDSTONE:COBBLESTONE).defaultBlockState();
+            for(int h=floor+1;h<y;h++){
+                w.setBlock(at.atY(h),h==y-1&&next.is(GRASS_BLOCK)?DIRT.defaultBlockState():fill,FLAGS);work++;
+            }
+            if(w.getBlockState(at)!=next){w.setBlock(at,next,FLAGS);work++;}
+            return work;
+        }
+        if(old.hasBlockEntity()||!cover(old)&&!(task.y()==0&&(old.is(STONE_BRICKS)||old.is(SANDSTONE)))){
+            freeze(t,at,"已有建筑");return STOP;
+        }
+        if(!next.getCollisionShape(w,at).isEmpty()&&busy(at,at.getY(),at.getY()))return WAIT;
+        if(probe)return 0;
+        if(w.setBlock(at,next,FLAGS)&&next.hasBlockEntity())decorate(t,at);
+        return 1;
+    }
+    void moveAside(Expanse.Town t,BlockPos place){
+        var blockers=w.getEntitiesOfClass(Mob.class,new AABB(place).inflate(.3,9,.3),e->!e.isPassenger()&&!e.isVehicle()&&!(e instanceof TamableAnimal)&&!e.isLeashed());
+        for(Mob mob:blockers){
+            for(int k=0;k<12;k++){
+                double yaw=k*Math.PI/6;
+                var p=Frontier.ground(w,place.getX()+(int)Math.round(4*Math.cos(yaw)),place.getZ()+(int)Math.round(4*Math.sin(yaw)));
+                if(p!=null&&Watch.loaded(w,p,8)&&Math.abs(mob.getY()-p.getY())<=3){
+                    mob.getNavigation().moveTo(p.getX()+.5,p.getY(),p.getZ()+.5,.86);
+                    break;
+                }
+            }
+        }
+    }
+    void advance(Expanse.Town t,Charter plan){
+        if(t.frozen||t.stage<=t.made||t.stage<=0||!t.fallen()&&!front.sim.active(t.occupier)||!safeCell(t))return;
+        if(!t.surveyed&&!inspect(t,plan))return;
+        if(t.base<0||t.made>=6)return;
+        Site site=Charter.base(t);
+        if(delay>0){delay--;return;}
+        var todo=plan.phases.get(t.made+1);
+        // When the traveller has been away for a season, restore prior simulation
+        // work more quickly. Construction in front of a viewer is still sliced.
+        boolean fast=t.made<t.advanceTo||t.stage-t.made>1;
+        if(!fast&&!t.fallen()&&(t.made!=0||t.cursor>=18)&&!front.workers.staffed(t)){
+            if(t.hold!=Expanse.OBSTRUCTED)front.hold(t,Expanse.CREW);
+            if(w.getGameTime()%10==0)front.workers.worksite(t,site.at(1,1,0),false);
+            return;
+        }
+        int max=fast?118:switch(t.made){case 0,1->2;case 2->3;case 4->7;default->5;};
+        int points=0,units=0,cur=t.cursor;
+        long budget=System.nanoTime()+1_800_000L;
+        BlockPos target=null;
+        while(t.cursor<todo.size()&&points<max&&units<(fast?90:12)){
+            var action=todo.get(t.cursor);
+            if(units>0&&System.nanoTime()>=budget)break;
+            var pos=site.at(action.x(),action.y(),action.z());
+            int used=place(t,action,pos);
+            if(used==STOP)return;
+            if(used==WAIT){
+                front.hold(t,Expanse.OBSTRUCTED);
+                t.blockedAt=t.cursor;
+                if(w.getGameTime()%20==0)moveAside(t,pos);
+                if(!t.fallen()&&w.getGameTime()%24==0)front.workers.worksite(t,pos,true);
+                break;
+            }
+            if(used>0)target=pos;
+            front.hold(t,Expanse.OPEN);t.blockedAt=-1;
+            t.cursor++;units++;points+=used;
+        }
+        if(!t.fallen()&&target!=null&&(w.getGameTime()%4==0||cur==0)){
+            front.workers.worksite(t,target,false);
+            if(w.getGameTime()%12==0){
+                w.sendParticles(ParticleTypes.POOF,target.getX()+.5,target.getY()+1.12,target.getZ()+.5,3,.24,.1,.24,.014);
+                w.playSound(null,target,t.made==4?SoundEvents.STONE_PLACE:SoundEvents.WOOD_PLACE,SoundSource.BLOCKS,.48f,1.05f);
+            }
+        }
+        if(t.cursor==cur)return;
+        t.spent+=points;t.stepPct=100*t.cursor/todo.size();
+        front.ledger.setDirty();
+        if(t.cursor>=todo.size()){
+            t.made++;t.cursor=0;t.stepPct=0;t.paint=-2;
+            delay=12;
+            if(!t.fallen())front.sim.note(t.occupier,-1,1,t,t.name+" · "+Expanse.RANK[t.made]+"完工");
+            front.changed();
+        }
+    }
+}

@@ -1,0 +1,686 @@
+package realm.kingdoms;
+import java.util.*;
+import java.util.function.IntPredicate;
+import static realm.kingdoms.Survey.*;
+
+/** The economy and map have no world or chunk references. One watch = 1,200 active ticks.
+ * Randomness is derived from local counters, so saving and reloading cannot reroll an outcome. */
+public final class Expanse {
+    public static final int OPEN=0,DRAGON=1,OBSTRUCTED=2,PRIVATE=3,ALARM=4,SIEGE=5,CREW=6,TERRAIN=7,UNLOADED=8;
+    public static final int PERIOD=1200, DAY=20, CAP=4, LIMIT=32, EDITION=2;
+    public static final String[] RANK={"移民队","营地","农庄","工坊","村镇","关寨","城堡"};
+    public static final String[] WORK={"移民抵达","设营","垦田","建工坊","筑民居","修城防","建城堡"};
+    public static final String[] SEASONS={"播种季","盛夏","丰收季","霜降季"};
+    public static final String[] CLIMATES={"旷野","河岸","针叶林","密林","沙地","冷原","荒原","疏林","平原","山地"};
+    private static final int[] WOOD={0,20,16,24,36,42,54}, ROCK={0,7,6,13,24,41,74}, FOOD={0,15,8,9,14,16,21};
+    private static final int[] DURATION={0,1,2,3,4,6,9};
+    private static final String[] PREFIX={"橙湾","霜杉","星钟","穗原","青鹿","潮汐","赫日","铁石"};
+    private static final String[] STEM={"榆","枫","鹿","铃","蓝","麦","澄","白","杉","鹭","月","风","松","鸣","弦","溪","雾","橡","柏","谷","石","金","林","春"};
+    private static final String[][] END={{"坡","原"},{"溪","汀"},{"岗","亭"},{"森","林"},{"泉","井"},{"雪","台"},{"岩","岗"},{"野","洲"},{"田","坡"},{"岭","峰"}};
+    public int edition=EDITION,turn=0,remainder,cycle=0;
+    public boolean charter;
+    public long clock=-1;
+    public Realm[] realms=new Realm[8];
+    public List<Town> towns=new ArrayList<>();
+    public List<Battle> wars=new ArrayList<>();
+    public List<Journey> journeys=new ArrayList<>();
+    public List<Line> log=new ArrayList<>();
+    public Set<Integer> rejected=new TreeSet<>();
+    public int travelled,completed,claimed,fought,taken,deserted,recovered,shipments,drakes,agreed;
+    public int nextWar=1,nextJourney=1,withdrawn;
+    public String lastBattle="",lastCost="",lastDelivery="";
+    public int emigrants;
+    // Derived from the separate personal ledger on the server every tick.
+    private transient int loyalty=72;
+    private transient boolean rebellion;
+    public void govern(int level,boolean uprising){
+        loyalty=clip(level,0,100);rebellion=uprising;
+    }
+    public boolean accepts(){return !rebellion&&loyalty>=30;}
+    private void migration(){
+        if(loyalty>=42&&!rebellion||turn%3!=0)return;
+        Realm r=realms[0];
+        Town origin=null;
+        for(Town t:towns)if(t.occupier==0&&t.stage>0&&t.residents>3&&(origin==null||origin.residents<t.residents))origin=t;
+        if(origin!=null)origin.residents--;
+        else if(r.home>12)r.home--;
+        else return;
+        emigrants++;
+        if(emigrants==1||emigrants%3==0)note(0,-1,4,origin,"民心不安，"+(origin==null?"龙冠堡":origin.name)+"有居民携物离乡");
+    }
+    public Expanse(){
+        for(int i=0;i<8;i++)realms[i]=new Realm(i);
+    }
+    public static final class Realm {
+        public int id,grain,wood,stone,men,home,launches,next,peace,trade,low,treasury;
+        public int foodNet,woodNet,rockNet,forage,harvest,levy,loss,explored,nextMission,missions,received,damaged,lostCrews;
+        public String delivery="";
+        // Gson must run field initializers when loading a pre-1.2.1 treasury.
+        private Realm(){}
+        Realm(int type){
+            id=type;grain=80+(id==3?32:0);wood=76+(id==1||id==4?22:0);
+            stone=45+(id==2||id==7?18:0);men=13+id%3;home=30+id%6;
+            treasury=42;next=(id+1)%4;
+        }
+        boolean fund(int step){return grain>=FOOD[step]+6&&wood>=WOOD[step]&&stone>=ROCK[step];}
+        void pay(int step){grain-=FOOD[step];wood-=WOOD[step];stone-=ROCK[step];}
+        public int need(int step){
+            if(grain<FOOD[step]+6)return 1;
+            if(wood<WOOD[step])return 2;
+            if(stone<ROCK[step])return 3;
+            return 0;
+        }
+        void trim(){
+            grain=clip(grain,0,350);wood=clip(wood,0,340);stone=clip(stone,0,330);
+            men=clip(men,0,45);home=clip(home,12,48);treasury=clip(treasury,0,550);
+        }
+    }
+    public static final class Town {
+        public int id,builder,occupier,x,z,y,turns,ax,az,founded,age,stage=-1,residents,order=90;
+        public int soil,forest,rock,water,biome,slope,score,examined,azimuth;
+        public int due,progress,waiting,peace,blight,grainDebt,relief,trauma,stalls,reroutes;
+        public int stageAtFall,fallenAt,effects,ravaged=-200,firstVisit=-1;
+        public String name="";
+        public int revival,hold,roadHold,escortLosses,households;
+        public String censusNote="";
+        // Local, persisted construction state. It is independent from simulated economic rank.
+        public int made=0,cursor=0,base=-999,paint=-2,stepPct,spent,hauls,blockedAt=-1;
+        public int originalX,originalZ,advanceTo=0,erosion,firstFrame,firstRound;
+        public long lastNear,nextFamily;
+        public int lane=27,laneY=-1000,waterCrossing,deck,roads,bridgeEnd,bridgeHeight;
+        public boolean culdesac;
+        public boolean surveyed,relocating,frozen,claimed,scorched;
+        public long[] preserve=new long[0];
+        public int frozenX,frozenY,frozenZ;
+        public String reason="";
+        public int tile(){return Survey.tile(x,z);}
+        public boolean fallen(){return occupier<0;}
+        public String delayReason(){
+            if(frozen)return reason.isEmpty()?"长期停工":reason;
+            return switch(hold){
+                case DRAGON->"避龙";case OBSTRUCTED->"等待让路";case ALARM->"避险停工";case SIEGE->"战时停工";
+                case CREW->"等候工匠";case UNLOADED->"待抵达";default->"";
+            };
+        }
+        public String roadStatus(){
+            return switch(roadHold){
+                case DRAGON->"道路避龙";case OBSTRUCTED->"道路等候让路";case PRIVATE->"道路遇到设施";
+                case TERRAIN->"路段地形受阻";case UNLOADED->"待路段加载";default->"";
+            };
+        }
+        public boolean virgin(){return !surveyed&&made==0&&cursor==0;}
+        public boolean held(int dx,int dz){
+            int k=(dz+32)*64+dx+32;
+            return k>=0&&k<4096&&k/64<preserve.length&&(preserve[k/64]&(1L<<(k&63)))!=0;
+        }
+        public void protect(int dx,int dz){
+            if(dx< -32||dz< -32||dx>31||dz>31)return;
+            int k=(dz+32)*64+dx+32;
+            if(preserve.length<=k/64)preserve=Arrays.copyOf(preserve,k/64+1);
+            preserve[k/64]|=1L<<(k&63);
+        }
+        public int percent(){return stage<1||stage>=6?0:clip(progress*100/(DURATION[stage+1]*10),0,99);}
+        public int xNow(int now){return interpolate(ax,x,now);}
+        public int zNow(int now){return interpolate(az,z,now);}
+        private int interpolate(int a,int b,int now){return stage>0?b:a+(b-a)*clip(now-turns,0,Math.max(1,due-turns))/Math.max(1,due-turns);}
+        public int people(){return fallen()?0:residents;}
+        public int standing(){return 1+Math.max(0,stage-1)+order/25;}
+        public int zone(){return stage<1||fallen()?0:96+stage*36+Math.min(60,residents*2);}
+    }
+    /** Two named positions on each expedition. Absence of the local proxy is never a death. */
+    public static final class Journey {
+        public int id,house,role,base,fromX,fromZ,toX,toZ,start,arrival,finish,amount;
+        public int lostMask,load=-1,salvaged;
+        public int cargoX,cargoY,cargoZ;
+        public long claimUntil;
+        public float[] vitality=new float[2];
+        public UUID[] people;
+        public boolean back(int turn){return turn>=arrival;}
+        public boolean alive(int slot){return slot>=0&&slot<2&&(lostMask&(1<<slot))==0;}
+        public int survivors(){return 2-Integer.bitCount(lostMask&3);}
+        public int carrying(){
+            if(survivors()==0)return 0;
+            int all=Math.max(0,load<0?amount:load);
+            return survivors()==2||salvaged!=0?all:all/2;
+        }
+        public boolean loss(int slot,int turn,int x,int y,int z,long now){
+            if(!alive(slot))return false;
+            lostMask|=1<<slot;
+            if(back(turn)&&load!=0&&survivors()>0){
+                cargoX=x;cargoY=y;cargoZ=z;claimUntil=now+600;
+            }else claimUntil=0;
+            return true;
+        }
+        public boolean reclaim(int slot,int turn,long now){
+            if(!alive(slot)||survivors()!=1||!back(turn)||turn>=finish||load==0||
+                    claimUntil<=0||claimUntil<now||salvaged!=0)return false;
+            salvaged=lostMask;claimUntil=0;return true;
+        }
+        public double fraction(int turn,int remainder){
+            double a=turn+Math.min(1.0,remainder/(double)PERIOD);
+            return Math.max(0,Math.min(1,back(turn)?(finish-a)/Math.max(1,finish-arrival):(a-start)/Math.max(1,arrival-start)));
+        }
+        public String mission(){return switch(role){case 1->"寻粮";case 2->"探林";case 3->"探矿";default->"商旅";};}
+        public String unit(){return switch(role){case 1->"袋粮";case 2->"捆木";case 3->"车石";default->"枚金";};}
+    }
+    /** One finite muster for the entire campaign. The first three attacker slots form
+     * the vanguard. At the gate the rear ranks may replace them, never a dead slot.
+     * Old 'field' flags recorded appearances, not casualties, and are intentionally ignored. */
+    public static final class Battle {
+        public int id,attacker,defender,destination,x,z,start,arrival,finish,force,local,gone,foes;
+        public int[] deadMask=new int[2];
+        public float[] vitality=new float[32];
+        public UUID[] people;
+        public long[] lastAt;
+        public int chargedA,chargedD,posts=-1,civilians,woodUsed=-1,stoneUsed=-1;
+        public String costLine(){
+            return "粮20 金7"+(woodUsed<0?"":(" 木"+woodUsed+" 石"+stoneUsed));
+        }
+        public boolean reserveCalled;
+        public int march(int now,int from,int to){return from+(to-from)*clip(now-start,0,arrival-start)/Math.max(1,arrival-start);}
+        public int total(int side){return side==0?force:local;}
+        public int losses(int side){return side==0?gone:foes;}
+        public int remaining(int side){return Math.max(0,total(side)-losses(side));}
+        public int seat(int side,int slot){return (side==0?0:17)+slot;}
+        public int code(int side,int slot){return 5000+Math.floorMod(id,64)*32+seat(side,slot);}
+        public boolean alive(int side,int slot){
+            return slot>=0&&slot<total(side)&&remaining(side)>0&&(deadMask[side]&(1<<slot))==0;
+        }
+        public int columns(int side){return side==0?(force>=12?5:4):3;}
+        public int line(int side,boolean gate){
+            if(!gate)return side==1?0:(~deadMask[0]&((1<<Math.min(force,3))-1));
+            int from=side==1?Math.max(0,posts):0,mask=0,left=columns(side);
+            for(int i=from;i<total(side)&&left>0;i++)if(alive(side,i)){mask|=1<<i;left--;}
+            return mask;
+        }
+        public int rear(){return Math.max(0,remaining(0)-Integer.bitCount(line(0,true)));}
+        public boolean loss(int side,int slot){
+            if(!alive(side,slot))return false;
+            deadMask[side]|=1<<slot;
+            if(side==0)gone++;else foes++;
+            vitality[seat(side,slot)]=0;
+            return true;
+        }
+        void normalize(){
+            if(people!=null&&people.length!=32||lastAt!=null&&lastAt.length!=32||force<0||force>17||local<0||local>15||deadMask==null||deadMask.length!=2||vitality==null||vitality.length!=32)
+                throw new IllegalStateException("Invalid muster");
+            for(int side=0;side<2;side++){
+                int max=total(side);
+                deadMask[side]&=(1<<max)-1;
+                int n=clip(losses(side),Integer.bitCount(deadMask[side]),max);
+                // Legacy saves only knew the totals. Assign their losses once, starting at the front.
+                for(int i=0;Integer.bitCount(deadMask[side])<n&&i<max;i++)deadMask[side]|=1<<i;
+                if(side==0){gone=n;chargedA=clip(chargedA,0,n);}
+                else {foes=n;chargedD=clip(chargedD,0,n);}
+            }
+        }
+    }
+    public static final class Line {
+        public int at,a,b,where,kind;public String text;
+        Line(int at,int a,int b,int k,int point,String msg){this.at=at;this.a=a;this.b=b;kind=k;where=point;text=msg;}
+    }
+    public Town town(int id){
+        if(id<=0||id>towns.size())return null;
+        Town s=towns.get(id-1);return s.id==id?s:null;
+    }
+    public Battle contest(int id){for(Battle b:wars)if(b.destination==id)return b;return null;}
+    public int count(int id){
+        int n=0;for(Town t:towns)if(t.occupier==id&&t.stage>0)n++;return n;
+    }
+    public int people(int id){
+        int n=realms[id].home;
+        for(Town t:towns)if(t.occupier==id)n+=t.people();
+        return n;
+    }
+    public static int clip(int x,int lo,int hi){return Math.max(lo,Math.min(hi,x));}
+    public static String flag(int h){return h<0?"旧领":Crown.of(h).badge();}
+    public static int cost(int step,int which){return (which==1?FOOD:which==2?WOOD:ROCK)[step];}
+    public static String label(int s){return s<0?"勘探":RANK[clip(s,0,6)];}
+    private int dice(Survey s,int key,int limit){
+        return noise(s.seed+0x91ab3491d1L*key+0x7357aa31L*turn,limit);
+    }
+    void note(int a,int b,int kind,Town place,String text){
+        if(log.size()>=100)log.remove(0);
+        log.add(new Line(turn,a,b,kind,place==null?0:place.id,text));
+        cycle++;
+    }
+    public void permit(boolean on){
+        if(charter==on)return;
+        charter=on;
+        if(on&&realms[0].launches==0)realms[0].next=turn;
+        note(0,-1,0,null,on?"橙冠获准派遣开拓队":"橙冠暂停新派遣，旧镇照常运作");
+    }
+    /** A charter controls departures, never the existence of a settlement. */
+    public boolean active(int house){
+        return house>0||house==0&&(charter||realms[0].launches>0||count(0)>0);
+    }
+    public boolean departures(int house){return house>0||house==0&&charter&&accepts();}
+    private void assign(Survey world,Town t,Survey.Discovery d,int owner){
+        var c=d.cell();
+        t.x=c.x();t.z=c.z();t.y=c.y();t.ax=d.startX();t.az=d.startZ();
+        if(t.reroutes==0){t.originalX=t.x;t.originalZ=t.z;}
+        t.soil=c.soil();t.forest=c.forest();t.rock=c.rock();t.water=c.water();
+        t.slope=c.slope();t.biome=c.biome();t.score=d.score();t.examined=d.examined();
+        t.azimuth=Math.abs(t.x-t.ax)>Math.abs(t.z-t.az)?(t.ax<t.x?1:3):(t.az<t.z?2:0);
+        t.turns=turn;
+        t.due=turn+1+Math.min(2,dist(t.x,t.z,t.ax,t.az)/530);
+        int which=noise(world.seed+31L*t.id+c.key(),STEM.length);
+        String candidate;
+        int tries=0;
+        do{
+            candidate=PREFIX[t.builder]+STEM[(which+tries)%STEM.length]+END[t.biome][(c.key()+tries)%2];
+            boolean free=true;
+            for(Town u:towns)if(u.id!=t.id&&candidate.equals(u.name)){free=false;break;}
+            if(free)break;
+            tries++;
+        }while(tries<50);
+        if(t.stage<1||t.name.isEmpty())t.name=candidate;
+        t.relocating=false;t.reason="";
+        realms[owner].explored+=t.examined;
+    }
+    boolean send(Survey world,Realm r,IntPredicate veto){
+        if(!departures(r.id)||r.launches>=CAP||towns.size()>=LIMIT||turn<r.next||!r.fund(1)||r.home<18)return false;
+        for(Town t:towns)if(t.builder==r.id&&t.stage<2&&!t.fallen()&&!t.frozen)return false;
+        var d=world.seek(this,r.id,0,veto);
+        if(d==null){r.next=turn+8;return false;}
+        Town t=new Town();t.id=towns.size()+1;t.builder=t.occupier=r.id;
+        assign(world,t,d,r.id);
+        towns.add(t);r.launches++;
+        r.next=turn+12+4*r.launches+dice(world,483+r.id,8)+(r.id==0?(loyalty>=85?-4:loyalty<55?8:0):0);
+        travelled++;
+        note(r.id,-1,0,t,flag(r.id)+"斥候出发，勘察"+t.name+"一带");
+        return true;
+    }
+    public void unsuitable(Survey world,Town t,String why,IntPredicate veto){
+        if(!t.virgin())return;
+        int main=t.occupier>=0?t.occupier:t.builder;
+        rejected.add(t.tile());t.relocating=true;t.reroutes++;
+        String old=t.name;
+        var d=world.seek(this,main,t.id,veto);
+        if(d==null){t.reason=why;t.frozen=true;t.relocating=false;return;}
+        assign(world,t,d,main);
+        t.firstVisit=-1;
+        note(main,-1,0,t,old+"避开"+why+"，已重新选址");
+    }
+    public void danger(Town t,String cause,int amount){
+        if(t.fallen()||t.stage<1||t.ravaged+8>turn)return;
+        t.ravaged=turn;t.trauma+=amount;t.scorched=true;
+        drakes++;note(t.occupier,-1,4,t,t.name+"遭"+cause+"，守备受损");
+    }
+    /** The production credited here is tied to physical crops and local workshop cycles. */
+    public void localProduce(Town t,int job,int quantity){
+        if(t.fallen()||t.frozen||!active(t.occupier))return;
+        Realm r=realms[t.occupier];
+        if(job==1)r.grain+=quantity;else if(job==2)r.wood+=quantity;else r.stone+=quantity;
+        t.hauls++;r.harvest+=quantity;r.trim();
+    }
+    private void economy(Survey geo,Realm r){
+        if(!active(r.id))return;
+        int q=r.id;
+        int pop=people(q);
+        int phase=(turn/40)%4;
+        int farms=0,wood=0,quarry=0,estates=0,earn=0;
+        for(Town t:towns)if(t.occupier==q&&t.stage>=1&&!t.frozen){
+            if(t.stage>=2)farms+=1+(t.soil+t.water)/5;
+            if(t.stage>=3){wood+=1+t.forest/5;quarry+=1+t.rock/5;}
+            if(t.stage>=4)earn+=t.stage-3;
+            if(t.stage>=5)estates++;
+        }
+        // Alternating weather and harvests. A famine consumes stores before damaging a village.
+        int climate=noise(geo.seed+2671L*q+31337L*(turn/13),10);
+        int growth=10+(q==3?2:0)+farms;
+        if(q==0)growth+=loyalty>=85?2:loyalty<55?-2:0;
+        int net=(growth*(phase==2?135:phase==3?70:100))/100-pop/7-r.men/10-estates-1;
+        if(climate==0&&turn>32)net-=8+farms/2;
+        r.foodNet=net;
+        r.woodNet=3+wood+((q==1||q==4)?2:0)-estates;
+        r.rockNet=2+quarry+((q==2||q==7)?2:0)-estates/2;
+        if(turn>125){
+            r.woodNet-=Math.min(r.woodNet,estates*2);
+            r.rockNet-=Math.min(r.rockNet,estates*2);
+        }
+        if(q==0){
+            if(loyalty>=85){r.woodNet++;r.rockNet++;}
+            else if(loyalty<55){
+                r.woodNet=Math.max(0,r.woodNet-1);
+                r.rockNet=Math.max(0,r.rockNet-1);
+            }
+        }
+        r.grain+=net;r.wood+=r.woodNet;r.stone+=r.rockNet;
+        r.forage+=Math.max(0,growth)+r.woodNet+r.rockNet;r.treasury+=earn+(turn%2==0?1:0);
+        if((q!=0||loyalty>=42&&!rebellion)&&r.grain>60&&turn%3==q%3&&r.home<44){r.home++;r.grain-=2;}
+        if(r.men<14+3*estates&&r.grain>=35&&r.treasury>0&&turn%2==0){
+            r.men++;r.grain-=2;r.treasury--;r.levy++;
+        }
+        if(r.grain<=0){
+            if(r.low++==0)note(q,-1,4,null,flag(q)+"粮仓见底，边村开始限粮");
+            if(turn%3==0){r.home--;r.men--;}
+        }else if(r.low>0&&r.grain>15){
+            r.low=0;note(q,-1,2,null,flag(q)+"补足冬粮，恢复供给");
+        }
+        if((turn+q)%5==0&&r.treasury>=6){
+            int trade=0;
+            if(r.grain<43){r.grain+=15;trade=1;}
+            else if(r.wood<27){r.wood+=13;trade=2;}
+            else if(r.stone<28){r.stone+=12;trade=3;}
+            if(trade>0){
+                r.treasury-=6;r.trade++;shipments++;
+                if(r.trade==1||r.low>0||r.trade%8==0)
+                    note(q,Crown.MARKET,2,null,"靛帆商队向"+flag(q)+"运送"+(trade==1?"粮食":trade==2?"木料":"石料"));
+            }
+        }
+        r.trim();
+    }
+    private void settle(Survey geo,Town t){
+        if(t.frozen)return;
+        if(t.fallen()){
+            if(turn<t.fallenAt+16||turn%3!=t.id%3)return;
+            int chosen=-1,best=-100000;
+            for(Hub h:geo.hubs)if(h.house()<8&&h.type()==0&&active(h.house())&&(h.house()!=0||accepts())){
+                Realm q=realms[h.house()];
+                if(q.grain<46||q.wood<36||q.stone<26||q.home<20||count(q.id)>6)continue;
+                if(q.id==0&&t.builder!=0||q.id!=0&&t.builder==0)continue;
+                int d=dist(h.x(),h.z(),t.x,t.z);
+                int score=(q.id==t.builder?300:0)-d+q.grain+q.wood;
+                if(score>best){chosen=q.id;best=score;}
+            }
+            if(chosen<0)return;
+            Realm q=realms[chosen];q.grain-=30;q.wood-=26;q.stone-=16;q.home-=4;
+            t.occupier=chosen;t.order=52;t.residents=4;t.grainDebt=0;t.blight=0;t.peace=turn+24;t.scorched=false;
+            t.paint=-2;t.revival++;recovered++;
+            note(chosen,-1,1,t,flag(chosen)+"的移民重建"+t.name);return;
+        }
+        int nation=t.occupier;
+        if(!active(nation))return;
+        if(nation==0&&(rebellion||t.stage<1&&!accepts())){
+            t.waiting=4;
+            if(t.stage<1){t.turns++;t.due++;}
+            return;
+        }
+        var q=realms[nation];
+        if(t.stage<1){
+            if(turn<t.due)return;
+            if(t.stage<0){
+                if(!q.fund(1)||q.home<18){
+                    t.due++;t.waiting=1;return;
+                }
+                q.pay(1);q.home-=4;t.residents=4;t.stage=0;t.turns=turn;t.waiting=0;
+                t.due=turn+1+Math.min(3,dist(t.ax,t.az,t.x,t.z)/400);
+                note(nation,-1,0,t,flag(nation)+"派出四户先民，前往"+t.name);
+            }else{
+                t.stage=1;t.founded=turn;t.peace=turn+24;t.claimed=true;
+                claimed++;note(nation,-1,1,t,t.name+"安营，插下"+flag(nation)+"旗");
+            }
+            return;
+        }
+        t.age++;
+        if(t.trauma>0){t.order-=t.trauma;t.trauma=0;}
+        if(t.blight>0){t.blight--;t.order-=4;}
+        if(q.grain<6){t.grainDebt++;t.order-=6;if(t.grainDebt%3==0)t.residents--;}
+        else{t.grainDebt=Math.max(0,t.grainDebt-1);if(contest(t.id)==null&&t.blight==0)t.order+=q.grain>35?2:1;}
+        if(t.age>48&&dice(geo,576+t.id,420)==1){
+            t.blight=7;t.order-=20;q.grain-=20;q.trim();
+            note(nation,-1,4,t,t.name+"收成不佳，开始赈济");
+        }
+        if(t.order<40&&q.grain>55&&q.treasury>=10&&turn%6==t.id%6){
+            q.grain-=14;q.treasury-=8;t.order+=14;t.relief++;
+            if(t.relief<=1)note(nation,Crown.CHAPEL,2,t,"白羽修会为"+t.name+"送来药品");
+        }
+        if(t.order<=0||t.residents<=0){
+            desert(t,nation,t.grainDebt>0?"粮食短缺":t.scorched?"龙袭与动乱":t.blight>0?"灾荒":"人口耗尽或民心崩溃");return;
+        }
+        t.order=Math.min(100,t.order);
+        if(t.scorched&&t.order>=75&&t.ravaged+12<turn)t.scorched=false;
+        if((nation!=0||loyalty>=42)&&q.grain>34&&t.order>42&&t.residents<t.stage*2+3&&t.age%4==0){t.residents++;q.grain-=2;}
+        if(t.stage>=6)return;
+        int k=t.stage+1;
+        if(contest(t.id)!=null||t.order<25){t.waiting=4;return;}
+        t.waiting=q.need(k);if(t.waiting!=0){t.stalls++;return;}
+        int rate=8+t.residents/3+(t.forest>=9?1:0)+(t.rock>=8?1:0);
+        if(nation==0)rate=loyalty>=85?rate+3:loyalty<30?Math.max(1,rate/3):loyalty<55?Math.max(1,rate*2/3):rate;
+        t.progress+=rate;
+        if(t.progress>=DURATION[k]*10){
+            q.pay(k);t.progress=0;t.stage=k;t.waiting=0;
+            if(k==6)completed++;
+            note(nation,-1,1,t,t.name+"筹备"+new String[]{"","","灌溉田庄","伐木场与石作坊","商铺和新民居","城门与哨楼","领主堡"}[k]);
+        }
+    }
+    private void desert(Town t,int nation,String why){
+        note(nation,-1,4,t,t.name+"因"+why+"降旗");
+        t.stageAtFall=t.stage;t.fallenAt=turn;t.order=0;t.occupier=-1;t.scorched=true;
+        t.residents=0;t.paint=-2;deserted++;
+    }
+    private void mobilize(Survey geo,boolean enabled){
+        if(!enabled||turn<32||turn%4!=0||wars.size()>=2)return;
+        int first=1+dice(geo,712,7);
+        for(int k=0;k<7;k++){
+            int a=1+(first+k-1)%7;
+            Realm r=realms[a];
+            if(r.peace>turn||r.men<9||r.grain<34||r.treasury<9||count(a)>6)continue;
+            int ax=0,az=0,best=24,range=0;
+            Town target=null;
+            for(Town victim:towns){
+                if(victim.frozen||victim.stage<2||victim.occupier<=0||victim.builder==0||victim.peace>turn||
+                   !Crown.foes(a,victim.occupier)||contested(victim.occupier)||contested(a))continue;
+                int closest=2000,sx=0,sz=0;
+                for(Hub h:geo.hubs)if(h.house()==a){
+                    int d=dist(h.x(),h.z(),victim.x,victim.z);
+                    if(d<closest){closest=d;sx=h.x();sz=h.z();}
+                }
+                for(Town origin:towns)if(origin.occupier==a&&origin.stage>=3&&!origin.frozen){
+                    int d=dist(origin.x,origin.z,victim.x,victim.z);
+                    if(d<closest){closest=d;sx=origin.x;sz=origin.z;}
+                }
+                if(closest>1470)continue;
+                int scarce=r.stone<60?victim.rock:r.grain<80?victim.soil:victim.forest;
+                int value=scarce*2+victim.water+victim.stage*2+(1500-closest)/42+
+                    (100-victim.order)/4+dice(geo,victim.id*97+a,22);
+                if(value>best){best=value;target=victim;ax=sx;az=sz;range=closest;}
+            }
+            if(target==null)continue;
+            var b=new Battle();b.id=nextWar++;b.attacker=a;b.defender=target.occupier;b.destination=target.id;
+            b.x=ax;b.z=az;b.start=turn;b.arrival=turn+2+range/380;b.finish=b.arrival+3;
+            b.force=Math.min(r.men,Math.min(17,5+r.men/2));r.grain-=20;r.treasury-=7;
+            // The local roll includes the standing town watch as well as royal levies.
+            b.local=Math.min(15,realms[b.defender].men/3+target.standing());
+            b.woodUsed=Math.min(12,r.wood);b.stoneUsed=Math.min(8,r.stone);
+            r.wood-=b.woodUsed;r.stone-=b.stoneUsed;
+            r.peace=turn+23+dice(geo,a+666,12);target.peace=b.finish+33;
+            wars.add(b);fought++;
+            note(a,b.defender,3,target,flag(a)+"攻"+target.name+"，支出"+b.costLine());
+            break;
+        }
+    }
+    private boolean contested(int h){for(Battle b:wars)if(b.attacker==h||b.defender==h)return true;return false;}
+    public Battle battle(int id){for(var b:wars)if(b.id==id)return b;return null;}
+    public Journey journey(int id){for(var j:journeys)if(j.id==id)return j;return null;}
+    /** Book each witnessed casualty once. Unobserved strategic losses are settled only at the end. */
+    private void account(Battle b){
+        int a=b.gone-b.chargedA,d=b.foes-b.chargedD;
+        if(a>0){debit(realms[b.attacker],a);b.chargedA=b.gone;}
+        if(d>0){debit(realms[b.defender],d);b.chargedD=b.foes;}
+    }
+    private static void debit(Realm r,int count){r.men=Math.max(0,r.men-count);r.loss+=count;}
+    public boolean casualty(Battle b,int side,int index){
+        if(!b.loss(side,index))return false;
+        account(b);
+        if(side==0&&turn<b.arrival&&b.line(0,false)==0&&b.remaining(0)>0){
+            var t=town(b.destination);
+            if(t!=null)note(b.attacker,b.defender,3,t,t.name+"前锋尽失，后队 "+b.remaining(0)+" 人");
+        }
+        return true;
+    }
+    private void aftermath(Battle b,Town t,String title,String result){
+        lastBattle=title;lastCost=result;
+        note(b.attacker,b.defender,3,t,title);
+        note(b.attacker,b.defender,3,t,result);
+    }
+    private void withdraw(Battle b,Town t,String why){
+        b.normalize();account(b);
+        var r=realms[b.attacker];
+        r.peace=turn+8;
+        if(t!=null&&t.occupier==b.defender)t.peace=turn+8;
+        withdrawn++;
+        note(b.attacker,b.defender,3,t,flag(b.attacker)+"已耗"+b.costLine()+"，攻损"+b.gone+" 守损"+b.foes);
+        aftermath(b,t,(t==null?"远征":t.name)+" · "+why+"撤军",
+            flag(b.attacker)+"归队 "+b.remaining(0)+"，军费已耗，休整 8 轮");
+    }
+    public boolean standDown(String why){
+        if(wars.isEmpty())return false;
+        for(var b:wars)withdraw(b,town(b.destination),why);
+        wars.clear();return true;
+    }
+    private void resolve(Survey geo){
+        for(Iterator<Battle> it=wars.iterator();it.hasNext();){
+            Battle b=it.next();Town t=town(b.destination);
+            b.normalize();account(b);
+            if(t==null||t.frozen||t.occupier!=b.defender){
+                withdraw(b,t,t==null||t.occupier!=b.defender?"目标易主":"工地封存");
+                it.remove();continue;
+            }
+            boolean routed=b.remaining(0)==0;
+            if(turn==b.arrival&&!routed)note(b.attacker,b.defender,3,t,flag(b.attacker)+"远征军抵达"+t.name);
+            if(turn<b.finish&&!routed)continue;
+            var a=realms[b.attacker];var d=realms[b.defender];
+            int fire=routed?0:Math.max(0,b.force*5+dice(geo,b.id*511,42)-b.gone*10);
+            int shield=b.remaining(1)==0?0:Math.max(0,b.local*4+t.order/6+t.stage*2+dice(geo,b.id*713,36)-b.foes*10);
+            int extraA=routed?0:Math.min(Math.min(a.men,b.remaining(0)-(fire>shield?1:0)),2+dice(geo,b.id+197,5));
+            int extraD=routed?0:Math.min(Math.min(d.men,b.remaining(1)),2+dice(geo,b.id+351,5));
+            debit(a,extraA);debit(d,extraD);
+            int left=b.gone+extraA,right=b.foes+extraD;
+            int before=t.residents,old=t.order;
+            // Civilian losses witnessed on site already reduced the settlement population.
+            int displacement=routed?0:Math.min(Math.max(0,before-2),1+right/4);
+            t.residents-=displacement;
+            a.peace=turn+27+dice(geo,b.id*7,18);d.peace=turn+15;
+            // Only pressure on the defenders damages morale. A wider defensive victory
+            // can never increase the bill, including across the capture threshold.
+            int shock=(routed?0:9)+right+Math.min(45,Math.max(0,fire-shield)/2);
+            t.order=Math.max(routed?1:0,t.order-shock);
+            String summary;
+            if(t.order==0||t.residents==0||fire>shield&&dice(geo,719+b.id,9)==0){
+                desert(t,b.defender,"战火摧毁守备");
+                summary=t.name+"战后荒废";
+            }else if(fire>shield){
+                t.occupier=b.attacker;t.paint=-2;t.order=Math.min(42,t.order);t.peace=turn+39;t.progress=0;
+                int cargo=Math.min(Math.min(18,d.grain),Math.max(0,350-a.grain));d.grain-=cargo;a.grain+=cargo;
+                if(cargo>0)note(b.attacker,b.defender,2,t,t.name+"易主，"+flag(b.attacker)+"接收守方粮食 "+cargo);
+                taken++;summary=t.name+"易帜，"+flag(b.attacker)+"进驻";
+            }else{
+                t.peace=turn+24;agreed++;
+                if(!routed){
+                    int rock=Math.min(15,d.stone),wood=Math.min(10,d.wood);
+                    d.stone-=rock;d.wood-=wood;
+                    note(b.attacker,b.defender,2,t,t.name+"修缮，守方支出木 "+wood+" 石 "+rock);
+                }
+                summary=flag(b.defender)+"守住"+t.name+(routed?"，来军尽失":"");
+            }
+            aftermath(b,t,summary,"攻损 "+left+" 守损 "+right+" 民 "+(before+b.civilians)+"→"+t.residents+" 民心 "+old+"→"+t.order);
+            it.remove();
+        }
+    }
+    /** Scouts keep moving even after the permanent charter cap is reached. This is a
+     * round trip, not an instant windfall. Occupied ground is never harvested. */
+    void freight(Journey j,Town t,String result){
+        lastDelivery=(t==null?flag(j.house):t.name)+j.mission()+"队"+result;
+        realms[j.house].delivery=lastDelivery;
+        note(j.house,-1,2,t,lastDelivery);
+    }
+    private void deliver(Journey j,Town t){
+        Realm r=realms[j.house];
+        int aboard=j.carrying();
+        int room=switch(j.role){case 1->350-r.grain;case 2->340-r.wood;case 3->330-r.stone;default->550-r.treasury;};
+        int paid=Math.max(0,Math.min(aboard,room));
+        switch(j.role){
+            case 1->r.grain+=paid;
+            case 2->r.wood+=paid;
+            case 3->r.stone+=paid;
+            default->r.treasury+=paid;
+        }
+        if(paid>0){r.missions++;r.received+=paid;}
+        if(j.lostMask!=0)r.damaged++;
+        String condition=j.salvaged!=0?"接回遗货":j.survivors()==1?"折损一人":aboard==0?"空返":"归来";
+        freight(j,t,condition+"，入库 "+paid+j.unit()+(paid<aboard?"（仓满）":""));
+    }
+    private void voyage(Survey geo,IntPredicate veto){
+        for(var i=journeys.iterator();i.hasNext();){
+            Journey j=i.next();var t=town(j.base);
+            if(j.survivors()==0){
+                realms[j.house].lostCrews++;freight(j,t,"全队遇难，未交货");i.remove();continue;
+            }
+            if(t==null||t.occupier!=j.house){
+                freight(j,t,"因驻地陷落撤离，未入库");i.remove();continue;
+            }
+            if(turn>=j.arrival&&j.load<0)j.load=veto.test(tile(j.toX,j.toZ))?0:j.amount;
+            if(turn<j.finish)continue;
+            deliver(j,t);
+            i.remove();
+        }
+        if(turn<21)return;
+        Realm r=realms[turn%8];
+        if(!departures(r.id)||r.nextMission>turn||r.grain<12||journeys.stream().anyMatch(j->j.house==r.id))return;
+        var starts=towns.stream().filter(t->t.occupier==r.id&&!t.frozen&&t.stage>=3&&contest(t.id)==null).toList();
+        if(starts.isEmpty())return;
+        Town home=starts.get(dice(geo,r.id+57,starts.size()));
+        int need=r.grain<98?1:r.stone<80?3:r.wood<100?2:1+dice(geo,r.id+29,4);
+        int best=-1,tested=0;
+        Cell goal=null;
+        outer:for(Cell c:geo.cells){
+            int d=dist(c.x(),c.z(),home.x,home.z);
+            if(d<160||d>660||veto.test(c.key())||rejected.contains(c.key()))continue;
+            for(var t:towns)if(dist(c.x(),c.z(),t.x,t.z)<90)continue outer;
+            int value=switch(need){case 1->c.soil()+c.water();case 2->c.forest();case 3->c.rock();default->c.water()+7;};
+            int score=value*3+dice(geo,c.key()+home.id,26)-c.slope();
+            tested++;
+            if(score>best){goal=c;best=score;}
+        }
+        if(goal==null)return;
+        r.explored+=tested;
+        Journey j=new Journey();j.id=nextJourney++;
+        j.house=r.id;j.base=home.id;j.start=turn;j.fromX=home.x;j.fromZ=home.z;j.toX=goal.x();j.toZ=goal.z();j.role=need;
+        j.amount=6+best/5;j.arrival=turn+1+dist(j.fromX,j.fromZ,j.toX,j.toZ)/280;
+        j.finish=turn+2*(j.arrival-turn);journeys.add(j);
+        r.nextMission=j.finish+5+dice(geo,814+r.id,8);r.grain-=3;
+    }
+    public void advance(Survey geo,IntPredicate veto,boolean allowWar){
+        turn++;
+        migration();
+        for(Realm r:realms)economy(geo,r);
+        for(Town t:towns)settle(geo,t);
+        if(allowWar)resolve(geo);else standDown("停战");
+        mobilize(geo,allowWar);
+        // Only one expensive route search per watch. The crown order rotates.
+        for(int i=0;i<8;i++){
+            int h=(i+turn)%8;
+            if(send(geo,realms[h],veto))break;
+        }
+        voyage(geo,veto);
+        for(Realm r:realms)r.trim();
+    }
+    public void validate(){
+        if(edition!=EDITION||towns.size()>LIMIT||realms.length!=8||wars.size()>2)throw new IllegalStateException("Unexpected frontier ledger");
+        Set<Integer> unique=new HashSet<>();
+        for(var battle:wars){
+            if(battle.attacker<=0||battle.attacker>7||battle.defender<=0||battle.defender>7||battle.arrival<=battle.start||
+                battle.finish<battle.arrival||!unique.add(battle.id))throw new IllegalStateException("Bad campaign");
+            battle.normalize();nextWar=Math.max(nextWar,battle.id+1);
+        }
+        unique.clear();
+        for(var j:journeys)nextJourney=Math.max(nextJourney,j.id+1);
+        for(var j:journeys){
+            if(j.id==0)j.id=nextJourney++;
+            if(j.people!=null&&j.people.length!=2||!unique.add(j.id)||j.house<0||j.house>7||j.role<1||j.role>4||j.amount<0||
+                j.arrival<=j.start||j.finish<=j.arrival||j.vitality==null||j.vitality.length!=2||
+                (j.lostMask&~3)!=0||j.load>j.amount)throw new IllegalStateException("Bad caravan");
+            if(j.load<0&&turn>=j.arrival)j.load=j.amount;
+        }
+        unique.clear();
+        for(Town t:towns){
+            if(t!=town(t.id)||!unique.add(t.tile())||!Survey.inRange(t.x,t.z)||t.occupier>7||t.occupier< -1||
+               t.builder<0||t.builder>7||t.stage< -1||t.stage>6||t.made<0||t.made>6||t.made>Math.max(0,t.stage)||
+               t.preserve.length>64||t.azimuth<0||t.azimuth>3||t.order<0||t.order>100||t.residents<0)
+               throw new IllegalStateException("Bad charter "+t.id);
+        }
+        for(Realm r:realms)if(r.launches>CAP||Math.min(r.grain,Math.min(r.wood,r.stone))<0)throw new IllegalStateException("Economy "+r.id);
+    }
+}

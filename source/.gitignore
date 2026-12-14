@@ -1,0 +1,9 @@
+.build/
+.lab/
+__pycache__/
+*.pyc
+/guide/photos/
+/guide/frontier/
+*.local
+.env
+.venv/

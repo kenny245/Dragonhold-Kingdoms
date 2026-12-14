@@ -1,0 +1,124 @@
+package realm.kingdoms;
+import java.util.*;
+import java.io.*;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.block.Rotation;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.level.chunk.ChunkGenerator;
+
+/** Locations are pure functions of the overworld. No chunk requests are made to survey a site. */
+public record Site(int house,int type,int x,int y,int z,int turn) {
+    public static final int CAPITAL=0,VILLAGE=1,KEEP=2;
+    public int key(){return house*3+type;}
+    public String label(){return Crown.of(house).places()[type];}
+    public String kind(){return house==0?"王城":house>7?"独立领":type==0?"王都":type==1?"村庄":"前哨";}
+    public Rotation rotation(){return Rotation.values()[turn];}
+    public double d2(double px,double pz){double dx=px-x,dz=pz-z;return dx*dx+dz*dz;}
+    public BlockPos at(int a,int b,int c){return new BlockPos(x+dx(a,c),y+b,z+dz(a,c));}
+    public int dx(int a,int c){return switch(turn){case 1->-c;case 2->-a;case 3->c;default->a;};}
+    public int dz(int a,int c){return switch(turn){case 1->a;case 2->-c;case 3->-a;default->c;};}
+    public int radius(){return house==0?303:house>7?45:type==0?60:type==1?39:30;}
+    public int approach(){return house==0?0:house>7?34:type==0?47:type==1?30:21;}
+    public BlockPos waypoint(){return at(0,1,approach());}
+    public static final class Atlas {
+        private final Map<Long,Site> byChunk=new HashMap<>();
+        // Only buckets for the 24 plans can be entered. Never saved or used for retrogen.
+        final Set<Long> decorated=java.util.concurrent.ConcurrentHashMap.newKeySet();
+        public final List<Site> sites;
+        public final boolean home;
+        // Workers may only notify the server about land being decorated for the first time.
+        final java.util.concurrent.ConcurrentLinkedQueue<Integer> growing=new java.util.concurrent.ConcurrentLinkedQueue<>();
+        volatile int[] frontier=new int[0];
+        public boolean inCharter(int x,int z,int buffer){
+            int[] locations=frontier;
+            for(int n=0;n<locations.length;n+=2){
+                int a=Math.max(0,Math.abs(x-locations[n])-30);
+                int b=Math.max(0,Math.abs(z-locations[n+1])-30);
+                if(a<=buffer&&b<=buffer&&a*a+b*b<=buffer*buffer)return true;
+            }
+            return false;
+        }
+        void wild(int cx,int cz){
+            if(!home||Math.max(Math.abs(cx),Math.abs(cz))>=256)return;
+            if(Survey.inRange(Math.floorDiv(cx,4)*64+32,Math.floorDiv(cz,4)*64+32))growing.offer(Ledger.chunk(cx,cz));
+        }
+        private Atlas(ServerLevel level){
+            long seed=level.getSeed();
+            home=seed==Crown.NORTHWIND;
+            List<Site> world=new ArrayList<>();
+            if(!level.getServer().getWorldData().worldGenSettings().generateFeatures()||seed==26751987L){
+                sites=List.of();
+                return;
+            }
+            try(var lines=Crown.resource("northwind.tsv")){
+                for(String s;(s=lines.readLine())!=null;){
+                    if(s.isBlank()||s.startsWith("#"))continue;
+                    int[] a=Arrays.stream(s.split("\\s+")).mapToInt(Integer::parseInt).toArray();
+                    Site position=new Site(a[0],a[1],a[2],a[3],a[4],a[5]);
+                    if(!home){
+                        if(position.house==0)continue;
+                        position=choose(level,position,seed,world);
+                    }
+                    world.add(position);
+                }
+            }catch(IOException x){throw new UncheckedIOException(x);}
+            sites=List.copyOf(world);
+            for(Site p:sites)if(p.house!=0){
+                int r=p.radius();
+                for(int a=(p.x-r)>>4;a<=((p.x+r)>>4);a++)
+                    for(int b=(p.z-r)>>4;b<=((p.z+r)>>4);b++){
+                        if(byChunk.put(ChunkPos.asLong(a,b),p)!=null)throw new IllegalStateException("Settlements overlap");
+                    }
+            }
+        }
+        public Site atChunk(int a,int b){return byChunk.get(ChunkPos.asLong(a,b));}
+        public Site nearest(double x,double z){
+            Site best=null;double min=Double.POSITIVE_INFINITY;
+            for(Site p:sites){
+                double d=p.d2(x,z);
+                if(d<min){min=d;best=p;}
+            }
+            return best;
+        }
+    }
+    // Only noise samples for non-authored seeds. The chart is built once per overworld,
+    // never per tick, and does not retain the world after shutdown.
+    private static Site choose(ServerLevel world,Site base,long seed,List<Site> used){
+        ChunkGenerator g=world.getChunkSource().getGenerator();
+        Random rng=new Random(seed^0x47027486BD101FL*base.key());
+        int r=base.radius()-10;
+        double score=Double.MAX_VALUE;
+        Site best=null;
+        for(int i=0;i<13;i++){
+            int x=base.x+(rng.nextInt(25)-12)*16,z=base.z+(rng.nextInt(25)-12)*16;
+            if(used.stream().anyMatch(q->q.d2(x,z)<188*188))continue;
+            int lower=320,upper=-64,avg=0;
+            for(int n=0;n<5;n++){
+                int h=g.getBaseHeight(x+(n==0?0:n%2==0?r:-r),z+(n==0?0:n<3?r:-r),Heightmap.Types.OCEAN_FLOOR_WG,world)-1;
+                lower=Math.min(lower,h);upper=Math.max(upper,h);avg+=h;
+            }
+            int sea=g.getSeaLevel();
+            boolean flat=g instanceof net.minecraft.world.level.levelgen.FlatLevelSource;
+            int y=Math.min(world.getMaxBuildHeight()-68,Math.max(flat?world.getMinBuildHeight()+3:sea,Math.round(avg*.2f)));
+            double metric=upper-lower+(flat?0:Math.max(0,sea-1-lower)*1.6)+.007*Math.hypot(x-base.x,z-base.z);
+            if(metric<score){best=new Site(base.house,base.type,x,y,z,base.turn);score=metric;}
+            if(score<5)break;
+        }
+        if(best==null){
+            int x=base.x,z=base.z;
+            while(true){
+                boolean ok=true;
+                for(Site q:used)if(q.d2(x,z)<188*188){ok=false;break;}
+                if(ok)break;
+                x+=256;
+            }
+            best=new Site(base.house,base.type,x,Math.max(g.getSeaLevel(),g.getBaseHeight(x,z,Heightmap.Types.OCEAN_FLOOR_WG,world)-1),z,base.turn);
+        }
+        return best;
+    }
+    private static final Map<ServerLevel,Atlas> CACHE=Collections.synchronizedMap(new WeakHashMap<>());
+    public static Atlas chart(ServerLevel world){return CACHE.computeIfAbsent(world,Atlas::new);}
+    public static void clear(){CACHE.clear();}
+}

@@ -1,0 +1,376 @@
+package realm.kingdoms;
+
+import java.util.*;
+import net.minecraft.core.*;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.network.chat.TextComponent;
+import net.minecraft.server.level.*;
+import net.minecraft.world.*;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.*;
+import net.minecraft.world.entity.npc.*;
+import net.minecraft.world.entity.projectile.Projectile;
+import net.minecraft.world.item.*;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.*;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.entity.living.*;
+import net.minecraftforge.event.entity.player.*;
+import net.minecraftforge.eventbus.api.EventPriority;
+import net.minecraftforge.registries.ForgeRegistries;
+import static realm.kingdoms.Justice.*;
+
+/** One coordinator per active overworld. The damage event captures evidence before
+ * death; the end-of-tick settlement waits for totems and cancelled deaths. */
+final class Court implements Justice.Sink {
+    final Watch watch;
+    final ServerLevel world;
+    final Territory map;
+    final CourtBook book;
+    final Justice law;
+    final Response response;
+    final Market market;
+    private final IdentityHashMap<LivingEntity,DamageSource> deaths=new IdentityHashMap<>();
+    private final List<Blow> blows=new ArrayList<>();
+    private final Map<UUID,Hand> hands=new HashMap<>();
+    private final Map<UUID,Threat> threats=new HashMap<>();
+    private record Retaliation(UUID victim,long expires){}
+    private final Map<UUID,Retaliation> defence=new HashMap<>();
+    private final Map<UUID,Long> lastFought=new HashMap<>();
+    private final Map<UUID,Long> wounded=new HashMap<>();
+    private final Map<UUID,Long> lastHint=new HashMap<>();
+    private final Map<UUID,Long> ahead=new HashMap<>();
+    final Map<UUID,Long> lastDelivery=new HashMap<>();
+    private long handId;
+    long quietSince=-1;
+    private boolean update=true;
+    record Hand(long at,long action,boolean helping){}
+    record Threat(int house,int key,long until,boolean dragon){}
+    record HitKey(UUID player,int flag,int seat,long action,boolean identified){}
+    record Blow(ServerPlayer player,LivingEntity victim,DamageSource damage,float before,float amount,
+                Place gate,BlockPos point,List<LivingEntity> eyes,Hand hand){}
+    static final class Batch {
+        final Testimony caseFile;
+        final BlockPos point;
+        final ServerPlayer player;
+        final ArrayList<LivingEntity> victims=new ArrayList<>();
+        final Set<UUID> seen=new HashSet<>();
+        Batch(Testimony t,Blow hit){caseFile=t;point=hit.point;player=hit.player;}
+    }
+    Court(Watch watch){
+        this.watch=watch;world=watch.world;map=new Territory(watch);
+        book=CourtBook.get(world);law=book.law;
+        response=new Response(this);market=new Market(this);
+    }
+    static void register(){
+        var bus=MinecraftForge.EVENT_BUS;
+        bus.addListener(EventPriority.LOWEST,false,AttackEntityEvent.class,e->{
+            var c=Watch.court(e.getPlayer().level);
+            if(c!=null&&e.getPlayer() instanceof ServerPlayer p&&actual(p)){
+                boolean friendly=c.intruder(e.getTarget())!=null||e.getTarget() instanceof Retainer r&&r.house()==Crown.WOLVES;
+                c.hands.put(p.getUUID(),new Hand(c.time(),++c.handId,friendly));
+            }
+        });
+        bus.addListener(EventPriority.LOWEST,false,LivingDamageEvent.class,e->{
+            LivingEntity v=e.getEntityLiving();
+            if(!(v.level instanceof ServerLevel w))return;
+            var c=Watch.court(w);if(c!=null&&e.getAmount()>0&&Float.isFinite(e.getAmount()))c.damage(v,e.getSource(),e.getAmount());
+        });
+        bus.addListener(EventPriority.LOWEST,false,LivingDeathEvent.class,e->{
+            var v=e.getEntityLiving();if(!(v.level instanceof ServerLevel w))return;
+            var c=Watch.court(w);
+            if(c==null)return;
+            c.deaths.put(v,e.getSource());
+            // Covers a lethal effect that did not take the usual damage path.
+            if(attacker(e.getSource())!=null&&citizen(v)&&c.blows.stream().noneMatch(b->b.victim==v&&b.damage==e.getSource()))
+                c.damage(v,e.getSource(),Math.max(v.getMaxHealth(),1));
+        });
+        bus.addListener(EventPriority.HIGH,false,PlayerInteractEvent.EntityInteract.class,e->{
+            if(!(e.getPlayer() instanceof ServerPlayer p)||!(e.getTarget() instanceof LivingEntity v)||!citizen(v))return;
+            var c=Watch.court(p.level);if(c!=null&&actual(p))c.interact(e,p,v);
+        });
+        bus.addListener(EventPriority.LOWEST,false,PlayerContainerEvent.Open.class,e->{
+            if(e.getPlayer() instanceof ServerPlayer p){
+                var c=Watch.court(p.level);if(c!=null)c.market.open(p,e.getContainer());
+            }
+        });
+        bus.addListener(EventPriority.LOWEST,false,PlayerContainerEvent.Close.class,e->{
+            if(e.getPlayer() instanceof ServerPlayer p){
+                var c=Watch.court(p.level);if(c!=null)c.market.close(p.getUUID());
+            }
+        });
+    }
+    static boolean actual(ServerPlayer p){
+        return !p.isSpectator()&&!p.isCreative()&&p.isAlive()&&!p.isRemoved()&&p.level.dimension()==Level.OVERWORLD;
+    }
+    static ServerPlayer attacker(DamageSource ds){
+        if(!(ds.getEntity() instanceof ServerPlayer p)||p.isCreative()||p.isSpectator()||
+           p.level.dimension()!=Level.OVERWORLD||"thorns".equals(ds.getMsgId()))return null;
+        var direct=ds.getDirectEntity();
+        if(direct==p)return p;
+        if(direct instanceof Projectile shot&&shot.getOwner()==p)return p;
+        return null;
+    }
+    static boolean citizen(Entity e){return e instanceof AbstractVillager||e instanceof Retainer||e instanceof Pioneer;}
+    static String job(LivingEntity e){
+        return e instanceof Retainer r?(r.duty()==0?"旗尉":r.duty()==2?"弓手":"卫士"):
+                e instanceof Pioneer p?Pioneer.ROLES[p.role()]:e.isBaby()?"幼童":e instanceof WanderingTrader?"商人":"居民";
+    }
+    static boolean wildDragon(Entity e){
+        if(e instanceof TamableAnimal a&&a.isTame())return false;
+        var id=ForgeRegistries.ENTITIES.getKey(e.getType());
+        return id!=null&&id.getNamespace().equals("iceandfire")&&id.getPath().endsWith("_dragon");
+    }
+    long time(){return world.getGameTime();}
+    ServerPlayer player(UUID uuid){
+        for(var p:world.players())if(p.getUUID().equals(uuid))return p;
+        return null;
+    }
+    void dirty(){update=true;book.setDirty();}
+    void logout(ServerPlayer p){
+        UUID id=p.getUUID();market.close(id);response.leave(id);
+        lastHint.remove(id);ahead.remove(id);lastDelivery.remove(id);hands.remove(id);
+        quietSince=-1;
+    }
+    static boolean sees(LivingEntity eye,LivingEntity person,double radius){
+        if(eye==person)return true;
+        double d=eye.distanceToSqr(person);
+        if(d>radius*radius||person.isInvisible()&&d>2.8*2.8)return false;
+        return eye.hasLineOfSight(person);
+    }
+    /** Only someone already hurting or targeting a protected subject qualifies.
+     * Merely standing near a battle or killing unrelated wildlife earns nothing. */
+    Threat intruder(Entity e){
+        if(!(e instanceof Mob mob))return null;
+        var known=threats.get(e.getUUID());
+        if(known!=null&&known.until>=time())return known;
+        LivingEntity v=mob.getTarget();
+        if(v==null||!citizen(v)||v.distanceToSqr(e)>32*32)return null;
+        var site=map.home(v);
+        if(site==null||!validThreat(e,site))return null;
+        return new Threat(site.house(),site.key(),time()+160,wildDragon(e));
+    }
+    boolean validThreat(Entity mob,Place target){
+        if(mob instanceof Retainer r)return Crown.foes(r.house(),target.house());
+        return Retainer.hostileMob(mob)||wildDragon(mob);
+    }
+    private void damage(LivingEntity v,DamageSource source,float amount){
+        Entity culprit=source.getEntity();long now=time();
+        if(v instanceof ServerPlayer p&&actual(p)){
+            lastFought.put(p.getUUID(),now);
+            if(culprit instanceof Retainer r&&r.house()!=Crown.WOLVES&&!r.order.enforcing(p)){
+                defence.put(r.getUUID(),new Retaliation(p.getUUID(),now+200));
+            }
+            if(culprit instanceof Mob mob&&Retainer.hostileMob(mob))response.protect(p,mob);
+            return;
+        }
+        if(!citizen(v)||v instanceof Retainer r&&r.house()==Crown.WOLVES)return;
+        var home=map.home(v);
+        if(home==null)return;
+        if(culprit!=null&&validThreat(culprit,home)){
+            threats.put(culprit.getUUID(),new Threat(home.house(),home.key(),now+600,wildDragon(culprit)));
+            return;
+        }
+        var p=attacker(source);
+        if(p==null||p.level!=world)return;
+        lastFought.put(p.getUUID(),now);
+        var answer=defence.get(v.getUUID());
+        if(v instanceof Retainer r&&(answer!=null&&p.getUUID().equals(answer.victim)&&answer.expires>now||
+                r.sortie&&intruder(r)!=null&&!r.order.enforcing(p)))return;
+        wounded.put(v.getUUID(),now+3L*MINUTE);
+        if(v instanceof AbstractVillager)v.getPersistentData().putLong("DragonholdHurtUntil",now+3L*MINUTE);
+        var h=hands.get(p.getUUID());
+        if(h==null||h.at!=now||source.getDirectEntity()!=p)h=new Hand(now,++handId,false);
+        // Capture sight BEFORE a fatal hit removes a villager, including a ranged attack.
+        List<LivingEntity> eyes=new ArrayList<>();
+        if(sees(v,p,34))eyes.add(v);
+        for(LivingEntity e:world.getEntitiesOfClass(LivingEntity.class,v.getBoundingBox().inflate(27,12,27),Court::citizen)){
+            if(e==v||!e.isAlive()||e.isSleeping()||e instanceof Retainer u&&u.house()!=home.house())continue;
+            Place colleague=map.home(e);
+            if(colleague==null||colleague.house()!=home.house())continue;
+            if(eyes.size()>=24&&!(e instanceof Retainer))continue;
+            if(sees(e,v,27)&&sees(e,p,34))eyes.add(e);
+        }
+        blows.add(new Blow(p,v,source,v.getHealth(),amount,home,v.blockPosition().immutable(),eyes,h));
+    }
+    private void funeral(LivingEntity v,DamageSource source){
+        // A same-tick save after a death must also preserve the post's relief timer.
+        if(v instanceof Retainer guard&&!guard.sortie&&guard.slot>=0)watch.book.loss(guard.slot,time());
+        if(watch.frontier!=null)watch.frontier.casualty(v,source);
+        else if(v instanceof Villager villager)watch.book.death(villager,time());
+        UUID uid=v.getUUID();
+        if(law.silence(uid))dirty();
+        if(v instanceof Pioneer p&&p.role()==Pioneer.SCOUT&&attacker(source)==null&&realm(p.house()))book.missing(p.house(),time());
+        if(v instanceof AbstractVillager||v instanceof Pioneer)return;
+        ServerPlayer rescuer=attacker(source);if(rescuer==null)return;
+        var threat=intruder(v);
+        if(threat==null)return;
+        if(v instanceof Retainer r&&!r.sortie&&r.house()!=Crown.WOLVES)return;
+        if(threat.dragon&&!wildDragon(v))return;
+        if(law.help(rescuer.getUUID(),threat.house,uid,threat.dragon?Help.DRAGON:Help.DEFENCE,time(),this))dirty();
+        threats.remove(uid);
+    }
+    private void settle(){
+        for(var d:deaths.entrySet())if(d.getKey().isDeadOrDying())funeral(d.getKey(),d.getValue());
+        if(!blows.isEmpty()){
+            var groups=new LinkedHashMap<HitKey,Batch>();
+            for(Blow b:blows){
+                var v=b.victim;boolean fatal=deaths.get(v)==b.damage&&v.isDeadOrDying();
+                if(!fatal&&v.getHealth()>=b.before)continue;
+                var who=b.player.getUUID();
+                boolean identified=b.eyes.stream().anyMatch(e->e.isAlive()&&!e.isRemoved());
+                var key=new HitKey(who,b.gate.house(),b.gate.key(),b.hand.action,identified);
+                var group=groups.computeIfAbsent(key,q->new Batch(new Testimony(who,b.gate,b.point.getX(),b.point.getZ(),job(v),time()),b));
+                var a=group.caseFile;
+                boolean graze=b.hand.helping&&b.amount<=2.0f&&!fatal;
+                a.add(fatal,!(v instanceof Retainer),v.isBaby(),!graze&&isSerious(b.amount,b.before,v.getMaxHealth()));
+                a.defending|=b.hand.helping;
+                if(fatal||b.amount>=6)a.subject=job(v);
+                if(v instanceof Pioneer)a.worker=true;
+                group.victims.add(v);
+                for(var eye:b.eyes)if(eye.isAlive()&&!eye.isRemoved()){
+                    boolean guard=eye instanceof Retainer;
+                    a.tell(eye.getUUID(),guard);
+                    if(guard)group.seen.add(eye.getUUID());
+                }
+            }
+            for(Batch group:groups.values())process(group);
+            // Commit one tactical pass per tick, including multi-target area damage.
+            if(!groups.isEmpty()&&time()%5!=0)response.assign(time());
+            blows.clear();
+        }
+        deaths.clear();
+    }
+    private void process(Batch batch){
+        var a=batch.caseFile;
+        Place site=map.sites.get(a.gate);
+        if(site==null)return;
+        boolean local=map.contains(site,a.x,a.z)&&map.real(site);
+        if(a.deaths>0&&a.eyes.isEmpty()&&batch.victims.stream().anyMatch(v->v instanceof Pioneer u&&u.role()==Pioneer.SCOUT))
+            book.missing(a.house,time());
+        var ruling=law.report(a,site,local,map.sites.values(),this);
+        if(a.id!=0)dirty();
+        response.scene(batch,site,local,ruling);
+        if(!ruling.filed()&&a.voices()>0)hint(batch.player,"§e有人认出了你，正赶往"+a.label+"报信。",90);
+        else if(!ruling.filed()&&a.voices()==0&&local)hint(batch.player,"§e传来呼救声。卫兵正在查明情况。",120);
+    }
+
+    void chat(ServerPlayer p,String text){
+        if(p!=null)p.displayClientMessage(new TextComponent("§6◆ §e王国纪事 §8· §f"+text),false);
+    }
+    void hint(ServerPlayer p,String text,int cooldown){
+        if(p==null||!actual(p)||time()<lastHint.getOrDefault(p.getUUID(),OLD))return;
+        p.displayClientMessage(new TextComponent(text),true);
+        lastHint.put(p.getUUID(),time()+cooldown);
+    }
+    @Override public void send(Event e){
+        var p=player(e.who());
+        if(e.type()==Type.WARRANT||e.type()==Type.ASSAULT||e.type()==Type.WARNING)
+            response.informed(e);
+        if(e.type()==Type.RELIEF||e.type()==Type.RECONCILED)response.review(e.who(),e.house());
+        if(p!=null){
+            if(e.type()==Type.ASSAULT&&time()<ahead.getOrDefault(e.who(),OLD))return;
+            if(e.type()==Type.ASSAULT)ahead.put(e.who(),time()+70);
+            String text="§7"+Crown.of(e.house()).name()+" §8· §f"+e.text();
+            if(e.type()==Type.DEFENCE)hint(p,text,30);else chat(p,text);
+        }
+        if(e.type()==Type.INSURGENCY||e.type()==Type.RECONCILED||e.type()==Type.HIGHER){
+            var f=watch.frontier;
+            if(f!=null){f.sim.note(0,-1,4,null,e.text().split("。")[0]);f.changed();}
+        }
+    }
+    private void interact(PlayerInteractEvent.EntityInteract ev,ServerPlayer p,LivingEntity target){
+        var place=map.home(target);
+        if(place==null||!target.isAlive())return;
+        if(p.isShiftKeyDown()&&p.getItemInHand(ev.getHand()).is(Items.BREAD)&&
+                !(target instanceof Retainer r&&r.house()==Crown.WOLVES)&&target.getHealth()<=target.getMaxHealth()-4){
+            ev.setCanceled(true);ev.setCancellationResult(InteractionResult.SUCCESS);
+            if(wounded.getOrDefault(target.getUUID(),OLD)>time()||target.getPersistentData().getLong("DragonholdHurtUntil")>time()||
+                    time()-lastFought.getOrDefault(p.getUUID(),OLD)<80){
+                hint(p,"§7先停手，别让伤员再受惊。",25);return;
+            }
+            float old=target.getHealth();target.heal(6);
+            if(target.getHealth()<=old)return;
+            p.getItemInHand(ev.getHand()).shrink(1);
+            world.sendParticles(ParticleTypes.HEART,target.getX(),target.getY()+1.7,target.getZ(),3,.25,.12,.25,.015);
+            if(law.help(p.getUUID(),place.house(),target.getUUID(),Help.CARE,time(),this))dirty();
+            else hint(p,"§a已包扎伤员。照顾同一人暂不重复记功。",25);
+            return;
+        }
+        if(target instanceof AbstractVillager v)market.meet(ev,p,v,place);
+    }
+    boolean atPeace(ServerPlayer p){
+        return time()-lastFought.getOrDefault(p.getUUID(),OLD)>=300&&!response.inCombat(p);
+    }
+    void pay(ServerPlayer p,int h){
+        if(!world.getServer().isSingleplayerOwner(p.getGameProfile()))return;
+        relief(p,h);
+    }
+    void relief(ServerPlayer p,int h){
+        if(!actual(p)||!realm(h)||p.level!=world)return;
+        var who=p.getUUID();
+        if(!atPeace(p)||!law.canPay(who,h,time())){
+            hint(p,"§e请先离开交战现场，等报信和冷静期结束。",25);update=true;return;
+        }
+        var bag=p.getInventory();int count=0;
+        for(var item:bag.items)if(item.is(Items.EMERALD)&&!item.hasTag())count+=item.getCount();
+        if(count<COST){chat(p,"背包里需要 "+COST+" 颗普通绿宝石，物品未扣除。");return;}
+        if(!law.pay(who,h,time(),this))return;
+        int due=COST;
+        for(var item:bag.items)if(item.is(Items.EMERALD)&&!item.hasTag()){
+            int n=Math.min(due,item.getCount());item.shrink(n);due-=n;if(due==0)break;
+        }
+        bag.setChanged();p.inventoryMenu.broadcastChanges();dirty();
+    }
+    Justice.File sovereign(){
+        return book.ruler==null?null:law.peek(book.ruler,0);
+    }
+    int loyalty(){
+        var f=sovereign();return f==null?72:f.loyalty;
+    }
+    boolean rebellion(){
+        var f=sovereign();return f!=null&&f.revolt;
+    }
+    boolean stopped(Expanse.Town t){return response.paused(t)||t.occupier==0&&rebellion();}
+    void step(){
+        long now=time();
+        if(now%20==0&&map.refresh())update=true;
+        if(!deaths.isEmpty()||!blows.isEmpty())settle();
+        if(!world.players().isEmpty()&&now%5==0){
+            if(law.advance(now,map.sites.values(),this))dirty();
+            response.tick();
+        }
+        if(now%120==0){
+            threats.values().removeIf(q->q.until<=now);
+            wounded.values().removeIf(t->t<=now);defence.values().removeIf(t->t.expires<=now);
+            lastFought.values().removeIf(t->now-t>600);
+            if(law.forward(map.sites.values(),now))dirty();
+        }
+        if(watch.frontier!=null)watch.frontier.sim.govern(loyalty(),rebellion());
+        if(update&&now%10==0)sync();
+    }
+    void second(){
+        long now=time();
+        market.clean();
+        book.review(now);response.second();
+        for(ServerPlayer p:world.players()){
+            if(!world.getServer().isSingleplayerOwner(p.getGameProfile()))continue;
+            if(!p.getUUID().equals(book.ruler)){book.ruler=p.getUUID();dirty();}
+            var local=map.at(p.getBlockX(),p.getBlockZ());
+            if(actual(p)&&local!=null&&local.house()==0&&atPeace(p)&&!response.sealed(local.key())){
+                if(quietSince<0)quietSince=now;
+                if(now-quietSince>=MINUTE&&law.stability(p.getUUID(),now,this)){dirty();quietSince=now;}
+            }else quietSince=-1;
+        }
+        sync();
+    }
+    private void sync(){
+        for(var p:world.players()){
+            long since=time()-lastDelivery.getOrDefault(p.getUUID(),OLD);
+            if(!update&&since<((response.live()||!law.runners.isEmpty()||!law.letters.isEmpty())?20:80))continue;
+            if(since<10)continue;
+            Reputation.send(this,p);lastDelivery.put(p.getUUID(),time());
+        }
+        update=false;
+    }
+}

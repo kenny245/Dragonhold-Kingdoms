@@ -90,4 +90,12 @@ One economic turn takes roughly one minute at normal game speed. Sleeping advanc
 
 Ice and Fire 2.1.13 and Citadel 1.11.3 are optional. With them, scribes and their lecterns integrate with the economy, and spacing rules help keep new roosts away from towns. Initial terrain generation can cause short frame drops. Direct army commands, player-issued declarations of war and treaty negotiation are outside this release.
 
-This is the distribution repository for the mod and starter. The mod retains its **All Rights Reserved** notice. This unofficial project is not affiliated with or endorsed by Mojang or Microsoft.
+## Contributing
+
+**The mod source, tests, original textures, building plans, terrain inputs and generators are available under the [MIT license](LICENSE).** [Build from source](source/README.md) · [Checkpoint and test records](source/CHECKPOINTS.md)
+
+Development checkpoints are separate from player releases. Use the release linked above for normal play. CP0 reproduces the 1.2.1 binary byte for byte, including its historical license string. The project's original materials are now available under MIT. Minecraft, Forge and third-party works retain their own licenses.
+
+Issues and pull requests are welcome. Include the version, steps from a known starting state, expected result and actual result. Please leave out account information, private configuration and personal worlds.
+
+This unofficial project is not affiliated with or endorsed by Mojang or Microsoft.

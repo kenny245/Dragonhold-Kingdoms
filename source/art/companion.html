@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="theme-color" content="#172428">
+<title>龙冠诸国 · 新境行记</title>
+<style>
+:root{--ink:#192c33;--deep:#122128;--iv:#f6ebd0;--gold:#ecc27c;--muted:#b5bcae;--line:#d8b87559;--red:#ae4c23;--serif:"Source Han Serif SC","Noto Serif CJK SC","Songti SC",STSong,SimSun,serif;font-family:"Microsoft YaHei UI","PingFang SC",sans-serif;color:var(--iv);background:#112127;font-size:16px}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 23% 30%,#234042 0,transparent 60%),var(--deep)}
+a,button{color:inherit;text-decoration:none}button{border:none;background:none;cursor:pointer;font:inherit;padding:0}button:focus-visible,a:focus-visible{outline:2px solid var(--gold);outline-offset:4px}
+button:active{transform:translateY(1px)}img{display:block;max-width:100%}
+.w{width:min(1440px,92%);margin:auto}h1,h2,h3,p,figure{margin:0}h1,h2,h3{font-family:var(--serif);font-weight:700}
+header{height:70px;border-bottom:1px solid var(--line);background:#112127f2;position:sticky;z-index:15;top:0}
+nav,.brand,.links,.eyebrow,.stock,.flex,.controls,.titleline,.arrowbox,.siteInfo{display:flex;align-items:center}
+nav,.stock,.flex,.titleline,.siteInfo{justify-content:space-between}nav{height:100%}
+.brand{gap:14px;font-family:var(--serif);font-size:22px;letter-spacing:.17em;color:var(--iv)}
+.brand img,.seal{image-rendering:pixelated;object-fit:contain}.brand img{width:30px}
+.links{gap:clamp(16px,3vw,44px);font-size:14px;color:var(--muted)}nav a:hover,.links a:focus{color:var(--gold)}
+.kbd{background:#e3b77616;border:1px solid var(--line);color:var(--gold);padding:7px 12px;display:flex;align-items:center;gap:12px;font-size:14px}
+kbd{font:700 14px Georgia,serif;color:#f3d199;display:inline-grid;place-items:center;background:#233238;border:1px solid #c7a772;border-bottom-width:3px;border-radius:4px;padding:3px 8px;vertical-align:middle}
+section{scroll-margin-top:88px}#land{padding-top:clamp(36px,5vh,64px)}
+.eyebrow{gap:10px;font-size:12px;letter-spacing:.25em;color:var(--gold);font-weight:500}
+.eyebrow:before{content:"";display:inline-block;width:26px;border-top:1px solid currentColor}
+h1{font-size:clamp(38px,3.4vw,52px);margin:10px 0 0;letter-spacing:.06em;line-height:1.25}
+.strap{color:#c4c6b9;font-size:15px;line-height:1.9;letter-spacing:.038em;max-width:41em}
+.stock{gap:25px;margin-bottom:26px;align-items:flex-end}
+.ledger{display:grid;grid-template-columns:minmax(350px,.88fr) minmax(480px,1.25fr);gap:clamp(22px,3vw,52px);align-items:center}
+.chart{position:relative;background:#ae9363;box-shadow:0 12px 28px #05151770,inset 0 0 30px #251806;outline:1px solid var(--line);outline-offset:5px}
+.chart>.paper{width:100%;aspect-ratio:1/1}.marker{position:absolute;translate:-50% -53%;width:6.1%;z-index:3;filter:drop-shadow(1px 3px 2px #2d1d10a8);transition:scale .16s}
+.marker:before{content:"";position:absolute;inset:-1px}.marker{scroll-margin-top:90px}.marker.active:after{pointer-events:none}
+.marker.active,.marker:focus,.marker:hover{scale:1.14;z-index:5}
+.marker img{width:100%;image-rendering:pixelated}
+.marker.small{z-index:7;width:2.35%;height:2.35%;border:2px solid #392516;background:var(--pin);box-shadow:inset 0 0 0 1px #fbe1b0}
+.marker.small:before{inset:-3px}.marker.village{rotate:45deg}.marker.small.active{box-shadow:0 0 0 3px #f5d17e,0 0 0 5px #4b331d}
+.marker.active:not(.small):after{content:"";position:absolute;inset:-6px -5px -2px;border:2px solid #f6d683;border-radius:50%;z-index:-2;outline:1px solid #5f4217;background:#4324148c}
+.tip{position:absolute;top:3%;left:50%;transform:translateX(-50%);background:#192628e6;color:#f8d18c;border:1px solid #ccab6e;padding:3px 12px;z-index:9;white-space:nowrap;font-size:13px;pointer-events:none}
+.legend{display:flex;gap:19px;font-size:13px;align-items:center;justify-content:center;line-height:1.5;margin-top:17px;color:#cbc6b0}
+.legend span:before{content:"◆";color:var(--gold);margin-right:8px;font-size:11px}
+.legend span:last-child:before{content:"■"}.legend span:first-child:before{content:"⚑";font-size:14px}
+.hero{position:relative;aspect-ratio:16/8.4;width:100%;overflow:hidden;display:block;background:#253534;border:1px solid var(--line)}
+.hero img{width:100%;height:100%;object-fit:cover}
+.hero:after{content:"";position:absolute;inset:0;background:linear-gradient(transparent 56%,#111c1ad9);pointer-events:none}
+.hero:hover img,.photo:hover img{scale:1.019}.hero img,.photo img{transition:scale .35s}
+.siteInfo{position:absolute;z-index:2;left:20px;right:20px;bottom:14px;color:#f8edd9;text-shadow:0 1px 5px #0007;font-weight:500;font-size:17px}
+#xy{font:14px Consolas,monospace;color:#feebb8;letter-spacing:.02em}.full{position:absolute;right:17px;top:15px;padding:5px 7px;font-size:12px;background:#142223b8;border:1px solid #fff4}
+.titleline{gap:15px;margin-top:21px}
+.controls{gap:14px}.seal{width:43px}h2{font-size:clamp(28px,2.6vw,40px);letter-spacing:.05em}
+.gist{font-size:13px;color:var(--gold);margin-top:6px;letter-spacing:.055em}.arrowbox{gap:8px}
+.arrowbox button,.dialogclose{width:38px;height:38px;border:1px solid var(--line);color:var(--gold);font:22px Georgia,serif}
+.arrowbox button:hover{background:#efbf751c}.arrowbox small{font:14px Georgia,serif;color:var(--muted);margin-right:6px}
+.lore{margin:14px 0 10px;color:#e0dfd1;line-height:1.7;font-size:15px}
+#places{display:flex;gap:10px;min-height:38px}
+.tab{flex:1;color:#d6d5c2;font-size:14px;letter-spacing:.04em;padding:9px 4px;border:1px solid var(--line)}
+.tab.active{background:var(--gold);color:#28241b;border-color:var(--gold);font-weight:650}
+.tab:hover:not(.active){background:#efbf751c}.motto{display:flex;gap:12px;align-items:center;color:var(--gold);font-family:var(--serif);letter-spacing:.06em;font-size:16px;line-height:1.55}.motto:before,.motto:after{content:"";width:36px;border-bottom:1px solid var(--line)}
+.scribe{margin-top:40px;display:grid;grid-template-columns:1fr 1fr;background:#1e3139;color:var(--iv);align-items:center;box-shadow:0 8px 18px #34251529}
+.scribe .scribetext{padding:30px clamp(25px,4vw,68px)}.scribe h3{font-size:clamp(23px,2vw,32px);letter-spacing:.05em;margin-bottom:15px;color:#f6d597}
+.scribe p{font-size:15px;line-height:1.9;color:#dedbc9}.scribe a{display:inline-block;margin-right:25px;margin-top:18px;color:var(--gold);border-bottom:1px solid var(--line);font-size:15px;padding-bottom:3px}.scribe a:hover{color:#fff}
+@media(max-width:760px){.scribe{grid-template-columns:1fr}.scribe p,.scribe a{font-size:14px}.scribe a{margin-right:13px}.scribe{margin-top:25px}}
+.belt{border-block:1px solid var(--line);display:flex;padding:14px 0;justify-content:space-between;gap:10px;margin:28px 0 60px}
+.belt button{display:flex;gap:10px;align-items:center;justify-content:center;color:#dfdbc9;font-size:14px;opacity:.8;flex:1;padding:7px 0}
+.belt img{width:22px;image-rendering:pixelated}.belt button.active{opacity:1;color:var(--gold);background:#e6b86918;box-shadow:inset 0 -2px var(--gold)}.belt button:hover{opacity:1;background:#d8b87510}
+#people{padding:62px 0 72px;color:#322c21;background:linear-gradient(114deg,#ded2b3,#f6edda 65%,#e3d9c3)}
+#people .eyebrow{color:#875028}
+.para{font-size:16px;color:#594b34;line-height:1.9;max-width:43em}
+#people h2,#road h2{margin-top:12px}.pairs{display:grid;grid-template-columns:1fr 1fr;gap:30px;margin-top:26px}
+.photo{position:relative;display:block;width:100%;overflow:hidden;cursor:zoom-in}
+.photo img{width:100%;aspect-ratio:16/9;object-fit:cover}.pnames{display:grid;grid-template-columns:repeat(4,1fr);font:600 17px var(--serif);border-bottom:1px solid #513b1e42;background:#f7eddb97;padding:14px 4%;text-align:center}
+#road{padding:68px 0 76px}.tips{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:30px;margin-top:32px}
+.tipcard{border-top:1px solid var(--line);padding-top:18px}
+.tipcard h3{margin:18px 0 8px;font-size:21px;color:var(--gold)}
+.tipcard p{font-size:15px;line-height:1.8;color:#cfd4c7}
+footer{border-top:1px solid var(--line);color:var(--muted);font-size:13px;padding:24px 0;line-height:2}
+footer a{color:var(--gold)}
+dialog{width:96vw;max-width:1920px;max-height:96vh;background:#0d181b;border:1px solid #cda96e;padding:5px;color:var(--iv)}
+dialog::backdrop{background:#050a0bee}dialog img{max-height:84vh;max-width:100%;margin:auto}.dialogclose{position:absolute;top:14px;right:14px;background:#101b23cc}#caption{padding:10px;text-align:center}
+@media(max-width:980px){
+.ledger{grid-template-columns:1fr 1.1fr;gap:24px}.stock{align-items:flex-start;flex-direction:column;gap:13px}.links{gap:18px}
+.belt{flex-wrap:wrap}.belt button{flex-basis:15%}.hero{aspect-ratio:16/9}.lore{font-size:14px}.arrowbox small{display:none}.seal{width:31px}.controls{gap:9px}.tab{font-size:13px}.titleline{gap:4px}
+}
+@media(max-width:760px){
+.roadlink{display:none}
+header{height:58px}.brand{font-size:19px;gap:10px}.brand img{width:23px}.links{font-size:13px;gap:13px}.kbd{display:none}
+.ledger,.pairs,.tips{grid-template-columns:1fr}.ledger{gap:18px}.chartwrap{max-width:96%;margin:auto}
+#land{padding-top:30px}.belt{margin:22px 0 42px}.belt button{flex-basis:21%;gap:6px}
+#people,#road{padding:38px 0}.pnames{font-size:15px}.siteInfo{left:12px;right:12px}.strap,.para{font-size:14px}.flex{display:block}
+}
+</style></head>
+<body>
+<header><nav class="w">
+<a href="#land" class="brand"><img src="../src/resources/assets/dragonkingdoms/textures/gui/seal_0.png" alt="">龙冠诸国</a>
+<div class="links"><a href="chronicle.html" style="color:var(--gold)">拓境纪事</a><a href="#land">王国地图</a><a href="#people">市民图鉴</a><a class="roadlink" href="#road">旅行须知</a></div>
+<a href="#road" class="kbd">游戏内图志 <kbd>J</kbd></a>
+</nav></header>
+<main>
+<section class="w" id="land">
+<div class="stock">
+<div><div class="eyebrow">新境行记　 /　第一卷</div><h1>循着王旗去远行</h1></div>
+<p class="strap">从龙冠堡出发，拜访七个邻国与三处独立领地。新建边镇请在游戏内查看。<br>点选旗徽或小标记，查看当地实景与入口坐标。虚线表示归属。</p>
+</div>
+<div class="ledger">
+<div class="chartwrap">
+<div class="chart" id="world"><img class="paper" src="../src/resources/assets/dragonkingdoms/textures/gui/northwind.png" alt="新境地形绘图，北方朝上，点线表示同属一国">
+<div class="tip" id="floating" hidden></div>
+</div>
+<div class="legend"><span>王都与独立领</span><span>村庄</span><span>前哨</span></div>
+</div>
+<article id="viewer" aria-live="polite">
+<button class="hero" id="preview"><img id="picture" src="photos/0.png" alt="龙冠堡"><span class="full">查看大图</span><span class="siteInfo"><span id="place"></span><span id="xy"></span></span></button>
+<div class="titleline"><div class="controls"><img id="device" class="seal" alt=""><div><h2 id="crown"></h2><div class="gist" id="who"></div></div></div>
+<div class="arrowbox"><small id="index"></small><button id="prev" aria-label="上一方势力">‹</button><button id="next" aria-label="下一方势力">›</button></div></div>
+<p id="story" class="lore"></p><div id="places"></div>
+</article>
+</div>
+<div class="belt" id="houses" aria-label="十一面旗"></div>
+</section>
+<section id="people"><div class="w">
+<div class="stock"><div><span class="eyebrow">王城名册　 /　市民图鉴</span><h2>看衣识人</h2></div>
+<p class="para">城里有 84 位具名居民，分属 13 种职业。看帽檐、围裙和腰间的小物件，就能知道该向谁问价。胸前徽章会随交易等级改变，换行仍是同一张面孔。</p></div>
+<div class="pairs" id="portraits"></div>
+<article class="scribe">
+<button class="photo"><img loading="lazy" src="photos/scribe.png" alt="冰火传说 · 抄书吏"></button>
+<div class="scribetext"><h3>冰火传说的抄书吏</h3>
+<p>墨蓝袍、金线领饰、羽笔和随身卷册。抄书吏使用冰火传说的讲台，保留原模组的交易。去星钟城和白羽修道院的书房找他们，白天也能在附近街巷遇见。</p>
+<a href="#land" data-jump="6">前往星钟城 ↗</a><a href="#land" data-jump="24">前往白羽修道院 ↗</a></div></article>
+</div></section>
+<section id="road"><div class="w">
+<div class="eyebrow">边地见闻　 /　旅行须知</div><h2>出了城门，先看旗色</h2>
+<div class="tips">
+<div class="tipcard">
+<button class="photo"><img loading="lazy" src="photos/map.png" alt="游戏内诸国图志"></button>
+<h3>按 J 认路</h3><p>点击旗徽，或用滚轮和左右键翻页。点击地名即可开启方位指引，也能按 1、2、3 依次选王都、村庄、前哨。接近目的地后指引自动收起。点线表示归属，路上仍需翻山渡水。</p>
+</div>
+<div class="tipcard">
+<button class="photo"><img loading="lazy" src="photos/watch.png" alt="身着橙色战袍的王城禁卫"></button>
+<h3>橙冠属于你</h3><p>王城禁卫会在城门内侧、街道和广场周边值守。空手右击卫士可以查看他们的问候语。城内的红石门、火龙台和原有居民都保留在原位。</p>
+</div>
+<div class="tipcard">
+<button class="photo"><img loading="lazy" src="photos/patrol.png" alt="两国巡逻队在野外交战"></button>
+<h3>留意敌旗</h3><p>普通难度下，城外开阔地会遇到巡逻队。两支敌对队伍相遇时会自行交锋，消息记在图志下方。普通王国不会主动追击玩家。绯狼团在边地与各方为敌，见到狼旗要小心。</p>
+</div>
+</div>
+</div></section></main>
+<footer><div class="w flex"><span>龙冠诸国　·　常设城镇　 /　新境专用地图　 /　Java 1.18.2　 Forge 40.3.12</span><span>建筑与交锋为游戏实录　 · 　服装图鉴为游戏内集中展示　　<a href="#land">回到地图 ↑</a></span></div></footer>
+<dialog id="light"><button class="dialogclose" aria-label="关闭大图">×</button><img id="fullphoto" alt=""><div id="caption"></div></dialog>
+<script>
+const houses=__HOUSES__,sites=__SITES__;
+const $=id=>document.getElementById(id);
+const seal=n=>'../src/resources/assets/dragonkingdoms/textures/gui/seal_'+n+'.png';
+const labels=['橙冠','霜杉','云钟','金穗','苍鹿','澜帆','赤砂','玄铁','白羽','靛帆','绯狼'];
+let selected=0;
+function button(parent,cls,label,callback){
+ const b=document.createElement('button');b.className=cls;b.setAttribute('aria-label',label);b.onclick=callback;parent.appendChild(b);return b;
+}
+for(const s of sites){
+ const h=s.h;
+ const b=button($('world'),'marker'+(s.t?' small':'')+(s.t==1?' village':''),s.name,()=>go(s.id));
+ b.dataset.id=s.id;b.style.setProperty('--pin','#'+houses[h].main);b.style.left=(50+s.x*100/5120)+'%';b.style.top=(50+s.z*100/5120)+'%';
+ if(!s.t)b.innerHTML='<img alt="" src="'+seal(h)+'">';
+ b.onfocus=b.onmouseenter=()=>{$('floating').textContent=s.name+'   /   '+houses[h].name;$('floating').hidden=false};
+ b.onblur=b.onmouseleave=()=>{$('floating').hidden=true};
+}
+houses.forEach((h,i)=>{
+ let b=button($('houses'),'member',h.name,()=>go(i*3));
+ b.innerHTML='<img src="'+seal(i)+'" alt="">'+labels[i];
+});
+function go(id){
+ const s=sites.find(x=>x.id===id)||sites[0];
+ selected=s.h;
+ const h=houses[selected];
+ $('device').src=seal(selected);
+ $('device').alt=h.badge+'旗';
+ $('crown').textContent=h.name;
+ $('place').textContent=s.name;
+ $('picture').src='photos/'+s.id+'.png';
+ $('picture').alt=s.name;
+ $('xy').textContent='X '+s.ax+'   /   Y '+(s.y+1)+'   /   Z '+s.az;
+ $('index').textContent=String(selected+1).padStart(2,'0')+'  /  11';
+ $('story').textContent=h.lore;
+ $('who').textContent=h.regiment+'　 ·　敌旗  '+(selected==10?'其余各方':h.enemies.map(n=>houses[n].badge).join('、'));
+ $('places').replaceChildren();
+ const group=sites.filter(x=>x.h===selected);
+ if(group.length===1){
+  const line=document.createElement('span');line.className='motto';line.textContent=h.motto;$('places').appendChild(line);
+ } else group.forEach(x=>{
+  const b=button($('places'),'tab'+(s.id===x.id?' active':''),x.name,()=>go(x.id));b.textContent=x.name;
+ });
+ document.querySelectorAll('.marker').forEach(b=>b.classList.toggle('active',Number(b.dataset.id)===s.id));
+ document.querySelectorAll('.member').forEach((b,i)=>b.classList.toggle('active',i===selected));
+}
+document.querySelectorAll('[data-jump]').forEach(item=>item.addEventListener('click',()=>go(+item.dataset.jump)));
+const cycle=d=>go(((selected+11+d)%11)*3);
+$('prev').onclick=()=>cycle(-1);$('next').onclick=()=>cycle(1);
+const names=[['农夫','渔夫','牧羊人','制箭师'],['图书管理员','绘图师','牧师','皮匠'],['盔甲匠','工具匠','武器匠','石匠'],['屠夫','傻子村民','流浪商人','幼年居民']];
+names.forEach((row,i)=>{
+ const fig=document.createElement('figure');
+ fig.innerHTML='<button class="photo"><img loading="lazy" src="photos/guild_'+i+'.png" alt="'+row.join('、')+'"></button><figcaption class="pnames">'+row.map(s=>'<span>'+s+'</span>').join('')+'</figcaption>';
+ $('portraits').appendChild(fig)
+});
+document.querySelectorAll('.photo,.hero').forEach(b=>b.onclick=()=>{
+ const src=b.querySelector('img');$('fullphoto').src=src.src;$('fullphoto').alt=src.alt;
+ $('caption').textContent=src.alt;$('light').showModal();
+});
+$('light').onclick=()=>$('light').close();
+window.addEventListener('keydown',e=>{if(!$('light').open&&e.key.startsWith('Arrow')&&['ArrowLeft','ArrowRight'].includes(e.key)){e.preventDefault();cycle(e.key==='ArrowLeft'?-1:1)}});
+go(0);
+</script></body></html>

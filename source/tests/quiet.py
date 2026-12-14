@@ -1,0 +1,97 @@
+"""Offline Java/Forge checks. All processes inherit the no-window flag and low priority.
+No client main, public port, credentials, display surface or user saves are used."""
+import sys,json,shutil,zipfile,os,time,tempfile,subprocess as sp
+from pathlib import Path
+from types import SimpleNamespace
+ROOT=Path(__file__).resolve().parents[1]
+sys.path.insert(0,str(ROOT))
+from build import JDK,LIB,FORGE,CACHE,INST,JAR,setup,remap,put,ID,CLASSPATH,reference
+QA=CACHE/'checks'
+J17=Path(os.environ['DK_JAVA17_HOME'])/'bin'/'java.exe' if os.environ.get('DK_JAVA17_HOME') else JDK/'java.exe'
+WIN_FLAGS=sp.CREATE_NO_WINDOW|sp.BELOW_NORMAL_PRIORITY_CLASS
+def run(args,**kw):
+ job=sp.run(args,stdout=sp.PIPE,stderr=sp.STDOUT,creationflags=WIN_FLAGS,**kw)
+ if job.stdout:print(job.stdout.decode('utf-8',errors='replace'),end='',flush=True)
+ job.check_returncode()
+ return job
+def compile_to(srcs,output,classpath):
+ flags=['--release','17','-encoding','UTF-8','-proc:none','-g:source,lines','-cp',os.pathsep.join(str(p)for p in classpath),'-d',output,*srcs]
+ (QA/'javac.txt').write_text('\n'.join('"'+str(x).replace('\\','/')+'"'for x in flags),encoding='utf8')
+ run([JDK/'javac','-J-Dfile.encoding=UTF-8','-J-Djava.awt.headless=true','-J-XX:ActiveProcessorCount=2','@'+str(QA/'javac.txt')])
+def pack(directory,file,spi=False):
+ with zipfile.ZipFile(file,'w') as z:
+  for f in sorted(directory.rglob('*.class')):put(z,f.relative_to(directory).as_posix(),f.read_bytes())
+  if spi:
+   put(z,'META-INF/MANIFEST.MF',b'Manifest-Version: 1.0\r\nAutomatic-Module-Name: dragonhold.tests\r\n\r\n')
+   put(z,'META-INF/services/cpw.mods.modlauncher.api.ILaunchHandlerService',b'dragonhold.test.TestTarget\n')
+def assemble_tests():
+ QA.mkdir(exist_ok=True,parents=True)
+ libs=setup()
+ dev=CACHE/'main-dev.jar'
+ with tempfile.TemporaryDirectory(dir=QA) as tmp:
+  folder=Path(tmp)
+  compile_to([ROOT/'tests/TestTarget.java'],folder/'tools',libs)
+  pack(folder/'tools',QA/'tests.jar',True)
+  compile_to(sorted((ROOT/'tests/forge').rglob('*.java')),folder/'suite',[dev]+libs)
+  pack(folder/'suite',QA/'suite.jar')
+  remap(QA/'suite.jar',QA/'suite-srg.jar','named','srg',CACHE/'official.jar',CACHE/'forge.jar',dev)
+def launch(ice=False,phase='full',saved=None):
+ scene=QA/(phase if phase!='full' else 'ice' if ice else 'vanilla')
+ assert scene.resolve().parent==QA
+ scene.mkdir(parents=True,exist_ok=True)
+ mods=scene/'mods';mods.mkdir(exist_ok=True)
+ f=mods/'check.jar'
+ source=CACHE/JAR
+ if phase=='legacy':source=reference('1.1.0')
+ if phase in ('before','previous'):source=reference('1.2.0')
+ shutil.copyfile(source,f)
+ with zipfile.ZipFile(f,'a') as z,zipfile.ZipFile(QA/'suite-srg.jar') as tests:
+  for n in tests.namelist():
+   if phase=='legacy' and not n.endswith(('/OldWorld.class','/ForgeCheck.class')):continue
+   put(z,n,tests.read(n))
+ if ice:
+  for pat in ['iceandfire*.jar','citadel*.jar','DragonholdWard*.jar','higan*.jar']:
+   options=list((INST/'mods').glob(pat))
+   if not options and pat in ('DragonholdWard*.jar','higan*.jar'):continue
+   if len(options)!=1:raise ValueError('Expected one test mod matching '+pat)
+   src=options[0];shutil.copyfile(src,mods/src.name)
+ j=json.loads((INST/(ID+'.json')).read_text('utf-8'))
+ files=[LIB/k['downloads']['artifact']['path'] for k in j['libraries'] if 'artifact' in k.get('downloads',{})]
+ cp=os.pathsep.join(str(f)for f in dict.fromkeys([QA/'tests.jar']+files+[INST/(ID+'.jar')])if f.exists())
+ variables=dict(version_name=ID,primary_jar_name=ID+'.jar',natives_directory=(QA/'no-natives'),library_directory=LIB,classpath_separator=';',launcher_name='ForgeChecks',launcher_version='1.0',classpath=cp)
+ def expand(v):
+  for name,rep in variables.items():v=v.replace(chr(36)+'{'+name+'}',str(rep))
+  return v.replace('\\','/')
+ sandbox=saved if saved else tempfile.TemporaryDirectory(prefix="world-",dir=scene)
+ args=['-Dcheck.phase='+phase,'-Dcheck.sandbox='+Path(sandbox.name).as_posix(),'-Xms256M','-Xmx1830M','-XX:ActiveProcessorCount=2','-XX:+UseSerialGC','-Djava.awt.headless=true',
+  '-Dfile.encoding=UTF-8','-Dfml.earlyprogresswindow=false','-Dforge.logging.console.level=warn','-Djava.net.preferIPv4Stack=true',
+  '-Dsun.net.client.defaultConnectTimeout=2300','-Dsun.net.client.defaultReadTimeout=2300','-Dcheck.where='+scene.as_posix(),'-Dcheck.ice='+str(ice).lower()]
+ args+=[expand(x)for x in j['arguments']['jvm'] if type(x)==str]
+ args+=[j['mainClass'],'--launchTarget','dragonholdchecks','--gameDir',scene.as_posix(),'--fml.mcVersion','1.18.2','--fml.forgeVersion','40.3.12','--fml.forgeGroup','net.minecraftforge','--fml.mcpVersion','20220404.173914']
+ assert j['mainClass']=='cpw.mods.bootstraplauncher.BootstrapLauncher' and args[args.index('--launchTarget')+1]=='dragonholdchecks' and not any(x=='forgeclient'for x in args)
+ (scene/'verify.args').write_text('\n'.join('"'+x+'"'for x in args),encoding='utf-8')
+ out=scene/'Check.log'
+ t=time.monotonic()
+ env=os.environ.copy();env['ALSOFT_DRIVERS']='null'
+ with out.open('wb') as log:
+  proc=sp.Popen([str(J17),'@verify.args'],cwd=scene,env=env,creationflags=WIN_FLAGS,stdout=log,stderr=sp.STDOUT)
+  print('HEADLESS tests',proc.pid,scene,flush=True)
+  try:status=proc.wait(timeout=530)
+  except sp.TimeoutExpired:proc.terminate();proc.wait();status=124
+ if not saved:sandbox.cleanup()
+ rows=out.read_text('utf8',errors='replace').splitlines()
+ print('Exit',status,'time',round(time.monotonic()-t));print('\n'.join([x for x in rows if 'CHECK 'in x][-13:]))
+ if status or not any('CHECK FINISHED'in x for x in rows):
+  print('\n'.join(rows[-13:]))
+  raise SystemExit(1)
+if __name__=='__main__':
+ if 'reuse' not in sys.argv:assemble_tests()
+ if 'upgrade' in sys.argv:
+  with tempfile.TemporaryDirectory(prefix='compatibility-',dir=QA) as arena:
+   for part in ['legacy','upgrade','resume']:launch(False,part,SimpleNamespace(name=arena))
+ elif 'cold' in sys.argv:
+  with tempfile.TemporaryDirectory(prefix='old-world-',dir=QA) as arena:
+   for phase in ['previous','modern','reread']:launch(False,phase,SimpleNamespace(name=arena))
+ elif 'before' in sys.argv:launch(False,'before')
+ elif 'border' in sys.argv:launch('ice' in sys.argv,'borderice' if 'ice' in sys.argv else 'border')
+ elif 'compile' not in sys.argv:launch('ice' in sys.argv)

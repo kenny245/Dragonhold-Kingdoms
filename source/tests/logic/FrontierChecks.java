@@ -1,0 +1,202 @@
+package realm.kingdoms;
+
+import com.google.gson.Gson;
+import java.nio.file.*;
+import java.util.*;
+import static realm.kingdoms.Expanse.*;
+
+public final class FrontierChecks {
+    static final Gson G=new Gson();
+    static Survey geo;
+    static int tests,pairs;
+    static void ok(boolean value,String line){tests++;if(!value)throw new AssertionError(line);}
+    static Expanse copy(Expanse x){
+        var y=G.fromJson(G.toJson(x),Expanse.class);y.validate();return y;
+    }
+    static int rank(Town t,int defender){return t.fallen()?0:t.occupier==defender?2:1;}
+    static void historic(Path root)throws Exception{
+        for(int turn:new int[]{154,500}){
+            var m=G.fromJson(Files.readString(root.resolve("before-"+turn+".json")),Expanse.class);
+            m.validate();
+            ok(Arrays.stream(m.realms).allMatch(r->r.delivery!=null),"pre-upgrade realms must have a readable delivery report");
+            var old=m.wars.stream().filter(b->b.finish==turn).findFirst().orElseThrow();
+            ok(m.town(old.destination).name.equals(turn==154?"铁石鸣坡":"赫日枫泉"),"same historical town");
+            int lastOrder=-1,lastOutcome=-1;
+            for(int n=0;n<=old.force;n++){
+                var x=copy(m);var b=x.battle(old.id);b.gone=n;
+                int before=x.realms[b.defender].loss;
+                x.advance(geo,k->false,true);
+                var t=x.town(b.destination);
+                if(n==2||n==3){
+                    System.out.printf("round=%d %s attackersLost=%d held=%s residents=%d morale=%d defenderLoss=%d grain=%d%n",
+                        turn,t.name,n,rank(t,b.defender)==2,t.residents,t.order,x.realms[b.defender].loss-before,x.realms[b.defender].grain);
+                    ok(rank(t,b.defender)==2&&t.residents==(turn==154?11:10),"reference hold");
+                    ok(x.realms[b.defender].loss-before==(turn==154?5:3)&&x.realms[b.defender].grain==(turn==154?8:59),"unchanged defence context");
+                }
+                ok(t.order>=lastOrder&&rank(t,b.defender)>=lastOutcome,"historical defence monotone");
+                lastOrder=t.order;lastOutcome=rank(t,b.defender);
+            }
+        }
+    }
+    static Expanse situation(int order,int strength,int defenders,int theirLoss,int ownLoss){
+        var m=new Expanse();m.turn=13;
+        var t=new Town();t.id=1;t.x=992;t.z=800;t.y=65;t.stage=6;t.residents=12;t.order=order;t.name="沙台";
+        t.occupier=t.builder=2;t.peace=90;m.towns.add(t);
+        var b=new Battle();b.id=9+order;b.attacker=1;b.defender=2;b.force=strength;b.local=defenders;
+        b.gone=theirLoss;b.foes=ownLoss;b.destination=1;b.start=8;b.arrival=11;b.finish=14;
+        m.wars.add(b);m.realms[1].men=m.realms[2].men=40;
+        for(var r:m.realms)r.next=900;
+        return m;
+    }
+    static void monotone(){
+        for(int order=2;order<=100;order+=2)for(int force:new int[]{3,9,12,17})
+          for(int def:new int[]{2,7,15})for(int casualties=0;casualties<=def;casualties++){
+            int morale=-1,outcome=-1,civ=-1;
+            for(int loss=0;loss<=force;loss++){
+                var m=situation(order,force,def,loss,casualties);
+                m.advance(geo,k->false,true);var t=m.town(1);
+                ok(t.order>=morale&&rank(t,2)>=outcome&&t.residents>=civ,"extra attacker death hurt defenders");
+                ok(m.realms[1].loss<=force&&m.realms[2].loss<=def,"cannot lose more than present");
+                ok(!t.fallen()||m.log.stream().noneMatch(l->l.text.contains("失去补给")),"true cause of war damage");
+                ok(loss<force||!t.fallen()&&t.occupier==2,"destroyed army cannot sack a town");
+                if(loss>0)pairs++;
+                outcome=rank(t,2);morale=t.order;civ=t.residents;
+            }
+        }
+        System.out.println("monotone adjacent outcomes "+pairs);
+    }
+    static void muster(){
+        var m=situation(76,10,8,0,0);var b=m.wars.get(0);
+        int a=m.realms[1].men;
+        for(int i=0;i<3;i++)ok(m.casualty(b,0,i),"vanguard died");
+        ok(!m.casualty(b,0,1)&&m.realms[1].men==a-3&&m.realms[1].loss==3,"no double-counting");
+        ok(b.line(0,false)==0&&Integer.bitCount(b.line(0,true))==4,"no replacement before gate");
+        var restored=copy(m);b=restored.wars.get(0);
+        ok((b.line(0,true)&7)==0&&b.remaining(0)==7&&b.rear()==3,"only living rear ranks");
+        for(int i=3;i<10;i++)restored.casualty(b,0,i);
+        ok(b.line(0,true)==0&&b.line(0,false)==0,"empty field");
+        restored.advance(geo,k->false,true);
+        ok(restored.realms[1].loss==10&&restored.wars.isEmpty()&&restored.town(1).occupier==2,"no second charge after battle");
+        m=situation(68,10,8,2,3);b=m.wars.get(0);b.finish=26;
+        m.advance(geo,k->false,false);
+        ok(m.withdrawn==1&&m.wars.isEmpty()&&m.realms[1].loss==2&&m.realms[2].loss==3,"suspension settles actual casualties");
+        ok(m.lastCost.contains("军费")&&m.realms[1].peace==m.turn+8&&m.town(1).peace==m.turn+8,"terms of withdrawal");
+        int loss=m.realms[1].loss;
+        m=copy(m);m.advance(geo,k->false,true);
+        ok(m.realms[1].loss==loss&&!m.lastBattle.isEmpty(),"withdrawal survives restart");
+        b=new Battle();b.gone=99;b.foes=5;b.force=6;b.local=4;b.normalize();
+        ok(b.remaining(0)==0&&b.remaining(1)==0&&b.gone==6&&b.foes==4,"clamp old overcount");
+    }
+    static void camps(){
+        var s=new Expanse();s.permit(true);s.send(geo,s.realms[0],x->false);
+        while(s.town(1).stage!=1)s.advance(geo,x->false,true);
+        var t=s.town(1);t.frozen=t.surveyed=true;t.reason="玩家施工";
+        s=copy(s);
+        while(s.turn<1000){s.advance(geo,x->false,true);s.validate();}
+        ok(s.realms[0].launches==4&&s.town(1).frozen,"saved first camp no longer vetoes the kingdom");
+        System.out.println("frozen camp at round 1000 launches "+s.realms[0].launches);
+    }
+    static Expanse caravan(){
+        var m=situation(88,15,9,0,0);m.wars.clear();
+        var t=m.town(1);t.builder=t.occupier=0;t.stage=4;t.residents=8;
+        var j=new Journey();j.id=1;j.base=1;j.start=8;j.arrival=12;j.finish=15;j.amount=20;j.load=20;
+        j.toX=1300;j.toZ=997;j.role=2;m.journeys.add(j);
+        m.realms[0].launches=1;m.realms[0].nextMission=90;m.permit(true);
+        return m;
+    }
+    static void expeditions(){
+        for(int killed=0;killed<=3;killed++){
+            var m=caravan();var j=m.journeys.get(0);m.permit(false);
+            for(int i=0;i<Math.min(2,killed);i++){
+                ok(j.loss(i,m.turn,0,0,0,1)&&!j.loss(i,m.turn,0,0,0,2),"a courier dies once");
+            }
+            if(killed==3){
+                m=caravan();j=m.journeys.get(0);m.permit(false);
+                j.loss(0,13,5,7,8,100);
+                ok(!j.reclaim(0,13,333)&&!j.reclaim(1,13,710),"invalid salvage");
+                ok(j.reclaim(1,13,165)&&!j.reclaim(1,13,169),"survivor saves the lost half once");
+            }
+            int prev=m.realms[0].forage;
+            m=copy(m);m.advance(geo,k->false,false);
+            ok(m.realms[0].forage>prev,"production continues under pause");
+            ok(killed==2||!m.journeys.isEmpty(),"existing voyage retained");
+            m=copy(m);m.advance(geo,k->true,false);int paid=killed==1?10:killed==2?0:20;
+            ok(m.realms[0].received==paid&&m.journeys.isEmpty(),"actual deposited amount");
+            ok(m.lastDelivery.contains(killed==2?"全队遇难":killed==1?"折损一人":killed==3?"接回遗货":"归来"),"report explains arrival");
+            m.permit(true);int next=m.realms[0].next;m.permit(false);m.permit(true);
+            ok(next==m.realms[0].next&&next==900,"charter cannot bypass cooldown");
+            m.advance(geo,k->false,true);
+            ok(m.realms[0].received==paid&&m.realms[0].missions==(paid==0?0:1),"one delivery");
+        }
+        var shortfall=caravan();shortfall.permit(false);
+        var t=shortfall.town(1);var r=shortfall.realms[0];r.grain=0;r.home=47;r.men=30;r.treasury=0;
+        t.stage=1;t.residents=14;t.order=77;
+        for(int i=0;i<7;i++)shortfall.advance(geo,k->false,false);
+        ok(t.grainDebt>0&&t.order<77&&r.launches==1,"paused kingdom still suffers hunger");
+        var m=new Expanse();m.permit(true);m.send(geo,m.realms[0],x->false);m.permit(false);
+        for(int i=0;i<90;i++)m.advance(geo,x->false,true);
+        ok(m.town(1).stage>1&&m.realms[0].launches==1&&m.journeys.stream().noneMatch(j->j.house==0),"settle already departed wave, no new orange departures");
+        m.permit(true);for(int i=0;i<80;i++)m.advance(geo,x->false,true);
+        ok(m.realms[0].launches>1&&m.realms[0].launches<=CAP,"resume normally");
+    }
+    static void stores(){
+        for(int role=1;role<=4;role++){
+            var m=caravan();var j=m.journeys.get(0);j.role=role;
+            var r=m.realms[0];m.permit(false);
+            r.grain=350;r.wood=340;r.stone=330;r.treasury=550;
+            // No matter what the capacity is after production, the history and
+            // credit must agree with the difference between a full and empty return.
+            var other=copy(m);other.journeys.get(0).load=0;
+            for(int n=0;n<2;n++){m.advance(geo,k->false,false);other.advance(geo,k->false,false);}
+            var ref=other.realms[0];
+            int extra=switch(role){case 1->r.grain-ref.grain;case 2->r.wood-ref.wood;case 3->r.stone-ref.stone;default->r.treasury-ref.treasury;};
+            ok(r.received==extra&&extra>=0&&extra<=20&&r.delivery.contains("入库 "+extra+j.unit()),"actual warehouse capacity");
+            ok(other.realms[0].received==0,"empty pickup paid zero");
+        }
+        var m=caravan();var j=m.journeys.get(0);
+        j.loss(0,13,5,7,8,100);ok(j.reclaim(1,13,225),"cargo recovered");
+        m=copy(m);j=m.journeys.get(0);j.loss(1,13,5,7,8,300);
+        m.advance(geo,k->false,true);
+        ok(m.realms[0].received==0&&m.realms[0].lostCrews==1&&m.journeys.isEmpty(),"recovered cargo lost before deposit");
+    }
+    static void tick(Expanse m,int n){
+        if(n%173==0)m.permit(!m.charter);
+        int before=m.realms[0].launches;
+        for(var b:m.wars)if((b.id+n)%3==0){
+            int side=n%2;
+            for(int i=0;i<b.total(side);i++)if(b.alive(side,i)){m.casualty(b,side,i);break;}
+        }
+        for(var j:m.journeys)if(j.back(m.turn)&&n%5==0){
+            j.loss((n/5)%2,m.turn,j.toX,66,j.toZ,n*1200L);
+            if(n%7==0)j.reclaim(1-(n/5)%2,m.turn,n*1200L+60);
+        }
+        m.advance(geo,k->(k%359)==107,n%137!=0);
+        if(!m.charter)ok(m.realms[0].launches==before,"pause prevented every new charter");
+        if(n%8==0)m.validate();
+    }
+    static void endurance(){
+        var plain=OldBehaviour.create(geo,1);var saved=copy(plain);
+        int snapshots=0,peak=0;
+        for(int n=1;n<=20000;n++){
+            tick(plain,n);tick(saved,n);
+            if(n%47==0||n==20000){
+                saved=copy(saved);snapshots++;
+                String state=G.toJson(plain);
+                ok(state.equals(G.toJson(saved)),"divergence after save at "+n);
+                peak=Math.max(peak,state.getBytes(java.nio.charset.StandardCharsets.UTF_8).length);
+                for(var j:saved.journeys)ok(j.survivors()>0&&j.carrying()<=j.amount,"invalid delivery on long run");
+                for(var b:saved.wars)ok(b.gone<=b.force&&b.foes<=b.local&&b.chargedA==b.gone&&b.chargedD==b.foes,"invalid losses on long run");
+            }
+        }
+        ok(plain.towns.size()<=32&&plain.wars.size()<=2&&plain.log.size()<=100&&plain.withdrawn>0,"bounded long run");
+        System.out.printf("ENDURANCE 20000 rounds snapshots=%d peakState=%d towns=%d fought=%d halted=%d paid=%d lost=%d%n",
+                snapshots,peak,plain.towns.size(),plain.fought,plain.withdrawn,
+                Arrays.stream(plain.realms).mapToInt(x->x.missions).sum(),Arrays.stream(plain.realms).mapToInt(x->x.lostCrews).sum());
+    }
+    public static void main(String[] args)throws Exception{
+        geo=OldBehaviour.survey();
+        historic(Path.of(args[0]));
+        monotone();muster();camps();expeditions();stores();endurance();
+        System.out.println("FRONTIER PASS "+tests);
+    }
+}

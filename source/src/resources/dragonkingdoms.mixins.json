@@ -1,0 +1,8 @@
+{
+  "required": false,
+  "minVersion": "0.8",
+  "package": "realm.kingdoms.mixin",
+  "compatibilityLevel": "JAVA_17",
+  "mixins": ["SurfaceSpacing", "CourtPrice", "LocalGossip"],
+  "injectors": { "defaultRequire": 0 }
+}

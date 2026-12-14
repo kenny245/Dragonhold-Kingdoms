@@ -1,0 +1,103 @@
+package realm.kingdoms;
+
+import java.util.*;
+import net.minecraft.core.*;
+import net.minecraft.world.entity.*;
+import net.minecraft.world.entity.npc.*;
+import net.minecraft.world.entity.ai.memory.MemoryModuleType;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
+import static realm.kingdoms.Justice.*;
+
+/** Stable site ids match the atlas. A new border town belongs to its current occupier. */
+final class Territory {
+    final Watch watch;
+    final Map<Integer,Place> sites=new LinkedHashMap<>();
+    final Map<Integer,Integer> radii=new HashMap<>();
+    final Set<UUID> royals=new HashSet<>();
+    final Set<Integer> established=new HashSet<>();
+    Territory(Watch watch){
+        this.watch=watch;
+        try(var r=Crown.resource("people.txt")){
+            for(String line;(line=r.readLine())!=null;)if(!line.isBlank())royals.add(UUID.fromString(line.split(" ")[0]));
+        }catch(java.io.IOException ex){throw new java.io.UncheckedIOException(ex);}
+        for(var a:watch.chart.sites){
+            if(a.house()==0&&!watch.marked||!realm(a.house()))continue;
+            sites.put(a.key(),new Place(a.key(),a.house(),a.x(),a.z(),a.label()));
+            radii.put(a.key(),a.radius()+9);
+            if(a.house()==0)established.add(a.key());
+        }
+        refresh();
+    }
+    boolean refresh(){
+        if(watch.frontier==null)return false;
+        boolean changed=false;
+        for(var t:watch.frontier.sim.towns){
+            int id=FRONTIER+t.id;
+            if(t.fallen()||t.stage<1||t.frozen&&!t.surveyed){
+                changed|=sites.remove(id)!=null;radii.remove(id);established.remove(id);continue;
+            }
+            Place p=sites.get(id);
+            if(p==null||p.x()!=t.x||p.z()!=t.z||p.house()!=t.occupier||!p.label().equals(t.name)){
+                sites.put(id,new Place(id,t.occupier,t.x,t.z,t.name));
+                changed=true;
+            }
+            radii.put(id,42);
+            if(t.surveyed&&t.made>=1)established.add(id);
+        }
+        return changed;
+    }
+    void discover(Site a){established.add(a.key());}
+    Place nearest(int h,int x,int z){return Justice.nearest(sites.values(),h,x,z);}
+    boolean contains(Place p,int x,int z){
+        if(p==null)return false;
+        long dx=x-p.x(),dz=z-p.z(),r=radii.getOrDefault(p.key(),0);
+        return p.key()==0?Math.max(Math.abs(dx),Math.abs(dz))<=r:dx*dx+dz*dz<=r*r;
+    }
+    Place at(int x,int z){
+        for(var a:sites.values())if(contains(a,x,z)&&real(a))return a;
+        return null;
+    }
+    boolean real(Place p){
+        if(p.key()==0||p.key()>=FRONTIER)return established.contains(p.key());
+        for(var s:watch.chart.sites)if(s.key()==p.key())return watch.landmarks.status(s).valid();
+        return established.contains(p.key());
+    }
+    /** Outdoors a unit carries its own colours; a villager does not swap flags just by walking. */
+    Place home(LivingEntity who){
+        int x=who.getBlockX(),z=who.getBlockZ();
+        if(who instanceof Retainer r){
+            if(!realm(r.house()))return null;
+            int n=r.slot;
+            if(n>=2000&&n<2500)return owned(FRONTIER+(n-2000)/8,r.house(),x,z);
+            if(!r.sortie&&n>=0&&n<1000)return owned(n/20,r.house(),x,z);
+            return nearest(r.house(),x,z);
+        }
+        if(who instanceof Pioneer p){
+            var t=sites.get(FRONTIER+p.project);
+            if(t!=null&&t.house()==p.house()&&real(t))return t;
+            return nearest(p.house(),x,z);
+        }
+        if(!(who instanceof AbstractVillager v))return null;
+        if(v instanceof Villager person){
+            var data=v.getPersistentData();
+            if(data.contains("DragonholdSettler")){
+                int slot=data.getInt("DragonholdSettler");
+                if(slot>=520)return sites.get(FRONTIER+(slot-512)/8);
+            }
+            if(data.contains("DragonholdSite"))return sites.get(data.getInt("DragonholdSite"));
+            if(watch.marked&&royals.contains(v.getUUID()))return sites.get(0);
+            var bed=person.getBrain().getMemory(MemoryModuleType.HOME);
+            if(bed.isPresent()&&bed.get().dimension()==Level.OVERWORLD){
+                var a=bed.get().pos();
+                var site=at(a.getX(),a.getZ());
+                if(site!=null)return site;
+            }
+        }
+        return at(x,z);
+    }
+    Place owned(int k,int h,int x,int z){
+        var p=sites.get(k);
+        return p!=null&&p.house()==h?p:nearest(h,x,z);
+    }
+}

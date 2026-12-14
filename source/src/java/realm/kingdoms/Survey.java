@@ -1,0 +1,106 @@
+package realm.kingdoms;
+
+import java.io.*;
+import java.util.*;
+import java.util.function.IntPredicate;
+
+/** A survey is a set of terrain observations, never a predetermined set of colonies. */
+public final class Survey {
+    public record Cell(int x,int z,int y,int slope,int soil,int forest,int rock,int water,int biome){
+        int key(){return tile(x,z);}
+    }
+    public record Hub(int house,int x,int z,int radius,int type){}
+    final List<Cell> cells;
+    final List<Hub> hubs;
+    final long seed;
+    public Survey(long salt,List<Cell> source,List<Hub> hubs) {
+        this.seed=salt;this.hubs=List.copyOf(hubs);
+        List<Cell> usable=new ArrayList<>();
+        outer:for(Cell c:source){
+            if(!inRange(c.x,c.z))continue;
+            for(Hub h:hubs)if(dist(c.x,c.z,h.x,h.z)<h.radius+139)continue outer;
+            usable.add(c);
+        }
+        cells=List.copyOf(usable);
+    }
+    static boolean inRange(int x,int z){return Math.max(Math.abs(x),Math.abs(z))>=755&&Math.hypot(x,z)<=3820;}
+    static int tile(int x,int z){return ((x+4096)>>6)+(((z+4096)>>6)<<7);}
+    static int dist(int ax,int az,int bx,int bz){return (int)Math.hypot(ax-bx,az-bz);}
+    static int noise(long seed,int n){
+        long a=seed;
+        a=(a^(a>>>30))*0xbf58476d1ce4e5b9L;
+        a=(a^(a>>>27))*0x94d049bb133111ebL;
+        return (int)Math.floorMod(a^(a>>>31),(long)n);
+    }
+    public static List<Cell> northwind(){
+        try(var in=new DataInputStream(new BufferedInputStream(Objects.requireNonNull(Survey.class.getResourceAsStream("surveys.bin"))))){
+            if(in.readInt()!=0x44485331)throw new IOException("Survey header");
+            int count=in.readInt();if(count<100||count>16384)throw new IOException("Survey length");
+            var result=new ArrayList<Cell>(count);
+            for(int i=0;i<count;i++){
+                var c=new Cell(in.readShort(),in.readShort(),in.readUnsignedByte(),in.readUnsignedByte(),
+                   in.readUnsignedByte(),in.readUnsignedByte(),in.readUnsignedByte(),in.readUnsignedByte(),in.readUnsignedByte());
+                if((c.x&63)!=32||(c.z&63)!=32)throw new IOException("Unaligned survey");
+                result.add(c);
+            }
+            return List.copyOf(result);
+        }catch(IOException e){throw new UncheckedIOException(e);}
+    }
+    /** Origins are existing towns or a productive settlement. Fertility, rivers, construction
+     * materials, the nation's current deficits, distance and rivals all influence the result. */
+    public record Discovery(Cell cell,int startX,int startZ,int score,int examined){}
+    public Discovery seek(Expanse sim,int owner,int salt,IntPredicate veto){
+        var r=sim.realms[owner];
+        List<int[]> starts=new ArrayList<>();
+        for(var h:hubs)if(h.house==owner)starts.add(new int[]{h.x,h.z});
+        for(var s:sim.towns)if(s.occupier==owner&&s.stage>=3&&!s.frozen)starts.add(new int[]{s.x,s.z});
+        if(starts.isEmpty())return null;
+        int best=-100000,ax=0,az=0,examined=0;
+        Cell target=null;
+        int needFood=r.grain<86?5:2,needLog=r.wood<45?4:2,needRock=r.stone<42?5:2;
+        long spin=seed+0xac613715bf1dL*(owner+1)+0x714fd2d543L*(r.launches+salt*127L);
+        int preferred=noise(spin,8);
+        Expanse.Town former=sim.town(salt);
+        outer:for(Cell c:cells){
+            int id=c.key();
+            if(sim.rejected.contains(id)||veto.test(id))continue;
+            if(owner==0&&r.launches==0&&Math.max(Math.abs(c.x),Math.abs(c.z))>1450)continue;
+            int d=999999,ix=0,iz=0;
+            for(var pt:starts){
+                int delta=Math.max(Math.abs(c.x-pt[0]),Math.abs(c.z-pt[1]));
+                if(delta>=d||delta>1430)continue;
+                delta=dist(c.x,c.z,pt[0],pt[1]);
+                if(delta<d){d=delta;ix=pt[0];iz=pt[1];}
+            }
+            if(d<224||d>1390)continue;
+            int rival=2500;
+            for(var s:sim.towns){
+                if(s.id==salt&&s.relocating)continue;
+                int sep=dist(s.x,s.z,c.x,c.z);
+                if(sep<237)continue outer;
+                if(s.occupier>=0&&Crown.foes(s.occupier,owner))rival=Math.min(rival,sep);
+            }
+            for(var h:hubs)if(h.house!=owner&&h.house<=7){
+                int delta=dist(c.x,c.z,h.x,h.z);
+                if(h.type==0&&delta<370)continue outer;
+                if(Crown.foes(h.house,owner))rival=Math.min(rival,delta);
+            }
+            if(owner>0&&rival<265&&r.men<12)continue;
+            int heading=Math.floorMod((int)Math.round(Math.atan2(c.z-iz,c.x-ix)*4/Math.PI),8);
+            int diff=Math.abs(heading-preferred);diff=Math.min(diff,8-diff);
+            int bonus=switch(owner){
+                case 1,4->c.forest*2;case 2,7->c.rock*2+(c.y>82?13:0);
+                case 3->c.soil*2;case 5->c.water*7;case 6->c.biome==4?26:c.water*3;
+                default->c.soil+c.forest;
+            };
+            int score=c.soil*needFood+c.rock*needRock+c.forest*needLog+Math.min(4,c.water)*5+bonus
+                    -c.slope*5-diff*9-Math.abs(d-(owner==0?880:460))/12
+                    +noise(spin+id*930077L,46)+(rival<810&&r.men>10?16:0);
+            // Find the nearest workable alternative when a protected tile is encountered.
+            if(former!=null&&former.relocating)score-=dist(c.x,c.z,former.originalX,former.originalZ)*2;
+            examined++;
+            if(score>best){best=score;target=c;ax=ix;az=iz;}
+        }
+        return target==null?null:new Discovery(target,ax,az,best,examined);
+    }
+}

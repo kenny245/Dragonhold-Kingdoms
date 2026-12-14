@@ -1,0 +1,49 @@
+package realm.kingdoms;
+import java.nio.file.*;
+import java.util.*;
+import net.minecraft.SharedConstants;
+import net.minecraft.server.Bootstrap;
+import net.minecraft.server.packs.PackType;
+import net.minecraft.server.packs.repository.*;
+import net.minecraft.server.level.*;
+import net.minecraft.world.level.storage.*;
+import net.minecraft.gametest.framework.*;
+import net.minecraft.core.*;
+import net.minecraftforge.server.loading.ServerModLoader;
+
+public final class ForgeCheck {
+    static void say(String s){System.out.println("CHECK "+s);}
+    public static void run(){
+        try{
+            if(!Boolean.getBoolean("java.awt.headless")||
+                  !Path.of("").toAbsolutePath().equals(Path.of(System.getProperty("check.where"))))
+                throw new IllegalStateException("Fixture guard");
+            say("Server-only Forge test target entered");
+            SharedConstants.tryDetectVersion();
+            Bootstrap.bootStrap();
+            Bootstrap.validate();
+            ServerModLoader.load();
+            String phase=System.getProperty("check.phase","full");
+            if(!phase.equals("legacy"))say("Registry "+Crown.of(1).name()+" actual pricing interface "+Quote.class.isAssignableFrom(net.minecraft.world.item.trading.MerchantOffer.class));
+            var tests=List.of(new GameTestBatch("town",List.of(new TestFunction("town","line","empty",1200,0L,true,h->h.succeed())),null,null));
+            var access=LevelStorageSource.createDefault(Path.of(System.getProperty("check.sandbox"))).createAccess("court");
+            var packs=new PackRepository(PackType.SERVER_DATA,new ServerPacksSource());
+            var server=GameTestServer.create(Thread.currentThread(),access,packs,tests,new BlockPos(0,6,0));
+            if(!server.initServer())throw new AssertionError("server game test init");
+            ServerLevel w=server.overworld();say("Test world loaded at "+w.getSeed());
+            switch(phase){
+                case "legacy" -> OldWorld.write(w);
+                case "upgrade","resume" -> Restart.verify(w,phase.equals("resume"));
+                case "full" -> runSuite(server,w);
+                case "before" -> BeforeFrontier.run(new Scenario(server,w));
+                case "previous" -> ColdFrontier.previous(new Scenario(server,w));
+                case "modern","reread" -> ColdFrontier.load(new Scenario(server,w),phase.equals("reread"));
+                case "border","borderice" -> new FrontierWorld(new Scenario(server,w)).run();
+                default -> throw new IllegalArgumentException(phase);
+            }
+            server.stopServer();
+            say("FINISHED");System.exit(0);
+        }catch(Throwable e){e.printStackTrace();say("FAILED "+e);System.exit(4);}
+    }
+    static void runSuite(GameTestServer server,ServerLevel w)throws Exception{new Scenario(server,w).checkAll();}
+}

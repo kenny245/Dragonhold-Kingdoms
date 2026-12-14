@@ -1,0 +1,321 @@
+package realm.kingdoms;
+import java.util.*;
+import net.minecraft.core.*;
+import net.minecraft.server.level.*;
+import net.minecraft.world.level.*;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.entity.*;
+import net.minecraft.world.phys.*;
+import net.minecraft.network.chat.TextComponent;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.world.*;
+import net.minecraftforge.event.entity.player.PlayerInteractEvent;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraftforge.eventbus.api.EventPriority;
+import net.minecraftforge.registries.ForgeRegistries;
+import static realm.kingdoms.Expanse.*;
+
+/** No terrain generation or tickets are requested by the strategic layer. */
+final class Frontier {
+    final Watch watch;
+    final ServerLevel world;
+    final Ledger ledger;
+    final Expanse sim;
+    final Survey geo;
+    final Labour workers;
+    final Masonry works;
+    final Causeway causeway;
+    final Muster muster;
+    private final Set<UUID> synced=new HashSet<>();
+    private int round,previous;
+    private final Map<Integer,Long> hazard=new HashMap<>();
+    boolean dirty=true;
+
+    Frontier(Watch commander,ServerLevel w){
+        watch=commander;world=w;ledger=Ledger.get(w);sim=ledger.sim;
+        geo=new Survey(w.getSeed(),Survey.northwind(),commander.chart.sites.stream().map(s->new Survey.Hub(s.house(),s.x(),s.z(),s.radius(),s.type())).toList());
+        workers=new Labour(this);works=new Masonry(this);causeway=new Causeway(this);muster=new Muster(this);
+        reserve();
+    }
+    void reserve(){
+        int[] points=new int[2*sim.towns.size()];int i=0;
+        for(var t:sim.towns){points[i++]=t.x;points[i++]=t.z;}
+        watch.chart.frontier=points;
+    }
+    boolean near(BlockPos at,int radius){return watch.nearby(at,radius);}
+    static BlockPos ground(ServerLevel world,int x,int z){
+        var c=world.getChunkSource().getChunkNow(x>>4,z>>4);
+        if(c==null)return null;
+        int y=c.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,x,z)+1;
+        var p=new BlockPos(x,y,z);
+        return Watch.clear(world,p)?p:null;
+    }
+    void changed(){dirty=true;ledger.setDirty();}
+    static void register(){
+        var events=MinecraftForge.EVENT_BUS;
+        events.addListener(EventPriority.LOWEST,false,BlockEvent.BreakEvent.class,e->touched(e.getWorld(),e.getPos(),e.getState(),true));
+        events.addListener(EventPriority.LOWEST,false,BlockEvent.EntityPlaceEvent.class,e->{
+            if(e.getEntity() instanceof net.minecraft.world.entity.player.Player){
+                if(e instanceof BlockEvent.EntityMultiPlaceEvent group){
+                    for(var b:group.getReplacedBlockSnapshots())touched(e.getWorld(),b.getPos(),b.getReplacedBlock(),false);
+                }else touched(e.getWorld(),e.getPos(),e.getBlockSnapshot().getReplacedBlock(),false);
+            }
+        });
+        events.addListener(EventPriority.LOWEST,false,PlayerInteractEvent.RightClickBlock.class,e->{
+            var i=e.getItemStack().getItem();
+            if(i instanceof net.minecraft.world.item.BucketItem||i instanceof net.minecraft.world.item.HoeItem||
+               i instanceof net.minecraft.world.item.ShovelItem||i instanceof net.minecraft.world.item.AxeItem||
+               i instanceof net.minecraft.world.item.BoneMealItem){
+                tool(e.getWorld(),e.getPos());
+                if(e.getFace()!=null)tool(e.getWorld(),e.getPos().relative(e.getFace()));
+            }
+        });
+
+        events.addListener(EventPriority.LOWEST,false,SleepFinishedTimeEvent.class,e->{
+            if(e.getWorld() instanceof ServerLevel w){
+                var manager=Watch.border(w);
+                if(manager!=null){
+                    long bonus=e.getNewTime()-w.getDayTime();
+                    if(bonus>0&&bonus<=24000){manager.sim.remainder+=(int)bonus;manager.changed();}
+                }
+            }
+        });
+    }
+    static void touched(LevelAccessor level,BlockPos pos,net.minecraft.world.level.block.state.BlockState before,boolean breaking){
+        if(!(level instanceof ServerLevel w)||w.dimension()!=Level.OVERWORLD)return;
+        var f=Watch.border(w);if(f==null||before==null)return;
+        int x=pos.getX(),z=pos.getZ();
+        int cx=Math.floorDiv(x,64)*64+32,cz=Math.floorDiv(z,64)*64+32;
+        if(!Survey.inRange(cx,cz)&&(Math.max(Math.abs(x),Math.abs(z))<700||Math.max(Math.abs(x),Math.abs(z))>3990))return;
+        f.ledger.claims.note(pos,before,breaking);
+    }
+    static void tool(LevelAccessor level,BlockPos pos){
+        if(level instanceof ServerLevel w&&Watch.loaded(w,pos,0))touched(w,pos,w.getBlockState(pos),false);
+    }
+    /** The court has checked final death state after any totem or cancellation. */
+    void casualty(LivingEntity body,DamageSource source){
+        if(body instanceof Retainer soldier){
+            muster.casualty(soldier);
+            if(soldier.convoy>0){
+                var escort=sim.town(soldier.convoy);int member=soldier.slot-(4000+soldier.convoy*4);
+                if(escort!=null&&member>=0&&member<3){escort.escortLosses|=1<<member;changed();}
+            }
+        }
+        if(body instanceof Pioneer p)workers.casualty(p);
+        if(body instanceof net.minecraft.world.entity.npc.Villager v)lostHome(v);
+        var cause=source.getEntity();
+        if(cause==null)return;
+        var name=ForgeRegistries.ENTITIES.getKey(cause.getType());
+        if(name==null||!"iceandfire".equals(name.getNamespace())||!name.getPath().endsWith("_dragon"))return;
+        for(Town t:sim.towns){
+            if(Survey.dist(t.x,t.z,body.getBlockX(),body.getBlockZ())<54&&
+                (body instanceof Retainer||body instanceof Pioneer||body instanceof net.minecraft.world.entity.npc.Villager)){
+                sim.danger(t,"龙袭",36);changed();
+            }
+        }
+    }
+    private void lostHome(net.minecraft.world.entity.npc.Villager v){
+        if(!watch.book.death(v,world.getGameTime()))return;
+        int slot=ResidentIndex.slot(v);
+        if(!ResidentIndex.border(slot))return;
+        var t=sim.town((slot-512)/8);
+        if(t==null||t.fallen())return;
+        if(t.residents>0){
+            t.residents--;
+            Battle b=sim.contest(t.id);
+            if(b!=null&&sim.turn>=b.arrival)b.civilians++;
+        }
+        t.order=Math.max(0,t.order-2);
+        t.households=watch.book.occupied(t.id);changed();
+    }
+    boolean allowed(ServerPlayer p){
+        return !world.getServer().isDedicatedServer()&&world.getServer().isSingleplayerOwner(p.getGameProfile())&&p.level==world;
+    }
+    void toggle(ServerPlayer p,boolean value){
+        if(!allowed(p)||sim.charter==value)return;
+        if(value&&!sim.accepts()){
+            watch.court.chat(p,"陛下，民心不足，开拓队拒绝出发。按 J → R 查看。");return;
+        }
+        sim.permit(value);
+        if(value&&sim.realms[0].launches==0&&sim.send(geo,sim.realms[0],ledger::reserved))reserve();
+        p.displayClientMessage(new TextComponent(value?"§6橙旗拓境令已签发，王室自备物资。":"§e暂停新派遣。旧镇照常生产，在途队伍继续行动。"),true);
+        changed();
+    }
+    void announce(String text){
+        for(var p:world.players())p.displayClientMessage(new TextComponent("§6◆ §e拓境志  §7·  §f"+text),false);
+    }
+    boolean open(BlockPos pos){
+        for(Town t:sim.towns)if(!t.fallen()&&Survey.dist(t.x,t.z,pos.getX(),pos.getZ())<72)return false;
+        return true;
+    }
+    int fieldOwner(int x,int z,int otherwise){
+        int best=9999,owner=otherwise;
+        for(var t:sim.towns)if(!t.fallen()&&t.stage>0){
+            int d=Survey.dist(t.x,t.z,x,z);
+            if(d<t.zone()&&d<best){best=d;owner=t.occupier;}
+        }
+        return owner;
+    }
+    public void step(){
+        if(world.getServer().getPlayerList().getPlayers().isEmpty())return;
+        long stamp=world.getGameTime();
+        ledger.claims.finish(world);
+        checkMarches();
+        int work=0;
+        while(work<96){
+            Integer id=watch.chart.growing.poll();
+            if(id==null)break;
+            ledger.wild.set(id);work++;
+        }
+        if(work!=0)ledger.setDirty();
+        if(sim.clock<0){sim.clock=stamp;sim.remainder=PERIOD-80;changed();}
+        long dt=stamp-sim.clock;sim.clock=stamp;
+        if(dt>0)sim.remainder+=(int)Math.min(dt,PERIOD);
+        if(sim.remainder>=PERIOD){
+            sim.remainder-=PERIOD;
+            int count=sim.towns.size(),captures=sim.taken,falls=sim.deserted,last=sim.claimed,before=sim.completed;
+            int oldDepartures=sim.emigrants;
+            sim.advance(geo,ledger::reserved,watch.wildEnabled());
+            muster.recall();workers.recall();
+            watch.court.map.refresh();
+            if(sim.emigrants>oldDepartures){
+                workers.depart();
+                if(sim.emigrants==1||sim.emigrants%3==0)announce("有臣民携带行李离开了橙旗领地。");
+            }
+            if(sim.towns.size()!=count){
+                reserve();
+                var start=sim.towns.get(sim.towns.size()-1);
+                if(count==0)announce("第一支斥候已出发。按 J 打开图志，再按 Tab 查看。");
+                else if(start.builder==0)announce("橙旗斥候正前往"+start.name+"。");
+            }
+            if(last<1&&sim.claimed>0)announce("第一处新营已立旗，可在拓境志中选中并指路。");
+            if(before==0&&sim.completed>0)announce("首座领主堡的物资已经备齐，靠近边镇可查看实际施工。");
+            if(falls==0&&sim.deserted>0)announce("边地出现了荒镇，国史已记下缘由。");
+            if(captures==0&&sim.taken>0)announce("第一处边镇易帜，可在国史中查看。");
+            changed();
+        }
+        if((stamp%100)==0)ledger.setDirty();
+        if(world.players().isEmpty())return;
+        buildNext(stamp);
+    }
+    void checkMarches(){
+        if(!sim.wars.isEmpty()){
+            muster.remember();
+            if(!watch.wildEnabled()&&sim.standDown(world.getDifficulty()==net.minecraft.world.Difficulty.PEACEFUL?"和平":"停战")){
+                muster.recall();announce("战事中止，生还者归队。军费与损失见战局。");changed();
+            }
+        }
+        if(!sim.journeys.isEmpty())workers.remember();
+    }
+    void hold(Town t,int why){
+        if(t.hold==why)return;
+        t.hold=why;t.blockedAt=why==DRAGON?-2:why==OBSTRUCTED?t.cursor:-1;
+        changed();
+    }
+    void buildNext(long stamp){
+        // At most one real work slice per tick. Even an old frozen camp is probed
+        // again on a visit, without consuming a task, removing a block or forcing a chunk.
+        int n=sim.towns.size();
+        for(int j=0;j<n;j++){
+            var t=sim.towns.get((j+round)%n);
+            if(t.stage<=t.made||t.stage<=0||!t.fallen()&&!sim.active(t.occupier)||t.fallen()&&t.firstRound>0)continue;
+            var center=new BlockPos(t.x,t.y,t.z);
+            if(!near(center,81))continue;
+            if(watch.court.stopped(t)){hold(t,ALARM);continue;}
+            if(sim.contest(t.id)!=null){hold(t,SIEGE);continue;}
+            if(t.occupier==0&&watch.court.loyalty()<55&&stamp%(watch.court.loyalty()<30?3:2)!=0)continue;
+            if(!works.safeCell(t)){hold(t,UNLOADED);continue;}
+            if(hazard.getOrDefault(t.id,0L)<=stamp||t.hold!=DRAGON&&t.blockedAt==-2){
+                hazard.put(t.id,stamp+20);
+                if(Watch.nearDragon(world,center,34)){hold(t,DRAGON);continue;}
+                if(t.hold==DRAGON)hold(t,OPEN);
+            }
+            if(t.hold==DRAGON)continue;
+            var plan=Charter.plan(t);
+            if(t.frozen&&!works.reopen(t,plan,stamp))continue;
+            if(t.lastNear==0||stamp-t.lastNear>1000)t.advanceTo=Math.max(t.advanceTo,t.stage>1?t.stage:0);
+            t.lastNear=stamp;
+            if(t.hold!=OBSTRUCTED&&t.hold!=CREW)hold(t,OPEN);
+            works.advance(t,plan);
+            round=(j+round+1)%n;
+            break;
+        }
+    }
+    void pulse(){
+        workers.clear();
+        for(Town t:sim.towns){
+            if(t.stage<=0){workers.road(t);continue;}
+            if(!t.surveyed||t.made<1||!near(new BlockPos(t.x,t.base,t.z),92)||!works.safeCell(t))continue;
+            Charter plan=Charter.plan(t);
+            works.recolor(t,plan);
+            if(t.fallen())continue;
+            Site site=Charter.base(t);
+            int ix=0;
+            for(var h:plan.homes){
+                if(h.rank()<=t.made&&watch.settleBudget>0&&!watch.court.stopped(t)&&sim.contest(t.id)==null&&
+                   watch.book.repopulate(world,t,site,h.home(),ix))watch.settleBudget--;
+                ix++;
+            }
+            int count=watch.book.occupied(t.id);
+            String state=watch.book.condition(t.id);
+            if(t.households!=count||!state.equals(t.censusNote)){t.households=count;t.censusNote=state;changed();}
+            if(!t.frozen&&t.made>=2&&(previous+t.id)%5==0)watch.book.reconcile(world,t,plan);
+            ix=0;
+            for(var p:plan.posts){
+                var sentry=p.station();
+                if(p.rank()<=t.made&&muster.usable(t,ix)){
+                    var s=site.at(sentry.x(),sentry.floor()+1,sentry.z());
+                    var e=site.at(sentry.toX(),sentry.floor()+1,sentry.toZ());
+                    watch.garrison(t.occupier,sentry.role(),2000+t.id*8+ix,s,e);
+                }
+                ix++;
+            }
+            if(!watch.court.stopped(t)){
+                workers.collect(t,plan);
+                causeway.build(t);
+            }
+        }
+        for(var mission:sim.journeys)workers.caravan(mission);
+        for(var war:sim.wars)muster.deploy(war);
+        for(ServerPlayer p:world.players()){
+            if(synced.add(p.getUUID())||dirty||previous%5==0)send(p);
+        }
+        previous++;
+        dirty=false;
+    }
+    void send(ServerPlayer p){Chronicle.send(p,this);}
+    void remove(UUID uuid){synced.remove(uuid);}
+    boolean obsolete(Retainer unit){
+        if(unit.campaign!=0)return muster.ended(unit);
+        if(unit.route&&unit.orderExpiry<=world.getGameTime())return true;
+        if(unit.slot>=2000&&unit.slot<2500){
+            var t=sim.town((unit.slot-2000)/8);
+            return t==null||unit.house()!=t.occupier;
+        }
+        return false;
+    }
+    void escort(Town town,BlockPos origin,Pioneer[] party){
+        int project=town.id,crest=town.occupier,tx=town.x,tz=town.z;
+        if(Arrays.stream(party).allMatch(Objects::isNull))return;
+        if(!watch.wildEnabled()||!near(origin,78)
+           ||!Watch.loaded(world,origin,17)||Watch.nearDragon(world,origin,33)||
+           Math.max(Math.abs(origin.getX()),Math.abs(origin.getZ()))<580)return;
+        double distance=Math.max(1,Math.hypot(tx-origin.getX(),tz-origin.getZ()));
+        int vx=(int)Math.round((tx-origin.getX())*10/distance),vz=(int)Math.round((tz-origin.getZ())*10/distance);
+        for(int i=0;i<3;i++){
+            if((town.escortLosses&(1<<i))!=0)continue;
+            int off=(i-1)*3;
+            int x=origin.getX()+off*vz/10,z=origin.getZ()-off*vx/10;
+            var ground=ground(world,x,z);var end=ground(world,x+vx,z+vz);
+            if(ground==null||end==null)continue;
+            int key=4000+project*4+i;
+            var unit=watch.active.get(key);
+            if(unit==null&&watch.postBudget>0&&watch.active.size()<Watch.MAX){
+                if(watch.spawn(crest,i,key,ground,end,true)){
+                    unit=watch.active.get(key);unit.convoy=project;unit.route=true;watch.postBudget--;
+                }
+            }
+            if(unit!=null){unit.party=party;unit.start=ground;unit.end=end;unit.arrived=false;unit.orderExpiry=world.getGameTime()+65;}
+        }
+    }
+}

@@ -1,0 +1,75 @@
+# 龙冠诸国 · 从源码复建 / Rebuilding Dragonhold Kingdoms
+
+[检查点记录 / Checkpoints](CHECKPOINTS.md) · [构建输入 / Locked inputs](build-inputs.json) · [MIT](LICENSE)
+
+## 范围与许可 / Scope and license
+
+本目录包含模组运行代码、Mixin、客户端、全部打包资源、原创美术与建筑生成脚本、数值勘测输入、构建工具和回归测试。项目作者发布的这些原创内容均采用 MIT 许可。地图输入为数值数组，`people.txt` 是 84 名游戏村民的外观索引。这里不包含真实玩家世界、登录信息、Minecraft 本体、第三方模组或启动器缓存。
+
+The MIT license covers this project's original code, tests, build tools, resource generators, authored assets and documentation. Third-party works retain their own licenses. The numerical terrain inputs contain no player saves. The 84 identifiers in `people.txt` identify villager entities. Obtain Minecraft, Forge and optional mods separately.
+
+为逐字节重现历史成品，CP0 原样保留了 1.2.1 内部的历史声明。作者对本次公开的原创内容明确授予 MIT 许可，历史包内的旧声明不限制这份授权。
+CP0 preserves the historical metadata of the original 1.2.1 binary for verification. The MIT grant for the original project materials published here applies despite the earlier notice in that snapshot.
+
+## 在干净环境中构建 / Clean build
+
+用对应标签新建检出，保留 `.gitattributes` 规定的文件字节。编译时请保留已经提交的资源，不要先重画贴图。以下 PowerShell 命令在含 `build.py` 的目录内执行。
+
+Use a fresh checkout of the selected tag. Run these commands from the directory containing `build.py`. Keep the checked-in resource bytes. No graphical client or save is required for compilation.
+
+- Windows x64，Microsoft OpenJDK 21.0.9+10 LTS 编译，目标 Java 17。CPython 3.14.0，zlib 1.3.1.zlib-ng。无头游戏测试另用 Temurin 17.0.2+8。
+- Minecraft Java 1.18.2，Forge 40.3.12，MCP 1.18.2-20220404.173914。用合法安装生成游戏库、客户端补丁和映射。将 `MC_HOME` 指向有 `libraries` 与 `versions` 的游戏目录，将 `DK_INSTANCE` 设置为实际实例文件夹名。客户端文件为 `versions/<id>/<id>.jar`。若启动器使用继承式实例，可在独立构建目录按此布局提供原版客户端和库。
+- Provide the client JAR under `versions/<id>/<id>.jar` and the libraries, Forge installer outputs and mappings under `libraries`. The manifest lists the exact relative paths and file hashes from the reference build. The build reads those files locally and downloads Tiny Remapper 0.10.4 from Fabric Maven on first use, checking its pinned SHA-256 before execution. Do not commit or redistribute the game files.
+- Enter your local paths at the prompts. A different JDK, compressor or installer output can affect byte-for-byte comparisons. The reference build deliberately ignores unrelated JARs outside the manifest.
+
+```powershell
+$env:JAVA_HOME = Read-Host 'JDK 21 home'
+$env:DK_JAVA17_HOME = Read-Host 'JDK 17 home'
+$env:MC_HOME = Read-Host 'Minecraft root directory'
+$env:DK_INSTANCE = Read-Host 'Instance folder name'
+python -B build.py inputs
+python -B build.py
+Get-ChildItem -LiteralPath .build -File -Filter 'DragonholdKingdoms-*.jar' | Get-FileHash -Algorithm SHA256
+```
+
+输出目录为 `.build`。按 CHECKPOINTS.md 的文件名和 SHA-256 核验。每个检查点都用独立目录，不跨版本复用缓存。构建脚本不会安装成品或写入存档。
+Compare the output in `.build` to the named checkpoint. Use a fresh directory per checkpoint. Building does not install the mod.
+
+## 验证 / Checks
+
+`links.py` 验证重映射后的类引用。推演和升级测试按需使用已发布的历史包。下列下载只写入构建目录，测试脚本会核验历史包散列。也可以从 GitHub Releases 手动下载同名文件。
+The logic and upgrade comparisons use pinned historical JARs in `.build`. The checks never require installing those JARs into a live instance.
+
+```powershell
+python -B tests/links.py
+foreach ($v in '1.1.0','1.2.0','1.2.1') {
+    gh release download "v$v" --repo kenny245/Dragonhold-Kingdoms --pattern "DragonholdKingdoms-$v-forge-1.18.2.jar" --dir .build --skip-existing
+}
+python -B tests/replay.py
+python -B tests/rules.py
+python -B tests/quiet.py
+python -B tests/quiet.py reuse border
+python -B tests/quiet.py reuse upgrade
+python -B tests/quiet.py reuse cold
+```
+
+Forge 无头测试采用 Windows 下已安装的 1.18.2 Forge 实例提供的 `<id>.json`，需要 BootstrapLauncher、JVM 参数和库清单。只使用隔离服务端与临时世界。测试类只注入成品副本。用可信的本地实例描述文件，勿分享含账号或私人路径的配置。
+
+The Forge harness uses the local Forge bootstrap main class, JVM arguments and library list in the installed instance's `<id>.json`. The test launch target runs server-side GameTest worlds in isolation. Never share launcher profiles. Run the first test without `reuse` whenever the checkout or test code changes.
+
+冰火联动验证需另装相应版本的 Ice and Fire 与 Citadel。若存在 Dragonhold Ward 或绯契，测试也会加载它们。本机参考组合的散列在 `optionalTestMods` 中。
+Optional integration runs require Ice and Fire 2.1.13 and Citadel 1.11.3. Dragonhold Ward and Higan are loaded when present. The reference configuration lists their exact hashes.
+
+```powershell
+python -B tests/quiet.py reuse ice
+python -B tests/quiet.py reuse border ice
+```
+
+`art/` 保存资源生成代码和输入。只想编译 JAR 时不需要美术工具。按需使用 Pillow、NumPy、SciPy 运行 `raiment.py`、`marches.py`、`frontier.py`、`vellum.py` 和 `survey.py`。在单独副本中重新生成以免盖掉检查点资源。
+Resource regeneration is optional. The build uses the checked-in outputs. The companion gallery generator expects separate photographs and is independent of the mod build.
+
+## 恢复 / Recovery
+
+从检查点标签检出并重新构建，或下载该标签对应的源文件。公开稳定版仍以 [Releases](https://github.com/kenny245/Dragonhold-Kingdoms/releases) 为准。切换程序版本前退出游戏，保存整个世界的副本。回退时恢复与程序配套的世界，避免单独回退一个账本。
+
+Use the tag to recover the source. Stable player downloads are listed under Releases. Before changing builds, close the game and keep a full copy of the world. Roll back the program and its matching world together.
