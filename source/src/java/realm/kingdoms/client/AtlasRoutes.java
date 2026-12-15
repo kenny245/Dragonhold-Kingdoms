@@ -11,7 +11,8 @@ import static realm.kingdoms.client.AtlasNames.*;
 final class AtlasRoutes {
     private AtlasRoutes(){}
     static boolean hostile(int a,int b){
-        return Crown.foes(a,b);
+        var current=Chronicle.current;
+        return current==null?Crown.foes(a,b):current.foes(a,b);
     }
     record Rivals(String detail,int count){}
     static Rivals enemies(int house){

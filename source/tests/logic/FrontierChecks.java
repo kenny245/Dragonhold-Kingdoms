@@ -492,6 +492,8 @@ public final class FrontierChecks {
         AccountChecks.audit();
         WritChecks.run();
         ThroneChecks.run();
+        DynastyChecks.run();
+        DiplomaticChecks.run();
         ContinuityChecks.run();
         PolicyChecks.run();
         oldCentre();historic(Path.of(args[0]));

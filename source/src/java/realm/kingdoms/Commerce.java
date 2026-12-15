@@ -29,15 +29,20 @@ final class Commerce {
             if(paddock!=null)paddock=paddock.immutable();
         }
     }
-    record Policy(int tariffBasisPoints,boolean goods,boolean official,boolean luxury,long revision){
+    record Policy(int tariffBasisPoints,boolean goods,boolean official,boolean trade,long revision){
         Policy {
             if(tariffBasisPoints<0||tariffBasisPoints>10_000)throw new IllegalArgumentException("Invalid tariff");
+        }
+        // A trade pact adds six percentage points to a regular retail
+        // discount. It cannot cancel a judicial surcharge or exceed 20%.
+        int adjustment(int personal){
+            return trade&&personal<=0?Math.max(-20,personal-Diplomacy.TRADE_REDUCTION):personal;
         }
         TradeStatus permission(Goods.Line line){
             if(line.kind()==Goods.Kind.CHANGE)return OK;
             if(!goods)return EMBARGO;
             if(!official&&line.kind()==Goods.Kind.ORDER)return OFFICIAL;
-            if(!luxury&&line.luxury())return LUXURY;
+            if(!official&&line.luxury())return LUXURY;
             return OK;
         }
     }

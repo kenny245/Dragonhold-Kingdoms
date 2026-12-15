@@ -142,10 +142,12 @@ if __name__=='__main__':
   'serviceLoss':[('worldServices7','worldServicesLost','worldServicesLostAgain')],
   'cityServices':[(f'worldServices{h}',) for h in (3,7)],
   'capitalYards':[(f'worldYardStart{h}',f'worldYardResume{h}',f'worldYardBack{h}') for h in (3,7)],
+  'treatyRoad':[('worldGrain','worldIron','worldLamp','worldTreaty','worldTreatyReturn','worldTreatyEnd')],
   'grainRoad':[('worldGrain','worldIron','worldLamp')],
   'convoys':[('worldRoute','worldRouteDue','worldRouteReturn')],
   'markets':[('worldCity','worldCityReopen')],
   'continental':[('worldMap','worldMapReopen')],
+  'diplomacy':[('crownPact','crownTruce','crownPeace')],
   'throne':[('crownVacancy','crownDeputy','crownAccession','crownReopen')],
   'terrainMod':[('worldModTour','worldModReturn')],
   'settings':[('worldFlat',),('worldNoStructures',),('worldLarge',),('worldSingle',)],
@@ -167,7 +169,7 @@ if __name__=='__main__':
   'books':[('guard0','guard1','guard2'),('all0',),('noBackup0',)],
   'sites':[('sites0','sites1','sites2')]
  }
- single={'crownTrade','crownTradeWalk','cityAssets','worldGrid','worldBaseline','worldSlope','worldProfile','worldTerrain','full','scale','atlas','yielding','royals','crownLand','crownTax','crownWrits','crownService','regicide','crownPlayer',
+ single={'crownDesk','worldCampaigns','crownTrade','crownTradeWalk','cityAssets','worldGrid','worldBaseline','worldSlope','worldProfile','worldTerrain','full','scale','atlas','yielding','royals','crownLand','crownTax','crownWrits','crownService','regicide','crownPlayer',
          'crownReview','capitalFresh','capitalBeds','capitalTravel','towns','claims','notices','ownerOrders',
          'netherBorder','auditSites','walls','routes','crew','cargo','types','loss','border','compile'}
  args=[arg for arg in sys.argv[1:] if arg not in ('ice','reuse')] or ['full']

@@ -163,7 +163,7 @@ public final class FrontierBook extends Screen {
         if(!m.outworks.plans.isEmpty())button(g,AtlasNames.tr("yard.short"),195,217,54,in(mx,my,195,217,54,15),false);
         if(!m.convoys.lanes.isEmpty())button(g,AtlasNames.tr("trade.short"),195,235,54,in(mx,my,195,235,54,15),false);
         button(g,"声望  R",195,15,54,in(mx,my,195,15,54,15),false);
-        button(g,"王廷  4",137,15,54,in(mx,my,137,15,54,15),false);
+        button(g,RoyalText.words("王廷  4","Court 4"),137,15,54,in(mx,my,137,15,54,15),false);
         String legend="◆ 勘察    ■ 聚落    红线 远征";
         int size=font.width(legend)+14;
         int legendCenter=m.convoys.lanes.isEmpty()?133:103;
@@ -173,7 +173,7 @@ public final class FrontierBook extends Screen {
     private void heading(PoseStack g,Expanse m,int mx,int my){
         button(g,"图志",267,11,44,in(mx,my,267,11,44,15),false);
         button(g,"拓境",315,11,44,in(mx,my,315,11,44,15),mode==0);
-        button(g,"国史",363,11,44,in(mx,my,363,11,44,15),mode==1);
+        button(g,RoyalText.words("国史","History"),363,11,44,in(mx,my,363,11,44,15),mode==1);
         button(g,"战局",411,11,44,in(mx,my,411,11,44,15),mode==2);
         mid(g,"×",469,15,in(mx,my,459,11,18,15)?WHITE:GOLD);
         for(int h=0;h<8;h++){
@@ -183,7 +183,7 @@ public final class FrontierBook extends Screen {
             if(focus)tip=Crown.of(h).name();
         }
         text(g,Crown.of(realm).name(),LEFT,61,GOLD);
-        right(g,mode==0?"边镇 "+m.count(realm)+"   民 "+m.people(realm)+"   军 "+m.realms[realm].men:mode==1?"世界纪事  ·  "+m.log.size():"边境战事  ·  "+m.wars.size(),RIGHT,61,PALE);
+        right(g,mode==0?"边镇 "+m.count(realm)+"   民 "+m.people(realm)+"   军 "+m.realms[realm].men:mode==1?RoyalText.words("近期  ·  ","Recent  ·  ")+m.log.size():"边境战事  ·  "+m.wars.size(),RIGHT,61,PALE);
         line(g,73);
     }
     private String condition(Expanse m,Town t){
@@ -315,7 +315,7 @@ public final class FrontierBook extends Screen {
             if(in(mx,my,LEFT,y,210,14))tip=(l.at==0?"开局":"第 "+l.at+" 轮")+"  ·  "+l.text;
         }
         button(g,"较新",LEFT,235,48,in(mx,my,LEFT,235,48,15),false);
-        mid(g,"点记录寻址",MID,239,MUTED);
+        button(g,RoyalText.words("历代  H","Archives  H"),MID-50,235,100,in(mx,my,MID-50,235,100,15),false);
         button(g,"较早",RIGHT-48,235,48,in(mx,my,RIGHT-48,235,48,15),false);
     }
     private void battle(PoseStack g,Expanse m,int mx,int my){
@@ -427,6 +427,7 @@ public final class FrontierBook extends Screen {
                 if(ix>=0){Line l=m.log.get(ix);if(l.where>0)focus(l.where);else if(l.a>=0&&l.a<8)select(l.a);}
                 return true;
             }
+            if(in(x,y,MID-50,235,100,15)){RoyalBook.history(this,realm);return true;}
             if(in(x,y,LEFT,235,210,15)){offset=Math.max(0,offset+(x<MID?-10:10));orient(m);turn();return true;}
         }else if(in(x,y,LEFT,117,210,96)){
             int ix=(y-117)/48;
@@ -447,6 +448,7 @@ public final class FrontierBook extends Screen {
             turn();minecraft.setScreen(new TradeRoads(this));return true;
         }
         if(key.matches(code,scan)){onClose();return true;}
+        if(mode==1&&code==GLFW.GLFW_KEY_H){RoyalBook.history(this,realm);return true;}
         switch(code){
           case GLFW.GLFW_KEY_TAB->back();
           case GLFW.GLFW_KEY_4->council();

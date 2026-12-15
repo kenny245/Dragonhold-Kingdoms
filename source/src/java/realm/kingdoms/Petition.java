@@ -31,7 +31,7 @@ public enum Petition {
             else t.accounts.supply(m,t,job,20);
         }
         t.order=clip(t.order+(grant?4:-6),1,100);
-        if(n!=null)n.remember(m.turn,(this==APPEAL)==grant?OVERRULED:UPHELD,r.peers.ruler);
+        if(n!=null)n.remember(m,(this==APPEAL)==grant?OVERRULED:UPHELD,r.peers.ruler,Peerage.Source.DECREE);
         if(this==APPEAL)t.rationAppeal=false;
         t.reviewAfter=m.turn+DAY;
         m.note(t.occupier,-1,0,t,t.name+" · "+text+(grant?"，准奏，民心 +4":"，驳回，民心 −6"));

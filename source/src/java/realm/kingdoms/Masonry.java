@@ -333,7 +333,11 @@ final class Masonry {
         if(t.cursor>=todo.size()){
             t.made++;t.cursor=0;t.stepPct=0;t.paint=-2;
             delay=12;
-            if(!t.fallen())front.sim.note(t.occupier,-1,1,t,t.name+" · "+Expanse.RANK[t.made]+"完工");
+            if(!t.fallen()){
+                front.sim.note(t.occupier,-1,1,t,t.name+" · "+Expanse.RANK[t.made]+"完工");
+                if(t.made==4||t.made==6)front.sim.annals[t.occupier].town(front.sim.turn,t,
+                    t.made==4?Annals.Kind.TOWN:Annals.Kind.CASTLE,-1);
+            }
             front.changed();
         }
     }

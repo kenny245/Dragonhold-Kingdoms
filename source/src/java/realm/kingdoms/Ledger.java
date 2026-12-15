@@ -32,6 +32,39 @@ final class Ledger extends SavedData {
             return ledger;
         },Ledger::new);
     }
+    /** Required before Gson constructs a fresh object with default values.
+     * New records with a missing list must not look like an older book. */
+    private static void government(com.google.gson.JsonObject raw){
+        var office=BookIO.object(raw.get("diplomacy"),"version","next","pairs");
+        var pairs=office.getAsJsonArray("pairs");
+        if(pairs.size()!=Diplomacy.COUNT)throw new IllegalStateException("Missing agreements");
+        for(var pair:pairs){
+            var p=BookIO.object(pair,"low","high","revision","since","until","credit",
+                "clashes","last","relation","retry","reason");
+            if(p.getAsJsonArray("retry").size()!=4)throw new IllegalStateException("Invalid diplomatic terms");
+            if(p.has("pending"))BookIO.object(p.get("pending"),
+                "id","from","to","author","recipient","revision","offered","expires","action","motive");
+        }
+        var books=BookIO.object(raw,"annals").getAsJsonArray("annals");
+        if(books.size()!=8)throw new IllegalStateException("Incomplete royal registers");
+        for(var book:books){
+            var a=BookIO.object(book,"version","house","serial","districts","legacy",
+                "reigns","claims","events","periods","priorReigns","priorEvents");
+            if(a.getAsJsonArray("reigns").size()>Annals.REIGNS||a.getAsJsonArray("events").size()>Annals.EVENTS||
+                a.getAsJsonArray("periods").size()>Annals.PERIODS||a.getAsJsonArray("claims").size()>Expanse.CAP+3)
+                throw new IllegalStateException("Oversized royal register");
+            for(var r:a.getAsJsonArray("reigns")){
+                var row=BookIO.object(r,"dynasty","began","number","who","at","end","name","how");
+                if(!row.getAsJsonPrimitive("name").isString())throw new IllegalStateException("Invalid royal name");
+            }
+            for(var c:a.getAsJsonArray("claims"))BookIO.object(c,"who","dynasty","began","number");
+            for(var e:a.getAsJsonArray("events")){
+                var row=BookIO.object(e,"at","dynasty","site","other","who","value","kind","name");
+                if(!row.getAsJsonPrimitive("name").isString())throw new IllegalStateException("Invalid event name");
+            }
+            for(var p:a.getAsJsonArray("periods"))BookIO.object(p,"first","reigns","events");
+        }
+    }
     static Ledger read(CompoundTag n){
         var data=new Ledger();
         BookIO.require(n,Tag.TAG_BYTE_ARRAY,"History");
@@ -53,6 +86,8 @@ final class Ledger extends SavedData {
                 "relay","viaX","viaZ","need","report","delivered","received","sourceTurn","departures","cycle",
                 "allowance","revoked","lost","health","halted");
         }
+        if(edition>=Expanse.GOVERNMENT_EDITION)government(raw);
+        else if(raw.has("annals")||raw.has("diplomacy"))throw new IllegalStateException("Unversioned royal register");
         if(edition>=16){
             BookIO.object(raw,"continent");
             data.pages.read(n);
@@ -65,7 +100,16 @@ final class Ledger extends SavedData {
                 if(!person.getAsJsonPrimitive("health").isNumber())throw new IllegalStateException("Invalid peer health");
                 if(edition>=7){
                     BookIO.object(person,"loyalty","trust","fear","memories");
-                    for(var memory:person.getAsJsonArray("memories"))BookIO.object(memory,"turn","deed","peer");
+                    boolean current=edition>=Expanse.GOVERNMENT_EDITION;
+                    if(current)BookIO.object(person,"legacyMemories");
+                    int legacy=current?JSON.fromJson(person.get("legacyMemories"),int.class):0;
+                    for(var memory:person.getAsJsonArray("memories")){
+                        var item=BookIO.object(memory,"turn","deed","peer");
+                        if(!current)continue;
+                        if(legacy-->0){
+                            if(item.has("source")||item.has("office"))throw new IllegalStateException("Invalid prior memory");
+                        }else BookIO.object(item,"source","office");
+                    }
                 }
             }
         }

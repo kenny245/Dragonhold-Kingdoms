@@ -37,6 +37,11 @@ public final class Watch {
     final Court court;
     private final String unavailable;
     static Frontier border(ServerLevel w){return live!=null&&live.world==w?live.frontier:null;}
+    static boolean foes(Level world,int a,int b){
+        var f=world instanceof ServerLevel w?border(w):null;
+        var sim=f!=null?f.sim:world.isClientSide?Chronicle.current:null;
+        return sim==null?Crown.foes(a,b):sim.foes(a,b);
+    }
     private final Random patrolRng;
     final boolean marked;
     Opening opening;
@@ -62,6 +67,10 @@ public final class Watch {
         f.addListener(Watch::tick);f.addListener(Watch::stop);
         f.addListener(Watch::logout);
         f.addListener(Watch::returnToAtlas);
+        f.addListener(net.minecraftforge.eventbus.api.EventPriority.NORMAL,false,
+            PlayerEvent.PlayerChangedDimensionEvent.class,Watch::invalidateDesk);
+        f.addListener(net.minecraftforge.eventbus.api.EventPriority.NORMAL,false,
+            PlayerEvent.PlayerRespawnEvent.class,Watch::invalidateDesk);
         f.addListener(net.minecraftforge.eventbus.api.EventPriority.LOWEST,true,
             net.minecraftforge.event.world.WorldEvent.CreateSpawnPosition.class,Opening::spawn);
         f.addListener(net.minecraftforge.eventbus.api.EventPriority.LOWEST,false,
@@ -132,6 +141,10 @@ public final class Watch {
             if(live.frontier!=null)live.frontier.send(p);
             Reputation.send(live.court,p);
         }
+    }
+    private static void invalidateDesk(PlayerEvent e){
+        if(live!=null&&live.frontier!=null&&e.getPlayer() instanceof ServerPlayer p&&p.getServer()==live.world.getServer())
+            live.frontier.remove(p.getUUID());
     }
     private static void logout(PlayerEvent.PlayerLoggedOutEvent e){
         if(live!=null&&e.getPlayer() instanceof ServerPlayer p){
@@ -228,7 +241,7 @@ public final class Watch {
                 // Streaming, cancellation and despawn are not confirmations.
                 it.remove();continue;
             }
-            if((frontier!=null&&frontier.obsolete(u))||(u.sortie&&u.campaign==0&&(u.tickCount>2500||safeZone(u.blockPosition())||!wildEnabled()))
+            if(u.dismissedPatrol()||(frontier!=null&&frontier.obsolete(u))||(u.sortie&&u.campaign==0&&(u.tickCount>2500||safeZone(u.blockPosition())||!wildEnabled()))
                 ||!nearby(u.blockPosition(),u.sortie?106:118)
                 ||(!u.sortie&&!nearby(u.start,120))||u.getY()<world.getMinBuildHeight()){
                 u.discard();it.remove();
@@ -458,17 +471,19 @@ public final class Watch {
             if(primary==0&&frontier==null&&!marked)primary=1;
             double min=Double.MAX_VALUE;
             for(var site:chart.sites){
-                if(site.house()==0||!Crown.foes(primary,site.house()))continue;
+                if(site.house()==0||!foes(world,primary,site.house()))continue;
                 double d=site.d2(x,z);
                 if(d<min){enemy=site.house();min=d;}
             }
             if(primary>0&&primary<=7&&enemy==Crown.WOLVES&&t.serial%2==0){
-                var opponents=Crown.of(primary).enemies();
-                enemy=opponents[patrolRng.nextInt(2)];
+                var opponents=new ArrayList<Integer>();
+                for(int h=1;h<8;h++)if(foes(world,primary,h))opponents.add(h);
+                if(!opponents.isEmpty())enemy=opponents.get(patrolRng.nextInt(opponents.size()));
             }
             boolean both=t.serial++%3!=2;
             for(int i=0;i<(both?6:3);i++){
-                spawn(i<3?primary:enemy,i%3,10000+(patrolIndex++&0x7fffff),soldiers[i],path[i<3?1:23],true);
+                int rival=both?(i<3?enemy:primary):-1;
+                spawn(i<3?primary:enemy,i%3,10000+(patrolIndex++&0x7fffff),soldiers[i],path[i<3?1:23],true,r->r.rival=rival);
             }
             p.displayClientMessage(new TextComponent("§6◆  §f"+Crown.of(primary).regiment()+
                 (both?" §7与 §f"+Crown.of(enemy).regiment()+" §7在附近相遇":" §7正在附近巡视")),true);
@@ -478,7 +493,7 @@ public final class Watch {
     }
     static void engaged(Retainer a,Retainer b){
         Watch w=live;
-        if(w==null||w.world!=a.level||w.world.getGameTime()-w.lastNews<600)return;
+        if(w==null||w.world!=a.level||!foes(w.world,a.house(),b.house())||w.world.getGameTime()-w.lastNews<600)return;
         w.lastNews=w.world.getGameTime();
         var region=w.chart.nearest(a.getX(),a.getZ());
         if(region==null)return;

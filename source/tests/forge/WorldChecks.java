@@ -442,6 +442,8 @@ final class WorldChecks {
         if(phase.startsWith("worldServices")){ServiceChecks.run(this,phase);return;}
         if(phase.startsWith("worldYard")){YardChecks.run(this,phase);return;}
         if(phase.startsWith("worldRoute")){RouteChecks.run(this,phase);return;}
+        if(phase.startsWith("worldTreaty")){new TreatyTrade(this).run(phase);return;}
+        if(phase.equals("worldCampaigns")){ContinentalCampaigns.run(this);return;}
         if(phase.startsWith("worldCity")){CityChecks.run(this,phase);return;}
         if(phase.startsWith("worldMap")||phase.equals("worldGrid")){MapChecks.run(this,phase);return;}
         if(phase.equals("worldBaseline")){BaselineAtlas.visit(this);return;}

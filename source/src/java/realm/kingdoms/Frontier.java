@@ -28,6 +28,7 @@ final class Frontier {
     final Muster muster;
     final Audience audience;
     final YardWorks yards;
+    final RoyalDesk royal;
     private final Set<UUID> synced=new HashSet<>();
     private int round,previous,knownHeir;
     private final Map<Integer,Long> hazard=new HashMap<>();
@@ -55,7 +56,7 @@ final class Frontier {
             ledger.setDirty();
         }
         workers=new Labour(this);works=new Masonry(this);causeway=new Causeway(this);muster=new Muster(this);
-        audience=new Audience(this);
+        audience=new Audience(this);royal=new RoyalDesk(this);
         knownHeir=sim.realms[0].peers.line.heir;
         yards=new YardWorks(this);
         reserve();
@@ -271,6 +272,7 @@ final class Frontier {
             if(captures==0&&sim.taken>0)announce("第一处边镇易帜，可在国史中查看。");
             changed();
         }
+        royal.step();
         if((stamp%100)==0)ledger.setDirty();
         if(world.players().isEmpty())return;
         yards.step(stamp);
@@ -367,7 +369,7 @@ final class Frontier {
         dirty=false;
     }
     void send(ServerPlayer p){Chronicle.send(p,this);}
-    void remove(UUID uuid){synced.remove(uuid);}
+    void remove(UUID uuid){synced.remove(uuid);royal.remove(uuid);}
     boolean obsolete(Retainer unit){
         if(muster.released(unit))return true;
         if(unit.campaign!=0)return muster.ended(unit);
