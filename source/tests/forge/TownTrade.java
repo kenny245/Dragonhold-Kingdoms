@@ -23,28 +23,34 @@ final class TownTrade {
     }
     private long coins(){return new Tray(x.host).total();}
     private int wheat(){return new Tray(x.host).amount(new ItemStack(Items.WHEAT));}
-    private void select(int h,String service)throws Exception{
+    void select(int h,String service)throws Exception{
         var p=x.watch.chart.sites.stream().filter(s->s.house()==h&&s.type()==0).findFirst().orElseThrow();
+        select(p,service);
+    }
+    void select(Site p,String service)throws Exception{
         var plan=CityPlan.of(p);
         var m=plan.shops.stream().filter(s->s.profile().equals(service)&&s.phase()==0).findFirst().orElseThrow();
         var feet=m.feet(p);
         pos=m.block(p);
         CityChecks.load(x,feet,2);
-        int i=plan.trader(m);
-        var home=plan.homes.get(i);
-        var house=plan.lots.get(i).feet(p);
-        x.awaitEntity("market address",()->x.w.isPositionEntityTicking(house));
+        staff(p,plan.trader(m),feet,service);
+    }
+    void staff(Site p,int i,BlockPos feet,String service)throws Exception{
+        int h=p.house();
+        var home=Blueprint.forSite(p).beds.get(i);
+        var house=p.at(home.x(),home.floor()+1,home.z());
         UUID old=x.watch.book.tenant(p,i);
+        CityChecks.restore(x,house,old);
         if(old==null){
-            x.verify(x.watch.book.house(x.w,p,home,i),"merchant home "+m+" "+home+" "+x.w.getBlockState(house));
+            x.verify(x.watch.book.house(x.w,p,home,i),"merchant home "+p+" "+home+" "+x.w.getBlockState(house));
             old=x.watch.book.tenant(p,i);
-        }else CityChecks.restore(x,house,old);
+        }
         final UUID id=old;
         x.awaitEntity("merchant",()->x.w.getEntity(id)!=null);
         x.watch.landmarks.inspect(p);x.watch.court.map.discover(p);
         counter=Counters.find(x.host,pos);
         x.verify(counter!=null&&counter.merchant()==x.w.getEntity(id)&&counter.origin()==h&&
-            counter.services()==Counters.service(service),"actual duty at "+pos+" "+counter);
+            (counter.services()&Counters.service(service))!=0,"actual duty at "+pos+" "+counter);
         say("Shop "+service+" site="+p.label()+" stand="+feet.toShortString()+" stock="+counter.stall()+" seller="+id);
     }
     private TradeView open(){
@@ -56,7 +62,7 @@ final class TownTrade {
         for(int i=0;i<v.rows().size();i++)if(v.rows().get(i).id().equals(key))return i;
         throw new AssertionError("missing "+key);
     }
-    private void act(String key,int lots,TradeStatus expected){
+    void act(String key,int lots,TradeStatus expected){
         var v=open();
         int index=row(v,key);
         var line=v.rows().get(index);
@@ -68,15 +74,36 @@ final class TownTrade {
         x.verify(after==market.book.sequence,"rejected repeat");
         say("Real counter "+key+" x"+lots+" at "+line.unit()+" wallet="+coins()+" wheat="+wheat()+" sequence="+after);
     }
-    private void save()throws Exception{
+    void save()throws Exception{
         var file=x.host.saveWithoutId(new CompoundTag());
         NbtIo.writeCompressed(file,inventory.toFile());
         x.f.changed();x.watch.book.setDirty();
     }
-    private void restore()throws Exception{
+    void restore()throws Exception{
         x.host.load(NbtIo.readCompressed(inventory.toFile()));
         x.verify(market.book.recover(x.host,x.watch.court)==OK,"recovered purchase");
     }
+    private void changeKeeper()throws Exception{
+        var shop=counter;
+        var old=(net.minecraft.world.entity.npc.Villager)shop.merchant();
+        var site=x.watch.chart.sites.stream().filter(s->s.key()==shop.site()).findFirst().orElseThrow();
+        var plan=CityPlan.of(site);
+        var mark=plan.shops.stream().filter(a->a.block(site).equals(pos)).findFirst().orElseThrow();
+        int i=plan.trader(mark);long sequence=market.book.sequence;
+        old.setHealth(0);old.die(net.minecraft.world.damagesource.DamageSource.GENERIC);
+        x.watch.book.death(old,x.w.getGameTime());
+        x.verify(x.watch.book.tenant(site,i)==null,"vacancy confirmed");
+        x.clock(11999);
+        x.verify(!x.watch.book.house(x.w,site,plan.homes.get(i),i),"replacement too early");
+        x.clock(1);
+        select(site,"guild");
+        x.verify(counter.stall()==shop.stall()&&counter.merchant()!=old,"new merchant, same desk");
+        var v=open();
+        x.verify(v.rows().get(row(v,"order_wheat")).left()==0&&market.book.sequence==sequence&&coins()==150,
+            "seller replacement does not refill the order or pay twice");
+        say("ECO-03 new keeper "+counter.merchant().getUUID()+" same desk "+counter.stall()+" receipts="+sequence);
+    }
+
     void run(String phase)throws Exception{
         var player=x.host;
         if(phase.equals("worldGrain")){
@@ -97,6 +124,7 @@ final class TownTrade {
             x.verify(coins()==98&&wheat()==64,"partial delivery");
             act("order_wheat",4,SOLD);
             x.verify(coins()==150&&wheat()==0,"delivered only once");
+            changeKeeper();
             save();
         }else if(phase.equals("worldLamp")){
             restore();select(7,"guild");

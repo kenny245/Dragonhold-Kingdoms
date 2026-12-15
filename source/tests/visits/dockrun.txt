@@ -1,0 +1,3 @@
+look from_sea 5 0 1 8 314 180 -5 4100
+boat by_boat 5 0 0 0 307 90 5100
+look under_bridge 5 0 0 0 220 180 -8 11000

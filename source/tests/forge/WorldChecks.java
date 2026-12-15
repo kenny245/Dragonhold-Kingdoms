@@ -438,6 +438,11 @@ final class WorldChecks {
     }
     void run(String phase)throws Exception{
         if(Set.of("worldGrain","worldIron","worldLamp").contains(phase)){new TownTrade(this).run(phase);return;}
+        if(phase.startsWith("worldSpacing")){VillageContacts.run(this,phase);return;}
+        if(phase.startsWith("worldRevisit")){RevisitChecks.run(this,phase);return;}
+        if(phase.startsWith("worldSupply")){SupplyChecks.run(this,phase);return;}
+        if(phase.startsWith("worldServices")){ServiceChecks.run(this,phase);return;}
+        if(phase.startsWith("worldYard")){YardChecks.run(this,phase);return;}
         if(phase.startsWith("worldRoute")){RouteChecks.run(this,phase);return;}
         if(phase.startsWith("worldCity")){CityChecks.run(this,phase);return;}
         if(phase.startsWith("worldMap")||phase.equals("worldGrid")){MapChecks.run(this,phase);return;}

@@ -124,7 +124,11 @@ public final class Goods {
                 table.offer(SMITH,"coal",8,15,90,8,4);table.offer(FARM,"blackstone",16,18,85,8,4);
             }
             case 8->table.offer(FARM,"honey_bottle",2,16,95,6,3);
-            case 9->table.offer(FARM,"wheat",16,10,115,10,6);
+            case 9->{
+                // Shoreline starts can have kelp but no trees on the way to the market.
+                table.take(FARM,"kelp",8,8,10);
+                table.offer(FARM,"wheat",16,10,115,10,6);
+            }
             case 10->table.offer(FARM,"leather",4,20,100,6,3);
         }
         for(String change:List.of("mint_silver","split_silver","mint_gold","split_gold"))

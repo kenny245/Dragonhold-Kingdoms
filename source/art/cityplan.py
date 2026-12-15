@@ -33,6 +33,9 @@ class Markers:
             raise ValueError(('invalid or duplicate marker',id))
         if kind not in MARKS or (kind=='shop' and profile not in SERVICES) or (kind=='loot' and profile not in LOOT):
             raise ValueError((id,kind,profile))
+        # The persisted address format in Census includes this exact district segment.
+        if not re.fullmatch('[a-zA-Z0-9_]{1,48}',district):
+            raise ValueError(('invalid district',district,id))
         at=self.at(*at)
         stand=at if stand is None else self.at(*stand)
         m=Mark(kind,id,at,profile,stand,district,self.rank)

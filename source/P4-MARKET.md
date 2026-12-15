@@ -30,9 +30,21 @@
 
 In English, right-click a staffed counter. Use **Buy from shop**, **Sell to shop**, **Services & change** or **Routes & orders**. Choose with Tab and the arrow keys, press End for the largest lot count, then press Enter twice to review and confirm. F5 refreshes and H opens help. On the reputation page, G selects eight plain emeralds and C selects 800 copper. Press Enter to pay once.
 
+### 在龙冠堡开店
+
+1. 按图志键（默认 J）找龙冠堡会面点。在主世界，制图台的 X 和 Z 与会面点各相差至多 303 格。没有会面点的世界不会接管制图台。
+2. 在风盐集市或书店买一张商路图。找一位本地成年制图师认领的原版制图台，潜行将普通或发光物品展示框装在台上，再把图放进框里。挂在旁边墙上无效。
+3. 制图师清醒、在台边且没有和人交易时，右击露出的台面打开龙冠商铺。可出售常用物资、购买食品和书图、换币。右击村民仍可用绿宝石交易，潜行空手使用台面可制图。取下商路图即可关店。
+
+全城挂图柜台共用一份零售库存和收购额度。换人、换框、重摆制图台都不补货，重新挂图后须重新询价。柜台只读取现场，不建房、不派人、不占用床铺或工作点。原版保存框、图和工作点，商业记录仍用现有格式。若提示离岗，请检查制图师是否已认领这张台、是否在台边 12 格内。若他有床，床也要在会面点范围内。
+
+At Dragonhold, use a local adult cartographer's claimed table within 303 blocks of the meeting point on both X and Z. Buy a route chart at Windsalt Market or a bookshop. Sneak to attach a normal or glow item frame directly to the table, then place the chart in the frame. Use the exposed table to trade while the cartographer is on duty. Sneak with empty hands for cartography. Remove the chart to close. All such counters share stock and purchase limits.
+
 ## 地点接入
 
 公共入口为 `Mint.register(bus)` 与 `Commerce.register()`。世界侧的 `Counters.find(ServerPlayer, BlockPos)` 返回 `Commerce.Counter(site, stall, origin, owner, services, merchant, bed, paddock, revision)`。无法识别的方块返回 null，暂时离岗的商人字段为 null。地点取 Site.key() 或 Justice.FRONTIER 加边镇 ID。铺位取地点内稳定非负编号。原生国家 origin 决定商品，经营方 owner 决定司法、税费和政策。换旗及换人不改铺位号。bed 指客床床头，paddock 指马匹脚下空气方块，均可空。修订号仅在影响营业条件的事实改变时更新。
+
+玩家自设柜台的 site、stall、origin 和 owner 均为 0。额外的可选参数 posting 只在服务器本次会话内保留展示框中的商路图与已认领的原版工作点，换图或在原址重建时按对象身份判定旧报价失效。商铺报文和存档均不含这些引用。
 
 | 常量 | 位值 | 对应功能 |
 | --- | ---: | --- |
@@ -81,6 +93,7 @@ python -B tests/economy.py
 python -B build.py
 python -B tests/links.py
 python -B tests/quiet.py compile
+python -B tests/quiet.py reuse homeTradeRestart
 foreach ($scene in 'crownTrade','crownTradeWalk','marketRestart','ownerOrders','notices','full') {
     python -B tests/quiet.py reuse $scene
     if ($LASTEXITCODE) { throw "Failed $scene" }
@@ -92,6 +105,7 @@ python -B tests/market_gui.py zh reload en large
 - `tests/mint.py` 核对模型、尺寸、双语键、自掉落、合成和标签引用。实际配方与掉落另由无头游戏验证。
 - `tests/economy.py` 不加载游戏，独立按背包槽位组合求出可行性，逐笔比对交易前后币值和库存。同城交叉检查最优声望、关税、限时订单、铁镐、云杉加工木棍、玻璃加工玻璃板和极端优惠的村民收货。收益排行只统计满额直接跨城贸易。
 - `crownTrade` 在独立 Forge 世界检查已注册钱币和 14 个商品的真实方块放置、碰撞、光照与掉落，核对修理、换币、背包、歧义隔离和损坏档。
+- `homeTradeRestart` 依次启动两个 Forge 进程。夹具指定会面点、提供首张图和原版村民工位，现场检查原菜单、挂图范围、失效报价及实物交割。用买到的商路图开第二个柜台，重进核对两个工位、村民、钱币、库存、收购额度和收据。
 - `crownTradeWalk` 走真正的报价、交割、实体、客床、司法和包编解码，地点为测试场内的已绑定柜台。另以原有 `notices`、`ownerOrders` 和 `full` 验证既有交易、冷却、权限、抢占、个人案卷和民心。
 - `marketRestart` 一次仅运行一个无头游戏进程。准备记录之后、个人印记写入之后、市场收据之后分别只在隔离测试进程受控停止，必须收到精确的标志及退出码 86。每组从自己的世界重开，后两组再开一次，防止二次交货。仅个人印记组加载测试专用 `TradeCut`，正式程序没有中断测试钩子。
 - `tests/market_gui.py` 需要 Windows、可信本地 Forge 客户端、原资源和原生库。独立隐藏桌面、离线测试身份、无音频。只在 `.build/market-ui` 创建空白推荐模板和一次性测试 JAR。测试替换地点适配器，让同一个平滑石柜台先后代表谷市、商会和工坊，保留原事件、报文、报价、交割、客户端绘制和正常世界保存。此用例不测真实城际行程、选址、商人通勤或全城美术。
@@ -120,6 +134,8 @@ python -B tests/market_upgrade.py $jar123 $jar122
 坐标是一次性测试台的位置，每次随原版出生位置变化。英文与大比例使用真实 1920×1080 帧缓冲。第一次按窗口参数打开时标题栏把高度压为 1055，维度断言拒绝。测试窗改用独立桌面内的无边框显示，重新检查实际尺寸。首轮还发现工坊默认选中普通石英柱，测试误买；本地商品已优先列出，鼠标明确点选后才确认。
 
 ## 分支核验记录
+
+**玩家自设柜台，基于 e115d2f。** `homeTradeRestart` 首进 142 项、重进 16 项通过。以 208 个圆石、16 根橡木原木和空钱包开始，出售 192 个圆石和全部原木得 104 铜，换成 1 银 4 铜，再买图余 88 铜。第二台和重进后商路图库存均为 5 张，圆石额度为 0，收据 4 张。原制图师经验 23，原交易已用 1 次。测试曾误用成年前的行为记忆、仅设置睡眠姿势、只加载地形。分别改为读取当前记忆、实际认床入睡和派发实体区段回调后复跑。未实测图形客户端与自然就业。
 
 | 层次及提交 | 已观察结果 |
 | --- | --- |

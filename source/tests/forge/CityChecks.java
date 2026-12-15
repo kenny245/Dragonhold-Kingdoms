@@ -71,13 +71,16 @@ final class CityChecks {
     // GameTestServer is executing a synchronous scenario. Vanilla retrieves the
     // persisted residents only when its entity manager processes the disk queue.
     static void restore(WorldChecks x,BlockPos at,UUID expected)throws Exception{
+        restore(x,x.w,at,expected);
+    }
+    static void restore(WorldChecks x,ServerLevel level,BlockPos at,UUID expected)throws Exception{
         for(var field:ServerLevel.class.getDeclaredFields())if(field.getType()==PersistentEntitySectionManager.class){
             field.setAccessible(true);
-            var manager=(PersistentEntitySectionManager<?>)field.get(x.w);
+            var manager=(PersistentEntitySectionManager<?>)field.get(level);
             manager.updateChunkStatus(new ChunkPos(at),Visibility.TICKING);
             x.awaitEntity("tenant "+expected,()->{
                 manager.tick();
-                return x.w.getEntity(expected)!=null;
+                return expected==null?manager.areEntitiesLoaded(new ChunkPos(at).toLong()):level.getEntity(expected)!=null;
             });
         }
     }
@@ -152,7 +155,36 @@ final class CityChecks {
         say("Counter "+shop.toShortString()+" block="+x.w.getBlockState(shop));
         return roster;
     }
+    static void canopy(WorldChecks x){
+        var city=x.watch.chart.sites.stream().filter(s->s.house()==3&&s.type()==0).findFirst().orElseThrow();
+        // From seed 42's south gate, an isolated leaf appeared at (682,81,-3819)
+        // six columns in from both chunk edges. Reproduce the northbound visit.
+        x.verify(city.districts(),"continental grain market");
+        var spot=city.at(34,13,109);
+        load(x,city.waypoint(),2);load(x,spot,3);
+        var plan=Blueprint.forSite(city);
+        int examined=0,leaves=0;
+        for(int a=0;a<=76;a++)for(int b=66;b<=146;b++){
+            var col=plan.column(a,b);
+            if(col==null||col.margin!=0)continue;
+            int top=col.heights[col.heights.length-1]+1;
+            var pos=city.at(a,top,b);
+            if(!Watch.loaded(x.w,pos,0))continue;
+            examined++;
+            int end=x.w.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.WORLD_SURFACE,pos.getX(),pos.getZ());
+            for(int y=pos.getY();y<end;y++){
+                var here=pos.atY(y);
+                var state=x.w.getBlockState(here);
+                if(state.is(net.minecraft.tags.BlockTags.LEAVES)||state.is(Blocks.VINE))
+                    if(leaves++<6)say("Canopy "+here+" "+state);
+            }
+        }
+        say("BLD-01 canopy "+city+" plotted="+examined+" unplanned foliage="+leaves+" near "+spot);
+        x.verify(examined>=3000&&leaves==0&&x.w.getBlockState(spot).isAir(),"clear southern approach");
+        say("BLD-01 canopy PASS");
+    }
     static void run(WorldChecks x,String phase)throws Exception{
+        if(phase.equals("worldCitySky")){canopy(x);return;}
         var result=new ArrayList<String>();
         boolean again=phase.equals("worldCityReopen");
         for(int h:again?new int[]{7,3}:new int[]{3,7}){
