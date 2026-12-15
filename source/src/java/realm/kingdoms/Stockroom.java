@@ -34,11 +34,13 @@ final class Stockroom {
         Shelf take(int lots){return new Shelf(key,bin.take(lots));}
     }
     private final Map<Key,Bin> bins=new LinkedHashMap<>();
+    private long revision;
+    long revision(){return revision;}
     Map<Key,Bin> entries(){return Collections.unmodifiableMap(bins);}
     void store(Shelf shelf){
         if(!shelf.line().limited())throw new IllegalArgumentException("Exchange has no inventory");
         if(!bins.containsKey(shelf.key)&&bins.size()>=MAX_BINS)throw new IllegalStateException("Stock capacity");
-        bins.put(shelf.key,shelf.bin);
+        bins.put(shelf.key,shelf.bin);revision++;
     }
     /** Distance in blocks. Allow a sustained two blocks/second (up to
      * 120 per watch), then double travel time and add loading/wayfinding. */

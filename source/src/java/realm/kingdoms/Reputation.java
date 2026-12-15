@@ -11,30 +11,38 @@ import static realm.kingdoms.Justice.*;
 /** The only client action is a request to pay a specific, unchanged personal debt.
  * No witness identifiers, player list, town-assignment data or pursuit targets are sent. */
 public record Reputation(int current,int seat,String news,List<Row> rows){
+    public static final int COIN_COST=800;
     public record Row(int score,int debt,int loyalty,int deaths,boolean revolt,long stamp,
-                      String rank,String recent,String thanks,String recovery,boolean pay,List<Entry> towns,List<String> history){}
+                      String rank,String recent,String thanks,String recovery,boolean pay,boolean coins,TradeStatus coinStatus,List<Entry> towns,List<String> history){}
     public record Entry(int key,int grade,String site,String detail){}
-    private record Offer(int flag,int due,long stamp){}
+    private record Offer(int flag,int due,long stamp,boolean coin){
+        static Offer read(FriendlyByteBuf b){
+            if(b.readableBytes()!=11)throw new IllegalArgumentException("Invalid relief request");
+            int h=b.readUnsignedByte(),debt=b.readUnsignedByte();long stamp=b.readLong();int method=b.readUnsignedByte();
+            if(!realm(h)||debt>MAX_DEBT||method>1)throw new IllegalArgumentException("Invalid relief quote");
+            return new Offer(h,debt,stamp,method==1);
+        }
+    }
     private static final SimpleChannel BUS=NetworkRegistry.newSimpleChannel(
-            ResourceLocation.tryParse(Kingdoms.ID+":accord"),()->"1","1"::equals,"1"::equals);
+            ResourceLocation.tryParse(Kingdoms.ID+":accord"),()->"2","2"::equals,"2"::equals);
     public static volatile Reputation currentBook;
     static void register(){
         BUS.registerMessage(0,Reputation.class,Reputation::write,Reputation::read,(report,ctx)->{
             var net=ctx.get();net.enqueueWork(()->currentBook=report);net.setPacketHandled(true);
         },Optional.of(NetworkDirection.PLAY_TO_CLIENT));
-        BUS.registerMessage(1,Offer.class,(o,b)->{b.writeByte(o.flag);b.writeByte(o.due);b.writeLong(o.stamp);},
-            b->new Offer(b.readUnsignedByte(),b.readUnsignedByte(),b.readLong()),(o,ctx)->{
+        BUS.registerMessage(1,Offer.class,(o,b)->{b.writeByte(o.flag);b.writeByte(o.due);b.writeLong(o.stamp);b.writeBoolean(o.coin);},
+            Offer::read,(o,ctx)->{
                 var net=ctx.get();var p=net.getSender();
                 if(p!=null&&realm(o.flag))net.enqueueWork(()->{
                     var service=Watch.court(p.level);
                     if(service==null)return;
-                    service.pay(p,o.flag,o.due,o.stamp);
+                    service.pay(p,o.flag,o.due,o.stamp,o.coin);
                 });
                 net.setPacketHandled(true);
             },Optional.of(NetworkDirection.PLAY_TO_SERVER));
     }
-    public static void request(int h,Row row){
-        if(row.pay()&&realm(h))BUS.sendToServer(new Offer(h,row.debt,row.stamp));
+    public static void request(int h,Row row,boolean coin){
+        if((coin?row.coins:row.pay)&&realm(h))BUS.sendToServer(new Offer(h,row.debt,row.stamp,coin));
     }
     void write(FriendlyByteBuf b){
         b.writeByte(current);b.writeShort(seat);b.writeUtf(news,96);
@@ -42,7 +50,7 @@ public record Reputation(int current,int seat,String news,List<Row> rows){
             b.writeByte(r.score);b.writeByte(r.debt);b.writeByte(r.loyalty);
             b.writeVarInt(r.deaths);b.writeBoolean(r.revolt);b.writeLong(r.stamp);
             b.writeUtf(r.rank,32);b.writeUtf(r.recent,96);b.writeUtf(r.thanks,96);b.writeUtf(r.recovery,96);
-            b.writeBoolean(r.pay);b.writeByte(r.history.size());
+            b.writeBoolean(r.pay);b.writeBoolean(r.coins);b.writeByte(r.coinStatus.ordinal());b.writeByte(r.history.size());
             for(String line:r.history)b.writeUtf(line,96);
             b.writeByte(r.towns.size());
             for(var t:r.towns){
@@ -57,7 +65,10 @@ public record Reputation(int current,int seat,String news,List<Row> rows){
             int score=b.readByte(),debt=b.readUnsignedByte(),loyalty=b.readByte(),dead=b.readVarInt();
             boolean rebellion=b.readBoolean();long last=b.readLong();
             String rank=b.readUtf(32),recent=b.readUtf(96),thanks=b.readUtf(96),recovery=b.readUtf(96);
-            boolean ok=b.readBoolean();int n=b.readUnsignedByte();
+            boolean ok=b.readBoolean(),coins=b.readBoolean();
+            int reason=b.readUnsignedByte();
+            if(reason>=TradeStatus.values().length)throw new IllegalArgumentException("Bad relief status");
+            int n=b.readUnsignedByte();
             if(n>8)throw new IllegalArgumentException("Bad court history");
             List<String> history=new ArrayList<>();
             for(int j=0;j<n;j++)history.add(b.readUtf(96));
@@ -65,7 +76,7 @@ public record Reputation(int current,int seat,String news,List<Row> rows){
             if(count>36)throw new IllegalArgumentException("Bad station count");
             var local=new ArrayList<Entry>();
             for(int k=0;k<count;k++)local.add(new Entry(b.readUnsignedByte(),b.readUnsignedByte(),b.readUtf(40),b.readUtf(96)));
-            rows.add(new Row(score,debt,loyalty,dead,rebellion,last,rank,recent,thanks,recovery,ok,List.copyOf(local),List.copyOf(history)));
+            rows.add(new Row(score,debt,loyalty,dead,rebellion,last,rank,recent,thanks,recovery,ok,coins,TradeStatus.values()[reason],List.copyOf(local),List.copyOf(history)));
         }
         return new Reputation(h,here,news,List.copyOf(rows));
     }
@@ -112,7 +123,8 @@ public record Reputation(int current,int seat,String news,List<Row> rows){
         if(news.isEmpty()||now-c.book.bulletinAt>3600)news="各国独立记案。按 R 返回图志。";
         for(int h=0;h<11;h++){
             var f=c.law.peek(who,h);var towns=new ArrayList<Entry>();
-            boolean payment=false;
+            boolean payment=false,coins=false;
+            var coinStatus=TradeStatus.UNAVAILABLE;
             for(var site:c.map.sites.values())if(site.house()==h)towns.add(notice(c,site,who,f,now));
             int score=f==null?0:f.standing(now);
             int debt=f==null?0:f.debt;
@@ -141,8 +153,8 @@ public record Reputation(int current,int seat,String news,List<Row> rows){
             }
             if(f!=null&&f.needsRelief(h,now)){
                 var decision=owner?c.payment(player,h):Court.Payment.denied("赈济须由单人世界主人办理。");
-                payment=decision.allowed();
-                recovery=payment?(debt>0?"一次赔偿抵一份重案。普通战功不能抵罪。":"可用赈济化解怨气，也可救助居民。"):decision.message();
+                payment=decision.allowed();coins=decision.coins();coinStatus=decision.coinStatus();
+                recovery=payment||coins?(debt>0?"一次赔偿抵一份重案。普通战功不能抵罪。":"可用赈济化解怨气，也可救助居民。"):decision.message();
             }
             if(h==Crown.WOLVES){
                 rank="敌对";recent="绯狼团主动劫掠，正当自卫不会获罪。";
@@ -150,7 +162,7 @@ public record Reputation(int current,int seat,String news,List<Row> rows){
                 recovery="保护居民免遭劫掠，可以获得当地信任。";
             }
             rows.add(new Row(score,debt,loyalty,f==null?0:f.dead,rebel,f==null?0:f.quoteStamp(),
-                    rank,recent,thanks,recovery,payment,List.copyOf(towns),f==null?List.of():List.copyOf(f.history)));
+                    rank,recent,thanks,recovery,payment,coins,coinStatus,List.copyOf(towns),f==null?List.of():List.copyOf(f.history)));
         }
         return new Reputation(here==null?-1:here.house(),here==null?-1:here.key(),news,List.copyOf(rows));
     }

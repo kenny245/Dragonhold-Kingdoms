@@ -33,7 +33,7 @@ final class TradeBook {
                 throw new IllegalArgumentException("Invalid trade receipt");
             if(product.equals("relief_coin")||product.equals("relief_gem")){
                 if(lots!=1||site!=0||stall!=0||owner!=origin||!Justice.realm(owner)||before!=0||after!=0||
-                    debit!=(product.equals("relief_coin")?800:0)||units!=(debit==0?Justice.COST:800))
+                    debit!=(product.equals("relief_coin")?Reputation.COIN_COST:0)||units!=(debit==0?Justice.COST:Reputation.COIN_COST))
                     throw new IllegalArgumentException("Invalid relief receipt");
             }else{
                 var line=Goods.get(origin,product);
@@ -79,6 +79,7 @@ final class TradeBook {
     Ticket prepared;
     boolean failed;
     private boolean exists;
+    private long written;
     private final Set<UUID> checked=new HashSet<>();
 
     TradeBook(ServerLevel world){this(BookIO.directory(world).resolve(NAME));}
@@ -86,7 +87,7 @@ final class TradeBook {
         file=path;
         if(Files.notExists(file,LinkOption.NOFOLLOW_LINKS))return;
         exists=true;
-        try{TradeArchive.load(this);}
+        try{TradeArchive.load(this);written=stock.revision();}
         catch(Exception bad){disable(bad);}
     }
     private void disable(Exception problem){
@@ -106,11 +107,12 @@ final class TradeBook {
         return clock;
     }
     long next(){return Math.addExact(sequence,1);}
+    boolean saveOrders(){return !failed&&(written==stock.revision()||flush());}
     boolean flush(){
         if(failed)return false;
         try{
             TradeArchive.save(this,exists);
-            exists=true;return true;
+            exists=true;written=stock.revision();return true;
         }catch(Exception problem){disable(problem);return false;}
     }
     private TradeStatus quarantine(UUID player,String cause){

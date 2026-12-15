@@ -21,6 +21,7 @@ final class TradeWorld {
     private ItemStack at(int n){return p.getInventory().items.get(n);}
     private void clear(){p.getInventory().clearContent();}
     static void run(Scenario s,String phase)throws Exception{
+        if(phase.startsWith("crownTradeWalk")){CounterChecks.run(s);return;}
         var check=new TradeWorld(s);
         if(phase.equals("crownTrade")||phase.equals("crownTradeice")){
             check.mint();check.tray();check.recovery();check.archives();

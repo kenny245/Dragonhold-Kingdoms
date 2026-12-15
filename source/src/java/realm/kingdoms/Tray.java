@@ -73,6 +73,26 @@ final class Tray {
         coins(plan);return OK;
     }
 
+    /** Keep the established restitution order (hotbar first), including
+     * the exact old rule for an ordinary, untagged emerald. */
+    int emeralds(){
+        int n=0;
+        for(var item:after)if(emerald(item))n+=item.getCount();
+        return n;
+    }
+    private static boolean emerald(ItemStack item){
+        return item.is(net.minecraft.world.item.Items.EMERALD)&&!item.hasTag()&&item.getCount()<=64;
+    }
+    TradeStatus takeEmeralds(){
+        if(emeralds()<Justice.COST)return GOODS;
+        int due=Justice.COST;
+        for(var stack:after)if(emerald(stack)){
+            int n=Math.min(due,stack.getCount());stack.shrink(n);due-=n;
+            if(due==0)break;
+        }
+        return OK;
+    }
+
     /** Consume smaller input stacks first, freeing the most slots. */
     TradeStatus take(ItemStack sample,int units){
         if(units<1||units>Wallet.SIZE*64)return LOTS;

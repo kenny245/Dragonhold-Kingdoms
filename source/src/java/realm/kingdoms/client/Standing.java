@@ -5,6 +5,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.network.chat.TextComponent;
+import net.minecraft.client.resources.language.I18n;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import org.lwjgl.glfw.GLFW;
@@ -23,7 +24,7 @@ public final class Standing extends Screen {
     private int flag,page,ox,oy,confirm;
     private float scale;
     private long pendingStamp;
-    private boolean past,help;
+    private boolean past,help,coin;
     private int pendingDebt;
     public Standing(Screen back,int h){
         super(new TextComponent("龙冠诸国 · 声望与通缉"));
@@ -60,7 +61,7 @@ public final class Standing extends Screen {
         var rep=Reputation.currentBook;
         if(rep==null){middle(g,"声望簿正在送达 · R 返回",width/2,height/2,GOLD);return;}
         var r=rep.rows().get(flag);var crown=Crown.of(flag);
-        if(!r.pay()||pendingStamp!=r.stamp()||pendingDebt!=r.debt())confirm=0;
+        if(!(coin?r.coins():r.pay())||pendingStamp!=r.stamp()||pendingDebt!=r.debt())confirm=0;
         int pages=Math.max(1,((past?r.history().size():r.towns().size())+3)/4);page=Math.min(page,pages-1);
         g.pushPose();g.translate(ox,oy,0);g.scale(scale,scale,1);
         frame(g,0,0,W,H,LINE,INK);frame(g,3,3,W-6,H-6,GOLD,SLATE);
@@ -122,12 +123,21 @@ public final class Standing extends Screen {
         if(flag==0&&r.loyalty()<=12&&!r.revolt())
             text(g,r.thanks(),155,205,302,RED);
         else text(g,flag==0?"功绩   "+r.thanks():"轻伤及时收手；重案只靠打怪无法消除。",155,205,302,SUB);
-        if(r.pay()){
-            boolean hot=hit(x,y,275,221,183,19);
-            frame(g,275,221,183,19,confirm>0?GOLD:LINE,confirm>0?0xff843f26:hot?0xff6e4627:INK);
-            middle(g,(confirm>0?"确认支付 ":"自愿赈济  ")+Justice.COST+" 颗普通绿宝石",366,226,confirm>0?IVORY:GOLD);
-            text(g,"仅扣背包 · 点击两次",155,226,114,IVORY);
-        }else text(g,flag==0?"民心低于 "+Mandate.MINIMUM+" 暂停新派遣，85 起拓境加快。":"赈济每份 "+Justice.COST+" 颗普通绿宝石。",155,225,303,SUB);
+        if(r.pay()||r.coins()||r.debt()>0||r.coinStatus()!=TradeStatus.UNAVAILABLE){
+            for(int i=0;i<2;i++){
+                boolean copper=i==1,enabled=copper?r.coins():r.pay(),pending=confirm>0&&coin==copper;
+                int dx=153+i*157;
+                boolean hot=hit(x,y,dx,220,151,19);
+                frame(g,dx,220,151,19,pending?GOLD:LINE,pending?0xff843f26:hot&&enabled?0xff6e4627:INK);
+                String key="dragonkingdoms.relief."+(pending?"confirm_":"")+(copper?"copper":"gem");
+                String caption=I18n.get(key,copper?Reputation.COIN_COST:Justice.COST);
+                middle(g,(enabled?"":"× ")+caption,dx+75,226,pending?IVORY:enabled?GOLD:SUB);
+                if(hot)detail=enabled?I18n.get("dragonkingdoms.relief.hint"):
+                    r.coinStatus()==TradeStatus.UNAVAILABLE?r.recovery():
+                    copper?r.coinStatus().message().getString():I18n.get("dragonkingdoms.relief.need_gems",Justice.COST);
+            }
+        }else text(g,flag==0?"民心低于 "+Mandate.MINIMUM+" 暂停新派遣，85 起拓境加快。":
+            I18n.get("dragonkingdoms.relief.amount",Justice.COST,Reputation.COIN_COST),155,225,303,SUB);
         text(g,rep.news(),155,244,302,0xffcab181);
         if(help){
             frame(g,149,47,318,206,LINE,INK);
@@ -153,12 +163,29 @@ public final class Standing extends Screen {
         }
         g.popPose();
     }
+    private void relief(Reputation.Row r,boolean copper,boolean accept){
+        if(!(copper?r.coins():r.pay())){confirm=0;return;}
+        if(accept&&confirm>0&&coin==copper&&pendingStamp==r.stamp()&&pendingDebt==r.debt()){
+            confirm=0;Reputation.request(flag,r,copper);
+        }else {
+            coin=copper;confirm=80;pendingStamp=r.stamp();pendingDebt=r.debt();
+        }
+        turn();
+    }
     private void back(){turn();minecraft.setScreen(from);}
     private void choose(int h){flag=Math.floorMod(h,11);page=confirm=0;turn();}
     @Override public boolean keyPressed(int keyCode,int scan,int mods){
         if(keyCode==GLFW.GLFW_KEY_H||help&&keyCode==GLFW.GLFW_KEY_ESCAPE){help=!help;confirm=0;turn();return true;}
         if(keyCode==GLFW.GLFW_KEY_R||keyCode==GLFW.GLFW_KEY_ESCAPE){back();return true;}
         if(key.matches(keyCode,scan)){onClose();return true;}
+        var book=Reputation.currentBook;
+        if(!help&&book!=null){
+            var r=book.rows().get(flag);
+            if(keyCode==GLFW.GLFW_KEY_C||keyCode==GLFW.GLFW_KEY_G){
+                relief(r,keyCode==GLFW.GLFW_KEY_C,false);return true;
+            }
+            if(keyCode==GLFW.GLFW_KEY_ENTER&&confirm>0){relief(r,coin,true);return true;}
+        }
         if(keyCode==GLFW.GLFW_KEY_LEFT||keyCode==GLFW.GLFW_KEY_RIGHT){choose(flag+(keyCode==GLFW.GLFW_KEY_LEFT?-1:1));return true;}
         return super.keyPressed(keyCode,scan,mods);
     }
@@ -188,11 +215,8 @@ public final class Standing extends Screen {
             }
             return true;
         }
-        if(button==0&&r.pay()&&hit(x,y,275,221,183,19)){
-            if(confirm>0&&pendingStamp==r.stamp()&&pendingDebt==r.debt()){
-                confirm=0;Reputation.request(flag,r);
-            }else {confirm=80;pendingStamp=r.stamp();pendingDebt=r.debt();}
-            turn();return true;
+        if(button==0&&(hit(x,y,153,220,151,19)||hit(x,y,310,220,151,19))){
+            relief(r,x>=310,true);return true;
         }
         confirm=0;return super.mouseClicked(mx,my,button);
     }

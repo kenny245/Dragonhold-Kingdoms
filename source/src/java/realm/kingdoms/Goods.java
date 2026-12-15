@@ -7,32 +7,32 @@ import java.util.*;
  * A shared bid belongs to the town, a retail stock to one of its stalls.
  * The price table is independent of Minecraft registries and player data.
  */
-final class Goods {
-    static final int FARM=1,SMITH=2,INN=4,STABLE=8,BOOKS=16,GUILD=32,JEWEL=64,WORKSHOP=128,EXCHANGE=256;
-    static final int ALL=511,MAX_LOTS=64;
-    enum Kind { BUY, SELL, ORDER, REPAIR, REST, HORSE, CHANGE }
+public final class Goods {
+    public static final int FARM=1,SMITH=2,INN=4,STABLE=8,BOOKS=16,GUILD=32,JEWEL=64,WORKSHOP=128,EXCHANGE=256;
+    public static final int ALL=511,MAX_LOTS=64;
+    public enum Kind { BUY, SELL, ORDER, REPAIR, REST, HORSE, CHANGE }
     static final String LAMP="dragonkingdoms:iron_chandelier";
     private static final String[][] LOCAL={
         {},{"beam_cap","frost_shingle"},{"star_tile","astral_window"},{"wheat_tile","arcade_trim"},
         {"bough_screen","resin_lamp"},{"copper_frame","tide_paving"},{"clay_mosaic","clay_lattice"},
         {"iron_chandelier","forged_panel"}};
 
-    record Line(String id,int services,Kind kind,String item,int count,int base,int percent,int limit,int refill,int standing){
-        Line {
+    public record Line(String id,int services,Kind kind,String item,int count,int base,int percent,int limit,int refill,int standing){
+        public Line {
             if(!id.matches("[a-z_]{1,48}")||services<=0||services>ALL||count<1||count>64||
                 base<0||base>100_000||percent<1||percent>200||limit<1||limit>MAX_LOTS||refill<1||refill>limit||
                 standing<0||standing>100)throw new IllegalArgumentException("Invalid goods "+id);
         }
-        boolean bid(){return kind==Kind.ORDER||kind==Kind.SELL;}
+        public boolean bid(){return kind==Kind.ORDER||kind==Kind.SELL;}
         boolean luxury(){return standing>0||(services&(WORKSHOP|JEWEL))!=0;}
         boolean food(){return item.equals("wheat")||item.equals("bread")||item.equals("cooked_beef");}
-        boolean limited(){return kind!=Kind.CHANGE;}
-        boolean single(){return kind==Kind.HORSE||kind==Kind.REPAIR||kind==Kind.REST;}
+        public boolean limited(){return kind!=Kind.CHANGE;}
+        public boolean single(){return kind==Kind.HORSE||kind==Kind.REPAIR||kind==Kind.REST;}
         int units(int lots){
             if(lots<1||lots>MAX_LOTS||single()&&lots>1)throw new IllegalArgumentException("Invalid lot count");
-            return Math.multiplyExact(lots,count);
+            return Math.multiplyExact(lots,kind==Kind.CHANGE&&from()>to()?100:count);
         }
-        int from(){
+        public int from(){
             return switch(id){
                 case "mint_silver"->Wallet.COPPER;
                 case "mint_gold","split_silver"->Wallet.SILVER;
@@ -40,7 +40,7 @@ final class Goods {
                 default->throw new IllegalArgumentException("Unknown exchange");
             };
         }
-        int to(){return from()+(id.startsWith("split_")?-1:1);}
+        public int to(){return from()+(id.startsWith("split_")?-1:1);}
     }
 
     private static final List<Map<String,Line>> TABLE;
@@ -50,7 +50,7 @@ final class Goods {
         TABLE=List.copyOf(all);
     }
     static Collection<Line> lines(int origin){return TABLE.get(origin).values();}
-    static Line get(int origin,String id){return TABLE.get(origin).get(id);}
+    public static Line get(int origin,String id){return TABLE.get(origin).get(id);}
     private final Map<String,Line> rows=new LinkedHashMap<>();
     private void add(Line line){
         if(rows.putIfAbsent(line.id,line)!=null)throw new IllegalArgumentException("Duplicate goods "+line.id);

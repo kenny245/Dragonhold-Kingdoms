@@ -23,6 +23,10 @@ final class Mint {
     static final RegistryObject<Item> SILVER=coin("silver_coin",Wallet.SILVER);
     static final RegistryObject<Item> GOLD=coin("gold_coin",Wallet.GOLD);
     static final RegistryObject<Item> CHART=ITEMS.register("route_chart",()->new Item(new Item.Properties().stacksTo(1).tab(CreativeModeTab.TAB_MISC)){
+        @Override public net.minecraft.world.InteractionResultHolder<ItemStack> use(Level world,net.minecraft.world.entity.player.Player user,net.minecraft.world.InteractionHand hand){
+            if(user instanceof net.minecraft.server.level.ServerPlayer p)Commerce.chart(p);
+            return net.minecraft.world.InteractionResultHolder.sidedSuccess(user.getItemInHand(hand),world.isClientSide);
+        }
         @Override public void appendHoverText(ItemStack item,Level world,List<Component> lines,TooltipFlag flag){
             lines.add(new TranslatableComponent("dragonkingdoms.chart.legend").withStyle(ChatFormatting.GRAY));
         }

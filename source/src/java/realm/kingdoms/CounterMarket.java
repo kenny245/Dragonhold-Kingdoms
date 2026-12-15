@@ -1,0 +1,219 @@
+package realm.kingdoms;
+
+import java.util.*;
+import java.util.concurrent.ThreadLocalRandom;
+import net.minecraft.core.*;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.*;
+import net.minecraft.world.entity.animal.horse.Horse;
+import net.minecraft.world.item.*;
+import net.minecraft.world.item.enchantment.*;
+import net.minecraftforge.registries.ForgeRegistries;
+import static realm.kingdoms.Commerce.*;
+import static realm.kingdoms.TradeStatus.*;
+
+/** One counter session per player per world. A quote binds the seller,
+ * policy, unpublished inventory and projected stock, not just a price. */
+final class CounterMarket {
+    private static final int VALID_TICKS=1200;
+    final ServerLevel world;
+    final TradeBook book;
+    private final Map<UUID,Session> open=new HashMap<>();
+    final Set<UUID> seen=new HashSet<>();
+    boolean saved;
+    record Session(TradeView view,BlockPos pos,Counter counter,Policy policy,long until,Tray tray,List<Stockroom.Shelf> shelves){}
+    record Result(TradeStatus status,TradeView view){}
+    private record Profile(int score,int discount){}
+    CounterMarket(ServerLevel world){this.world=world;book=new TradeBook(world);}
+    Session session(ServerPlayer player){return open.get(player.getUUID());}
+    void close(UUID player){open.remove(player);}
+    void expire(ServerPlayer player){
+        var session=session(player);
+        if(session!=null&&(session.pos.distToCenterSqr(player.position())>36||world.getGameTime()>=session.until+VALID_TICKS))
+            close(player.getUUID());
+    }
+    private static long token(){
+        long n;
+        do n=ThreadLocalRandom.current().nextLong();while(n==0);
+        return n;
+    }
+    private static Profile profile(ServerPlayer player,Counter counter,Court court){
+        var file=court.law.peek(player.getUUID(),counter.owner());
+        return file==null?new Profile(0,0):new Profile(file.standing(court.time()),file.trade(counter.site(),court.time()));
+    }
+    private TradeStatus access(ServerPlayer p,BlockPos pos,Counter c,Court court){
+        if(p.level!=world||court==null||court.player(p.getUUID())!=p||!Court.actual(p))return WORLD;
+        if(p.containerMenu!=p.inventoryMenu||p.isSleeping())return MENU;
+        if(pos.distToCenterSqr(p.position())>36||!Watch.loaded(world,pos,0))return DISTANCE;
+        if(c==null||c.merchant()==null)return CLOSED;
+        var seller=c.merchant();
+        if(seller.level!=world||seller.isRemoved()||!seller.isAlive()||seller.isSleeping()||
+            pos.distToCenterSqr(seller.position())>144||world.getEntity(seller.getUUID())!=seller)return CLOSED;
+        if(seller.isBaby())return ADULT;
+        var place=court.map.sites.get(c.site());
+        if(place!=null&&place.house()!=c.owner())return CHANGED;
+        if(court.response.sealed(c.site())||place!=null&&court.response.frightened(seller,place))return ALARM;
+        if(court.law.grade(p.getUUID(),c.owner(),c.site(),court.time())>=Justice.REFUSE)return REFUSAL;
+        return OK;
+    }
+    private boolean shortage(int owner){
+        var economy=Watch.border(world);
+        return economy!=null&&owner<8&&economy.sim.realms[owner].grain<24;
+    }
+    private int distance(int house){
+        int supplier=switch(house){case 1->6;case 3->7;case 5->1;case 6,7->3;default->9;};
+        Site a=null,b=null;
+        for(var site:Site.chart(world).sites)if(site.type()==Site.CAPITAL){
+            if(site.house()==house)a=site;if(site.house()==supplier)b=site;
+        }
+        return a==null||b==null?4800:(int)Math.ceil(Math.sqrt(a.d2(b.x(),b.z())));
+    }
+    private List<TradeView.Route> routes(ServerPlayer player,long turn){
+        var result=new ArrayList<TradeView.Route>();
+        for(var site:Site.chart(world).sites){
+            int h=site.house();
+            if(site.type()!=Site.CAPITAL||h<1||h>7)continue;
+            for(var item:Goods.lines(h))if(item.kind()==Goods.Kind.ORDER){
+                var shelf=book.stock.quote(site.key(),0,h,item,turn,shortage(h),distance(h));
+                var bin=shelf.bin();var gate=site.waypoint();
+                int price=Goods.price(item,0,0,0,bin.shortage(),bin.left()).unit();
+                var status=Counters.policy(player,h).permission(item);
+                if(status==OK&&bin.left()==0)status=STOCK;
+                result.add(new TradeView.Route(h,gate.getX(),gate.getZ(),item.id(),bin.left(),price,
+                    bin.opened(),bin.due(),bin.shortage(),status));
+            }
+        }
+        return List.copyOf(result);
+    }
+    Result chart(ServerPlayer player){
+        if(book.failed)return new Result(FROZEN,null);
+        long turn=book.turn(world);var news=routes(player,turn);
+        if(!book.saveOrders())return new Result(FROZEN,null);
+        return new Result(OK,new TradeView(token(),token(),true,0,"",0,0,0,turn,0,0,0,0,0,OK,List.of(),news));
+    }
+    private static ItemStack sample(Goods.Line line){
+        if(line.item().isEmpty())return ItemStack.EMPTY;
+        if(line.id().equals("binding"))return EnchantedBookItem.createForEnchantment(new EnchantmentInstance(Enchantments.UNBREAKING,2));
+        Item item=ForgeRegistries.ITEMS.getValue(ResourceLocation.tryParse(line.item()));
+        return item==null?ItemStack.EMPTY:new ItemStack(item);
+    }
+    private TradeView.Row row(ServerPlayer p,Counter counter,Policy policy,Profile profile,Tray tray,Stockroom.Shelf shelf,long funds){
+        var line=shelf.line();var bin=shelf.bin();
+        var status=policy.permission(line);
+        if(status==OK&&line.standing()>profile.score&&line.standing()>0)status=LEVEL;
+        if(status==OK&&bin.left()==0)status=STOCK;
+        var repair=line.kind()==Goods.Kind.REPAIR?tray.repair():new Tray.Repair(OK,0,0,0,0);
+        var price=Goods.price(line,repair.fee(),profile.discount,policy.tariffBasisPoints(),bin.shortage(),bin.left());
+        var item=sample(line);
+        int available=line.kind()==Goods.Kind.CHANGE?tray.amount(new ItemStack(Mint.coin(line.from()))):line.bid()?tray.amount(item):0;
+        if(status==OK){
+            if(!line.item().isEmpty()&&item.isEmpty())status=UNAVAILABLE;
+            else if(line.kind()==Goods.Kind.REPAIR)status=repair.status();
+            else if(line.kind()==Goods.Kind.REST)status=Hospitality.room(p,counter.bed());
+            else if(line.kind()==Goods.Kind.HORSE)status=Hospitality.space(p,counter.paddock());
+            else if(line.kind()==Goods.Kind.CHANGE&&available<(line.from()<line.to()?100:1))status=tray.excluded()>0?ODD:COINS;
+            else if(line.bid()&&available<line.count())status=GOODS;
+            if(status==OK&&!line.bid()&&funds<price.unit())status=tray.excluded()>0?ODD:MONEY;
+        }
+        return new TradeView.Row(line.id(),price.unit(),price.tax(),bin.left(),available,bin.opened(),bin.due(),bin.shortage(),
+            repair.item(),repair.damage(),repair.maximum(),status);
+    }
+    Result open(ServerPlayer player,BlockPos pos,Counter counter){
+        close(player.getUUID());
+        return show(player,pos,counter,token(),true,OK);
+    }
+    private Result show(ServerPlayer p,BlockPos pos,Counter counter,long session,boolean opening,TradeStatus message){
+        var court=Watch.court(world);
+        var access=access(p,pos,counter,court);
+        if(access!=OK)return new Result(access,null);
+        var ready=book.recover(p,court);
+        if(ready!=OK)return new Result(ready,null);
+        var tray=new Tray(p);long funds=tray.total(),turn=book.turn(world);
+        var policy=Counters.policy(p,counter.owner());
+        var profile=profile(p,counter,court);
+        int origin=counter.origin(),site=counter.site(),services=counter.services();
+        var shelves=new ArrayList<Stockroom.Shelf>();
+        var rows=new ArrayList<TradeView.Row>();
+        for(var line:Goods.lines(origin)){
+            if((line.services()&services)==0||line.kind()==Goods.Kind.ORDER&&site!=origin*3)continue;
+            var offer=book.stock.quote(site,counter.stall(),origin,line,turn,shortage(counter.owner()),
+                line.kind()==Goods.Kind.ORDER?distance(origin):0);
+            shelves.add(offer);rows.add(row(p,counter,policy,profile,tray,offer,funds));
+        }
+        var place=court.map.sites.get(site);
+        String label=place!=null?place.label():Crown.of(origin).places()[0];
+        List<TradeView.Route> news=(services&(FARM|GUILD|INN|BOOKS))!=0?routes(p,turn):List.of();
+        if(!book.saveOrders())return new Result(FROZEN,null);
+        var report=new TradeView(session,token(),opening,site,label,counter.owner(),origin,services,turn,funds,tray.excluded(),
+            profile.score,profile.discount,policy.tariffBasisPoints(),message,rows,news);
+        open.put(p.getUUID(),new Session(report,pos.immutable(),counter,policy,court.time()+VALID_TICKS,tray,List.copyOf(shelves)));
+        return new Result(message,report);
+    }
+
+    Result act(ServerPlayer p,TradeView.Request action,Counter current){
+        var previous=session(p);
+        if(previous==null||previous.view.session()!=action.session())return new Result(MENU,null);
+        if(action.choice()==TradeView.CLOSE){close(p.getUUID());return new Result(OK,null);}
+        if(previous.view.token()!=action.token())return new Result(EXPIRED,null);
+        // Consume the token before any lookup capable of executing a service.
+        close(p.getUUID());
+        Court court=Watch.court(world);
+        var status=access(p,previous.pos,current,court);
+        if(status!=OK)return new Result(status,null);
+        if(action.choice()!=TradeView.REFRESH)status=settle(p,court,previous,current,action.choice(),action.lots());
+        if(status==FROZEN||status==RESTED||status==CHECKPOINT)return new Result(status,null);
+        return show(p,previous.pos,current,action.session(),false,status);
+    }
+    private TradeStatus settle(ServerPlayer p,Court court,Session session,Counter current,int index,int lots){
+        var view=session.view;
+        if(index<0||index>=session.shelves.size()||lots<1||lots>Goods.MAX_LOTS)return LOTS;
+        var previous=view.rows().get(index);long turn=book.turn(world);
+        if(court.time()>=session.until||turn>=previous.due())return EXPIRED;
+        var profile=profile(p,current,court);
+        var policy=Counters.policy(p,current.owner());
+        if(!current.equals(session.counter)||!session.policy.equals(policy)||profile.score!=view.score()||
+            profile.discount!=view.reputation())return CHANGED;
+        if(!session.tray.matches(p))return INVENTORY;
+        var line=session.shelves.get(index).line();
+        if(line.single()&&lots!=1)return LOTS;
+        var offer=book.stock.quote(current.site(),current.stall(),current.origin(),line,turn,shortage(current.owner()),
+            line.kind()==Goods.Kind.ORDER?distance(current.origin()):0);
+        var tray=session.tray;
+        var now=row(p,current,policy,profile,tray,offer,tray.total());
+        if(now.reason()!=OK)return now.reason();
+        if(!previous.equals(now)||!session.shelves.get(index).equals(offer))return CHANGED;
+        if(offer.bin().left()<lots)return STOCK;
+        int units=line.units(lots);
+        int total=Math.multiplyExact(now.unit(),lots),tax=Math.multiplyExact(now.tax(),lots);
+        int debit=line.bid()?-total:total;
+        var result=switch(line.kind()){
+            case BUY->tray.buy(sample(line),units,debit);
+            case SELL,ORDER->{
+                var accepted=tray.take(sample(line),units);
+                yield accepted==OK?tray.pay(debit):accepted;
+            }
+            case REPAIR->tray.mend(debit);
+            case HORSE,REST->tray.pay(debit);
+            case CHANGE->tray.exchange(line,lots);
+        };
+        if(result!=OK)return result;
+        if(view.wallet()-tray.total()!=debit)throw new IllegalStateException("Non-conserving market plan");
+        int before=offer.bin().left();
+        var receipt=new TradeBook.Receipt(book.next(),turn,current.site(),current.stall(),current.owner(),current.origin(),
+            line.id(),lots,units,debit,tax,before,line.limited()?before-lots:before);
+        Horse horse=line.kind()==Goods.Kind.HORSE?Hospitality.prepare(p,current.paddock()):null;
+        if(line.kind()==Goods.Kind.HORSE&&horse==null)return HORSE_SPACE;
+        var bed=line.kind()==Goods.Kind.REST?current.bed():null;
+        var ticket=book.ticket(p,tray,receipt,offer,null,horse==null?null:horse.getUUID(),bed);
+        var committed=book.exchange(p,court,tray,ticket,()->{
+            if(horse!=null)return Hospitality.handover(p,current.paddock(),horse);
+            if(bed!=null)return Hospitality.stay(p,bed);
+            return OK;
+        });
+        if(committed!=OK)return committed;
+        return switch(line.kind()){
+            case BUY->BOUGHT;case SELL,ORDER->SOLD;case CHANGE->EXCHANGED;
+            case REPAIR->REPAIRED;case REST->RESTED;case HORSE->DELIVERED;
+        };
+    }
+}
