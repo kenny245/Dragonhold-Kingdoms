@@ -52,14 +52,16 @@ final class Commerce {
         bus.addListener(EventPriority.HIGH,false,PlayerInteractEvent.RightClickBlock.class,Commerce::open);
         bus.addListener(EventPriority.LOWEST,false,TickEvent.PlayerTickEvent.class,Commerce::tick);
         bus.addListener(EventPriority.NORMAL,false,PlayerEvent.PlayerLoggedOutEvent.class,Commerce::logout);
-        bus.addListener(EventPriority.NORMAL,false,PlayerEvent.PlayerChangedDimensionEvent.class,e->close(e.getPlayer().getUUID()));
-        bus.addListener(EventPriority.NORMAL,false,PlayerEvent.Clone.class,e->close(e.getPlayer().getUUID()));
+        bus.addListener(EventPriority.NORMAL,false,PlayerEvent.PlayerChangedDimensionEvent.class,Commerce::close);
+        bus.addListener(EventPriority.NORMAL,false,PlayerEvent.Clone.class,Commerce::close);
         bus.addListener(EventPriority.NORMAL,false,WorldEvent.Save.class,e->{
             if(current!=null&&current.world==e.getWorld())current.saved=true;
         });
         bus.addListener(EventPriority.NORMAL,false,ServerStoppedEvent.class,e->current=null);
     }
-    private static void close(UUID player){if(current!=null)current.close(player);}
+    private static void close(PlayerEvent event){
+        if(current!=null&&event.getPlayer() instanceof ServerPlayer p)current.close(p.getUUID());
+    }
     private static void logout(PlayerEvent.PlayerLoggedOutEvent e){
         if(current==null||!(e.getPlayer() instanceof ServerPlayer p))return;
         var id=p.getUUID();current.close(id);current.seen.remove(id);current.book.leave(id);
@@ -110,8 +112,11 @@ final class Commerce {
         var market=current;
         if(market==null||market.world!=p.level)return;
         var session=market.session(p);
+        if(action.choice()==TradeView.CLOSE){
+            if(session!=null&&session.view().session()==action.session())market.close(p.getUUID());
+            return;
+        }
         if(session==null||session.view().session()!=action.session()){TradeView.end(action.session(),MENU).send(p);return;}
-        if(action.choice()==TradeView.CLOSE){market.close(p.getUUID());return;}
         if(action.token()!=session.view().token()){p.displayClientMessage(EXPIRED.message(),false);return;}
         var pos=session.pos();
         Counter active=null;

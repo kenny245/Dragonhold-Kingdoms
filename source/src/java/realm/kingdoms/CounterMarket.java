@@ -171,7 +171,8 @@ final class CounterMarket {
         if(court.time()>=session.until||turn>=previous.due())return EXPIRED;
         var profile=profile(p,current,court);
         var policy=Counters.policy(p,current.owner());
-        if(!current.equals(session.counter)||!session.policy.equals(policy)||profile.score!=view.score()||
+        if(current.merchant()!=session.counter.merchant()||!current.equals(session.counter)||
+            !session.policy.equals(policy)||profile.score!=view.score()||
             profile.discount!=view.reputation())return CHANGED;
         if(!session.tray.matches(p))return INVENTORY;
         var line=session.shelves.get(index).line();

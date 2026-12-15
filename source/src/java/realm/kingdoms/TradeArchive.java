@@ -131,6 +131,19 @@ final class TradeArchive {
         }
         if(in.readInt()!=(int)checksum.getValue()||in.available()!=0)throw new IOException("Trailing market data");
     }
+    // A Windows scanner can briefly hold the previous file without delete
+    // sharing. Retry only an intact, unpublished temp, never fall back to a
+    // destructive rewrite. The entire retry delay is bounded to 15 ms.
+    private static void publish(Path temp,Path target)throws IOException{
+        for(int attempt=0;;attempt++)try{
+            Files.move(temp,target,StandardCopyOption.ATOMIC_MOVE,StandardCopyOption.REPLACE_EXISTING);
+            return;
+        }catch(AccessDeniedException held){
+            if(attempt>=4||Thread.currentThread().isInterrupted()||
+                !Files.isRegularFile(temp,LinkOption.NOFOLLOW_LINKS))throw held;
+            java.util.concurrent.locks.LockSupport.parkNanos(1_000_000L<<attempt);
+        }
+    }
     static void save(TradeBook b,boolean exists)throws IOException{
         var data=new ByteArrayOutputStream();
         var out=new DataOutputStream(data);
@@ -156,7 +169,7 @@ final class TradeArchive {
                 while(buf.hasRemaining())file.write(buf);
                 file.force(true);
             }
-            Files.move(temp,b.file,StandardCopyOption.ATOMIC_MOVE,StandardCopyOption.REPLACE_EXISTING);
+            publish(temp,b.file);
         }finally{Files.deleteIfExists(temp);}
     }
 }
