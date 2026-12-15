@@ -136,6 +136,10 @@ final class Tray {
     }
     /** Reconstruct only a missing side. Reject unknown mod data or any
      * intervening edit. Multiple receipts can be checked on one copy. */
+    boolean matchesBefore(List<Edit> edits){
+        for(var edit:edits)if(!data(after[edit.slot]).equals(edit.before))return false;
+        return true;
+    }
     boolean replay(List<Edit> edits){
         for(var edit:edits){
             int i=edit.slot;
@@ -149,7 +153,11 @@ final class Tray {
     void commit(ServerPlayer player){
         if(!matches(player))throw new IllegalStateException("Inventory snapshot changed");
         var inventory=player.getInventory();
-        for(int i=0;i<after.length;i++)if(!ItemStack.matches(before[i],after[i]))inventory.items.set(i,after[i].copy());
+        for(int i=0;i<after.length;i++)if(!ItemStack.matches(before[i],after[i])){
+            var old=inventory.items.get(i);
+            if(!old.isEmpty()&&(after[i].isEmpty()||ItemStack.isSameItemSameTags(old,after[i])))old.setCount(after[i].getCount());
+            if(after[i].isEmpty()||!ItemStack.matches(old,after[i]))inventory.items.set(i,after[i].copy());
+        }
         inventory.setChanged();player.inventoryMenu.broadcastChanges();
     }
 }

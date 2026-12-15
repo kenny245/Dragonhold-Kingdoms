@@ -1,0 +1,162 @@
+package realm.kingdoms;
+
+import java.io.*;
+import java.nio.ByteBuffer;
+import java.nio.channels.FileChannel;
+import java.nio.file.*;
+import java.util.*;
+import java.util.zip.CRC32;
+import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.*;
+import static realm.kingdoms.TradeBook.*;
+
+/** Explicit v1 framing. A short read, trailing bytes, unknown edition,
+ * duplicate key or failed checksum can never be mistaken for a new town. */
+final class TradeArchive {
+    private static final int MAGIC=0x444b4d54,MAX_BYTES=8*1024*1024;
+    private static int count(DataInputStream in,int limit)throws IOException{
+        int n=in.readInt();
+        if(n<0||n>limit)throw new IOException("Invalid count "+n);
+        return n;
+    }
+    private static boolean bool(DataInputStream in)throws IOException{
+        int x=in.readUnsignedByte();
+        if(x>1)throw new IOException("Invalid flag");
+        return x==1;
+    }
+    private static UUID uuid(DataInputStream in)throws IOException{return new UUID(in.readLong(),in.readLong());}
+    private static void uuid(DataOutputStream out,UUID id)throws IOException{
+        out.writeLong(id.getMostSignificantBits());out.writeLong(id.getLeastSignificantBits());
+    }
+    private static Stockroom.Shelf shelf(DataInputStream in)throws IOException{
+        return new Stockroom.Shelf(new Stockroom.Key(in.readInt(),in.readInt(),in.readUTF()),
+            new Stockroom.Bin(in.readInt(),in.readInt(),in.readLong(),in.readLong(),bool(in)));
+    }
+    private static void shelf(DataOutputStream out,Stockroom.Shelf shelf)throws IOException{
+        var key=shelf.key();var bin=shelf.bin();
+        out.writeInt(key.site());out.writeInt(key.stall());out.writeUTF(key.id());
+        out.writeInt(bin.origin());out.writeInt(bin.left());out.writeLong(bin.opened());out.writeLong(bin.due());out.writeBoolean(bin.shortage());
+    }
+    private static Receipt receipt(DataInputStream in)throws IOException{
+        return new Receipt(in.readLong(),in.readLong(),in.readInt(),in.readInt(),in.readInt(),in.readInt(),
+            in.readUTF(),in.readInt(),in.readInt(),in.readInt(),in.readInt(),in.readInt(),in.readInt());
+    }
+    private static void receipt(DataOutputStream out,Receipt r)throws IOException{
+        out.writeLong(r.id());out.writeLong(r.turn());out.writeInt(r.site());out.writeInt(r.stall());
+        out.writeInt(r.owner());out.writeInt(r.origin());out.writeUTF(r.product());
+        out.writeInt(r.lots());out.writeInt(r.units());out.writeInt(r.debit());out.writeInt(r.tax());
+        out.writeInt(r.before());out.writeInt(r.after());
+    }
+    private static Ticket ticket(DataInputStream in)throws IOException{
+        UUID player=uuid(in);long previous=in.readLong();Receipt r=receipt(in);
+        var edits=new ArrayList<Tray.Edit>();
+        var budget=new NbtAccounter(1024*1024);
+        for(int i=count(in,Wallet.SIZE);i>0;i--){
+            int n=in.readInt();
+            CompoundTag before=NbtIo.read(in,budget),after=NbtIo.read(in,budget);
+            BookIO.require(before,Tag.TAG_STRING,"id");BookIO.require(after,Tag.TAG_STRING,"id");
+            BookIO.require(before,Tag.TAG_BYTE,"Count");BookIO.require(after,Tag.TAG_BYTE,"Count");
+            edits.add(new Tray.Edit(n,before,after));
+        }
+        Stockroom.Shelf shelf=bool(in)?shelf(in):null;
+        Case relief=bool(in)?new Case(in.readInt(),in.readLong(),in.readLong()):null;
+        UUID horse=bool(in)?uuid(in):null;
+        BlockPos bed=bool(in)?BlockPos.of(in.readLong()):null;
+        return new Ticket(player,previous,r,List.copyOf(edits),shelf,relief,horse,bed);
+    }
+    private static void ticket(DataOutputStream out,Ticket t)throws IOException{
+        uuid(out,t.player());out.writeLong(t.previous());receipt(out,t.receipt());out.writeInt(t.edits().size());
+        for(var edit:t.edits()){
+            out.writeInt(edit.slot());
+            NbtIo.write(edit.before(),out);NbtIo.write(edit.after(),out);
+        }
+        out.writeBoolean(t.shelf()!=null);if(t.shelf()!=null)shelf(out,t.shelf());
+        out.writeBoolean(t.relief()!=null);
+        if(t.relief()!=null){
+            out.writeInt(t.relief().debt());out.writeLong(t.relief().stamp());out.writeLong(t.relief().paid());
+        }
+        out.writeBoolean(t.horse()!=null);if(t.horse()!=null)uuid(out,t.horse());
+        out.writeBoolean(t.bed()!=null);if(t.bed()!=null)out.writeLong(t.bed().asLong());
+    }
+    static boolean fits(Ticket t){
+        try{
+            var data=new ByteArrayOutputStream();
+            ticket(new DataOutputStream(data),t);
+            if(data.size()>48*1024)return false;
+            return ticket(new DataInputStream(new ByteArrayInputStream(data.toByteArray()))).equals(t);
+        }catch(IOException|RuntimeException invalid){return false;}
+    }
+    static void load(TradeBook b)throws IOException{
+        if(!Files.isRegularFile(b.file,LinkOption.NOFOLLOW_LINKS)||Files.size(b.file)>MAX_BYTES)throw new IOException("Missing or oversized archive");
+        byte[] raw=Files.readAllBytes(b.file);
+        if(raw.length<32||raw.length>MAX_BYTES)throw new IOException("Invalid archive envelope");
+        var checksum=new CRC32();checksum.update(raw,0,raw.length-4);
+        var in=new DataInputStream(new ByteArrayInputStream(raw));
+        if(in.readInt()!=MAGIC||in.readInt()!=EDITION)throw new IOException("Unknown market archive");
+        if(ByteBuffer.wrap(raw).getInt(raw.length-4)!=(int)checksum.getValue())throw new IOException("Bad market checksum");
+        b.identity=uuid(in);b.sequence=in.readLong();b.clock=in.readLong();b.offset=in.readLong();b.externalClock=bool(in);
+        if(b.sequence<0||b.sequence==Long.MAX_VALUE||b.clock<0||b.clock>=Long.MAX_VALUE/2||b.offset<0||b.offset>b.clock)
+            throw new IOException("Invalid market clock");
+        for(int i=count(in,Stockroom.MAX_BINS);i>0;i--){
+            var row=shelf(in);
+            if(b.stock.entries().containsKey(row.key())||row.bin().opened()>b.clock)throw new IOException("Invalid or duplicate bin");
+            b.stock.store(row);
+        }
+        for(int i=count(in,ACCOUNTS);i>0;i--){
+            var actor=uuid(in);long last=in.readLong();
+            if(last<0||last>b.sequence||b.checkpoint.put(actor,last)!=null)throw new IOException("Duplicate account");
+        }
+        for(int i=count(in,ACCOUNTS);i>0;i--)if(!b.frozen.add(uuid(in)))throw new IOException("Duplicate quarantine");
+        var history=new HashMap<Long,Receipt>();
+        long last=0;
+        for(int i=count(in,RECEIPTS);i>0;i--){
+            var r=receipt(in);
+            if(r.id()<=last||r.id()>b.sequence||r.turn()>b.clock)throw new IOException("Invalid receipt order");
+            last=r.id();b.recent.addLast(r);history.put(last,r);
+        }
+        last=0;
+        var chain=new HashMap<>(b.checkpoint);
+        for(int i=count(in,TAIL);i>0;i--){
+            var t=ticket(in);
+            if(t.id()<=last||t.id()>b.sequence||t.receipt().turn()>b.clock||
+                !Objects.equals(chain.get(t.player()),t.previous())||
+                !t.receipt().equals(history.getOrDefault(t.id(),t.receipt())))throw new IOException("Invalid pending receipt");
+            last=t.id();chain.put(t.player(),last);b.pending.add(t);
+        }
+        if(bool(in)){
+            var t=ticket(in);
+            if(t.id()!=b.sequence||t.id()<=last||t.receipt().turn()>b.clock||history.containsKey(t.id())||
+                !Objects.equals(chain.get(t.player()),t.previous()))throw new IOException("Invalid preparation");
+            b.prepared=t;
+        }
+        if(in.readInt()!=(int)checksum.getValue()||in.available()!=0)throw new IOException("Trailing market data");
+    }
+    static void save(TradeBook b,boolean exists)throws IOException{
+        var data=new ByteArrayOutputStream();
+        var out=new DataOutputStream(data);
+        out.writeInt(MAGIC);out.writeInt(EDITION);uuid(out,b.identity);
+        out.writeLong(b.sequence);out.writeLong(b.clock);out.writeLong(b.offset);out.writeBoolean(b.externalClock);
+        out.writeInt(b.stock.entries().size());
+        for(var e:b.stock.entries().entrySet())shelf(out,new Stockroom.Shelf(e.getKey(),e.getValue()));
+        out.writeInt(b.checkpoint.size());
+        for(var entry:b.checkpoint.entrySet()){uuid(out,entry.getKey());out.writeLong(entry.getValue());}
+        out.writeInt(b.frozen.size());for(var id:b.frozen)uuid(out,id);
+        out.writeInt(b.recent.size());for(var r:b.recent)receipt(out,r);
+        out.writeInt(b.pending.size());for(var t:b.pending)ticket(out,t);
+        out.writeBoolean(b.prepared!=null);if(b.prepared!=null)ticket(out,b.prepared);
+        if(data.size()+4>MAX_BYTES)throw new IOException("Market archive full");
+        var sum=new CRC32();sum.update(data.toByteArray());out.writeInt((int)sum.getValue());
+        Files.createDirectories(b.file.getParent());
+        if(exists?!Files.isRegularFile(b.file,LinkOption.NOFOLLOW_LINKS):!Files.notExists(b.file,LinkOption.NOFOLLOW_LINKS))
+            throw new IOException("Unexpected market path");
+        Path temp=Files.createTempFile(b.file.getParent(),"dk-market-",".pending");
+        try{
+            try(var file=FileChannel.open(temp,StandardOpenOption.WRITE)){
+                var buf=ByteBuffer.wrap(data.toByteArray());
+                while(buf.hasRemaining())file.write(buf);
+                file.force(true);
+            }
+            Files.move(temp,b.file,StandardCopyOption.ATOMIC_MOVE,StandardCopyOption.REPLACE_EXISTING);
+        }finally{Files.deleteIfExists(temp);}
+    }
+}
