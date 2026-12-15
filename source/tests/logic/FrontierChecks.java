@@ -126,7 +126,7 @@ public final class FrontierChecks {
         System.out.println("Fix2 original charter resumed, protected alternatives skipped, all four orange towns at rank 6 PASS");
     }
     static void oldCentre(){
-        for(int edge:new int[]{0,1280,1408,2048,3328,4096}){
+        for(int edge:new int[]{0,1280,1408,1536,2048,3328,4096}){
             var used=new BitSet();
             for(int x=32-edge;x<edge;x+=64)for(int z=32-edge;z<edge;z+=64)used.set(Survey.tile(x,z));
             var m=new Expanse();m.permit(true);

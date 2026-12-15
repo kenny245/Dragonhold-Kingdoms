@@ -151,7 +151,7 @@ if __name__=='__main__':
   'books':[('guard0','guard1','guard2'),('all0',),('noBackup0',)],
   'sites':[('sites0','sites1','sites2')]
  }
- single={'worldSlope','worldProfile','worldTerrain','full','scale','atlas','yielding','royals','crownLand','crownTax','crownWrits','crownService','regicide','crownPlayer',
+ single={'worldBaseline','worldSlope','worldProfile','worldTerrain','full','scale','atlas','yielding','royals','crownLand','crownTax','crownWrits','crownService','regicide','crownPlayer',
          'crownReview','capitalFresh','capitalBeds','capitalTravel','towns','claims','notices','ownerOrders',
          'netherBorder','auditSites','walls','routes','crew','cargo','types','loss','border','compile'}
  args=[arg for arg in sys.argv[1:] if arg not in ('ice','reuse')] or ['full']
