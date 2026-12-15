@@ -1,8 +1,36 @@
 # Dragonhold Kingdoms · 正式版与源码记录 / Release and source history
 
-**开发分支**　[王冠与封臣 · P3 分段验收与回退说明](P3.md) · [Issue #3](https://github.com/kenny245/Dragonhold-Kingdoms/issues/3)
+## 正式版 · [v1.2.3](https://github.com/kenny245/Dragonhold-Kingdoms/releases/tag/v1.2.3) · 王冠与封臣 / Crown and Vassals
 
-## 正式版 · [v1.2.2](https://github.com/kenny245/Dragonhold-Kingdoms/releases/tag/v1.2.2) · 城防与民生 / Walls and Livelihoods
+[单 JAR 开局与地形设置](P25.md) · [领主、王令与继承](P3.md) · [整合修复对照](INTEGRATION.md) · [复建与复验](README.md)
+
+**本版变化**　合入 [P3-CP8](https://github.com/kenny245/Dragonhold-Kingdoms/commit/31881b6bf0f3a5056b19036af23d4bc785b56e8e) 与 [P2.5-D](https://github.com/kenny245/Dragonhold-Kingdoms/commit/668e7ce046fc75f33483b7ad5c406f5e91eae321)，包含旧档首发、口粮申诉、退运消息与免征期延期四项修复。默认地形开启生成结构，新世界不需要模板。已有普通生存世界由主人确认接入。既有新境沿用进度。按 **J → Tab → 4** 查王廷。
+
+**维护成本**　保留[整合验收提交](https://github.com/kenny245/Dragonhold-Kingdoms/commit/5dee3934e69fcf670f4a7b6e544cd3bfe0dc3492)的全部运行逻辑、资源与测试。正式版只改构建版本与发布资料。与整合包逐项比较 548 个文件，只有 `META-INF/MANIFEST.MF` 和 `META-INF/mods.toml` 中的版本号不同。原模板脚本保留给早期新境的可复现测试。
+
+**验证结果**　本轮共完成 59 次无头 Forge 启动，其中 49 次运行 1.2.3 的测试副本，8 次运行 1.2.2 正式版或两条分支的旧包，2 次在未装本模组时写入测试世界。另用两个图形客户端进程验证正式 JAR。
+
+| 层次 | 实际结果 |
+| --- | --- |
+| 发行文件 | `DragonholdKingdoms-1.2.3-forge-1.18.2.jar`，23,925,724 字节。SHA-256 为 `71a1011c4b2cd3ecbf28f3d5fdbbdcf026d37bb6553d986ceafdb3d7e9d035f7`。 |
+| 构建 | 本地工程、分发源码、独立导出的干净源码生成同一 JAR。74 份输入、63 份 Java 源码、142 个 Java 17 类，17,981 个引用无缺失。单独生成的历史模板与 1.2.2 模板逐字节一致。 |
+| 独立推演 | 8,899 项司法和 464,393 项拓境断言。两组 20,000 轮分别含 426 与 702 次存读。固定直辖 236 组、自治 239 组城防对照无差异。 |
+| 无头 Forge · 1.2.2 升级 | `upgrade.py` 共 16 次启动。4 份原版世界分别升级，换旗货物仅签收一次，受阻工地从五期续至六期，跨维度死亡只补一户，移民伤亡和四户计数保持。两万轮远方推演后旧版与本版的拓境文件分别为 6,763 和 9,524 字节，加载区块均为 2,209。 |
+| 无头 Forge · 新建世界 | 推荐种子与种子 42 共 8 次启动。两地均走完六期、入住六户、实收 2 粮。种子 42 的首营从 (−864, 32) 改到 (−928, 32)，施工中途保存，重进后续建。回访副本另推演 20,000 轮，最终 32 镇。 |
+| 无头 Forge · 旧档接入 | 原模板、接入中断及远地首发共 9 次启动。种子 42 写入接入账本后中断，恢复和重进后原农夫经验 23、一次交易和箱内 13 颗绿宝石、4 颗钻石均保留。另在推荐种子保留真实旧屋，用占用位模拟已探索的中心 ±1,408 格。第 1,000 轮存盘，第 1,100 轮确认橙旗 4 队、全图 32 镇，首队在 (−1440, −96) 通过实勘，旧屋与交易保持原样。 |
+| 无头 Forge · 两条开发线 | `branch_upgrade.py` 共 12 次启动。P2.5-D 的格式 7 和 P3-CP8 的格式 12 迁入格式 15，原领主、经历、签令和坐标保持，勘测从 2,840 继续至 2,877。每组 20 粮援助重启后只收一次。另验 P3 的摄政中断，重读后王位唯一、税粮与援助各签收一次。 |
+| 无头 Forge · 基础与冰火联动 | 14 次启动。`full` 和 `border` 分别完成 390、420 项断言，另验王令、请愿、公账、王位交接、弑君报案和玩家重生。冰火传说 2.1.13、Citadel 1.11.3、Dragonhold Ward 1.0.0 与绯契 1.1.0 同装时，`full ice` 完成 398 项断言，`crownReview ice` 复核口粮、退运和延期。 |
+| 图形客户端 | 两次独立启动，使用未修改的正式 JAR 和单独的临时操作工具。简体中文、1100 × 680、视距与模拟距离 5、普通难度、生存模式，无时间加速。推荐种子选择、撤销、建世、[签令](../images/release-123-frontier.png)、[名册](../images/release-123-council.png)、继承页和保存重进均通过。读盘时八国及所有城镇记录一致，橙旗只出发一次。 |
+
+首次图形检查时，临时操作工具缺少 `pack.mcmeta`，Forge 停在加载警告页。补齐测试工具资源声明后在新目录重跑。两次正式检查都在启动前和退出后核对了模组文件哈希。测试工具、临时世界与任何第三方模组都不随包分发。
+
+**检查点建议**　以 `v1.2.3` 作为后续基线。拓境账本 15、司法账本 2、拓境志协议 9。升级前请备份整份世界与原版模组，回退时同时恢复。地形模组结果沿用[整合验收](INTEGRATION.md)，分别测试了 Terralith、Biomes O’ Plenty 和 Regions Unexplored。未验证地形包混装、中途更换生成器、多人服或光影。冰火传说 2.1.13 的龙锻炉重复注册和恐惧女王战利品表解析提示仍可能出现。
+
+The release uses the approved integration code and resources. A fresh build matched the published JAR byte for byte. Its two embedded version strings are the only changes inside the archive. The 59 headless Forge starts include 49 release runs, eight runs with older builds, and two initial runs without the mod. The graphical client opened the unmodified JAR with a separate input fixture. A new survival campaign and a fresh process reopening a copy of that world preserved all realm and town records. Use complete world backups and the matching mod for rollback. See [integration results](INTEGRATION.md) for the individual terrain mod combinations.
+
+---
+
+## 历史版本 · [v1.2.2](https://github.com/kenny245/Dragonhold-Kingdoms/releases/tag/v1.2.2) · 城防与民生 / Walls and Livelihoods
 
 - **范围**　从 [CP8-Fix3](https://github.com/kenny245/Dragonhold-Kingdoms/tree/v1.2.1-cp8-fix3/source) 直接发布。包含 CP0 到 CP8 及两次审计涉及的全部修复。沿用拓境账本格式 5 和拓境志协议 2。现有世界无需套用模板。退回旧版时请同时恢复升级前的世界。
 - **成品**　`DragonholdKingdoms-1.2.2-forge-1.18.2.jar`，23,819,553 字节。SHA-256 为 `d6a95ba76b4ae1d7e69d50151d5647970fb9446a6314927a5e079ac085522f42`。
@@ -16,9 +44,9 @@ The v1.2.2 release keeps the runtime and assets of CP8-Fix3 intact. The only dif
 
 ---
 
-以下为历史验收记录。旧版成品已停止分发，检查点标签保留源码和当时的测试说明。下方历史文件名与散列仅供审查。当前命令见[复建说明](README.md)。
+以下为 1.2.1 及更早的验收记录。这些旧版成品已停止分发，检查点标签保留源码和当时的测试说明。下方历史文件名与散列仅供审查。当前命令见[复建说明](README.md)。
 
-The entries below preserve historical results. Older binaries are retired. Source tags and historical hashes remain available for review. Use the current [build instructions](README.md) for active checks.
+The entries below preserve results for 1.2.1 and earlier. Those binaries are retired. Source tags and historical hashes remain available for review. Use the current [build instructions](README.md) for active checks.
 
 ## CP0 · v1.2.1-cp0
 

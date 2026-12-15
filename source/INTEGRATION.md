@@ -2,9 +2,11 @@
 
 [Issue #5](https://github.com/kenny245/Dragonhold-Kingdoms/issues/5) · [构建与复验](README.md) · [开局、地形与已有世界](P25.md) · [治理、王令与继承](P3.md)
 
-本分支同时提供两条开发线的功能。Minecraft Java 1.18.2、Forge 40.3.12、Java 17。只安装本分支构建的一份开发 JAR。默认主世界开启生成结构，支持推荐种子、自填种子和随机种子。已有普通生存档须由主人按 **J → Tab** 主动确认，橙旗拓境令另行签发。按 **J → Tab → 4** 管理王廷。
+[1.2.3 正式版](https://github.com/kenny245/Dragonhold-Kingdoms/releases/tag/v1.2.3) 采用[本次整合验收](https://github.com/kenny245/Dragonhold-Kingdoms/commit/5dee3934e69fcf670f4a7b6e544cd3bfe0dc3492)的游戏代码和资源。正式包与整合包的差异及复验范围见[发布记录](CHECKPOINTS.md)。以下内容保留各次开发检查点的原始结论。
 
-旧档仅在完整副本中试用。回退请同时还原原世界和匹配的程序。P2.5-D、P3-CP8 的开发记录描述各自发布时的行为，本分支的差异与复验结果列在此处。
+当时的整合包同时提供两条开发线的功能，使用 Minecraft Java 1.18.2、Forge 40.3.12 和 Java 17。默认主世界开启生成结构，支持推荐种子、自填种子和随机种子。已有普通生存档须由主人按 **J → Tab** 主动确认，橙旗拓境令另行签发。按 **J → Tab → 4** 管理王廷。
+
+旧档仅在完整副本中试用。回退请同时还原原世界和匹配的程序。P2.5-D、P3-CP8 的开发记录描述各自发布时的行为，整合检查点的差异与复验结果列在此处。
 
 ## 整合基线 · int0
 
@@ -248,7 +250,7 @@ foreach ($profile in 'terralith','biomesoplenty','terralith','regions_unexplored
 | 规模 | 在两万轮远方推演对照中，1.2.2 与整合版的拓境文件分别为 6,763 和 9,524 字节，已加载区块均保持 2,209。另测 32 封地、64 运单的图志为 99,413 字节。 |
 | 图形客户端 | 第 5 节的隔离旧档和治理流程。实拍用临时操作脚本控制，无命令式补款。 |
 
-复验时，按 [P3 场景清单](README.md)执行并加跑 `python -B tests/quiet.py reuse crownReview ice`。上述 44 次世界专项为 `northwind`、`random`、`starter`、两种种子的 `adoptionCut`、`adopt`、`remoteAdoption`，以及种子 42 的 `fixedAdoption` 和 `settings`，最后将 `DK_TEST_SEED` 设为 `26751987` 执行 `original`。1.2.2 的额外对照使用 `python -B tests/upgrade.py <原版JAR>`。
+复验时，按[复建说明](README.md)中的王廷与补充场景清单执行，含 `crownReview ice`。上述 44 次世界专项为 `northwind`、`random`、`starter`、两种种子的 `adoptionCut`、`adopt`、`remoteAdoption`，以及种子 42 的 `fixedAdoption` 和 `settings`，最后将 `DK_TEST_SEED` 设为 `26751987` 执行 `original`。1.2.2 的额外对照使用 `python -B tests/upgrade.py <原版JAR>`。
 
 - **本版变化**　保留玩家的旧地、王廷治理和既有生产规则。三组地形均在实际目标群系建镇，提供分工种的验收结果。
 - **维护成本**　只在测试服等待被测实体的回调，正式包不添加等待、额外开区块、补人或补粮逻辑。

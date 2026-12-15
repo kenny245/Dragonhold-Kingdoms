@@ -1,97 +1,10 @@
-# 龙冠诸国 · 从源码复建 / Rebuilding Dragonhold Kingdoms
+# 龙冠诸国 1.2.3 · 从源码复建 / Rebuilding Dragonhold Kingdoms
 
-本分支整合 [P2.5-D · 世界兼容](P25.md) 与 [P3-CP8 · 王冠与封臣](P3.md)。最新的测试场景及存档注意事项见[整合修复记录](INTEGRATION.md)。当前源码产物的文件名取自 `build.py` 的 VERSION。下方正式版校验值仅用于 1.2.2。
+[正式版 / Download](https://github.com/kenny245/Dragonhold-Kingdoms/releases/tag/v1.2.3) · [SHA-256](https://github.com/kenny245/Dragonhold-Kingdoms/blob/v1.2.3/SHA256SUMS) · [发布验证 / Results](CHECKPOINTS.md) · [MIT](LICENSE)
 
-This branch combines [P2.5-D world compatibility](P25.md) with [P3-CP8](P3.md). See the [integration checks](INTEGRATION.md). The starter is optional. The release checksums apply only to the stable release.
+1.2.3 从[已验收的整合提交](https://github.com/kenny245/Dragonhold-Kingdoms/commit/5dee3934e69fcf670f4a7b6e544cd3bfe0dc3492)发布。与验收包对照，JAR 内只有 `META-INF/MANIFEST.MF` 和 `META-INF/mods.toml` 的版本号变化。[世界接入与地形](P25.md) · [王冠与封臣](P3.md) · [整合修复与迁移](INTEGRATION.md)。
 
-## 跨分支升级 / Upgrading the two development builds
-
-可选的升级对照需要 [P2.5-D](https://github.com/kenny245/Dragonhold-Kingdoms/commit/668e7ce046fc75f33483b7ad5c406f5e91eae321) 和 [P3-CP8](https://github.com/kenny245/Dragonhold-Kingdoms/commit/31881b6bf0f3a5056b19036af23d4bc785b56e8e) 两份原包。各自在独立目录复建后，按下方流程构建本版并执行。测试脚本核对包的 SHA-256，再让旧版写入临时测试世界。新版只运行在副本上。
-
-The optional upgrade comparison takes the original P2.5-D and P3-CP8 JARs. It verifies both checksums, creates its own worlds, and upgrades only copies. No player saves are needed.
-
-```powershell
-$compat = Read-Host 'P2.5-D JAR'
-$crown = Read-Host 'P3-CP8 JAR'
-python -B tests/branch_upgrade.py $compat $crown
-```
-
-## P3 验收入口 / Crown and vassal checks
-
-在下方构建环境中先运行 `python -B build.py inputs` 和 `python -B build.py`。旧档验证只用临时世界。每次修改源码或测试后先重新编译测试。图形客户端请按 [P3 操作说明](P3.md) 在独立世界副本里复核。
-
-After building, run the checks below in order. The optional comparison accepts only the unmodified stable 1.2.2 JAR. It creates its own temporary worlds.
-
-```powershell
-python -B tests/links.py
-python -B tests/rules.py
-python -B tests/defence.py
-python -B tests/scale.py
-python -B tests/quiet.py compile
-foreach ($scene in 'royals','ownerOrders','crownLand','crownTax','crownWrits','crownReview','crownService','throne','regicide','crownPlayer','yielding','atlas','scale') {
-    python -B tests/quiet.py reuse $scene
-    if ($LASTEXITCODE) { throw "Failed $scene" }
-}
-```
-
-- `rules.py` 包含正常经营和密集任免两组 20,000 轮对照。`defence.py` 复跑固定直辖的 236 组旧对照，再比较启用分封时的实勘城防。
-- `quiet.py` 使用真实 Forge GameTestServer。仅受控的 `ownerOrders`、`crown*` 和 `world*` 进程在临时测试包中模拟整合服主人。`throne` 依次启动四个进程。`atlas` 构造满额图志，`scale` 实写并读回 SavedData，均不代表同时加载 32 个实体城镇。
-- `scale.py` 可选传入旧 JAR，交替起五对独立 Java 进程。每次热身 4,000 轮，测试 20,000 轮，每 100 轮取一次均值，排除序列化和文件写入。报告五次中位数及五次批均值 P95 的中位数。
-- `upgrade.py` 在同样的 Forge 测试环境中测两版文件大小，再用旧包写四个世界，给副本换当前包，复核换旗货物、工地保护、固定户籍和移民伤亡。无需也不接受个人世界路径。
-
-```powershell
-$baseline = Read-Host 'Full path to the original 1.2.2 JAR (optional)'
-python -B tests/scale.py $baseline
-python -B tests/upgrade.py $baseline
-```
-
-### CP8 完整场景清单 / Full CP8 matrix
-
-在以上 P3 命令之外，可单独复跑下列基础与联动场景。若先前的结果已保留，重复运行同名场景会刷新本地验收日志。各组均会新建临时世界。最后一组需要下文列出的可选模组。
-
-These additional runs cover the original gameplay and stop/start fixtures. The final group needs the optional mod set.
-
-```powershell
-foreach ($scene in 'full','border','types','walls','crew','cargo','routes','towns','claims','notices','netherBorder','auditSites','loss','capitalTravel','capitalFresh','capitalBeds') {
-    python -B tests/quiet.py reuse $scene
-    if ($LASTEXITCODE) { throw "Failed $scene" }
-}
-python -B tests/quiet.py reuse books sites settlement townRestart netherHomes crewRestart cargoRestart claimsRestart editWave
-if ($LASTEXITCODE) { throw "Failed a restart group" }
-foreach ($scene in 'full','border','royals','crownLand','crownWrits','crownService','regicide','crownPlayer','crownTax','yielding','loss','walls','netherBorder','ownerOrders','cargo','crew','claims','notices','towns') {
-    python -B tests/quiet.py reuse $scene ice
-    if ($LASTEXITCODE) { throw "Failed $scene with Ice and Fire" }
-}
-```
-
-[检查点记录 / Checkpoints](CHECKPOINTS.md) · [构建输入 / Locked inputs](build-inputs.json) · [MIT](LICENSE)
-
-## 1.2.2 · 正式版 / Stable release
-
-[下载 1.2.2 / Download](https://github.com/kenny245/Dragonhold-Kingdoms/releases/tag/v1.2.2) · [SHA-256](https://github.com/kenny245/Dragonhold-Kingdoms/blob/v1.2.2/SHA256SUMS) · [验收记录 / Results](CHECKPOINTS.md)
-
-本版从 CP8-Fix3 直接发布。游戏规则和存档格式保持不变，测试仅维护当版。与该检查点比较，成品中只有 `META-INF/MANIFEST.MF` 和 `META-INF/mods.toml` 的版本号变化。沿用拓境账本格式 5 和拓境志协议 2。旧版程序无法读取新账本，回退时请恢复完整的旧世界副本。
-
-The release uses the CP8-Fix3 runtime and resources. The active tests now run against this release alone. Only the two embedded version strings change. Frontier ledger edition 5 and atlas protocol 2 carry over from the checkpoint. Keep a complete pre-upgrade world for rollback.
-
-按下方说明在全新目录构建 JAR。在公开仓库根目录的空白检出中运行以下命令生成新境模板，核对两个发行文件。命令只在文件不存在时生成模板。
-
-After building in `source/`, run the following from the root of a fresh public checkout. The starter generator refuses to overwrite an existing ZIP. The two hashes should match the entries in `SHA256SUMS`.
-
-```powershell
-python -B make_starter.py
-Get-FileHash -Algorithm SHA256 -LiteralPath '.\source\.build\DragonholdKingdoms-1.2.2-forge-1.18.2.jar', '.\Northwind-Starter-1.2.2.zip'
-Get-Content -LiteralPath .\SHA256SUMS
-```
-
-## 范围与许可 / Scope and license
-
-本目录包含模组运行代码、Mixin、客户端、全部打包资源、原创美术与建筑生成脚本、数值勘测输入、构建工具和回归测试。项目作者发布的这些原创内容均采用 MIT 许可。地图输入为数值数组，`people.txt` 是 84 名游戏村民的外观索引。这里不包含真实玩家世界、登录信息、Minecraft 本体、第三方模组或启动器缓存。
-
-The MIT license covers this project's original code, tests, build tools, resource generators, authored assets and documentation. Third-party works retain their own licenses. The numerical terrain inputs contain no player saves. The 84 identifiers in `people.txt` identify villager entities. Obtain Minecraft, Forge and optional mods separately.
-
-为逐字节重现历史成品，CP0 原样保留了 1.2.1 内部的历史声明。作者对本次公开的原创内容明确授予 MIT 许可，历史包内的旧声明不限制这份授权。
-CP0 preserves the historical metadata of the original 1.2.1 binary for verification. The MIT grant for the original project materials published here applies despite the earlier notice in that snapshot.
+This release combines [world support](P25.md) and [Crown and Vassals](P3.md) with the [integration fixes](INTEGRATION.md). Only two version strings inside the JAR differ from the accepted build. A new campaign needs just the JAR. Keep the whole world and its original mods for rollback.
 
 ## 在干净环境中构建 / Clean build
 
@@ -114,14 +27,21 @@ python -B build.py
 Get-ChildItem -LiteralPath .build -File -Filter 'DragonholdKingdoms-*.jar' | Get-FileHash -Algorithm SHA256
 ```
 
-输出目录为 `.build`。按 CHECKPOINTS.md 的文件名和 SHA-256 核验。构建脚本不会安装成品或写入存档。
-Compare the output in `.build` to the named checkpoint. Use a fresh directory per checkpoint. Building does not install the mod.
+在 `source` 目录核对输出与仓库根目录的 `SHA256SUMS`。构建不会自动安装模组或打开世界。标准开局无需模板。根目录的 `make_starter.py` 仅在复验早期新境时提供世界设置和空白标记。
 
-## 只验证当前版本 / Current release checks
+Compare the output in `source/.build` with `SHA256SUMS` in the repository root. Building leaves your instance and worlds untouched. The legacy starter fixture uses `make_starter.py` from the repository root.
 
-当前维护 1.2.2。构建、规则推演和 Forge 验收都只使用当前源码或本次构建的 JAR。历史标签供审查和追溯。原有跨版本对照命令已经退役，现有回归不需要下载其他版本。
+```powershell
+$jar = '.\.build\DragonholdKingdoms-1.2.3-forge-1.18.2.jar'
+$expected = '71a1011c4b2cd3ecbf28f3d5fdbbdcf026d37bb6553d986ceafdb3d7e9d035f7'
+if ((Get-FileHash -LiteralPath $jar -Algorithm SHA256).Hash -ne $expected) { throw 'JAR mismatch' }
+```
 
-All active checks use the current checkout and its own JAR. Source tags document earlier decisions. No earlier release, checkpoint binary or personal save is required.
+## 正式版复验 / Release checks
+
+普通回归不需要个人存档或旧版 JAR。下文两组升级对照需要旧包，全部使用临时世界。拓境账本 15、司法账本 2、拓境志协议 9。回退时同时恢复原版程序与升级前的完整世界。
+
+The regular suite needs no old binaries or player saves. Only the optional upgrade comparisons require earlier builds. They create their own worlds. The release uses frontier ledger 15, justice ledger 2 and atlas protocol 9.
 
 ### 构建与推演 / Build and simulation
 
@@ -132,31 +52,37 @@ python -B tests/defence.py
 ```
 
 - `links.py` 核对打包后的代码引用。加 `installed` 可检查已安装的同名正式包。
-- `rules.py` 检查司法、经济、施工、结算与存读一致性。`tests/logic/sieges/` 仅保存铁石鸣坡和赫日枫泉两场战役结算前的模拟参数，查验目标是当前逻辑。两组输入均不含玩家世界或可执行代码。
-- `defence.py` 直接加载本次构建的 JAR，固定已勘验且二期完工的城镇，仅改变后续建设计划。对比征调、民心与攻守结局，再检查已建成和远方城镇。
+- `rules.py` 检查司法、经济、施工、王廷、结算与存读一致性，包含两组 20,000 轮推演。`tests/logic/sieges/` 仅保存铁石鸣坡和赫日枫泉两场战役结算前的模拟参数，查验目标是当前逻辑。两组输入均不含玩家世界或可执行代码。
+- `defence.py` 直接加载本次构建的 JAR，固定已勘验且二期完工的城镇，仅改变后续建设计划。对比征调、民心与攻守结局，再检查已建成和远方城镇。包含直辖 236 组、自治 239 组。
 
 The two small siege fixtures contain deterministic economic and battle inputs. The rule suite tests only the current implementation. The defense replay uses the current JAR to compare different planned ranks at a surveyed farm, with completed and remote towns as controls.
 
-### 服务端无头验证 / Headless Forge
+### 无头 Forge / Headless Forge
 
 在 Windows 上使用本地可信 Forge 实例的启动参数和依赖。测试在临时世界运行，测试类仅注入模组的临时副本。首次运行或构建、测试源码变更后，第一条命令请省略 `reuse`。任选后续场景单独执行。默认不会打开客户端。
 
 Use a trusted local Forge instance with its BootstrapLauncher configuration. The harness injects test classes into a disposable copy. Run the first command without `reuse` after changing the mod or tests. Subsequent cases can run individually. No graphical client is launched.
 
 ```powershell
-python -B tests/quiet.py
-python -B tests/quiet.py reuse border
-python -B tests/quiet.py reuse types
-python -B tests/quiet.py reuse loss
-python -B tests/quiet.py reuse cargo
-python -B tests/quiet.py reuse crew
-python -B tests/quiet.py reuse towns
-python -B tests/quiet.py reuse walls
-python -B tests/quiet.py reuse claims
-python -B tests/quiet.py reuse auditSites
-python -B tests/quiet.py reuse notices
-python -B tests/quiet.py reuse ownerOrders
+python -B tests/quiet.py compile
+if ($LASTEXITCODE) { throw 'Test compilation failed' }
+$env:DK_TEST_SEED = '42'
+python -B tests/quiet.py reuse northwind random starter adoptionCut
+if ($LASTEXITCODE) { throw 'New world or interrupted enrollment failed' }
+$env:DK_TEST_SEED = '-5377699103830758403'
+python -B tests/quiet.py reuse remoteAdoption
+if ($LASTEXITCODE) { throw 'Old world departure failed' }
+foreach ($scene in 'royals','ownerOrders','crownLand','crownTax','crownWrits','crownReview','crownService','throne','regicide','crownPlayer','yielding','atlas','scale') {
+    python -B tests/quiet.py reuse $scene
+    if ($LASTEXITCODE) { throw "Failed $scene" }
+}
 ```
+
+- `northwind` 新建推荐世界，`random` 用指定种子，`starter` 复核早期模板。`adoptionCut` 检查接入中断恢复，`remoteAdoption` 检查旧地外的橙旗首发。地形模组和其他设置的复验命令见 [P2.5](P25.md) 与[整合记录](INTEGRATION.md)。
+- `quiet.py` 在真实 Forge GameTestServer 的临时副本里运行。只有 `ownerOrders`、`crown*` 和 `world*` 场景模拟房主。`throne` 连续启动四次。`atlas` 构造满额图志，`scale` 实写并读回 SavedData。两者均不代表同时加载 32 个实体城镇。
+- `books` 故意构造错误输入，进程退出后核对原件字节。冰火联动使用 Ice and Fire 2.1.13 与 Citadel 1.11.3。本地如有 Dragonhold Ward、绯契，测试也会加载。可对照 `build-inputs.json` 中的 `optionalTestMods`。
+
+The sequence covers Northwind, seed 42, the original starter, interrupted opt-in, distant settlement and the court. A fresh process opens each saved stage. The test harness simulates the integrated host only in selected fixtures. See [P2.5](P25.md) and [integration checks](INTEGRATION.md) for terrain combinations. Ice and Fire and Citadel are optional. The integration harness also loads Dragonhold Ward and Higan if present.
 
 | 场景 / Scenario | 核对内容 / Coverage |
 | --- | --- |
@@ -167,16 +93,57 @@ python -B tests/quiet.py reuse ownerOrders
 | `townRestart` · `netherHomes` | 停工复建与跨维度补户 · Resume construction and refill a confirmed vacancy |
 | `claimsRestart` · `editWave` | 高密度地块保护与撤销 · Recheck dense edits across restarts |
 
-多次启动的场景仍使用同一版本。`books` 故意构造错误输入，需要核对进程退出后原件字节。`ownerOrders` 仅在临时模组内模拟世界主人。冰火联动需要 Ice and Fire 2.1.13 和 Citadel 1.11.3。本地如有 Dragonhold Ward、绯契，测试也会加载。可对照 `build-inputs.json` 中的 `optionalTestMods`。
+### 补充回归 / Additional scenarios
 
-Restart scenarios keep the same version throughout. The ledger tests deliberately introduce malformed data. The host role is simulated only in the owner fixture. Ice and Fire and Citadel are optional. The integration harness also loads Dragonhold Ward and Higan if present.
+可单独复跑下列基础与联动场景。若先前的结果已保留，重复运行同名场景会刷新本地验收日志。各组均会新建临时世界。最后一组需要上文列出的可选模组。
+
+These additional runs cover the original gameplay and stop/start fixtures. The final group needs the optional mod set.
 
 ```powershell
-python -B tests/quiet.py reuse ice
-python -B tests/quiet.py reuse border ice
-python -B tests/quiet.py reuse walls ice
-python -B tests/quiet.py reuse netherBorder ice
+foreach ($scene in 'full','border','types','walls','crew','cargo','routes','towns','claims','notices','netherBorder','auditSites','loss','capitalTravel','capitalFresh','capitalBeds') {
+    python -B tests/quiet.py reuse $scene
+    if ($LASTEXITCODE) { throw "Failed $scene" }
+}
+python -B tests/quiet.py reuse books sites settlement townRestart netherHomes crewRestart cargoRestart claimsRestart editWave
+if ($LASTEXITCODE) { throw "Failed a restart group" }
+foreach ($scene in 'full','border','royals','crownLand','crownWrits','crownService','regicide','crownPlayer','crownTax','yielding','loss','walls','netherBorder','ownerOrders','cargo','crew','claims','notices','towns','crownReview') {
+    python -B tests/quiet.py reuse $scene ice
+    if ($LASTEXITCODE) { throw "Failed $scene with Ice and Fire" }
+}
 ```
+
+## 1.2.2 升级与规模对照 / Previous release and scale
+
+`tests/scale.py` 可单独运行。传入 [1.2.2 原包](https://github.com/kenny245/Dragonhold-Kingdoms/releases/tag/v1.2.2) 后交替启动五对 Java 进程。每份热身 4,000 轮，测试 20,000 轮，按 100 轮的批次取均值，排除序列化和写盘。报告五次中位数及五次批均值 P95 的中位数。`tests/upgrade.py` 另测两版文件大小，再在旧版创建四个世界，用新版读取副本，核对换旗货物、工地保护、固定户籍和移民伤亡。
+
+The optional comparison verifies the 1.2.2 JAR by SHA-256. To measure only the current implementation, run `tests/scale.py` with no argument. The upgrade script measures saved data and checks four separate upgrades on copies.
+
+```powershell
+$baseline = Read-Host 'Full path to the original 1.2.2 JAR'
+python -B tests/scale.py $baseline
+python -B tests/upgrade.py $baseline
+```
+
+## 跨分支升级 / Upgrading the two development builds
+
+可选的升级对照需要 [P2.5-D](https://github.com/kenny245/Dragonhold-Kingdoms/commit/668e7ce046fc75f33483b7ad5c406f5e91eae321) 和 [P3-CP8](https://github.com/kenny245/Dragonhold-Kingdoms/commit/31881b6bf0f3a5056b19036af23d4bc785b56e8e) 两份原包。在独立目录复建两个旧包。构建好本版后按下列命令执行。测试脚本核对包的 SHA-256，再让旧版写入临时测试世界。新版只运行在副本上。
+
+The optional upgrade comparison takes the original P2.5-D and P3-CP8 JARs. It verifies both checksums, creates its own worlds, and upgrades only copies. No player saves are needed.
+
+```powershell
+$compat = Read-Host 'P2.5-D JAR'
+$crown = Read-Host 'P3-CP8 JAR'
+python -B tests/branch_upgrade.py $compat $crown
+```
+
+## 范围与许可 / Scope and license
+
+本目录包含模组运行代码、Mixin、客户端、全部打包资源、原创美术与建筑生成脚本、数值勘测输入、构建工具和回归测试。项目作者发布的这些原创内容均采用 MIT 许可。地图输入为数值数组，`people.txt` 是 84 名游戏村民的外观索引。这里不包含真实玩家世界、登录信息、Minecraft 本体、第三方模组或启动器缓存。
+
+The MIT license covers this project's original code, tests, build tools, resource generators, authored assets and documentation. Third-party works retain their own licenses. The numerical terrain inputs contain no player saves. The 84 identifiers in `people.txt` identify villager entities. Obtain Minecraft, Forge and optional mods separately.
+
+为逐字节重现历史成品，CP0 原样保留了 1.2.1 内部的历史声明。作者对本次公开的原创内容明确授予 MIT 许可，历史包内的旧声明不限制这份授权。
+CP0 preserves the historical metadata of the original 1.2.1 binary for verification. The MIT grant for the original project materials published here applies despite the earlier notice in that snapshot.
 
 ## 资源与恢复 / Assets and recovery
 
