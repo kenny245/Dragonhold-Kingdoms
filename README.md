@@ -1,5 +1,11 @@
 # 龙冠诸国 · Dragonhold Kingdoms
 
+> **王冠与封臣 · P3 开发分支**　按 J → Tab → 4 进入王廷，任命领主、查看账目、裁决请愿和指定继承人。[操作与分段验收](source/P3.md) · [构建当前分支](source/README.md) · [Issue #3](https://github.com/kenny245/Dragonhold-Kingdoms/issues/3)。请用完整世界副本试用，回退时恢复原世界与原程序。下方下载链接仍指向 1.2.2 正式版。
+
+<img src="images/p3-lord.png" width="48%" alt="在橙湾春田空手拜访领主芮娜"> <img src="images/p3-answer.png" width="48%" alt="王令页显示来信时存粮 52、当前存粮 63 与留粮 80">
+
+隔离客户端实拍 · 从旧世界副本到访封地，以及新境里的一封缓征请求。测试加速了经营时间，并辅助移动观察角色。
+
 简体中文　·　[English](README.en.md)　·　[下载 1.2.2](https://github.com/kenny245/Dragonhold-Kingdoms/releases/tag/v1.2.2)　·　[反馈问题](https://github.com/kenny245/Dragonhold-Kingdoms/issues)
 
 **你去屠龙的这几天，谁在河谷里修了一座城？**

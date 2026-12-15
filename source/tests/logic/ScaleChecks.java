@@ -1,0 +1,42 @@
+package realm.kingdoms;
+
+import com.google.gson.Gson;
+import java.io.ByteArrayOutputStream;
+import java.nio.charset.StandardCharsets;
+import java.util.Arrays;
+import java.util.zip.GZIPOutputStream;
+
+/** Compiles against the public 1.2.2 API and runs unchanged against both JARs.
+ * Measure only the strategic watch. No Minecraft classes, graphics or disk IO. */
+public final class ScaleChecks {
+    static final Gson G=new Gson();
+    private static int[] measure(Expanse m)throws Exception{
+        var bytes=G.toJson(m).getBytes(StandardCharsets.UTF_8);
+        var target=new ByteArrayOutputStream();
+        try(var gzip=new GZIPOutputStream(target)){gzip.write(bytes);}
+        return new int[]{bytes.length,target.size()};
+    }
+    public static void main(String[] args)throws Exception{
+        var g=OldBehaviour.survey();
+        var warm=OldBehaviour.create(g,1);
+        for(int n=0;n<4000;n++)warm.advance(g,k->false,true);
+        measure(warm);
+        var m=OldBehaviour.create(g,1);
+        long[] batches=new long[200];
+        System.out.println("SCALE initial "+Arrays.toString(measure(m)));
+        for(int block=0;block<batches.length;block++){
+            long start=System.nanoTime();
+            for(int i=0;i<100;i++)m.advance(g,k->false,true);
+            batches[block]=System.nanoTime()-start;
+            if(m.turn==100||m.turn==1000||m.turn==5000||m.turn==10000||m.turn==20000){
+                m.validate();
+                System.out.println("SCALE watch "+m.turn+" towns "+m.towns.size()+" raw/gzip "+Arrays.toString(measure(m)));
+            }
+        }
+        Arrays.sort(batches);
+        if(m.towns.size()!=32||m.log.size()>100||m.wars.size()>2)throw new AssertionError("frontier bound");
+        // One block is 100 watches. Use the median of 200 such block means.
+        System.out.printf(java.util.Locale.ROOT,"SCALE median_us=%.3f p95_us=%.3f fought=%d captured=%d falls=%d revived=%d%n",
+            (batches[99]+batches[100])/200000.,batches[189]/100000.,m.fought,m.taken,m.deserted,m.recovered);
+    }
+}

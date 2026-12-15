@@ -102,9 +102,13 @@ final class Audience {
     private void invite(Peerage.Noble n,int town,BlockPos seat,boolean surface){
         var u=present.get(n.id);
         boolean king=f.sim.realms[n.house()].peers.ruler==n.id;
+        // Reserve distant labels for office holders. A crowded doorway
+        // should still let the player read the name of the sovereign.
+        boolean officer=king||town!=0||f.sim.realms[n.house()].peers.line.regent==n.id;
         String title=(king?"§6":"§e")+Expanse.flag(n.house())+" · "+f.sim.office(n)+" "+n.name();
         if(u!=null){
             if(!u.getName().getString().equals(title))u.setCustomName(new TextComponent(title));
+            u.setCustomNameVisible(officer||f.near(u.blockPosition(),5));
             u.work(surface?u.blockPosition():seat,"接见来客",false);
             return;
         }
@@ -119,7 +123,7 @@ final class Audience {
             u.hire(n.house(),king?Pioneer.KING:Pioneer.NOBLE,town,p);
             u.peer=n.id;u.setUUID(n.identity());u.setHealth(n.health);
             u.setCustomName(new TextComponent(title));
-            u.setCustomNameVisible(true);
+            u.setCustomNameVisible(officer||f.near(p,5));
             u.work(p,"接见来客",false);
             if(f.world.addFreshEntity(u))present.put(n.id,u);
             return;

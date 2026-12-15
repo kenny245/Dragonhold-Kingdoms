@@ -101,7 +101,7 @@ public final class Peerage {
             int free=Math.max(0,stock-reserve);
             int goodwill=(loyalty+trust)/2+affinity(neighbour)+(order-60)/4;
             int resolve=goodwill+honour()*3-ambition()*2-greed()*3+fear/(1+courage());
-            String needs="现存 "+stock+"，须留 "+reserve;
+            String needs="当时存粮 "+stock+"，须留 "+reserve;
             if(insist&&resolve<28&&courage()>=3)
                 return new Reply(Answer.DEFY,0,"宁失王宠也要守住本地，"+needs);
             if(resolve<25)return new Reply(Answer.REFUSE,0,trust<40?"不再信任王室，不肯交出余量":"民心与忠诚不足，拒绝出资");

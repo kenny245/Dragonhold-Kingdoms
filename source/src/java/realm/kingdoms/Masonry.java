@@ -113,9 +113,13 @@ final class Masonry {
         if(first)front.sim.note(t.occupier,-1,4,t,t.name+"因"+why+"保留现状");
         front.changed();
     }
-    private boolean busy(BlockPos at,int lo,int hi){
+    private boolean busy(BlockPos at,int lo,int hi,boolean probe){
         var test=new AABB(at.getX()+.01,lo,at.getZ()+.01,at.getX()+.99,hi+1.0,at.getZ()+.99);
-        return !w.getEntitiesOfClass(LivingEntity.class,test,e->!e.isSpectator()&&e.isAlive()).isEmpty();
+        var occupants=w.getEntitiesOfClass(LivingEntity.class,test,e->!e.isSpectator()&&e.isAlive());
+        if(!probe&&w.getGameTime()%20==0)for(var e:occupants)
+            if(e instanceof Mob mob&&!mob.isPassenger()&&!mob.isVehicle()&&!(mob instanceof TamableAnimal)&&!mob.isLeashed())
+                moveAside(mob,at);
+        return !occupants.isEmpty();
     }
     private void decorate(Expanse.Town t,BlockPos at){
         var be=w.getBlockEntity(at);
@@ -227,8 +231,8 @@ final class Masonry {
                 var b=w.getBlockState(at.atY(check));
                 if(!filler(b)&&!cover(b)){freeze(t,at,"已有建筑");return STOP;}
             }
-            if(y>floor&&busy(at,floor+1,y))return WAIT;
-            if(y<floor&&busy(at,floor,floor+1))return WAIT;
+            if(y>floor&&busy(at,floor+1,y,probe))return WAIT;
+            if(y<floor&&busy(at,floor,floor+1,probe))return WAIT;
             if(probe)return 0;
             int work=0;
             for(int h=top;h>y;h--){
@@ -245,23 +249,23 @@ final class Masonry {
         if(old.hasBlockEntity()||!cover(old)&&!(task.y()==0&&(old.is(STONE_BRICKS)||old.is(SANDSTONE)))){
             freeze(t,at,"已有建筑");return STOP;
         }
-        if(!next.getCollisionShape(w,at).isEmpty()&&busy(at,at.getY(),at.getY()))return WAIT;
+        if(!next.getCollisionShape(w,at).isEmpty()&&busy(at,at.getY(),at.getY(),probe))return WAIT;
         if(probe)return 0;
         if(w.setBlock(at,next,FLAGS)&&next.hasBlockEntity())decorate(t,at);
         return 1;
     }
-    void moveAside(Expanse.Town t,BlockPos place){
-        var blockers=w.getEntitiesOfClass(Mob.class,new AABB(place).inflate(.3,9,.3),e->!e.isPassenger()&&!e.isVehicle()&&!(e instanceof TamableAnimal)&&!e.isLeashed());
-        for(Mob mob:blockers){
-            for(int k=0;k<12;k++){
-                double yaw=k*Math.PI/6;
-                var p=Frontier.ground(w,place.getX()+(int)Math.round(4*Math.cos(yaw)),place.getZ()+(int)Math.round(4*Math.sin(yaw)));
-                if(p!=null&&Watch.loaded(w,p,8)&&Math.abs(mob.getY()-p.getY())<=3){
-                    mob.getNavigation().moveTo(p.getX()+.5,p.getY(),p.getZ()+.5,.86);
-                    break;
-                }
-            }
+    private void moveAside(Mob mob,BlockPos place){
+        // A clear square on a raised foundation may be unreachable. Let
+        // vanilla choose among the same exits with one path search.
+        Set<BlockPos> exits=new LinkedHashSet<>();
+        for(int k=0;k<12;k++){
+            double yaw=k*Math.PI/6;
+            var p=Frontier.ground(w,place.getX()+(int)Math.round(4*Math.cos(yaw)),place.getZ()+(int)Math.round(4*Math.sin(yaw)));
+            if(p!=null&&Watch.loaded(w,p,8)&&Math.abs(mob.getY()-p.getY())<=3)exits.add(p);
         }
+        if(exits.isEmpty())return;
+        var path=mob.getNavigation().createPath(exits,0);
+        if(path!=null&&path.canReach())mob.getNavigation().moveTo(path,.86);
     }
     void advance(Expanse.Town t,Charter plan){
         if(!ready(t)||t.frozen||t.stage<=t.made||t.stage<=0||!t.fallen()&&!front.sim.active(t.occupier)||!safeCell(t))return;
@@ -291,7 +295,6 @@ final class Masonry {
             if(used==WAIT){
                 front.hold(t,Expanse.OBSTRUCTED);
                 t.blockedAt=t.cursor;
-                if(w.getGameTime()%20==0)moveAside(t,pos);
                 if(!t.fallen()&&w.getGameTime()%24==0)front.workers.worksite(t,pos,true);
                 break;
             }

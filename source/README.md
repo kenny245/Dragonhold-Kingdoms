@@ -4,6 +4,54 @@
 
 This branch builds a [P3 development checkpoint](P3.md). Use the environment below and the 1.2.2 starter. The release checksums apply only to the stable release.
 
+## P3 验收入口 / Crown and vassal checks
+
+在下方构建环境中先运行 `python -B build.py inputs` 和 `python -B build.py`。旧档验证只用临时世界。每次修改源码或测试后先重新编译测试。图形客户端请按 [P3 操作说明](P3.md) 在独立世界副本里复核。
+
+After building, run the checks below in order. The optional comparison accepts only the unmodified stable 1.2.2 JAR. It creates its own temporary worlds.
+
+```powershell
+python -B tests/links.py
+python -B tests/rules.py
+python -B tests/defence.py
+python -B tests/scale.py
+python -B tests/quiet.py compile
+foreach ($scene in 'royals','ownerOrders','crownLand','crownTax','crownWrits','crownService','throne','regicide','crownPlayer','yielding','atlas','scale') {
+    python -B tests/quiet.py reuse $scene
+    if ($LASTEXITCODE) { throw "Failed $scene" }
+}
+```
+
+- `rules.py` 包含正常经营和密集任免两组 20,000 轮对照。`defence.py` 复跑固定直辖的 236 组旧对照，再比较启用分封时的实勘城防。
+- `quiet.py` 使用真实 Forge GameTestServer。仅受控的 `ownerOrders` 和 `crown*` 进程在临时测试包中模拟整合服主人。`throne` 依次启动四个进程。`atlas` 构造满额图志，`scale` 实写并读回 SavedData，均不代表同时加载 32 个实体城镇。
+- `scale.py` 可选传入旧 JAR，交替起五对独立 Java 进程。每次热身 4,000 轮，测试 20,000 轮，每 100 轮取一次均值，排除序列化和文件写入。报告五次中位数及五次批均值 P95 的中位数。
+- `upgrade.py` 在同样的 Forge 测试环境中测两版文件大小，再用旧包写四个世界，给副本换当前包，复核换旗货物、工地保护、固定户籍和移民伤亡。无需也不接受个人世界路径。
+
+```powershell
+$baseline = Read-Host 'Full path to the original 1.2.2 JAR (optional)'
+python -B tests/scale.py $baseline
+python -B tests/upgrade.py $baseline
+```
+
+### CP8 完整场景清单 / Full CP8 matrix
+
+在以上 P3 命令之外，可单独复跑下列基础与联动场景。若先前的结果已保留，重复运行同名场景会刷新本地验收日志。各组均会新建临时世界。最后一组需要下文列出的可选模组。
+
+These additional runs cover the original gameplay and stop/start fixtures. The final group needs the optional mod set.
+
+```powershell
+foreach ($scene in 'full','border','types','walls','crew','cargo','routes','towns','claims','notices','netherBorder','auditSites','loss','capitalTravel','capitalFresh','capitalBeds') {
+    python -B tests/quiet.py reuse $scene
+    if ($LASTEXITCODE) { throw "Failed $scene" }
+}
+python -B tests/quiet.py reuse books sites settlement townRestart netherHomes crewRestart cargoRestart claimsRestart editWave
+if ($LASTEXITCODE) { throw "Failed a restart group" }
+foreach ($scene in 'full','border','royals','crownLand','crownWrits','crownService','regicide','crownPlayer','crownTax','yielding','loss','walls','netherBorder','ownerOrders','cargo','crew','claims','notices','towns') {
+    python -B tests/quiet.py reuse $scene ice
+    if ($LASTEXITCODE) { throw "Failed $scene with Ice and Fire" }
+}
+```
+
 [检查点记录 / Checkpoints](CHECKPOINTS.md) · [构建输入 / Locked inputs](build-inputs.json) · [MIT](LICENSE)
 
 ## 1.2.2 · 正式版 / Stable release

@@ -1,0 +1,26 @@
+"""Repeatable strategic cost and serialized frontier size. Optionally compare a locally held 1.2.2 JAR."""
+from pathlib import Path
+import hashlib,os,sys,statistics,re
+from quiet import QA,ROOT,CLASSPATH,J17,run,compile_to
+from build import CACHE,JAR
+
+QA.mkdir(parents=True,exist_ok=True)
+gson=next(p for p in CLASSPATH if p.name.startswith('gson-'))
+jars=[CACHE/JAR]
+if sys.argv[1:]:
+    reference=Path(sys.argv[1]).resolve()
+    if hashlib.sha256(reference.read_bytes()).hexdigest()!='d6a95ba76b4ae1d7e69d50151d5647970fb9446a6314927a5e079ac085522f42':
+        raise SystemExit('The optional reference must be the unmodified 1.2.2 release.')
+    jars.insert(0,reference)
+out=QA/'scale-classes'
+compile_to([ROOT/'tests/logic'/name for name in ('OldBehaviour.java','ScaleChecks.java')],out,[jars[0],gson])
+samples={j:[] for j in jars}
+for i in range(5):
+    for jar in (jars if i%2==0 else reversed(jars)):
+        print(jar.name,'run',i+1,flush=True)
+        output=run([J17,'-Dfile.encoding=UTF-8','-Djava.awt.headless=true','-XX:ActiveProcessorCount=2','-Xms240M','-Xmx420M',
+            '-cp',os.pathsep.join(map(str,[out,jar,gson])),'realm.kingdoms.ScaleChecks']).stdout
+        values=re.search(rb'median_us=([.0-9]+) p95_us=([.0-9]+)',output)
+        samples[jar].append(tuple(float(q) for q in values.groups()))
+for jar,data in samples.items():
+    print(jar.name,'median of five (us/watch, p95 of 100-watch means)',[statistics.median(s) for s in zip(*data)])

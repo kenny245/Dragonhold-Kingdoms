@@ -443,6 +443,8 @@ public final class FrontierChecks {
         AccountChecks.audit();
         WritChecks.run();
         ThroneChecks.run();
+        ContinuityChecks.run();
+        PolicyChecks.run();
         historic(Path.of(args[0]));
         monotone();muster();camps();resiting();expeditions();stores();localCargo();migrations();interruptedWorks();settledProduction();mandates();endurance();
         System.out.println("FRONTIER PASS "+tests);

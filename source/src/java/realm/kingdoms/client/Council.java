@@ -218,7 +218,7 @@ final class Council extends Screen {
         String brief=w==null?"尚未发令":w.summary(m);
         if(m.turn<t.defiantUntil)brief+=" · 抗命余 "+(t.defiantUntil-m.turn)+" 轮";
         line(g,t.name+" · "+brief,208,85,260,GOLD);
-        line(g,w==null?"发令后一轮答复，候复时可亲赴当地。":w.reason,208,99,260,IVORY);
+        line(g,w==null?"发令后一轮答复，候复时可亲赴当地。":(w.reply==null?"":"回函 · ")+w.reason,208,99,260,IVORY);
         line(g,w==null?"向封地征粮或求援，可调遣已建岗哨。":w.progress(),208,112,260,hearing?TERRA:GREEN);
         if(hearing){
             order(g,208,125,126,"准许答复",m,t,ALLOW,0,0);
@@ -244,7 +244,8 @@ final class Council extends Screen {
             "  "+(held.isEmpty()?t.lastJob:held),208,166,260,PALE);
         var plea=Petition.current(m,t);
         String source=plea==Petition.APPEAL||plea==Petition.NONE?"":t.lord==0?"镇民 · ":"领主 · ";
-        line(g,source+plea.text+"   存粮 "+m.stores(t).grain+" / 留 "+t.provision(),208,181,260,plea==Petition.NONE?MUTED:TERRA);
+        String request=hearing&&plea==Petition.NONE?"另无地方请愿":source+plea.text;
+        line(g,request+"   现粮 "+m.stores(t).grain+" / 留 "+t.provision(),208,181,260,plea==Petition.NONE?MUTED:TERRA);
         if(plea!=Petition.NONE){
             order(g,208,195,126,plea.remedy(t),m,t,GRANT,plea.ordinal(),0);
             order(g,342,195,126,"驳回请愿",m,t,DENY,plea.ordinal(),0);

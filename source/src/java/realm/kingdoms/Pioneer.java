@@ -53,6 +53,7 @@ public final class Pioneer extends PathfinderMob {
     void hire(int crown,int profession,int id,BlockPos spawn){
         entityData.set(UNIFORM,(crown<<3)|profession);
         project=id;
+        if(profession==NOBLE||profession==KING)goalSelector.addGoal(1,new LookAtPlayerGoal(this,Player.class,6,1));
         moveTo(spawn.getX()+.5,spawn.getY()+.02,spawn.getZ()+.5,0,0);
         setCustomName(new TextComponent(Expanse.flag(crown)+" · "+ROLES[profession]));
         equip(false);
@@ -101,7 +102,7 @@ public final class Pioneer extends PathfinderMob {
         if(destination==null)return;
         if(work>0)work--;
         double d=destination.distToCenterSqr(position());
-        if(d<10*10)getLookControl().setLookAt(destination.getX()+.5,destination.getY()+.7,destination.getZ()+.5,37,30);
+        if(d<10*10&&(peer==0||d>=3))getLookControl().setLookAt(destination.getX()+.5,destination.getY()+.7,destination.getZ()+.5,37,30);
         if(--pause>0)return;
         pause=18+getId()%9;
         if(d<3.0){navigation.stop();return;}
