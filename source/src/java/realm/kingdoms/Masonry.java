@@ -36,7 +36,7 @@ final class Masonry {
             ||k==GRANITE||k==DIORITE||k==GRAVEL||k==SANDSTONE||k==RED_SANDSTONE||k==TERRACOTTA||k==ROOTED_DIRT
             ||k==CLAY||k==TUFF||k==CALCITE||k==MOSS_BLOCK||k==SNOW_BLOCK||k==MYCELIUM||k==ORANGE_TERRACOTTA
             ||k==BROWN_TERRACOTTA||k==RED_TERRACOTTA||k==YELLOW_TERRACOTTA||k==WHITE_TERRACOTTA||k==LIGHT_GRAY_TERRACOTTA
-            ||k==COAL_ORE||k==IRON_ORE||k==COPPER_ORE;
+            ||k==COAL_ORE||k==IRON_ORE||k==COPPER_ORE||k==DRIPSTONE_BLOCK||GroundCover.mineral(b);
     }
     static boolean cover(BlockState b){
         if(b.isAir())return true;
@@ -44,14 +44,25 @@ final class Masonry {
         var k=b.getBlock();
         if(b.is(BlockTags.LOGS)&&Registry.BLOCK.getKey(k).getNamespace().equals("minecraft"))return true;
         if(k instanceof LeavesBlock)return !b.getValue(LeavesBlock.PERSISTENT);
-        if(k instanceof BushBlock&&!b.is(BlockTags.CROPS)||b.is(BlockTags.FLOWERS))return true;
+        if(k instanceof CropBlock||b.is(BlockTags.CROPS))return false;
+        if(k instanceof BushBlock||b.is(BlockTags.FLOWERS)||k instanceof BaseCoralPlantTypeBlock&&b.getFluidState().isEmpty())return true;
         return k==COCOA||k==VINE||k==TALL_GRASS||k==GRASS||k==SNOW||k==BAMBOO||k==CACTUS||k==LILY_PAD||k==SUGAR_CANE
             ||k==MUSHROOM_STEM||k==RED_MUSHROOM_BLOCK||k==BROWN_MUSHROOM_BLOCK||k==SEAGRASS||k==TALL_SEAGRASS
-            ||k==WATER||k==KELP||k==KELP_PLANT||k==DEAD_BUSH||k==FERN;
+            ||k==WATER||k==KELP||k==KELP_PLANT||k==DEAD_BUSH||k==FERN||GroundCover.growth(b);
     }
     int top(int x,int z){
         var c=w.getChunkSource().getChunkNow(x>>4,z>>4);
         return c==null?-1000:c.getHeight(Heightmap.Types.WORLD_SURFACE,x,z);
+    }
+    // A redwood canopy can rise well above the ordinary clearance band.
+    // Only natural treetops qualify. The full column, claims and ground
+    // still have to pass inspection, again immediately before each write.
+    boolean withinReach(BlockPos at,int height,int expected){
+        if(height<expected-11||height>expected+96)return false;
+        if(height<=expected+49)return true;
+        var state=w.getBlockState(at.atY(height));
+        if(state.is(SNOW))state=w.getBlockState(at.atY(height-1));
+        return (state.is(BlockTags.LEAVES)||state.is(BlockTags.LOGS))&&cover(state);
     }
     private int soil(BlockPos p,int top,int expected){
         BlockPos.MutableBlockPos q=p.mutable();
@@ -88,7 +99,7 @@ final class Masonry {
             int x=t.x+origin.dx(job.x(),job.z()),z=t.z+origin.dz(job.x(),job.z());
             var pos=new BlockPos(x,t.y,z);
             int height=top(x,z);
-            if(height<t.y-11||height>t.y+49){fail(t,"断崖");return false;}
+            if(!withinReach(pos,height,t.y)){fail(t,"高差过大");return false;}
             int ground=soil(pos,height,t.y);
             if(ground<t.y-10||ground>t.y+10){
                 fail(t,ground!=-1000?"陡坡":w.getBlockState(pos.atY(height)).is(WATER)?"深水":"旧址或巢穴");
@@ -225,9 +236,9 @@ final class Masonry {
         if(old==next&&!task.ground())return 0;
         if(task.ground()){
             int top=top(at.getX(),at.getZ());
-            if(top>t.y+50||top<t.y-11){freeze(t,at,"地形变化");return STOP;}
+            if(!withinReach(at,top,t.y)){freeze(t,at,"地形变化");return STOP;}
             int floor=soil(at,top,t.y);
-            if(floor<t.y-11||floor>t.y+10||top>t.y+50){freeze(t,at,"地形变化");return STOP;}
+            if(floor<t.y-11||floor>t.y+10){freeze(t,at,"地形变化");return STOP;}
             int y=t.base;
             if(conflict(t,at,Math.min(y,floor+1),Math.max(y,top))){freeze(t,at,"玩家施工");return STOP;}
             for(int check=y;check<=top;check++){

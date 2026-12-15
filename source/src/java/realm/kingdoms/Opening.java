@@ -15,7 +15,10 @@ enum Opening {
     ASK("这是既有世界。请先备份完整存档，再由存档主人按图志键 → Tab 查看接入说明。"),
     NO_STRUCTURES("本世界关闭了生成结构，无法建立据点或拓境。请在创建世界时开启生成结构。"),
     ORIGINAL("原银汐王城保留原貌。请另建世界并选择「龙冠新境」。"),
-    GENERATOR("此生成器暂不支持拓境。可查看已有据点，或用默认主世界开启生成结构另建世界。");
+    FLAT("超平坦世界缺少拓境所需的自然地形。已有据点可继续使用。完整拓境请另选默认主世界。"),
+    ONE_BIOME("单一生物群系暂不开放拓境。可继续查看据点，或改用默认主世界另开存档。"),
+    HEIGHT("此世界的海拔或建造高度超出了勘测范围。现有据点可继续使用，拓境请另用默认主世界。"),
+    GENERATOR("此生成器未通过拓境勘测。可继续查看据点，或用默认主世界开启生成结构另建世界。");
 
     final String message;
     Opening(String message){this.message=message;}
@@ -37,11 +40,24 @@ enum Opening {
     static boolean recorded(ServerLevel w){
         return !Files.notExists(BookIO.directory(w).resolve(Ledger.KEY+".dat"),LinkOption.NOFOLLOW_LINKS);
     }
+    static Opening generator(ServerLevel w){
+        var g=w.getChunkSource().getGenerator();
+        if(g instanceof FlatLevelSource)return FLAT;
+        if(!(g instanceof NoiseBasedChunkGenerator noise))return GENERATOR;
+        if(g.getBiomeSource() instanceof net.minecraft.world.level.biome.FixedBiomeSource)return ONE_BIOME;
+        if(g.getSeaLevel()!=63||w.getMinBuildHeight()!=-64||w.getMaxBuildHeight()!=320)return HEIGHT;
+        return noise.stable(w.getSeed(),NoiseGeneratorSettings.OVERWORLD)?
+            ACTIVE:GENERATOR;
+    }
+    static boolean altered(ServerLevel w){
+        return w.getChunkSource().getGenerator().getBiomeSource().possibleBiomes().stream()
+            .anyMatch(key->key.unwrapKey().map(k->!k.location().getNamespace().equals("minecraft")).orElse(true));
+    }
     static Opening check(ServerLevel w,Site.Atlas chart,boolean guard){
         if(chart.sites.isEmpty())return w.getServer().getWorldData().worldGenSettings().generateFeatures()?ORIGINAL:NO_STRUCTURES;
         if(guard)return ACTIVE;
-        if(!(w.getChunkSource().getGenerator() instanceof NoiseBasedChunkGenerator g)||
-           !g.stable(w.getSeed(),NoiseGeneratorSettings.OVERWORLD))return GENERATOR;
+        var reason=generator(w);
+        if(reason!=ACTIVE)return reason;
         return chart.fresh||recorded(w)?ACTIVE:ASK;
     }
 }

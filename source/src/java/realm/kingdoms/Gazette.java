@@ -32,7 +32,7 @@ public record Gazette(boolean north,List<Site> chart,long known,int battles,long
     }
     static void send(ServerPlayer target,Site.Atlas map,Census book,String restriction,boolean canJoin){
         CHANNEL.send(PacketDistributor.PLAYER.with(()->target),
-                new Gazette(map.home,map.sites,book.visited(),book.count(),book.time(),book.bulletin(),restriction,canJoin));
+                new Gazette(map.reference(),map.sites,book.visited(),book.count(),book.time(),book.bulletin(),restriction,canJoin));
     }
     private void encode(FriendlyByteBuf out){
         out.writeBoolean(north);

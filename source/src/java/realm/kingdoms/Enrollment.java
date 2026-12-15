@@ -17,7 +17,7 @@ final class Enrollment {
         if(!Files.notExists(book,LinkOption.NOFOLLOW_LINKS))
             throw new IOException("Frontier ledger already present");
         var ledger=new Ledger();
-        if(!atlas.home)ledger.terrain=Terrain.start(w,atlas);
+        if(!atlas.reference())ledger.terrain=Terrain.start(w,atlas);
         existing(dir.resolveSibling("region"),ledger);
         Path pending=Files.createTempFile(dir,Ledger.KEY+"-",".pending");
         try{

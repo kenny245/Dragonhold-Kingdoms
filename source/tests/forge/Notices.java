@@ -63,8 +63,24 @@ final class Notices extends NoticeCase {
             var view=x.visible();boolean grant=!revolt&&morale>=30;
             ok(view.charter==signed&&view.accepts()==grant&&view.departures(0)==(signed&&grant),"eligibility on atlas");
             ok(view.mandate()==m.mandate()&&view.mandate()==Mandate.assess(morale,revolt),"one decision");
-            var raw=new String(Chronicle.view(m),java.nio.charset.StandardCharsets.UTF_8);
-            ok(!raw.contains("\"loyalty\":")&&!BookIO.JSON.toJson(m).contains("\"mandate\":"),"no personal ledger duplication");
+            var packet=Chronicle.view(m);
+            var raw=com.google.gson.JsonParser.parseString(new String(packet,java.nio.charset.StandardCharsets.UTF_8)).getAsJsonObject();
+            // Only a named peer may carry this field. The player's personal
+            // morale is deliberately private, even in a nested report.
+            for(var entry:raw.getAsJsonArray("realms")){
+                var realm=entry.getAsJsonObject();
+                var peers=m.realms[realm.get("id").getAsInt()].peers;
+                for(var item:realm.getAsJsonObject("peers").getAsJsonArray("members")){
+                    var row=item.getAsJsonObject();
+                    var n=peers.find(row.get("id").getAsInt());
+                    ok(row.remove("loyalty").getAsInt()==n.loyalty,"published loyalty belongs to that peer");
+                }
+            }
+            ok(!raw.toString().contains("\"loyalty\":")&&!BookIO.JSON.toJson(m).contains("\"mandate\":"),
+                "no personal ledger duplication");
+            f.loyalty=morale<30?0:81;x.f.govern();
+            ok(Arrays.equals(packet,Chronicle.view(m)),"same eligibility, different personal score, identical packet");
+            f.loyalty=morale;x.f.govern();
             if(signed){m.permit(false);ok(!m.charter,"pause allowed");}
         }
         f.revolt=false;f.loyalty=90;x.f.govern();

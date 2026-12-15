@@ -105,7 +105,10 @@ final class ExistingWorld {
         check(f!=null&&f.sim.turn==0&&!f.sim.charter&&f.sim.towns.isEmpty(),"fresh, unsigned ledger");
         check(f.ledger.occupied.get(Survey.tile(Household.HOUSE.getX(),Household.HOUSE.getZ())),"skip old plot");
         var q=f.ledger.terrain;
-        while(q.cursor<2050)q.tick(w,f.geo,f.ledger);
+        while(q.cursor<2050){
+            if(q.reading!=null)q.reading.join();
+            q.tick(w,f.geo,f.ledger);
+        }
         var old=(BitSet)f.ledger.occupied.clone();
         f.ledger.occupied.set(0,128*128);
         boolean searching=f.geo.scouting;
@@ -142,6 +145,13 @@ final class ExistingWorld {
         Household.recover(w);protect();
         if(Files.exists(fixed))verifyFixed();
         check(!watch.chart.fresh,"pre-existing world");
+        if(phase.equals("worldExistingOriginal")){
+            check(w.getSeed()==26751987L&&watch.opening==Opening.ORIGINAL&&watch.chart.sites.isEmpty(),"reserved original world");
+            Watch.accept(host);
+            check(!Opening.recorded(w)&&watch.frontier==null,"original protection cannot be bypassed");
+            protect();say("Reserved seed, existing settlements unchanged and no automatic frontier");
+            return;
+        }
         boolean restored=phase.equals("worldExistingResume")||phase.equals("worldExistingCheck");
         if(!restored){
             check(watch.frontier==null&&watch.opening==Opening.ASK&&!Opening.recorded(w),"no passive opt-in");

@@ -17,6 +17,9 @@ import realm.kingdoms.*;
 @Mod.EventBusSubscriber(value=Dist.CLIENT,modid=Kingdoms.ID)
 public final class Northwind {
     private static final String SEED=Long.toString(Crown.NORTHWIND);
+    // Vanilla replaces the widgets on resize. Keep the exact previous text
+    // for this screen only, without retaining closed world creation screens.
+    private static final java.util.Map<CreateWorldScreen,String> previous=new java.util.WeakHashMap<>();
     private Northwind(){}
     @SubscribeEvent public static void add(ScreenEvent.InitScreenEvent.Post event){
         if(!(event.getScreen() instanceof CreateWorldScreen page))return;
@@ -35,12 +38,12 @@ public final class Northwind {
     private static TranslatableComponent label(String key){return new TranslatableComponent("dragonkingdoms.start."+key);}
     private static final class Choice extends Button {
         private final EditBox seed;
-        private String previous="";
+        private final CreateWorldScreen page;
         private boolean selected;
         Choice(CreateWorldScreen page,EditBox box){
             super(page.width-98,5,92,18,label("choose"),b->((Choice)b).toggle(),
                 (b,g,x,y)->page.renderComponentTooltip(g,List.of(label("mode"),label("features"),label("orders")),x,y));
-            seed=box;
+            seed=box;this.page=page;
             refresh();
         }
         private void refresh(){
@@ -48,8 +51,10 @@ public final class Northwind {
             if(selected!=next){selected=next;setMessage(label(selected?"selected":"choose"));}
         }
         private void toggle(){
-            if(SEED.equals(seed.getValue().trim()))seed.setValue(previous);
-            else {previous=seed.getValue();seed.setValue(SEED);}
+            if(SEED.equals(seed.getValue().trim())){
+                var old=previous.remove(page);
+                seed.setValue(old==null?"":old);
+            }else {previous.put(page,seed.getValue());seed.setValue(SEED);}
             refresh();
         }
         @Override public void renderButton(PoseStack pose,int x,int y,float partial){

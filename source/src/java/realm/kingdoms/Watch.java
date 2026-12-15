@@ -90,7 +90,10 @@ public final class Watch {
         unavailable=String.join("、",errors);
         chart.recording=needsFrontier&&errors.isEmpty();
         if(errors.isEmpty()){
-            if(expansion!=null&&!chart.home&&expansion.terrain==null)expansion.terrain=Terrain.start(w,chart);
+            if(expansion!=null&&!chart.reference()&&expansion.terrain==null){
+                expansion.terrain=Terrain.start(w,chart);
+                expansion.setDirty();
+            }
             frontier=needsFrontier?new Frontier(this,w,expansion):null;
             court=new Court(this,justice);
             if(frontier!=null){frontier.govern();if(chart.fresh)expansion.setDirty();}
@@ -113,6 +116,7 @@ public final class Watch {
         if(live!=null){
             if(live.court!=null)live.court.market.clear();
             if(live.book!=null)live.book.index.cancel();
+            if(live.frontier!=null&&live.frontier.ledger.terrain!=null)live.frontier.ledger.terrain.detach();
         }
         live=null;Site.clear();
     }
@@ -296,9 +300,11 @@ public final class Watch {
             if(a.house()==0&&!marked&&(frontier==null||a.d2(p.getX(),p.getZ())>28*28))return;
             var condition=a.house()==0?null:landmarks.status(a);
             if(condition!=null&&!condition.valid()){
-                if(t.area!=-2&&(book.visited()&(1L<<a.key()))!=0&&!p.isSpectator()&&!condition.partial()){
-                    p.displayClientMessage(new TextComponent("§e"+a.label()+" · "+condition.warning()),true);
-                    t.area=-2;t.condition=condition.warning();
+                boolean known=(book.visited()&(1L<<a.key()))!=0;
+                if(t.area!=-2&&!p.isSpectator()&&!condition.partial()&&(known||frontier!=null&&!chart.fresh)){
+                    String hint=known?condition.warning():"未找到完整据点，旧区不补建。可在图志另选目的地。";
+                    p.displayClientMessage(new TextComponent("§e"+a.label()+" · "+hint),true);
+                    t.area=-2;t.condition=hint;
                 }
                 return;
             }

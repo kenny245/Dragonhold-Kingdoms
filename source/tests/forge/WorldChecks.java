@@ -57,20 +57,20 @@ final class WorldChecks {
         if(!ok)throw new AssertionError(why);
         checked++;
     }
-    private void clock(int n){
+    void clock(int n){
         // Vanilla mob goal selection alternates on server ticks.
         long stamp=w.getGameTime()+n;
         try{gameTick.setInt(server,(int)stamp);}catch(IllegalAccessException failure){throw new AssertionError(failure);}
         ((ServerLevelData)w.getLevelData()).setGameTime(stamp);
     }
-    private void settle(int turns){
+    void settle(int turns){
         for(int i=0;i<turns;i++){
             clock(Expanse.PERIOD);
             f.sim.advance(f.geo,f.ledger::reserved,true);
             f.reserve();f.changed();watch.court.map.refresh();
         }
     }
-    private void visit(Expanse.Town town){
+    void visit(Expanse.Town town){
         var cp=new ChunkPos(new BlockPos(town.x,town.y,town.z));
         w.getChunkSource().addRegionTicket(TicketType.START,cp,4,Unit.INSTANCE);
         for(int x=-3;x<=3;x++)for(int z=-3;z<=3;z++)w.getChunk(cp.x+x,cp.z+z);
@@ -89,13 +89,14 @@ final class WorldChecks {
         verify(done.get(),"queued decoration callbacks");
     }
     private void surfaceEvidence(Expanse.Town t){
-        int min=512,max=-128,wet=0,far=0;
+        int min=512,max=-128,wet=0,far=0,tall=0;
         var unfamiliar=new TreeMap<String,Integer>();
         var base=Charter.base(t);
         for(var task:Charter.plan(t).surfaces){
             int x=t.x+base.dx(task.x(),task.z()),z=t.z+base.dz(task.x(),task.z());
             int surface=f.works.top(x,z);
-            if(surface<t.y-11||surface>t.y+49)far++;
+            if(!f.works.withinReach(new BlockPos(x,surface,z),surface,t.y))far++;
+            else if(surface>t.y+49)tall++;
             if(w.getBlockState(new BlockPos(x,surface,z)).is(net.minecraft.world.level.block.Blocks.WATER))wet++;
             while(surface>=t.y-11){
                 var state=w.getBlockState(new BlockPos(x,surface,z));
@@ -105,14 +106,14 @@ final class WorldChecks {
             }
             min=Math.min(min,surface);max=Math.max(max,surface);
         }
-        say("Ground "+min+".."+max+" wet="+wet+" cliffs="+far+" non-soil="+unfamiliar);
+        say("Ground "+min+".."+max+" wet="+wet+" cliffs="+far+" tall="+tall+" non-soil="+unfamiliar);
     }
     private void moveWorkers(Expanse.Town t){
         var area=new net.minecraft.world.phys.AABB(new BlockPos(t.x,t.y,t.z)).inflate(38);
         for(var mob:w.getEntitiesOfClass(net.minecraft.world.entity.Mob.class,area))
             if(mob.isAlive()&&!mob.isPassenger()&&!mob.isRemoved())w.tickNonPassenger(mob);
     }
-    private void build(Expanse.Town t,boolean interrupt){
+    void build(Expanse.Town t,boolean interrupt){
         for(int attempt=0;attempt<6;attempt++){
             visit(t);
             int key=t.tile();boolean sawCrew=false;
@@ -175,11 +176,15 @@ final class WorldChecks {
         settle(1);
         f.ledger.setDirty();
     }
-    private void sample(int ticks){
+    void sample(int ticks){
         int loaded=w.getChunkSource().getLoadedChunksCount();
         var times=new ArrayList<Long>();
         var q=f.ledger.terrain;
+        long started=System.nanoTime();
         for(int i=0;i<ticks&&f.geo.scouting;i++){
+            // Only the accelerated fixture waits. The real server defers a
+            // busy probe and goes on running its court, troops and builders.
+            if(q.reading!=null)q.reading.join();
             long begin=System.nanoTime();
             q.tick(w,f.geo,f.ledger);
             times.add(System.nanoTime()-begin);
@@ -198,8 +203,9 @@ final class WorldChecks {
         }
         say("Survey cursor="+q.cursor+" cells="+cells.size()+" low/high/water/river="+lo+"/"+hi+"/"+shore+"/"+river+
             " loaded="+loaded+" slices="+times.size()+" p95 us="+times.get(times.size()*95/100)/1000+
-            " max us="+times.get(times.size()-1)/1000+" total ms="+times.stream().mapToLong(v->v).sum()/1000000);
-        if(f.geo.scouting){
+            " max us="+times.get(times.size()-1)/1000+" server ms="+times.stream().mapToLong(v->v).sum()/1000000+
+            " elapsed ms="+(System.nanoTime()-started)/1000000);
+        if(ticks==80&&f.geo.scouting){
             var early=new Expanse();
             early.advance(f.geo,f.ledger::reserved,true);
             int nearby=early.towns.size();
@@ -208,13 +214,32 @@ final class WorldChecks {
             say("Opening at 80 survey slices, foreign="+nearby+" orange="+first);
         }
         var tag=f.ledger.save(new net.minecraft.nbt.CompoundTag());
-        var restored=Ledger.read(tag).terrain;
+        var copy=Ledger.read(tag);
+        var restored=copy.terrain;
+        verify(restored.reading==null,"no live task carried by a save");
         verify(restored.cursor==q.cursor&&restored.observations.equals(cells)&&restored.seat.equals(q.seat),"exact terrain restore");
+        if(!restored.complete()){
+            var scratch=new Survey(w.getSeed(),restored.observations,f.geo.hubs);
+            for(int i=0;i<1024&&restored.reading==null&&!restored.complete();i++)restored.tick(w,scratch,copy);
+            verify(restored.reading!=null,"interrupted survey resumes");
+            int id=restored.activeTile(),cursor=restored.cursor;
+            var value=restored.reading;
+            restored.reading=new java.util.concurrent.CompletableFuture<>();
+            restored.tick(w,scratch,copy);
+            verify(restored.cursor==cursor&&!restored.reading.isDone(),"a late result never stalls or advances the journal");
+            restored.reading=value;
+            copy.occupied.set(id);
+            restored.reading.join();restored.tick(w,scratch,copy);
+            verify(restored.cursor>cursor&&scratch.cells.stream().noneMatch(cell->cell.key()==id),
+                "protected during probe: no late publication");
+            restored.detach();
+            verify(restored.reading==null,"disconnect isolates a pending task");
+        }
         tag.getCompound("Terrain").putInt("Cursor",-1);
         try{Ledger.read(tag);throw new AssertionError("corrupt journal accepted");}
         catch(IllegalStateException expected){verify(expected.getMessage().contains("terrain"),"diagnostic journal");}
     }
-    private void capital(){
+    void capital(){
         var place=watch.chart.sites.stream().filter(s->s.house()==1&&s.type()==0).findFirst().orElseThrow();
         var cp=new ChunkPos(place.at(0,0,0));
         w.getChunkSource().addRegionTicket(TicketType.START,cp,5,Unit.INSTANCE);
@@ -225,13 +250,17 @@ final class WorldChecks {
         var status=watch.landmarks.inspect(place);
         say("Fixed site "+place+" gate="+place.waypoint()+" "+status+" first visit 81 chunks ms="+elapsed);
         verify(status.valid()&&status.houses()>0&&status.posts()>0,"foreign fixed site and functioning buildings");
+        int enrolled=0,slot=0;
+        for(var bed:Blueprint.forSite(place).beds)if(watch.book.house(w,place,bed,slot++))enrolled++;
+        say("Actual fixed-site households="+enrolled);
+        verify(enrolled>0,"residents took real beds and jobs after decoration");
         host.moveTo(place.x()+.5,place.y()+2,place.z()+.5,0,0);
         f.audience.pulse();
         boolean monarch=false;
         for(var unit:w.getAllEntities())if(unit instanceof Pioneer p&&p.house()==1&&p.peer==f.sim.realms[1].peers.ruler)monarch=true;
         verify(monarch,"monarch at the atlas location");
     }
-    private void candidates(){
+    void candidates(){
         var seat=f.ledger.terrain.seat;
         host.moveTo(seat.x()+.5,seat.y()+1,seat.z()+.5,0,0);
         f.audience.pulse();
@@ -374,6 +403,10 @@ final class WorldChecks {
     }
     void run(String phase)throws Exception{
         if(phase.equals("worldSlope")){slope();return;}
+        if(phase.equals("worldProfile")){new ProfileCheck(this).run();return;}
+        if(phase.startsWith("worldMod")||Set.of("worldFlat","worldNoStructures","worldLarge","worldSingle").contains(phase)){
+            new TerrainMods(this).run(phase);return;
+        }
         if(phase.startsWith("worldExisting")){new ExistingWorld(this).run(phase);return;}
         if(w.getSeed()!=Crown.NORTHWIND){random(phase);return;}
         verify(w.getSeed()==Crown.NORTHWIND&&watch.chart.sites.size()==25,"seed and atlas preserved");

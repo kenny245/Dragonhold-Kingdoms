@@ -84,7 +84,7 @@ public final class TownFeature extends Feature<NoneFeatureConfiguration> {
                     if((s.getBlock() instanceof LeavesBlock&&!s.getValue(LeavesBlock.PERSISTENT)||
                        s.is(Blocks.GRASS)||s.is(Blocks.TALL_GRASS)||s.is(Blocks.FERN)||s.is(Blocks.LARGE_FERN)||
                        s.is(Blocks.SWEET_BERRY_BUSH)||s.is(BlockTags.LOGS)||s.is(Blocks.VINE))&&
-                       Registry.BLOCK.getKey(s.getBlock()).getNamespace().equals("minecraft")&&!s.hasBlockEntity()
+                       (Registry.BLOCK.getKey(s.getBlock()).getNamespace().equals("minecraft")||GroundCover.growth(s))&&!s.hasBlockEntity()
                        &&gen.ensureCanWrite(pos))gen.setBlock(pos.immutable(),AIR.defaultBlockState(),FLAGS);
                 }
             }
@@ -93,13 +93,13 @@ public final class TownFeature extends Feature<NoneFeatureConfiguration> {
     private static boolean plant(BlockState b){
         return b.is(BlockTags.LOGS)||b.is(BlockTags.LEAVES)||b.is(BlockTags.FLOWERS)||b.is(VINE)||b.is(Blocks.BAMBOO)||
             b.is(CACTUS)||b.is(MUSHROOM_STEM)||b.is(RED_MUSHROOM_BLOCK)||b.is(BROWN_MUSHROOM_BLOCK)||
-            b.is(SNOW)||b.is(SUGAR_CANE)||b.isAir()||!b.getMaterial().isSolid()||!b.getFluidState().isEmpty();
+            b.is(SNOW)||b.is(SUGAR_CANE)||b.isAir()||!b.getMaterial().isSolid()||!b.getFluidState().isEmpty()||GroundCover.growth(b);
     }
     private static boolean reserved(BlockState s){
         if(s.isAir())return false;
         if(s.hasBlockEntity())return true;
         var id=Registry.BLOCK.getKey(s.getBlock());
-        if(id.getNamespace().equals("minecraft"))return false;
+        if(id.getNamespace().equals("minecraft")||GroundCover.mineral(s)||GroundCover.growth(s))return false;
         // Wild lilies are surface vegetation. Treat them like vanilla flowers, not
         // like a roost: one flower should not cut a hole through a tower or doorway.
         if(id.getNamespace().equals("iceandfire")&&switch(id.getPath()){

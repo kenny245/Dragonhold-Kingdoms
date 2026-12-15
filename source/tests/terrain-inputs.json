@@ -1,0 +1,32 @@
+{
+  "terralith": {
+    "version": "2.2.6",
+    "page": "https://modrinth.com/mod/terralith/version/6DoFR4md",
+    "jar": "Terralith_1.18.2_v2.2.6.jar",
+    "sha256": "233d770af274c4b48ab65833dc3dfb23e7a1f11879e44976be1b76f51646b143"
+  },
+  "cristel-lib": {
+    "version": "1.0.0",
+    "page": "https://modrinth.com/mod/cristel-lib/version/J0jTgCIB",
+    "jar": "cristellib-forge-1.0.0.jar",
+    "sha256": "c879f4f503ec120ba8a5a3c8dcff340e1288caf7ccf08d7c4077497af4089623"
+  },
+  "biomes-o-plenty": {
+    "version": "16.0.0.134",
+    "page": "https://modrinth.com/mod/biomes-o-plenty/version/rPn6qGL9",
+    "jar": "BiomesOPlenty-1.18.2-16.0.0.134.jar",
+    "sha256": "1d2a95bc7f32944ac5b8332dfd14b6b4168ff47ed1d72dde64604f27550c4bdb"
+  },
+  "regions-unexplored": {
+    "version": "0.4.1_1+1.18.2",
+    "page": "https://modrinth.com/mod/regions-unexplored/version/vXPKsf84",
+    "jar": "RegionsUnexploredForge-0.4.1_1+1.18.2.jar",
+    "sha256": "d8de3accc253a497cc0563bd6e38b2ad80800a2dd96d4c29eace29ec7954a319"
+  },
+  "terrablender": {
+    "version": "1.2.0.126",
+    "page": "https://modrinth.com/mod/terrablender/version/dH8dFULh",
+    "jar": "TerraBlender-forge-1.18.2-1.2.0.126.jar",
+    "sha256": "77efe21003e4968460652dda1454f4777ca0a5c77fe84d698259cf4472dafa04"
+  }
+}

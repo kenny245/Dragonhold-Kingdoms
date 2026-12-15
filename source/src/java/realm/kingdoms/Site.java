@@ -28,6 +28,8 @@ public record Site(int house,int type,int x,int y,int z,int turn) {
         final Set<Long> decorated=java.util.concurrent.ConcurrentHashMap.newKeySet();
         public volatile List<Site> sites;
         public final boolean home;
+        private final boolean altered;
+        boolean reference(){return home&&!altered;}
         boolean fresh; // Set by the server only while assigning the initial spawn.
         volatile boolean recording;
         void meetingPoint(Site seat){
@@ -57,7 +59,11 @@ public record Site(int house,int type,int x,int y,int z,int turn) {
             fresh=first;
             recording=first||Opening.recorded(level);
             long seed=level.getSeed();
-            home=seed==Crown.NORTHWIND;
+            altered=seed==Crown.NORTHWIND&&Opening.altered(level);
+            // Keep authored settlement positions in a marked starter. Its
+            // newer, altered terrain still requires a fresh frontier survey.
+            home=seed==Crown.NORTHWIND&&Opening.generator(level)==Opening.ACTIVE&&
+                (!altered||java.nio.file.Files.isRegularFile(BookIO.directory(level).resolve("dragonhold.guard")));
             List<Site> world=new ArrayList<>();
             if(!level.getServer().getWorldData().worldGenSettings().generateFeatures()||seed==26751987L&&!recording){
                 sites=List.of();
@@ -102,19 +108,24 @@ public record Site(int house,int type,int x,int y,int z,int turn) {
         int r=base.radius()-10;
         double score=Double.MAX_VALUE;
         Site best=null;
-        for(int i=0;i<13;i++){
+        int sea=g.getSeaLevel();
+        boolean flat=g instanceof net.minecraft.world.level.levelgen.FlatLevelSource;
+        candidates:for(int i=0;i<13;i++){
             int x=base.x+(rng.nextInt(25)-12)*16,z=base.z+(rng.nextInt(25)-12)*16;
             if(used.stream().anyMatch(q->q.d2(x,z)<188*188))continue;
             int lower=320,upper=-64,avg=0;
+            double offset=.007*Math.hypot(x-base.x,z-base.z);
+            double metric=0;
             for(int n=0;n<5;n++){
                 int h=g.getBaseHeight(x+(n==0?0:n%2==0?r:-r),z+(n==0?0:n<3?r:-r),Heightmap.Types.OCEAN_FLOOR_WG,world)-1;
                 lower=Math.min(lower,h);upper=Math.max(upper,h);avg+=h;
+                // Extra samples can only widen the range or lower the coast.
+                // Reject a losing plot early without changing old atlas ties.
+                metric=upper-lower+(flat?0:Math.max(0,sea-1-lower)*1.6)+offset;
+                if(metric>=score)continue candidates;
             }
-            int sea=g.getSeaLevel();
-            boolean flat=g instanceof net.minecraft.world.level.levelgen.FlatLevelSource;
             int y=Math.min(world.getMaxBuildHeight()-68,Math.max(flat?world.getMinBuildHeight()+3:sea,Math.round(avg*.2f)));
-            double metric=upper-lower+(flat?0:Math.max(0,sea-1-lower)*1.6)+.007*Math.hypot(x-base.x,z-base.z);
-            if(metric<score){best=new Site(base.house,base.type,x,y,z,base.turn);score=metric;}
+            best=new Site(base.house,base.type,x,y,z,base.turn);score=metric;
             if(score<5)break;
         }
         if(best==null){
