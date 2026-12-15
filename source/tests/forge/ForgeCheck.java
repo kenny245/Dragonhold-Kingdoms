@@ -34,7 +34,8 @@ public final class ForgeCheck {
             if(!server.initServer())throw new AssertionError("server game test init");
             if(phase.startsWith("world"))say("Initial server load ms="+(System.nanoTime()-begin)/1000000);
             ServerLevel w=server.overworld();say("Test world loaded at "+w.getSeed());
-            if(phase.startsWith("crownTrade"))TradeWorld.run(new Scenario(server,w),phase);
+            if(phase.startsWith("crownPriorMarket"))PriorMarket.run(new Scenario(server,w),phase);
+            else if(phase.startsWith("crownTrade"))TradeWorld.run(new Scenario(server,w),phase);
             else switch(phase){
                 case "royals","royalsice" -> new RoyalChecks(new Scenario(server,w)).check();
                 case "crownLand","crownLandice" -> new CrownOrders(new Scenario(server,w)).land();
