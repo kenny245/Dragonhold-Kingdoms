@@ -126,7 +126,7 @@ public final class TradeScreen extends Screen {
         if(line.single())return 1;
         int ceiling=row.left();
         if(line.bid())ceiling=Math.min(ceiling,row.available()/line.count());
-        else if(line.kind()==Goods.Kind.CHANGE)ceiling=Math.min(ceiling,row.available()/(line.from()<line.to()?100:1));
+        else if(line.kind()==Goods.Kind.CHANGE)ceiling=Math.min(ceiling,line.from()<line.to()?row.available()/100:Math.min(row.available(),Goods.MAX_SPLIT));
         else if(row.unit()>0)ceiling=Math.min(ceiling,(int)(report.wallet()/row.unit()));
         return Math.max(1,ceiling);
     }
@@ -148,6 +148,11 @@ public final class TradeScreen extends Screen {
         if(waiting>0||report.chart())return;
         change();waiting=180;report.refresh();
     }
+    private void localMap(){
+        if(!report.chart())return;
+        if(Gazette.client!=null&&!Gazette.client.chart().isEmpty())minecraft.setScreen(new Almanac(Gazette.client));
+        else result=TradeStatus.UNAVAILABLE;
+    }
 
     @Override public boolean keyPressed(int k,int scan,int mods){
         if(k==GLFW.GLFW_KEY_H||help&&k==GLFW.GLFW_KEY_ESCAPE){help=!help;change();Compass.turn();return true;}
@@ -165,6 +170,7 @@ public final class TradeScreen extends Screen {
             case GLFW.GLFW_KEY_LEFT,GLFW.GLFW_KEY_MINUS->amount(lots-step);
             case GLFW.GLFW_KEY_RIGHT,GLFW.GLFW_KEY_EQUAL->amount(lots+step);
             case GLFW.GLFW_KEY_F5->refresh();
+            case GLFW.GLFW_KEY_M->localMap();
             case GLFW.GLFW_KEY_ENTER,GLFW.GLFW_KEY_KP_ENTER->{if(!enter)action();enter=true;}
             default->{return super.keyPressed(k,scan,mods);}
         }
@@ -186,7 +192,7 @@ public final class TradeScreen extends Screen {
         if(hit(453,12,22,22)){help=!help;change();Compass.turn();return true;}
         if(help||waiting>0)return true;
         for(int i=0;i<4;i++)if(hit(12+i*124,48,118,19)&&has(i)){selectTab(i);Compass.turn();return true;}
-        if(hit(437,266,65,18)){refresh();return true;}
+        if(hit(437,266,65,18)){if(report.chart())localMap();else refresh();return true;}
         if(tab==3){
             for(int i=0;i<count();i++)if(hit(15,78+21*i,203,20)){choose(i);return true;}
             if(hit(363,202,132,21))action();
@@ -348,6 +354,7 @@ public final class TradeScreen extends Screen {
     private String hint(){
         if(waiting>0)return tr("await");
         if(confirm>0)return tr("verify");
+        if(result==TradeStatus.SPACE&&report.missing()>0)return tr("need_space",report.missing());
         if(result!=TradeStatus.OK)return result.message().getString();
         if(tab==3)return tr("route_hint");
         if(count()==0)return "";
@@ -432,7 +439,7 @@ public final class TradeScreen extends Screen {
             wrapped(g,hint(),16,239,480,24,color);
         }
         text(g,tr(tab==3?"routes_keys":"keys"),16,272,414,SUB);
-        if(!report.chart()&&!help)button(g,437,266,65,18,tr("refresh"),waiting==0,false);
+        if(!help)button(g,437,266,65,18,tr(report.chart()?"map":"refresh"),waiting==0,false);
         if(!tip.isEmpty()){
             int w=Math.min(292,font.width(tip)+14);
             int h=10+12*font.split(new TextComponent(tip),w-12).size();

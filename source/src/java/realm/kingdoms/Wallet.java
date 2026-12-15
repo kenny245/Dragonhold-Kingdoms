@@ -40,6 +40,16 @@ final class Wallet {
     }
     private static int stacks(int n){return (n+STACK-1)/STACK;}
 
+    /** Carrying 100 coins eliminates at least one 64-stack below and
+     * consumes at most one stack above. The canonical split therefore
+     * gives the minimum space even when the chosen payment differs. */
+    static int missing(int[] slots,int debit,int reserve){
+        var have=new Balance(slots);
+        int after=Math.toIntExact(have.total()-debit);
+        if(after<0||reserve<0)return 0;
+        return Math.max(0,reserve+stacks(after%100)+stacks(after/100%100)+stacks(after/10_000)-have.space);
+    }
+
     /** Positive debit buys goods, negative debit sells them. Reserve the
      * empty stacks needed AFTER merging incoming goods. Enumerate residues
      * in base 100, including non-canonical splits (a hundred coins will not
@@ -75,11 +85,19 @@ final class Wallet {
     static int[] exchange(int[] slots,int from,int to,int lots){
         if(from<COPPER||from>GOLD||to<COPPER||to>GOLD||Math.abs(from-to)!=1||lots<1||lots>STACK)return null;
         var have=new Balance(slots);
+        int[] target=converted(have,from,to,lots);
+        if(target[from]<0||Arrays.stream(target).map(Wallet::stacks).sum()>have.space)return null;
+        return arrange(slots,have,target,0);
+    }
+    private static int[] converted(Balance have,int from,int to,int lots){
         int[] target=have.coins.clone();
         target[from]-=Math.multiplyExact(lots,from<to?100:1);
         target[to]+=Math.multiplyExact(lots,from<to?1:100);
-        if(target[from]<0||Arrays.stream(target).map(Wallet::stacks).sum()>have.space)return null;
-        return arrange(slots,have,target,0);
+        return target;
+    }
+    static int exchangeSpace(int[] slots,int from,int to,int lots){
+        var have=new Balance(slots);
+        return Math.max(0,Arrays.stream(converted(have,from,to,lots)).map(Wallet::stacks).sum()-have.space);
     }
 
     private static int[] arrange(int[] slots,Balance have,int[] target,int reserve){

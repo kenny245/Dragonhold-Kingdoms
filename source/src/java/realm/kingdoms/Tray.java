@@ -12,6 +12,8 @@ import static realm.kingdoms.TradeStatus.*;
 final class Tray {
     private final ItemStack[] before,after;
     private final int selected;
+    private int missing;
+    int missing(){return missing;}
     record Edit(int slot,CompoundTag before,CompoundTag after) {
         Edit {
             if(slot<0||slot>=Wallet.SIZE||before.equals(after))throw new IllegalArgumentException("Invalid slot change");
@@ -68,6 +70,7 @@ final class Tray {
         if(plan==null){
             int wanted=lots*(source<target?100:1);
             if(amount(new ItemStack(Mint.coin(source)))<wanted)return excluded()>0?ODD:COINS;
+            missing=Wallet.exchangeSpace(cells(),source,target,lots);
             return SPACE;
         }
         coins(plan);return OK;
@@ -118,8 +121,9 @@ final class Tray {
             if(n>0){stack.grow(n);units-=n;}
             if(units==0)break;
         }
-        int[] plan=Wallet.settle(cells,debit,(units+stackSize-1)/stackSize);
-        if(plan==null)return SPACE;
+        int reserve=(units+stackSize-1)/stackSize;
+        int[] plan=Wallet.settle(cells,debit,reserve);
+        if(plan==null){missing=Wallet.missing(cells,debit,reserve);return SPACE;}
         coins(plan);
         for(int i=0;i<after.length&&units>0;i++)if(after[i].isEmpty()){
             int n=Math.min(units,stackSize);

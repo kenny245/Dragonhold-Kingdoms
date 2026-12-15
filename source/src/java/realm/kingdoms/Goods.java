@@ -9,7 +9,7 @@ import java.util.*;
  */
 public final class Goods {
     public static final int FARM=1,SMITH=2,INN=4,STABLE=8,BOOKS=16,GUILD=32,JEWEL=64,WORKSHOP=128,EXCHANGE=256;
-    public static final int ALL=511,MAX_LOTS=64;
+    public static final int ALL=511,MAX_LOTS=64,MAX_SPLIT=Wallet.SIZE*Wallet.STACK/100;
     public enum Kind { BUY, SELL, ORDER, REPAIR, REST, HORSE, CHANGE }
     static final String LAMP="dragonkingdoms:iron_chandelier";
     private static final String[][] LOCAL={

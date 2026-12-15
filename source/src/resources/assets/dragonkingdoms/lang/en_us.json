@@ -82,7 +82,7 @@
  "dragonkingdoms.market.owner": "Operated by %s",
  "dragonkingdoms.market.wallet": "Purse %s copper",
  "dragonkingdoms.market.ignored": "%s custom coin stacks excluded",
- "dragonkingdoms.market.rate": "Standing %s    Retail %s    Tariff %s",
+ "dragonkingdoms.market.rate": "Standing %s   Retail adj. %s   Tariff %s",
  "dragonkingdoms.market.quote": "Quoted at watch %s",
  "dragonkingdoms.market.tab0": "Buy from shop",
  "dragonkingdoms.market.tab1": "Sell to shop",
@@ -214,5 +214,7 @@
  "dragonkingdoms.market.order_source": "Wanted in %s",
  "dragonkingdoms.market.public": "Public orders",
  "dragonkingdoms.market.shop_filter": "Counter offers",
- "dragonkingdoms.market.held": "%s already in your inventory"
+ "dragonkingdoms.market.held": "%s already in your inventory",
+ "dragonkingdoms.market.map": "Map M",
+ "dragonkingdoms.market.need_space": "Free %s more inventory slots or reduce the lot count. Goods and balance are unchanged."
 }

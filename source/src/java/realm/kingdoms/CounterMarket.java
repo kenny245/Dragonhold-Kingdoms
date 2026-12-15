@@ -89,7 +89,7 @@ final class CounterMarket {
         if(book.failed)return new Result(FROZEN,null);
         long turn=book.turn(world);var news=routes(player,turn);
         if(!book.saveOrders())return new Result(FROZEN,null);
-        return new Result(OK,new TradeView(token(),token(),true,0,"",0,0,0,turn,0,0,0,0,0,OK,List.of(),news));
+        return new Result(OK,new TradeView(token(),token(),true,0,"",0,0,0,turn,0,0,0,0,0,OK,0,List.of(),news));
     }
     private static ItemStack sample(Goods.Line line){
         if(line.item().isEmpty())return ItemStack.EMPTY;
@@ -120,9 +120,9 @@ final class CounterMarket {
     }
     Result open(ServerPlayer player,BlockPos pos,Counter counter){
         close(player.getUUID());
-        return show(player,pos,counter,token(),true,OK);
+        return show(player,pos,counter,token(),true,OK,0);
     }
-    private Result show(ServerPlayer p,BlockPos pos,Counter counter,long session,boolean opening,TradeStatus message){
+    private Result show(ServerPlayer p,BlockPos pos,Counter counter,long session,boolean opening,TradeStatus message,int missing){
         var court=Watch.court(world);
         var access=access(p,pos,counter,court);
         if(access!=OK)return new Result(access,null);
@@ -145,7 +145,7 @@ final class CounterMarket {
         List<TradeView.Route> news=(services&(FARM|GUILD|INN|BOOKS))!=0?routes(p,turn):List.of();
         if(!book.saveOrders())return new Result(FROZEN,null);
         var report=new TradeView(session,token(),opening,site,label,counter.owner(),origin,services,turn,funds,tray.excluded(),
-            profile.score,profile.discount,policy.tariffBasisPoints(),message,rows,news);
+            profile.score,profile.discount,policy.tariffBasisPoints(),message,missing,rows,news);
         open.put(p.getUUID(),new Session(report,pos.immutable(),counter,policy,court.time()+VALID_TICKS,tray,List.copyOf(shelves)));
         return new Result(message,report);
     }
@@ -162,7 +162,7 @@ final class CounterMarket {
         if(status!=OK)return new Result(status,null);
         if(action.choice()!=TradeView.REFRESH)status=settle(p,court,previous,current,action.choice(),action.lots());
         if(status==FROZEN||status==RESTED||status==CHECKPOINT)return new Result(status,null);
-        return show(p,previous.pos,current,action.session(),false,status);
+        return show(p,previous.pos,current,action.session(),false,status,previous.tray.missing());
     }
     private TradeStatus settle(ServerPlayer p,Court court,Session session,Counter current,int index,int lots){
         var view=session.view;

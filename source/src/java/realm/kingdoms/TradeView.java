@@ -11,7 +11,7 @@ import net.minecraftforge.network.simple.SimpleChannel;
  * credentials, raw item NBT nor personal and remote inventories are sent. */
 public record TradeView(long session,long token,boolean opening,int site,String label,int owner,int origin,
                         int services,long turn,long wallet,int excluded,int score,int reputation,int tariff,
-                        TradeStatus status,List<Row> rows,List<Route> routes){
+                        TradeStatus status,int missing,List<Row> rows,List<Route> routes){
     static final int MAX_ROWS=40,MAX_BYTES=8192;
     static final int CLOSE=-1,REFRESH=-2;
     public record Row(String id,int unit,int tax,int left,int available,long opened,long due,boolean shortage,
@@ -45,7 +45,8 @@ public record TradeView(long session,long token,boolean opening,int site,String 
         if(session==0||token==0||site<0||site>255||owner<0||owner>10||origin<0||origin>10||
             label.length()>40||services<0||services>Goods.ALL||turn<0||turn>=Long.MAX_VALUE/2||
             wallet<0||wallet>23_040_000||excluded<0||excluded>Wallet.SIZE||score< -100||score>100||
-            reputation< -20||reputation>24||tariff<0||tariff>10_000||rows.size()>MAX_ROWS||routes.size()>7)
+            reputation< -20||reputation>24||tariff<0||tariff>10_000||rows.size()>MAX_ROWS||routes.size()>7||
+            missing<0||missing>8192||missing>0&&status!=TradeStatus.SPACE)
             throw new IllegalArgumentException("Invalid market snapshot");
         var ids=new HashSet<String>();
         for(var row:rows){
@@ -59,13 +60,13 @@ public record TradeView(long session,long token,boolean opening,int site,String 
     public boolean chart(){return services==0&&opening;}
     public boolean ended(){return services==0&&!opening;}
     static TradeView end(long session,TradeStatus reason){
-        return new TradeView(session,session,false,0,"",0,0,0,0,0,0,0,0,0,reason,List.of(),List.of());
+        return new TradeView(session,session,false,0,"",0,0,0,0,0,0,0,0,0,reason,0,List.of(),List.of());
     }
     public void buy(int index,int lots){BUS.sendToServer(new Request(session,token,index,lots));}
     public void refresh(){if(!chart())BUS.sendToServer(new Request(session,token,REFRESH,0));}
     public void close(){if(!chart())BUS.sendToServer(new Request(session,token,CLOSE,0));}
     private static final SimpleChannel BUS=NetworkRegistry.newSimpleChannel(
-        ResourceLocation.tryParse(Kingdoms.ID+":trade"),()->"1","1"::equals,"1"::equals);
+        ResourceLocation.tryParse(Kingdoms.ID+":trade"),()->"2","2"::equals,"2"::equals);
     public static volatile TradeView incoming;
     static void register(){
         BUS.registerMessage(0,TradeView.class,TradeView::write,TradeView::read,(report,context)->{
@@ -93,7 +94,7 @@ public record TradeView(long session,long token,boolean opening,int site,String 
         b.writeLong(session);b.writeLong(token);b.writeBoolean(opening);
         b.writeByte(site);b.writeUtf(label,40);b.writeByte(owner);b.writeByte(origin);b.writeShort(services);
         b.writeLong(turn);b.writeLong(wallet);b.writeByte(excluded);b.writeByte(score);b.writeByte(reputation);
-        b.writeShort(tariff);b.writeByte(status.ordinal());b.writeByte(rows.size());
+        b.writeShort(tariff);b.writeByte(status.ordinal());b.writeShort(missing);b.writeByte(rows.size());
         for(var r:rows){
             b.writeUtf(r.id,48);b.writeInt(r.unit);b.writeInt(r.tax);b.writeByte(r.left);b.writeShort(r.available);
             b.writeLong(r.opened);b.writeLong(r.due);b.writeBoolean(r.shortage);
@@ -113,7 +114,7 @@ public record TradeView(long session,long token,boolean opening,int site,String 
         int owner=b.readUnsignedByte(),origin=b.readUnsignedByte(),services=b.readUnsignedShort();
         long turn=b.readLong(),wallet=b.readLong();
         int ignored=b.readUnsignedByte(),score=b.readByte(),reputation=b.readByte(),tariff=b.readUnsignedShort();
-        var state=status(b);
+        var state=status(b);int missing=b.readUnsignedShort();
         int count=b.readUnsignedByte();if(count>MAX_ROWS)throw new IllegalArgumentException("Too many quotes");
         var rows=new ArrayList<Row>();
         for(int i=0;i<count;i++)rows.add(new Row(b.readUtf(48),b.readInt(),b.readInt(),b.readUnsignedByte(),b.readUnsignedShort(),
@@ -123,6 +124,6 @@ public record TradeView(long session,long token,boolean opening,int site,String 
         for(int i=0;i<count;i++)routes.add(new Route(b.readUnsignedByte(),b.readInt(),b.readInt(),b.readUtf(48),
             b.readUnsignedByte(),b.readInt(),b.readLong(),b.readLong(),flag(b),status(b)));
         if(b.readableBytes()!=0)throw new IllegalArgumentException("Trailing shop data");
-        return new TradeView(session,token,opening,site,label,owner,origin,services,turn,wallet,ignored,score,reputation,tariff,state,rows,routes);
+        return new TradeView(session,token,opening,site,label,owner,origin,services,turn,wallet,ignored,score,reputation,tariff,state,missing,rows,routes);
     }
 }

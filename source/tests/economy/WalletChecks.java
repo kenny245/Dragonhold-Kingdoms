@@ -37,6 +37,11 @@ final class WalletChecks {
         check(Arrays.equals(snapshot,slots));
         boolean feasible=debit>=-23_040_000&&debit<=23_040_000&&reserve>=0&&fits(before-debit,free);
         cases++;
+        if(before>=debit&&debit>=-23_040_000&&reserve>=0){
+            int need=missing(slots,(int)debit,reserve);
+            check(fits(before-debit,free+need));
+            if(need>0)check(!fits(before-debit,free+need-1));
+        }
         if((out!=null)!=feasible)throw new AssertionError(Arrays.toString(slots)+" debit "+debit+" reserve "+reserve+" feasible "+feasible);
         if(out!=null){
             success++;

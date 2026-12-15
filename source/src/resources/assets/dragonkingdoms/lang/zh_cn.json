@@ -82,7 +82,7 @@
  "dragonkingdoms.market.owner": "经营方 %s",
  "dragonkingdoms.market.wallet": "钱包 %s 铜",
  "dragonkingdoms.market.ignored": "另有 %s 组非标准钱币未计入",
- "dragonkingdoms.market.rate": "声望 %s    零售价 %s    关税 %s",
+ "dragonkingdoms.market.rate": "声望 %s    零售调价 %s    关税 %s",
  "dragonkingdoms.market.quote": "采集于第 %s 轮",
  "dragonkingdoms.market.tab0": "商店卖给你",
  "dragonkingdoms.market.tab1": "商店向你收购",
@@ -214,5 +214,7 @@
  "dragonkingdoms.market.order_source": "%s 收购",
  "dragonkingdoms.market.public": "公开采购",
  "dragonkingdoms.market.shop_filter": "本铺报价",
- "dragonkingdoms.market.held": "背包已有 %s 件"
+ "dragonkingdoms.market.held": "背包已有 %s 件",
+ "dragonkingdoms.market.map": "地图 M",
+ "dragonkingdoms.market.need_space": "还需腾出 %s 格主背包空间，或减少批数。物品和余额未变。"
 }
