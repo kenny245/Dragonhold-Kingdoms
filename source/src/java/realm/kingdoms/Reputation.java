@@ -2,6 +2,7 @@ package realm.kingdoms;
 
 import java.util.*;
 import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.chat.TranslatableComponent;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraftforge.network.*;
@@ -12,8 +13,39 @@ import static realm.kingdoms.Justice.*;
  * No witness identifiers, player list, town-assignment data or pursuit targets are sent. */
 public record Reputation(int current,int seat,String news,List<Row> rows){
     public static final int COIN_COST=800;
+    /** Public decisions only. The client neither parses court prose nor advances its own timer. */
+    public enum Advice {
+        HELP, INACTIVE, REBELLION, RIOT, CALM, THRIVING, WOLVES, COMPENSATE, DONATE,
+        HOST, SURVIVAL, COMBAT, PURSUIT, CLEAR, TESTIMONY, COOLDOWN, EMERALDS
+    }
+    public record Recovery(Advice kind,long value){
+        Recovery(Advice kind){this(kind,0);}
+        public Recovery{
+            if(value<0||value>Long.MAX_VALUE/20+1)throw new IllegalArgumentException("Bad relief value");
+        }
+        static long seconds(long when,long now){
+            long ticks=Math.max(0,when-now);
+            return ticks/20+(ticks%20==0?0:1);
+        }
+        void write(FriendlyByteBuf b){
+            b.writeByte(kind.ordinal());b.writeVarLong(value);
+        }
+        static Recovery read(FriendlyByteBuf b){
+            int code=b.readUnsignedByte();
+            if(code>=Advice.values().length)throw new IllegalArgumentException("Bad relief advice");
+            return new Recovery(Advice.values()[code],b.readVarLong());
+        }
+        public TranslatableComponent message(){
+            String key="dragonkingdoms.relief.advice."+kind.name().toLowerCase(Locale.ROOT);
+            return switch(kind){
+                case EMERALDS->new TranslatableComponent(key,COST,value);
+                case COMBAT,COOLDOWN,RIOT->new TranslatableComponent(key,value);
+                default->new TranslatableComponent(key);
+            };
+        }
+    }
     public record Row(int score,int debt,int loyalty,int deaths,boolean revolt,long stamp,
-                      String rank,String recent,String thanks,String recovery,boolean pay,boolean coins,TradeStatus coinStatus,List<Entry> towns,List<String> history){}
+                      String rank,String recent,String thanks,Recovery recovery,boolean pay,boolean coins,TradeStatus coinStatus,List<Entry> towns,List<String> history){}
     public record Entry(int key,int grade,String site,String detail){}
     private record Offer(int flag,int due,long stamp,boolean coin){
         static Offer read(FriendlyByteBuf b){
@@ -24,7 +56,7 @@ public record Reputation(int current,int seat,String news,List<Row> rows){
         }
     }
     private static final SimpleChannel BUS=NetworkRegistry.newSimpleChannel(
-            ResourceLocation.tryParse(Kingdoms.ID+":accord"),()->"2","2"::equals,"2"::equals);
+            ResourceLocation.tryParse(Kingdoms.ID+":accord"),()->"3","3"::equals,"3"::equals);
     public static volatile Reputation currentBook;
     static void register(){
         BUS.registerMessage(0,Reputation.class,Reputation::write,Reputation::read,(report,ctx)->{
@@ -49,7 +81,8 @@ public record Reputation(int current,int seat,String news,List<Row> rows){
         for(var r:rows){
             b.writeByte(r.score);b.writeByte(r.debt);b.writeByte(r.loyalty);
             b.writeVarInt(r.deaths);b.writeBoolean(r.revolt);b.writeLong(r.stamp);
-            b.writeUtf(r.rank,32);b.writeUtf(r.recent,96);b.writeUtf(r.thanks,96);b.writeUtf(r.recovery,96);
+            b.writeUtf(r.rank,32);b.writeUtf(r.recent,96);b.writeUtf(r.thanks,96);
+            r.recovery.write(b);
             b.writeBoolean(r.pay);b.writeBoolean(r.coins);b.writeByte(r.coinStatus.ordinal());b.writeByte(r.history.size());
             for(String line:r.history)b.writeUtf(line,96);
             b.writeByte(r.towns.size());
@@ -64,7 +97,8 @@ public record Reputation(int current,int seat,String news,List<Row> rows){
         for(int i=0;i<11;i++){
             int score=b.readByte(),debt=b.readUnsignedByte(),loyalty=b.readByte(),dead=b.readVarInt();
             boolean rebellion=b.readBoolean();long last=b.readLong();
-            String rank=b.readUtf(32),recent=b.readUtf(96),thanks=b.readUtf(96),recovery=b.readUtf(96);
+            String rank=b.readUtf(32),recent=b.readUtf(96),thanks=b.readUtf(96);
+            var recovery=Recovery.read(b);
             boolean ok=b.readBoolean(),coins=b.readBoolean();
             int reason=b.readUnsignedByte();
             if(reason>=TradeStatus.values().length)throw new IllegalArgumentException("Bad relief status");
@@ -80,9 +114,7 @@ public record Reputation(int current,int seat,String news,List<Row> rows){
         }
         return new Reputation(h,here,news,List.copyOf(rows));
     }
-    static String left(long when,long now){
-        return (Math.max(0,when-now)+19)/20+" 秒";
-    }
+    static String left(long when,long now){return Recovery.seconds(when,now)+" 秒";}
     private static Entry notice(Court c,Place site,UUID id,File f,long now){
         int key=site.key();
         int grade=f==null?CLEAR:f.grade(key,now);
@@ -137,13 +169,13 @@ public record Reputation(int current,int seat,String news,List<Row> rows){
             String recent=f==null||f.cause.isEmpty()?"没有已确认的过错":f.where+" · "+f.cause;
             if(debt>0&&!f.felony.isEmpty())recent=f.felony+" · 通缉中";
             String thanks=f==null||f.grace.isEmpty()?"尚无救护记录":f.grace+" · 累计 "+f.goodDeeds+" 次";
-            String recovery="潜行持面包右击伤员；击退真正威胁居民的敌人。";
+            Recovery recovery=new Recovery(Advice.HELP);
             if(h==0){
-                if(c.watch.frontier==null)recovery="此世界未启用橙旗拓境。";
-                else if(rebel)recovery="清偿重案并恢复到 40 民心，方可平息叛乱。";
-                else if(f!=null&&f.riotAt>0)recovery="危机！"+left(f.riotAt,now)+"内恢复到 13 民心以免叛乱。";
-                else if(loyalty<72)recovery="救人、守城，或在平静的橙旗城镇停留一分钟。";
-                else if(loyalty>=85)recovery="民心旺盛，建设加快，下一支开拓队更早出发。";
+                if(c.watch.frontier==null)recovery=new Recovery(Advice.INACTIVE);
+                else if(rebel)recovery=new Recovery(Advice.REBELLION);
+                else if(f!=null&&f.riotAt>0)recovery=new Recovery(Advice.RIOT,Recovery.seconds(f.riotAt,now));
+                else if(loyalty<72)recovery=new Recovery(Advice.CALM);
+                else if(loyalty>=85)recovery=new Recovery(Advice.THRIVING);
             }
             if(h==0&&f!=null&&f.riotAt>now)thanks="距叛乱 "+left(f.riotAt,now)+"，民心必须回升到 13";
             long runner=c.law.firstReport(who,h);
@@ -152,14 +184,14 @@ public record Reputation(int current,int seat,String news,List<Row> rows){
                 if(debt==0)rank="待报";
             }
             if(f!=null&&f.needsRelief(h,now)){
-                var decision=owner?c.payment(player,h):Court.Payment.denied("赈济须由单人世界主人办理。");
+                var decision=owner?c.payment(player,h):Court.Payment.denied(Advice.HOST);
                 payment=decision.allowed();coins=decision.coins();coinStatus=decision.coinStatus();
-                recovery=payment||coins?(debt>0?"一次赔偿抵一份重案。普通战功不能抵罪。":"可用赈济化解怨气，也可救助居民。"):decision.message();
+                recovery=payment||coins?new Recovery(debt>0?Advice.COMPENSATE:Advice.DONATE):decision.advice();
             }
             if(h==Crown.WOLVES){
                 rank="敌对";recent="绯狼团主动劫掠，正当自卫不会获罪。";
                 thanks="绯狼团不接受赈济，也不参与诸国通缉。";
-                recovery="保护居民免遭劫掠，可以获得当地信任。";
+                recovery=new Recovery(Advice.WOLVES);
             }
             rows.add(new Row(score,debt,loyalty,f==null?0:f.dead,rebel,f==null?0:f.quoteStamp(),
                     rank,recent,thanks,recovery,payment,coins,coinStatus,List.copyOf(towns),f==null?List.of():List.copyOf(f.history)));
