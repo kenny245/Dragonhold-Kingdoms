@@ -160,13 +160,15 @@ public final class FrontierBook extends Screen {
         String d="第 "+(1+m.turn/DAY)+" 日  ·  "+SEASONS[(m.turn/40)%4];
         box(g,16,16,font.width(d)+10,14,0xff735333,0xffe5ce96);
         text(g,d,21,19,0xff482e1e);
-        if(!m.convoys.lanes.isEmpty())button(g,"商队  G",195,235,54,in(mx,my,195,235,54,15),false);
+        if(!m.outworks.plans.isEmpty())button(g,AtlasNames.tr("yard.short"),195,217,54,in(mx,my,195,217,54,15),false);
+        if(!m.convoys.lanes.isEmpty())button(g,AtlasNames.tr("trade.short"),195,235,54,in(mx,my,195,235,54,15),false);
         button(g,"声望  R",195,15,54,in(mx,my,195,15,54,15),false);
         button(g,"王廷  4",137,15,54,in(mx,my,137,15,54,15),false);
         String legend="◆ 勘察    ■ 聚落    红线 远征";
         int size=font.width(legend)+14;
-        box(g,133-size/2,236,size,15,0xff71512c,0xffe9d29a);
-        mid(g,legend,133,240,0xff432f21);
+        int legendCenter=m.convoys.lanes.isEmpty()?133:103;
+        box(g,legendCenter-size/2,236,size,15,0xff71512c,0xffe9d29a);
+        mid(g,legend,legendCenter,240,0xff432f21);
     }
     private void heading(PoseStack g,Expanse m,int mx,int my){
         button(g,"图志",267,11,44,in(mx,my,267,11,44,15),false);
@@ -386,6 +388,7 @@ public final class FrontierBook extends Screen {
         orient(m);
         if(in(x,y,195,15,54,15)){turn();minecraft.setScreen(new Standing(this,realm));return true;}
         if(in(x,y,137,15,54,15)){council();return true;}
+        if(!m.outworks.plans.isEmpty()&&in(x,y,195,217,54,15)){turn();minecraft.setScreen(new YardBook(this));return true;}
         if(!m.convoys.lanes.isEmpty()&&in(x,y,195,235,54,15)){turn();minecraft.setScreen(new TradeRoads(this));return true;}
         int id=hit(m,x,y);
         if(id>=256){select(id-256);return true;}
@@ -437,6 +440,9 @@ public final class FrontierBook extends Screen {
     }
     @Override public boolean keyPressed(int code,int scan,int mods){
         if(code==GLFW.GLFW_KEY_R){turn();minecraft.setScreen(new Standing(this,realm));return true;}
+        if(code==GLFW.GLFW_KEY_Y&&Chronicle.current!=null&&!Chronicle.current.outworks.plans.isEmpty()){
+            turn();minecraft.setScreen(new YardBook(this));return true;
+        }
         if(code==GLFW.GLFW_KEY_G&&Chronicle.current!=null&&!Chronicle.current.convoys.lanes.isEmpty()){
             turn();minecraft.setScreen(new TradeRoads(this));return true;
         }

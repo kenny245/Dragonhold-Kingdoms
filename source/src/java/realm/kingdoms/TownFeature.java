@@ -49,7 +49,10 @@ public final class TownFeature extends Feature<NoneFeatureConfiguration> {
         for(int z=z0;z<z0+16;z++)for(int x=x0;x<x0+16;x++){
             int a=x-p.x(),b=z-p.z();
             var col=plan.column(p.dx(a,-b),-p.dz(a,-b));
-            if(col!=null&&write(region,p,x,z,col,plan.palette))put++;
+            if(col!=null&&write(region,p,x,z,col,plan.palette)){
+                put++;
+                if(p.house()>=8)Discovery.rest(region,p,x,z,FLAGS);
+            }
         }
         if(put>0){
             // A carved hillside can lose the last block of a whole light
@@ -61,8 +64,9 @@ public final class TownFeature extends Feature<NoneFeatureConfiguration> {
                 emitters.removeIf(at->chunk.getBlockState(at).isAir());
             }
             atlas.decorated.add(cp.toLong());
-            clearOverhangs(region,atlas,p,plan,cp);
         }
+        // An unbuilt parcel beside a street can itself be the source of a tree.
+        if(put>0||p.districts())clearOverhangs(region,atlas,p,plan,cp);
         return put>0;
     }
     // Adjacent vanilla trees can place a canopy over streets decorated earlier. Trim
@@ -77,8 +81,10 @@ public final class TownFeature extends Feature<NoneFeatureConfiguration> {
             var chunk=gen.getChunk(cx,cz);
             if(!(chunk instanceof net.minecraft.world.level.chunk.ProtoChunk)||
                  chunk instanceof net.minecraft.world.level.chunk.ImposterProtoChunk)continue;
-            int minX=16*cx+(i<0?11:0),maxX=16*cx+(i>0?4:15);
-            int minZ=16*cz+(j<0?11:0),maxZ=16*cz+(j>0?4:15);
+            // Wide jungle crowns can cross a seam by more than five cells.
+            int width=p.districts()?8:5;
+            int minX=16*cx+(i<0?16-width:0),maxX=16*cx+(i>0?width-1:15);
+            int minZ=16*cz+(j<0?16-width:0),maxZ=16*cz+(j>0?width-1:15);
             for(int x=minX;x<=maxX;x++)for(int z=minZ;z<=maxZ;z++){
                 var col=plan.column(p.dx(x-p.x(),p.z()-z),-p.dz(x-p.x(),p.z()-z));
                 if(col==null||col.margin!=0)continue;
@@ -141,7 +147,8 @@ public final class TownFeature extends Feature<NoneFeatureConfiguration> {
             if(reserved(state))return false;
         }
         BlockState base=palette[col.states[0]];
-        boolean sand=p.house()==5||p.house()==6||p.house()==9;
+        boolean inland=p.districts()&&p.type()==0&&p.variant()==2;
+        boolean sand=p.house()==9||!inland&&(p.house()==5||p.house()==6);
         if(col.margin>0){
             if(surface==y&&col.margin>65)return false;
             if(surface<62&&y<63&&col.margin>30)return false;
@@ -179,7 +186,10 @@ public final class TownFeature extends Feature<NoneFeatureConfiguration> {
             String[] lines={"◆",p.label(),Crown.of(p.house()).name(),"━  "+Crown.of(p.house()).badge()+"  ━"};
             for(int i=0;i<4;i++)sign.setMessage(i,new TextComponent(lines[i]));
         }else if(entity instanceof ChestBlockEntity chest){
-            if(p.districts())return; // Explicit discovery markers own these chests.
+            if(p.districts()){Discovery.city(chest,p,level.getSeed());return;}
+            if(p.variant()!=0&&p.house()==Crown.CHAPEL){
+                Discovery.assign(chest,level.getSeed(),p.house(),"1/24/abbey/"+at.asLong(),"local");return;
+            }
             var loot=p.type()==2?BuiltInLootTables.VILLAGE_ARMORER:p.house()==8?BuiltInLootTables.VILLAGE_TEMPLE:
                 p.house()==5?BuiltInLootTables.VILLAGE_FISHER:BuiltInLootTables.VILLAGE_PLAINS_HOUSE;
             chest.setLootTable(loot,level.getSeed()^at.asLong());

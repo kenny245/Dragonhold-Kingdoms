@@ -1,0 +1,9 @@
+horse grain_ride 3 0 0 -7 273 17 6000
+look sun_open 3 0 0 1 17 170 -5 7100
+observe sun_fresh 3 0 gc
+profile sun_warm 3 0 305
+observe sun_idle 3 0 gc
+look ridge_open 7 0 0 1 60 180 -16 5100
+observe ridge_fresh 7 0 gc
+profile ridge_warm 7 0 305
+observe ridge_idle 7 0 gc

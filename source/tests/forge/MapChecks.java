@@ -9,6 +9,9 @@ import static realm.kingdoms.ForgeCheck.say;
 
 final class MapChecks {
     static void run(WorldChecks x,String phase)throws Exception{
+        if(phase.equals("worldMapGates")||phase.equals("worldMapPilot")){
+            ArrivalChecks.run(x,phase.endsWith("Pilot"));return;
+        }
         var world=x.w;
         var atlas=x.watch.chart;
         if(phase.equals("worldMapOld")){
@@ -52,6 +55,7 @@ final class MapChecks {
             }
             say("GEO-03 all sites "+complete+"/100 successes="+Arrays.toString(successes));
             x.verify(count==source.getLoadedChunksCount(),"planner never requests chunks");
+            x.verify(complete==100,"all advertised sites on the fixed seed panel");
             return;
         }
         x.verify(atlas.sites.size()==25,"25 reserved sites");

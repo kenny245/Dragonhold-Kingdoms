@@ -1,0 +1,51 @@
+# 隔离图形验收
+
+适用本地 Windows、Forge 1.18.2 和 Java 17 游戏运行时。先按 [复建说明](../../README.md) 配好安装与库路径，在 `source` 执行。需要已有合法客户端的资源、原生库、显卡驱动及可用的独立 Windows 桌面。程序为每次试验创建空的游戏目录，使用离线测试身份、静音和单独的隐藏桌面。不会进入安装目录里的存档。
+
+`visit.py compile` 仅编译测试驱动。启动时复制候选 JAR，在**副本**中加入额外观察者与输入驱动。实际方块、村民、账目、交易、碰撞和渲染由游戏及候选模组运行，测试类不在分发包内。每次的副本、退出后的世界、原始图、`client.log` 和性能序列都在 `.build/visits/screen-*`。名称文件如 `.build/visits/dualnight` 指向该次目录，只有最后一次同名运行会更新指针。不要分发测试副本。
+
+## 检查夜路
+
+```powershell
+python -B build.py
+python -B tests/visits/visit.py compile
+if ($LASTEXITCODE) { throw 'client driver' }
+$jar = (Get-ChildItem .build/DragonholdKingdoms-*-forge-1.18.2.jar | Sort-Object LastWriteTime -Descending | Select-Object -First 1).FullName
+python -B tests/visits/routes.py 3 capital B --packed $jar --no-jumps
+python -B tests/visits/routes.py 7 capital A --packed $jar --no-jumps
+$env:P4_SEED='42'
+$env:P4_WIDTH='1600'
+$env:P4_HEIGHT='900'
+$env:P4_VIEW='10'
+$env:P4_SCALE='2'
+$env:P4_PEACEFUL='true'
+python -B tests/visits/visit.py game dualnight
+```
+
+`routes.py` 从包内 DKC1 及分片还原脚部路线，起终点和轨迹摘要写在 TSV。受控路线只在出发前调机位和时间，随后进入生存，用正常前进、转向、开门及跳跃输入完成步行。达到目标必须以 `walk end … done=true` 及完整 TSV 为准。可选 `--no-jumps` 限制离线规划，不会关闭游戏碰撞。`look` 和 `camera` 是摆位观察，不能算成实走。
+
+`sunfolios` 和 `ridgefolios` 是同种子的独立取景脚本。按候选包中所有入口挑选有遮顶的近处视角，可运行 `python -B tests/visits/rooms.py $jar 3 B`、`python -B tests/visits/visit.py game rooms3B`。以入口清单和实景复核取景角度。自动选取的位置可能朝墙，图像仍须逐张检查。
+
+## 空钱包路线
+
+保持上面的环境参数，首次运行前清除当前终端的 `P4_REOPEN`。所有名称以 `road` 开头的控制文件只允许生存动作，禁用相机摆位、设时、坐骑布置和资产夹具。打开旧步骤时只复制本套件先前保存的测试副本。
+
+```powershell
+Remove-Item Env:P4_REOPEN -ErrorAction SilentlyContinue
+foreach ($leg in 'roadsea','roadgrain','roadiron','roadback') {
+    python -B tests/visits/visit.py game $leg
+    if ($LASTEXITCODE) { throw "Inspect the last saved position for $leg" }
+    $env:P4_REOPEN=$leg
+}
+Remove-Item Env:P4_REOPEN -ErrorAction SilentlyContinue
+```
+
+路线按 42 号种子设计，直接去海岸采集，省略了最初试验中的找树折返。角色穿过真实地形，路径、天气、待客状态、交割时机可能不同。自动行走只使用客户端可见的地形。若遇悬崖、拥堵或闭店，失败段会保存现场。复查 `stopped-*.png`、最后的 CSV 行和余额，在 `.build/visits` 放入新名称的 `road*.txt`，只保留未完成动作，可用 `P4_REOPEN` 指向刚退出的测试名继续。不可把已交割批次再跑一遍。每个进程最长三小时。
+
+## 其他受控试验
+
+- `across` 给独立的空背包测试角色一枚金币，依次进七国真实柜台买面包，再倒序复访，记录附近区块、方块实体、居民、缓存和堆。回到标题，验证图志已清理，再开另一世界。仅七座王都全部启用时运行。
+- `gscore` 在控制起点放置已驯服的马，随后靠实际骑行输入。两个市场各测五分钟。强制回收堆只在独立的 `observe … gc` 步骤执行，不把该步骤混入计时。
+- `dockrun` 只在碧潮港 A 版使用，受控摆船点位于城市包络外，随后用游戏内前进键测试水门净空。`variant1`、`variant2`、`variant3` 对应铁脊堡 A、B、C，种子依次为 42、0、8339241314562614225。
+- `P4_LANG` 设为 `zh_cn` 或 `en_us`。分辨率用 `P4_WIDTH`、`P4_HEIGHT`，界面比例用 `P4_SCALE`。`P4_LEGACY=true` 只用于在 `.build` 已有 1.2.3 原包时测试原版接口子集，不能让旧包打开新版写过的世界。
+- 新旧程序或资源切换后重新 `compile`，并按实际变体重导路线。渲染时长见 `frame.tsv`，整合服刻时长见 `server.tsv`，每行是步骤名与逐个微秒样本。不同试验的并发负载必须另记。

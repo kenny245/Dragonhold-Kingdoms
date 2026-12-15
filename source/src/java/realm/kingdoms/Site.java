@@ -7,6 +7,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.chunk.ChunkGenerator;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
 
 /** Locations are pure functions of the overworld. No chunk requests are made to survey a site. */
 public record Site(int house,int type,int x,int y,int z,int turn,int variant,boolean districts) {
@@ -22,6 +23,21 @@ public record Site(int house,int type,int x,int y,int z,int turn,int variant,boo
     public int dx(int a,int c){return switch(turn){case 1->-c;case 2->-a;case 3->c;default->a;};}
     public int dz(int a,int c){return switch(turn){case 1->a;case 2->-c;case 3->-a;default->c;};}
     public int radius(){return house==0?303:house>7?45:type==0?60:type==1?39:30;}
+    public boolean intersects(BoundingBox box){
+        int r=envelope();
+        return box.intersects(x-r,z-r,x+r,z+r);
+    }
+    /** Inspect only a proposed village piece. A footprint can contain large
+     * stretches of untouched terrain, particularly at the mountain passes. */
+    public boolean usesGround(BoundingBox box){
+        if(!intersects(box))return false;
+        var plan=Blueprint.forSite(this);
+        int r=envelope();
+        for(int a=Math.max(-r,box.minX()-x);a<=Math.min(r,box.maxX()-x);a++)
+            for(int b=Math.max(-r,box.minZ()-z);b<=Math.min(r,box.maxZ()-z);b++)
+                if(plan.column(dx(a,-b),-dz(a,-b))!=null)return true;
+        return false;
+    }
     public int approach(){return house==0?0:house>7?34:type==0?47:type==1?30:21;}
     public BlockPos waypoint(){return districts?CityPlan.of(this).entrance.feet(this):at(0,1,approach());}
     public static final class Atlas {
