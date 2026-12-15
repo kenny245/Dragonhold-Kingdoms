@@ -124,6 +124,7 @@ def trade(p, profile, district, w, d, roof, upper=False):
         for i in range(2, d-2, 3):
             p.set(1-w, 2, i, item)
         if profile == 'royal':
+            p.line(2-w, 1, 1, -4, 1, CUT)
             p.line(2-w, 2, 1, -4, 1, IRON)
             for x in (-4, 2):
                 p.set(x, 5, 5, bark('dark_oak', 'x'))
@@ -169,6 +170,7 @@ def dwelling(p, name, job, district, w, d, roof, upper=False, porch=False):
             p.post(x, d+3, 1, 3, TIMBER)
             p.set(x, 1, d+3, ASH)
             p.set(x, 4, d+3, BRASS)
+            p.set(x, 0, d+2, 'moss_block')
             p.set(x, 1, d+2, 'flowering_azalea')
 
 

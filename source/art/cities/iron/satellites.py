@@ -23,6 +23,8 @@ def village(p, variant):
     pad(p,-34,-9,34,30)
     pad(p,-13,31,13,36)
     terrace(p,34,-36,-10,h)
+    for x in (-33,33):
+        p.line(x,h,-34,x,-32,BRICK)
     way(p,0,36,-3,north=True)
     way(p,-29,9,29)
     way(p,-28,-14,28,h)
@@ -95,6 +97,7 @@ def keep(p, variant):
     crest(p,0,11,22)
     p.post(0,-17,h+1,h+6,TIMBER)
     p.blockflag(0,h+11,-17)
+    p.line(3,h+10,-17,4,-17,'black_wool')
     loot(p,'pass_rations','supply','pass',13,1,19,'west')
     p.mark('gate','south',(0,1,22),'cart',district='pass')
     p.mark('road','directions',(8,1,16),'capital',district='pass')
@@ -107,6 +110,13 @@ def border(p):
     """Keep the Charter's six addresses, crop rows, logs, quarry and five patrols.
     A furnace deck over the third phase workroom is reached by its own side stair.
     """
+    # Continuous joists support the inherited short beam ends and hanging lights.
+    for phase,x,z,h in [(2,-12,11,4),(4,-15,-15,4),(4,15,-15,4),(4,-15,-5,9),(4,15,-5,9)]:
+        p.rank=phase
+        for a in range(-3,4):
+            for b in ((-2,0,2) if h==4 else (0,)):
+                if p.get(x+a,h,z+b)=='air':
+                    p.set(x+a,h,z+b,bark('dark_oak','x'))
     p.rank=1
     loot(p,'camp_food','supply','camp',-4,1,-3)
     for x in (-7,7):
@@ -169,6 +179,8 @@ def border(p):
         p.mark('shop',use+'_stall',(x,1,3),use,(x,1,4),'exchange')
 
     p.rank=5
+    for s in (-1,1):
+        p.line(9*s,15,22,10*s,22,'black_wool')
     p.line(-4,0,26,4,26,CUT)
     arch(p,0,26,span=3,rise=6)
     for x in (-3,3):

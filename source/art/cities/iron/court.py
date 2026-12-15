@@ -192,6 +192,7 @@ def tower(p):
     p.line(-1,48,-1,1,1,BRASS)
     p.post(0,0,54,58,TIMBER)
     p.blockflag(0,62,0)
+    p.line(3,61,0,4,0,'black_wool')
     for x in (-17,17):
         for z in (-14,14):
             for y in range(19,29):

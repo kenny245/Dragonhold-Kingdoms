@@ -28,7 +28,7 @@ def way(p, x, z, end, y=0, width=3, north=False):
             p.line(x, y, z+b, end, z+b, stone)
     for a in range(min(x if not north else z, end), max(x if not north else z, end)+1, 7):
         for s in (-width, width):
-            p.set(x+s if north else a, y, a if north else z+s, BRASS)
+            p.set(x+s if north else a, y, a if north else z+s, LIGHT if (a//7)%2==(s>0) else BRASS)
 
 
 def lowlands(p):
@@ -48,7 +48,8 @@ def lowlands(p):
         for x in range(-west, w+1):
             j = grain(x, z)
             palette = SCREE if abs(x)>140 or abs(x)>w-6 else COBBLE
-            p.set(x, 0, z, palette[j % len(palette)])
+            pat = grain(x//4,z//3) if palette==SCREE and j%5 else j
+            p.set(x, 0, z, palette[pat % len(palette)])
     way(p, -278, 36, 266, width=4)
     way(p, 0, 160, -4, width=4, north=True)
     way(p, -116, 82, 116)
@@ -86,9 +87,9 @@ def section(x, z, variant):
 
 def ridge(p, variant):
     m, top = LEVELS[variant]
-    for z in range(-5, -151, -1):
-        radius = (195 if z>=-56 else max(109, 195+4*(z+56)) if z>=-80
-                  else 108+min(0, z+109) if z>=-134 else 83+3*(z+134))
+    for z in range(-5, -167, -1):
+        radius = (210 if z>=-56 else max(130,210+4*(z+56)) if z>=-80
+                  else 130+min(0,z+100) if z>=-134 else max(18,96+3*(z+134)))
         radius += round(3*sin(z/4)+3*sin(z/9))
         for x in range(-radius, radius+1):
             h = section(x, z, variant)
@@ -103,15 +104,21 @@ def ridge(p, variant):
             face = section(x,z+1,variant) if z<-5 else 0
             if abs(x)==26 and z>=-66 or z==-67 and abs(x)<=25:
                 face = 0
-            if abs(x)>=radius-3:
-                # Broken shoulders, rather than an exposed straight face of fill.
-                h = max(0, h-(abs(x)-radius+4)*2)
+            # The shoulders and rear of the high bench fray into irregular slopes.
+            # Keep the inhabited ledges at full height even in the compact terrace plan.
+            margin = (24 if z>=-56 else 30 if z>=-115 else 16)
+            edge = min(1, (radius-abs(x))/margin, (167+z)/30)
+            if edge<1:
+                h = max(0,round(h*edge + sin(x/5)*sin(z/7)*2))
+                face = min(face,max(0,h-2))
             if h > face:
                 for b in range(face+1, h):
                     stone = VEINS[(b//3 + j%3)%len(VEINS)] if variant != 'C' else BRICK
                     p.set(x, b, z, RIB if x%9==0 and variant=='C' else stone)
-            palette = COBBLE if (h in (m,top) and abs(x)<radius-9) else SCREE
-            p.set(x, h, z, palette[j % len(palette)])
+            level = h in (m, top) and edge==1
+            palette = COBBLE if level else SCREE
+            pat = grain(x//3,z//3) if not level and j%5 else j
+            p.set(x, h, z, palette[pat % len(palette)])
     way(p, -171, -23, 171, m, width=4)
     way(p, -90, -86, 90, top, width=4)
     way(p, 0, -86, -104, top, width=4, north=True)
@@ -121,6 +128,8 @@ def ridge(p, variant):
     for i in range(-153, 160, 14):
         if abs(i) > 30 and abs(abs(i)-37)>5:
             with p.here(i, m, -17):
+                if p.get(0,0,0)=='air':
+                    p.post(0,0,-2,0,RIB)
                 beacon(p, 0, 0, 3)
     for i in (-81, -63, -47, -23, -7, 7, 23, 47, 63, 81):
         with p.here(i, top, -80):
@@ -186,14 +195,15 @@ def bend(p, side, m):
         p.line(x1-4, m//2, z, x2+4, z, ASH)
         if z == -13:
             p.line(x1-4, m//2+1, z, x2+4, z, CUT)
-    flight(p, a, -12, m//2, m, 10)
-    way(p, min(a, side*169), -23, max(a, side*169), m)
+    flight(p, a, -12, m//2, m, 8)
+    p.line(a-4, m, -26, a+4, -20, ASH)
+    p.fill(a-4, m+1, -26, a+4, m+2, -20, None)
 
 
 def stairs(p, variant):
     m, top = LEVELS[variant]
     for x in (-37, 37):
-        flight(p, x, 0, 0, m, 20, covered=x>0)
+        flight(p, x, 0, 0, m, 19, covered=x>0)
         flight(p, x, -39, m, top, 38, bridge=x>0)
         p.mark('road', 'inner' if x>0 else 'west_stair', (x, m+1, -21), 'stair', district='gallery')
         p.mark('sight', 'trestle' if x>0 else 'return', (x, top+1, -77), 'outlook', district='crown')
@@ -211,7 +221,7 @@ def bridge(p, h, covered):
                 p.set(x, h+2, z, lamp(False))
             y = max(5, h-1-max(0, 5-abs(a-14))-(a//20))
             p.post(x, z, y, h-1, BRICK)
-            if a in (12, 13, 14, 24, 25, 26):
+            if a in (12, 13, 14, 25, 26):
                 p.post(x, z, 1, h-1, RIB if a in (13,25) else BRICK)
                 p.set(x, 2, z, BRASS)
         if not x%6:

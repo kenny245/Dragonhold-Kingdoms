@@ -1,6 +1,7 @@
 """Ironspine's layout. Positions in the tables are centres, in east / south order."""
 from marches import bark, front, lamp, slab, stair
 from .court import gatehouse, high_hall, scales, tower
+from .gallery import galleries, streets
 from .ridge import LEVELS, lowlands, ridge, stairs, haulway, pad, way
 from .rooms import trade, common, dwelling, moulds, furnace, hearth, stock, chimney
 from .stone import (BRICK, TILE, CUT, RIB, BOOT, CAP, WARM, BRASS, BLUE, ASH, TIMBER,
@@ -123,6 +124,7 @@ def workyard(p, district, timber):
         p.post(x,-4,1,5,TIMBER)
         p.line(x,6,-9,x,-4,bark('dark_oak','z'))
         p.set(x,5,-7,lamp())
+    p.line(3,7,-8,15,-5,BOOT)
     for z in range(-10,-2):
         p.line(3,7+min(z+10,-3-z)//2,z,15,z,TILE)
     stock(p,6,-8,4,'stripped_spruce_wood' if timber else 'calcite')
@@ -166,7 +168,10 @@ def expansion(p, x, phase):
                 p.line(a,1,-7,a,7,CUT)
                 p.line(a,7,-8,a,8,bark('dark_oak','z'))
             for a in range(-8,9):
-                p.line(a,8+(8-abs(a))//3,-8,a,8,TILE if a%4 else BLUE)
+                y = 8+(8-abs(a))//3
+                if y>8:
+                    p.line(a,y-1,-8,a,8,CUT)
+                p.line(a,y,-8,a,8,TILE if a%4 else BLUE)
             if industry:
                 chimney(p,0,-4,15)
                 p.line(-5,1,2,-3,2,RIB)
@@ -256,8 +261,10 @@ def build(p, variant):
     ridge(p,variant)
     stairs(p,variant)
     haulway(p,variant)
+    galleries(p,variant)
     bazaar(p)
     homes(p,m,top)
     citadel(p,m,top)
     outskirts(p,variant)
+    streets(p,variant)
     walks(p,m,top)

@@ -150,7 +150,7 @@ def facade(p, w, d, y, h, field, entry=False, hinged=False, blind=False):
         p.set(2*s, y+h-1, d+2, lamp())
 
 
-def crown(p, w, d, h, roof, inset=False):
+def crown(p, w, d, h, roof):
     """One of four roof structures. All houses have a usable space below it."""
     # A ceiling carries the external vent, roof, or crenellated parapet.
     p.line(-w-1, h, -d-1, w+1, d+1, BOOT)
@@ -179,6 +179,11 @@ def crown(p, w, d, h, roof, inset=False):
         for i in range(k):
             a, b = w-i, d-i
             y = h+1+i//2
+            if i and not i%2:
+                # Underlap each rising course, including the concealed corners.
+                for s in (-1, 1):
+                    p.line(-a, y-1, s*b, a, s*b, TILE)
+                    p.line(s*a, y-1, -b, s*a, b, TILE)
             for x in range(-a, a+1):
                 for z in (-b, b):
                     p.set(x, y, z, BRASS if abs(x)==a else TILE if i%2 else slab('deepslate_tile'))
@@ -187,6 +192,7 @@ def crown(p, w, d, h, roof, inset=False):
                     p.set(x, y, z, TILE if i%2 else slab('deepslate_tile'))
         a, b = w-k, d-k
         y = h+1+k//2
+        p.line(-a, y-1, -b, a, b, RIB)
         p.line(-a, y, -b, a, b, BOOT)
         p.fill(-a, y+1, -b, a, y+2, b, WARM)
         p.line(1-a, y+1, 1-b, a-1, b-1, LIGHT)
@@ -253,6 +259,7 @@ def crane(p, x, z, height=9):
     p.line(x-3, height, z, x+6, z, bark('dark_oak', 'x'))
     for j in range(1, 4):
         p.set(x+j+1, height+j-4, z, stair('dark_oak', 'east', True))
+        p.set(x+j+1, height+j-3, z, bark('dark_oak', 'x'))
     p.post(x+5, z, 4, height-1, 'chain')
     p.set(x+5, 3, z, BLUE)
     p.set(x-2, height-1, z, BOOT)
