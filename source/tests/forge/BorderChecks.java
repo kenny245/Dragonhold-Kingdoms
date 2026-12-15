@@ -3,9 +3,14 @@ package realm.kingdoms;
 import java.nio.file.*;
 import java.util.*;
 import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.item.*;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
+import net.minecraft.world.level.entity.PersistentEntitySectionManager;
+import net.minecraft.world.level.entity.Visibility;
 import static realm.kingdoms.ForgeCheck.say;
 import static realm.kingdoms.TradeStatus.*;
 
@@ -16,6 +21,7 @@ final class BorderChecks {
     private final Charter plan;
     private final Site site;
     private final TownTrade trade;
+    private final Map<UUID,Villager> observed=new HashMap<>();
     private final Path checkpoint=Path.of(System.getProperty("check.sandbox"),"border.txt");
 
     private static void depart(WorldChecks x,int h){
@@ -52,7 +58,10 @@ final class BorderChecks {
         if(step>1){
             x.verify(Files.readString(checkpoint).equals(snapshot()),"exact disk cursor, flag and roster "+snapshot());
             x.visit(t);x.finishDecoration();
-            for(int a=-2;a<2;a++)for(int b=-2;b<2;b++)CityChecks.restore(x,site.at(16*a,1,16*b),null);
+            // The holding straddles a world chunk corner. Rotating the asymmetric
+            // [-2,1] chunk offsets like local blocks loses the negative edge.
+            var center=new BlockPos(t.x,t.base+1,t.z);
+            for(int a=-2;a<2;a++)for(int b=-2;b<2;b++)CityChecks.restore(x,center.offset(16*a,0,16*b),null);
             if(Files.isRegularFile(trade.inventory))trade.restore();
         }
         x.w.setDayTime(2000);
@@ -132,7 +141,7 @@ final class BorderChecks {
                 "no discovery or vanilla roll on an unmarked prop");
         }
     }
-    private void services(){
+    private void services()throws Exception{
         var report=Chronicle.decode(Chronicle.view(x.f.sim));
         var gazette=new Gazette(false,x.watch.chart.sites,0,0,0,"","",false);
         for(int i=0;i<plan.homes.size();i++){
@@ -140,7 +149,19 @@ final class BorderChecks {
             UUID id=x.watch.book.household(t.id,i);
             if(entry.rank()>t.made){x.verify(id==null,"unbuilt home");continue;}
             x.verify(id!=null&&Landmarks.house(x.w,site,entry.home()),"real bed and job "+i);
-            x.awaitEntity("border household "+i,()->x.w.getEntity(id)!=null);
+            if(x.w.getEntity(id)==null){
+                // The synchronous fixture ticks moving villagers between server callbacks.
+                // Request visibility at the current chunk and pump the entity manager, as on arrival.
+                var prior=observed.get(id);
+                x.verify(prior!=null&&prior.isAlive(),"resident present on arrival "+id);
+                var at=prior.blockPosition();
+                say("Recheck household "+i+" at "+at+" id="+id+" hp="+prior.getHealth());
+                x.verify(Watch.loaded(x.w,at,0),"restore only in the visited area");
+                CityChecks.restore(x,at,id);
+            }
+            var resident=(Villager)x.w.getEntity(id);
+            x.verify(resident!=null&&resident.isAlive()&&ResidentIndex.slot(resident)==512+t.id*8+i,"living original "+id);
+            observed.put(id,resident);
         }
         for(var shop:plan.shops){
             var mark=shop.point();var pos=mark.block(site);
@@ -160,6 +181,30 @@ final class BorderChecks {
                 "one stock key for two approaches");
             x.verify(((counter.services()&Goods.WORKSHOP)!=0)==(t.made==6||hint==Goods.WORKSHOP),"late local goods");
         }
+    }
+    /** Reproduce the gap between terrain visibility and entity tracking while the town is held. */
+    private void visibility()throws Exception{
+        var shop=plan.shops.stream().filter(s->s.point().phase()==4).findFirst().orElseThrow();
+        var id=x.watch.book.household(t.id,shop.slot());
+        var keeper=observed.get(id);
+        for(var field:ServerLevel.class.getDeclaredFields())if(field.getType()==PersistentEntitySectionManager.class){
+            field.setAccessible(true);
+            var manager=(PersistentEntitySectionManager<?>)field.get(x.w);
+            manager.updateChunkStatus(new ChunkPos(keeper.blockPosition()),Visibility.HIDDEN);
+            x.verify(keeper.isAlive()&&x.w.getEntity(id)==null,"live but no longer tracked");
+            var pos=shop.point().block(site);var feet=shop.point().feet(site);
+            x.host.moveTo(feet.getX()+.5,feet.getY(),feet.getZ()+.5,0,0);
+            var closed=Counters.find(x.host,pos);
+            x.verify(closed!=null&&closed.stall()==shop.slot()&&closed.merchant()==null&&
+                trade.market.open(x.host,pos,closed).status()==CLOSED,"no substitute seller");
+            var bed=plan.homes.get(shop.slot()).home();
+            x.verify(!x.watch.book.repopulate(x.w,t,site,bed,shop.slot()),"unseen household has no vacancy");
+            services();
+            x.verify(x.w.getEntity(id)==keeper,"original shopkeeper visible again");
+            say("Border counter closed and restored for the same merchant "+id);
+            return;
+        }
+        throw new AssertionError("Entity manager not found");
     }
     private void market(boolean first,boolean finished)throws Exception{
         var shop=plan.shops.stream().filter(s->s.point().phase()==4).findFirst().orElseThrow();
@@ -210,7 +255,7 @@ final class BorderChecks {
     private void advance(int step)throws Exception{
         rewards(false);
         services();
-        if(step==6)obstruction(true);
+        if(step==6){visibility();obstruction(true);}
         if(step>1&&step<=7){
             int finished=step-1;
             x.verify(t.made==finished-1&&t.cursor>0,"reopened during phase "+finished);
