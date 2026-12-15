@@ -1,0 +1,93 @@
+package realm.kingdoms;
+
+import java.io.*;
+import java.util.*;
+import java.nio.file.*;
+import net.minecraft.nbt.*;
+import net.minecraft.world.level.LevelHeightAccessor;
+import net.minecraft.world.level.chunk.ChunkGenerator;
+import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.server.level.ServerLevel;
+
+/** Fixed once, before the first new chunks are decorated. Existing worlds
+ * without a manifest use the release's original chart for their whole life. */
+final class Continent {
+    static final String NAME="dragonkingdoms_continent";
+    private Continent(){}
+
+    static Geography plan(long seed,boolean north,ChunkGenerator g,LevelHeightAccessor height){
+        var initial=north?new net.minecraft.core.BlockPos(0,86,-56):g.climateSampler().findSpawnPosition();
+        int x=initial.getX(),z=initial.getZ();
+        if(Math.abs(x)>2048||Math.abs(z)>2048)x=z=0;
+        var sampler=(Geography.Ground)(a,b)->g.getBaseHeight(a,b,Heightmap.Types.OCEAN_FLOOR_WG,height)-1;
+        int sx=x,sz=z,y=north?86:sampler.height(x,z),sea=g.getSeaLevel();
+        for(int i=1;!north&&y<sea&&i<=96;i++){
+            int a=x+(int)Math.round(Math.cos(i*2.4)*i*3),b=z+(int)Math.round(Math.sin(i*2.4)*i*3);
+            if(Math.abs(a)>2200||Math.abs(b)>2200)continue;
+            int h=sampler.height(a,b);
+            if(h>=sea){sx=a;sz=b;y=h;}
+        }
+        return new Geography(seed,new Geography.Plot(0,0,sx,Math.max(sea,y),sz,0,0),sea,sampler);
+    }
+
+    private static String generator(ChunkGenerator g){
+        var biomes=g.getBiomeSource().possibleBiomes().stream()
+            .map(b->b.unwrapKey().map(k->k.location().toString()).orElse("?")).sorted().toList();
+        return g.getClass().getName()+":"+g.getSeaLevel()+":"+biomes.hashCode();
+    }
+
+    static List<Site> open(ServerLevel w,Path folder,boolean north)throws IOException{
+        var g=w.getChunkSource().getGenerator();
+        Path file=folder.resolve("plan.dat");
+        if(Files.notExists(folder,LinkOption.NOFOLLOW_LINKS)){
+            long begin=System.nanoTime();
+            var geo=plan(w.getSeed(),north,g,LevelHeightAccessor.create(w.getMinBuildHeight(),w.getHeight()));
+            var tag=new CompoundTag();
+            tag.putLong("Seed",w.getSeed());
+            tag.putInt("Version",Geography.VERSION);
+            tag.putString("Generator",generator(g));
+            int[] records=new int[geo.sites.size()*7];int i=0;
+            for(var p:geo.sites){
+                records[i++]=p.house();records[i++]=p.type();records[i++]=p.x();
+                records[i++]=p.y();records[i++]=p.z();records[i++]=p.turn();records[i++]=p.variant();
+            }
+            tag.putIntArray("Sites",records);
+            // The directory is the generation boundary. Even interruption before
+            // the move leaves a protected world, never a new random plan.
+            Files.createDirectories(folder);
+            Path tmp=folder.resolve("pending.dat");
+            NbtIo.writeCompressed(tag,tmp.toFile());
+            if(!tag.equals(NbtIo.readCompressed(tmp.toFile())))throw new IOException("incomplete map");
+            Files.move(tmp,file);
+            com.mojang.logging.LogUtils.getLogger().info("Continent {} sites, {} terrain samples, {} ms",
+                    geo.sites.size(),geo.probes,(System.nanoTime()-begin)/1_000_000);
+        }
+        BookIO.checkEnvelope(file);
+        var tag=NbtIo.readCompressed(file.toFile());
+        BookIO.require(tag,Tag.TAG_LONG,"Seed");
+        BookIO.require(tag,Tag.TAG_INT,"Version");
+        BookIO.require(tag,Tag.TAG_STRING,"Generator");
+        BookIO.require(tag,Tag.TAG_INT_ARRAY,"Sites");
+        if(tag.getInt("Version")!=Geography.VERSION||w.getSeed()!=tag.getLong("Seed")||
+                !generator(g).equals(tag.getString("Generator")))throw new IOException("different generator, seed or layout");
+        int[] rows=tag.getIntArray("Sites");
+        if(rows.length==0||rows.length>175||rows.length%7!=0)throw new IOException("invalid map size");
+        List<Site> result=new ArrayList<>();
+        int last=-1;
+        for(int i=0;i<rows.length;i+=7){
+            var site=new Site(rows[i],rows[i+1],rows[i+2],rows[i+3],rows[i+4],rows[i+5],rows[i+6]);
+            int h=site.house();
+            if(h<0||h>=Crown.ALL.length||site.type()<0||site.type()>=Crown.of(h).places().length||
+               site.key()<=last||i==0&&h!=0||site.variant()<(i==0?0:1)||site.variant()>(i==0?0:h==7?3:2)||
+               !LandGrid.inside(site.x(),site.z())||site.turn()<0||site.turn()>3||site.y()< -64||site.y()>319)
+                throw new IOException("invalid site "+site);
+            for(var other:result){
+                int clearance=site.envelope()+other.envelope()+32;
+                if(Math.abs(site.x()-other.x())<=clearance&&Math.abs(site.z()-other.z())<=clearance)
+                    throw new IOException("two sites share a reservation");
+            }
+            last=site.key();result.add(site);
+        }
+        return List.copyOf(result);
+    }
+}

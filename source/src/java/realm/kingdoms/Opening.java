@@ -12,6 +12,7 @@ import net.minecraftforge.event.world.WorldEvent;
  * frontier continues via its own saved ledger, including the original starter. */
 enum Opening {
     ACTIVE(""),
+    DAMAGED("大陆布局无法读取。原件已保留，请还原匹配的世界与地形设置。"),
     ASK("这是既有世界。请先备份完整存档，再由存档主人按图志键 → Tab 查看接入说明。"),
     NO_STRUCTURES("本世界关闭了生成结构，无法建立据点或拓境。请在创建世界时开启生成结构。"),
     ORIGINAL("原银汐王城保留原貌。请另建世界并选择「龙冠新境」。"),
@@ -54,6 +55,7 @@ enum Opening {
             .anyMatch(key->key.unwrapKey().map(k->!k.location().getNamespace().equals("minecraft")).orElse(true));
     }
     static Opening check(ServerLevel w,Site.Atlas chart,boolean guard){
+        if(chart.broken)return DAMAGED;
         if(chart.sites.isEmpty())return w.getServer().getWorldData().worldGenSettings().generateFeatures()?ORIGINAL:NO_STRUCTURES;
         if(guard)return ACTIVE;
         var reason=generator(w);

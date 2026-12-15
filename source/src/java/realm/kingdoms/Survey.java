@@ -14,18 +14,25 @@ public final class Survey {
     boolean roaming,scouting;
     final List<Hub> hubs;
     final long seed;
+    final boolean continent;
     public Survey(long salt,List<Cell> source,List<Hub> hubs) {
         this.seed=salt;this.hubs=List.copyOf(hubs);
+        continent=hubs.stream().anyMatch(h->h.house>0&&h.radius>=303);
         for(Cell c:source)if(available(c.x,c.z))cells.add(c);
     }
     boolean available(int x,int z){
-        if(!inRange(x,z))return false;
-        for(Hub h:hubs)if(dist(x,z,h.x,h.z)<h.radius+139)return false;
+        if(continent){
+            var seat=hubs.get(0);
+            if(!LandGrid.inside(x,z)||dist(x,z,seat.x,seat.z)>Geography.REACH||
+                    Math.max(Math.abs(x-seat.x),Math.abs(z-seat.z))<755)return false;
+        }else if(!inRange(x,z))return false;
+        for(Hub h:hubs)if(dist(x,z,h.x,h.z)<h.radius+139||
+                continent&&Math.abs(x-h.x)<h.radius+96&&Math.abs(z-h.z)<h.radius+96)return false;
         return true;
     }
     static boolean inRange(int x,int z){return Math.max(Math.abs(x),Math.abs(z))>=755&&Math.hypot(x,z)<=3820;}
-    static int tile(int x,int z){return ((x+4096)>>6)+(((z+4096)>>6)<<7);}
-    static int dist(int ax,int az,int bx,int bz){return (int)Math.hypot(ax-bx,az-bz);}
+    static int tile(int x,int z){return LandGrid.tile(x,z);}
+    static int dist(int ax,int az,int bx,int bz){return Geography.distance(ax,az,bx,bz);}
     static int noise(long seed,int n){
         long a=seed;
         a=(a^(a>>>30))*0xbf58476d1ce4e5b9L;

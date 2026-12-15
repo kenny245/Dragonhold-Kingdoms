@@ -82,7 +82,7 @@ final class BookIO {
     }
     // NBT may finish parsing before the end of the compressed stream. Force the
     // gzip trailer and CRC to be checked once, only during the first disk load.
-    private static void checkEnvelope(Path file){
+    static void checkEnvelope(Path file){
         try(var raw=new BufferedInputStream(Files.newInputStream(file))){
             raw.mark(2);
             if(raw.read()==0x1f&&raw.read()==0x8b){

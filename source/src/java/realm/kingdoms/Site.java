@@ -9,7 +9,9 @@ import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.chunk.ChunkGenerator;
 
 /** Locations are pure functions of the overworld. No chunk requests are made to survey a site. */
-public record Site(int house,int type,int x,int y,int z,int turn) {
+public record Site(int house,int type,int x,int y,int z,int turn,int variant) {
+    public Site(int house,int type,int x,int y,int z,int turn){this(house,type,x,y,z,turn,0);}
+    public int envelope(){return variant==0?radius():Geography.radiusFor(house,type);}
     public static final int CAPITAL=0,VILLAGE=1,KEEP=2;
     public int key(){return house*3+type;}
     public String label(){return Crown.of(house).places()[type];}
@@ -29,7 +31,8 @@ public record Site(int house,int type,int x,int y,int z,int turn) {
         public volatile List<Site> sites;
         public final boolean home;
         private final boolean altered;
-        boolean reference(){return home&&!altered;}
+        boolean continent,broken;
+        boolean reference(){return home&&!altered&&!continent;}
         boolean fresh; // Set by the server only while assigning the initial spawn.
         volatile boolean recording;
         void meetingPoint(Site seat){
@@ -51,8 +54,13 @@ public record Site(int house,int type,int x,int y,int z,int turn) {
             return false;
         }
         void wild(int cx,int cz){
-            if(!recording||sites.isEmpty()||Math.max(Math.abs(cx),Math.abs(cz))>=256)return;
-            if(Survey.inRange(Math.floorDiv(cx,4)*64+32,Math.floorDiv(cz,4)*64+32))growing.offer(Ledger.chunk(cx,cz));
+            if(!recording||sites.isEmpty())return;
+            if(continent){
+                int key=Ledger.chunk(cx,cz);
+                if(key>=0&&sites.get(0).d2(16*cx+8,16*cz+8)<=12100L*12100)growing.offer(key);
+            }else if(Math.max(Math.abs(cx),Math.abs(cz))<256&&
+                    Survey.inRange(Math.floorDiv(cx,4)*64+32,Math.floorDiv(cz,4)*64+32))
+                growing.offer(Ledger.chunk(cx,cz));
         }
         private Atlas(ServerLevel level){this(level,false);}
         private Atlas(ServerLevel level,boolean first){
@@ -69,6 +77,20 @@ public record Site(int house,int type,int x,int y,int z,int turn) {
                 sites=List.of();
                 return;
             }
+            var folder=BookIO.directory(level).resolve(Continent.NAME);
+            boolean stored=!java.nio.file.Files.notExists(folder,java.nio.file.LinkOption.NOFOLLOW_LINKS);
+            continent=stored||first&&Opening.generator(level)==Opening.ACTIVE&&
+                java.nio.file.Files.notExists(BookIO.directory(level).resolve("dragonhold.guard"))&&!Opening.recorded(level);
+            if(continent){
+                try{
+                    sites=Continent.open(level,folder,home&&!altered);
+                    index();
+                }catch(IOException|RuntimeException bad){
+                    sites=List.of();byChunk.clear();broken=true;recording=false;
+                    com.mojang.logging.LogUtils.getLogger().error("Cannot use the original continental map. Retaining {}",folder,bad);
+                }
+                return;
+            }
             try(var lines=Crown.resource("northwind.tsv")){
                 for(String s;(s=lines.readLine())!=null;){
                     if(s.isBlank()||s.startsWith("#"))continue;
@@ -82,8 +104,11 @@ public record Site(int house,int type,int x,int y,int z,int turn) {
                 }
             }catch(IOException x){throw new UncheckedIOException(x);}
             sites=List.copyOf(world);
+            index();
+        }
+        private void index(){
             for(Site p:sites)if(p.house!=0){
-                int r=p.radius();
+                int r=p.envelope();
                 for(int a=(p.x-r)>>4;a<=((p.x+r)>>4);a++)
                     for(int b=(p.z-r)>>4;b<=((p.z+r)>>4);b++){
                         if(byChunk.put(ChunkPos.asLong(a,b),p)!=null)throw new IllegalStateException("Settlements overlap");
@@ -143,8 +168,10 @@ public record Site(int house,int type,int x,int y,int z,int turn) {
     private static final Map<ServerLevel,Atlas> CACHE=Collections.synchronizedMap(new WeakHashMap<>());
     public static Atlas chart(ServerLevel world){return CACHE.computeIfAbsent(world,Atlas::new);}
     static void birth(ServerLevel world){
-        var atlas=CACHE.computeIfAbsent(world,w->new Atlas(w,true));
-        atlas.fresh=true;atlas.recording=true;
+        // The initial noise survey must not hold the map shared by other worlds.
+        var atlas=CACHE.get(world);
+        if(atlas==null){atlas=new Atlas(world,true);CACHE.put(world,atlas);}
+        if(!atlas.broken){atlas.fresh=true;atlas.recording=true;}
     }
     public static void clear(){CACHE.clear();}
 }

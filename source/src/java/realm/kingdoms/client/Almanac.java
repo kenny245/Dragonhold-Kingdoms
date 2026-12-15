@@ -77,7 +77,7 @@ public final class Almanac extends Screen {
         g.pushPose();g.translate(x,y,0);g.scale(factor,factor,1);
         text(g,s,0,0,col);g.popPose();
     }
-    private int point(double x){return Math.round((float)(CENTER+x*SIZE/5120));}
+    private int point(double x){return Math.round((float)(CENTER+x*SIZE/(issue.wide()?23600:5120)));}
     private static int row(int type){return 119+type*20;}
     private static boolean hit(int mx,int my,int x,int y,int w,int h){return mx>=x&&mx<x+w&&my>=y&&my<y+h;}
     private Site near(int mx,int my){

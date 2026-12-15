@@ -37,7 +37,7 @@ final class Claims {
     private static int local(BlockPos p){return (p.getX()&63)|((p.getZ()&63)<<6);}
     private static long section(BlockPos p){return BlockPos.asLong(p.getX()&~15,p.getY()&~15,p.getZ()&~15);}
     private static int offset(BlockPos p){return (p.getX()&15)|((p.getZ()&15)<<4)|((p.getY()&15)<<8);}
-    boolean full(int tile){return full.get(tile);}
+    boolean full(int tile){return tile<0||full.get(tile);}
     boolean any(int tile){return full(tile)||unknown.containsKey(tile)||tiles.containsKey(tile);}
     boolean uncertain(BlockPos p){
         int key=tile(p);var columns=unknown.get(key);
@@ -69,7 +69,7 @@ final class Claims {
     }
     void note(BlockPos p,BlockState old,boolean breaking){
         int key=tile(p);
-        if(key<0||key>=128*128||p.getY()<32||uncertain(p))return;
+        if(key<0||p.getY()<32||p.getY()>319||!owner.sim.continent&&key>=LandGrid.TILES||uncertain(p))return;
         boolean known=original(p)!=null;
         if(!known&&breaking&&!Masonry.filler(old))return;
         if(!known){
@@ -185,6 +185,10 @@ final class Claims {
         if(bits.isEmpty()||bits.length()>4096)throw new IllegalStateException("Invalid "+field);
         return bits;
     }
+    private boolean permitted(BlockPos p){
+        int id=tile(p);
+        return id>=0&&(owner.sim.continent||id<LandGrid.TILES)&&p.getY()>=32&&p.getY()<=319;
+    }
     private void readPacked(CompoundTag root,List<BlockState> values){
         var pages=BookIO.list(root,"EditsPacked",Tag.TAG_COMPOUND);
         var holds=BookIO.list(root,"EditsUnknown",Tag.TAG_COMPOUND);
@@ -193,7 +197,7 @@ final class Claims {
             var entry=pages.getCompound(i);
             BookIO.require(entry,Tag.TAG_LONG,"Section");BookIO.require(entry,Tag.TAG_INT,"State");
             var p=BlockPos.of(entry.getLong("Section"));int id=entry.getInt("State");
-            if(offset(p)!=0||p.getY()<32||tile(p)<0||tile(p)>=128*128||id<0||id>=values.size())
+            if(offset(p)!=0||p.getY()<32||!permitted(p)||id<0||id>=values.size())
                 throw new IllegalStateException("Invalid edit section");
             var bits=mask(entry,"Cells");
             var page=packed.computeIfAbsent(section(p),k->new IdentityHashMap<>());
@@ -206,7 +210,7 @@ final class Claims {
         for(int i=0;i<holds.size();i++){
             var entry=holds.getCompound(i);BookIO.require(entry,Tag.TAG_INT,"Tile");
             int key=entry.getInt("Tile");
-            if(key<0||key>=128*128||unknown.put(key,mask(entry,"Columns"))!=null)
+            if(!LandGrid.valid(key)||!owner.sim.continent&&key>=LandGrid.TILES||unknown.put(key,mask(entry,"Columns"))!=null)
                 throw new IllegalStateException("Invalid protected columns");
         }
     }
@@ -234,7 +238,7 @@ final class Claims {
         if(extended)readPacked(root,values);
         for(int i=0;i<states.length;i++){
             BlockPos pos=BlockPos.of(coordinates[i]);
-            if(states[i]<0||states[i]>=values.size()||tile(pos)<0||tile(pos)>=128*128)
+            if(states[i]<0||states[i]>=values.size()||!permitted(pos))
                 throw new IllegalStateException("Invalid protected coordinate");
             if(original(pos)!=null)throw new IllegalStateException("Duplicate protected coordinate");
             add(pos,values.get(states[i]));

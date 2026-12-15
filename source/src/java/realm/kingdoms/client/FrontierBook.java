@@ -56,8 +56,9 @@ public final class FrontierBook extends Screen {
     private void select(int id){
         realm=Math.floorMod(id,8);place=0;mode=0;confirm=0;orient(Chronicle.current);turn();
     }
-    private int px(int block){return OX+S/2+Math.round(block*S/8192f);}
-    private int py(int block){return OY+S/2+Math.round(block*S/8192f);}
+    private int span(){return Gazette.client!=null&&Gazette.client.wide()?30000:8192;}
+    private int px(int block){return OX+S/2+Math.round(block*(float)S/span());}
+    private int py(int block){return OY+S/2+Math.round(block*(float)S/span());}
     private static void solid(PoseStack g,int x,int y,int w,int h,int col){if(w>0&&h>0)fill(g,x,y,x+w,y+h,col);}
     static void box(PoseStack g,int x,int y,int w,int h,int pen,int fill){
         solid(g,x,y,w,h,pen);solid(g,x+1,y+1,w-2,h-2,fill);
@@ -111,7 +112,7 @@ public final class FrontierBook extends Screen {
         Town selected=m.town(place);
         for(Town t:m.towns){
             int x=px(t.x),y=py(t.z),id=t.occupier;
-            int z=Math.max(0,t.zone()*S/8192);
+            int z=Math.max(0,t.zone()*S/span());
             if(z>0)solid(g,x-z,y-z,z*2+1,z*2+1,(Crown.of(id).rgb()&0xffffff)|0x41000000);
             if(!t.awaitingSite()&&(t==selected||t.stage<1))road(g,t.ax,t.az,t.x,t.z,0xae4d3525);
             if(t.stage<1){

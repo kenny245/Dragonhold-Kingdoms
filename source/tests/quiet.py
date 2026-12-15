@@ -110,7 +110,7 @@ def launch(ice=False,phase='full',saved=None):
  with out.open('wb') as log:
   proc=sp.Popen([str(J17),'@verify.args'],cwd=scene,env=env,creationflags=WIN_FLAGS,stdout=log,stderr=sp.STDOUT)
   print('HEADLESS tests',proc.pid,scene,flush=True)
-  try:status=proc.wait(timeout=530)
+  try:status=proc.wait(timeout=1200 if phase=="worldGrid" else 530)
   except sp.TimeoutExpired:proc.terminate();proc.wait();status=124
  if not saved:sandbox.cleanup()
  rows=out.read_text('utf8',errors='replace').splitlines()
@@ -130,6 +130,7 @@ def starter(arena):
 if __name__=='__main__':
  # All scenarios run against the current build. Reject unknown names before launching Forge.
  batches={
+  'continental':[('worldMap','worldMapReopen')],
   'throne':[('crownVacancy','crownDeputy','crownAccession','crownReopen')],
   'terrainMod':[('worldModTour','worldModReturn')],
   'settings':[('worldFlat',),('worldNoStructures',),('worldLarge',),('worldSingle',)],
@@ -151,7 +152,7 @@ if __name__=='__main__':
   'books':[('guard0','guard1','guard2'),('all0',),('noBackup0',)],
   'sites':[('sites0','sites1','sites2')]
  }
- single={'worldBaseline','worldSlope','worldProfile','worldTerrain','full','scale','atlas','yielding','royals','crownLand','crownTax','crownWrits','crownService','regicide','crownPlayer',
+ single={'worldGrid','worldBaseline','worldSlope','worldProfile','worldTerrain','full','scale','atlas','yielding','royals','crownLand','crownTax','crownWrits','crownService','regicide','crownPlayer',
          'crownReview','capitalFresh','capitalBeds','capitalTravel','towns','claims','notices','ownerOrders',
          'netherBorder','auditSites','walls','routes','crew','cargo','types','loss','border','compile'}
  args=[arg for arg in sys.argv[1:] if arg not in ('ice','reuse')] or ['full']

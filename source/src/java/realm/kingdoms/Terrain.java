@@ -17,7 +17,8 @@ import net.minecraft.world.level.levelgen.Heightmap;
 final class Terrain {
     private static final int TILES=128*128;
     private static final int[] X={0,-21,21,-21,21,0,-21,21,0},Z={0,-21,21,21,-21,-21,0,0,21};
-    private final int[] order=new int[TILES];
+    private final int[] order;
+    private final int[] centres;
     private final int[] heights=new int[X.length];
     final ArrayList<Survey.Cell> observations=new ArrayList<>();
     final Site seat;
@@ -28,8 +29,13 @@ final class Terrain {
     int activeTile(){return order[cursor];}
     private int samples,low,high,wet;
 
-    private Terrain(long seed,Site seat){
-        this.seed=seed;this.seat=seat;
+    private Terrain(long seed,Site seat,int[] centres){
+        this.seed=seed;this.seat=seat;this.centres=centres;
+        if(wide()){
+            order=window(seed,centres);
+            return;
+        }
+        order=new int[TILES];
         // A fixed permutation spreads the first few candidates over all eight
         // realms. A coastal nation never waits on a blocked mountain pass.
         Random mix=new Random(seed^0xe1491f627ea2946aL);
@@ -49,8 +55,35 @@ final class Terrain {
             }
         }
     }
+    boolean wide(){return centres.length>0;}
+
+    // Visit a strip near every realm before the next ring. Rebuild this exact
+    // order from the frozen origins on reload, never from a mutable colony.
+    static int[] window(long seed,int[] centres){
+        var rng=new Random(seed^0x5928f348e9c3L);
+        var list=new LinkedHashSet<Integer>();
+        for(int i=0;i<768;i++){
+            for(int a=0;a<centres.length;a+=2){
+                double angle=rng.nextDouble()*2*Math.PI;
+                int d=i<96?785+rng.nextInt(480):475+rng.nextInt(2580);
+                int x=centres[a]+(int)Math.round(Math.cos(angle)*d);
+                int z=centres[a+1]+(int)Math.round(Math.sin(angle)*d);
+                if(LandGrid.inside(x,z)&&Survey.dist(x,z,centres[0],centres[1])<=Geography.REACH)
+                    list.add(LandGrid.tile(x,z));
+            }
+        }
+        return list.stream().mapToInt(Integer::intValue).toArray();
+    }
+
     static Terrain start(ServerLevel w,Site.Atlas chart){
-        if(chart.home)return new Terrain(w.getSeed(),chart.sites.get(0));
+        if(chart.continent){
+            var capitals=chart.sites.stream().filter(p->p.house()<8&&p.type()==0).toList();
+            int[] centres=new int[capitals.size()*2];
+            int i=0;
+            for(var p:capitals){centres[i++]=p.x();centres[i++]=p.z();}
+            return new Terrain(w.getSeed(),capitals.get(0),centres);
+        }
+        if(chart.home)return new Terrain(w.getSeed(),chart.sites.get(0),new int[0]);
         // Keep the original spawn and player-built homes intact. Use a nearby
         // dry, already-loaded meeting point when a beach spawn lies in water.
         var spawn=w.getSharedSpawnPos();
@@ -75,7 +108,7 @@ final class Terrain {
             }
             if(chosen==null)chosen=new Site(0,0,0,g.getSeaLevel(),0,0);
         }
-        return new Terrain(w.getSeed(),chosen);
+        return new Terrain(w.getSeed(),chosen,new int[0]);
     }
     private static int height(LevelHeightAccessor w,ChunkGenerator g,int x,int z){
         return g.getBaseHeight(x,z,Heightmap.Types.OCEAN_FLOOR_WG,w)-1;
@@ -94,14 +127,21 @@ final class Terrain {
             default->0;
         };
     }
-    private static int x(int id){return (id%128)*64-4064;}
-    private static int z(int id){return (id/128)*64-4064;}
-    boolean complete(){return cursor==TILES;}
+    private static int x(int id){return LandGrid.x(id);}
+    private static int z(int id){return LandGrid.z(id);}
+    boolean complete(){return cursor==order.length;}
     /** Only the generator, an immutable height description and this column
      * enter the vanilla worker pool. No completion callback writes game state.
      * A late result after shutdown has no route back into another world. */
     private static CompletableFuture<Integer> request(ChunkGenerator generator,LevelHeightAccessor range,int x,int z){
         return CompletableFuture.supplyAsync(()->height(range,generator,x,z),Util.backgroundExecutor());
+    }
+    boolean matches(Site.Atlas atlas){
+        if(!wide())return !atlas.continent;
+        int n=0;
+        for(var p:atlas.sites)if(p.type()==0&&p.house()<8)
+            if(n+1>=centres.length||centres[n++]!=p.x()||centres[n++]!=p.z())return false;
+        return n==centres.length&&atlas.sites.get(0).equals(seat);
     }
     void detach(){
         if(reading!=null)reading.cancel(false);
@@ -159,7 +199,8 @@ final class Terrain {
     }
     CompoundTag save(){
         var n=new CompoundTag();
-        n.putInt("Edition",1);n.putLong("Seed",seed);n.putInt("Cursor",cursor);
+        n.putInt("Edition",wide()?2:1);
+        if(wide())n.putIntArray("Origins",centres);n.putLong("Seed",seed);n.putInt("Cursor",cursor);
         n.putIntArray("Seat",new int[]{seat.x(),seat.y(),seat.z()});
         int[] data=new int[observations.size()*8];
         int i=0;
@@ -176,16 +217,26 @@ final class Terrain {
         BookIO.require(n,Tag.TAG_INT_ARRAY,"Seat","Cells");
         int[] seat=n.getIntArray("Seat"),data=n.getIntArray("Cells");
         int end=n.getInt("Cursor");
-        if(n.getInt("Edition")!=1||end<0||end>TILES||seat.length!=3||data.length%8!=0||data.length>end*8||
+        int version=n.getInt("Edition");
+        int[] centres=new int[0];
+        if(version==2){
+            BookIO.require(n,Tag.TAG_INT_ARRAY,"Origins");
+            centres=n.getIntArray("Origins");
+            if(centres.length<2||centres.length>16||centres.length%2!=0||seat.length!=3||
+               centres[0]!=seat[0]||centres[1]!=seat[2])throw new IllegalStateException("Invalid terrain origins");
+            for(int coord:centres)if(coord< -14500||coord>14500)throw new IllegalStateException("Invalid terrain origin");
+        }
+        if(version<1||version>2||end<0||end>TILES||seat.length!=3||data.length%8!=0||data.length>end*8||
            seat[0]<-2200||seat[0]>2200||seat[2]<-2200||seat[2]>2200||seat[1]<-64||seat[1]>319)
             throw new IllegalStateException("Invalid terrain journal");
-        var result=new Terrain(n.getLong("Seed"),new Site(0,0,seat[0],seat[1],seat[2],0));
+        var result=new Terrain(n.getLong("Seed"),new Site(0,0,seat[0],seat[1],seat[2],0),centres);
+        if(end>result.order.length)throw new IllegalStateException("Invalid terrain cursor");
         result.cursor=end;
         var available=new BitSet(TILES);
         for(int i=0;i<end;i++)available.set(result.order[i]);
         for(int i=0;i<data.length;i+=8){
             int id=data[i];
-            if(id<0||!available.get(id)||!Survey.inRange(x(id),z(id))||data[i+1]<63||data[i+1]>252||
+            if(!LandGrid.valid(id)||!available.get(id)||!result.wide()&&!Survey.inRange(x(id),z(id))||data[i+1]<63||data[i+1]>252||
                data[i+2]>10||data[i+7]>=Expanse.CLIMATES.length)
                 throw new IllegalStateException("Invalid observation");
             for(int k=2;k<8;k++)if(data[i+k]<0||data[i+k]>14)throw new IllegalStateException("Invalid resource");

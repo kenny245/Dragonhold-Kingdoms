@@ -1,0 +1,93 @@
+package realm.kingdoms;
+
+import java.util.*;
+import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.*;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.LevelHeightAccessor;
+import static realm.kingdoms.ForgeCheck.say;
+
+final class MapChecks {
+    static void run(WorldChecks x,String phase)throws Exception{
+        var world=x.w;
+        var atlas=x.watch.chart;
+        if(phase.equals("worldMapOld")){
+            var expected=java.nio.file.Path.of(System.getProperty("check.sandbox"),"legacy.txt");
+            x.verify(!atlas.continent&&x.f!=null&&!x.f.sim.continent,"do not migrate original layout");
+            StringBuilder actual=new StringBuilder();
+            for(var s:atlas.sites){
+                actual.append("Atlas ").append(s.key()).append(" ").append(s.label()).append(" ").append(s.x())
+                    .append(" ").append(s.y()).append(" ").append(s.z()).append(" ").append(s.turn()).append('\n');
+                x.verify(s.variant()==0,"no second capital");
+            }
+            x.verify(actual.toString().trim().equals(java.nio.file.Files.readString(expected).trim()),"all 25 original sites");
+            x.f.changed();
+            say("MIG-01 world "+x.w.getSeed()+" original locations, edition="+x.f.sim.edition);
+            return;
+        }
+        x.verify(atlas.continent&&x.f!=null&&x.f.sim.continent,"new continental layout");
+        var source=world.getChunkSource();
+        int count=source.getLoadedChunksCount();
+        if(phase.equals("worldGrid")){
+            var range=LevelHeightAccessor.create(world.getMinBuildHeight(),world.getHeight());
+            var generator=source.getGenerator();
+            int[] successes=new int[31];
+            int complete=0;
+            var rng=new SplittableRandom(0x4d41494e4c414e44L);
+            for(int i=0;i<100;i++){
+                long seed=switch(i){
+                    case 0 -> Crown.NORTHWIND;
+                    case 1 -> 42;
+                    case 2 -> 0;
+                    case 3 -> -7046029254386353131L;
+                    case 4 -> 3856929709908450773L;
+                    default ->rng.nextLong();
+                };
+                long start=System.nanoTime();
+                var plan=Continent.plan(seed,seed==Crown.NORTHWIND,generator.withSeed(seed),range);
+                for(var p:plan.sites)successes[p.key()]++;
+                if(plan.sites.size()==25)complete++;
+                say("GEO sample "+i+" seed="+seed+" probes="+plan.probes+" ms="+(System.nanoTime()-start)/1000000+
+                    " sites="+plan.sites+" scores="+plan.decisions);
+            }
+            say("GEO-03 all sites "+complete+"/100 successes="+Arrays.toString(successes));
+            x.verify(count==source.getLoadedChunksCount(),"planner never requests chunks");
+            return;
+        }
+        x.verify(atlas.sites.size()==25,"25 reserved sites");
+        var set=new HashSet<Long>();
+        for(var p:atlas.sites){
+            say("Location "+p);
+            if(p.house()==0)continue;
+            int r=p.envelope();
+            for(int a=(p.x()-r)>>4;a<=((p.x()+r)>>4);a++)for(int b=(p.z()-r)>>4;b<=((p.z()+r)>>4);b++){
+                x.verify(atlas.atChunk(a,b)==p&&set.add(net.minecraft.world.level.ChunkPos.asLong(a,b)),"no shared reservation");
+            }
+        }
+        var data=x.f.ledger;
+        var path=java.nio.file.Path.of(System.getProperty("check.sandbox"),"locations.txt");
+        if(phase.equals("worldMap")){
+            x.verify(atlas.fresh,"fresh");
+            java.nio.file.Files.writeString(path,atlas.sites.toString());
+            x.sample(320);
+            data.growth(Ledger.chunk(-257,512));
+            data.growth(Ledger.chunk(-256,255));
+            data.claims.note(new BlockPos(-4097,67,8192),Blocks.GRASS_BLOCK.defaultBlockState(),false);
+            data.sim.rejected.add(Survey.tile(-4097,8192));
+            x.f.changed();
+        }else{
+            x.verify(!atlas.fresh&&java.nio.file.Files.readString(path).equals(atlas.sites.toString()),"same layout after restart");
+            x.verify(data.fresh(-257,512)&&data.fresh(-256,255)&&!data.fresh(255,511),"no alias at old edge");
+            x.verify(data.claims.any(Survey.tile(-4097,8192))&&data.sim.rejected.contains(Survey.tile(-4097,8192)),"private edits and rejected parcels");
+            int cursor=data.terrain.cursor;
+            x.sample(320);
+            x.verify(data.terrain.cursor>cursor,"resume survey");
+            var tag=data.save(new CompoundTag());
+            tag.getList("FirstPages",Tag.TAG_COMPOUND).getCompound(0).putInt("At",999);
+            try{Ledger.read(tag);throw new AssertionError("wrong protection page accepted");}
+            catch(IllegalStateException expected){x.verify(expected.getMessage().contains("page"),"refuse corrupt page");}
+        }
+        x.verify(count==source.getLoadedChunksCount(),"no remote loading");
+        say("GEO "+phase+" PASS chunk reservations="+set.size()+" checked="+x.checked+" loaded="+count);
+    }
+}

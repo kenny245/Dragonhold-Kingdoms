@@ -40,7 +40,7 @@ final class Frontier {
         var chart=commander.chart;
         var terrain=ledger.terrain;
         if(terrain!=null)chart.meetingPoint(terrain.seat);
-        var hubs=chart.sites.stream().map(s->new Survey.Hub(s.house(),s.x(),s.z(),s.radius(),s.type())).toList();
+        var hubs=chart.sites.stream().map(s->new Survey.Hub(s.house(),s.x(),s.z(),s.envelope(),s.type())).toList();
         geo=new Survey(w.getSeed(),terrain==null?Survey.northwind():terrain.observations,hubs);
         geo.roaming=terrain!=null;geo.scouting=geo.roaming&&!terrain.complete();
         chart.recording=true;
@@ -105,7 +105,7 @@ final class Frontier {
         var f=Watch.border(w);if(f==null||before==null)return;
         int x=pos.getX(),z=pos.getZ();
         int cx=Math.floorDiv(x,64)*64+32,cz=Math.floorDiv(z,64)*64+32;
-        if(!Survey.inRange(cx,cz)&&(Math.max(Math.abs(x),Math.abs(z))<700||Math.max(Math.abs(x),Math.abs(z))>3990))return;
+        if(!f.sim.continent&&!Survey.inRange(cx,cz)&&(Math.max(Math.abs(x),Math.abs(z))<700||Math.max(Math.abs(x),Math.abs(z))>3990))return;
         f.ledger.claims.note(pos,before,breaking);
     }
     static void tool(LevelAccessor level,BlockPos pos){
@@ -230,7 +230,7 @@ final class Frontier {
         while(work<96){
             Integer id=watch.chart.growing.poll();
             if(id==null)break;
-            ledger.wild.set(id);work++;
+            ledger.growth(id);work++;
         }
         if(work!=0)ledger.setDirty();
         if(sim.clock<0){sim.clock=stamp;sim.remainder=PERIOD-80;changed();}

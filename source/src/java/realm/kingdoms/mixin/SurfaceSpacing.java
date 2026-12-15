@@ -31,8 +31,8 @@ public abstract class SurfaceSpacing {
         if(atlas.inCharter(origin.getX(),origin.getZ(),buffer)){result.setReturnValue(false);return;}
         for(Site p:atlas.sites){
             if(p.house()==0)continue;
-            int dx=Math.max(0,Math.abs(p.x()-origin.getX())-p.radius());
-            int dz=Math.max(0,Math.abs(p.z()-origin.getZ())-p.radius());
+            int dx=Math.max(0,Math.abs(p.x()-origin.getX())-p.envelope());
+            int dz=Math.max(0,Math.abs(p.z()-origin.getZ())-p.envelope());
             if(dx<=buffer&&dz<=buffer&&dx*dx+dz*dz<=buffer*buffer){
                 result.setReturnValue(false);return;
             }

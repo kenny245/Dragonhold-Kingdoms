@@ -16,8 +16,11 @@ final class Causeway {
     Causeway(Frontier frontier){f=frontier;w=frontier.world;}
     private boolean free(BlockPos at){
         int x=at.getX(),z=at.getZ();
-        if(x< -3990||x>3990||z< -3990||z>3990||Math.max(Math.abs(x),Math.abs(z))<700)return false;
-        if(!f.ledger.wild.get(Ledger.chunk(x>>4,z>>4))||f.ledger.claims.uncertain(at))return false;
+        if(f.sim.continent){
+            var seat=f.ledger.terrain.seat;
+            if(!LandGrid.inside(x,z)||seat.d2(x,z)<700L*700)return false;
+        }else if(x< -3990||x>3990||z< -3990||z>3990||Math.max(Math.abs(x),Math.abs(z))<700)return false;
+        if(!f.ledger.fresh(x>>4,z>>4)||f.ledger.claims.uncertain(at))return false;
         if(f.watch.chart.atChunk(x>>4,z>>4)!=null)return false;
         return true;
     }

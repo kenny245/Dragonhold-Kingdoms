@@ -18,6 +18,7 @@ final class Ledger extends SavedData {
     private String original="";
     final BitSet wild=new BitSet(512*512);
     final BitSet occupied=new BitSet(128*128);
+    final LandPages pages=new LandPages();
     final Claims claims=new Claims(this);
     Expanse sim=new Expanse();
     Terrain terrain; // Optional generator journal lives outside P3 history.
@@ -41,6 +42,10 @@ final class Ledger extends SavedData {
         // The two older releases predate precise edits and per-member rosters.
         // A partial *new* record cannot safely use their migration defaults.
         int edition=raw.get("edition").getAsInt();
+        if(edition>=16){
+            BookIO.object(raw,"continent");
+            data.pages.read(n);
+        }
         if(edition>=6)for(var r:raw.getAsJsonArray("realms")){
             var peers=BookIO.object(r.getAsJsonObject().get("peers"),"ruler","next","members");
             if(edition>=11)BookIO.object(peers.get("line"),"heir","regent","until","seal","report");
@@ -137,9 +142,10 @@ final class Ledger extends SavedData {
         data.occupied.or(BitSet.valueOf(n.getLongArray("Private")));
         if(data.wild.length()>512*512||data.occupied.length()>128*128)throw new IllegalStateException("Invalid land bitmap");
         data.claims.read(n,edition>=5);
-        if(n.contains("Terrain")){
+        if(n.contains("Terrain")||data.sim.continent){
             BookIO.require(n,Tag.TAG_COMPOUND,"Terrain");
             data.terrain=Terrain.read(n.getCompound("Terrain"));
+            if(data.sim.continent!=data.terrain.wide())throw new IllegalStateException("Wrong terrain layout");
         }
         return data;
     }
@@ -158,16 +164,19 @@ final class Ledger extends SavedData {
         n.putByteArray("History",history.getBytes(StandardCharsets.UTF_8));
         n.putLongArray("FirstGrowth",wild.toLongArray());
         n.putLongArray("Private",occupied.toLongArray());
+        pages.save(n);
         claims.save(n);
         if(terrain!=null)n.put("Terrain",terrain.save());
         if(!original.isEmpty())n.putString("CursorOriginal",original);
         return n;
     }
-    static int chunk(int x,int z){return (x+256)+512*(z+256);}
-    boolean reserved(int key){return occupied.get(key)||claims.any(key);}
+    static int chunk(int x,int z){return LandGrid.chunk(x,z);}
+    void growth(int key){pages.record(wild,key);}
+    boolean fresh(int cx,int cz){return pages.known(wild,cx,cz);}
+    boolean reserved(int key){return key<0||occupied.get(key)||claims.any(key);}
     boolean newPlot(Expanse.Town t){
         if(occupied.get(t.tile()))return false;
-        for(int i=-2;i<2;i++)for(int j=-2;j<2;j++)if(!wild.get(chunk((t.x>>4)+i,(t.z>>4)+j)))return false;
+        for(int i=-2;i<2;i++)for(int j=-2;j<2;j++)if(!fresh((t.x>>4)+i,(t.z>>4)+j))return false;
         return true;
     }
 }

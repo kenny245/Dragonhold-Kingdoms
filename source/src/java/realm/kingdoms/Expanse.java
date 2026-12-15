@@ -8,7 +8,7 @@ import static realm.kingdoms.Survey.*;
 public final class Expanse {
     public static final int OPEN=0,DRAGON=1,OBSTRUCTED=2,PRIVATE=3,ALARM=4,SIEGE=5,CREW=6,TERRAIN=7,UNLOADED=8,INVALID_WORK=9,UNCERTAIN=10;
     public static final String UNCERTAIN_REASON="保护记录不足，暂无法核实";
-    public static final int PERIOD=1200, DAY=20, CAP=4, LIMIT=32, FIRST_EDITION=2, EDITION=15;
+    public static final int PERIOD=1200, DAY=20, CAP=4, LIMIT=32, FIRST_EDITION=2, EDITION=16;
     public static final String[] RANK={"移民队","营地","农庄","工坊","村镇","关寨","城堡"};
     public static final String[] WORK={"移民抵达","设营","垦田","建工坊","筑民居","修城防","建城堡"};
     public static final String[] SEASONS={"播种季","盛夏","丰收季","霜降季"};
@@ -19,7 +19,7 @@ public final class Expanse {
     private static final String[] STEM={"榆","枫","鹿","铃","蓝","麦","澄","白","杉","鹭","月","风","松","鸣","弦","溪","雾","橡","柏","谷","石","金","林","春"};
     private static final String[][] END={{"坡","原"},{"溪","汀"},{"岗","亭"},{"森","林"},{"泉","井"},{"雪","台"},{"岩","岗"},{"野","洲"},{"田","坡"},{"岭","峰"}};
     public int edition=EDITION,turn=0,remainder,cycle=0;
-    public boolean charter;
+    public boolean charter,continent;
     public long clock=-1;
     public Realm[] realms=new Realm[8];
     public List<Town> towns=new ArrayList<>();
@@ -966,6 +966,8 @@ public final class Expanse {
     }
     public void validate(){
         if(edition<FIRST_EDITION||edition>EDITION||turn<0||remainder<0||towns.size()>LIMIT||realms.length!=8||wars.size()>2||log.size()>100||journeys.size()>8)throw new IllegalStateException("Unexpected frontier ledger");
+        for(int key:rejected)if(!LandGrid.valid(key)||!continent&&key>=LandGrid.TILES)
+            throw new IllegalStateException("Invalid rejected parcel");
         Set<Integer> unique=new HashSet<>();
         Set<UUID> migrants=new HashSet<>();
         for(var battle:wars){
@@ -988,7 +990,7 @@ public final class Expanse {
         }
         unique.clear();
         for(Town t:towns){
-            if(t!=town(t.id)||!unique.add(t.tile())||!Survey.inRange(t.x,t.z)||t.occupier>7||t.occupier< -1||
+            if(t!=town(t.id)||!unique.add(t.tile())||!(continent?LandGrid.inside(t.x,t.z):Survey.inRange(t.x,t.z))||t.occupier>7||t.occupier< -1||
                t.builder<0||t.builder>7||t.stage< -1||t.stage>6||t.made<0||t.made>6||t.made>Math.max(0,t.stage)||
                t.name==null||t.censusNote==null||t.reason==null||t.biome<0||t.biome>=CLIMATES.length||
                !t.validMarch(migrants)||t.preserve.length>64||t.azimuth<0||t.azimuth>3||t.order<0||t.order>100||t.residents<0)

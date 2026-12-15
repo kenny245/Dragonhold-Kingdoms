@@ -87,7 +87,7 @@ final class WorldChecks {
         w.getChunkSource().addRegionTicket(TicketType.START,cp,4,Unit.INSTANCE);
         for(int x=-3;x<=3;x++)for(int z=-3;z<=3;z++)w.getChunk(cp.x+x,cp.z+z);
         host.moveTo(town.x+33.5,town.y+12,town.z+.5,0,0);
-        Integer id;while((id=watch.chart.growing.poll())!=null)f.ledger.wild.set(id);
+        Integer id;while((id=watch.chart.growing.poll())!=null)f.ledger.growth(id);
         verify(f.works.safeCell(town),"loaded footprint");
         say("Visit "+town.name+" "+town.x+","+town.y+","+town.z+" fresh="+f.ledger.newPlot(town)+" wild="+f.ledger.wild.cardinality());
     }
@@ -437,6 +437,7 @@ final class WorldChecks {
         verify(t.made==6,"crew reached all six construction phases");
     }
     void run(String phase)throws Exception{
+        if(phase.startsWith("worldMap")||phase.equals("worldGrid")){MapChecks.run(this,phase);return;}
         if(phase.equals("worldBaseline")){BaselineAtlas.visit(this);return;}
         if(phase.startsWith("worldBranch")){BranchWorld.run(this,phase);return;}
         if(phase.equals("worldSlope")){slope();return;}
@@ -461,6 +462,7 @@ final class WorldChecks {
                 verify(Opening.check(w,watch.chart,false)==Opening.ASK,"same seed alone cannot activate an old world");
                 watch.chart.fresh=true;
             }
+            if(watch.chart.continent)sample(100000);
             int loaded=w.getChunkSource().getLoadedChunksCount();
             settle(16);
             verify(m.towns.stream().anyMatch(t->t.stage>=1)&&orange.launches==0&&

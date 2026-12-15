@@ -80,12 +80,16 @@ public final class Watch {
         boolean needsFrontier=opening==Opening.ACTIVE;
         var expansion=needsFrontier?Ledger.get(w):null;
         var errors=new ArrayList<String>();
+        if(chart.broken)errors.add("大陆 "+Continent.NAME+"/plan.dat");
+        if(expansion!=null&&chart.fresh)expansion.sim.continent=chart.continent;
+        if(expansion!=null&&(expansion.sim.continent!=chart.continent||
+            expansion.terrain!=null&&!expansion.terrain.matches(chart)))errors.add("拓境与大陆布局版本不一致");
         if(book==null)errors.add("户籍 "+Census.KEY+".dat");
         if(justice==null)errors.add("司法 "+CourtBook.KEY+".dat");
         if(needsFrontier&&expansion==null)errors.add("拓境 "+Ledger.KEY+".dat");
         // Partial activation could authorize orders with default loyalty or
         // expire warrants against an incomplete map. Leave the books untouched.
-        if(expansion!=null&&!chart.home&&expansion.terrain==null&&!chart.fresh)
+        if(expansion!=null&&!chart.reference()&&expansion.terrain==null&&!chart.fresh)
             errors.add("拓境勘测 "+Ledger.KEY+".dat");
         unavailable=String.join("、",errors);
         chart.recording=needsFrontier&&errors.isEmpty();
