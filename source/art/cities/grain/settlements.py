@@ -160,7 +160,7 @@ def border(p):
     p.set(-15, 2, 4, 'hay_block')
     p.rank = 3
     for x in (9, 15):
-        p.post(x, 18, 1, 5, POST)
+        p.post(x, 19, 1, 5, POST)
         if p.get(x, 5, 17) == 'air':
             p.set(x, 5, 17, TIE)
     p.line(9, 5, 18, 15, 18, BEAM)
