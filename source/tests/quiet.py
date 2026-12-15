@@ -67,6 +67,7 @@ def launch(ice=False,phase='full',saved=None):
       mix=json.loads(content)
       assert mix['package']=='realm.kingdoms.mixin' and 'FixtureHost' not in mix['mixins']
       mix['mixins'].append('FixtureHost')
+      if phase=='crownTradeBag':mix['mixins'].append('TradeCut')
       content=json.dumps(mix).encode()
      copy.writestr(member,content)
   else:shutil.copyfile(source,f)
@@ -117,6 +118,11 @@ def launch(ice=False,phase='full',saved=None):
  print('Exit',status,'time',round(time.monotonic()-t))
  checks=[x for x in rows if 'CHECK 'in x]
  print('\n'.join(checks if profile else checks[-13:]))
+ if phase in ('crownTradePrep','crownTradeBag','crownTradeReceipt'):
+  if status!=86 or not any('CHECK EXPECTED CUT '+phase in x for x in rows):
+   print('\n'.join(rows[-24:]))
+   raise SystemExit('Did not reach intended transaction cut')
+  return
  if status or not any('CHECK FINISHED'in x for x in rows):
   print('\n'.join(rows[-13:]))
   raise SystemExit(1)
@@ -130,6 +136,8 @@ def starter(arena):
 if __name__=='__main__':
  # All scenarios run against the current build. Reject unknown names before launching Forge.
  batches={
+  'marketRestart':[('crownTradePrep','crownTradePrepBack'),('crownTradeBag','crownTradeBagBack','crownTradeBagAgain'),
+                   ('crownTradeReceipt','crownTradeReceiptBack','crownTradeReceiptAgain')],
   'throne':[('crownVacancy','crownDeputy','crownAccession','crownReopen')],
   'terrainMod':[('worldModTour','worldModReturn')],
   'settings':[('worldFlat',),('worldNoStructures',),('worldLarge',),('worldSingle',)],
@@ -151,7 +159,7 @@ if __name__=='__main__':
   'books':[('guard0','guard1','guard2'),('all0',),('noBackup0',)],
   'sites':[('sites0','sites1','sites2')]
  }
- single={'worldSlope','worldProfile','worldTerrain','full','scale','atlas','yielding','royals','crownLand','crownTax','crownWrits','crownService','regicide','crownPlayer',
+ single={'crownTrade','worldSlope','worldProfile','worldTerrain','full','scale','atlas','yielding','royals','crownLand','crownTax','crownWrits','crownService','regicide','crownPlayer',
          'crownReview','capitalFresh','capitalBeds','capitalTravel','towns','claims','notices','ownerOrders',
          'netherBorder','auditSites','walls','routes','crew','cargo','types','loss','border','compile'}
  args=[arg for arg in sys.argv[1:] if arg not in ('ice','reuse')] or ['full']
