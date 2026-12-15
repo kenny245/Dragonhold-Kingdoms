@@ -1,0 +1,6 @@
+start shore_start 0 0
+foot shore 0 0 100 63 619 3 4
+kelp kelp_bed 0 0 80
+travel salt_road 9 0
+reach weighhouse 9 0 0
+trade sea_payment 9 0 0 sell_kelp 10

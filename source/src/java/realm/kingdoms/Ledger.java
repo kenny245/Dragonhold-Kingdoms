@@ -24,7 +24,7 @@ final class Ledger extends SavedData {
     Terrain terrain; // Optional generator journal lives outside P3 history.
     static Ledger get(ServerLevel w){
         return BookIO.open(w,KEY,tag->{
-            Ledger ledger=read(tag);
+            Ledger ledger=read(tag,Site.chart(w).sites);
             if(ledger.terrain!=null&&ledger.terrain.seed!=w.getSeed())throw new IllegalStateException("Mismatched terrain seed");
             if(ledger.sim.towns.stream().anyMatch(Expanse.Town::invalidWork)){
                 ledger.original=BookIO.retain(BookIO.directory(w).resolve(KEY+".dat"),tag.getString("CursorOriginal"));
@@ -32,7 +32,8 @@ final class Ledger extends SavedData {
             return ledger;
         },Ledger::new);
     }
-    static Ledger read(CompoundTag n){
+    static Ledger read(CompoundTag n){return read(n,null);}
+    static Ledger read(CompoundTag n,List<Site> sites){
         var data=new Ledger();
         BookIO.require(n,Tag.TAG_BYTE_ARRAY,"History");
         BookIO.require(n,Tag.TAG_LONG_ARRAY,"FirstGrowth","Private");
@@ -42,6 +43,11 @@ final class Ledger extends SavedData {
         // The two older releases predate precise edits and per-member rosters.
         // A partial *new* record cannot safely use their migration defaults.
         int edition=raw.get("edition").getAsInt();
+        if(edition>=18){
+            var projects=BookIO.object(raw.get("outworks"),"plans").getAsJsonArray("plans");
+            for(var yard:projects)BookIO.object(yard,"house","number","total","signature","x","y","z","seen","paid",
+                    "done","cursor","hold","blockedX","blockedY","blockedZ");
+        }
         if(edition>=17){
             var routes=BookIO.object(raw.get("convoys"),"lanes").getAsJsonArray("lanes");
             for(var lane:routes)BookIO.object(lane,"from","to","sent","due","distance","x","z","endX","endZ",
@@ -134,6 +140,7 @@ final class Ledger extends SavedData {
         }
         data.sim=JSON.fromJson(raw,Expanse.class);
         data.sim.validate();
+        if(sites!=null&&data.sim.continent)checkSites(sites,data.sim,edition);
         for(var t:data.sim.towns){
             if(edition<13&&t.rationAppeal){
                 // Forcing a levy reset the review date. A subsequent ruling
@@ -154,6 +161,28 @@ final class Ledger extends SavedData {
             if(data.sim.continent!=data.terrain.wide())throw new IllegalStateException("Wrong terrain layout");
         }
         return data;
+    }
+    // A well-formed list may still have lost a complete route or an entire
+    // city's pair of permits. Only the pre-feature editions may start anew.
+    private static void checkSites(List<Site> sites,Expanse m,int edition){
+        if(edition>=17){
+            var expected=Frontier.routes(sites);
+            if(expected.lanes.size()!=m.convoys.lanes.size())throw new IllegalStateException("Incomplete convoy register");
+            for(var r:expected.lanes){
+                var saved=m.convoys.route(r.from);
+                if(saved==null||saved.x!=r.x||saved.z!=r.z||saved.endX!=r.endX||saved.endZ!=r.endZ||
+                    saved.relay!=r.relay||saved.viaX!=r.viaX||saved.viaZ!=r.viaZ)
+                    throw new IllegalStateException("Wrong convoy gates for "+r.from);
+            }
+        }
+        if(edition>=18){
+            int count=0;
+            for(var s:sites)if(s.districts()&&s.type()==0){
+                if(m.outworks.get(s.house(),1)==null)throw new IllegalStateException("Missing capital permits for "+s.house());
+                count+=2;
+            }
+            if(count!=m.outworks.plans.size())throw new IllegalStateException("Unmapped capital permits");
+        }
     }
     @Override public CompoundTag save(CompoundTag n){
         String history;

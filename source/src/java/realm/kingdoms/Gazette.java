@@ -21,7 +21,7 @@ public record Gazette(boolean north,List<Site> chart,long known,int battles,long
     static void register(){
         CHANNEL.registerMessage(0,Gazette.class,Gazette::encode,Gazette::decode,(message,ctx)->{
             var context=ctx.get();
-            context.enqueueWork(()->client=message);
+            context.enqueueWork(()->{if(context.getNetworkManager().isConnected())client=message;});
             context.setPacketHandled(true);
         },Optional.of(NetworkDirection.PLAY_TO_CLIENT));
         CHANNEL.registerMessage(1,Accept.class,(p,b)->{},b->new Accept(),(message,ctx)->{
@@ -54,6 +54,10 @@ public record Gazette(boolean north,List<Site> chart,long known,int battles,long
             cols.add(s);
         }
         return new Gazette(useMap,List.copyOf(cols),in.readLong(),in.readVarInt(),in.readLong(),in.readUtf(256),in.readUtf(256),in.readBoolean());
+    }
+    public String restrictionKey(){
+        for(var state:Opening.values())if(state.message.equals(restriction))return state.name().toLowerCase(Locale.ROOT);
+        return "";
     }
     public boolean wide(){return chart.size()>1&&chart.get(1).variant()>0;}
     public boolean known(Site s){return (known&(1L<<s.key()))!=0;}

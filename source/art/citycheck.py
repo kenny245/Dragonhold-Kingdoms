@@ -87,9 +87,15 @@ def defects(p, *, quota=True):
         count=Counter(m.kind for m in markers)
         if p.kind==0:
             for kind,minimum in [('gate',2),('court',1),('shop',9),('guest',1),('paddock',1),('door',24),
-                                 ('home',24),('landmark',4),('loot',12),('extension',2)]:
+                                 ('home',24),('landmark',4),('extension',2)]:
                 if count[kind]<minimum:
                     yield ('missing',kind,minimum,count[kind])
+            if count['home']>40 or count['home']!=len(p.beds):
+                yield ('household count',count['home'],len(p.beds))
+            if sorted(m.profile for m in markers if m.kind=='extension')!=['industry','service']:
+                yield ('expected one industry yard and one service yard',)
+            if not 12<=count['loot']<=18:
+                yield ('discovery count',count['loot'])
             if len({m.district for m in markers})<8:
                 yield ('districts',len({m.district for m in markers}))
             if len({m.district for m in markers if m.kind=='loot'})<4:
@@ -108,10 +114,25 @@ def defects(p, *, quota=True):
     if gate is None or gate.kind!='gate':
         yield ('missing south gate',)
         return
+    if quota and p.kind==0:
+        x,y,z=gate.stand
+        for offset in range(-3,4):
+            if not (floor(p.get(x,y-1,z+offset)) and clear(p.get(x,y,z+offset)) and clear(p.get(x,y+1,z+offset))):
+                yield ('main gate threshold',x,y,z+offset)
+        for marker in markers:
+            if marker.kind=='paddock':
+                x,y,z=marker.stand
+                for dx in (-1,0,1):
+                    for dz in (-1,0,1):
+                        if not (floor(p.get(x+dx,y-1,z+dz)) and clear(p.get(x+dx,y,z+dz)) and
+                                clear(p.get(x+dx,y+1,z+dz)) and p.get(x+dx,y+2,z+dz)=='air'):
+                            yield ('horse delivery',x+dx,y,z+dz)
+            if marker.kind=='guest' and any(marker.at==(bx,b+1,bz) for _,_,b,_,bx,bz,_,_ in p.beds):
+                yield ('room uses a resident bed',marker.id)
     occupied=set()
     for k,extra in p.extensions.items():
-        if not extra:
-            yield ('empty extension',k)
+        if not extra or len(extra)>8192:
+            yield ('extension capacity',k,len(extra))
             continue
         for a in extra:
             if a in cells or a in occupied:
@@ -155,8 +176,15 @@ def defects(p, *, quota=True):
     if not seen:
         yield ('blocked gate',gate.stand,describe(gate.stand))
         return
+    targets=set()
     for m in markers:
-        if m.phase==0 and m.stand not in seen:
+        if m.kind in ('shop','loot'):
+            if m.at in targets or m.phase!=0:
+                yield ('duplicate or delayed fixed target',m.id,m.at)
+            targets.add(m.at)
+            if m.kind=='loot' and any(v in cells.get(m.at,'') for v in ('type=left','type=right')):
+                yield ('discovery must be a single chest',m.at)
+        if (m.phase==0 or m.kind=='extension') and m.stand not in seen:
             yield ('unreachable',m.id,m.stand,describe(m.stand))
         if m.kind=='guard' and m.at not in seen:
             yield ('unreachable patrol',m.id,m.at)

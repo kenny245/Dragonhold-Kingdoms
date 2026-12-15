@@ -1,0 +1,64 @@
+package realm.kingdoms;
+
+import java.util.Comparator;
+import net.minecraft.core.*;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.ai.memory.MemoryModuleType;
+import net.minecraft.world.entity.ai.village.poi.*;
+import net.minecraft.world.entity.decoration.ItemFrame;
+import net.minecraft.world.entity.npc.*;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.*;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.AABB;
+import static realm.kingdoms.Commerce.*;
+
+/** The player posts a chart on a working table. No site registration,
+ * building, villager assignment or extra stock is created here. */
+public final class HomeCounter {
+    private static boolean inside(Site seat,BlockPos pos){
+        return Math.max(Math.abs((long)pos.getX()-seat.x()),Math.abs((long)pos.getZ()-seat.z()))<=seat.envelope();
+    }
+    private static ItemFrame marker(Level world,Site seat,BlockPos pos){
+        if(seat==null||seat.key()!=0||world.dimension()!=Level.OVERWORLD||!inside(seat,pos)||
+            !world.getBlockState(pos).is(Blocks.CARTOGRAPHY_TABLE))return null;
+        return world.getEntitiesOfClass(ItemFrame.class,new AABB(pos).inflate(.125),f->
+            (f.getType()==EntityType.ITEM_FRAME||f.getType()==EntityType.GLOW_ITEM_FRAME)&&
+            f.isAlive()&&f.getPos().relative(f.getDirection().getOpposite()).equals(pos)&&
+            f.getItem().is(Mint.CHART.get())).stream().min(Comparator.comparingInt(ItemFrame::getId)).orElse(null);
+    }
+    public static boolean marked(Level world,Site seat,BlockPos pos){return marker(world,seat,pos)!=null;}
+
+    // Session-only references. A new work station at the same coordinates
+    // compares equal by position in vanilla. Rehanging even the same chart
+    // also replaces the stack held by the frame. Both require a fresh quote.
+    record Posting(ItemStack chart,PoiRecord station){
+        @Override public boolean equals(Object other){
+            return other instanceof Posting p&&chart==p.chart&&station==p.station;
+        }
+        @Override public int hashCode(){return 31*System.identityHashCode(chart)+System.identityHashCode(station);}
+    }
+    static Counter find(ServerLevel world,Site seat,BlockPos pos){
+        var frame=marker(world,seat,pos);
+        if(frame==null)return null;
+        var station=world.getPoiManager().getInChunk(t->t==PoiType.CARTOGRAPHER,new ChunkPos(pos),
+            PoiManager.Occupancy.IS_OCCUPIED).filter(p->p.getPos().equals(pos)).findFirst().orElse(null);
+        Villager merchant=null;
+        if(station!=null){
+            var job=GlobalPos.of(Level.OVERWORLD,pos);
+            var workers=world.getEntitiesOfClass(Villager.class,new AABB(pos).inflate(Counter.MERCHANT_RANGE),
+                v->worksHere(v,seat,job));
+            if(workers.size()==1)merchant=workers.get(0);
+        }
+        return new Counter(0,0,0,0,FARM|BOOKS|EXCHANGE,merchant,null,null,frame.getId(),new Posting(frame.getItem(),station));
+    }
+    private static boolean worksHere(Villager v,Site seat,GlobalPos job){
+        if(v.getType()!=EntityType.VILLAGER||!v.isAlive()||v.isTrading()||
+            v.getVillagerData().getProfession()!=VillagerProfession.CARTOGRAPHER||
+            !job.equals(v.getBrain().getMemory(MemoryModuleType.JOB_SITE).orElse(null)))return false;
+        if(ResidentIndex.slot(v)>=0||ResidentIndex.site(v.getPersistentData())>0)return false;
+        var home=v.getBrain().getMemory(MemoryModuleType.HOME).orElse(null);
+        return home==null||home.dimension()==Level.OVERWORLD&&inside(seat,home.pos());
+    }
+}

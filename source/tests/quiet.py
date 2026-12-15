@@ -136,11 +136,19 @@ def starter(arena):
 if __name__=='__main__':
  # All scenarios run against the current build. Reject unknown names before launching Forge.
  batches={
+  'homeTradeRestart':[('homeTrade','homeTradeBack')],
   'marketRestart':[('crownTradePrep','crownTradePrepBack'),('crownTradeBag','crownTradeBagBack','crownTradeBagAgain'),
                    ('crownTradeReceipt','crownTradeReceiptBack','crownTradeReceiptAgain')],
+  'supplyStops':[(f'worldSupply{h}',f'worldSupplyBack{h}') for h in (3,7,8,9,10)],
+  'serviceLoss':[('worldServices7','worldServicesLost','worldServicesLostAgain')],
+  'cityServices':[(f'worldServices{h}',) for h in (3,7)],
+  'capitalYards':[(f'worldYardStart{h}',f'worldYardResume{h}',f'worldYardBack{h}') for h in (3,7)],
+  'shelfReturn':[('worldGrain','worldIron','worldLamp','worldRevisit','worldRevisitAgain')],
   'grainRoad':[('worldGrain','worldIron','worldLamp')],
   'convoys':[('worldRoute','worldRouteDue','worldRouteReturn')],
   'markets':[('worldCity','worldCityReopen')],
+  'pilotGates':[('worldMapPilot',)],
+  'sevenGates':[('worldMapGates',)],
   'continental':[('worldMap','worldMapReopen')],
   'throne':[('crownVacancy','crownDeputy','crownAccession','crownReopen')],
   'terrainMod':[('worldModTour','worldModReturn')],
@@ -163,9 +171,9 @@ if __name__=='__main__':
   'books':[('guard0','guard1','guard2'),('all0',),('noBackup0',)],
   'sites':[('sites0','sites1','sites2')]
  }
- single={'crownTrade','crownTradeWalk','cityAssets','worldGrid','worldBaseline','worldSlope','worldProfile','worldTerrain','full','scale','atlas','yielding','royals','crownLand','crownTax','crownWrits','crownService','regicide','crownPlayer',
+ single={'crownTrade','crownTradeWalk','cityAssets','discoveries','worldSpacing','worldCitySky','worldGrid','worldBaseline','worldSlope','worldProfile','worldTerrain','full','scale','atlas','yielding','royals','crownLand','crownTax','crownWrits','crownService','regicide','crownPlayer',
          'crownReview','capitalFresh','capitalBeds','capitalTravel','towns','claims','notices','ownerOrders',
-         'netherBorder','auditSites','walls','routes','crew','cargo','types','loss','border','compile'}
+         'netherBorder','auditSites','walls','routes','crew','cargo','types','loss','border','homeTrade','compile'}
  args=[arg for arg in sys.argv[1:] if arg not in ('ice','reuse')] or ['full']
  ice='ice' in sys.argv
  if not (all(arg in batches for arg in args) or len(args)==1 and args[0] in single):

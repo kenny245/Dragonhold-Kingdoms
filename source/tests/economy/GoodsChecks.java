@@ -67,6 +67,13 @@ final class GoodsChecks {
     }
     static void route(){
         var book=new Stockroom();
+        var kelp=get(9,"sell_kelp");
+        check(kelp.bid()&&kelp.count()==8&&kelp.limit()==10&&kelp.base()==8);
+        var sea=new Stockroom();
+        var last=sea.quote(27,1,9,kelp,1,false,0);
+        sea.store(last.take(10));
+        check(sea.quote(27,2,9,kelp,19,false,0).bin().left()==0);
+        check(sea.quote(27,2,9,kelp,20,false,0).bin().left()==10);
         Line wheat=get(3,"buy_wheat"),order=get(7,"order_wheat"),light=get(7,"sample");
         var stall=book.quote(9,3,3,wheat,1,false,0);
         var request=book.quote(21,4,7,order,1,false,8700);

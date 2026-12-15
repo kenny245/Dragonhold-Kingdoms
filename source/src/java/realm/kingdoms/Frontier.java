@@ -27,6 +27,7 @@ final class Frontier {
     final Causeway causeway;
     final Muster muster;
     final Audience audience;
+    final YardWorks yards;
     private final Set<UUID> synced=new HashSet<>();
     private int round,previous,knownHeir;
     private final Map<Integer,Long> hazard=new HashMap<>();
@@ -45,18 +46,24 @@ final class Frontier {
         geo.roaming=terrain!=null;geo.scouting=geo.roaming&&!terrain.complete();
         chart.recording=true;
         if(sim.continent&&sim.convoys.lanes.isEmpty()){
-            int[][] gates=new int[11][];
-            for(var site:chart.sites)if(site.type()==0&&site.house()!=0){
-                var p=site.waypoint();
-                gates[site.house()]=new int[]{p.getX(),p.getZ()};
-            }
-            for(int h=1;h<=7;h++)sim.convoys.connect(h,gates);
+            sim.convoys=routes(chart.sites);
             ledger.setDirty();
         }
         workers=new Labour(this);works=new Masonry(this);causeway=new Causeway(this);muster=new Muster(this);
         audience=new Audience(this);
         knownHeir=sim.realms[0].peers.line.heir;
+        yards=new YardWorks(this);
         reserve();
+    }
+    static Convoys routes(List<Site> sites){
+        int[][] gates=new int[11][];
+        for(var site:sites)if(site.type()==0&&site.house()!=0){
+            var p=site.waypoint();
+            gates[site.house()]=new int[]{p.getX(),p.getZ()};
+        }
+        var book=new Convoys();
+        for(int h=1;h<=7;h++)book.connect(h,gates);
+        return book;
     }
     void reserve(){
         int[] points=new int[2*sim.towns.size()];int i=0;
@@ -271,6 +278,7 @@ final class Frontier {
         }
         if((stamp%100)==0)ledger.setDirty();
         if(world.players().isEmpty())return;
+        yards.step(stamp);
         buildNext(stamp);
     }
     void checkMarches(){
