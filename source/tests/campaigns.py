@@ -1,5 +1,4 @@
 """Replay recorded P4 capital centres with identical deterministic synthetic resources."""
-from pathlib import Path
 import argparse,csv,os,statistics
 from quiet import QA,ROOT,CLASSPATH,J17,run,compile_to
 from build import CACHE,JAR

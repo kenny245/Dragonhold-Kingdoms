@@ -767,8 +767,13 @@ public final class Expanse {
         t.stageAtFall=t.stage;t.fallenAt=turn;t.order=0;t.lord=0;t.seal++;t.occupier=-1;t.scorched=true;
         t.residents=0;t.paint=-2;deserted++;
     }
+    // The continent can sustain a single watch-day of travel and siege
+    // from the closest depot. Previous layouts keep their original limit.
+    private static final int MARCH=380, ASSEMBLY=2, SIEGE_DURATION=3, LOCAL_REACH=1470;
+    static final int CONTINENT_REACH=MARCH*(DAY-ASSEMBLY-SIEGE_DURATION);
     private void mobilize(Survey geo,boolean enabled){
         if(!enabled||turn<32||turn%4!=0||wars.size()>=2)return;
+        int reach=geo.continent?CONTINENT_REACH:LOCAL_REACH;
         int first=1+dice(geo,712,7);
         for(int k=0;k<7;k++){
             int a=1+(first+k-1)%7;
@@ -779,7 +784,7 @@ public final class Expanse {
             for(Town victim:towns){
                 if(victim.facilities()<2||victim.occupier<=0||victim.builder==0||victim.peace>turn||
                    !foes(a,victim.occupier)||contested(victim.occupier)||contested(a))continue;
-                int closest=2000,sx=0,sz=0;
+                int closest=reach+1,sx=0,sz=0;
                 for(Hub h:geo.hubs)if(h.house()==a){
                     int d=dist(h.x(),h.z(),victim.x,victim.z);
                     if(d<closest){closest=d;sx=h.x();sz=h.z();}
@@ -788,15 +793,15 @@ public final class Expanse {
                     int d=dist(origin.x,origin.z,victim.x,victim.z);
                     if(d<closest){closest=d;sx=origin.x;sz=origin.z;}
                 }
-                if(closest>1470)continue;
+                if(closest>reach)continue;
                 int scarce=r.stone<60?victim.rock:r.grain<80?victim.soil:victim.forest;
-                int value=scarce*2+victim.water+victim.facilities()*2+(1500-closest)/42+
+                int value=scarce*2+victim.water+victim.facilities()*2+(1500-closest*LOCAL_REACH/reach)/42+
                     (100-victim.order)/4+dice(geo,victim.id*97+a,22);
                 if(value>best){best=value;target=victim;ax=sx;az=sz;range=closest;}
             }
             if(target==null)continue;
             var b=new Battle();b.id=nextWar++;b.attacker=a;b.defender=target.occupier;b.destination=target.id;
-            b.x=ax;b.z=az;b.start=turn;b.arrival=turn+2+range/380;b.finish=b.arrival+3;
+            b.x=ax;b.z=az;b.start=turn;b.arrival=turn+ASSEMBLY+range/MARCH;b.finish=b.arrival+SIEGE_DURATION;
             b.force=Math.min(r.men,Math.min(17,5+r.men/2));r.grain-=20;r.treasury-=7;
             // The local roll includes the standing town watch as well as royal levies.
             b.local=Math.min(15,realms[b.defender].men/3+target.standing());

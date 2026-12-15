@@ -124,5 +124,24 @@ final class DiplomaticChecks {
             "real old task overrides traditional source without inventing another war");
         System.out.println("GOV-02: 28 symmetrical pairs, owner requests, responses, expiry, two worlds, selective withdrawal and survey PASS");
     }
-    static void run(){initial();signatures();withdrawal();}
+    private static void reach(boolean continent,int distance,boolean expected){
+        var m=new Expanse();m.continent=continent;m.turn=31;
+        var t=new Expanse.Town();t.id=1;t.x=1024+distance;t.z=800;t.stage=6;t.order=55;
+        t.builder=t.occupier=2;t.name="远岭";t.residents=8;t.forest=12;t.rock=12;t.soil=12;t.water=4;
+        m.towns.add(t);
+        for(var r:m.realms){r.next=500;r.peace=r.id==1?0:500;}
+        var hub=new Survey.Hub(1,1024,800,continent?303:60,0);
+        var terrain=new Survey(3,List.of(),List.of(hub));
+        m.develop(terrain,k->false,true);
+        ok(m.wars.size()==(expected?1:0),"range "+distance+" continent="+continent);
+        if(expected){
+            var b=m.wars.get(0);
+            ok(b.arrival-b.start==2+distance/380&&b.finish-b.arrival==3&&b.finish-b.start<=Expanse.DAY,
+                "route duration charged using closest departure");
+        }
+    }
+    static void run(){
+        initial();signatures();withdrawal();
+        reach(false,1470,true);reach(false,1471,false);reach(true,5700,true);reach(true,5701,false);
+    }
 }
