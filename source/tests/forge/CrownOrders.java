@@ -41,6 +41,37 @@ final class CrownOrders extends Farm {
     private void reply(){
         x.m.turn++;x.town.writ.step(x.m,x.town);
     }
+    private void firstFief()throws Exception{
+        x.base();
+        x.m.turn=0;
+        var t=x.town;t.occupier=t.builder=0;t.stage=t.made=6;t.residents=15;t.order=60;
+        send(appointment(8));
+        x.expect(t.lord==8&&t.local.grain==30&&t.provision()==80,"new fief");
+    }
+    private void appeal()throws Exception{
+        firstFief();
+        x.town.local.grain=100;
+        send(Decree.request(x.m,x.town,DEMAND,0,50));reply();
+        send(Decree.request(x.m,x.town,INSIST,0,0));
+        x.m.turn+=2;x.town.accounts.step(x.m,x.town);
+        x.saveAndReturn();
+        var t=x.town;
+        x.expect(t.writ.completed==50&&t.accounts.owed==0&&Petition.current(x.m,t)==Petition.APPEAL,"paid, rations short");
+        send(Decree.request(x.m,t,FOCUS,Development.FARM.ordinal(),0));
+        x.saveAndReturn();t=x.town;
+        var view=x.visible();
+        x.expect(t.writ.action==FOCUS&&t.local.grain==50&&Petition.current(x.m,t)==Petition.APPEAL&&
+            Petition.current(view,view.town(1))==Petition.APPEAL,"appeal survives unrelated order and reload");
+        var verdict=Decree.request(x.m,t,GRANT,Petition.APPEAL.ordinal(),0);
+        int grain=x.m.realms[0].grain;
+        send(verdict);send(verdict);
+        x.saveAndReturn();t=x.town;
+        x.expect(x.m.realms[0].grain==grain-20&&t.accounts.supplying()&&!t.rationAppeal,"one ruling on reload");
+        say("Appeal after farming order at 50/80, one relief decision");
+    }
+    void review()throws Exception{
+        appeal();
+    }
     void writs()throws Exception{
         x.establish(0);send(appointment(8));
         var t=x.town;t.residents=15;t.local.grain=100;t.order=60;

@@ -46,8 +46,8 @@ final class Audience {
         t.grainDebt=Math.max(0,t.grainDebt-units/5);
         if(need&&t.local.grain>=reserve){
             aided(u);t.order=Math.min(100,t.order+6);
-            Petition.helped(f.sim,t);
         }
+        Petition.helped(f.sim,t);
         String text=t.name+"亲赈，交付小麦 "+units+"，现存粮 "+t.local.grain;
         f.sim.note(0,-1,2,t,text);f.watch.court.chat(p,text);f.changed();return true;
     }

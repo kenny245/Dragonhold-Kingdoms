@@ -77,7 +77,11 @@ final class Ledger extends SavedData {
             }
             if(edition>=10){
                 BookIO.object(t,"defiantUntil","reviewAfter","progressLocal","focus","project","lastJob");
-                if(t.has("writ"))BookIO.object(t.get("writ"),"action","choice","amount","issued","proposed","completed","state","reason","result","pressured");
+                if(edition>=13)BookIO.object(t,"rationAppeal");
+                if(t.has("writ")){
+                    var writ=BookIO.object(t.get("writ"),"action","choice","amount","issued","proposed","completed","state","reason","result");
+                    if(edition<13)t.add("rationAppeal",BookIO.object(writ,"pressured").get("pressured"));
+                }
                 if(t.has("service")){
                     var duty=BookIO.object(t.get("service"),"post","role","person","health","until","away","lost");
                     if(!duty.getAsJsonPrimitive("health").isNumber())throw new IllegalStateException("Invalid guard health");
@@ -111,6 +115,12 @@ final class Ledger extends SavedData {
         data.sim=JSON.fromJson(raw,Expanse.class);
         data.sim.validate();
         for(var t:data.sim.towns){
+            if(edition<13&&t.rationAppeal){
+                // Forcing a levy reset the review date. A subsequent ruling
+                // set it again, even if its cooling-off period has since passed.
+                if(t.reviewAfter>0)t.rationAppeal=false;
+                Petition.checkRations(t);
+            }
             if(!Charter.validCursor(t))t.hold=Expanse.INVALID_WORK;
             else if(t.invalidWork())t.hold=Expanse.OPEN;
         }

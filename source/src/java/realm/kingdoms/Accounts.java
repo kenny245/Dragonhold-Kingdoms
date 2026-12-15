@@ -42,6 +42,7 @@ public final class Accounts {
     public static boolean rateAllowed(int amount){return amount==0||amount==10||amount==20||amount==50;}
     void grant(int turn){rate=10;next=turn+DAY;}
     void end(Expanse m,Town t){
+        t.rationAppeal=false;
         if(owed>0)m.note(t.occupier,-1,2,t,t.name+"撤封，未起运欠粮 "+owed+" 注销");
         owed=rate=next=exempt=brokenAt=disappointed=brokenBy=0;notice="";
         // Cargo already sent as tribute remains payable to the original Crown.

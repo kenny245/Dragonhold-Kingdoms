@@ -8,7 +8,7 @@ import static realm.kingdoms.Survey.*;
 public final class Expanse {
     public static final int OPEN=0,DRAGON=1,OBSTRUCTED=2,PRIVATE=3,ALARM=4,SIEGE=5,CREW=6,TERRAIN=7,UNLOADED=8,INVALID_WORK=9,UNCERTAIN=10;
     public static final String UNCERTAIN_REASON="保护记录不足，暂无法核实";
-    public static final int PERIOD=1200, DAY=20, CAP=4, LIMIT=32, FIRST_EDITION=2, EDITION=12;
+    public static final int PERIOD=1200, DAY=20, CAP=4, LIMIT=32, FIRST_EDITION=2, EDITION=13;
     public static final String[] RANK={"移民队","营地","农庄","工坊","村镇","关寨","城堡"};
     public static final String[] WORK={"移民抵达","设营","垦田","建工坊","筑民居","修城防","建城堡"};
     public static final String[] SEASONS={"播种季","盛夏","丰收季","霜降季"};
@@ -144,6 +144,7 @@ public final class Expanse {
         public int seal;
         public Stores local=new Stores();
         public Accounts accounts=new Accounts();
+        public boolean rationAppeal;
         public Writ writ;
         public Service service;
         public int defiantUntil,reviewAfter,progressLocal;
@@ -554,6 +555,7 @@ public final class Expanse {
             return false;
         }
         r.receive(lot.job,lot.amount);
+        if(lot.job==1)Petition.checkRations(t);
         t.hauls++;realms[carrier].harvest+=lot.amount;lot.state=LocalLoad.State.RECEIVED;
         if(lot.source!=carrier)note(carrier,lot.source,2,t,t.name+"交接物资入库，"+flag(carrier)+"收下"+lot.goods());
         return true;
@@ -949,6 +951,7 @@ public final class Expanse {
         for(Town t:towns){
             settle(geo,t);
             if(t.stage>=1&&!t.fallen()&&(t.lord!=0||t.focus!=Development.AUTO))Development.work(this,t);
+            Petition.checkRations(t);
         }
         if(allowWar)resolve(geo);else standDown("停战");
         mobilize(geo,allowWar);

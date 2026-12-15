@@ -135,6 +135,23 @@ final class BookChecks {
         invalidFrontier("peerMissing",change(sample(),"History",o->o.getAsJsonArray("realms").get(1).getAsJsonObject().remove("peers")));
         invalidFrontier("foreignLord",change(sample(),"History",o->first(o).addProperty("lord",16)));
         invalidFrontier("lostLocal",change(sample(),"History",o->first(o).getAsJsonObject("local").remove("grain")));
+        invalidFrontier("lostAppeal",change(sample(),"History",o->first(o).remove("rationAppeal")));
+        var levy=sample();
+        var district=levy.sim.town(1);
+        check(Manors.appoint(levy.sim,1,district,17),"former fief");
+        district.writ=new Writ(Decree.request(levy.sim,district,Decree.Action.DEMAND,0,50));
+        district.writ.state=Writ.State.CLOSED;district.writ.reply=Peerage.Answer.ACCEPT;
+        district.writ.completed=district.writ.proposed=50;
+        for(int reviewed:new int[]{0,80}){
+            var legacyLevy=edited(levy,"History",o->{
+                o.addProperty("edition",12);
+                var town=first(o);
+                town.remove("rationAppeal");town.addProperty("reviewAfter",reviewed);
+                town.getAsJsonObject("writ").addProperty("pressured",true);
+            });
+            var court=Ledger.read(legacyLevy).sim;
+            check((Petition.current(court,court.town(1))==Petition.APPEAL)==(reviewed==0),"old pressure and prior ruling");
+        }
         var treasury=sample();var target=treasury.sim.town(1);
         target.accounts.supply(treasury.sim,target,1,20);
         invalidFrontier("falseReceipt",change(treasury,"History",o->first(o).getAsJsonObject("accounts")

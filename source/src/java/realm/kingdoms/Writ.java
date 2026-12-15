@@ -17,7 +17,6 @@ public final class Writ {
     public int choice,amount,issued,proposed,completed;
     public State state=State.SENT;
     public Answer reply;
-    public boolean pressured;
     public String reason="下一轮送达",result="";
     private Writ(){}
     Writ(Decree order){
@@ -139,7 +138,7 @@ public final class Writ {
         int free=Math.max(0,t.local.grain-t.provision());
         if(!insist)proposed=Math.min(free,proposed);
         if(proposed>free){
-            pressured=true;
+            t.rationAppeal=true;
             t.order=Math.max(1,t.order-10);
             n.remember(m.turn,Deed.PRESSURE,0);t.reviewAfter=0;
         }

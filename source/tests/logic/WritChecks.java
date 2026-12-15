@@ -39,7 +39,7 @@ final class WritChecks {
         accept=copy(accept);t=accept.town(1);accept.turn+=2;t.accounts.step(accept,t);t.accounts.step(accept,t);
         ok(t.writ.completed==20&&t.accounts.owed==30&&accept.realms[0].grain==royal+20,"receipt after save");
         var force=copy(original);t=force.town(1);act(force,INSIST,0,0);
-        ok(t.local.grain==50&&t.writ.pressured&&t.order==original.town(1).order-10&&t.accounts.owed==0&&t.accounts.tax.remaining()==50,"insist at a cost");
+        ok(t.local.grain==50&&t.rationAppeal&&t.order==original.town(1).order-10&&t.accounts.owed==0&&t.accounts.tax.remaining()==50,"insist at a cost");
         ok(force.realms[0].peers.find(t.lord).trust<trust&&Petition.current(force,t)==Petition.APPEAL,"injury to trust and public appeal");
         var gift=copy(original);t=gift.town(1);var stale=Decree.request(gift,t,ALLOW,0,0);
         gift.realms[0].grain=50;act(gift,AID,1,50);
@@ -62,6 +62,33 @@ final class WritChecks {
         refusal.turn++;t.writ.step(refusal,t);
         ok(t.writ.reply==Answer.REFUSE,"credible refusal");
         System.out.println("P3 CP5 100/80/50 proposed 20; grant 20+30, insist 50 with -10 order, relief closes stale plea, both appeals and defiance PASS");
+    }
+    private static void rations(){
+        var m=appeal();act(m,INSIST,0,0);
+        var t=m.town(1);
+        m.turn+=2;t.accounts.step(m,t);
+        ok(t.writ.completed==50&&t.accounts.owed==0,"forced assessment paid");
+        m=copy(m);
+        act(m,FOCUS,Development.FARM.ordinal(),0);
+        m=copy(m);t=m.town(1);
+        ok(t.local.grain==50&&t.provision()==80&&Petition.current(m,t)==Petition.APPEAL,"unresolved during new writ");
+        for(var verdict:new Decree.Action[]{GRANT,DENY}){
+            var ruled=copy(m);
+            act(ruled,RATE,0,0); // No new assessment when the review interval expires.
+            act(ruled,verdict,Petition.APPEAL.ordinal(),0);
+            ruled=copy(ruled);ruled.turn+=DAY;
+            var town=ruled.town(1);town.accounts.step(ruled,town);
+            ok(!town.rationAppeal&&Petition.current(ruled,town)==Petition.NONE,"no rehearing after "+verdict);
+        }
+        act(m,AID,1,20);m.turn+=2;t.accounts.step(m,t);
+        ok(t.local.grain==70&&Petition.current(m,t)==Petition.APPEAL,"partial relief leaves shortfall");
+        act(m,AID,1,10);m.turn+=2;
+        var stale=Decree.request(m,t,GRANT,Petition.APPEAL.ordinal(),0);
+        t.accounts.step(m,t);
+        ok(t.local.grain==80&&Petition.current(m,t)==Petition.NONE&&!stale.apply(m,0).isEmpty(),"sufficient relief defeats obsolete judgement");
+        m=copy(m);t=m.town(1);t.local.grain--;
+        ok(Petition.current(m,t)==Petition.NONE,"a new shortage is not a historic levy");
+        System.out.println("Issue 5 ration appeal: 50/80 under new farm order, 70/80 pending, 80/80 settled PASS");
     }
     private static void peers(){
         var m=AccountChecks.pair(0);var t=m.town(1);var other=m.town(2);
@@ -98,5 +125,5 @@ final class WritChecks {
         }
         System.out.println("P3 CP5 neighbour relief, rescinded promise, farm, trade and local defences PASS");
     }
-    static void run(){decisions();peers();tasks();}
+    static void run(){decisions();rations();peers();tasks();}
 }

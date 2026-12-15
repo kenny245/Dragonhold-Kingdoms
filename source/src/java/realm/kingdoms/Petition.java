@@ -14,8 +14,8 @@ public enum Petition {
     Petition(String text,int job){this.text=text;this.job=job;}
     public static Petition current(Expanse m,Town t){
         if(t.fallen()||t.stage<1||t.residents<=0||t.accounts.supplying()||m.turn<t.reviewAfter)return NONE;
-        if(t.lord!=0&&t.local.grain<=t.provision()&&(t.accounts.owed>0||
-            t.writ!=null&&t.writ.pressured&&t.local.grain<t.provision()))return APPEAL;
+        if(t.lord!=0&&(t.accounts.owed>0&&t.local.grain<=t.provision()||
+            t.rationAppeal&&t.local.grain<t.provision()))return APPEAL;
         if(m.stores(t).grain<12||t.grainDebt>0)return HUNGER;
         if(t.lord!=0&&t.stage<6&&t.waiting!=0&&!t.expansionPaused())return switch(t.local.need(t.stage+1)){
             case 1->HUNGER;case 2->TIMBER;case 3->STONE;default->NONE;
@@ -32,10 +32,16 @@ public enum Petition {
         }
         t.order=clip(t.order+(grant?4:-6),1,100);
         if(n!=null)n.remember(m.turn,(this==APPEAL)==grant?OVERRULED:UPHELD,r.peers.ruler);
+        if(this==APPEAL)t.rationAppeal=false;
         t.reviewAfter=m.turn+DAY;
         m.note(t.occupier,-1,0,t,t.name+" · "+text+(grant?"，准奏，民心 +4":"，驳回，民心 −6"));
     }
+    // A later shortage is a different event, even if the last writ is unchanged.
+    static void checkRations(Town t){
+        if(t.rationAppeal&&(t.lord==0||t.local.grain>=t.provision()))t.rationAppeal=false;
+    }
     static void helped(Expanse m,Town t){
+        checkRations(t);
         var w=t.writ;
         if(w!=null&&w.state==Writ.State.PETITION&&w.action==Decree.Action.DEMAND&&
             t.local.grain>=t.provision()+w.amount)w.close(m,t,"救济已至，原请缓与征令撤回");
