@@ -87,8 +87,24 @@ final class CrownOrders extends Farm {
         }
         say("Recall news at watches 2/3, former trust 16, new trust 26, treasury 50");
     }
+    private void defer()throws Exception{
+        firstFief();
+        send(Decree.request(x.m,x.town,WAIVE,0,0));
+        var order=Decree.request(x.m,x.town,DEFER,0,0);
+        send(order);send(order);
+        x.saveAndReturn();
+        var m=x.visible();var t=m.town(1);var a=t.accounts;
+        x.expect(a.exempt==20&&a.next==41&&a.owed==0&&t.local.grain==30&&m.realms[0].grain==50&&
+            Petition.current(m,t)==Petition.NONE,"deferred future assessment, no debt or appeal on reload");
+        x.m.turn=41;x.town.accounts.step(x.m,x.town);
+        send(Decree.request(x.m,x.town,DEFER,0,0));
+        x.saveAndReturn();
+        x.expect(x.town.accounts.owed==10&&x.town.accounts.next==81&&Petition.current(x.m,x.town)==Petition.APPEAL,
+            "real debt retained after its due date");
+        say("Exemption 20, collection 21 -> 41, owed 0, no appeal until the real assessment");
+    }
     void review()throws Exception{
-        appeal();recalls();
+        appeal();recalls();defer();
     }
     void writs()throws Exception{
         x.establish(0);send(appointment(8));

@@ -196,7 +196,7 @@ final class Council extends Screen {
                 order(g,208+43*i++,113,41,"征"+amount,m,t,RATE,0,amount);
             order(g,380,113,42,"免征",m,t,WAIVE,0,0);
             order(g,425,113,43,"延期",m,t,DEFER,0,0);
-            line(g,a.notice.isEmpty()?"每 20 轮征收。免征清原欠，延期保留欠额。":a.notice,208,135,260,MUTED);
+            line(g,a.notice.isEmpty()?"每 20 轮征收。免征清原欠，延期只改征期。":a.notice,208,135,260,MUTED);
         }else{
             line(g,"王库直接负担建设与救济，无须向本镇征税。",208,104,260,IVORY);
             line(g,"发粮到镇直接赈济，木、石和金由王库统管。",208,123,260,MUTED);

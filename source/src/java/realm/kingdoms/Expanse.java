@@ -8,7 +8,7 @@ import static realm.kingdoms.Survey.*;
 public final class Expanse {
     public static final int OPEN=0,DRAGON=1,OBSTRUCTED=2,PRIVATE=3,ALARM=4,SIEGE=5,CREW=6,TERRAIN=7,UNLOADED=8,INVALID_WORK=9,UNCERTAIN=10;
     public static final String UNCERTAIN_REASON="保护记录不足，暂无法核实";
-    public static final int PERIOD=1200, DAY=20, CAP=4, LIMIT=32, FIRST_EDITION=2, EDITION=14;
+    public static final int PERIOD=1200, DAY=20, CAP=4, LIMIT=32, FIRST_EDITION=2, EDITION=15;
     public static final String[] RANK={"移民队","营地","农庄","工坊","村镇","关寨","城堡"};
     public static final String[] WORK={"移民抵达","设营","垦田","建工坊","筑民居","修城防","建城堡"};
     public static final String[] SEASONS={"播种季","盛夏","丰收季","霜降季"};
@@ -997,6 +997,12 @@ public final class Expanse {
             if(t.local==null||!t.local.valid()||t.seal<0||t.fallen()&&!t.local.empty())throw new IllegalStateException("Bad local account "+t.id);
             if(edition<9&&t.lord!=0)t.accounts.grant(turn);
             if(t.accounts==null||!t.accounts.valid(this,t))throw new IllegalStateException("Bad waybill "+t.id);
+            // A waiver cleared the old balance. Before it expires only the
+            // old defer action could have created debt and pushed back collection.
+            var a=t.accounts;
+            if(edition<15&&turn<a.exempt&&a.next>a.exempt+1&&a.owed>0){
+                a.owed=0;a.notice=a.deferral();
+            }
             if(t.focus==null||t.project==null||t.progressLocal<0||t.progressLocal>=3||t.lastJob==null||
                t.writ!=null&&!t.writ.valid(this,t)||t.service!=null&&!t.service.valid(this,t))
                 throw new IllegalStateException("Bad local mandate "+t.id);

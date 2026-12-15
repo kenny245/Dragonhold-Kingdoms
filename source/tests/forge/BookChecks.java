@@ -149,6 +149,15 @@ final class BookChecks {
         var levy=sample();
         var district=levy.sim.town(1);
         check(Manors.appoint(levy.sim,1,district,17),"former fief");
+        var early=edited(levy,"History",o->{
+            oldAccounts(o,12);
+            var a=first(o).getAsJsonObject("accounts");
+            a.addProperty("exempt",107);a.addProperty("next",128);a.addProperty("owed",10);
+        });
+        var corrected=Ledger.read(nbt(Ledger.read(early))).sim;
+        var delayed=corrected.town(1);
+        check(delayed.accounts.owed==0&&delayed.accounts.next==128&&delayed.local.grain==30&&
+            Petition.current(corrected,delayed)==Petition.NONE,"old virtual debt removed, calendar intact");
         district.writ=new Writ(Decree.request(levy.sim,district,Decree.Action.DEMAND,0,50));
         district.writ.state=Writ.State.CLOSED;district.writ.reply=Peerage.Answer.ACCEPT;
         district.writ.completed=district.writ.proposed=50;

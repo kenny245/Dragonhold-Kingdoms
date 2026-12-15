@@ -66,7 +66,35 @@ final class AccountChecks {
         ok(governor.trust==trust&&governor.recall().contains(Peerage.nameOf(9)),"successor is not to blame");
         System.out.println("Issue 5 recalls: trust 16/26, consecutive notices at 2..11, one per arrival and author PASS");
     }
+    private static void deferrals(){
+        var m=pair(0);
+        var t=m.town(1);
+        var a=t.accounts;
+        ok(Decree.request(m,t,WAIVE,0,0).apply(m,0).isEmpty()&&a.exempt==20&&a.next==21,"waiver through day one");
+        var later=Decree.request(m,t,DEFER,0,0);
+        ok(later.apply(m,0).isEmpty()&&!later.apply(m,0).isEmpty(),"postpone once");
+        m=copy(m);t=m.town(1);a=t.accounts;
+        ok(a.owed==0&&a.next==41&&a.exempt==20&&Petition.current(m,t)==Petition.NONE,"future rate is not arrears");
+        for(int turn=1;turn<41;turn++)news(m,turn);
+        ok(t.local.grain==30&&a.owed==0&&!a.collecting()&&m.realms[0].grain==40,"no early collection");
+        news(m,41);
+        ok(a.owed==10&&Petition.current(m,t)==Petition.APPEAL,"the actual assessment can cause hardship");
+        ok(Decree.request(m,t,DEFER,0,0).apply(m,0).isEmpty()&&a.owed==10&&a.next==81,"real arrears unchanged");
+        var old=copy(m);
+        old.edition=12;old.validate();
+        ok(old.town(1).accounts.owed==10,"do not remove a debt after the exemption");
+        m=pair(1);t=m.town(1);a=t.accounts;
+        t.local.grain=100;news(m,a.next);
+        ok(a.owed==0&&a.tax.remaining()==10,"fully paid in transit");
+        ok(Decree.request(m,t,DEFER,0,0).apply(m,1).isEmpty()&&a.owed==0,"no second tax for the moving lot");
+        m=copy(m);m.occupy(m.town(1),2);
+        int grain=m.realms[1].grain;
+        news(m,22);news(m,23);
+        ok(m.realms[1].grain==grain+10&&m.town(1).accounts.tax.received==10,"original treasury receives it once");
+        System.out.println("Issue 5 exempt until 20, due at 41, no advance debt and no second debit in transit PASS");
+    }
     static void audit(){
+        deferrals();
         recalls();
         for(int first:new int[]{1,2})for(int job=1;job<=4;job++){
             var m=pair(0);var r=m.realms[0];

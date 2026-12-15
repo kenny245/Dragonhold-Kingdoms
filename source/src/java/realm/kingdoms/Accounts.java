@@ -51,11 +51,13 @@ public final class Accounts {
         owed=rate=next=exempt=0;notice="";
         // Cargo already sent as tribute remains payable to the original Crown.
     }
+    String deferral(){
+        return "延期至第 "+next+" 轮，"+(owed==0?"当前无欠粮":"尚欠粮 "+owed);
+    }
     void waive(Expanse m,Town t,boolean defer){
         if(defer){
-            if(owed==0)owed=rate;
             next=Math.max(next,m.turn)+DAY;
-            notice="延期至第 "+next+" 轮，尚欠粮 "+owed;
+            notice=deferral();
         }else{
             notice="免去欠粮 "+owed+"，下一日停征";
             owed=0;exempt=m.turn+DAY;next=exempt+1;
