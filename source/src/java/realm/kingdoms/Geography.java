@@ -106,6 +106,7 @@ final class Geography {
         }
         int relief=high-low;
         if(low<sea-30||high>195||wet>(h==5&&city?4:city?2:1)||relief>(city?88:33))return null;
+        if(city&&h!=7&&relief>(h==3?40:56))return null;
         int forward=TURNS[h],drop=-1000;
         for(int k=0;k<4;k++){
             int rise=edge[(k+2)%4]-edge[k];
@@ -133,6 +134,23 @@ final class Geography {
         }
         int spread=0;
         for(int height:edge)spread+=Math.abs(height-y);
+        if(city){
+            // An isolated peak inside the 408-block ring can otherwise be missed.
+            // Probe both the central square and its approach to each district.
+            int maxCut=Math.abs(center-y);
+            for(int k=0;k<8;k++){
+                int r=k<4?112:48;
+                int inside=sample(x+r*RIM[k][0],z+r*RIM[k][1]);
+                int delta=inside-y;
+                if(h==7&&RIM[k][0]*RIM[forward][0]+RIM[k][1]*RIM[forward][1]<0)
+                    delta-=form==1?36:form==2?27:19;
+                if(inside<sea-10&&h!=5)return null;
+                maxCut=Math.max(maxCut,Math.abs(delta));
+                spread+=Math.abs(delta);
+            }
+            if(maxCut>(h==3?22:h==7?54:34))return null;
+            spread/=2;
+        }
         int fit=!city?100:switch(h){
             case 7->form==1?100:form==2?67:38;
             case 5->form==1?100:15;

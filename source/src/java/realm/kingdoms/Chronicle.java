@@ -12,7 +12,7 @@ import net.minecraftforge.network.simple.SimpleChannel;
  * Requests carry the displayed decision, never an issuer or a balance. */
 public final class Chronicle {
     private static final SimpleChannel BUS=NetworkRegistry.newSimpleChannel(
-            ResourceLocation.tryParse(Kingdoms.ID+":frontier"),()->"10","10"::equals,"10"::equals);
+            ResourceLocation.tryParse(Kingdoms.ID+":frontier"),()->"11","11"::equals,"11"::equals);
     public static volatile Expanse current;
     public static boolean owner;
     public static Expanse.Launch launch=Expanse.Launch.UNSIGNED;
@@ -22,6 +22,7 @@ public final class Chronicle {
         .addSerializationExclusionStrategy(new ExclusionStrategy(){
         public boolean shouldSkipClass(Class<?> ignored){return false;}
         public boolean shouldSkipField(FieldAttributes f){
+            if(f.getDeclaringClass()==Convoys.Lane.class&&(f.getName().equals("health")||f.getName().equals("need")))return true;
             if(f.getDeclaringClass()==Accounts.class&&f.getName().equals("brokenPromises"))return true;
             if(f.getDeclaringClass()==Peerage.Noble.class&&f.getName().equals("health"))return true;
             if(f.getDeclaringClass()==Service.class&&(f.getName().equals("person")||f.getName().equals("health")))return true;

@@ -130,6 +130,7 @@ def starter(arena):
 if __name__=='__main__':
  # All scenarios run against the current build. Reject unknown names before launching Forge.
  batches={
+  'convoys':[('worldRoute','worldRouteDue','worldRouteReturn')],
   'markets':[('worldCity','worldCityReopen')],
   'continental':[('worldMap','worldMapReopen')],
   'throne':[('crownVacancy','crownDeputy','crownAccession','crownReopen')],

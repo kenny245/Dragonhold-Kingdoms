@@ -160,6 +160,7 @@ public final class FrontierBook extends Screen {
         String d="第 "+(1+m.turn/DAY)+" 日  ·  "+SEASONS[(m.turn/40)%4];
         box(g,16,16,font.width(d)+10,14,0xff735333,0xffe5ce96);
         text(g,d,21,19,0xff482e1e);
+        if(!m.convoys.lanes.isEmpty())button(g,"商队  G",195,235,54,in(mx,my,195,235,54,15),false);
         button(g,"声望  R",195,15,54,in(mx,my,195,15,54,15),false);
         button(g,"王廷  4",137,15,54,in(mx,my,137,15,54,15),false);
         String legend="◆ 勘察    ■ 聚落    红线 远征";
@@ -385,6 +386,7 @@ public final class FrontierBook extends Screen {
         orient(m);
         if(in(x,y,195,15,54,15)){turn();minecraft.setScreen(new Standing(this,realm));return true;}
         if(in(x,y,137,15,54,15)){council();return true;}
+        if(!m.convoys.lanes.isEmpty()&&in(x,y,195,235,54,15)){turn();minecraft.setScreen(new TradeRoads(this));return true;}
         int id=hit(m,x,y);
         if(id>=256){select(id-256);return true;}
         if(id>0){focus(id);if(button==1)guide(id);return true;}
@@ -435,6 +437,9 @@ public final class FrontierBook extends Screen {
     }
     @Override public boolean keyPressed(int code,int scan,int mods){
         if(code==GLFW.GLFW_KEY_R){turn();minecraft.setScreen(new Standing(this,realm));return true;}
+        if(code==GLFW.GLFW_KEY_G&&Chronicle.current!=null&&!Chronicle.current.convoys.lanes.isEmpty()){
+            turn();minecraft.setScreen(new TradeRoads(this));return true;
+        }
         if(key.matches(code,scan)){onClose();return true;}
         switch(code){
           case GLFW.GLFW_KEY_TAB->back();
