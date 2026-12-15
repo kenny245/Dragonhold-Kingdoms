@@ -6,7 +6,7 @@ a substitute for compiling a complete capital or inspecting generated terrain.
 from collections import defaultdict, deque
 
 from citycheck import STEP, block, check, clear, floor
-from citypack import apron
+from citypack import apron, outlet
 from cityplan import CityPlan
 from .sample import study
 
@@ -137,14 +137,12 @@ def seam(p):
     apron(baseline, 303, 'sandstone')
     current = {(x,z) for x in range(-6,7) for z in range(293,304)
                if not any(state=='water' for _,state,_ in baseline[x,z])}
-    # A controlled comparison with hand-authored expected rows. The real encoder
-    # and the exterior water check belong to the common integration branch.
+    # Exercise the production seam before the generated ground blend.
     for x in range(-7,8):
         col = ([(-3,'prismarine_bricks',0), (-2,'water',0), (-1,'water',0)]
                if abs(x) <= 6 else [(y,p.stone,0) for y in range(-3,1)])
         assert columns[x,292] == col
-        for z in range(293,304):
-            columns[x,z] = col.copy()
+    outlet(p,columns)
     apron(columns, 303, 'sandstone')
     for z in range(292,304):
         for x in range(-7,8):

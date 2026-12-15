@@ -144,7 +144,8 @@ public final class TownFeature extends Feature<NoneFeatureConfiguration> {
             if(reserved(state))return false;
         }
         BlockState base=palette[col.states[0]];
-        boolean sand=p.house()==5||p.house()==6||p.house()==9;
+        boolean inland=p.districts()&&p.type()==0&&p.variant()==2;
+        boolean sand=p.house()==9||!inland&&(p.house()==5||p.house()==6);
         if(col.margin>0){
             if(surface==y&&col.margin>65)return false;
             if(surface<62&&y<63&&col.margin>30)return false;

@@ -89,6 +89,24 @@ def apron(columns,r,stone):
         ring=next_ring
 
 
+def outlet(p,columns):
+    """Only the authored, open water gate continues through the apron."""
+    mouths=[m for m in p.markers.values() if m.kind=='dock' and m.profile=='inlet']
+    if not mouths:
+        if p.h==5 and p.variant=='A':
+            raise ValueError('Open harbour needs an inlet')
+        return
+    if p.h!=5 or p.variant!='A' or len(mouths)!=1 or mouths[0].at!=(0,-1,292):
+        raise ValueError(('unexpected inlet', mouths))
+    for x in range(-7,8):
+        edge=columns[x,292]
+        if (not edge or abs(x)<7 and edge[-2:]!=[(-2,'water',0),(-1,'water',0)] or
+                abs(x)==7 and (edge[-1][0]!=0 or not floor(edge[-1][1]))):
+            raise ValueError(('broken bank or channel',x,edge))
+        for z in range(293,304):
+            columns[x,z]=edge
+
+
 def encode(p,folder):
     counts=check(p)
     states=set()
@@ -100,7 +118,8 @@ def encode(p,folder):
         states.add(state)
     del numbered
     if p.kind==0:
-        ground='stone' if p.h==7 else 'sandstone' if p.h in (5,6) else 'grass_block'
+        outlet(p,columns)
+        ground='stone' if p.h==7 else 'sandstone' if p.h in (5,6) and p.variant=='A' else 'grass_block'
         states.add(ground)
         apron(columns,303,ground)
     for extra in p.extensions.values():
