@@ -133,10 +133,29 @@ def outskirts(p, y):
                 continue
             with p.here(s*x, y(-94), -107):
                 strip(p, 0, -19, 40-x % 5)
+    for s in BOTH:
+        # The field spurs touch the existing roads. The strips either side stay dry.
+        path(p, min(174*s, 258*s), 42, max(174*s, 258*s), 45)
+        path(p, min(174*s, 258*s), 5, max(174*s, 258*s), 7)
+        path(p, 172*s-2, 7, 172*s+2, 43)
+        path(p, min(176*s, 250*s), -43, max(176*s, 250*s), -41)
+        path(p, 172*s-2, -43, 172*s+2, -4)
+        path(p, min(51*s, 145*s), -219, max(51*s, 145*s), -216)
+        for a in (64, 89, 115, 136):
+            path(p, a*s-2, -216, a*s+2, -210)
+    path(p, -161, 214, -124, 216)
+    path(p, -137, 208, -133, 215)
+    path(p, 61, 214, 93, 216)
+    path(p, 74, 209, 78, 215)
     path(p, -124, 211, -96, 237)
     path(p, -58, -271, 50, -216)
     path(p, -55, 216, 52, 274)
     path(p, 215, -32, 236, -5)
+    for s in BOTH:
+        with p.here(s*10, y(236), 236):
+            strip(p, 0, 0, 35)
+        with p.here(s*10, y(-232), -232):
+            strip(p, 0, -34, 35)
     parcel(p, 1, -108, y(224), 224)
     parcel(p, 2, 226, 0, -20)
     for x, z, name, r in ((-26, -247, 'north_croft', 0), (30, 250, 'south_croft', 2)):

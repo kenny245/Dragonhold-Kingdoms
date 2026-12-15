@@ -41,7 +41,9 @@ def capital(p):
     p.mark('road', 'cart_crossing', feet(0, 72), 'cart', district='yard')
     p.mark('road', 'east_road', feet(272, 0), 'cart', district='east_fields')
     p.route('grain',
-            feet(0, 278), feet(0, 207), feet(-51, 207), feet(-51, 153),
+            feet(0, 278), feet(0, 274), feet(-51, 274), feet(-51, 243), feet(-76, 243),
+            feet(-76, 239), feet(-76, 218), feet(-63, 220), feet(-63, 207),
+            feet(-51, 207), feet(-51, 153),
             feet(-34, 153), feet(-34, 138), feet(-40, 133), feet(-34, 97),
             feet(-34, 72), feet(0, 72), feet(0, 24), feet(-6, 13), feet(0, 0),
             feet(182, 0), feet(212, 0), feet(212, 110), feet(201, 101, 21),
@@ -55,10 +57,10 @@ def capital(p):
             feet(0, -81), feet(113, -72), feet(113, -43), feet(113, 0),
             feet(0, 0), feet(-182, 0))
     p.route('corners',
-            feet(0, 72), feet(0, 24), feet(-6, 13), feet(0, -31),
+            feet(0, 184), feet(0, 72), feet(0, 24), feet(-6, 13), feet(0, -31),
             *(p.markers['shop_'+k].stand for k in
               ('guild', 'exchange', 'royal', 'gems', 'smith', 'books', 'inn', 'stable')),
-            feet(32, 136), feet(0, 136), feet(0, 72))
+            feet(32, 136), feet(0, 136), feet(0, 184))
 
 
 def build(p, kind, variant):

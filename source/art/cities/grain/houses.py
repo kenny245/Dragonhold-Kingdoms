@@ -48,7 +48,8 @@ def cottage(p, name, district, job, i, *, w=8, d=8, shop=None, loot=None):
     frame(p, w, d, h, tone=WALL[i % len(WALL)], levels=1+upper, variant=i)
     with p.here(0, 0, 0, i % 2):
         run, length = (d, w) if i % 2 else (w, d)
-        top = roof(p, run, length, h, variant=i//2, tile='spruce' if i % 5 == 2 else 'brick')
+        top = roof(p, run, length, h, variant=i//2, tile='spruce' if i % 5 == 2 else 'brick',
+                   dormers=[(-1, 0)] if run >= 9 and i % 3 == 1 else [])
     x = (0, -1, 1, 0)[i % 4]
     entry(p, d, x=x, half=0, height=3, door=True)
     doorway(p, name, 'house', district, (x, 1, d-1))
@@ -77,7 +78,7 @@ def cottage(p, name, district, job, i, *, w=8, d=8, shop=None, loot=None):
         else:
             p.line(2, 7, bz, 2, -2, 'bookshelf')
             p.line(2, 8, bz, 2, -2, 'bookshelf')
-        p.line(0, 11, -3, 0, 3, TIE)
+        p.line(0, 11, -d, 0, d, TIE)
         pendant(p, 0, 9, 1, 2)
         p.mark('sight', 'loft_'+name, (0, 7, -2), 'loft', district=district)
     else:
@@ -108,7 +109,8 @@ def works(p, name, district, craft, i, *, lodger=True, loot=None):
     w, d = 12+(i % 3), 12+(i % 2)
     frame(p, w, d, 13, levels=2, variant=i, tone=WALL[i % len(WALL)])
     with p.here(0, 0, 0, int(i % 3 == 0)):
-        top = roof(p, d, w, 13) if i % 3 == 0 else roof(p, w, d, 13, variant=i)
+        top = roof(p, d, w, 13, dormers=[(-1, -6), (-1, 6)]) if i % 3 == 0 else roof(
+            p, w, d, 13, variant=i, dormers=[(1, -6), (1, 6)] if craft == 'cloth' else [])
     entry(p, d, half=2)
     with p.here(0, 0, 0, 2):
         entry(p, d, half=2)
@@ -123,9 +125,9 @@ def works(p, name, district, craft, i, *, lodger=True, loot=None):
     else:
         p.fill(-10, 1, -9, -7, 2, -6, 'hay_block')
     for x in (-6, 6):
+        p.line(x, 12, -d, x, d, TIE)
         for z in (-8, 0, 8):
             pendant(p, x, 4, z, 2)
-            p.line(x, 12, z, x, z+2, TIE)
             pendant(p, x, 10, z, 2)
     if craft == 'bake':
         oven(p, 7, -8)

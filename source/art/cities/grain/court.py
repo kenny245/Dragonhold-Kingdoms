@@ -1,5 +1,6 @@
 """The north terrace. Petitioners, clerks and the ruler share the same paved court."""
 from marches import front, lamp, slab, stair
+from .houses import tree, trough
 from .joinery import (BOTH, BEAM, BRASS, CLOTH, DARK, FENCE, GILT, GLASS, LIGHT, LIME, OAK,
                       PLASTER, POST, STONE, TIE, arch, doorway, entry, find, flight, flue,
                       frame, oven, pendant, pier, roof, sheaf, table)
@@ -7,7 +8,7 @@ from .joinery import (BOTH, BEAM, BRASS, CLOTH, DARK, FENCE, GILT, GLASS, LIGHT,
 
 def throne_hall(p):
     frame(p, 17, 18, 19, tone=LIME, levels=3)
-    roof(p, 17, 18, 19, variant=0)
+    roof(p, 17, 18, 19, dormers=[(s, z) for s in BOTH for z in (-10, 0, 10)])
     # A full-height nave between the two raised public galleries.
     p.fill(-16, 5, -17, 16, 12, 17, None)
     p.line(-16, 0, -17, 16, 17, 'polished_andesite')
@@ -156,15 +157,16 @@ def crown(p):
 
 def wing(p, archive):
     frame(p, 11, 21, 14, levels=2, tone=LIME if archive else PLASTER, variant=int(archive))
-    top = roof(p, 11, 21, 14, tile='spruce' if archive else 'brick')
+    top = roof(p, 11, 21, 14, tile='spruce' if archive else 'brick',
+               dormers=[(-1 if archive else 1, z) for z in (-12, -2, 9)])
     entry(p, 21, half=2)
     with p.here(0, 0, 0, 2):
         entry(p, 21)
     flight(p, 8, 8)
     for z in (-16, -9, -2, 5, 12, 18):
+        p.line(-11, 12, z, 11, z, BEAM)
         for x in (-5, 4):
             pendant(p, x, 4, z, 2)
-            p.line(x, 12, z, x, z+2, TIE)
             pendant(p, x, 10, z, 2)
     for z in (-17, -11, -5, 1, 7, 13):
         if archive:
@@ -193,6 +195,29 @@ def royal_quarter(p, y):
         throne_hall(p)
     with p.here(0, y, -139):
         crown(p)
+    with p.here(0, y, -104):
+        # A processional path flanked by herb beds and narrow reflecting tanks.
+        p.line(-4, 0, 19, 4, 25, 'polished_andesite')
+        for s in BOTH:
+            p.line(23*s, 0, -46, 23*s, 22, LIME)
+            for z in (-42, -29, -16, -3, 10):
+                p.line(23*s, 0, z, 23*s, z+4, 'polished_andesite')
+                for k in range(3):
+                    p.set(23*s, 0, z+k, BRASS)
+                p.line(22*s, 0, z+1, 24*s, z+1, BRASS)
+            for x in (15, 27, 48, 64):
+                tree(p, x*s, 22, x+3)
+            for x in (10, 53):
+                trough(p, x*s-2, 23, 5)
+            with p.here(38*s, 0, -40):
+                p.line(-9, 0, -6, 9, 6, 'cut_sandstone')
+                p.line(-8, 0, -5, 8, 5, 'water')
+                p.line(-1, 0, -5, 1, 5, 'polished_andesite')
+                p.line(-8, -1, -5, 8, 5, 'clay')
+                for x in (-9, 9):
+                    for z in (-6, 6):
+                        p.post(x, z, 1, 3, LIME)
+                        p.set(x, 4, z, lamp(False))
     for s in BOTH:
         with p.here(s*38, y, -111):
             wing(p, s < 0)

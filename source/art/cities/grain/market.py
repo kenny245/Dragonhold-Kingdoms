@@ -1,9 +1,10 @@
 """The arcaded Place des Trois Mesures, its market and inhabited street fronts."""
 from marches import front, lamp, slab, stair
+from .houses import tree, trough
 from .joinery import (BOTH, BEAM, BRASS, CLOTH, DARK, FENCE, GILT, GLASS, LIGHT, LIME,
                       OAK, PLASTER, POST, STONE, TIE, arch, bed, counter, doorway, entry,
                       find, flight, flour, flue, frame, home, oven, pendant, pier, roof,
-                      sheaf, table, truss)
+                      sheaf, stall, table, truss)
 
 
 # Looking at the north side, then continuing clockwise around the square.
@@ -113,9 +114,35 @@ def showcase(p, b, top):
         p.set(7, 2, 5, 'light_gray_carpet')
 
 
+def bakehouse_cellar(p):
+    """The rear aisle descends to a vaulted, dry provision cellar."""
+    with p.here(0, -6, 0):
+        p.line(-14, 0, -9, 6, 9, STONE)
+        for z in (-9, 9):
+            p.fill(-14, 1, z, 6, 5, z, 'cut_sandstone')
+        for x in (-14, 6):
+            p.fill(x, 1, -9, x, 5, 9, STONE)
+        for z in (-3, 3):
+            for x in (-8, -1):
+                arch(p, x, x+7, z, 5)
+                pendant(p, x+3, 3, z, 2)
+        p.fill(-8, 1, -8, -2, 2, -7, 'hay_block axis=x')
+        p.fill(-7, 1, 6, 1, 2, 8, OAK)
+        for x in (-6, -3, 0):
+            flour(p, x, 3, 7)
+        p.line(-14, 5, 6, -8, 6, BEAM)
+        pendant(p, -11, 3, 6, 2)
+        flight(p, -12, 0)
+        p.line(-10, 7, 0, -10, -1, FENCE)
+        p.mark('sight', 'bread_vault', (-11, 1, 3), 'cellar', district='corners')
+        find(p, 'preserves', 'local', 'corners', 3, 1, -7)
+
+
 def shop(p, service, job, i):
     frame(p, 14, 10, 13, levels=2, variant=i, tone=(PLASTER, LIME, 'terracotta', 'sandstone')[i % 4])
-    top = roof(p, 14, 10, 13, variant=i, tile='spruce' if i in (2, 5) else 'brick')
+    dormers = (((1, -5), (1, 5)), ((-1, 0),), (), ((1, 0), (-1, -5), (-1, 5)))[i % 4]
+    top = roof(p, 14, 10, 13, variant=i, tile='spruce' if i in (2, 5) else 'brick',
+               dormers=dormers)
     entry(p, 10, half=2, canopy=False)
     with p.here(0, 0, 0, 2):
         entry(p, 10, half=1)
@@ -166,11 +193,13 @@ def shop(p, service, job, i):
             p.set(x, 9, 2, lamp(False))
             p.set(x, 9, -5, 'potted_fern')
     for x in (-10, 0, 8):
+        p.line(x, 12, -10, x, 10, TIE)
         for z in (-5, 5):
             pendant(p, x, 4, z, 2)
-            p.line(x, 12, z, x, z+2, TIE)
             pendant(p, x, 10, z, 2)
     p.mark('sight', 'loggia_'+service, (0, 7, 13), 'terrace', district='corners')
+    if service == 'bread':
+        bakehouse_cellar(p)
     if service in ('books', 'inn', 'bread'):
         find(p, service, 'explore' if service == 'books' else 'local', 'corners', -9, 7, -7)
 
@@ -192,7 +221,7 @@ def hall(p):
                     p.set(s*x, h+1, z+sign, TIE)
             for k in range(1, 4):
                 for x in (9+k, 16-k):
-                    p.set(s*x, 6+k, z, BEAM)
+                    p.post(s*x, z, 6+k, 7+k, BEAM)
         truss(p, 9, z, 14, 7)
         if abs(z) < 24:
             for x in (-13, 13):
@@ -217,6 +246,16 @@ def hall(p):
         for x in (-5, 5):
             pendant(p, x, 9, s*24, 5)
     roof(p, 9, 25, 17, open_ends=True)
+    # A valance of yellow and cream faces the dry lane on either side of the hall.
+    for s in BOTH:
+        for z in range(-23, 24):
+            cloth = 'white_wool' if z % 4 < 2 else CLOTH
+            p.set(18*s, 8, z, cloth)
+            if z % 8 in (3, 4, 5):
+                p.set(18*s, 7, z, cloth)
+        for z, dye, goods in ((-18, 'green', 'melon'), (-8, 'orange', 'pumpkin'),
+                              (8, 'red', 'cake'), (18, 'yellow', 'hay_block')):
+            stall(p, 26*s, z, 1 if s > 0 else 3, dye, goods)
     for z in (-20, -12, -4, 4, 20):
         for s in BOTH:
             if z == 20 and s == 1:
@@ -249,6 +288,37 @@ def hall(p):
     p.guard('market_patrol', 1, (4, 1, 21), (4, 1, -21), 'halle')
 
 
+def corner(p, side):
+    """Beyond the elbow of each arcade, a well or a small cart court."""
+    for k in range(38, 66):
+        p.line(k-3, 0, -k, k+3, -k, 'polished_andesite')
+    with p.here(55, 0, -46):
+        if side % 2:
+            for i in BOTH:
+                p.line(i*2, 1, -3, i*2, 3, TIE)
+                for z in (-2, 2):
+                    p.set(i*3, 1, z, POST)
+                p.line(i, 1, 4, i, 6, FENCE)
+            p.line(-1, 1, -3, 1, 3, OAK)
+            p.fill(-1, 2, -2, 1, 3, 2, 'hay_block axis=x')
+            flour(p, 0, 2, 3)
+        else:
+            p.line(-3, 1, -3, 3, 3, 'cut_sandstone')
+            p.line(-2, 1, -2, 2, 2, 'water')
+            for i in BOTH:
+                p.post(3*i, 0, 2, 6, POST)
+            p.line(-3, 6, 0, 3, 0, BEAM)
+            p.post(0, 0, 3, 5, 'chain')
+            p.set(0, 2, 0, 'cauldron')
+            with p.here(0, 0, 0, 1):
+                roof(p, 2, 3, 7, open_ends=True)
+    p.line(43, 0, -62, 50, -53, 'grass_block')
+    tree(p, 46, -58, side)
+    trough(p, 45, -53, 4)
+    p.mark('sight', 'outer_corner_'+str(side), (52, 1, -51),
+           'cart' if side % 2 else 'well', district='corners')
+
+
 def market(p):
     p.line(-66, 0, -66, 66, 66, STONE)
     p.line(-37, 0, -37, 37, 37, LIME)
@@ -273,6 +343,7 @@ def market(p):
             p.line(44, 6, -44, 44, -37, TIE)
             p.set(37, 7, -39, lamp(False))
             pendant(p, 37, 4, -41, 2)
+            corner(p, side)
             p.mark('road', 'corner_'+str(side), (35, 1, -35), 'diagonal', district='corners')
             for s in BOTH:
                 with p.here(6*s, 0, -38):

@@ -167,12 +167,36 @@ def truss(p, w, z, y, rise):
     for x in range(1, w+1):
         h = y+round((w-x)*rise/w)
         for s in BOTH:
-            p.set(s*x, h, z, BEAM)
+            p.post(s*x, z, h, y+round((w-x+1)*rise/w), BEAM)
             if x <= w//2:
-                p.set(s*x, y+round(x*rise/w), z, BEAM)
+                p.post(s*x, z, y+round((x-1)*rise/w), y+round(x*rise/w), BEAM)
 
 
-def roof(p, w, d, eave, *, variant=0, tile='brick', open_ends=False):
+def _dormer(p, run, high, eave, timber):
+    """A glazed loft vent and its little transverse roof meet the main pitch."""
+    front_z = run-3
+    spring = eave+round(high*3/run)
+    for x in range(-2, 3):
+        crest = spring+5-abs(x)
+        for z in range(front_z, 0, -1):
+            slope = eave+round(high*(run-z)/run)
+            if slope > crest:
+                break
+            if abs(x) == 2:
+                p.post(x, z, slope, crest, POST)
+            if z == front_z:
+                p.post(x, z, spring, crest, POST if abs(x) in (0, 2) else PLASTER)
+                if abs(x) == 1:
+                    p.post(x, z, spring+1, spring+2, GLASS)
+            p.set(x, crest, z, stair(timber, 'east' if x < 0 else 'west') if x else DARK)
+        p.set(x, crest, front_z+1, stair(timber, 'east' if x < 0 else 'west') if x else DARK)
+        p.set(x, crest-1, front_z+1, BEAM)
+    p.line(-2, spring, front_z+1, 2, front_z+1, slab('spruce', True))
+    p.set(0, spring+1, front_z-1, 'shroomlight')
+    p.set(0, spring+6, front_z, slab(timber))
+
+
+def roof(p, w, d, eave, *, variant=0, tile='brick', open_ends=False, dormers=()):
     """Tiled double pitch, ribbed verge, tie beams, vent and end finials."""
     run = w+1
     high = (run*2+1)//3 if variant % 3 != 2 else run
@@ -191,13 +215,16 @@ def roof(p, w, d, eave, *, variant=0, tile='brick', open_ends=False):
                     p.post(x, s*d, eave+1, h-2, GLASS)
             p.set(x, h-1, s*(d+1), BEAM)
     for z in range(-d+2, d, max(4, d//2)):
-        truss(p, w, z, eave-1, high)
+        truss(p, w, z, eave-1, max(1, high-2))
     ridge = eave+high
     p.line(0, ridge, -d-1, 0, d+1, 'bricks' if tile == 'brick' else DARK)
     p.line(0, ridge+1, -d-1, 0, d+1, slab('spruce'))
     for z in (-d-1, d+1):
         p.set(0, ridge+1, z, FENCE)
         p.set(0, ridge+2, z, 'lightning_rod')
+    for s, z in dormers:
+        with p.here(0, 0, z, 3 if s > 0 else 1):
+            _dormer(p, run, high, eave, 'spruce' if tile == 'brick' else 'brick')
     return ridge
 
 

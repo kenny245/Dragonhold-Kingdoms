@@ -19,7 +19,8 @@ def scale(p, x, z):
 
 def old_granary(p):
     frame(p, 15, 24, 15, levels=2, tone='cut_sandstone')
-    roof(p, 15, 24, 15, variant=1)
+    roof(p, 15, 24, 15, variant=1,
+         dormers=[(s, z) for s in BOTH for z in (-15, 0, 15)])
     # The gallery surrounds a wagon aisle open to the roof.
     p.fill(-5, 5, -22, 5, 6, 22, None)
     for s in BOTH:
@@ -132,16 +133,17 @@ def race(p, level):
 
 def watermill(p):
     frame(p, 11, 12, 13, levels=2)
-    roof(p, 11, 12, 13)
-    entry(p, 12, half=2)
+    roof(p, 11, 12, 13, dormers=[(-1, -5), (-1, 4), (1, 0)])
+    entry(p, 12, half=2, height=5)
     with p.here(0, 0, 0, 2):
-        entry(p, 12, half=2)
+        entry(p, 12, half=2, height=5)
+    p.fill(-2, 5, -11, 2, 5, 11, None)
     doorway(p, 'millrace', 'mill', 'farms', (0, 1, 11))
     flight(p, 8, 7)
     for x in (-6, 4):
+        p.line(x, 12, -12, x, 12, TIE)
         for z in (-7, 7):
             pendant(p, x, 4, z, 2)
-            p.line(x, 12, z, x, z+2, TIE)
             pendant(p, x, 10, z, 2)
     p.fill(-9, 1, -10, -6, 3, 3, 'hay_block')
     p.fill(-9, 7, -9, -6, 8, 1, 'hay_block axis=z')
@@ -159,11 +161,11 @@ def watermill(p):
             distance = hypot(z, j)
             if 5.2 <= distance <= 6.4:
                 p.line(16, j+6, z, 18, z, BEAM if (j*z) % 3 else OAK)
-            elif distance < 5.2 and (not j or not z or abs(j) == abs(z)):
+            elif distance < 5.2 and (not j or not z or abs(abs(j)-abs(z)) <= 1):
                 p.set(17, j+6, z, DARK)
     for z in range(-3, 4):
         for x in range(-3, 4):
-            if 2.3 < hypot(x, z) < 3.5 or not x or not z:
+            if 2 <= hypot(x, z) < 3.5 or not x or not z:
                 p.set(x+5, 8, z, BRASS if (x+z) % 2 else DARK)
     find(p, 'millrace', 'local', 'farms', -4, 7, -10)
     p.mark('sight', 'waterwheel', (13, 1, -8), 'wheel', district='farms')
@@ -225,6 +227,7 @@ def windmill(p, name, district, landmark=False):
             entry(p, 9, half=1, canopy=False)
             for x in (-5, 5):
                 for j in range(3):
+                    p.post(x, 12-j, -j-1, -1, DARK)
                     p.set(x, -j-1, 12-j, stair('dark_oak', 'north', True))
                 p.set(x, 2, 12, lamp(False))
     p.post(0, 0, 1, 31, POST)
@@ -251,6 +254,11 @@ def windmill(p, name, district, landmark=False):
     p.post(0, 0, 41, 43, FENCE)
     p.set(0, 44, 0, 'lightning_rod')
     p.line(0, 28, 0, 0, 14, TIE)
+    # A sail projects beyond the pad. Keep its ground at field level under all turns.
+    for x in range(-18, 19):
+        for z in (14, 15, 16):
+            if p.get(x, 0, z) == 'air':
+                p.set(x, 0, z, 'grass_block')
     _rotor(p, 28, 14)
     doorway(p, name, 'windmill', district, (0, 1, 9))
     p.mark('landmark' if landmark else 'sight', name+'_gallery', (-11, 22, 0), 'windmill', district=district)
