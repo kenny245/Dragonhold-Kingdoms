@@ -54,6 +54,14 @@ class ThroneWorld extends Capital {
     private void resume(String phase)throws Exception{
         load(8,16000);unchanged();bind();
         var m=x.m;var t=m.town(1);
+        boolean fromOld=java.nio.file.Files.exists(ids.resolveSibling("before-dynasties"));
+        if(fromOld){
+            var book=m.annals[1];
+            x.expect(book.legacy,"legacy court must say earlier history is unknown");
+            if(!phase.equals("crownReopen"))x.expect(book.reigns.isEmpty(),"no invented king during old regency");
+            else x.expect(book.reigns.size()==1&&book.latest().who==peers().ruler&&book.latest().at==23,"first known reign at 23");
+            say("GOV-01 migrated old regency, phase="+phase+" prior unknown="+book.legacy+" reigns="+book.reigns.size());
+        }
         x.expect(m.realms[0].peers.line.heir==8&&t.occupier==1,"separate player crown, original town");
         if(phase.equals("crownDeputy")){
             x.expect(peers().line.until==23&&m.turn==20&&t.accounts.supplying()&&t.accounts.collecting(),"resume regency");

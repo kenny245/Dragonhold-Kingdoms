@@ -44,8 +44,34 @@ final class DiplomaticWorld {
         x.m.clock=x.w.getGameTime();x.m.remainder=Expanse.PERIOD-1;
         a.tableTime(x.m.clock+1);x.f.step();
     }
+    // The same isolated kingdom exhausts the 100-entry recent log before either
+    // real save. All 36 handovers go through the ordinary designation and
+    // confirmed retirement paths. No historical entry mutates the realm.
+    private void earlierReigns(){
+        var m=x.m;var p=m.realms[7].peers;
+        for(int i=0;i<36;i++){
+            m.turn=i+1;
+            int successor=p.members.stream().filter(n->n.id!=p.ruler).findFirst().orElseThrow().id;
+            check(Decree.designate(m,7,successor).apply(m,7).isEmpty(),"old nomination");
+            check(Succession.deaths(m,List.of(p.find(p.ruler)))&&p.ruler==successor,"one actual throne update");
+            p.fillVacancy(7);
+            if(i<32)check(m.expanded(7,i),"first district receipt");
+        }
+        m.turn=50;checkHistory();
+    }
+    private void checkHistory(){
+        var m=x.m;var book=m.annals[7];
+        long count=book.priorReigns+book.periods.stream().mapToLong(p->p.reigns).sum()+book.reigns.size();
+        check(m.log.size()==100&&count==37&&book.reigns.size()==12&&book.events.size()==24&&
+            book.latest().who==m.realms[7].peers.ruler&&book.latest().number==37,"bounded history on disk");
+        check(!m.expanded(7,0)&&!m.expanded(7,31),"no district replay after folding");
+        var old=book.reigns.get(0);
+        check(m.realms[7].peers.find(old.who)==null&&old.name.equals(Peerage.nameOf(old.who)),"retired monarch stays readable");
+        say("GOV-03 watch "+m.turn+" known rulers="+count+" surviving snapshots="+book.reigns.size()+
+            " milestones="+book.events.size()+" recent="+m.log.size());
+    }
     private void start()throws Exception{
-        x.base();x.terrain();
+        x.base();x.terrain();earlierReigns();
         x.town.made=x.town.stage=2;x.cRefresh();
         x.m.realms[1].grain=12;
         sign(Action.OPEN);
@@ -68,7 +94,7 @@ final class DiplomaticWorld {
         x.hero.moveTo(X-14+.5,Y+1,Z+.5,0,0);
         a.tableTime(10600);a.server.setDifficulty(Difficulty.NORMAL,true);
         x.w.getGameRules().getRule(GameRules.RULE_DOMOBSPAWNING).set(true,a.server);
-        wanted();
+        wanted();checkHistory();
     }
     private Retainer sentry(int role,int slot,int dx,int dz,boolean patrol){
         var from=x.at(dx,0,dz);

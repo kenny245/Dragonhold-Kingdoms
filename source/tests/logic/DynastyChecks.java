@@ -37,6 +37,14 @@ final class DynastyChecks {
         present=copy(affiliated).annals[1].latest();
         ok(present.who==25&&present.dynasty==1&&present.number==2&&present.how==Accession.ELECTED,
             "explicit prior affiliation is independent of priority in the ballot");
+        var restored=AccountChecks.pair(1);
+        designate(restored,17);designate(restored,0);kill(restored,9);
+        ok(restored.annals[1].latest().dynasty==2&&court(restored).ruler==25,"unaffiliated house elected");
+        ok(Manors.appoint(restored,1,restored.town(2),0),"one original elector remains");
+        restored=copy(restored);restored.turn=5;kill(restored,25);
+        present=copy(restored).annals[1].latest();
+        ok(present.who==17&&present.dynasty==1&&present.began==0&&present.number==2&&present.at==5,
+            "affiliation restores original house and reign count after a different dynasty");
     }
     private static void interim(){
         var m=new Expanse();designate(m,17);
