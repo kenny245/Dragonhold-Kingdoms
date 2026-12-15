@@ -39,8 +39,7 @@ public final class TradeScreen extends Screen {
     private static String tr(String id,Object... args){return I18n.get("dragonkingdoms.market."+id,args);}
     private static String money(long value){return tr("cash",value);}
     private String town(){
-        return report.site()<128&&I18n.exists("dragonkingdoms.market.place"+report.site())?
-            tr("place"+report.site()):report.label();
+        return report.site()<128?AtlasNames.tr("place."+report.site()):report.label();
     }
     private TradeScreen(TradeView view){
         super(new TextComponent(tr("title")));
@@ -150,6 +149,7 @@ public final class TradeScreen extends Screen {
     }
     private void localMap(){
         if(!report.chart())return;
+        if(Almanac.openNearby(null))return;
         if(Gazette.client!=null&&!Gazette.client.chart().isEmpty())minecraft.setScreen(new Almanac(Gazette.client));
         else result=TradeStatus.UNAVAILABLE;
     }
@@ -272,7 +272,7 @@ public final class TradeScreen extends Screen {
         if(chart)icon(g,item("dragonkingdoms:route_chart"),17,17);else seal(g,report.owner(),15,11,23,29);
         String title=chart?I18n.get("item.dragonkingdoms.route_chart"):town()+"  ·  "+tr("title");
         text(g,title,45,13,222,GOLD);
-        text(g,chart?tr("issue"):tr("owner",tr("realm"+report.owner())),45,29,222,SUB);
+        text(g,chart?tr("issue"):tr("owner",AtlasNames.realm(report.owner())),45,29,222,SUB);
         right(g,chart?tr("public"):tr("wallet",report.wallet()),443,13,173,PALE);
         right(g,chart?tr("quote",report.turn()):fees(),443,29,174,SUB);
         if(!chart&&report.excluded()>0){
@@ -336,7 +336,7 @@ public final class TradeScreen extends Screen {
             right(g,tr(order?"deadline":"renew",r.due()),492,134,112,SUB);
             String info=line.bid()?tr("available",r.available()):
                 line.kind()==Goods.Kind.REPAIR&&r.maximum()>0?tr("durability",r.maximum()-r.damage(),r.maximum(),r.maximum(),r.maximum()):
-                line.kind()==Goods.Kind.BUY?tr("held",r.available()):tr("owner",tr("realm"+report.owner()));
+                line.kind()==Goods.Kind.BUY?tr("held",r.available()):tr("owner",AtlasNames.realm(report.owner()));
             text(g,info,238,150,253,TEAL);
             text(g,tr("batch",lots,line.count(),line.count()*lots),238,167,255,PALE);
             text(g,tr(line.bid()?"receive":"pay",r.unit()*lots),238,184,140,GOLD);
@@ -379,7 +379,7 @@ public final class TradeScreen extends Screen {
             boolean active=i==selected;
             box(g,15,y,203,20,active?ON:hit(15,y,203,20)?HOT:i%2==0?ROW:INK);
             seal(g,r.house(),19,y+2,13,16);
-            text(g,tr("place"+r.house()*3),37,y+6,81,active?GOLD:PALE);
+            text(g,AtlasNames.capital(r.house()),37,y+6,81,active?GOLD:PALE);
             icon(g,item(line.item()),122,y+2);
             right(g,r.reason()==TradeStatus.OK?money(r.price()):tr(r.reason()==TradeStatus.STOCK?"filled":"closed"),212,y+6,70,
                 r.reason()==TradeStatus.OK?TEAL:RED);
@@ -387,7 +387,7 @@ public final class TradeScreen extends Screen {
         var r=report.routes().get(selected);var goods=Goods.get(r.house(),r.id());
         frame(g,228,73,274,160,BORDER,INK);
         map(g,r);
-        text(g,tr("order_source",tr("place"+r.house()*3)),364,82,129,GOLD);
+        text(g,tr("order_source",AtlasNames.capital(r.house())),364,82,129,GOLD);
         text(g,item(goods.item()).getHoverName().getString()+" ×"+goods.count()+"  ·  "+money(r.price()),364,98,129,PALE);
         text(g,r.reason()==TradeStatus.OK?tr("cap",r.left()):tr(r.reason()==TradeStatus.STOCK?"filled":"closed"),364,114,129,r.reason()==TradeStatus.OK?TEAL:RED);
         text(g,tr("deadline",r.due()),364,130,129,SUB);
@@ -416,7 +416,7 @@ public final class TradeScreen extends Screen {
             int x=left+(int)Math.round(n.x()*ratio),y=top+(int)Math.round(n.z()*ratio);
             if(n==destination)frame(g,x-6,y-6,13,13,GOLD,ON);
             frame(g,x-3,y-3,7,7,PALE,0xff000000|Crown.of(n.house()).rgb());
-            if(hit(x-5,y-5,11,11))tip=tr("place"+n.house()*3);
+            if(hit(x-5,y-5,11,11))tip=AtlasNames.capital(n.house());
         }
         frame(g,x0-2,y0-2,5,5,INK,TEAL);
         center(g,"◆ "+tr("you"),295,215,112,TEAL);
