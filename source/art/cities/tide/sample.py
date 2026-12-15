@@ -114,9 +114,10 @@ def merchant_house(p):
         p.set(12, 7, z, p.stone)
     for z in (-6, 0, 6):
         for offset, side in ((-2,'north'), (2,'south')):
-            p.set(12, 5, z+offset, stair('smooth_sandstone', side, True))
+            if z:
+                p.set(12, 5, z+offset, stair('smooth_sandstone', side, True))
             p.set(12, 11, z+offset, stair('smooth_sandstone', side, True))
-        p.set(11, 5, z, lamp())
+        p.set(11, 5, z or 3, lamp())
     for y in range(13, 19):
         half = 10-2*(y-13)
         if half:
