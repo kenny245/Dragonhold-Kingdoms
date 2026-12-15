@@ -13,6 +13,7 @@ import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.block.*;
 import net.minecraft.world.level.block.state.properties.BedPart;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import static realm.kingdoms.Commerce.*;
 import static realm.kingdoms.TradeStatus.*;
 import static realm.kingdoms.ForgeCheck.say;
@@ -94,6 +95,11 @@ final class CounterChecks {
         for(int h=1;h<=7;h++){
             var view=open(counter(h,Goods.ALL));
             ok(view.rows().stream().noneMatch(r->r.reason()==UNAVAILABLE),"all products registered "+h);
+            for(int style=0;style<=1;style++){
+                var product=Goods.get(h,style==0?"sample":"masterwork");
+                ok(Objects.requireNonNull(net.minecraftforge.registries.ForgeRegistries.ITEMS.getKey(Mint.decoration(h,style)))
+                    .toString().equals(product.item()),"same regional product in loot and shop");
+            }
         }
         say("UI-01 market packet max "+size+" bytes with all services, 7 routes; malformed rejected");
     }
@@ -103,6 +109,10 @@ final class CounterChecks {
         var start=open(first);ok(start.wallet()==0,"zero coins");
         act(start,first,"sell_cobblestone",1,SOLD);
         ok(balance()==6&&count(Items.COBBLESTONE)==0,"earn from zero");
+        clear();put(0,new ItemStack(Mint.GOLD.get()));
+        for(int i=1;i<36;i++)put(i,new ItemStack(Items.STONE,64));
+        var declined=act(open(first),first,"buy_wheat",10,SPACE);
+        ok(declined.missing()==5&&balance()==10000&&count(Items.WHEAT)==0,"five extra stacks after freeing gold slot");
         clear();put(0,new ItemStack(Mint.SILVER.get()));
         var view=open(first);
         var destination=view.routes().stream().filter(r->r.house()==7).findFirst().orElseThrow();
@@ -155,6 +165,78 @@ final class CounterChecks {
         vendor=s.add(EntityType.VILLAGER,2,0);
         ok(balance()==200&&count(Items.BREAD)==0,"all denied operations left assets alone");
         say("ECO-03 stale menus, merchant swap/death/distance, buyer death, occupation, danger, reputation, expiry and bag change PASS");
+    }
+    private void race(){
+        clear();
+        put(0,new ItemStack(Items.BRICK,64));put(1,new ItemStack(Items.BRICK,16));
+        var hall=counter(1,GUILD);
+        var first=act(open(hall),hall,"order_brick",9,SOLD);
+        var second=new net.minecraftforge.common.util.FakePlayer(s.w,new com.mojang.authlib.GameProfile(new UUID(45,782),"LotBuyer")){
+            @Override public Vec3 position(){return new Vec3(getX(),getY(),getZ());}
+            @Override public BlockPos blockPosition(){return new BlockPos(getX(),getY(),getZ());}
+        };
+        second.moveTo(2.5,Scenario.Y,1.5,0,0);s.w.addNewPlayer(second);
+        second.getInventory().items.set(0,new ItemStack(Items.BRICK,8));
+        var competing=shop.open(second,desk,hall).view();
+        ok(competing!=null&&competing.rows().get(index(competing,"order_brick")).left()==1,"last lot visible twice");
+        var other=request(competing,"order_brick",1);
+        var finalLot=request(first,"order_brick",1);
+        ok(shop.act(second,finalLot,hall).status()==MENU,"player binding");
+        int receipts=shop.book.recent.size();
+        ok(shop.act(p,finalLot,hall).status()==SOLD,"first to commit gets final lot");
+        ok(shop.act(second,other,hall).status()==STOCK&&shop.book.recent.size()==receipts+1,"no second payout");
+        ok(new Tray(second).total()==0&&new Tray(second).amount(new ItemStack(Items.BRICK))==8,"second cargo intact");
+        shop.close(second.getUUID());s.w.removePlayerImmediately(second,Entity.RemovalReason.DISCARDED);
+        var view=open(hall);var old=request(view,"sell_cobblestone",1);
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(
+            new net.minecraftforge.event.entity.player.PlayerEvent.PlayerChangedDimensionEvent(
+                p,net.minecraft.world.level.Level.OVERWORLD,net.minecraft.world.level.Level.NETHER));
+        ok(shop.act(p,old,hall).status()==MENU,"dimension transition closes quotes");
+        say("ECO-03 distinct player sessions race for the last public lot; dimension change event invalidates old menu PASS");
+    }
+    private void oldMenus(){
+        clear();long id=shop.book.sequence;
+        var counter=counter(1,FARM);
+        var vendorOffer=s.deal(vendor);vendor.setVillagerXp(22);
+        var before=vendorOffer.createTag();
+        open(counter);shop.close(p.getUUID());
+        ok(vendorOffer.createTag().equals(before)&&vendor.getVillagerXp()==22,"opening a shop keeps villager trades and XP");
+        var trader=s.add(EntityType.WANDERING_TRADER,3,2);
+        var offer=new net.minecraft.world.item.trading.MerchantOffer(new ItemStack(Items.EMERALD,3),new ItemStack(Items.BREAD,2),8,1,.05f);
+        trader.getOffers().clear();trader.getOffers().add(offer);
+        ok(!s.interact(trader).isCanceled(),"wandering trader available");
+        trader.setTradingPlayer(p);trader.openTradingScreen(p,trader.getDisplayName(),1);
+        ok(p.containerMenu instanceof net.minecraft.world.inventory.MerchantMenu,"wandering merchant uses vanilla menu");
+        var menu=(net.minecraft.world.inventory.MerchantMenu)p.containerMenu;
+        menu.getSlot(0).set(new ItemStack(Items.EMERALD,offer.getCostA().getCount()));
+        menu.clicked(2,0,net.minecraft.world.inventory.ClickType.QUICK_MOVE,p);
+        ok(offer.getUses()==1&&count(Items.BREAD)==2&&shop.book.sequence==id,"wandering offer used once without market entry");
+        p.closeContainer();trader.discard();
+        say("ECO-05 existing villager trades and XP, real wandering merchant click, market isolation PASS");
+        if(Boolean.getBoolean("check.ice"))thirdParty(id);
+    }
+    private void thirdParty(long last){
+        var type=net.minecraftforge.registries.ForgeRegistries.ENTITIES.getValue(
+            net.minecraft.resources.ResourceLocation.tryParse("iceandfire:myrmex_worker"));
+        var entity=Objects.requireNonNull(type).create(s.w);
+        ok(entity instanceof LivingEntity&&entity instanceof net.minecraft.world.item.trading.Merchant,"optional merchant");
+        var vendor=(LivingEntity)entity;
+        var merchant=(net.minecraft.world.item.trading.Merchant)entity;
+        vendor.moveTo(3.5,Scenario.Y,3.5,0,0);ok(s.w.addFreshEntity(vendor),"merchant spawned");
+        var offers=merchant.getOffers();ok(!offers.isEmpty(),"native third-party offers");
+        clear();var offer=offers.get(0);
+        var costA=offer.getCostA().copy();var costB=offer.getCostB().copy();var output=offer.getResult().copy();
+        int used=offer.getUses();
+        ok(!s.interact(vendor).isCanceled(),"merchant remains separate");
+        merchant.setTradingPlayer(p);merchant.openTradingScreen(p,vendor.getDisplayName(),1);
+        ok(p.containerMenu instanceof net.minecraft.world.inventory.MerchantMenu,"native merchant screen");
+        var menu=(net.minecraft.world.inventory.MerchantMenu)p.containerMenu;
+        menu.getSlot(0).set(costA.copy());if(!costB.isEmpty())menu.getSlot(1).set(costB.copy());
+        menu.clicked(2,0,net.minecraft.world.inventory.ClickType.QUICK_MOVE,p);
+        ok(offer.getUses()==used+1&&new Tray(p).amount(output)==output.getCount()&&shop.book.sequence==last&&
+            ItemStack.matches(costA,offer.getCostA())&&ItemStack.matches(costB,offer.getCostB()),"native price, uses and goods");
+        p.closeContainer();vendor.discard();
+        say("ECO-05 Myrmex worker original recipe purchased via regular MerchantMenu, use +1; no kingdom charge");
     }
     private void services(){
         clear();put(0,new ItemStack(Mint.GOLD.get()));
@@ -240,6 +322,6 @@ final class CounterChecks {
     }
     static void run(Scenario a)throws Exception{
         var test=new CounterChecks(a);
-        test.malformed();test.route();test.stale();test.services();test.relief();test.lodging();
+        test.malformed();test.route();test.stale();test.race();test.oldMenus();test.services();test.relief();test.lodging();
     }
 }

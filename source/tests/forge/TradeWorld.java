@@ -21,10 +21,11 @@ final class TradeWorld {
     private ItemStack at(int n){return p.getInventory().items.get(n);}
     private void clear(){p.getInventory().clearContent();}
     static void run(Scenario s,String phase)throws Exception{
+        if(phase.startsWith("crownTradeUpgrade")){TradeUpgrade.run(s,phase);return;}
         if(phase.startsWith("crownTradeWalk")){CounterChecks.run(s);return;}
         var check=new TradeWorld(s);
         if(phase.equals("crownTrade")||phase.equals("crownTradeice")){
-            check.mint();check.tray();check.recovery();check.archives();
+            check.mint();check.tray();check.recovery();check.archives();check.scale();
         }else check.cut(phase);
     }
     private void mint(){
@@ -160,6 +161,51 @@ final class TradeWorld {
         var future=new TradeBook(file);
         expect(future.failed&&!future.flush()&&Arrays.equals(raw,Files.readAllBytes(file)),"future archive preserved");
         say("MIG-02 trade archive malformed and unknown version fail closed. Total "+s.checks+" checks");
+    }
+    private void scale()throws Exception{
+        var file=dir.resolve("turns.dat");
+        clear();put(0,new ItemStack(Mint.SILVER.get()));
+        p.getPersistentData().remove(net.minecraft.world.entity.player.Player.PERSISTED_NBT_TAG);
+        var book=new TradeBook(file);
+        int transactions=0;
+        var periods=Set.of(0,100,1000,5000,10000,20000);
+        long settledSize=0;
+        for(int round=0;round<=20000;round++){
+            book.clock=round;
+            if(round%20==0)for(int h=1;h<=7;h++)for(var product:Goods.lines(h))if(product.limited()){
+                var shelf=book.stock.quote(h*3,1,h,product,round,false,7200);
+                if(shelf.bin().left()>0)book.stock.store(shelf.take(1));
+            }
+            if(round>0&&round%125==0){
+                var line=Goods.get(9,transactions%2==0?"split_silver":"mint_silver");
+                var shelf=book.stock.quote(27,0,9,line,round,false,0);
+                var tray=new Tray(p);
+                expect(tray.exchange(line,1)==OK,"exchange trial");
+                var receipt=new TradeBook.Receipt(book.next(),round,27,0,9,9,line.id(),1,line.units(1),0,0,line.limit(),line.limit());
+                var ticket=book.ticket(p,tray,receipt,shelf,null,null,null);
+                if(transactions==TradeBook.TAIL){
+                    expect(book.exchange(p,s.c,tray,ticket,()->OK)==CHECKPOINT&&book.pending.size()==128&&tray.matches(p),
+                        "no unbounded or untracked trades");
+                    expect(book.flush(),"checkpoint clock");writePlayer();readPlayer();book=new TradeBook(file);
+                    expect(book.recover(p,s.c)==OK&&book.pending.isEmpty(),"checkpoint releases pending capacity");
+                }
+                var result=book.exchange(p,s.c,tray,ticket,()->OK);
+                expect(result==OK&&new Tray(p).total()==100,"exchange commit "+round+" "+result);
+                transactions++;
+            }
+            if(periods.contains(round)){
+                expect(book.flush(),"archive sample");
+                var reloaded=new TradeBook(file);
+                expect(!reloaded.failed&&book.stock.entries().equals(reloaded.stock.entries())&&
+                    List.copyOf(book.recent).equals(List.copyOf(reloaded.recent))&&book.pending.equals(reloaded.pending),"fixed data reload");
+                long bytes=Files.size(file);
+                say("ECO-04 scale turn="+round+" rows="+book.stock.entries().size()+" bytes="+bytes+
+                    " recent="+book.recent.size()+" pending="+book.pending.size());
+                if(round==10000)settledSize=bytes;
+                if(round==20000)expect(bytes<=settledSize,"old confirmed changes pruned");
+            }
+        }
+        expect(book.recent.size()==TradeBook.RECEIPTS&&book.pending.size()==32&&transactions==160,"bounded receipts");
     }
     private void cut(String phase)throws Exception{
         var b=new TradeBook(s.w);
