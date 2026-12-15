@@ -67,6 +67,7 @@ public final class Succession {
         peers.ruler=king.id;heir=regent=until=0;seal++;
         for(var n:peers.members)if(n!=king)n.swear(king);
         var reign=m.annals[r.id].accede(king.id,m.turn,how);
+        m.diplomacy.succession(m,r.id);
         report=king.name()+"即位 · "+how.text+(reign.opened()?" · 推举开朝":"");
         m.note(r.id,-1,0,null,flag(r.id)+report);
     }
@@ -76,6 +77,7 @@ public final class Succession {
         boolean replacing=until!=0;
         if(!replacing)until=m.turn+3;
         m.annals[r.id].interim(m.turn,regent,until,replacing);
+        m.diplomacy.succession(m,r.id);
         report=why+"，"+(deputy==null?"王室":deputy.name())+"摄政至第 "+until+" 轮";
         m.note(r.id,-1,4,null,flag(r.id)+report);
     }

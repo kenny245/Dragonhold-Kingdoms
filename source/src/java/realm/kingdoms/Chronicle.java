@@ -12,7 +12,7 @@ import net.minecraftforge.network.simple.SimpleChannel;
  * Requests carry the displayed decision, never an issuer or a balance. */
 public final class Chronicle {
     private static final SimpleChannel BUS=NetworkRegistry.newSimpleChannel(
-            ResourceLocation.tryParse(Kingdoms.ID+":frontier"),()->"10","10"::equals,"10"::equals);
+            ResourceLocation.tryParse(Kingdoms.ID+":frontier"),()->"11","11"::equals,"11"::equals);
     public static volatile Expanse current;
     public static boolean owner;
     public static Expanse.Launch launch=Expanse.Launch.UNSIGNED;
@@ -23,6 +23,10 @@ public final class Chronicle {
         public boolean shouldSkipClass(Class<?> ignored){return false;}
         public boolean shouldSkipField(FieldAttributes f){
             if(f.getDeclaringClass()==Expanse.class&&f.getName().equals("annals"))return true;
+            if(f.getDeclaringClass()==Diplomacy.class)return !f.getName().equals("pairs");
+            if(f.getDeclaringClass()==Diplomacy.Pair.class)
+                return !f.getName().equals("relation")&&!f.getName().equals("revision");
+            if(f.getDeclaringClass()==Peerage.Noble.class&&f.getName().equals("legacyMemories"))return true;
             if(f.getDeclaringClass()==Accounts.class&&f.getName().equals("brokenPromises"))return true;
             if(f.getDeclaringClass()==Peerage.Noble.class&&f.getName().equals("health"))return true;
             if(f.getDeclaringClass()==Service.class&&(f.getName().equals("person")||f.getName().equals("health")))return true;
@@ -74,7 +78,13 @@ public final class Chronicle {
             net.setPacketHandled(true);
         },Optional.of(NetworkDirection.PLAY_TO_SERVER));
     }
-    static Expanse decode(byte[] data){return VIEW.fromJson(new String(data,StandardCharsets.UTF_8),Expanse.class);}
+    static Expanse decode(byte[] data){
+        var report=VIEW.fromJson(new String(data,StandardCharsets.UTF_8),Expanse.class);
+        var pairs=report.diplomacy.pairs;
+        if(pairs.length!=Diplomacy.COUNT)throw new IllegalArgumentException("Incomplete relations");
+        for(var p:pairs)if(p==null||p.relation==null||p.revision<0)throw new IllegalArgumentException("Invalid relation");
+        return report;
+    }
     static byte[] view(Expanse sim){return VIEW.toJson(sim).getBytes(StandardCharsets.UTF_8);}
     static Report report(ServerPlayer player,Frontier f){
         boolean allowed=f.allowed(player);

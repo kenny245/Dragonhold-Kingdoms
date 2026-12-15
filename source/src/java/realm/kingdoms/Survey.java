@@ -87,12 +87,12 @@ public final class Survey {
                 if(s.awaitingSite()||s.id==salt&&s.relocating)continue;
                 int sep=dist(s.x,s.z,c.x,c.z);
                 if(sep<237)continue outer;
-                if(s.occupier>=0&&Crown.foes(s.occupier,owner))rival=Math.min(rival,sep);
+                if(s.occupier>=0&&sim.foes(s.occupier,owner))rival=Math.min(rival,sep);
             }
             for(var h:hubs)if(h.house!=owner&&h.house<=7){
                 int delta=dist(c.x,c.z,h.x,h.z);
                 if(h.type==0&&delta<370)continue outer;
-                if(Crown.foes(h.house,owner))rival=Math.min(rival,delta);
+                if(sim.foes(h.house,owner))rival=Math.min(rival,delta);
             }
             if(owner>0&&rival<265&&r.men<12)continue;
             int heading=Math.floorMod((int)Math.round(Math.atan2(c.z-iz,c.x-ix)*4/Math.PI),8);

@@ -158,7 +158,10 @@ final class Court implements Justice.Sink {
     Threat intruder(Entity e){
         if(!(e instanceof Mob mob))return null;
         var known=threats.get(e.getUUID());
-        if(known!=null&&known.until>=time())return known;
+        if(known!=null&&known.until>=time()){
+            if(!(e instanceof Retainer r)||Watch.foes(world,r.house(),known.house))return known;
+            threats.remove(e.getUUID());
+        }
         LivingEntity v=mob.getTarget();
         if(v==null||!citizen(v)||v.distanceToSqr(e)>32*32)return null;
         var site=map.home(v);
@@ -166,7 +169,7 @@ final class Court implements Justice.Sink {
         return new Threat(site.house(),site.key(),time()+160,wildDragon(e));
     }
     boolean validThreat(Entity mob,Place target){
-        if(mob instanceof Retainer r)return Crown.foes(r.house(),target.house());
+        if(mob instanceof Retainer r)return Watch.foes(world,r.house(),target.house());
         return Retainer.hostileMob(mob)||wildDragon(mob);
     }
     private void damage(LivingEntity v,DamageSource source,float amount){

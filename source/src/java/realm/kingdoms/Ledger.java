@@ -35,6 +35,16 @@ final class Ledger extends SavedData {
     /** Required before Gson constructs a fresh object with default values.
      * New records with a missing list must not look like an older book. */
     private static void government(com.google.gson.JsonObject raw){
+        var office=BookIO.object(raw.get("diplomacy"),"version","next","pairs");
+        var pairs=office.getAsJsonArray("pairs");
+        if(pairs.size()!=Diplomacy.COUNT)throw new IllegalStateException("Missing agreements");
+        for(var pair:pairs){
+            var p=BookIO.object(pair,"low","high","revision","since","until","credit",
+                "clashes","last","relation","retry","reason");
+            if(p.getAsJsonArray("retry").size()!=4)throw new IllegalStateException("Invalid diplomatic terms");
+            if(p.has("pending"))BookIO.object(p.get("pending"),
+                "id","from","to","author","recipient","revision","offered","expires","action","motive");
+        }
         var books=BookIO.object(raw,"annals").getAsJsonArray("annals");
         if(books.size()!=8)throw new IllegalStateException("Incomplete royal registers");
         for(var book:books){
