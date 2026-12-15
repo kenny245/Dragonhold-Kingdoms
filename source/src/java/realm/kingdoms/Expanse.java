@@ -8,7 +8,8 @@ import static realm.kingdoms.Survey.*;
 public final class Expanse {
     public static final int OPEN=0,DRAGON=1,OBSTRUCTED=2,PRIVATE=3,ALARM=4,SIEGE=5,CREW=6,TERRAIN=7,UNLOADED=8,INVALID_WORK=9,UNCERTAIN=10;
     public static final String UNCERTAIN_REASON="保护记录不足，暂无法核实";
-    public static final int PERIOD=1200, DAY=20, CAP=4, LIMIT=32, FIRST_EDITION=2, EDITION=16;
+    public static final int PERIOD=1200, DAY=20, CAP=4, LIMIT=32, FIRST_EDITION=2,
+        GOVERNMENT_EDITION=17, EDITION=GOVERNMENT_EDITION;
     public static final String[] RANK={"移民队","营地","农庄","工坊","村镇","关寨","城堡"};
     public static final String[] WORK={"移民抵达","设营","垦田","建工坊","筑民居","修城防","建城堡"};
     public static final String[] SEASONS={"播种季","盛夏","丰收季","霜降季"};
@@ -22,6 +23,7 @@ public final class Expanse {
     public boolean charter,continent;
     public long clock=-1;
     public Realm[] realms=new Realm[8];
+    Annals[] annals=new Annals[8];
     public List<Town> towns=new ArrayList<>();
     public List<Battle> wars=new ArrayList<>();
     public List<Journey> journeys=new ArrayList<>();
@@ -53,6 +55,13 @@ public final class Expanse {
     }
     public Expanse(){
         for(int i=0;i<8;i++)realms[i]=new Realm(i);
+        for(var realm:realms)annals[realm.id]=new Annals(realm,turn,false);
+    }
+    /** Called only after a capital district actually opens. Slot ids survive changes of ruler. */
+    public boolean expanded(int house,int slot){
+        if(house<0||house>=8||!annals[house].expand(turn,slot))return false;
+        note(house,-1,1,null,Crown.of(house).places()[0]+"第 "+(slot+1)+" 处扩建完工");
+        return true;
     }
     /** Royal and local public stores use the same costs, capacity and units. */
     public static class Stores {
@@ -562,6 +571,10 @@ public final class Expanse {
     }
     void occupy(Town t,int next){
         if(t.occupier==next)return;
+        if(t.occupier>=0&&next>=0){
+            annals[t.occupier].town(turn,t,Annals.Kind.LOST,next);
+            annals[next].town(turn,t,Annals.Kind.WON,t.occupier);
+        }
         Writ.changeFlag(this,t);
         t.accounts.recall(this,t);t.accounts.end(this,t);
         t.lord=0;t.seal++;
@@ -665,6 +678,7 @@ public final class Expanse {
             Realm q=realms[chosen];q.grain-=30;q.wood-=26;q.stone-=16;q.home-=4;
             t.occupier=chosen;t.order=52;t.residents=4;t.grainDebt=0;t.blight=0;t.peace=turn+24;t.scorched=false;
             t.paint=-2;t.revival++;recovered++;
+            annals[chosen].town(turn,t,Annals.Kind.REBUILT,-1);
             note(chosen,-1,1,t,flag(chosen)+"的移民重建"+t.name);return;
         }
         int nation=t.occupier;
@@ -686,6 +700,7 @@ public final class Expanse {
                 note(nation,-1,0,t,flag(nation)+"派出四户先民，前往"+t.name);
             }else{
                 t.stage=1;t.founded=turn;t.peace=turn+24;t.claimed=true;
+                annals[nation].town(turn,t,Annals.Kind.FOUND,-1);
                 t.clearMarch(63);
                 claimed++;note(nation,-1,1,t,t.name+"安营，插下"+flag(nation)+"旗，"+t.residents+" 户落户"+
                     (t.marchLosses()==0?"":"，途中"+t.toll()));
@@ -710,7 +725,10 @@ public final class Expanse {
             desert(t,nation,t.grainDebt>0?"粮食短缺":t.scorched?"龙袭与动乱":t.blight>0?"灾荒":"人口耗尽或民心崩溃");return;
         }
         t.order=Math.min(100,t.order);
-        if(t.scorched&&t.order>=75&&t.ravaged+12<turn)t.scorched=false;
+        if(t.scorched&&t.order>=75&&t.ravaged+12<turn){
+            t.scorched=false;
+            annals[nation].town(turn,t,Annals.Kind.RECOVERED,-1);
+        }
         int rank=t.facilities();
         if(rank>0&&(nation!=0||loyalty>=42)&&q.grain>34&&t.order>42&&t.residents<rank*2+3&&t.age%4==0){t.residents++;q.grain-=2;}
         // A paid upgrade retains its rank and construction cursor. Do not
@@ -1016,6 +1034,10 @@ public final class Expanse {
             if(r==null||r.id!=i||r.launches<0||r.launches>CAP||r.men<0||r.treasury<0||r.delivery==null||
                 Math.min(r.grain,Math.min(r.wood,r.stone))<0)throw new IllegalStateException("Economy "+i);
             if(edition<6)r.peers=new Peerage(i);
+            if(edition<GOVERNMENT_EDITION)for(var n:r.peers.members){
+                n.legacyMemories=0;
+                for(var memory:n.memories)if(memory.source==null&&memory.office==null)n.legacyMemories++;
+            }
             r.peers.validate(i);
             if(edition<11&&i!=0&&r.peers.ruler==0){
                 var line=r.peers.line;
@@ -1027,6 +1049,11 @@ public final class Expanse {
             t.lord==realms[t.occupier].peers.ruler||fief(t.lord)!=t))throw new IllegalStateException("Invalid fief "+t.id);
         if(lastBattle==null||lastCost==null||lastDelivery==null||log.stream().anyMatch(l->l==null||l.text==null))
             throw new IllegalStateException("Invalid report");
+        if(annals==null||annals.length!=8)throw new IllegalStateException("Missing royal registers");
+        for(var r:realms){
+            if(edition<GOVERNMENT_EDITION)annals[r.id]=new Annals(r,turn,true);
+            annals[r.id].validate(this,r);
+        }
         edition=EDITION;
     }
 }

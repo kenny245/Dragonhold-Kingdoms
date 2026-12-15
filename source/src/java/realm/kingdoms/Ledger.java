@@ -32,6 +32,25 @@ final class Ledger extends SavedData {
             return ledger;
         },Ledger::new);
     }
+    /** Required before Gson constructs a fresh object with default values.
+     * New records with a missing list must not look like an older book. */
+    private static void government(com.google.gson.JsonObject raw){
+        var books=BookIO.object(raw,"annals").getAsJsonArray("annals");
+        if(books.size()!=8)throw new IllegalStateException("Incomplete royal registers");
+        for(var book:books){
+            var a=BookIO.object(book,"version","house","serial","districts","legacy",
+                "reigns","claims","events","periods","priorReigns","priorEvents");
+            if(a.getAsJsonArray("reigns").size()>Annals.REIGNS||a.getAsJsonArray("events").size()>Annals.EVENTS||
+                a.getAsJsonArray("periods").size()>Annals.PERIODS||a.getAsJsonArray("claims").size()>Expanse.CAP+3)
+                throw new IllegalStateException("Oversized royal register");
+            for(var r:a.getAsJsonArray("reigns"))
+                BookIO.object(r,"dynasty","began","number","who","at","end","name","how");
+            for(var c:a.getAsJsonArray("claims"))BookIO.object(c,"who","dynasty","began","number");
+            for(var e:a.getAsJsonArray("events"))
+                BookIO.object(e,"at","dynasty","site","other","who","value","kind","name");
+            for(var p:a.getAsJsonArray("periods"))BookIO.object(p,"first","reigns","events");
+        }
+    }
     static Ledger read(CompoundTag n){
         var data=new Ledger();
         BookIO.require(n,Tag.TAG_BYTE_ARRAY,"History");
@@ -42,6 +61,7 @@ final class Ledger extends SavedData {
         // The two older releases predate precise edits and per-member rosters.
         // A partial *new* record cannot safely use their migration defaults.
         int edition=raw.get("edition").getAsInt();
+        if(edition>=Expanse.GOVERNMENT_EDITION)government(raw);
         if(edition>=16){
             BookIO.object(raw,"continent");
             data.pages.read(n);
@@ -54,7 +74,16 @@ final class Ledger extends SavedData {
                 if(!person.getAsJsonPrimitive("health").isNumber())throw new IllegalStateException("Invalid peer health");
                 if(edition>=7){
                     BookIO.object(person,"loyalty","trust","fear","memories");
-                    for(var memory:person.getAsJsonArray("memories"))BookIO.object(memory,"turn","deed","peer");
+                    boolean current=edition>=Expanse.GOVERNMENT_EDITION;
+                    if(current)BookIO.object(person,"legacyMemories");
+                    int legacy=current?JSON.fromJson(person.get("legacyMemories"),int.class):0;
+                    for(var memory:person.getAsJsonArray("memories")){
+                        var item=BookIO.object(memory,"turn","deed","peer");
+                        if(!current)continue;
+                        if(legacy-->0){
+                            if(item.has("source")||item.has("office"))throw new IllegalStateException("Invalid prior memory");
+                        }else BookIO.object(item,"source","office");
+                    }
                 }
             }
         }

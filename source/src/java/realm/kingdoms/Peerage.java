@@ -28,12 +28,34 @@ public final class Peerage {
             this.text=text;this.loyalty=loyalty;this.trust=trust;this.fear=fear;
         }
     }
+    public enum Source {
+        UNKNOWN("未载"), PERSONAL("亲历"), WAYBILL("运单"), DECREE("王令"), NOTICE("王廷通报"), WRIT("司法文书");
+        final String text;
+        Source(String text){this.text=text;}
+    }
+    public enum Office {
+        UNKNOWN("职务未载"), KING("君主"), REGENT("摄政"), REGENT_LORD("摄政兼领主"), LORD("领主"), CANDIDATE("候选人");
+        final String text;
+        Office(String text){this.text=text;}
+        static Office of(Expanse m,Noble n){
+            var peers=m.realms[n.house()].peers;
+            if(n.id==peers.ruler)return KING;
+            boolean lord=m.fief(n.id)!=null;
+            if(n.id==peers.line.regent)return lord?REGENT_LORD:REGENT;
+            return lord?LORD:CANDIDATE;
+        }
+    }
     public static final class Memory {
         int turn,peer;
         Deed deed;
-        Memory(int turn,Deed deed,int peer){this.turn=turn;this.deed=deed;this.peer=peer;}
+        Source source;
+        Office office;
+        Memory(int turn,Deed deed,int peer,Source source,Office office){
+            this.turn=turn;this.deed=deed;this.peer=peer;this.source=source;this.office=office;
+        }
         public String describe(){
-            return "第 "+turn+" 轮 · "+deed.text+(peer>0?" · "+nameOf(peer):"");
+            return "第 "+turn+" 轮 · "+deed.text+(peer>0?" · "+nameOf(peer):"")+
+                (source==null?" · 来源与职务未载":" · "+source.text+" · "+office.text);
         }
     }
     public enum Answer {
@@ -53,6 +75,9 @@ public final class Peerage {
         float health=20;
         public int loyalty=56,trust=52,fear=12;
         public List<Memory> memories=new ArrayList<>();
+        // Old entries retain their exact serialized fields, including the absence
+        // of a source and office. The prefix shrinks with the four-entry queue.
+        int legacyMemories;
         private Noble(){}
         Noble(int id){this.id=id;}
         public int house(){return houseOf(id);}
@@ -76,14 +101,25 @@ public final class Peerage {
             return memories.get(memories.size()-1).describe();
         }
         void remember(int turn,Deed deed,int peer){
-            record(turn,deed,peer);
+            add(new Memory(turn,deed,peer,Source.UNKNOWN,Office.UNKNOWN),true);
+        }
+        void remember(Expanse m,Deed deed,int peer,Source source){
+            add(new Memory(m.turn,deed,peer,source,Office.of(m,this)),true);
+        }
+        void record(Expanse m,Deed deed,int peer,Source source){
+            add(new Memory(m.turn,deed,peer,source,Office.of(m,this)),false);
+        }
+        private void add(Memory item,boolean personal){
+            if(memories.size()==4){
+                memories.remove(0);
+                if(legacyMemories>0)legacyMemories--;
+            }
+            memories.add(item);
+            if(!personal)return;
+            var deed=item.deed;
             loyalty=Expanse.clip(loyalty+deed.loyalty,0,100);
             trust=Expanse.clip(trust+deed.trust,0,100);
             fear=Expanse.clip(fear+deed.fear,0,100);
-        }
-        void record(int turn,Deed deed,int peer){
-            if(memories.size()==4)memories.remove(0);
-            memories.add(new Memory(turn,deed,peer));
         }
         void swear(Noble king){
             int bond=affinity(king.id);
@@ -119,7 +155,12 @@ public final class Peerage {
         boolean valid(){
             if(!Float.isFinite(health)||health<=0||health>20||memories.size()>4||
                 loyalty<0||loyalty>100||trust<0||trust>100||fear<0||fear>100)return false;
-            for(var m:memories)if(m.deed==null||m.turn<0||m.peer!=0&&!belongs(m.peer,house()))return false;
+            if(legacyMemories<0||legacyMemories>memories.size())return false;
+            for(int i=0;i<memories.size();i++){
+                var m=memories.get(i);
+                if(m.deed==null||m.turn<0||m.peer!=0&&!belongs(m.peer,house())||
+                    (i<legacyMemories)!=(m.source==null)||(i<legacyMemories)!=(m.office==null))return false;
+            }
             return true;
         }
     }
@@ -150,11 +191,11 @@ public final class Peerage {
     }
     /** A late delivery may honour an earlier sovereign's promise. Keep the
      * memory without treating it as a personal favour from their successor. */
-    void learn(int person,int turn,Deed what,int author){
+    void learn(int person,Expanse m,Deed what,int author){
         Noble n=find(person);
         if(n==null)return;
-        if(author==ruler||what==Deed.NEIGHBOUR)n.remember(turn,what,author);
-        else n.record(turn,what,author);
+        if(author==ruler||what==Deed.NEIGHBOUR)n.remember(m,what,author,Source.WAYBILL);
+        else n.record(m,what,author,Source.WAYBILL);
     }
     /** Only an actual charge or the arrival of its writ identifies a culprit.
      * No offender identifier goes into the public chronicle. */
@@ -166,7 +207,7 @@ public final class Peerage {
             int seat=t==null?e.house()*3:Justice.FRONTIER+t.id;
             if(seat!=e.key())continue;
             boolean mourns=n.memories.stream().anyMatch(v->v.peer==e.monarch()&&v.deed==Deed.MOURN);
-            n.remember(m.turn,e.defending()?Deed.DEFENCE:mourns?Deed.VOW:Deed.RESTRAINT,e.monarch());
+            n.remember(m,e.defending()?Deed.DEFENCE:mourns?Deed.VOW:Deed.RESTRAINT,e.monarch(),Source.WRIT);
         }
     }
     public String sovereign(int house){

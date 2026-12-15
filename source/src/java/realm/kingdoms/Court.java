@@ -275,7 +275,7 @@ final class Court implements Justice.Sink {
         if(a.monarch!=0&&watch.frontier!=null&&!a.eyes.isEmpty()){
             var f=watch.frontier;
             for(var n:f.sim.realms[a.house].peers.members)if(a.eyes.containsKey(n.identity())){
-                n.record(f.sim.turn,Peerage.Deed.WITNESS,a.monarch);f.changed();
+                n.record(f.sim,Peerage.Deed.WITNESS,a.monarch,Peerage.Source.PERSONAL);f.changed();
             }
         }
         if(a.deaths>0&&a.eyes.isEmpty()&&batch.victims.stream().anyMatch(v->v instanceof Pioneer u&&u.role()==Pioneer.SCOUT))

@@ -124,7 +124,7 @@ public final class Accounts {
                 t.grainDebt=Math.max(0,t.grainDebt-units/5);t.relief++;
             }
             var peers=m.realms[t.occupier].peers;
-            if(t.lord!=0)peers.learn(t.lord,m.turn,s.from==0?Peerage.Deed.AID:Peerage.Deed.NEIGHBOUR,s.donor);
+            if(t.lord!=0)peers.learn(t.lord,m,s.from==0?Peerage.Deed.AID:Peerage.Deed.NEIGHBOUR,s.donor);
         }
         if(s.to!=0&&s.job==1)Petition.helped(m,t);
         Writ.receipt(m,s);
@@ -134,7 +134,7 @@ public final class Accounts {
         for(var it=brokenPromises.iterator();it.hasNext();){
             var notice=it.next();
             if(m.turn<notice.due)continue;
-            m.realms[Peerage.houseOf(notice.lord)].peers.learn(notice.lord,m.turn,Peerage.Deed.BROKEN,notice.ruler);
+            m.realms[Peerage.houseOf(notice.lord)].peers.learn(notice.lord,m,Peerage.Deed.BROKEN,notice.ruler);
             it.remove();
         }
         arrive(m,t,tax);arrive(m,t,aid);
