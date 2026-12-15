@@ -27,8 +27,10 @@ public final class Counters {
         }
         if(m!=null)for(var t:m.towns){
             if(!t.surveyed||t.made<2||t.fallen()||Math.abs(t.x-at.getX())>30||Math.abs(t.z-at.getZ())>30)continue;
-            var place=Charter.base(t);
-            for(var entry:Charter.plan(t).homes)if(entry.rank()<=t.made){
+            var place=Charter.base(t);var plan=Charter.plan(t);
+            var shop=plan.shop(place,at,t.made);
+            if(shop!=null)return service(shop.point().profile());
+            for(var entry:plan.homes)if(entry.rank()<=t.made){
                 var home=entry.home();
                 if(place.at(home.jobX(),home.floor()+1,home.jobZ()).equals(at))return Goods.FARM;
             }
@@ -145,15 +147,27 @@ public final class Counters {
     }
     private static Counter township(Watch w,Expanse.Town t,BlockPos pos){
         var site=Charter.base(t);var plan=Charter.plan(t);
+        var shop=plan.shop(site,pos,t.made);
+        if(shop!=null){
+            var point=shop.point();var stand=point.feet(site);
+            if(!w.world.getBlockState(pos).is(shop.state().getBlock()))return null;
+            boolean ready=Watch.loaded(w.world,stand,0)&&Watch.clear(w.world,stand);
+            int services=service(point.profile())|(t.made>=6?WORKSHOP:0);
+            return local(w,t,site,plan.homes.get(shop.slot()).home(),shop.slot(),services,ready);
+        }
         for(int i=0;i<plan.homes.size();i++){
             var entry=plan.homes.get(i);var b=entry.home();
             if(entry.rank()>t.made||!site.at(b.jobX(),b.floor()+1,b.jobZ()).equals(pos))continue;
-            LivingEntity keeper=Landmarks.house(w.world,site,b)&&!w.court.stopped(t)?
-                    villager(w,w.book.household(t.id,i)):null;
             int services=FARM|(t.made>=3?SMITH:0)|(t.made>=4?EXCHANGE|GUILD|BOOKS:0)|(t.made>=6?WORKSHOP:0);
-            return new Counter(Justice.FRONTIER+t.id,i,t.builder,t.occupier,services,keeper,null,null,t.seal);
+            return local(w,t,site,b,i,services,true);
         }
         return null;
+    }
+    /** A public stall and its household desk share one inventory through vacancies and changes of flag. */
+    private static Counter local(Watch w,Expanse.Town t,Site site,Blueprint.Bed home,int slot,int services,boolean ready){
+        LivingEntity keeper=ready&&Landmarks.house(w.world,site,home)&&!w.court.stopped(t)?
+                villager(w,w.book.household(t.id,slot)):null;
+        return new Counter(Justice.FRONTIER+t.id,slot,t.builder,t.occupier,services,keeper,null,null,t.seal);
     }
 
     static Policy policy(ServerPlayer player,int owner){

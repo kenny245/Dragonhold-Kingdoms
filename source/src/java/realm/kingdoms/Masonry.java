@@ -139,7 +139,7 @@ final class Masonry {
                 moveAside(mob,at);
         return !occupants.isEmpty();
     }
-    private void decorate(Expanse.Town t,BlockPos at){
+    private void decorate(Expanse.Town t,BlockPos at,Charter.Task task){
         var be=w.getBlockEntity(at);
         if(be instanceof BannerBlockEntity banner){
             banner.load(Devices.heraldry(t.fallen()?7:t.occupier));
@@ -147,7 +147,12 @@ final class Masonry {
             String[] lines={"◇  拓 境  ◇",t.name,t.fallen()?"无主荒镇":Crown.of(t.occupier).name(),"建于第 "+(1+t.founded/Expanse.DAY)+" 日"};
             for(int i=0;i<lines.length;i++)sign.setMessage(i,new TextComponent(lines[i]));
         }else if(be instanceof ChestBlockEntity chest){
-            chest.setLootTable(net.minecraft.world.level.storage.loot.BuiltInLootTables.VILLAGE_PLAINS_HOUSE,w.getSeed()^at.asLong());
+            if(t.layout==0)chest.setLootTable(net.minecraft.world.level.storage.loot.BuiltInLootTables.VILLAGE_PLAINS_HOUSE,w.getSeed()^at.asLong());
+            else{
+                var mark=Charter.plan(t).loot.get(task);
+                if(mark!=null&&mark.phase()==t.made+1)Discovery.assign(chest,w.getSeed(),t.builder,
+                    "border/"+t.id+"/"+t.layout+"/"+mark.district()+"/"+mark.id(),mark.profile());
+            }
         }
         if(be!=null){be.setChanged();var s=w.getBlockState(at);w.sendBlockUpdated(at,s,s,Block.UPDATE_CLIENTS);}
     }
@@ -163,8 +168,8 @@ final class Masonry {
                 var banner=Registry.BLOCK.get(ResourceLocation.tryParse("minecraft:"+(t.fallen()?"gray":Crown.of(id).dye())+"_wall_banner"));
                 if(!(banner instanceof WallBannerBlock))continue;
                 if(state.getBlock()!=banner)w.setBlock(at,banner.withPropertiesOf(state),FLAGS);
-                decorate(t,at);
-            }else if(state.getBlock() instanceof SignBlock)decorate(t,at);
+                decorate(t,at,job);
+            }else if(state.getBlock() instanceof SignBlock)decorate(t,at,job);
         }
         for(var task:plan.standards){
             if(!task.state().is(Registry.BLOCK.get(ResourceLocation.tryParse("minecraft:"+Crown.of(t.builder).dye()+"_wool"))))continue;
@@ -269,7 +274,7 @@ final class Masonry {
         }
         if(!next.getCollisionShape(w,at).isEmpty()&&busy(at,at.getY(),at.getY(),probe))return WAIT;
         if(probe)return 0;
-        if(w.setBlock(at,next,FLAGS)&&next.hasBlockEntity())decorate(t,at);
+        if(w.setBlock(at,next,FLAGS)&&next.hasBlockEntity())decorate(t,at,task);
         return 1;
     }
     private void moveAside(Mob mob,BlockPos place){

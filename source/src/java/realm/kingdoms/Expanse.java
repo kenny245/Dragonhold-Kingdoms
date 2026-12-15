@@ -8,7 +8,7 @@ import static realm.kingdoms.Survey.*;
 public final class Expanse {
     public static final int OPEN=0,DRAGON=1,OBSTRUCTED=2,PRIVATE=3,ALARM=4,SIEGE=5,CREW=6,TERRAIN=7,UNLOADED=8,INVALID_WORK=9,UNCERTAIN=10;
     public static final String UNCERTAIN_REASON="保护记录不足，暂无法核实";
-    public static final int PERIOD=1200, DAY=20, CAP=4, LIMIT=32, FIRST_EDITION=2, EDITION=18;
+    public static final int PERIOD=1200, DAY=20, CAP=4, LIMIT=32, FIRST_EDITION=2, EDITION=19;
     public static final String[] RANK={"移民队","营地","农庄","工坊","村镇","关寨","城堡"};
     public static final String[] WORK={"移民抵达","设营","垦田","建工坊","筑民居","修城防","建城堡"};
     public static final String[] SEASONS={"播种季","盛夏","丰收季","霜降季"};
@@ -142,6 +142,14 @@ public final class Expanse {
         }
     }
     public static final class Town {
+        /** Fixed when the charter leaves home. Later surveys and banners do not reissue it. */
+        public final int layout;
+        public Town(){this(0,false);} // Gson and old ledgers always start with DKF2.
+        Town(int builder,boolean continent){
+            this.builder=occupier=builder;
+            layout=continent?latest(builder):0;
+        }
+        static int latest(int builder){return builder==3||builder==7?1:0;}
         public int lord; // 0 = administered by the Crown. Never a flag.
         public int seal;
         public Stores local=new Stores();
@@ -480,7 +488,7 @@ public final class Expanse {
             r.next=world.scouting?turn+1:turn+8;
         if(next.status!=Launch.READY)return next.status;
         var d=next.location;
-        Town t=new Town();t.id=towns.size()+1;t.builder=t.occupier=r.id;
+        Town t=new Town(r.id,continent);t.id=towns.size()+1;
         assign(world,t,d,r.id);
         towns.add(t);r.launches++;
         r.next=turn+12+4*r.launches+dice(world,483+r.id,8)+(r.id==0?(loyalty>=85?-4:loyalty<55?8:0):0);
@@ -994,6 +1002,8 @@ public final class Expanse {
         }
         unique.clear();
         for(Town t:towns){
+            if(t.layout<0||t.layout>(edition>=19&&continent?Town.latest(t.builder):0))
+                throw new IllegalStateException("Unknown border layout "+t.id+"/"+t.layout);
             if(t!=town(t.id)||!unique.add(t.tile())||!(continent?LandGrid.inside(t.x,t.z):Survey.inRange(t.x,t.z))||t.occupier>7||t.occupier< -1||
                t.builder<0||t.builder>7||t.stage< -1||t.stage>6||t.made<0||t.made>6||t.made>Math.max(0,t.stage)||
                t.name==null||t.censusNote==null||t.reason==null||t.biome<0||t.biome>=CLIMATES.length||
