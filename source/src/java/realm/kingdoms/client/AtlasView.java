@@ -2,6 +2,7 @@ package realm.kingdoms.client;
 
 import realm.kingdoms.Gazette;
 import realm.kingdoms.Site;
+import realm.kingdoms.StreetGuide;
 
 /** North-up projection. Offsets stay in doubles until the final point.
  * The historic Northwind image is registered to the old world origin. */
@@ -22,7 +23,7 @@ final class AtlasView {
         return new AtlasView(x,z,r*2.38,issue.wide()?6:5);
     }
     static AtlasView district(Site s){
-        return new AtlasView(s.x(),s.z(),2*s.envelope()+1,s.type()==0?4:2);
+        return new AtlasView(s.x(),s.z(),2*StreetGuide.radius(s)+1,s.districts()&&s.type()==0?4:2);
     }
     double scale(){return SIDE*(1<<zoom)/span;}
     int level(){return zoom;}

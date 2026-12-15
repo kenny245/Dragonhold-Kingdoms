@@ -71,9 +71,9 @@ public final class Compass {
             local=null;gates=List.of();entered=null;
         }
         if(local==null)for(var s:issue.chart()){
-            if(!s.districts()||!issue.known(s)||!StreetMap.nearby(s,p))continue;
+            if(s.house()==0||!issue.known(s)||!StreetMap.nearby(s,p))continue;
             local=s;
-            gates=StreetGuide.stops(s).stream().filter(Stop::entrance).toList();
+            gates=StreetGuide.gates(s);
             break;
         }
         for(var gate:gates)if(Math.abs(gate.feet().getY()-p.getY())<5&&p.distSqr(gate.feet())<=81){
@@ -103,7 +103,7 @@ public final class Compass {
         if(!overworld){
             if(issue!=null||target>=0)reset();
             if(mc.screen instanceof Almanac||mc.screen instanceof FrontierBook||mc.screen instanceof Council||
-               mc.screen instanceof Standing)mc.setScreen(null);
+               mc.screen instanceof Standing||mc.screen instanceof TradeRoads)mc.setScreen(null);
         }else if(issue!=null)arrivalGate(issue,mc.player.blockPosition());
         while(key.consumeClick()){
             if(mc.screen!=null)continue;
@@ -137,7 +137,12 @@ public final class Compass {
         boolean reached=route==null?horizontal<13&&vertical<(district?5:28):horizontal<=1.65&&vertical<=1.25;
         if(!reached)return;
         String message=tr("received",destination());
-        if(district&&issue.known(site))message=tr("arrived",place(site),key.getTranslatedKeyMessage().getString());
+        if(site!=null&&site.house()!=0&&issue.known(site))
+            message=tr("arrived",place(site),key.getTranslatedKeyMessage().getString());
+        if(route!=null&&route.stop.counter()){
+            var p=route.stop.block();
+            message=tr("check.counter",stop(streets.site,route.stop),p.getX(),p.getY(),p.getZ());
+        }
         mc.player.displayClientMessage(new TextComponent("§6◆ §f"+message),true);
         mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_CHIME,1.15f,.55f));
         if(streets!=null&&++leg<itinerary.size())route=streets.new Route(itinerary.get(leg));

@@ -22,7 +22,7 @@ import static realm.kingdoms.client.Compass.*;
 public final class Almanac extends AtlasCanvas {
     private static final int ROWS=7;
     private Gazette issue;
-    private int house,selected;
+    private int house,selected,counterCursor=-1;
     private Site site,supply;
     private final AtlasView continent;
     private AtlasView view;
@@ -49,14 +49,19 @@ public final class Almanac extends AtlasCanvas {
         var latest=Gazette.client;
         if(mc.player==null||mc.level==null||mc.level.dimension()!=Level.OVERWORLD||latest==null)return false;
         for(var place:latest.chart()){
-            if(!place.districts()||!latest.known(place)||!StreetMap.nearby(place,mc.player.blockPosition()))continue;
-            var map=new Almanac(latest,place);
-            if(!map.openStreets())return false;
-            map.back=from;
-            mc.setScreen(map);
-            return true;
+            if(place.house()==0||!latest.known(place)||!StreetMap.nearby(place,mc.player.blockPosition()))continue;
+            return openAt(from,place);
         }
         return false;
+    }
+    static boolean openAt(Screen from,Site place){
+        var latest=Gazette.client;
+        if(latest==null||place==null||!place.equals(latest.find(place.key()))||!latest.known(place))return false;
+        var map=new Almanac(latest,place);
+        if(!map.openStreets())return false;
+        map.back=from;
+        Minecraft.getInstance().setScreen(map);
+        return true;
     }
     private BlockPos player(){return minecraft.player.blockPosition();}
     private void choose(int h,int type){
@@ -89,7 +94,7 @@ public final class Almanac extends AtlasCanvas {
         }
         turn();
     }
-    private boolean available(){return site!=null&&site.districts()&&issue.known(site);}
+    private boolean available(){return site!=null&&site.house()!=0&&issue.known(site);}
     private boolean openStreets(){
         if(!available())return false;
         streets=active(site);
@@ -99,9 +104,10 @@ public final class Almanac extends AtlasCanvas {
         plate=art(streets.texture);
         var tracked=tracked(site);
         int first=tracked==null?-1:streets.stops.indexOf(tracked);
+        counterCursor=tracked!=null&&tracked.counter()?first:-1;
         if(first<0)for(int i=0;i<streets.stops.size();i++){
             var stop=streets.stops.get(i);
-            if(stop.kind().equals("shop")&&stop.profile().equals("market")){first=i;break;}
+            if(stop.counter()){first=i;break;}
         }
         select(Math.max(0,first));
         showTour=active(site)!=null&&touring();
@@ -120,7 +126,7 @@ public final class Almanac extends AtlasCanvas {
     private String lockReason(){
         if(site==null)return tr("unset");
         if(site.house()==0)return tr("home.tip");
-        return tr(site.districts()?"visit":"legacy");
+        return tr("visit");
     }
     private void note(String message){notice=message;remaining=65;}
     @Override public void tick(){
@@ -153,12 +159,25 @@ public final class Almanac extends AtlasCanvas {
     }
     private void navigate(int index){
         select(index);
+        counterCursor=preview.stop.counter()?index:-1;
         if(preview.stop.equals(tracked(site)))clear();else follow(streets,List.of(preview.stop));
         turn();
     }
     private void guide(){
         if(streets!=null)navigate(selected);
         else if(site!=null)navigate(site);
+    }
+    private void nextCounter(){
+        if(!available()){note(lockReason());return;}
+        if(streets==null&&!openStreets()){note(tr("missing"));return;}
+        int first=counterCursor+1;
+        for(int n=0;n<streets.stops.size();n++){
+            int i=(n+first)%streets.stops.size();
+            var s=streets.stops.get(i);
+            if(!s.counter())continue;
+            select(i);counterCursor=i;follow(streets,List.of(s));turn();return;
+        }
+        note(tr("no.counter"));
     }
     private void gateBearing(){
         if(streets==null)return;
@@ -334,7 +353,7 @@ public final class Almanac extends AtlasCanvas {
         g.translate(view.px(view.originX),view.py(view.originZ),0);
         if(streets!=null)g.mulPose(Vector3f.ZP.rotationDegrees(90*site.turn()));
         int d=SIDE<<view.level();
-        int units=streets==null?1024:site.envelope()*2+1;
+        int units=streets==null?1024:StreetGuide.radius(site)*2+1;
         image(g,streets==null?NORTH:plate,-d/2,-d/2,d,d,units,units);
         g.popPose();
     }
@@ -463,6 +482,7 @@ public final class Almanac extends AtlasCanvas {
             area(PANEL,171,PW,13,supply==null?tr("no.supply.tip"):tr("supply.tip",place(supply)),
                 halt==null?null:()->navigate(halt));
             text(g,tr(near&&available()?"route.local":"route.info"),PANEL+3,188,PW-6,MUTE);
+            if(near&&available())area(PANEL,185,PW,14,tr("counter.tip"),this::nextCounter);
         }else{
             text(g,tr("unset"),PANEL+3,151,PW-6,RED);
             text(g,tr("no.coordinates"),PANEL+3,171,PW-6,MUTE);
@@ -507,7 +527,10 @@ public final class Almanac extends AtlasCanvas {
             text(g,tr("target",destination()),PANEL+5,236,PW-26,GOLD);
             right(g,"×",RIGHT-6,236,14,IVORY);
             area(PANEL,232,PW,15,tr("clear"),()->{clear();turn();});
-        }else mid(g,tr(streets==null?"controls":"street.controls"),PANEL+PW/2,236,PW-4,MUTE);
+        }else if(available()){
+            mid(g,tr("counter.cycle"),PANEL+PW/2,236,PW-4,MUTE);
+            area(PANEL,232,PW,15,tr("counter.tip"),this::nextCounter);
+        }else mid(g,tr("controls"),PANEL+PW/2,236,PW-4,MUTE);
         boolean active=site!=null&&(streets==null?target==site.key():preview.stop.equals(tracked(site)));
         button(g,PANEL,251,96,tr(active?"cancel":"go"),tr("row.tip"),active,site==null?null:this::guide);
         if(streets==null){
@@ -617,6 +640,7 @@ public final class Almanac extends AtlasCanvas {
             case GLFW.GLFW_KEY_M->switchMap();
             case GLFW.GLFW_KEY_H->help();
             case GLFW.GLFW_KEY_B->gateBearing();
+            case GLFW.GLFW_KEY_C->nextCounter();
             case GLFW.GLFW_KEY_L->circuit();
             case GLFW.GLFW_KEY_ESCAPE,GLFW.GLFW_KEY_BACKSPACE->{if(streets!=null&&back==null)mainland();else onClose();}
             case GLFW.GLFW_KEY_LEFT,GLFW.GLFW_KEY_PAGE_UP->flip(-1);

@@ -29,7 +29,8 @@ final class AtlasRoutes {
     static String status(Site site,Stop point){
         if(!point.kind().equals("shop"))return district(point);
         if(grade(site)>=Justice.REFUSE)return tr("refused");
-        return tr("at.counter");
+        var block=point.block();
+        return tr("at.counter",block.getX(),block.getY(),block.getZ());
     }
     private static double distance(BlockPos a,BlockPos b){
         return Math.hypot((double)a.getX()-b.getX(),(double)a.getZ()-b.getZ());

@@ -1,6 +1,6 @@
 """Render district plates and a small pedestrian network from the packed cities.
 
-Run after citypack.py. Reads DKC1 local coordinates only. No game, world or
+Run after citypack.py. Reads DKC1 and DHK1 local coordinates. No game, world or
 image dependencies. No player knowledge or game state is baked into a map.
 """
 import argparse
@@ -79,6 +79,40 @@ class Sheet:
                     y, index = tile.get('bH')
                     cells[x, y, z] = palette[index]
         assert not source.read()
+
+
+class Legacy:
+    """Original occupational blocks have a standing position in each DK record.
+    Never mark the bed, containers, patrol destinations or individual villagers.
+    """
+    def __init__(self, key):
+        h, kind = map(int, key.split('-')[:2])
+        source = Reader((DATA/'plans'/f'{h}_{kind}.dk').read_bytes())
+        magic, self.radius, posts = source.get('4sBB')
+        if magic != b'DHK1':
+            raise ValueError(key)
+        self.key, self.house, self.kind, self.variant = key, h, kind, 0
+        source.read(6*posts)
+        self.gate = (0,1,34 if h>7 else (47,30,21)[kind])
+        self.stops = {'south': ('gate','cart','approach',self.gate)}
+        self.walks, self.restricted = [], set()
+        for i in range(source.get('B')[0]):
+            source.text()
+            x, floor_y, z, _, _, job_x, job_z = source.get('7b')
+            feet = (x,floor_y+1,z)
+            if (job_x-x)**2+(job_z-z)**2>25:
+                raise ValueError((key, i, 'workstation outside reach'))
+            self.stops[str(i+1)] = ('shop','counter','workstation',feet)
+        palette = [source.text() for _ in range(source.size())]
+        self.cells = {}
+        for _ in range(source.get('I')[0]):
+            x,z,margin,count = source.get('bbBB')
+            for _ in range(count):
+                y,v = source.get('BH')
+                if not margin:
+                    self.cells[x,y,z] = palette[v]
+        if source.read():
+            raise ValueError(key+' trailing data')
 
 
 @lru_cache(None)
@@ -174,7 +208,8 @@ def network(sheet):
 
 # Palettes for the low eaves, steep roof ridges and copper-rich workshops.
 ROOFS = [(0, 0, 0), (64, 93, 116), (98, 80, 123), (170, 75, 44),
-         (72, 105, 73), (54, 127, 123), (175, 84, 54), (66, 68, 74)]
+         (72, 105, 73), (54, 127, 123), (175, 84, 54), (66, 68, 74),
+         (79, 124, 128), (179, 92, 58), (114, 61, 54)]
 
 
 @lru_cache(None)
@@ -264,7 +299,7 @@ def roofscape(sheet, nodes):
 
 
 def compile_sheet(key, check):
-    p = Sheet(key)
+    p = Legacy(key) if key.endswith('-L') else Sheet(key)
     graph, nodes = network(p)
     art = roofscape(p, nodes)
     for target, binary in ((ROADS/(key+'.dkr'), graph), (FOLDER/(key.lower()+'.png'), art)):
@@ -281,7 +316,11 @@ if __name__ == '__main__':
     args = argparse.ArgumentParser(description=__doc__)
     args.add_argument('houses', type=int, nargs='*')
     args.add_argument('--check', action='store_true')
+    args.add_argument('--legacy-only', action='store_true')
     opts = args.parse_args()
-    for item in (CITIES/'index.txt').read_text(encoding='ascii').splitlines():
+    names = [path.stem.replace('_','-')+'-L' for path in sorted((DATA/'plans').glob('*.dk'))]
+    if not opts.legacy_only:
+        names.extend((CITIES/'index.txt').read_text(encoding='ascii').splitlines())
+    for item in names:
         if not opts.houses or int(item.split('-')[0]) in opts.houses:
             compile_sheet(item, opts.check)

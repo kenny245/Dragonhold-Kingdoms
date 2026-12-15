@@ -17,7 +17,7 @@ final class StreetMap {
     private final int[][] links;
 
     static StreetMap open(Site site){
-        String name=site.house()+"-"+site.type()+"-"+(char)('A'+site.variant()-1);
+        String name=site.house()+"-"+site.type()+"-"+(site.districts()?(char)('A'+site.variant()-1):'L');
         List<Stop> stops=StreetGuide.stops(site);
         try(var raw=Site.class.getResourceAsStream("streets/"+name+".dkr")){
             if(raw==null)throw new IOException("No walking map");
@@ -33,7 +33,7 @@ final class StreetMap {
         this.stops=stops;
         texture="streets/"+name.toLowerCase(Locale.ROOT);
         if(in.readInt()!=0x444b5231||in.readUnsignedByte()!=site.house()||
-           in.readUnsignedByte()!=site.type()||in.readUnsignedByte()!=site.variant())
+           in.readUnsignedByte()!=site.type()||in.readUnsignedByte()!=(site.districts()?site.variant():0))
             throw new IOException("District mismatch");
         int n=in.readUnsignedShort(),edges=in.readUnsignedShort();
         if(n<1||n>16384||edges>32768)throw new IOException("Invalid street count");
@@ -41,7 +41,7 @@ final class StreetMap {
         links=new int[n][4];
         for(int i=0;i<n;i++){
             int x=in.readShort(),y=in.readShort(),z=in.readShort();
-            if(Math.abs(x)>site.envelope()||Math.abs(z)>site.envelope()||y< -32||y>121)
+            if(Math.abs(x)>StreetGuide.radius(site)||Math.abs(z)>StreetGuide.radius(site)||y< -32||y>121)
                 throw new IOException("Outside district");
             feet[i]=site.at(x,y,z);
             Arrays.fill(links[i],-1);
@@ -65,7 +65,7 @@ final class StreetMap {
         return -1;
     }
     static boolean nearby(Site s,BlockPos p){
-        int r=s.envelope()+8;
+        int r=StreetGuide.radius(s)+8;
         return Math.abs((long)p.getX()-s.x())<=r&&Math.abs((long)p.getZ()-s.z())<=r;
     }
     private static double gap(BlockPos a,BlockPos b){

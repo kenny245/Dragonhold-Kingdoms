@@ -44,25 +44,42 @@ public final class StreetChecks {
                 int[] a=Arrays.stream(line.split("\\s+")).mapToInt(Integer::parseInt).toArray();
                 var place=new Site(a[0],a[1],a[2],a[3],a[4],a[5]);
                 check(place.waypoint().equals(place.at(0,1,place.approach())),"old gate");
-                check(StreetGuide.stops(place).isEmpty(),"legacy streets");
+                if(a[0]==0)check(StreetGuide.stops(place).isEmpty(),"no automatic orange buildings");
+                else plans(a[0]+"-"+a[1]+"-L");
                 inputs++;
             }
         }
     }
     static void plans(String key)throws Exception{
         var row=key.split("-");
-        int h=Integer.parseInt(row[0]),t=Integer.parseInt(row[1]),v=row[2].charAt(0)-64;
+        boolean legacy=row[2].equals("L");
+        int h=Integer.parseInt(row[0]),t=Integer.parseInt(row[1]),v=legacy?0:row[2].charAt(0)-64;
         int previous=-1;
         for(int turn=0;turn<4;turn++){
-            var site=new Site(h,t,-4113,65,-8193,turn,v,true);
+            var site=new Site(h,t,-4113,65,-8193,turn,v,!legacy);
             var map=StreetMap.open(site);
             check(map!=null&&map.stops.get(0).feet().equals(site.waypoint()),key+" gate");
             check(map.gate(site.waypoint()).equals(map.stops.get(0)),key+" entry");
+            if(legacy){
+                var frozen=new Site(h,t,site.x(),site.y(),site.z(),turn,1,false);
+                check(StreetGuide.radius(frozen)==site.radius(),"CP1 keeps original footprint");
+                check(StreetMap.open(frozen).stops.equals(map.stops),"CP1 keeps workstations");
+                var desks=realm.kingdoms.Blueprint.forSite(site).beds;
+                check(map.stops.size()==desks.size()+1,"all workstations");
+                for(int i=0;i<desks.size();i++){
+                    var b=desks.get(i);
+                    var s=map.stops.get(i+1);
+                    check(s.original()&&s.block().equals(site.at(b.jobX(),b.floor()+1,b.jobZ())),"workstation");
+                    check(s.feet().equals(site.at(b.x(),b.floor()+1,b.z())),"workstation access");
+                    check(!s.district().isEmpty(),"block name");
+                }
+            }
             int total=0;
             for(var stop:map.stops){
                 var q=stop.feet();
                 check(Set.of("shop","gate","relief","landmark","court","dock","delivery").contains(stop.kind()),"private point");
                 check(StreetMap.nearby(site,q),"in envelope");
+                if(stop.counter())check(stop.block().distSqr(q)<=25,"counter outside interaction range");
                 var route=map.new Route(stop);
                 var way=route.from(site.waypoint());
                 check(!way.approach()&&way.corners().get(0).equals(site.waypoint()),key+" origin");

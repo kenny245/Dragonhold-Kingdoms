@@ -17,6 +17,7 @@ public final class AtlasNames {
     public static String realm(int house){return tr("realm."+house);}
     public static String badge(int house){return tr("badge."+house);}
     public static String place(Site site){return tr("place."+site.key());}
+    public static String capital(int house){return tr("place."+(3*house));}
     static String kind(Site s){
         return tr(s.house()==0?"seat":s.house()>7?"independent":"kind."+s.type());
     }
@@ -36,6 +37,12 @@ public final class AtlasNames {
         return tr("gate."+(Math.abs(x)>Math.abs(z)?(x<0?1:3):(z>0?0:2)));
     }
     static String stop(Site s,Stop at){
+        if(at.original()){
+            var p=at.block();
+            double yaw=Math.atan2(s.x()-p.getX(),p.getZ()-s.z());
+            int side=Math.floorMod((int)Math.round(yaw*4/Math.PI),8);
+            return tr("counter",district(at),tr("direction."+side));
+        }
         return switch(at.kind()){
             case "gate"->gate(s,at.feet());
             case "shop"->optional("service."+at.profile(),"shop");
@@ -45,6 +52,7 @@ public final class AtlasNames {
         };
     }
     static String district(Stop point){
+        if(point.original())return I18n.exists(point.district())?I18n.get(point.district()):tr("workstation");
         return optional("district."+point.district(),point.kind());
     }
     static String restriction(Gazette map){
