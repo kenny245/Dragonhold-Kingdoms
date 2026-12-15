@@ -62,6 +62,8 @@ public final class Counters {
             if(!t.surveyed||t.made<2||t.fallen()||Math.abs(t.x-pos.getX())>30||Math.abs(t.z-pos.getZ())>30)continue;
             return township(watch,t,pos);
         }
+        // The meeting point has no blueprint and never enters the chunk index.
+        for(var seat:watch.chart.sites)if(seat.key()==0)return HomeCounter.find(watch.world,seat,pos);
         return null;
     }
     private static Counter fixed(Watch w,Site site,BlockPos pos){
