@@ -132,11 +132,12 @@ public final class Compass {
         if(target>=128&&!Chronicle.current.town(target-128).surveyed)return;
         double horizontal=Math.hypot(goal.getX()+.5-mc.player.getX(),goal.getZ()+.5-mc.player.getZ());
         double vertical=Math.abs(mc.player.getY()-goal.getY());
-        boolean reached=route==null?horizontal<13&&vertical<28:horizontal<=1.65&&vertical<=1.25;
+        Site site=issue.find(target);
+        boolean district=site!=null&&site.districts();
+        boolean reached=route==null?horizontal<13&&vertical<(district?5:28):horizontal<=1.65&&vertical<=1.25;
         if(!reached)return;
         String message=tr("received",destination());
-        Site site=issue.find(target);
-        if(site!=null&&site.districts())message=tr("arrived",place(site),key.getTranslatedKeyMessage().getString());
+        if(district&&issue.known(site))message=tr("arrived",place(site),key.getTranslatedKeyMessage().getString());
         mc.player.displayClientMessage(new TextComponent("§6◆ §f"+message),true);
         mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_CHIME,1.15f,.55f));
         if(streets!=null&&++leg<itinerary.size())route=streets.new Route(itinerary.get(leg));

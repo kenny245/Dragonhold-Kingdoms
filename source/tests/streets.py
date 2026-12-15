@@ -3,7 +3,8 @@ Run build.py first. No Forge application, world, renderer or native game window 
 """
 import json
 import os
-from quiet import CACHE, QA, ROOT, J17, compile_to, run, setup
+import re
+from quiet import CACHE, QA, ROOT, J17, INST, ID, compile_to, run, setup
 
 data = ROOT/'src/resources'
 lang = data/'assets/dragonkingdoms/lang'
@@ -15,6 +16,10 @@ for code in ('en_us','zh_cn'):
     labels.append({k[len(prefix):]: v for k,v in table.items() if k.startswith(prefix)})
 en, cn = labels
 assert set(en) == set(cn) and all(v.count('%s')==cn[k].count('%s') for k,v in en.items())
+for name in ['AtlasNames','AtlasRoutes','AtlasCanvas','Almanac','Compass']:
+    code = (ROOT/'src/java/realm/kingdoms/client'/(name+'.java')).read_text(encoding='utf8')
+    for key in re.findall(r'\btr\("([^"]+)"\s*[,)]', code):
+        assert key in en, (name, 'untranslated key', key)
 for h,country in enumerate(roster):
     assert cn[f'realm.{h}']==country['name'] and cn[f'badge.{h}']==country['badge']
     for i,name in enumerate(country['places']):
@@ -24,7 +29,7 @@ print('Bilingual atlas keys',len(cn), 'sites',sum(len(c['places']) for c in rost
 out = QA/'streets'
 out.mkdir(exist_ok=True,parents=True)
 libs = setup()
-cp = [CACHE/'main-dev.jar', data, CACHE/'official.jar', *libs]
+cp = list(dict.fromkeys([CACHE/'main-dev.jar', data, CACHE/'official.jar', *libs, INST/(ID+'.jar')]))
 compile_to([ROOT/'tests/StreetChecks.java'],out,cp)
 run([J17,'-Dfile.encoding=UTF-8','-Djava.awt.headless=true','-XX:ActiveProcessorCount=2','-Xmx440M',
      '-cp',os.pathsep.join(map(str,[out,*cp])),'realm.kingdoms.client.StreetChecks'],cwd=out)

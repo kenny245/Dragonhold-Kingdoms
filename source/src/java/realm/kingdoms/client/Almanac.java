@@ -31,7 +31,7 @@ public final class Almanac extends AtlasCanvas {
     private ResourceLocation plate;
     private Screen back;
     private int dragX,dragY;
-    private boolean held,dragged;
+    private boolean held,dragged,showTour;
     private String notice="";
     private int remaining;
     private final List<Box> occupied=new ArrayList<>();
@@ -60,6 +60,7 @@ public final class Almanac extends AtlasCanvas {
     }
     private BlockPos player(){return minecraft.player.blockPosition();}
     private void choose(int h,int type){
+        tags.clear();
         house=last=Math.floorMod(h,Crown.ALL.length);
         site=issue.find(house*3+type);
         if(site==null)site=issue.find(house*3);
@@ -67,6 +68,7 @@ public final class Almanac extends AtlasCanvas {
     }
     private void focus(BlockPos p){view.center(p.getX(),p.getZ());}
     private void select(int row){
+        tags.clear();showTour=false;
         selected=Math.floorMod(row,streets.stops.size());
         preview=streets.new Route(streets.stops.get(selected));
         if(view.level()>0)focus(preview.stop.feet());
@@ -102,9 +104,11 @@ public final class Almanac extends AtlasCanvas {
             if(stop.kind().equals("shop")&&stop.profile().equals("market")){first=i;break;}
         }
         select(Math.max(0,first));
+        showTour=active(site)!=null&&touring();
         return true;
     }
     private void mainland(){
+        tags.clear();showTour=false;
         streets=null;preview=null;plate=null;view=continent;
     }
     private void switchMap(){
@@ -128,8 +132,15 @@ public final class Almanac extends AtlasCanvas {
         if(latest!=issue){
             var old=site;
             issue=latest;
+            tags.clear();
             site=issue.find(house*3+(old==null?0:old.type()));
             if(streets!=null&&(!Objects.equals(site,old)||!available()))mainland();
+        }
+        if(showTour&&touring()&&active(site)==streets){
+            var next=tracked(site);
+            if(next!=null&&!preview.stop.equals(next)){
+                select(streets.stops.indexOf(next));showTour=true;
+            }
         }
     }
     @Override public void onClose(){minecraft.setScreen(back);}
@@ -158,7 +169,7 @@ public final class Almanac extends AtlasCanvas {
     private void circuit(){
         if(streets==null)return;
         if(active(site)!=null&&touring())clear();
-        else{select(0);follow(streets,StreetGuide.circuit(streets.stops));}
+        else{select(0);follow(streets,StreetGuide.circuit(streets.stops));showTour=true;}
         turn();
     }
 
@@ -166,10 +177,16 @@ public final class Almanac extends AtlasCanvas {
         return "X "+p.getX()+"   Y "+p.getY()+"   Z "+p.getZ();
     }
     private String bearing(BlockPos p){
-        return direction(p)+"  "+tr("blocks",distance(p));
+        int d=distance(p);
+        if(d==0){
+            int climb=p.getY()-player().getY();
+            return Math.abs(climb)<2?tr("here"):tr(climb>0?"up":"down",Math.abs(climb));
+        }
+        return direction(p)+"  "+tr("blocks",d);
     }
     private int nearest(int mx,int my){
         if(!inside(mx,my))return -1;
+        for(var tag:tags)if(tag.box.contains(mx,my))return tag.id;
         double best=Double.MAX_VALUE;
         int near=-1;
         int count=streets==null?issue.chart().size():streets.stops.size();
@@ -185,20 +202,38 @@ public final class Almanac extends AtlasCanvas {
         }
         return near;
     }
-    private void label(PoseStack g,String name,BlockPos p,boolean focus){
+    private record Tag(Box box,int id){}
+    private final List<Tag> tags=new ArrayList<>();
+    // Keep the mark inside the label's horizontal (or vertical) extent. Slide
+    // the name sideways to miss nearby village symbols before moving it away.
+    private void label(PoseStack g,String name,BlockPos p,boolean focus,int id){
         int x=view.px(p.getX()),y=view.py(p.getZ());
         if(!inside(x,y))return;
-        int w=Math.min(90,font.width(name)+7);
-        int gap=streets==null?11:7;
-        for(int i=0;i<4;i++){
-            int ax=i==2?x+gap:i==3?x-gap-w:x-w/2;
-            int ay=i==0?y+gap:i==1?y-gap-13:y-6;
-            Box test=new Box(ax-1,ay-1,w+2,15);
+        int w=Math.min(87,font.width(name)+7);
+        int gap=streets==null?(focus?13:10):7;
+        int shift=Math.max(0,w/2-5);
+        for(int d=gap;d<=gap+8;d+=4)for(int i=0;i<12;i++){
+            int ax=x-w/2,ay=y-6;
+            if(i<8){
+                int offset=switch(i/2){case 1->shift;case 2->-shift;case 3->shift/2;default->0;};
+                ax=Math.max(LEFT+2,Math.min(END-w-2,ax+offset));
+                ay=i%2==0?y+d:y-d-13;
+                if(x<ax||x>ax+w)continue;
+            }else{
+                ax=i%2==0?x+d:x-d-w;
+                if(i>=10)ay+=4;
+            }
             if(ax<=LEFT+1||ax+w>=END-1||ay<=TOP+1||ay+13>=END-1)continue;
+            var test=new Box(ax-1,ay-1,w+2,15);
             boolean blocked=false;
             for(var b:occupied)if(b.meets(test)){blocked=true;break;}
             if(blocked)continue;
             occupied.add(test);
+            tags.add(new Tag(test,id));
+            if(d>gap){
+                if(i<8)rect(g,x,i%2==0?y+gap:ay+13,1,d-gap,0xff80572f);
+                else rect(g,i%2==0?x+gap:ax+w,y,d-gap,1,0xff80572f);
+            }
             box(g,ax,ay,w,13,focus?GOLD:0xff80572f,focus?INK:0xeef5dfaf);
             mid(g,name,ax+w/2,ay+3,w-5,focus?GOLD:0xff452e20);
             return;
@@ -262,7 +297,7 @@ public final class Almanac extends AtlasCanvas {
         occupied.add(new Box(x-6,y-6,13,13));
     }
     private void pins(PoseStack g,int hover){
-        occupied.clear();
+        occupied.clear();tags.clear();
         occupied.add(new Box(LEFT,TOP,80,23));
         occupied.add(new Box(CENTER-8,TOP,16,18));
         occupied.add(new Box(END-65,TOP,65,23));
@@ -272,10 +307,10 @@ public final class Almanac extends AtlasCanvas {
             for(var s:issue.chart())if(!s.equals(site)&&s.type()==0)placePin(g,s,hover);
             if(site!=null)placePin(g,site,hover);
             playerPin(g);
-            if(site!=null)label(g,place(site),site.waypoint(),true);
-            if(supply!=null)label(g,place(supply),supply.waypoint(),false);
+            if(site!=null)label(g,place(site),site.waypoint(),true,site.key());
+            if(supply!=null)label(g,place(supply),supply.waypoint(),false,supply.key());
             for(var s:issue.chart())if(!s.equals(site)&&!s.equals(supply)&&(s.type()==0||view.level()>1))
-                label(g,place(s),s.waypoint(),false);
+                label(g,place(s),s.waypoint(),false,s.key());
             var at=issue.find(hover);
             if(at!=null)tip=place(at)+"  /  "+kind(at)+"   "+bearing(at.waypoint())+"\n"+
                 coordinates(at.waypoint())+"\n"+tr("pin.tip");
@@ -283,10 +318,10 @@ public final class Almanac extends AtlasCanvas {
             for(int i=streets.stops.size()-1;i>=0;i--)if(i!=selected)streetPin(g,i,hover);
             streetPin(g,selected,hover);
             if(StreetMap.nearby(site,player()))playerPin(g);
-            label(g,stop(site,preview.stop),preview.stop.feet(),true);
+            label(g,stop(site,preview.stop),preview.stop.feet(),true,selected);
             for(int i=0;i<Math.min(4,streets.stops.size());i++){
                 Stop s=streets.stops.get(i);
-                if(i!=selected)label(g,stop(site,s),s.feet(),false);
+                if(i!=selected)label(g,stop(site,s),s.feet(),false,i);
             }
             if(hover>=0)tip=stopDetail(streets.stops.get(hover))+"\n"+tr("pin.tip");
         }
@@ -420,21 +455,27 @@ public final class Almanac extends AtlasCanvas {
             text(g,coordinates(p),PANEL+3,159,147,IVORY);
             right(g,site.house()==0?tr("meet"):gate(site,p),RIGHT-3,159,74,GOLD);
             area(PANEL,139,PW,32,site.house()==0?tr("home.tip"):tr("gate.tip"),null);
-            String via=supply==null?tr("no.supply"):tr("supply",place(supply));
+            boolean near=distance(p)<300;
+            String via=supply==null?tr("no.supply"):near&&site.house()==0?
+                tr("start.supply",place(supply),bearing(supply.waypoint())):tr("supply",place(supply));
             text(g,via,PANEL+3,174,PW-6,supply==null?MUTE:MINT);
             Site halt=supply;
             area(PANEL,171,PW,13,supply==null?tr("no.supply.tip"):tr("supply.tip",place(supply)),
                 halt==null?null:()->navigate(halt));
-            text(g,tr("route.info"),PANEL+3,188,PW-6,MUTE);
+            text(g,tr(near&&available()?"route.local":"route.info"),PANEL+3,188,PW-6,MUTE);
         }else{
             text(g,tr("unset"),PANEL+3,151,PW-6,RED);
             text(g,tr("no.coordinates"),PANEL+3,171,PW-6,MUTE);
         }
-        String enemies=AtlasRoutes.enemies(house);
-        text(g,enemies,PANEL+3,202,PW-6,RED);
-        area(PANEL,199,PW,13,enemies,null);
+        var enemies=AtlasRoutes.enemies(house);
+        String summary=font.width(enemies.detail())<=PW-6?enemies.detail():
+            enemies.count()==Crown.ALL.length-1?tr("rivals.all"):tr("rivals.count",enemies.count());
+        text(g,summary,PANEL+3,202,PW-6,RED);
+        area(PANEL,199,PW,13,enemies.detail(),null);
         rule(g,214);
-        text(g,tr("visits",Long.bitCount(issue.known()),issue.chart().size()),PANEL+3,220,116,IVORY);
+        int visited=0;
+        for(var entry:issue.chart())if(issue.known(entry))visited++;
+        text(g,tr("visits",visited,issue.chart().size()),PANEL+3,220,116,IVORY);
         right(g,tr("battles",issue.battles()),RIGHT-3,220,104,MUTE);
         area(PANEL,216,PW,15,issue.battles()==0?tr("peace"):issue.headline(),null);
     }
@@ -525,9 +566,12 @@ public final class Almanac extends AtlasCanvas {
         if(id<0)return;
         if(streets==null){
             var at=issue.find(id);
+            if(at==null)return;
             if(guide)navigate(at);
             else{choose(at.house(),at.type());turn();}
-        }else if(guide)navigate(id);else{select(id);turn();}
+        }else if(id<streets.stops.size()){
+            if(guide)navigate(id);else{select(id);turn();}
+        }
     }
     @Override public boolean mouseClicked(double x,double y,int button){
         if(button>1&&key.matchesMouse(button)){onClose();return true;}

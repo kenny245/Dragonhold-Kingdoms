@@ -13,10 +13,12 @@ final class AtlasRoutes {
     static boolean hostile(int a,int b){
         return Crown.foes(a,b);
     }
-    static String enemies(int house){
+    record Rivals(String detail,int count){}
+    static Rivals enemies(int house){
         StringJoiner names=new StringJoiner(" / ");
-        for(int i=0;i<Crown.ALL.length;i++)if(hostile(house,i))names.add(badge(i));
-        return tr("enemies",names.length()==0?tr("none"):names.toString());
+        int count=0;
+        for(int i=0;i<Crown.ALL.length;i++)if(hostile(house,i)){names.add(badge(i));count++;}
+        return new Rivals(tr("enemies",count==0?tr("none"):names.toString()),count);
     }
     private static int grade(Site site){
         var report=Reputation.currentBook;
@@ -37,7 +39,11 @@ final class AtlasRoutes {
     static Site supply(Gazette issue,Site destination,BlockPos player){
         BlockPos end=destination.waypoint();
         double direct=distance(player,end),best=direct*1.16;
-        if(direct<300)return null;
+        if(direct<300){
+            var market=issue.find(3*Crown.MARKET);
+            return destination.house()==Crown.HOME&&market!=null&&grade(market)<Justice.REFUSE&&
+                !hostile(Crown.HOME,Crown.MARKET)?market:null;
+        }
         Site candidate=null;
         for(var s:issue.chart()){
             if(s.key()==destination.key()||s.type()!=Site.VILLAGE&&s.house()!=Crown.MARKET||
@@ -49,6 +55,8 @@ final class AtlasRoutes {
     }
     static void roads(AtlasInk ink,Gazette issue,Site selected,BlockPos player,Site supply){
         if(supply==null)ink.between(player,selected.waypoint(),UNKNOWN);
+        else if(selected.house()==Crown.HOME&&distance(player,selected.waypoint())<300)
+            ink.between(selected.waypoint(),supply.waypoint(),SUGGESTED);
         else{
             ink.between(player,supply.waypoint(),SUGGESTED);
             ink.between(supply.waypoint(),selected.waypoint(),SUGGESTED);

@@ -250,5 +250,10 @@
  "dragonkingdoms.atlas.loop.tip": "从正门出发，按顺序经过市集、旅馆、王廷和商会，沿街返回。小型聚落只经过已有站点。",
  "dragonkingdoms.atlas.keys": "← → 选国   ·   ↑ ↓ 地名   ·   图上滚轮缩放",
  "dragonkingdoms.atlas.street.keys": "← → 翻页   ·   ↑ ↓ 选站   ·   Esc 返回",
- "dragonkingdoms.atlas.help.body": "← → 选国或翻页，↑ ↓ 选地，Enter 或右键指路，Delete 清除。图上滚轮缩放，拖动或 WASD 平移，Home 复位。M 查看到访过的街区，B 返回城门，L 循街巡游。Tab 查拓境，R 查声望。按 %s 收起。"
+ "dragonkingdoms.atlas.help.body": "← → 选国或翻页，↑ ↓ 选地，Enter 或右键指路，Delete 清除。图上滚轮缩放，拖动或 WASD 平移，Home 复位。M 查看到访过的街区，B 返回城门，L 循街巡游。Tab 查拓境，R 查声望。按 %s 收起。",
+ "dragonkingdoms.atlas.rivals.all": "敌旗    其余各方",
+ "dragonkingdoms.atlas.rivals.count": "敌旗    %s 方   ·   悬停查看",
+ "dragonkingdoms.atlas.start.supply": "起步补给   %s   ·   %s",
+ "dragonkingdoms.atlas.route.local": "按 M 查街区与步行路线",
+ "dragonkingdoms.atlas.here": "当前位置"
 }

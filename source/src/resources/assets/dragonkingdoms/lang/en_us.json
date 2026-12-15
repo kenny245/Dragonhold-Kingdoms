@@ -250,5 +250,10 @@
  "dragonkingdoms.atlas.loop.tip": "Walk from the main gate to the market, inn, court and guild, then back. Small sites use only their existing stops.",
  "dragonkingdoms.atlas.keys": "← → Realms    ↑ ↓ Sites    Scroll to zoom",
  "dragonkingdoms.atlas.street.keys": "← → Page    ↑ ↓ Stop    Esc Back",
- "dragonkingdoms.atlas.help.body": "← → realms or pages, ↑ ↓ sites. Enter or right-click to guide, Delete to clear. Scroll over the map to zoom, drag or WASD to pan, Home to reset. M opens visited streets, B returns to the gate, L starts a tour. Tab for frontier, R for standing, %s closes."
+ "dragonkingdoms.atlas.help.body": "← → realms or pages, ↑ ↓ sites. Enter or right-click to guide, Delete to clear. Scroll over the map to zoom, drag or WASD to pan, Home to reset. M opens visited streets, B returns to the gate, L starts a tour. Tab for frontier, R for standing, %s closes.",
+ "dragonkingdoms.atlas.rivals.all": "Rivals    All other banners",
+ "dragonkingdoms.atlas.rivals.count": "Rivals    %s banners   ·   Hover for names",
+ "dragonkingdoms.atlas.start.supply": "First stop   %s   ·   %s",
+ "dragonkingdoms.atlas.route.local": "M shows local stops and walking routes",
+ "dragonkingdoms.atlas.here": "Here"
 }

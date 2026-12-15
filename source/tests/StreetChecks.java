@@ -11,7 +11,7 @@ import static realm.kingdoms.client.AtlasView.*;
 
 /** Uses vanilla's named registry and the release data. No renderer or world. */
 public final class StreetChecks {
-    static int inputs,displays,journeys;
+    static int inputs,displays,journeys,pairs;
     static void check(boolean valid,String what){
         if(!valid)throw new AssertionError(what);
     }
@@ -78,6 +78,13 @@ public final class StreetChecks {
                     steps+=dx+dz;
                 }
                 check(steps==way.steps(),key+" step count");
+                for(var start:map.stops){
+                    var between=route.from(start.feet());
+                    check(!between.approach()&&between.corners().get(0).equals(start.feet()),key+" disconnected stop");
+                    check(between.corners().get(between.corners().size()-1).equals(q),key+" wrong destination");
+                    check(between.steps()>=Math.abs(q.getY()-start.feet().getY()),key+" floor change");
+                    pairs++;
+                }
                 check(route.from(q).steps()==0,key+" arrival");
                 check(route.from(new BlockPos(29500000,80,-28500000)).approach(),key+" distant");
                 total+=steps;
@@ -101,6 +108,6 @@ public final class StreetChecks {
         try(var reader=new BufferedReader(new InputStreamReader(Site.class.getResourceAsStream("cities/index.txt")))){
             for(String name;(name=reader.readLine())!=null;)plans(name);
         }
-        System.out.println("Historic sites "+inputs+", projection checks "+displays+", district round trips "+journeys);
+        System.out.println("Historic sites "+inputs+", projection checks "+displays+", district round trips "+journeys+", pairs "+pairs);
     }
 }
