@@ -103,7 +103,7 @@ public final class Compass {
         if(!overworld){
             if(issue!=null||target>=0)reset();
             if(mc.screen instanceof Almanac||mc.screen instanceof FrontierBook||mc.screen instanceof Council||
-               mc.screen instanceof Standing||mc.screen instanceof TradeRoads)mc.setScreen(null);
+               mc.screen instanceof Standing||mc.screen instanceof TradeRoads||mc.screen instanceof YardBook)mc.setScreen(null);
         }else if(issue!=null)arrivalGate(issue,mc.player.blockPosition());
         while(key.consumeClick()){
             if(mc.screen!=null)continue;

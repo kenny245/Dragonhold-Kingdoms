@@ -77,7 +77,7 @@ public final class StreetChecks {
             int total=0;
             for(var stop:map.stops){
                 var q=stop.feet();
-                check(Set.of("shop","gate","relief","landmark","court","dock","delivery").contains(stop.kind()),"private point");
+                check(Set.of("shop","gate","relief","landmark","court","dock","delivery","extension").contains(stop.kind()),"private point");
                 check(StreetMap.nearby(site,q),"in envelope");
                 if(stop.counter())check(stop.block().distSqr(q)<=25,"counter outside interaction range");
                 var route=map.new Route(stop);

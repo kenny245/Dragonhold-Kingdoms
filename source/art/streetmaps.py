@@ -13,7 +13,7 @@ import zlib
 from citycheck import STEP, block, clear, floor
 from livery import ART, DATA
 
-PUBLIC = {'gate', 'court', 'shop', 'landmark', 'relief', 'delivery', 'dock'}
+PUBLIC = {'gate', 'court', 'shop', 'landmark', 'relief', 'delivery', 'dock', 'extension'}
 CITIES = DATA/'cities'
 FOLDER = ART/'gui'/'streets'
 ROADS = DATA/'streets'
@@ -44,7 +44,7 @@ class Sheet:
         for _ in range(source.size()):
             role, name, profile, district = [source.text() for _ in range(4)]
             at, feet = source.get('hhh'), source.get('hhh')
-            if source.get('B')[0]:
+            if source.get('B')[0] and role!='extension':
                 continue
             if role in PUBLIC:
                 stops[name] = role, profile, district, feet

@@ -49,7 +49,10 @@ public final class TownFeature extends Feature<NoneFeatureConfiguration> {
         for(int z=z0;z<z0+16;z++)for(int x=x0;x<x0+16;x++){
             int a=x-p.x(),b=z-p.z();
             var col=plan.column(p.dx(a,-b),-p.dz(a,-b));
-            if(col!=null&&write(region,p,x,z,col,plan.palette))put++;
+            if(col!=null&&write(region,p,x,z,col,plan.palette)){
+                put++;
+                if(p.house()>=8)Discovery.rest(region,p,x,z,FLAGS);
+            }
         }
         if(put>0){
             // A carved hillside can lose the last block of a whole light
@@ -179,7 +182,10 @@ public final class TownFeature extends Feature<NoneFeatureConfiguration> {
             String[] lines={"◆",p.label(),Crown.of(p.house()).name(),"━  "+Crown.of(p.house()).badge()+"  ━"};
             for(int i=0;i<4;i++)sign.setMessage(i,new TextComponent(lines[i]));
         }else if(entity instanceof ChestBlockEntity chest){
-            if(p.districts())return; // Explicit discovery markers own these chests.
+            if(p.districts()){Discovery.city(chest,p,level.getSeed());return;}
+            if(p.variant()!=0&&p.house()==Crown.CHAPEL){
+                Discovery.assign(chest,level.getSeed(),p.house(),"1/24/abbey/"+at.asLong(),"local");return;
+            }
             var loot=p.type()==2?BuiltInLootTables.VILLAGE_ARMORER:p.house()==8?BuiltInLootTables.VILLAGE_TEMPLE:
                 p.house()==5?BuiltInLootTables.VILLAGE_FISHER:BuiltInLootTables.VILLAGE_PLAINS_HOUSE;
             chest.setLootTable(loot,level.getSeed()^at.asLong());

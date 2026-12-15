@@ -31,9 +31,9 @@ public final class StreetGuide {
         if(!site.districts())return original(site);
         var visible=new ArrayList<Stop>();
         for(var p:CityPlan.of(site).points){
-            if(p.phase()!=0)continue;
+            if(p.phase()!=0&&!p.kind().equals("extension"))continue;
             switch(p.kind()){
-                case "gate","court","shop","landmark","relief","delivery","dock"->
+                case "gate","court","shop","landmark","relief","delivery","dock","extension"->
                     visible.add(new Stop(p.id(),p.kind(),p.profile(),p.district(),p.feet(site),p.block(site)));
             }
         }

@@ -34,7 +34,7 @@ public final class TradeScreen extends Screen {
     private int tab,selected,lots=1,confirm,waiting,ox,oy,mx,my;
     private boolean help,enter,done;
     private float scale;
-    private String tip="";
+    private String tip="",receipt="";
     private TradeStatus result=TradeStatus.OK;
     private static String tr(String id,Object... args){return I18n.get("dragonkingdoms.market."+id,args);}
     private static String money(long value){return tr("cash",value);}
@@ -69,6 +69,12 @@ public final class TradeScreen extends Screen {
     private void replace(TradeView view){
         String id=tab!=3&&!choices.isEmpty()?row().id():"";
         int old=selected;
+        // Refresh resets the selector to one batch. Keep the acknowledged
+        // batch count and net change separate from that next quote.
+        if(view.status()==TradeStatus.BOUGHT||view.status()==TradeStatus.SOLD){
+            receipt=tr(view.status()==TradeStatus.BOUGHT?"paid_receipt":"sold_receipt",
+                lots,lots*line().count(),Math.abs(view.wallet()-report.wallet()));
+        }
         report=view;selectTab(tab);
         selected=Math.min(old,Math.max(0,count()-1));
         for(int i=0;i<choices.size();i++)if(report.rows().get(choices.get(i)).id().equals(id))selected=i;
@@ -355,6 +361,7 @@ public final class TradeScreen extends Screen {
         if(waiting>0)return tr("await");
         if(confirm>0)return tr("verify");
         if(result==TradeStatus.SPACE&&report.missing()>0)return tr("need_space",report.missing());
+        if(result==TradeStatus.BOUGHT||result==TradeStatus.SOLD)return receipt;
         if(result!=TradeStatus.OK)return result.message().getString();
         if(tab==3)return tr("route_hint");
         if(count()==0)return "";

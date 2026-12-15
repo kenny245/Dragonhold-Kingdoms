@@ -138,6 +138,10 @@ if __name__=='__main__':
  batches={
   'marketRestart':[('crownTradePrep','crownTradePrepBack'),('crownTradeBag','crownTradeBagBack','crownTradeBagAgain'),
                    ('crownTradeReceipt','crownTradeReceiptBack','crownTradeReceiptAgain')],
+  'supplyStops':[(f'worldSupply{h}',f'worldSupplyBack{h}') for h in (3,7,8,9,10)],
+  'serviceLoss':[('worldServices7','worldServicesLost','worldServicesLostAgain')],
+  'cityServices':[(f'worldServices{h}',) for h in (3,7)],
+  'capitalYards':[(f'worldYardStart{h}',f'worldYardResume{h}',f'worldYardBack{h}') for h in (3,7)],
   'grainRoad':[('worldGrain','worldIron','worldLamp')],
   'convoys':[('worldRoute','worldRouteDue','worldRouteReturn')],
   'markets':[('worldCity','worldCityReopen')],

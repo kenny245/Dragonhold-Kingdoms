@@ -45,6 +45,7 @@ public final class AtlasNames {
         }
         return switch(at.kind()){
             case "gate"->gate(s,at.feet());
+            case "extension"->tr("yard."+at.profile());
             case "shop"->optional("service."+at.profile(),"shop");
             case "landmark"->optional("landmark."+at.profile(),"landmark");
             case "delivery"->optional("delivery."+at.profile(),"delivery");

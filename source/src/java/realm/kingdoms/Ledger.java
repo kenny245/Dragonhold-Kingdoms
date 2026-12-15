@@ -42,6 +42,11 @@ final class Ledger extends SavedData {
         // The two older releases predate precise edits and per-member rosters.
         // A partial *new* record cannot safely use their migration defaults.
         int edition=raw.get("edition").getAsInt();
+        if(edition>=18){
+            var projects=BookIO.object(raw.get("outworks"),"plans").getAsJsonArray("plans");
+            for(var yard:projects)BookIO.object(yard,"house","number","total","signature","x","y","z","seen","paid",
+                    "done","cursor","hold","blockedX","blockedY","blockedZ");
+        }
         if(edition>=17){
             var routes=BookIO.object(raw.get("convoys"),"lanes").getAsJsonArray("lanes");
             for(var lane:routes)BookIO.object(lane,"from","to","sent","due","distance","x","z","endX","endZ",

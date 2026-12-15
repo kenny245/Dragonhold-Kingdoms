@@ -331,7 +331,10 @@ public final class Watch {
             String census=a.house()==0?"":book.fixedStatus(a,now);
             if(!census.isEmpty())notice=notice.isEmpty()?census:notice+" · "+census;
             if(t.area!=area||!notice.equals(t.condition)){
-                if(book.discover(a))for(ServerPlayer s:world.players())chartTo(s);
+                if(book.discover(a)){
+                    if(frontier!=null&&a.type()==0&&frontier.sim.outworks.visit(a.house(),frontier.sim.turn))frontier.changed();
+                    for(ServerPlayer s:world.players())chartTo(s);
+                }
                 var c=Crown.of(a.house());
                 String change=notice.isEmpty()?((t.area==area||t.area==-2)&&!t.condition.isEmpty()?"  §a设施已恢复":""):"  §e"+notice;
                 if(!p.isSpectator())p.displayClientMessage(new TextComponent("◆  "+a.label()+"  ·  "+c.name()+change)

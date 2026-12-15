@@ -90,6 +90,11 @@ public final class Counters {
             var guest=plan.city.first("guest");var pad=plan.city.first("paddock");
             int capability=service(mark.profile());
             if(site.type()!=0)capability|=FARM|EXCHANGE|BOOKS;
+            else if(w.frontier!=null){
+                var permits=w.frontier.sim.outworks;
+                if(capability==FARM&&permits.finished(site.house(),1))capability|=WORKSHOP;
+                if(capability==INN&&permits.finished(site.house(),2))capability|=EXCHANGE|BOOKS;
+            }
             return new Counter(site.key(),stall(mark),site.house(),site.house(),capability,owner,
                 guest==null?null:guest.block(site),pad==null?null:pad.feet(site),site.variant());
         }

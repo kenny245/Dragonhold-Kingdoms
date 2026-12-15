@@ -77,7 +77,7 @@ final class CityChecks {
             manager.updateChunkStatus(new ChunkPos(at),Visibility.TICKING);
             x.awaitEntity("tenant "+expected,()->{
                 manager.tick();
-                return x.w.getEntity(expected)!=null;
+                return expected==null?manager.areEntitiesLoaded(new ChunkPos(at).toLong()):x.w.getEntity(expected)!=null;
             });
         }
     }

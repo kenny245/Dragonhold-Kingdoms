@@ -27,6 +27,7 @@ final class Frontier {
     final Causeway causeway;
     final Muster muster;
     final Audience audience;
+    final YardWorks yards;
     private final Set<UUID> synced=new HashSet<>();
     private int round,previous,knownHeir;
     private final Map<Integer,Long> hazard=new HashMap<>();
@@ -56,6 +57,7 @@ final class Frontier {
         workers=new Labour(this);works=new Masonry(this);causeway=new Causeway(this);muster=new Muster(this);
         audience=new Audience(this);
         knownHeir=sim.realms[0].peers.line.heir;
+        yards=new YardWorks(this);
         reserve();
     }
     void reserve(){
@@ -271,6 +273,7 @@ final class Frontier {
         }
         if((stamp%100)==0)ledger.setDirty();
         if(world.players().isEmpty())return;
+        yards.step(stamp);
         buildNext(stamp);
     }
     void checkMarches(){
