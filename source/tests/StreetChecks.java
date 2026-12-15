@@ -11,7 +11,7 @@ import static realm.kingdoms.client.AtlasView.*;
 
 /** Uses vanilla's named registry and the release data. No renderer or world. */
 public final class StreetChecks {
-    static int inputs,displays,journeys,pairs;
+    static int inputs,displays,journeys,pairs,convoys;
     static void check(boolean valid,String what){
         if(!valid)throw new AssertionError(what);
     }
@@ -118,13 +118,44 @@ public final class StreetChecks {
         }
         System.out.println(key+" four turns, one-way steps "+previous);
     }
+    static void connection(Site from,Site to,Site market){
+        var a=from.waypoint();
+        var b=to.waypoint();
+        var v=market.waypoint();
+        var lane=new realm.kingdoms.Convoys.Lane();
+        lane.from=from.house();lane.to=to.house();lane.relay=true;
+        lane.x=a.getX();lane.z=a.getZ();lane.endX=b.getX();lane.endZ=b.getZ();
+        lane.viaX=v.getX();lane.viaZ=v.getZ();
+        lane.distance=(int)Math.hypot(lane.x-lane.viaX,lane.z-lane.viaZ)+
+            (int)Math.hypot(lane.endX-lane.viaX,lane.endZ-lane.viaZ);
+        lane.sent=7;lane.due=lane.sent+lane.duration();
+        check(AtlasRoutes.matches(lane,from,to,market),"valid trade gate");
+        check(!AtlasRoutes.matches(lane,to,from,market),"swapped trade gates");
+        check(!AtlasRoutes.matches(lane,from,to,null),"unknown relay");
+        check(lane.position(lane.sent,0,true)==lane.x&&lane.position(lane.sent,0,false)==lane.z,"departure");
+        check(lane.position(lane.due,0,true)==lane.endX&&lane.position(lane.due,0,false)==lane.endZ,"arrival");
+        lane.viaX++;
+        check(!AtlasRoutes.matches(lane,from,to,market),"stale market gate");
+        convoys++;
+    }
+    static void relay(){
+        for(int g=1;g<=2;g++)for(int i=1;i<=3;i++){
+            for(int east=0;east<4;east++)for(int west=0;west<4;west++)for(int south=0;south<4;south++){
+                var grain=new Site(3,0,2264,68,-2888,east,g,true);
+                var iron=new Site(7,0,-3850,64,901,west,i,true);
+                var market=new Site(9,0,460,71,740,south,1,false);
+                connection(grain,iron,market);
+                connection(iron,grain,market);
+            }
+        }
+    }
     public static void main(String[] args)throws Exception{
         SharedConstants.tryDetectVersion();
         Bootstrap.bootStrap();
-        projection();legacy();
+        projection();legacy();relay();
         try(var reader=new BufferedReader(new InputStreamReader(Site.class.getResourceAsStream("cities/index.txt")))){
             for(String name;(name=reader.readLine())!=null;)plans(name);
         }
-        System.out.println("Historic sites "+inputs+", projection checks "+displays+", district round trips "+journeys+", pairs "+pairs);
+        System.out.println("Historic sites "+inputs+", projection checks "+displays+", district round trips "+journeys+", pairs "+pairs+", trade routes "+convoys);
     }
 }

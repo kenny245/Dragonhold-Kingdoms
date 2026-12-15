@@ -24,6 +24,7 @@ public final class Almanac extends AtlasCanvas {
     private Gazette issue;
     private int house,selected,counterCursor=-1;
     private Site site,supply;
+    private Convoys.Lane lane;
     private final AtlasView continent;
     private AtlasView view;
     private StreetMap streets;
@@ -50,17 +51,18 @@ public final class Almanac extends AtlasCanvas {
         if(mc.player==null||mc.level==null||mc.level.dimension()!=Level.OVERWORLD||latest==null)return false;
         for(var place:latest.chart()){
             if(place.house()==0||!latest.known(place)||!StreetMap.nearby(place,mc.player.blockPosition()))continue;
-            return openAt(from,place);
+            return openAt(from,place,false);
         }
         return false;
     }
-    static boolean openAt(Screen from,Site place){
+    static boolean openAt(Screen from,Site place,boolean counter){
         var latest=Gazette.client;
         if(latest==null||place==null||!place.equals(latest.find(place.key()))||!latest.known(place))return false;
         var map=new Almanac(latest,place);
         if(!map.openStreets())return false;
         map.back=from;
         Minecraft.getInstance().setScreen(map);
+        if(counter)map.nextCounter();
         return true;
     }
     private BlockPos player(){return minecraft.player.blockPosition();}
@@ -325,6 +327,16 @@ public final class Almanac extends AtlasCanvas {
             for(var s:issue.chart())if(!s.equals(site)&&s.type()!=0)placePin(g,s,hover);
             for(var s:issue.chart())if(!s.equals(site)&&s.type()==0)placePin(g,s,hover);
             if(site!=null)placePin(g,site,hover);
+            var m=Chronicle.current;
+            if(m!=null&&lane!=null&&lane.moving()){
+                int x=view.px(lane.position(m.turn,m.remainder,true));
+                int y=view.py(lane.position(m.turn,m.remainder,false));
+                if(inside(x,y)){
+                    gem(g,x,y,3,INK);gem(g,x,y,2,MINT);gem(g,x,y,1,INK);
+                    occupied.add(new Box(x-4,y-4,9,9));
+                    if(hover<0&&hit(x-4,y-4,9,9))tip=AtlasRoutes.journey(lane)+"\n"+AtlasRoutes.progress(lane,m.turn);
+                }
+            }
             playerPin(g);
             if(site!=null)label(g,place(site),site.waypoint(),true,site.key());
             if(supply!=null)label(g,place(supply),supply.waypoint(),false,supply.key());
@@ -360,7 +372,7 @@ public final class Almanac extends AtlasCanvas {
     private void routes(PoseStack g){
         try(var ink=new AtlasInk(g,view)){
             if(streets==null){
-                if(site!=null)AtlasRoutes.roads(ink,issue,site,player(),supply);
+                if(site!=null)AtlasRoutes.roads(ink,lane,site,player(),supply);
             }else{
                 var trace=preview.from(player());
                 var path=trace.corners();
@@ -475,14 +487,20 @@ public final class Almanac extends AtlasCanvas {
             right(g,site.house()==0?tr("meet"):gate(site,p),RIGHT-3,159,74,GOLD);
             area(PANEL,139,PW,32,site.house()==0?tr("home.tip"):tr("gate.tip"),null);
             boolean near=distance(p)<300;
-            String via=supply==null?tr("no.supply"):near&&site.house()==0?
-                tr("start.supply",place(supply),bearing(supply.waypoint())):tr("supply",place(supply));
+            String via;
+            if(supply==null)via=tr("no.supply");
+            else if(AtlasRoutes.hasRelay(lane))via=tr("trade.via",place(supply),bearing(supply.waypoint()));
+            else if(near&&site.house()==0)via=tr("start.supply",place(supply),bearing(supply.waypoint()));
+            else via=tr("supply",place(supply));
             text(g,via,PANEL+3,174,PW-6,supply==null?MUTE:MINT);
             Site halt=supply;
             area(PANEL,171,PW,13,supply==null?tr("no.supply.tip"):tr("supply.tip",place(supply)),
                 halt==null?null:()->navigate(halt));
-            text(g,tr(near&&available()?"route.local":"route.info"),PANEL+3,188,PW-6,MUTE);
-            if(near&&available())area(PANEL,185,PW,14,tr("counter.tip"),this::nextCounter);
+            if(lane!=null&&Chronicle.current!=null){
+                String progress=AtlasRoutes.progress(lane,Chronicle.current.turn);
+                text(g,tr("trade.line",capital(lane.to),progress),PANEL+3,188,PW-6,lane.halted>0?RED:GOLD);
+                area(PANEL,185,PW,14,AtlasRoutes.journey(lane)+"\n"+progress+"\n"+tr("trade.caution"),this::trade);
+            }else text(g,tr(near&&available()?"route.local":"route.info"),PANEL+3,188,PW-6,MUTE);
         }else{
             text(g,tr("unset"),PANEL+3,151,PW-6,RED);
             text(g,tr("no.coordinates"),PANEL+3,171,PW-6,MUTE);
@@ -545,7 +563,8 @@ public final class Almanac extends AtlasCanvas {
     }
     @Override void paint(PoseStack g){
         if(minecraft.player==null)return;
-        supply=streets!=null||site==null?null:AtlasRoutes.supply(issue,site,player());
+        lane=streets==null?AtlasRoutes.lane(issue,site):null;
+        supply=streets!=null||site==null?null:AtlasRoutes.supply(issue,site,player(),lane);
         int hover=nearest(mx,my);
         map(g,hover);
         top(g);
@@ -578,6 +597,10 @@ public final class Almanac extends AtlasCanvas {
         }
         FrontierBook.realm=house>7?0:house;FrontierBook.place=0;
         turn();minecraft.setScreen(new FrontierBook());
+    }
+    private void trade(){
+        if(Chronicle.current==null||Chronicle.current.convoys.lanes.isEmpty()){note(tr("trade.none"));return;}
+        turn();minecraft.setScreen(new TradeRoads(this,house));
     }
     private void court(){turn();minecraft.setScreen(new Standing(this,house));}
     private void zoom(int step){
@@ -633,12 +656,13 @@ public final class Almanac extends AtlasCanvas {
         return true;
     }
     @Override public boolean keyPressed(int code,int scan,int mods){
-        if(key.matches(code,scan)){onClose();return true;}
+        if(key.matches(code,scan)){minecraft.setScreen(null);return true;}
         switch(code){
             case GLFW.GLFW_KEY_R->court();
             case GLFW.GLFW_KEY_TAB->frontier();
             case GLFW.GLFW_KEY_M->switchMap();
             case GLFW.GLFW_KEY_H->help();
+            case GLFW.GLFW_KEY_G->trade();
             case GLFW.GLFW_KEY_B->gateBearing();
             case GLFW.GLFW_KEY_C->nextCounter();
             case GLFW.GLFW_KEY_L->circuit();

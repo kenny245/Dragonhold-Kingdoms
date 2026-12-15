@@ -37,7 +37,9 @@ final class AtlasRoutes {
     }
     // A short detour to a village or the independent market can be suggested
     // on a long walk. This promises neither a built road nor open shops.
-    static Site supply(Gazette issue,Site destination,BlockPos player){
+    static boolean hasRelay(Convoys.Lane lane){return lane!=null&&lane.relay&&lane.halted==0;}
+    static Site supply(Gazette issue,Site destination,BlockPos player,Convoys.Lane lane){
+        if(hasRelay(lane))return issue.find(3*Crown.MARKET);
         BlockPos end=destination.waypoint();
         double direct=distance(player,end),best=direct*1.16;
         if(direct<300){
@@ -54,8 +56,33 @@ final class AtlasRoutes {
         }
         return candidate;
     }
-    static void roads(AtlasInk ink,Gazette issue,Site selected,BlockPos player,Site supply){
-        if(supply==null)ink.between(player,selected.waypoint(),UNKNOWN);
+    private static boolean sameGate(Site site,int house,int x,int z){
+        if(site==null||site.house()!=house||site.type()!=Site.CAPITAL)return false;
+        var p=site.waypoint();
+        return p.getX()==x&&p.getZ()==z;
+    }
+    static boolean matches(Convoys.Lane lane,Site origin,Site end,Site via){
+        return sameGate(origin,lane.from,lane.x,lane.z)&&sameGate(end,lane.to,lane.endX,lane.endZ)&&
+            (!lane.relay||sameGate(via,Crown.MARKET,lane.viaX,lane.viaZ));
+    }
+    static boolean published(Gazette issue,Convoys.Lane lane){
+        return issue!=null&&matches(lane,issue.find(lane.from*3),issue.find(lane.to*3),issue.find(Crown.MARKET*3));
+    }
+    static Convoys.Lane lane(Gazette issue,Site site){
+        var m=Chronicle.current;
+        if(m!=null&&site!=null&&site.type()==0)for(var l:m.convoys.lanes)
+            if(l.from==site.house()&&published(issue,l))return l;
+        return null;
+    }
+    static String journey(Convoys.Lane lane){
+        return capital(lane.from)+(lane.relay?" → "+capital(Crown.MARKET):"")+" → "+capital(lane.to);
+    }
+    static String progress(Convoys.Lane lane,int now){
+        if(lane.halted>0)return tr("trade.halt");
+        return lane.moving()?tr("trade.remaining",Math.max(0,lane.due-now)):tr("trade.next");
+    }
+    static void roads(AtlasInk ink,Convoys.Lane lane,Site selected,BlockPos player,Site supply){
+        if(supply==null||hasRelay(lane))ink.between(player,selected.waypoint(),UNKNOWN);
         else if(selected.house()==Crown.HOME&&distance(player,selected.waypoint())<300)
             ink.between(selected.waypoint(),supply.waypoint(),SUGGESTED);
         else{
@@ -64,6 +91,14 @@ final class AtlasRoutes {
         }
         var m=Chronicle.current;
         if(m==null)return;
+        // Mail follows a published itinerary. Even a delivered letter does
+        // not show that any of the intervening terrain has been paved.
+        if(lane!=null&&lane.halted==0){
+            if(lane.relay){
+                ink.between(lane.x,lane.z,lane.viaX,lane.viaZ,SUGGESTED);
+                ink.between(lane.viaX,lane.viaZ,lane.endX,lane.endZ,SUGGESTED);
+            }else ink.between(lane.x,lane.z,lane.endX,lane.endZ,SUGGESTED);
+        }
         for(var t:m.towns){
             if(!t.surveyed||t.made<5||t.roads<=0||t.lane<=27)continue;
             var plan=new Site(t.builder,0,t.x,t.base,t.z,t.azimuth);

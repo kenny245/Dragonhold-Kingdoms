@@ -16,7 +16,7 @@ for code in ('en_us','zh_cn'):
     labels.append({k[len(prefix):]: v for k,v in table.items() if k.startswith(prefix)})
 en, cn = labels
 assert set(en) == set(cn) and all(v.count('%s')==cn[k].count('%s') for k,v in en.items())
-for name in ['AtlasNames','AtlasRoutes','AtlasCanvas','Almanac','Compass']:
+for name in ['AtlasNames','AtlasRoutes','AtlasCanvas','Almanac','Compass','TradeRoads']:
     code = (ROOT/'src/java/realm/kingdoms/client'/(name+'.java')).read_text(encoding='utf8')
     for key in re.findall(r'\btr\("([^"]+)"\s*[,)]', code):
         assert key in en, (name, 'untranslated key', key)

@@ -31,7 +31,8 @@ abstract class AtlasCanvas extends Screen {
     private int ox,oy;
     int mx,my;
     String tip="";
-    AtlasCanvas(){super(new TextComponent(tr("title")));}
+    AtlasCanvas(){this("title");}
+    AtlasCanvas(String title){super(new TextComponent(tr(title)));}
     static ResourceLocation art(String id){return ResourceLocation.tryParse(Kingdoms.ID+":textures/gui/"+id+".png");}
     @Override protected void init(){
         scale=Math.min(2.65f,Math.min((width-8f)/W,(height-8f)/H));
