@@ -35,6 +35,7 @@ public final class ForgeCheck {
             if(phase.startsWith("world"))say("Initial server load ms="+(System.nanoTime()-begin)/1000000);
             ServerLevel w=server.overworld();say("Test world loaded at "+w.getSeed());
             switch(phase){
+                case "cityAssets" -> CityChecks.assets();
                 case "royals","royalsice" -> new RoyalChecks(new Scenario(server,w)).check();
                 case "crownLand","crownLandice" -> new CrownOrders(new Scenario(server,w)).land();
                 case "crownTax","crownTaxice" -> new CrownOrders(new Scenario(server,w)).accounts();

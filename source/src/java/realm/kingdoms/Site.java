@@ -9,8 +9,8 @@ import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.level.chunk.ChunkGenerator;
 
 /** Locations are pure functions of the overworld. No chunk requests are made to survey a site. */
-public record Site(int house,int type,int x,int y,int z,int turn,int variant) {
-    public Site(int house,int type,int x,int y,int z,int turn){this(house,type,x,y,z,turn,0);}
+public record Site(int house,int type,int x,int y,int z,int turn,int variant,boolean districts) {
+    public Site(int house,int type,int x,int y,int z,int turn){this(house,type,x,y,z,turn,0,false);}
     public int envelope(){return variant==0?radius():Geography.radiusFor(house,type);}
     public static final int CAPITAL=0,VILLAGE=1,KEEP=2;
     public int key(){return house*3+type;}
@@ -23,7 +23,7 @@ public record Site(int house,int type,int x,int y,int z,int turn,int variant) {
     public int dz(int a,int c){return switch(turn){case 1->a;case 2->-c;case 3->-a;default->c;};}
     public int radius(){return house==0?303:house>7?45:type==0?60:type==1?39:30;}
     public int approach(){return house==0?0:house>7?34:type==0?47:type==1?30:21;}
-    public BlockPos waypoint(){return at(0,1,approach());}
+    public BlockPos waypoint(){return districts?CityPlan.of(this).entrance.feet(this):at(0,1,approach());}
     public static final class Atlas {
         private final Map<Long,Site> byChunk=new HashMap<>();
         // Only buckets for the 24 plans can be entered. Never saved or used for retrogen.
@@ -173,5 +173,5 @@ public record Site(int house,int type,int x,int y,int z,int turn,int variant) {
         if(atlas==null){atlas=new Atlas(world,true);CACHE.put(world,atlas);}
         if(!atlas.broken){atlas.fresh=true;atlas.recording=true;}
     }
-    public static void clear(){CACHE.clear();}
+    public static void clear(){CACHE.clear();Blueprint.clear();CityPlan.clear();}
 }

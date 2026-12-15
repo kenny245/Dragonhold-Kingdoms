@@ -37,6 +37,7 @@ final class ResidentIndex {
     }
     static int slot(Villager v){
         var data=v.getPersistentData();
+        if(data.contains("DragonholdLot"))return -1;
         if(data.contains("DragonholdSettler",Tag.TAG_INT)){
             int k=data.getInt("DragonholdSettler");
             return border(k)?k:-1;
@@ -73,6 +74,7 @@ final class ResidentIndex {
         final Set<Integer> disputed=new HashSet<>();
         final Set<UUID> archived=new HashSet<>();
         void include(UUID id,CompoundTag data,BlockPos home,BlockPos job,boolean loaded){
+            if(data.contains("DragonholdLot"))return;
             int key=site(data);
             if(key<3||key>511/STRIDE)return;
             int slot=data.contains("DragonholdHome",Tag.TAG_INT)?data.getInt("DragonholdHome"):-1;

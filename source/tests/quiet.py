@@ -130,6 +130,7 @@ def starter(arena):
 if __name__=='__main__':
  # All scenarios run against the current build. Reject unknown names before launching Forge.
  batches={
+  'markets':[('worldCity','worldCityReopen')],
   'continental':[('worldMap','worldMapReopen')],
   'throne':[('crownVacancy','crownDeputy','crownAccession','crownReopen')],
   'terrainMod':[('worldModTour','worldModReturn')],
@@ -152,7 +153,7 @@ if __name__=='__main__':
   'books':[('guard0','guard1','guard2'),('all0',),('noBackup0',)],
   'sites':[('sites0','sites1','sites2')]
  }
- single={'worldGrid','worldBaseline','worldSlope','worldProfile','worldTerrain','full','scale','atlas','yielding','royals','crownLand','crownTax','crownWrits','crownService','regicide','crownPlayer',
+ single={'cityAssets','worldGrid','worldBaseline','worldSlope','worldProfile','worldTerrain','full','scale','atlas','yielding','royals','crownLand','crownTax','crownWrits','crownService','regicide','crownPlayer',
          'crownReview','capitalFresh','capitalBeds','capitalTravel','towns','claims','notices','ownerOrders',
          'netherBorder','auditSites','walls','routes','crew','cargo','types','loss','border','compile'}
  args=[arg for arg in sys.argv[1:] if arg not in ('ice','reuse')] or ['full']

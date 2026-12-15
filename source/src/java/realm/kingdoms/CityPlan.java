@@ -1,0 +1,143 @@
+package realm.kingdoms;
+
+import java.io.*;
+import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.zip.InflaterInputStream;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.block.state.BlockState;
+
+/** A city's metadata can be read without loading its buildings. Coordinates are
+ * local and rotate once at the point of use. The compressed pages never contain
+ * a world, entity or mutable settlement state. */
+final class CityPlan {
+    record Point(String kind,String id,String profile,String district,BlockPos at,BlockPos stand,int phase){
+        BlockPos block(Site site){return site.at(at.getX(),at.getY(),at.getZ());}
+        BlockPos feet(Site site){return site.at(stand.getX(),stand.getY(),stand.getZ());}
+        String key(Site site){return "1/"+site.key()+"/"+district+"/"+id;}
+    }
+    record Addition(BlockPos at,BlockState state){}
+    private record Slice(int offset,int length){}
+    private record Page(String name,int piece){}
+    private static final Set<String> INDEX=inventory();
+    private static final Map<Integer,CityPlan> MODELS=new ConcurrentHashMap<>();
+    // All turns can share column indices. Only the palette rotates.
+    private static final Map<Page,Blueprint.Column[]> CACHE=Collections.synchronizedMap(new LinkedHashMap<>(512,.75f,true){
+        @Override protected boolean removeEldestEntry(Map.Entry<Page,Blueprint.Column[]> e){return size()>384;}
+    });
+    private final String name;
+    private final Map<Integer,Slice> pieces=new HashMap<>();
+    private volatile byte[] archive;
+    final BlockState[] palette;
+    final List<Point> points;
+    final List<Blueprint.Post> posts;
+    final List<Blueprint.Bed> homes;
+    final List<Point> lots;
+    final List<Addition> anchors;
+    final List<List<Addition>> additions;
+    final Point entrance;
+    private static Set<String> inventory(){
+        try(var text=Crown.resource("cities/index.txt")){
+            return Set.copyOf(text.lines().toList());
+        }catch(IOException e){throw new UncheckedIOException(e);}
+    }
+    private static String name(int house,int type,int variant){
+        return house+"-"+type+"-"+(char)('A'+variant-1);
+    }
+    static boolean exists(int house,int type,int variant){
+        return variant>0&&INDEX.contains(name(house,type,variant));
+    }
+    static CityPlan of(Site site){
+        if(!site.districts())throw new IllegalArgumentException("Legacy plan "+site.key());
+        return MODELS.computeIfAbsent(16*site.key()+4*site.variant()+site.turn(),k->new CityPlan(site));
+    }
+    static void clear(){MODELS.clear();CACHE.clear();}
+    static int cached(){return CACHE.size();}
+    private InputStream resource(String ext){
+        String path="cities/"+name+ext;
+        return Objects.requireNonNull(CityPlan.class.getResourceAsStream(path),path);
+    }
+    private static BlockPos position(DataInputStream in)throws IOException{
+        return new BlockPos(in.readShort(),in.readShort(),in.readShort());
+    }
+    static List<Point> readPoints(DataInputStream in)throws IOException{
+        var markers=new ArrayList<Point>();
+        for(int n=in.readUnsignedShort();n>0;n--){
+            var point=new Point(in.readUTF(),in.readUTF(),in.readUTF(),in.readUTF(),position(in),position(in),in.readUnsignedByte());
+            markers.add(point);
+        }
+        return List.copyOf(markers);
+    }
+    Point first(String kind){
+        for(var p:points)if(p.kind.equals(kind))return p;
+        return null;
+    }
+    private CityPlan(Site site){
+        name=name(site.house(),site.type(),site.variant());
+        try(var in=new DataInputStream(new BufferedInputStream(resource(".dki")))){
+            if(in.readInt()!=0x444B4331||in.readUnsignedByte()!=site.house()||in.readUnsignedByte()!=site.type()||
+               in.readUnsignedByte()!=site.variant())throw new IOException(name);
+            palette=new BlockState[in.readUnsignedShort()];
+            for(int k=0;k<palette.length;k++)palette[k]=Blueprint.parse(in.readUTF(),site.rotation());
+            points=readPoints(in);
+            entrance=points.stream().filter(p->p.kind.equals("gate")&&p.id.equals("south")).findFirst().orElseThrow();
+            lots=points.stream().filter(p->p.kind.equals("home")).toList();
+            var beds=new ArrayList<Blueprint.Bed>();
+            for(int i=in.readUnsignedByte();i>0;i--)
+                beds.add(new Blueprint.Bed(in.readUTF(),in.readShort(),in.readShort(),in.readShort(),in.readShort(),in.readShort(),in.readShort(),in.readShort()));
+            homes=List.copyOf(beds);
+            if(lots.size()!=homes.size())throw new IOException("Missing addresses "+name);
+            var patrols=new ArrayList<Blueprint.Post>();
+            for(int i=in.readUnsignedByte();i>0;i--)
+                patrols.add(new Blueprint.Post(in.readUnsignedByte(),in.readShort(),in.readShort(),in.readShort(),in.readShort(),in.readShort()));
+            posts=List.copyOf(patrols);
+            for(int i=in.readUnsignedByte();i>0;i--){
+                in.readUTF();
+                in.skipNBytes(6L*in.readUnsignedShort());
+            }
+            anchors=tasks(in);
+            var yards=new ArrayList<List<Addition>>();
+            for(int i=0;i<2;i++)yards.add(tasks(in));
+            additions=List.copyOf(yards);
+            for(int i=in.readUnsignedShort();i>0;i--){
+                int x=in.readByte(),z=in.readByte();
+                pieces.put(key(x,z),new Slice(in.readInt(),in.readUnsignedShort()));
+            }
+            if(in.read()!=-1)throw new IOException("Trailing data "+name);
+        }catch(IOException bad){throw new UncheckedIOException(bad);}
+    }
+    private List<Addition> tasks(DataInputStream in)throws IOException{
+        var entries=new ArrayList<Addition>();
+        for(int n=in.readUnsignedShort();n>0;n--)entries.add(new Addition(position(in),palette[in.readUnsignedShort()]));
+        return List.copyOf(entries);
+    }
+    private static int key(int x,int z){return x<<16|z&65535;}
+    private byte[] data()throws IOException{
+        var cached=archive;
+        if(cached==null)synchronized(this){
+            cached=archive;
+            if(cached==null)try(var input=resource(".dks")){archive=cached=input.readAllBytes();}
+        }
+        return cached;
+    }
+    private Blueprint.Column[] read(Slice part){
+        try(var in=new DataInputStream(new BufferedInputStream(new InflaterInputStream(
+                new ByteArrayInputStream(data(),part.offset,part.length))))){
+            var tile=new Blueprint.Column[256];
+            for(int index;(index=in.read())>=0;)tile[index]=new Blueprint.Column(in);
+            return tile;
+        }catch(IOException e){throw new UncheckedIOException(name,e);}
+    }
+    Blueprint.Column column(int x,int z){
+        int id=key(x>>4,z>>4);
+        var part=pieces.get(id);
+        if(part==null)return null;
+        var k=new Page(name,id);
+        var columns=CACHE.get(k);
+        if(columns==null){
+            columns=read(part); // No global lock while inflating.
+            CACHE.put(k,columns);
+        }
+        return columns[(x&15)|(z&15)<<4];
+    }
+}

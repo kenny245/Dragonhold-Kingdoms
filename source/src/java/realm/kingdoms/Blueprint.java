@@ -27,6 +27,7 @@ public final class Blueprint {
             }
         }
     }
+    final CityPlan city;
     private final int radius;
     private final Column[] columns;
     final BlockState[] palette;
@@ -34,6 +35,7 @@ public final class Blueprint {
     public final List<Bed> beds;
     Column column(int x,int z){
         if(Math.abs(x)>radius||Math.abs(z)>radius)return null;
+        if(city!=null)return city.column(x,z);
         return columns[(z+radius)*(radius*2+1)+x+radius];
     }
     private static <T extends Comparable<T>> BlockState set(BlockState s,Property<T> p,String v){
@@ -53,6 +55,14 @@ public final class Blueprint {
         return s.rotate(r);
     }
     private Blueprint(Site p){
+        city=p.districts()?CityPlan.of(p):null;
+        if(city!=null){
+            palette=city.palette;
+            radius=p.envelope();
+            beds=city.homes;posts=city.posts;
+            columns=null;
+            return;
+        }
         String f="plans/"+p.house()+"_"+p.type()+".dk";
         try(var in=new DataInputStream(new BufferedInputStream(Objects.requireNonNull(Blueprint.class.getResourceAsStream(f),f)))){
             if(in.readInt()!=0x44484B31)throw new IOException(f);
@@ -76,7 +86,9 @@ public final class Blueprint {
         }catch(IOException ex){throw new UncheckedIOException(ex);}
     }
     private static final Map<Integer,Blueprint> MODELS=new ConcurrentHashMap<>();
+    static void clear(){MODELS.clear();}
     public static Blueprint forSite(Site p){
-        return MODELS.computeIfAbsent(4*p.key()+p.turn(),k->new Blueprint(p));
+        int variant=p.districts()?p.variant():0;
+        return MODELS.computeIfAbsent(p.key()*16+variant*4+p.turn(),k->new Blueprint(p));
     }
 }

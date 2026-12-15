@@ -45,6 +45,12 @@ final class Continent {
             var tag=new CompoundTag();
             tag.putLong("Seed",w.getSeed());
             tag.putInt("Version",Geography.VERSION);
+            // A capital that used an earlier plan must not grow a replacement
+            // after further countries ship. Zero means the legacy template.
+            long districts=0;
+            for(var p:geo.sites)if(CityPlan.exists(p.house(),p.type(),p.variant()))districts|=1L<<p.key();
+            tag.putLong("Districts",districts);
+            tag.putInt("Format",2);
             tag.putString("Generator",generator(g));
             int[] records=new int[geo.sites.size()*7];int i=0;
             for(var p:geo.sites){
@@ -70,12 +76,21 @@ final class Continent {
         BookIO.require(tag,Tag.TAG_INT_ARRAY,"Sites");
         if(tag.getInt("Version")!=Geography.VERSION||w.getSeed()!=tag.getLong("Seed")||
                 !generator(g).equals(tag.getString("Generator")))throw new IOException("different generator, seed or layout");
+        if(tag.contains("Format")||tag.contains("Districts")){
+            BookIO.require(tag,Tag.TAG_INT,"Format");
+            BookIO.require(tag,Tag.TAG_LONG,"Districts");
+            if(tag.getInt("Format")!=2)throw new IOException("unknown district format");
+        }
+        long districts=tag.getLong("Districts");
         int[] rows=tag.getIntArray("Sites");
         if(rows.length==0||rows.length>175||rows.length%7!=0)throw new IOException("invalid map size");
         List<Site> result=new ArrayList<>();
         int last=-1;
         for(int i=0;i<rows.length;i+=7){
-            var site=new Site(rows[i],rows[i+1],rows[i+2],rows[i+3],rows[i+4],rows[i+5],rows[i+6]);
+            boolean built=(districts&(1L<<(rows[i]*3+rows[i+1])))!=0;
+            var site=new Site(rows[i],rows[i+1],rows[i+2],rows[i+3],rows[i+4],rows[i+5],rows[i+6],built);
+            if(built&&!CityPlan.exists(site.house(),site.type(),site.variant()))throw new IOException("missing plan "+site);
+            districts&=~(1L<<site.key());
             int h=site.house();
             if(h<0||h>=Crown.ALL.length||site.type()<0||site.type()>=Crown.of(h).places().length||
                site.key()<=last||i==0&&h!=0||site.variant()<(i==0?0:1)||site.variant()>(i==0?0:h==7?3:2)||
@@ -88,6 +103,7 @@ final class Continent {
             }
             last=site.key();result.add(site);
         }
+        if(districts!=0)throw new IOException("district without a site");
         return List.copyOf(result);
     }
 }

@@ -52,6 +52,14 @@ public final class TownFeature extends Feature<NoneFeatureConfiguration> {
             if(col!=null&&write(region,p,x,z,col,plan.palette))put++;
         }
         if(put>0){
+            // A carved hillside can lose the last block of a whole light
+            // section. The original emitters still appear in ProtoChunk's
+            // construction list and would be sent to a nonexistent light layer.
+            if(p.districts()&&gen.getChunk(cp.x,cp.z) instanceof net.minecraft.world.level.chunk.ProtoChunk chunk&&
+                    !(chunk instanceof net.minecraft.world.level.chunk.ImposterProtoChunk)){
+                var emitters=((realm.kingdoms.mixin.GenerationLights)chunk).dragonkingdoms$getLights();
+                emitters.removeIf(at->chunk.getBlockState(at).isAir());
+            }
             atlas.decorated.add(cp.toLong());
             clearOverhangs(region,atlas,p,plan,cp);
         }
@@ -74,9 +82,9 @@ public final class TownFeature extends Feature<NoneFeatureConfiguration> {
             for(int x=minX;x<=maxX;x++)for(int z=minZ;z<=maxZ;z++){
                 var col=plan.column(p.dx(x-p.x(),p.z()-z),-p.dz(x-p.x(),p.z()-z));
                 if(col==null||col.margin!=0)continue;
-                int top=Math.min(24,chunk.getHeight(Heightmap.Types.WORLD_SURFACE,x,z)-p.y());
+                int top=Math.min(p.districts()?120:24,chunk.getHeight(Heightmap.Types.WORLD_SURFACE,x,z)-p.y());
                 int cursor=1;
-                for(int y=1;y<=top;y++){
+                for(int y=col.heights[0]+1;y<=top;y++){
                     if(cursor<col.heights.length&&col.heights[cursor]==y){cursor++;continue;}
                     pos.set(x,p.y()+y,z);
                     var s=chunk.getBlockState(pos);
@@ -116,13 +124,17 @@ public final class TownFeature extends Feature<NoneFeatureConfiguration> {
         var work=new BlockPos.MutableBlockPos(x,top,z);
         while(surface>level.getMinBuildHeight()+1&&surface>p.y()-50&&plant(level.getBlockState(work.setY(surface))))surface--;
         double factor=col.margin*.01;
-        int y=p.y()+(int)Math.round((surface-p.y())*factor);
+        int baseY=p.y()+col.heights[0];
+        int y=baseY+(int)Math.round((surface-baseY)*factor);
+        int datum=y-col.heights[0];
         int begin=Math.min(surface,y);
-        if(y<=level.getMinBuildHeight()+2||y+54>=level.getMaxBuildHeight()||top>y+65)return false;
+        int roof=datum+col.heights[col.heights.length-1];
+        if(y<=level.getMinBuildHeight()+2||roof>=level.getMaxBuildHeight()||
+            (!p.districts()&&(y+54>=level.getMaxBuildHeight()||top>y+65)))return false;
         // Do not carve through foreign nests, treasure chests or mod machines.
         for(int check=y;check<=top;check++){
             var state=level.getBlockState(work.setY(check));
-            if(reserved(state))return false;
+            if(reserved(state)||p.districts()&&state.is(LAVA))return false;
         }
         BlockState base=palette[col.states[0]];
         boolean sand=p.house()==5||p.house()==6||p.house()==9;
@@ -142,9 +154,9 @@ public final class TownFeature extends Feature<NoneFeatureConfiguration> {
             if(h==p.y()-1&&x==p.x()&&z==p.z())fill=CHISELED_POLISHED_BLACKSTONE.defaultBlockState();
             if(old!=fill)level.setBlock(work.immutable(),fill,FLAGS);
         }
-        int cursor=0,last=Math.max(top,y+col.heights[col.heights.length-1]);
+        int cursor=0,last=Math.max(top,roof);
         for(int h=y;h<=last;h++){
-            boolean explicit=cursor<col.heights.length&&h-y==col.heights[cursor];
+            boolean explicit=cursor<col.heights.length&&h-datum==col.heights[cursor];
             BlockState state=explicit?(cursor==0?base:palette[col.states[cursor]]):AIR.defaultBlockState();
             if(explicit)cursor++;
             work.setY(h);
@@ -163,6 +175,7 @@ public final class TownFeature extends Feature<NoneFeatureConfiguration> {
             String[] lines={"◆",p.label(),Crown.of(p.house()).name(),"━  "+Crown.of(p.house()).badge()+"  ━"};
             for(int i=0;i<4;i++)sign.setMessage(i,new TextComponent(lines[i]));
         }else if(entity instanceof ChestBlockEntity chest){
+            if(p.districts())return; // Explicit discovery markers own these chests.
             var loot=p.type()==2?BuiltInLootTables.VILLAGE_ARMORER:p.house()==8?BuiltInLootTables.VILLAGE_TEMPLE:
                 p.house()==5?BuiltInLootTables.VILLAGE_FISHER:BuiltInLootTables.VILLAGE_PLAINS_HOUSE;
             chest.setLootTable(loot,level.getSeed()^at.asLong());

@@ -86,11 +86,13 @@ final class Audience {
         for(var site:f.watch.chart.sites){
             int h=site.house();
             if(h>=8||site.type()!=Site.CAPITAL)continue;
-            if(!f.near(site.at(0,0,0),112)||h!=0&&!f.watch.landmarks.status(site).valid())continue;
+            var court=site.districts()?CityPlan.of(site).first("court").feet(site):site.at(0,0,0);
+            if(!f.near(court,112)||h!=0&&!f.watch.landmarks.status(site).valid())continue;
             int i=0;
             for(var n:f.sim.realms[h].peers.members)if(f.sim.fief(n.id)==null){
                 // The public Northwind starter has open terrain at the royal seat.
-                var p=site.at((i%3-1)*3,1,(h==0?0:site.approach()-9)+i/3*3);
+                var p=site.districts()?court.offset(site.dx((i%3-1)*3,i/3*3),0,site.dz((i%3-1)*3,i/3*3)):
+                    site.at((i%3-1)*3,1,(h==0?0:site.approach()-9)+i/3*3);
                 invite(n,0,p,h==0);i++;
             }
         }

@@ -20,6 +20,17 @@ final class Census extends SavedData {
     private final Map<Integer,Long> empty=new HashMap<>();
     private final Map<Integer,Integer> generations=new HashMap<>();
     final ResidentIndex index=new ResidentIndex();
+    // A district address is independent of numeric legacy and migrant slots.
+    private record Lease(UUID person,long lost){}
+    private final Map<String,Lease> leases=new TreeMap<>();
+    UUID tenant(Site p,int i){
+        if(!p.districts())return homes.get(p.key()*ResidentIndex.STRIDE+i);
+        var entry=leases.get(CityPlan.of(p).lots.get(i).key(p));
+        return entry==null?null:entry.person;
+    }
+    private static boolean validAddress(String key){
+        return key.matches("1/([3-9]|1[0-9]|2[0-3])/[a-zA-Z0-9_]{1,48}/[a-zA-Z0-9_]{1,32}");
+    }
     boolean unverified;
     // Absence from a loaded area is NEVER a vacancy. A death must refer to the
     // current registered occupant. A replacement gets its own identity and trades.
@@ -46,6 +57,7 @@ final class Census extends SavedData {
      * A verified legacy vacancy has no recorded death time. Start its wait
      * at the first complete observation and persist it just like a new loss. */
     void completeSite(Site site,ResidentIndex.Snapshot snapshot,long now){
+        if(site.districts())return;
         int key=site.key(),start=key*ResidentIndex.STRIDE;
         int slot=settled.nextSetBit(start);
         if(slot<0||slot>=start+ResidentIndex.STRIDE||snapshot.disputed.contains(key))return;
@@ -78,6 +90,13 @@ final class Census extends SavedData {
         }
     }
     String fixedStatus(Site site,long now){
+        if(site.districts()){
+            for(var lot:CityPlan.of(site).lots){
+                var lease=leases.get(lot.key(site));
+                if(lease!=null&&lease.person==null)return now-lease.lost<REPLACEMENT_WAIT?"街区空户等候迁入":"空户待补，需可用床位与工位";
+            }
+            return "";
+        }
         int start=site.key()*ResidentIndex.STRIDE;
         String status="";
         for(int k=start;k<start+ResidentIndex.STRIDE;k++){
@@ -88,6 +107,12 @@ final class Census extends SavedData {
         return status;
     }
     void adopt(Villager v){
+        if(v.getPersistentData().contains("DragonholdLot")){
+            String lot=v.getPersistentData().getString("DragonholdLot");
+            if(v.isAlive()&&validAddress(lot)&&lot.startsWith("1/"+ResidentIndex.site(v.getPersistentData())+"/")&&
+                    leases.putIfAbsent(lot,new Lease(v.getUUID(),0))==null)setDirty();
+            return;
+        }
         int slot=identify(v);
         if(slot<0||slot>=776||!v.isAlive())return;
         UUID old=homes.get(slot);
@@ -98,6 +123,12 @@ final class Census extends SavedData {
     }
     boolean death(Villager v,long now){
         if(!v.isDeadOrDying())return false;
+        if(v.getPersistentData().contains("DragonholdLot")){
+            String lot=v.getPersistentData().getString("DragonholdLot");
+            var lease=leases.get(lot);
+            if(lease==null||!v.getUUID().equals(lease.person))return false;
+            leases.put(lot,new Lease(null,now));setDirty();return true;
+        }
         int k=identify(v);
         if(k<0){
             if(ResidentIndex.site(v.getPersistentData())>=3)index.death(v.getUUID(),now);
@@ -204,7 +235,25 @@ final class Census extends SavedData {
         }
         var roster=BookIO.list(tag,"Readers",Tag.TAG_COMPOUND);
         for(int i=0;i<roster.size();i++)d.welcomed.add(roster.getCompound(i).getUUID("Id"));
-        d.loadResidents(tag);return d;
+        d.loadResidents(tag);
+        if(tag.contains("DistrictEdition")||tag.contains("Lots")){
+            BookIO.require(tag,Tag.TAG_INT,"DistrictEdition");
+            var lots=BookIO.list(tag,"Lots",Tag.TAG_COMPOUND);
+            if(tag.getInt("DistrictEdition")!=1||lots.size()>1024)throw new IllegalStateException("Unknown district census");
+            Set<UUID> people=new HashSet<>(d.homes.values());
+            for(int i=0;i<lots.size();i++){
+                var entry=lots.getCompound(i);
+                String key=entry.getString("Address");
+                if(!validAddress(key)||d.leases.containsKey(key)||entry.hasUUID("Resident")==entry.contains("Vacant",Tag.TAG_LONG))
+                    throw new IllegalStateException("Invalid district home "+key);
+                if(entry.hasUUID("Resident")){
+                    UUID id=entry.getUUID("Resident");
+                    if(!people.add(id))throw new IllegalStateException("Resident assigned twice");
+                    d.leases.put(key,new Lease(id,0));
+                }else d.leases.put(key,new Lease(null,entry.getLong("Vacant")));
+            }
+        }
+        return d;
     }
     @Override public CompoundTag save(CompoundTag tag){
         tag.putLongArray("Beds",settled.toLongArray());tag.putLongArray("Roads",seen.toLongArray());
@@ -215,6 +264,15 @@ final class Census extends SavedData {
         ListTag roster=new ListTag();
         for(UUID uuid:welcomed){var reader=new CompoundTag();reader.putUUID("Id",uuid);roster.add(reader);}
         tag.put("Readers",roster);saveResidents(tag);
+        var lots=new ListTag();
+        leases.forEach((key,lease)->{
+            var e=new CompoundTag();e.putString("Address",key);
+            if(lease.person!=null)e.putUUID("Resident",lease.person);
+            else e.putLong("Vacant",lease.lost);
+            lots.add(e);
+        });
+        tag.putInt("DistrictEdition",1);
+        tag.put("Lots",lots);
         return tag;
     }
     long visited(){return seen.isEmpty()?0L:seen.toLongArray()[0];}
@@ -240,6 +298,12 @@ final class Census extends SavedData {
     private static final String[] LAST={"恩","莉","斯","安","恩娜","尔","缇","勒","米尔","娜","瑟","兰","德","尔莎","昂","文","奥","洛","蕾","伊","尔曼","拉","因","维尔","塔","雅","森","恩达","迪","莉娅","雅娜"};
     boolean house(ServerLevel w,Site p,Blueprint.Bed b,int i){
         if(p.house()==0)return false;
+        if(p.districts()){
+            String key=CityPlan.of(p).lots.get(i).key(p);
+            var lease=leases.get(key);
+            if(lease!=null&&(lease.person!=null||w.getGameTime()-lease.lost<REPLACEMENT_WAIT))return false;
+            return settle(w,p,b,Math.floorMod(key.hashCode(),65536),Crown.of(p.house()).badge(),key);
+        }
         int slot=p.key()*ResidentIndex.STRIDE+i;
         boolean replacement=empty.containsKey(slot)&&w.getGameTime()-empty.get(slot)>=REPLACEMENT_WAIT;
         return moveIn(w,p,b,slot,Crown.of(p.house()).badge(),replacement);
@@ -249,6 +313,9 @@ final class Census extends SavedData {
     }
     private boolean moveIn(ServerLevel w,Site p,Blueprint.Bed b,int slot,String badge,boolean replacement){
         if(settled.get(slot)&&(!replacement||!empty.containsKey(slot)))return false;
+        return settle(w,p,b,slot,badge,null);
+    }
+    private boolean settle(ServerLevel w,Site p,Blueprint.Bed b,int slot,String badge,String lot){
         var pos=p.at(b.x(),b.floor()+1,b.z());
         var home=p.at(b.bedX(),b.floor()+1,b.bedZ());
         var job=p.at(b.jobX(),b.floor()+1,b.jobZ());
@@ -269,7 +336,10 @@ final class Census extends SavedData {
         String who=FIRST[(slot*7+11)%FIRST.length]+LAST[(slot/7+slot*11)%LAST.length];
         v.setCustomName(new TextComponent(who+" · "+badge));
         v.setPersistenceRequired();
-        if(slot>=512)v.getPersistentData().putInt("DragonholdSettler",slot);
+        if(lot!=null){
+            v.getPersistentData().putInt("DragonholdSite",p.key());
+            v.getPersistentData().putString("DragonholdLot",lot);
+        }else if(slot>=512)v.getPersistentData().putInt("DragonholdSettler",slot);
         else {
             v.getPersistentData().putInt("DragonholdSite",p.key());
             v.getPersistentData().putInt("DragonholdHome",slot);
@@ -280,7 +350,9 @@ final class Census extends SavedData {
         v.getBrain().setMemory(MemoryModuleType.JOB_SITE,GlobalPos.of(Level.OVERWORLD,job));
         v.refreshBrain(w);
         if(!w.addFreshEntity(v)){poi.release(home);poi.release(job);return false;}
-        settled.set(slot);homes.put(slot,v.getUUID());empty.remove(slot);setDirty();return true;
+        if(lot!=null)leases.put(lot,new Lease(v.getUUID(),0));
+        else{settled.set(slot);homes.put(slot,v.getUUID());empty.remove(slot);}
+        setDirty();return true;
     }
     /** Only re-offer a released original station to a colonist signed in this ledger.
      * Never evict another villager, restore a destroyed block or replace a new profession. */

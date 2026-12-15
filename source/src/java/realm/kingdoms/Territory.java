@@ -27,7 +27,7 @@ final class Territory {
         for(var a:watch.chart.sites){
             if(a.house()==0&&!watch.marked&&watch.frontier==null||!realm(a.house())||sites.containsKey(a.key()))continue;
             sites.put(a.key(),new Place(a.key(),a.house(),a.x(),a.z(),a.label()));
-            radii.put(a.key(),a.radius()+9);
+            radii.put(a.key(),(a.districts()?a.envelope():a.radius())+9);
             if(a.house()==0)established.add(a.key());
         }
         refresh();

@@ -241,13 +241,15 @@ public final class Watch {
         for(Site place:chart.sites){
             if(place.house()==0)continue;
             var center=place.at(0,-1,0);
-            if(!nearby(center,119)||!landmarks.inspect(place).valid())continue;
+            if(!nearby(center,place.districts()?place.envelope()+125:119)||!landmarks.inspect(place).valid())continue;
             court.map.discover(place);
             var plan=Blueprint.forSite(place);
             int i=0;
             for(var b:plan.beds){
                 if(settleBudget<1)break;
-                if(book.house(world,place,b,i++))settleBudget--;
+                int home=i++;
+                if(place.districts()&&!nearby(place.at(b.x(),b.floor()+1,b.z()),84))continue;
+                if(book.house(world,place,b,home))settleBudget--;
             }
             i=0;
             for(var post:plan.posts){
@@ -299,7 +301,7 @@ public final class Watch {
         if(t.delay>0)t.delay--;
         Site a=chart.nearest(p.getX(),p.getZ());
         if(a==null)return;
-        double r=a.house()==0?287:a.radius()+15;
+        double r=a.house()==0?287:(a.districts()?a.envelope():a.radius())+15;
         int area=a.d2(p.getX(),p.getZ())>r*r?-1:a.key();
         if(area!=-1){
             if(a.house()==0&&!marked&&(frontier==null||a.d2(p.getX(),p.getZ())>28*28))return;
@@ -391,7 +393,7 @@ public final class Watch {
     private boolean openField(BlockPos p){
         if(safeZone(p)||p.getY()<46||frontier!=null&&!frontier.open(p))return false;
         for(Site a:chart.sites){
-            int buffer=a.radius()+37;
+            int buffer=a.envelope()+37;
             if(a.d2(p.getX(),p.getZ())<buffer*buffer)return false;
         }
         return true;

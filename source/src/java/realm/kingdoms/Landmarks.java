@@ -26,6 +26,8 @@ final class Landmarks {
     List<Anchor> anchors(Site p){
         return model.computeIfAbsent(p,site->{
             var plan=Blueprint.forSite(site);
+            if(plan.city!=null)return plan.city.anchors.stream().map(a->new Anchor(
+                    site.at(a.at().getX(),a.at().getY(),a.at().getZ()),a.state().getBlock())).toList();
             Map<Integer,Anchor> parts=new LinkedHashMap<>();
             int radius=Math.min(34,site.radius()-3),step=Math.max(4,(radius+1)/2);
             // One masonry or architectural sample from each of sixteen sectors.

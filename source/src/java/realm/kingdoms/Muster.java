@@ -49,7 +49,8 @@ final class Muster {
                 if(!f.near(gate,87)||!Watch.loaded(w,gate,9))break;
                 if(city.house()!=0&&!watch.landmarks.status(city).valid())break;
                 for(int j=0;j<8;j++){
-                    var a=city.at(j%3-1,1,city.approach()-3-j);
+                    var a=city.districts()?city.waypoint().offset(city.dx(j%3-1,-3-j),0,city.dz(j%3-1,-3-j)):
+                            city.at(j%3-1,1,city.approach()-3-j);
                     if(city.house()==0)a=watch.surface(a.getX(),a.getZ());
                     if(a==null||!empty(a)||Watch.nearDragon(w,a,12))continue;
                     if(watch.spawn(t.occupier,s.role,temporary(t),a,a,false,r->{

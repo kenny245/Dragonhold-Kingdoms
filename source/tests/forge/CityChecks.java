@@ -1,0 +1,152 @@
+package realm.kingdoms;
+
+import java.util.*;
+import java.nio.file.*;
+import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.*;
+import net.minecraft.world.entity.npc.Villager;
+import net.minecraft.server.level.TicketType;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.entity.*;
+import net.minecraft.util.Unit;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
+import static realm.kingdoms.ForgeCheck.say;
+
+/** Read the actual Forge registry, rotated states, chunk clipping and on-disk leases. */
+final class CityChecks {
+    private static final Path ROOT=Path.of(System.getProperty("check.sandbox"));
+    private static BlockState expected(Blueprint plan,BlockPos q){
+        var col=plan.column(q.getX(),q.getZ());
+        if(col!=null)for(int i=0;i<col.heights.length;i++)if(col.heights[i]==q.getY())return plan.palette[col.states[i]];
+        return Blocks.AIR.defaultBlockState();
+    }
+
+    static void assets()throws Exception{
+        int n=0,markers=0;
+        try(var index=Crown.resource("cities/index.txt")){
+            for(var key:index.lines().toList()){
+                String[] parts=key.split("-");
+                for(int r=0;r<4;r++){
+                    var p=new Site(Integer.parseInt(parts[0]),Integer.parseInt(parts[1]),-8137,71,-4129,r,parts[2].charAt(0)-64,true);
+                    var b=Blueprint.forSite(p);
+                    var c=b.city;
+                    if(c.homes.isEmpty()||c.lots.size()!=c.homes.size()||!c.entrance.feet(p).equals(p.waypoint()))throw new AssertionError(key);
+                    for(var m:c.points){
+                        var at=m.block(p);
+                        int x=at.getX()-p.x(),z=at.getZ()-p.z();
+                        if(p.dx(x,-z)!=m.at().getX()||-p.dz(x,-z)!=m.at().getZ())throw new AssertionError(m);
+                        if(m.kind().equals("loot")&&!expected(b,m.at()).is(Blocks.CHEST))throw new AssertionError(m);
+                        if(m.kind().equals("home")){
+                            var state=expected(b,m.at());
+                            var paired=at.relative(state.getValue(net.minecraft.world.level.block.BedBlock.FACING).getOpposite());
+                            int a=paired.getX()-p.x(),d=paired.getZ()-p.z();
+                            var foot=expected(b,new BlockPos(p.dx(a,-d),m.at().getY(),-p.dz(a,-d)));
+                            if(!foot.is(state.getBlock())||foot.getValue(net.minecraft.world.level.block.BedBlock.PART)!=
+                                    net.minecraft.world.level.block.state.properties.BedPart.FOOT)throw new AssertionError("bed "+m);
+                        }
+                        markers++;
+                    }
+                    n++;
+                }
+                say("City assets "+key+" all turns, four floor divisions");
+            }
+        }
+        if(n<36||CityPlan.cached()>384)throw new AssertionError("missing designs or unbounded cache");
+        say("BLD-01 city assets PASS plans="+n+" points="+markers+" cached="+CityPlan.cached());
+    }
+
+    static void load(WorldChecks x,BlockPos at,int radius){
+        var cp=new ChunkPos(at);
+        var chunks=x.w.getChunkSource();
+        long start=System.nanoTime();
+        chunks.addRegionTicket(TicketType.START,cp,radius+1,Unit.INSTANCE);
+        for(int dx=-radius;dx<=radius;dx++)for(int dz=-radius;dz<=radius;dz++)x.w.getChunk(cp.x+dx,cp.z+dz);
+        x.finishDecoration();
+        x.host.moveTo(at.getX()+.5,at.getY(),at.getZ()+.5,0,0);
+        say("City window "+at.toShortString()+" radius="+radius+" ms="+(System.nanoTime()-start)/1_000_000+
+                " loaded="+chunks.getLoadedChunksCount()+" cached="+CityPlan.cached());
+    }
+    // GameTestServer is executing a synchronous scenario. Vanilla retrieves the
+    // persisted residents only when its entity manager processes the disk queue.
+    private static void restore(WorldChecks x,BlockPos at,UUID expected)throws Exception{
+        for(var field:ServerLevel.class.getDeclaredFields())if(field.getType()==PersistentEntitySectionManager.class){
+            field.setAccessible(true);
+            var manager=(PersistentEntitySectionManager<?>)field.get(x.w);
+            manager.updateChunkStatus(new ChunkPos(at),Visibility.TICKING);
+            x.awaitEntity("tenant "+expected,()->{
+                manager.tick();
+                return x.w.getEntity(expected)!=null;
+            });
+        }
+    }
+    private static List<String> market(WorldChecks x,Site p,boolean reopening)throws Exception{
+        var b=Blueprint.forSite(p);
+        var c=b.city;
+        var centre=c.points.stream().filter(m->m.kind().equals("shop")&&m.profile().equals("market")).findFirst().orElseThrow();
+        load(x,centre.feet(p),3);
+        var status=x.watch.landmarks.inspect(p);
+        say("Market "+p.label()+" turn="+p.turn()+" form="+p.variant()+" "+status);
+        x.verify(status.valid()&&status.houses()>0,"market identified, jobs active");
+        int enrolled=0;
+        var shop=centre.block(p);
+        x.verify(x.w.getBlockState(shop).is(expected(b,centre.at()).getBlock()),"counter at marker "+shop);
+        var position=centre.feet(p);
+        x.verify(Watch.clear(x.w,position),"market access "+position);
+        var roster=new ArrayList<String>();
+        var near=new ArrayList<UUID>();
+        for(int i=0;i<c.homes.size();i++){
+            var home=c.homes.get(i);
+            var address=c.lots.get(i).feet(p);
+            // Reload the actual home of each enrolled tenant. Newly ticking
+            // chunks around the edge need not match the first visit's margin.
+            if(!reopening&&x.watch.book.house(x.w,p,home,i))enrolled++;
+            var uuid=x.watch.book.tenant(p,i);
+            if(uuid==null)continue;
+            if(address.distSqr(shop)<=12*12)near.add(uuid);
+            if(reopening){
+                x.w.getChunk(address.getX()>>4,address.getZ()>>4);
+                restore(x,address,uuid);
+            }else x.awaitEntity("tenant",()->x.w.getEntity(uuid)!=null);
+            var v=(Villager)x.w.getEntity(uuid);
+            x.verify(v.getPersistentData().getString("DragonholdLot").equals(c.lots.get(i).key(p)),"street address");
+            if(!reopening){
+                v.setVillagerXp(23);
+                if(!v.getOffers().isEmpty())v.getOffers().get(0).increaseUses();
+            }
+            roster.add(c.lots.get(i).key(p)+" "+v.getUUID()+" "+v.getVillagerXp()+" "+
+                    (v.getOffers().isEmpty()?0:v.getOffers().get(0).getUses()));
+            x.verify(!x.watch.book.house(x.w,p,home,i),"no second tenant");
+        }
+        say("City leases "+p.key()+" new="+enrolled+" occupants="+roster.size()+" local merchants="+near.size());
+        x.verify(!roster.isEmpty()&&!near.isEmpty()&&(reopening?enrolled==0:enrolled>0),"same living merchants");
+        say("Counter "+shop.toShortString()+" block="+x.w.getBlockState(shop));
+        return roster;
+    }
+    static void run(WorldChecks x,String phase)throws Exception{
+        var result=new ArrayList<String>();
+        boolean again=phase.equals("worldCityReopen");
+        for(int h:again?new int[]{7,3}:new int[]{3,7}){
+            var p=x.watch.chart.sites.stream().filter(s->s.house()==h&&s.type()==0).findFirst().orElseThrow();
+            x.verify(p.districts(),"districts "+h);
+            result.addAll(market(x,p,again));
+        }
+        Collections.sort(result);
+        Path file=ROOT.resolve("leases.txt");
+        if(again){
+            var original=Files.readAllLines(file);
+            if(!original.equals(result))say("Saved "+original+" vs reopened "+result);
+            x.verify(original.equals(result),"same leases, experience and offers");
+        }
+        else Files.write(file,result);
+        var tag=x.watch.book.save(new CompoundTag());
+        var copy=Census.read(tag);
+        x.verify(copy.save(new CompoundTag()).equals(tag),"district save");
+        tag.remove("Lots");
+        try{Census.read(tag);throw new AssertionError("truncated list accepted");}
+        catch(IllegalStateException correct){x.verify(correct.getMessage().contains("Lots"),"protection signal");}
+        x.f.changed();
+        say("BLD-02/03 "+phase+" PASS occupants="+result.size()+" checks="+x.checked);
+    }
+}
