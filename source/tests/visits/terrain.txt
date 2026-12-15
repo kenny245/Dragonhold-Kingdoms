@@ -1,0 +1,6 @@
+camera sun_flyin 0 0 698 135 -3848 148 33 5100
+observe sun_open 0 0 gc
+profile sun_hold 0 0 120
+camera ridge_flyin 0 0 -3350 162 2210 62 32 5100
+observe ridge_open 0 0 gc
+profile ridge_hold 0 0 120

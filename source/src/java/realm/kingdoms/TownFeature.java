@@ -64,8 +64,9 @@ public final class TownFeature extends Feature<NoneFeatureConfiguration> {
                 emitters.removeIf(at->chunk.getBlockState(at).isAir());
             }
             atlas.decorated.add(cp.toLong());
-            clearOverhangs(region,atlas,p,plan,cp);
         }
+        // An unbuilt parcel beside a street can itself be the source of a tree.
+        if(put>0||p.districts())clearOverhangs(region,atlas,p,plan,cp);
         return put>0;
     }
     // Adjacent vanilla trees can place a canopy over streets decorated earlier. Trim
@@ -80,8 +81,10 @@ public final class TownFeature extends Feature<NoneFeatureConfiguration> {
             var chunk=gen.getChunk(cx,cz);
             if(!(chunk instanceof net.minecraft.world.level.chunk.ProtoChunk)||
                  chunk instanceof net.minecraft.world.level.chunk.ImposterProtoChunk)continue;
-            int minX=16*cx+(i<0?11:0),maxX=16*cx+(i>0?4:15);
-            int minZ=16*cz+(j<0?11:0),maxZ=16*cz+(j>0?4:15);
+            // Wide jungle crowns can cross a seam by more than five cells.
+            int width=p.districts()?8:5;
+            int minX=16*cx+(i<0?16-width:0),maxX=16*cx+(i>0?width-1:15);
+            int minZ=16*cz+(j<0?16-width:0),maxZ=16*cz+(j>0?width-1:15);
             for(int x=minX;x<=maxX;x++)for(int z=minZ;z<=maxZ;z++){
                 var col=plan.column(p.dx(x-p.x(),p.z()-z),-p.dz(x-p.x(),p.z()-z));
                 if(col==null||col.margin!=0)continue;

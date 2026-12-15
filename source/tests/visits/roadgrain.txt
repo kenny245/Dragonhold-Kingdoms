@@ -1,0 +1,4 @@
+start resumed 0 0
+travel daymarket 3 0
+reach grain_stall 3 0 market
+trade grain 3 0 market buy_wheat 10
