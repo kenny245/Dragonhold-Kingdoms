@@ -178,7 +178,7 @@ def validate(jar):
             raise ValueError('Test entry in mod')
         mixins=json.loads(z.read('dragonkingdoms.mixins.json'))
         if fixtures.intersection(mixins['mixins']):raise ValueError('Test hook in production manifest')
-        if not {'CourtPrice','LocalGossip','SurfaceSpacing','TradeCheck'}.issubset(mixins['mixins']):raise ValueError('Missing runtime hooks')
+        if not {'CourtPrice','LocalGossip','SurfaceSpacing','TradeCheck','GenerationLights','VillageSites'}.issubset(mixins['mixins']):raise ValueError('Missing runtime hooks')
         if ('version="'+VERSION+'"') not in z.read('META-INF/mods.toml').decode():raise ValueError('Wrong release version')
         for c in ('Court','Justice','CourtBook','Reputation','Response','GuardOrder','Quote','Market','Territory',
                   'mixin/CourtPrice','mixin/LocalGossip','mixin/TradeCheck','Mandate','client/Standing','BookIO','Chronicle','Charter','Expanse','Watch','Ledger','Masonry','Causeway','Pioneer','Labour','Frontier','Muster','Claims','ResidentIndex','Census','Landmarks','Retainer','client/FrontierBook'):
