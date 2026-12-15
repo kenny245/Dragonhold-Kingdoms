@@ -136,6 +136,7 @@ def starter(arena):
 if __name__=='__main__':
  # All scenarios run against the current build. Reject unknown names before launching Forge.
  batches={
+  **{f'border{h}':[tuple(f'worldBorder{h}Step{i}' for i in range(1,9))] for h in range(1,8)},
   'marketRestart':[('crownTradePrep','crownTradePrepBack'),('crownTradeBag','crownTradeBagBack','crownTradeBagAgain'),
                    ('crownTradeReceipt','crownTradeReceiptBack','crownTradeReceiptAgain')],
   'supplyStops':[(f'worldSupply{h}',f'worldSupplyBack{h}') for h in (3,7,8,9,10)],

@@ -120,7 +120,7 @@ final class WorldChecks {
         }
         say("Ground "+min+".."+max+" wet="+wet+" cliffs="+far+" tall="+tall+" non-soil="+unfamiliar);
     }
-    private void moveWorkers(Expanse.Town t){
+    void moveWorkers(Expanse.Town t){
         var area=new net.minecraft.world.phys.AABB(new BlockPos(t.x,t.y,t.z)).inflate(38);
         for(var mob:w.getEntitiesOfClass(net.minecraft.world.entity.Mob.class,area))
             if(mob.isAlive()&&!mob.isPassenger()&&!mob.isRemoved())w.tickNonPassenger(mob);
@@ -437,6 +437,7 @@ final class WorldChecks {
         verify(t.made==6,"crew reached all six construction phases");
     }
     void run(String phase)throws Exception{
+        if(phase.startsWith("worldBorder")){BorderChecks.run(this,phase);return;}
         if(Set.of("worldGrain","worldIron","worldLamp").contains(phase)){new TownTrade(this).run(phase);return;}
         if(phase.startsWith("worldSupply")){SupplyChecks.run(this,phase);return;}
         if(phase.startsWith("worldServices")){ServiceChecks.run(this,phase);return;}

@@ -1,0 +1,246 @@
+package realm.kingdoms;
+
+import java.nio.file.*;
+import java.util.*;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.item.*;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.ChestBlockEntity;
+import static realm.kingdoms.ForgeCheck.say;
+import static realm.kingdoms.TradeStatus.*;
+
+/** One real survey and departure. Stop once inside each phase, then reopen the finished town. */
+final class BorderChecks {
+    private final WorldChecks x;
+    private final Expanse.Town t;
+    private final Charter plan;
+    private final Site site;
+    private final TownTrade trade;
+    private final Path checkpoint=Path.of(System.getProperty("check.sandbox"),"border.txt");
+
+    private static void depart(WorldChecks x,int h){
+        var f=x.f;var m=f.sim;
+        x.verify(m.continent&&m.towns.isEmpty()&&Expanse.Town.latest(h)==1,"fresh continental sample");
+        if(f.geo.scouting)x.sample(100000);
+        int loaded=x.w.getChunkSource().getLoadedChunksCount();
+        // Isolate this launch and supply the public treasury. Ordinary progression still pays each phase.
+        var r=m.realms[h];r.next=0;r.grain=r.wood=r.stone=300;
+        x.verify(m.send(f.geo,r,f.ledger::reserved),"real departure "+h);
+        for(var q:m.realms)q.next=q.nextMission=1000;
+        var town=m.town(1);
+        for(int i=0;i<100&&town.stage<6;i++){
+            x.clock(Expanse.PERIOD);m.advance(f.geo,f.ledger::reserved,false);
+        }
+        x.verify(town.layout==1&&town.stage==6&&town.virgin()&&town.residents>=6&&m.completed==1&&
+                x.w.getChunkSource().getLoadedChunksCount()==loaded,"funded remotely, nothing built");
+        f.reserve();x.watch.court.map.refresh();
+        for(int attempt=0;attempt<8&&!town.surveyed;attempt++){
+            int key=town.tile();
+            x.visit(town);x.finishDecoration();
+            for(int i=0;i<160&&key==town.tile()&&!town.surveyed&&!town.frozen;i++){
+                x.clock(1);f.buildNext(x.w.getGameTime());
+            }
+        }
+        x.verify(town.surveyed&&town.layout==1&&r.launches==1,"survey and any reroutes keep the charter");
+    }
+    private BorderChecks(WorldChecks x,int h,int step)throws Exception{
+        this.x=x;
+        if(step==1)depart(x,h);
+        t=x.f.sim.town(1);site=Charter.base(t);plan=Charter.plan(t);
+        x.verify(t.builder==h&&t.layout==1&&t.stage==6&&!t.invalidWork(),"same issued layout");
+        trade=new TownTrade(x);
+        if(step>1){
+            x.verify(Files.readString(checkpoint).equals(snapshot()),"exact disk cursor, flag and roster "+snapshot());
+            x.visit(t);x.finishDecoration();
+            for(int a=-2;a<2;a++)for(int b=-2;b<2;b++)CityChecks.restore(x,site.at(16*a,1,16*b),null);
+            if(Files.isRegularFile(trade.inventory))trade.restore();
+        }
+        x.w.setDayTime(2000);
+    }
+    private String snapshot(){
+        String s=t.id+" "+t.x+" "+t.z+" "+t.azimuth+" "+t.base+" "+t.made+" "+t.cursor+" "+
+            t.spent+" "+t.seal+" "+t.occupier+" "+t.frozen+" "+t.hold;
+        for(int i=0;i<6;i++)s+=" "+x.watch.book.household(t.id,i);
+        return s;
+    }
+    private BlockPos at(Charter.Task task){return site.at(task.x(),task.y(),task.z());}
+    private void tick(){
+        x.clock(1);x.f.buildNext(x.w.getGameTime());
+        if(t.hold==Expanse.OBSTRUCTED||x.w.getGameTime()%4==0)x.moveWorkers(t);
+        if(x.w.getGameTime()%20==0)x.f.workers.clear();
+    }
+    private void build(int phase,boolean halfway){
+        var tasks=plan.phases.get(phase);
+        int goal=halfway?tasks.size()/2:tasks.size();
+        for(int i=0;i<3200&&t.made<phase&&t.cursor<goal;i++)tick();
+        say("Border "+t.name+" phase="+phase+" at="+t.x+","+t.base+","+t.z+" cursor="+
+            t.cursor+"/"+tasks.size()+" made="+t.made+" hold="+t.hold+" "+t.reason);
+        x.verify(!t.frozen&&(halfway?t.made==phase-1&&t.cursor>=goal&&t.cursor<tasks.size():
+            t.made==phase&&t.cursor==0),"phase "+phase+" "+t.delayReason());
+        x.verify(t.facilities()==t.made,"only finished districts serve visitors");
+    }
+    private ChestBlockEntity chest(BlockPos pos){
+        if(x.w.getBlockEntity(pos) instanceof ChestBlockEntity box)return box;
+        throw new AssertionError("Missing real chest "+pos);
+    }
+    private void obstruction(boolean resume){
+        var next=plan.phases.get(5).get(t.cursor);
+        var pos=at(next);
+        var claims=x.f.ledger.claims;
+        if(!resume){
+            x.verify(!next.ground()&&x.w.isEmptyBlock(pos),"empty future work cell");
+            Frontier.touched(x.w,pos,x.w.getBlockState(pos),false);
+            x.w.setBlock(pos,Blocks.CHEST.defaultBlockState(),Masonry.FLAGS);
+            chest(pos).setItem(0,new ItemStack(Items.EMERALD,13));chest(pos).setChanged();
+            claims.finish(x.w);
+            int cursor=t.cursor;
+            tick();
+            x.verify(t.cursor==cursor&&t.frozen&&t.made==4,"stopped at the exact occupied cell");
+        }else{
+            x.verify(t.frozen&&claims.at(x.w,pos)&&chest(pos).getItem(0).getCount()==13,"protected contents survived");
+            Frontier.touched(x.w,pos,x.w.getBlockState(pos),true);
+            chest(pos).clearContent();x.w.removeBlock(pos,false);claims.finish(x.w);
+            x.verify(!claims.at(x.w,pos),"player cleared the same job");
+        }
+    }
+    private void rewards(boolean newlyBuilt){
+        for(var mark:plan.loot.values()){
+            if(mark.phase()>t.made)continue;
+            var pos=mark.block(site);var box=chest(pos);
+            if(newlyBuilt&&mark.phase()==t.made){
+                var data=box.saveWithFullMetadata();
+                x.verify(box.getTileData().getString("DragonholdDiscovery").endsWith("/"+mark.district()+"/"+mark.id())&&
+                    data.getString("LootTable").equals("dragonkingdoms:discovery/"+t.builder+"/"+mark.profile()),"marked chest "+mark.id());
+                box.unpackLootTable(x.host);
+                int taken=0;
+                for(int i=0;i<box.getContainerSize();i++)taken+=box.removeItem(i,64).getCount();
+                box.unpackLootTable(x.host);
+                x.verify(taken>0&&box.isEmpty()&&!box.saveWithFullMetadata().contains("LootTable"),"single draw");
+                var state=x.w.getBlockState(pos);
+                x.w.removeBlock(pos,false);
+                Frontier.touched(x.w,pos,x.w.getBlockState(pos),false);
+                x.w.setBlock(pos,state,Masonry.FLAGS);
+                box=chest(pos);box.setItem(0,new ItemStack(Items.DIAMOND,4));box.setChanged();
+                x.f.ledger.claims.finish(x.w);
+            }
+            x.verify(!box.getTileData().contains("DragonholdDiscovery")&&!box.saveWithFullMetadata().contains("LootTable")&&
+                box.getItem(0).is(Items.DIAMOND)&&box.getItem(0).getCount()==4,"private replacement "+pos);
+        }
+        for(int n=1;n<=t.made;n++)for(var task:plan.phases.get(n))if(task.state().is(Blocks.CHEST)&&!plan.loot.containsKey(task)){
+            var box=chest(at(task));
+            x.verify(!box.getTileData().contains("DragonholdDiscovery")&&!box.saveWithFullMetadata().contains("LootTable"),
+                "no discovery or vanilla roll on an unmarked prop");
+        }
+    }
+    private void services(){
+        var report=Chronicle.decode(Chronicle.view(x.f.sim));
+        var gazette=new Gazette(false,x.watch.chart.sites,0,0,0,"","",false);
+        for(int i=0;i<plan.homes.size();i++){
+            var entry=plan.homes.get(i);
+            UUID id=x.watch.book.household(t.id,i);
+            if(entry.rank()>t.made){x.verify(id==null,"unbuilt home");continue;}
+            x.verify(id!=null&&Landmarks.house(x.w,site,entry.home()),"real bed and job "+i);
+            x.awaitEntity("border household "+i,()->x.w.getEntity(id)!=null);
+        }
+        for(var shop:plan.shops){
+            var mark=shop.point();var pos=mark.block(site);
+            var counter=Counters.find(x.host,pos);
+            int hint=Counters.identify(gazette,report,pos);
+            if(mark.phase()>t.made){
+                x.verify(counter==null&&hint==0,"no early trading "+mark.id());
+                continue;
+            }
+            var bed=plan.homes.get(shop.slot()).home();
+            var desk=Counters.find(x.host,site.at(bed.jobX(),bed.floor()+1,bed.jobZ()));
+            var keeper=x.w.getEntity(x.watch.book.household(t.id,shop.slot()));
+            x.verify(keeper!=null&&counter!=null&&counter.merchant()==keeper&&counter.stall()==shop.slot()&&
+                counter.origin()==t.builder&&counter.owner()==t.occupier&&counter.revision()==t.seal&&
+                hint==Counters.service(mark.profile())&&(counter.services()&hint)!=0,"bound stall "+mark.id()+" "+counter);
+            x.verify(desk!=null&&desk.stall()==counter.stall()&&desk.site()==counter.site()&&desk.merchant()==keeper,
+                "one stock key for two approaches");
+            x.verify(((counter.services()&Goods.WORKSHOP)!=0)==(t.made==6||hint==Goods.WORKSHOP),"late local goods");
+        }
+    }
+    private void market(boolean first,boolean finished)throws Exception{
+        var shop=plan.shops.stream().filter(s->s.point().phase()==4).findFirst().orElseThrow();
+        var feet=shop.point().feet(site);var pos=shop.point().block(site);
+        x.host.moveTo(feet.getX()+.5,feet.getY(),feet.getZ()+.5,0,0);
+        trade.pos=pos;trade.counter=Counters.find(x.host,pos);
+        var line=Goods.lines(t.builder).stream().filter(l->l.kind()==Goods.Kind.BUY&&l.standing()==0&&
+            (l.services()&Counters.service(shop.point().profile()))!=0).findFirst().orElseThrow();
+        var market=trade.market;
+        if(first){
+            x.host.getInventory().clearContent();
+            x.host.getInventory().items.set(0,new ItemStack(Mint.SILVER.get(),2));
+            trade.act(line.id(),1,BOUGHT);
+            var view=market.open(x.host,pos,trade.counter).view();
+            int n=0;while(!view.rows().get(n).id().equals(line.id()))n++;
+            var stale=new TradeView.Request(view.session(),view.token(),n,1);
+            x.f.sim.occupy(t,t.builder==3?7:3);x.watch.court.map.refresh();
+            x.f.works.recolor(t,plan);
+            x.verify(Charter.plan(t)==plan&&market.act(x.host,stale,Counters.find(x.host,pos)).status()==CHANGED&&
+                market.book.sequence==1,"old quote rejected after change of flag");
+            trade.counter=Counters.find(x.host,pos);
+            var state=x.w.getBlockState(pos);
+            x.w.setBlock(pos,Blocks.CHEST.defaultBlockState(),Masonry.FLAGS);
+            x.verify(Counters.find(x.host,pos)==null,"a personal box is not the counter");
+            x.w.setBlock(pos,state,Masonry.FLAGS);
+        }
+        var stock=market.book.stock.entries().get(new Stockroom.Key(Justice.FRONTIER+t.id,shop.slot(),line.id()));
+        x.verify(t.builder!=t.occupier&&stock!=null&&stock.left()==line.limit()-1&&stock.origin()==t.builder,
+            "original stall stock after occupation and reload");
+        if(finished)trade.act("sample",1,BOUGHT);
+        if(t.made==6)x.verify(market.book.sequence==2&&new Tray(x.host).amount(
+            new ItemStack(Mint.decoration(t.builder,0)))==1,"one local decoration after completion");
+        if(first||finished)trade.save();
+    }
+    private void production(){
+        var stores=x.f.sim.stores(t);
+        stores.grain=stores.wood=stores.stone=80;
+        int receipts=t.hauls;
+        for(int i=0;i<3600&&(stores.grain==80||stores.wood==80||stores.stone==80);i++){
+            x.clock(1);x.moveWorkers(t);
+            if(i%20==0){x.f.workers.clear();x.f.workers.collect(t,plan);}
+        }
+        int units=stores.grain+stores.wood+stores.stone-240;
+        say("Border receipts "+(t.hauls-receipts)+" pack="+stores.balance());
+        x.verify(stores.grain>80&&stores.wood>80&&stores.stone>80&&units==2*(t.hauls-receipts),
+            "physical delivery of all three goods, once per receipt");
+    }
+    private void advance(int step)throws Exception{
+        rewards(false);
+        services();
+        if(step==6)obstruction(true);
+        if(step>1&&step<=7){
+            int finished=step-1;
+            x.verify(t.made==finished-1&&t.cursor>0,"reopened during phase "+finished);
+            build(finished,false);
+            x.finishDecoration();x.watch.court.map.refresh();
+            x.watch.settleBudget=6;x.f.pulse();
+            rewards(true);
+            services();
+            if(t.made>=4)market(t.made==4,t.made==6);
+        }
+        if(step<=6){
+            build(step,true);
+            if(step==1)CharterChecks.run(x);
+            if(step==5)obstruction(false);
+            services();
+        }else if(step==8){
+            x.verify(t.made==6&&t.cursor==0&&t.households==6,"completed town reopened");
+            market(false,false);production();
+        }
+        String before=snapshot();
+        x.host.moveTo(.5,96,.5,0,0);
+        for(int i=0;i<16;i++)tick();
+        x.verify(snapshot().equals(before),"no building or restart after withdrawal");
+        Files.writeString(checkpoint,before);
+        x.f.changed();x.watch.book.setDirty();
+        say("SIM-03 LOOT-01 ECO-03 border "+t.builder+" step "+step+" PASS checks="+x.checked+" "+before);
+    }
+    static void run(WorldChecks x,String phase)throws Exception{
+        int h=Character.digit(phase.charAt("worldBorder".length()),10);
+        int step=Character.digit(phase.charAt(phase.length()-1),10);
+        new BorderChecks(x,h,step).advance(step);
+    }
+}
