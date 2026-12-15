@@ -118,6 +118,13 @@ def launch(ice=False,phase='full',saved=None):
  if status or not any('CHECK FINISHED'in x for x in rows):
   print('\n'.join(rows[-13:]))
   raise SystemExit(1)
+def starter(arena):
+ import runpy
+ fixture=runpy.run_path(str(ROOT.parent/'make_starter.py'))
+ target=Path(arena)/'court';(target/'data').mkdir(parents=True)
+ (target/'level.dat').write_bytes(fixture['world']())
+ (target/'data/dragonhold.guard').write_bytes(bytes(672*672//8))
+
 if __name__=='__main__':
  # All scenarios run against the current build. Reject unknown names before launching Forge.
  batches={
@@ -161,11 +168,7 @@ if __name__=='__main__':
   for batch in batches[name]:
    with tempfile.TemporaryDirectory(prefix='checkpoint-',dir=QA) as arena:
     if batch[0]=='worldLegacy':
-     import runpy
-     fixture=runpy.run_path(str(ROOT.parent/'make_starter.py'))
-     target=Path(arena)/'court';(target/'data').mkdir(parents=True)
-     (target/'level.dat').write_bytes(fixture['world']())
-     (target/'data/dragonhold.guard').write_bytes(bytes(672*672//8))
+     starter(arena)
     for part in batch:
      launch(ice,part,SimpleNamespace(name=arena))
      if part.startswith(('guard','all','noBackup')):

@@ -402,6 +402,7 @@ final class WorldChecks {
         verify(t.made==6,"crew reached all six construction phases");
     }
     void run(String phase)throws Exception{
+        if(phase.startsWith("worldBranch")){BranchWorld.run(this,phase);return;}
         if(phase.equals("worldSlope")){slope();return;}
         if(phase.equals("worldProfile")){new ProfileCheck(this).run();return;}
         if(phase.startsWith("worldMod")||Set.of("worldFlat","worldNoStructures","worldLarge","worldSingle").contains(phase)){

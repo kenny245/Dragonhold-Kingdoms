@@ -4,6 +4,18 @@
 
 This branch combines [P2.5-D world compatibility](P25.md) with [P3-CP8](P3.md). See the [integration checks](INTEGRATION.md). The starter is optional. The release checksums apply only to the stable release.
 
+## 跨分支升级 / Upgrading the two development builds
+
+可选的升级对照需要 [P2.5-D](https://github.com/kenny245/Dragonhold-Kingdoms/commit/668e7ce046fc75f33483b7ad5c406f5e91eae321) 和 [P3-CP8](https://github.com/kenny245/Dragonhold-Kingdoms/commit/31881b6bf0f3a5056b19036af23d4bc785b56e8e) 两份原包。各自在独立目录复建后，按下方流程构建本版并执行。测试脚本核对包的 SHA-256，再让旧版写入临时测试世界。新版只运行在副本上。
+
+The optional upgrade comparison takes the original P2.5-D and P3-CP8 JARs. It verifies both checksums, creates its own worlds, and upgrades only copies. No player saves are needed.
+
+```powershell
+$compat = Read-Host 'P2.5-D JAR'
+$crown = Read-Host 'P3-CP8 JAR'
+python -B tests/branch_upgrade.py $compat $crown
+```
+
 ## P3 验收入口 / Crown and vassal checks
 
 在下方构建环境中先运行 `python -B build.py inputs` 和 `python -B build.py`。旧档验证只用临时世界。每次修改源码或测试后先重新编译测试。图形客户端请按 [P3 操作说明](P3.md) 在独立世界副本里复核。
@@ -16,14 +28,14 @@ python -B tests/rules.py
 python -B tests/defence.py
 python -B tests/scale.py
 python -B tests/quiet.py compile
-foreach ($scene in 'royals','ownerOrders','crownLand','crownTax','crownWrits','crownService','throne','regicide','crownPlayer','yielding','atlas','scale') {
+foreach ($scene in 'royals','ownerOrders','crownLand','crownTax','crownWrits','crownReview','crownService','throne','regicide','crownPlayer','yielding','atlas','scale') {
     python -B tests/quiet.py reuse $scene
     if ($LASTEXITCODE) { throw "Failed $scene" }
 }
 ```
 
 - `rules.py` 包含正常经营和密集任免两组 20,000 轮对照。`defence.py` 复跑固定直辖的 236 组旧对照，再比较启用分封时的实勘城防。
-- `quiet.py` 使用真实 Forge GameTestServer。仅受控的 `ownerOrders` 和 `crown*` 进程在临时测试包中模拟整合服主人。`throne` 依次启动四个进程。`atlas` 构造满额图志，`scale` 实写并读回 SavedData，均不代表同时加载 32 个实体城镇。
+- `quiet.py` 使用真实 Forge GameTestServer。仅受控的 `ownerOrders`、`crown*` 和 `world*` 进程在临时测试包中模拟整合服主人。`throne` 依次启动四个进程。`atlas` 构造满额图志，`scale` 实写并读回 SavedData，均不代表同时加载 32 个实体城镇。
 - `scale.py` 可选传入旧 JAR，交替起五对独立 Java 进程。每次热身 4,000 轮，测试 20,000 轮，每 100 轮取一次均值，排除序列化和文件写入。报告五次中位数及五次批均值 P95 的中位数。
 - `upgrade.py` 在同样的 Forge 测试环境中测两版文件大小，再用旧包写四个世界，给副本换当前包，复核换旗货物、工地保护、固定户籍和移民伤亡。无需也不接受个人世界路径。
 

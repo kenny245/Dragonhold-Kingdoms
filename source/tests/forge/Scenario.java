@@ -489,6 +489,9 @@ final class Scenario {
         var a=guard(0,1,0,6,1);
         var b=guard(0,0,1,18,1);
         var v=add(EntityType.VILLAGER,1,2);
+        ok(c.map.home(v)==null,"an unbuilt meeting point cannot claim a native villager");
+        FrontierWorld.put(watch,"marked",true);
+        ok(c.map.home(v)==home,"villager in the marked capital");
         act(v,1);
         ok(hero.messages.stream().anyMatch(s->s.contains("陛下"))&&c.loyalty()==72,"royal warning");
         after(20);act(v,1);ok(a.getTarget()==hero&&b.getTarget()==null,"guard intercedes without mass attack");
