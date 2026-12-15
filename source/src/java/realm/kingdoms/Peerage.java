@@ -109,6 +109,9 @@ public final class Peerage {
         void record(Expanse m,Deed deed,int peer,Source source){
             add(new Memory(m.turn,deed,peer,source,Office.of(m,this)),false);
         }
+        void witness(int turn,int monarch,Office office){
+            add(new Memory(turn,Deed.WITNESS,monarch,Source.PERSONAL,office),false);
+        }
         private void add(Memory item,boolean personal){
             if(memories.size()==4){
                 memories.remove(0);
