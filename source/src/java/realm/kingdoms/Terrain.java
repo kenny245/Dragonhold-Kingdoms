@@ -1,0 +1,198 @@
+package realm.kingdoms;
+
+import java.util.*;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
+import net.minecraft.Util;
+import net.minecraft.world.level.LevelHeightAccessor;
+import net.minecraft.nbt.*;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.chunk.ChunkGenerator;
+import net.minecraft.world.level.levelgen.Heightmap;
+
+/** The server owns the journal. No level/chunk references
+ * enter the journal. Only completed observations are durable. An interrupted
+ * grid square restarts before it can be offered to a realm. */
+final class Terrain {
+    private static final int TILES=128*128;
+    private static final int[] X={0,-21,21,-21,21,0,-21,21,0},Z={0,-21,21,21,-21,-21,0,0,21};
+    private final int[] order=new int[TILES];
+    private final int[] heights=new int[X.length];
+    final ArrayList<Survey.Cell> observations=new ArrayList<>();
+    final Site seat;
+    final long seed;
+    int cursor;
+    CompletableFuture<Integer> reading;
+    private boolean reported;
+    int activeTile(){return order[cursor];}
+    private int samples,low,high,wet;
+
+    private Terrain(long seed,Site seat){
+        this.seed=seed;this.seat=seat;
+        // A fixed permutation spreads the first few candidates over all eight
+        // realms. A coastal nation never waits on a blocked mountain pass.
+        Random mix=new Random(seed^0xe1491f627ea2946aL);
+        for(int i=0;i<TILES;i++){
+            int j=mix.nextInt(i+1);
+            order[i]=order[j];order[j]=i;
+        }
+        // Leave most early probes widely distributed, with one in three
+        // around the orange seat for a host who signs immediately.
+        for(int i=0,next=96;i<96;i+=3){
+            while(next<TILES){
+                int id=order[next++],x=x(id),z=z(id);
+                int d=Survey.dist(x,z,seat.x(),seat.z());
+                if(!Survey.inRange(x,z)||d<450||d>1300)continue;
+                order[next-1]=order[i];order[i]=id;
+                break;
+            }
+        }
+    }
+    static Terrain start(ServerLevel w,Site.Atlas chart){
+        if(chart.home)return new Terrain(w.getSeed(),chart.sites.get(0));
+        // Keep the original spawn and player-built homes intact. Use a nearby
+        // dry, already-loaded meeting point when a beach spawn lies in water.
+        var spawn=w.getSharedSpawnPos();
+        Site chosen=null;
+        for(int i=0;i<240;i++){
+            int radius=i==0?0:2+i/3;
+            int x=spawn.getX()+(int)Math.round(Math.cos(i*2.4)*radius);
+            int z=spawn.getZ()+(int)Math.round(Math.sin(i*2.4)*radius);
+            if(Math.max(Math.abs(x),Math.abs(z))>2200||chart.atChunk(x>>4,z>>4)!=null)continue;
+            var p=Frontier.ground(w,x,z);
+            if(p!=null){chosen=new Site(0,0,x,p.getY()-1,z,0);break;}
+        }
+        if(chosen==null){
+            // A moved spawn can be far outside the atlas. Probe only noise at
+            // the centre, never generate terrain to find a ceremonial seat.
+            var g=w.getChunkSource().getGenerator();
+            for(int i=0;i<80;i++){
+                int x=(int)Math.round(Math.cos(i*2.4)*i*9),z=(int)Math.round(Math.sin(i*2.4)*i*9);
+                if(chart.atChunk(x>>4,z>>4)!=null)continue;
+                int y=height(w,g,x,z);
+                if(y>=g.getSeaLevel()){chosen=new Site(0,0,x,y,z,0);break;}
+            }
+            if(chosen==null)chosen=new Site(0,0,0,g.getSeaLevel(),0,0);
+        }
+        return new Terrain(w.getSeed(),chosen);
+    }
+    private static int height(LevelHeightAccessor w,ChunkGenerator g,int x,int z){
+        return g.getBaseHeight(x,z,Heightmap.Types.OCEAN_FLOOR_WG,w)-1;
+    }
+    private static int climate(ChunkGenerator g,int x,int y,int z){
+        return switch(Biome.getBiomeCategory(g.getNoiseBiome(x>>2,y>>2,z>>2))){
+            case OCEAN,RIVER,SWAMP->1;
+            case TAIGA->2;
+            case FOREST,JUNGLE->3;
+            case DESERT,BEACH->4;
+            case ICY->5;
+            case MESA->6;
+            case SAVANNA->7;
+            case PLAINS->8;
+            case EXTREME_HILLS,MOUNTAIN->9;
+            default->0;
+        };
+    }
+    private static int x(int id){return (id%128)*64-4064;}
+    private static int z(int id){return (id/128)*64-4064;}
+    boolean complete(){return cursor==TILES;}
+    /** Only the generator, an immutable height description and this column
+     * enter the vanilla worker pool. No completion callback writes game state.
+     * A late result after shutdown has no route back into another world. */
+    private static CompletableFuture<Integer> request(ChunkGenerator generator,LevelHeightAccessor range,int x,int z){
+        return CompletableFuture.supplyAsync(()->height(range,generator,x,z),Util.backgroundExecutor());
+    }
+    void detach(){
+        if(reading!=null)reading.cancel(false);
+        reading=null;samples=0;
+    }
+    void tick(ServerLevel w,Survey map,Ledger ledger){
+        if(complete()||reading!=null&&!reading.isDone())return;
+        var g=w.getChunkSource().getGenerator();
+        int start=cursor;
+        if(reading!=null){
+            int id=activeTile();
+            var done=reading;reading=null;
+            if(ledger.occupied.get(id)){samples=0;cursor++;}
+            else try{
+                observe(map,g,id,done.getNow(Integer.MIN_VALUE));
+            }catch(CompletionException failure){
+                if(failure.getCause() instanceof Error fatal)throw fatal;
+                if(!reported){
+                    com.mojang.logging.LogUtils.getLogger().warn("Skipping unreadable terrain at {},{}",x(id),z(id),failure);
+                    reported=true;
+                }
+                samples=0;cursor++;
+            }
+        }
+        // At most one column in flight per overworld. Skip only a bounded
+        // number of unavailable plots even in a completely explored save.
+        for(int i=0;i<16&&!complete();i++){
+            int id=activeTile(),x=x(id),z=z(id);
+            if(samples==0&&(!map.available(x,z)||ledger.occupied.get(id))){cursor++;continue;}
+            var range=LevelHeightAccessor.create(w.getMinBuildHeight(),w.getHeight());
+            reading=request(g,range,x+X[samples],z+Z[samples]);
+            break;
+        }
+        if(start!=cursor)ledger.setDirty();
+        map.scouting=!complete();
+    }
+    private void observe(Survey map,ChunkGenerator g,int id,int h){
+        int sea=g.getSeaLevel(),x=x(id),z=z(id);
+        if(samples==0){low=Integer.MAX_VALUE;high=Integer.MIN_VALUE;wet=0;}
+        heights[samples++]=h;
+        low=Math.min(h,low);high=Math.max(h,high);
+        if(h<sea)wet++;
+        if(h<sea-2||h>252||high-low>10||wet>1){samples=0;cursor++;return;}
+        if(samples<heights.length)return;
+        Arrays.sort(heights);
+        int y=heights[heights.length/2],slope=high-low;
+        int terrain=climate(g,x,y,z);
+        int water=wet*2+(terrain==1?3:low<=sea+1?1:0);
+        int soil=Math.min(14,3+(terrain==7||terrain==8?8:terrain==3||terrain==2?3:0)+Math.min(water,3));
+        int wood=terrain==2||terrain==3?13:terrain==7||terrain==8?6:3;
+        int rock=Math.min(14,4+(terrain==5||terrain==6||terrain==9?6:0)+slope/3+(y-sea)/19);
+        var cell=new Survey.Cell(x,z,y,slope,soil,wood,rock,water,terrain);
+        observations.add(cell);map.cells.add(cell);
+        samples=0;cursor++;
+    }
+    CompoundTag save(){
+        var n=new CompoundTag();
+        n.putInt("Edition",1);n.putLong("Seed",seed);n.putInt("Cursor",cursor);
+        n.putIntArray("Seat",new int[]{seat.x(),seat.y(),seat.z()});
+        int[] data=new int[observations.size()*8];
+        int i=0;
+        for(var p:observations){
+            data[i++]=p.key();data[i++]=p.y();data[i++]=p.slope();data[i++]=p.soil();
+            data[i++]=p.forest();data[i++]=p.rock();data[i++]=p.water();data[i++]=p.biome();
+        }
+        n.putIntArray("Cells",data);
+        return n;
+    }
+    static Terrain read(CompoundTag n){
+        BookIO.require(n,Tag.TAG_INT,"Edition","Cursor");
+        BookIO.require(n,Tag.TAG_LONG,"Seed");
+        BookIO.require(n,Tag.TAG_INT_ARRAY,"Seat","Cells");
+        int[] seat=n.getIntArray("Seat"),data=n.getIntArray("Cells");
+        int end=n.getInt("Cursor");
+        if(n.getInt("Edition")!=1||end<0||end>TILES||seat.length!=3||data.length%8!=0||data.length>end*8||
+           seat[0]<-2200||seat[0]>2200||seat[2]<-2200||seat[2]>2200||seat[1]<-64||seat[1]>319)
+            throw new IllegalStateException("Invalid terrain journal");
+        var result=new Terrain(n.getLong("Seed"),new Site(0,0,seat[0],seat[1],seat[2],0));
+        result.cursor=end;
+        var available=new BitSet(TILES);
+        for(int i=0;i<end;i++)available.set(result.order[i]);
+        for(int i=0;i<data.length;i+=8){
+            int id=data[i];
+            if(id<0||!available.get(id)||!Survey.inRange(x(id),z(id))||data[i+1]<63||data[i+1]>252||
+               data[i+2]>10||data[i+7]>=Expanse.CLIMATES.length)
+                throw new IllegalStateException("Invalid observation");
+            for(int k=2;k<8;k++)if(data[i+k]<0||data[i+k]>14)throw new IllegalStateException("Invalid resource");
+            available.clear(id);
+            result.observations.add(new Survey.Cell(x(id),z(id),data[i+1],data[i+2],data[i+3],
+                data[i+4],data[i+5],data[i+6],data[i+7]));
+        }
+        return result;
+    }
+}

@@ -18,8 +18,9 @@ public final class TestTarget extends ForgeServerLaunchHandler {
         return ()->{
             if(!Boolean.getBoolean("java.awt.headless")||!getDist().isDedicatedServer())
                 throw new IllegalStateException("Only headless server checks are allowed");
-            var mod=layer.findModule("dragonkingdoms").orElseThrow();
-            var entry=Class.forName(mod,"realm.kingdoms.ForgeCheck");
+            boolean bare="beforeWorld".equals(System.getProperty("check.phase"));
+            var mod=layer.findModule(bare?"priorworld":"dragonkingdoms").orElseThrow();
+            var entry=Class.forName(mod,bare?"realm.kingdoms.PriorWorld":"realm.kingdoms.ForgeCheck");
             entry.getMethod("run").invoke(null);
             return null;
         };

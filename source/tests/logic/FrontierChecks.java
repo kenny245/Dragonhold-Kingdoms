@@ -125,6 +125,29 @@ public final class FrontierChecks {
             "1000 watches: original team recovers, other teams continue");
         System.out.println("Fix2 original charter resumed, protected alternatives skipped, all four orange towns at rank 6 PASS");
     }
+    static void terrainAlternatives(){
+        var a=new Survey.Cell(800,32,130,4,5,13,8,1,2);
+        var b=new Survey.Cell(864,32,132,4,5,13,8,1,2);
+        var c=new Survey.Cell(928,32,137,4,5,13,8,1,2);
+        var valley=new Survey.Cell(800,672,69,4,11,6,5,1,8);
+        var land=new Survey(731,List.of(a,b,c,valley),List.of(new Survey.Hub(0,0,0,303,0)));
+        land.roaming=true;
+        var m=new Expanse();m.permit(true);
+        var r=m.realms[0];
+        ok(m.send(land,r,k->k!=a.key()),"first survey");
+        var t=m.town(1);
+        while(t.stage<1)m.advance(land,k->false,false);
+        int stock=r.grain+r.wood+r.stone,home=r.home;
+        m.unsuitable(land,t,"苔石",k->false);
+        ok(t.tile()==b.key(),"first retry stays nearby");
+        var island=copy(m);
+        m.unsuitable(land,t,"苔石",k->false);
+        ok(t.tile()==valley.key()&&t.reroutes==2,"a second failure favours another terrain");
+        ok(r.launches==1&&t.residents==4&&r.grain+r.wood+r.stone==stock&&r.home==home,"no new fee or settlers");
+        island.unsuitable(land,island.town(1),"苔石",k->k==valley.key());
+        ok(island.town(1).tile()==c.key(),"keep a nearby fallback and honour protected land");
+        System.out.println("P2.5 nearby retry, different terrain after repeated rejection and island fallback PASS");
+    }
     static void camps(){
         var s=new Expanse();s.permit(true);s.send(geo,s.realms[0],x->false);
         while(s.town(1).stage!=1)s.advance(geo,x->false,true);
@@ -446,7 +469,7 @@ public final class FrontierChecks {
         ContinuityChecks.run();
         PolicyChecks.run();
         historic(Path.of(args[0]));
-        monotone();muster();camps();resiting();expeditions();stores();localCargo();migrations();interruptedWorks();settledProduction();mandates();endurance();
+        monotone();muster();camps();resiting();terrainAlternatives();expeditions();stores();localCargo();migrations();interruptedWorks();settledProduction();mandates();endurance();
         System.out.println("FRONTIER PASS "+tests);
     }
 }

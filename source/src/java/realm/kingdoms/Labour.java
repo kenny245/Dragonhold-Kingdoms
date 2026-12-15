@@ -224,9 +224,23 @@ final class Labour {
         for(int i=0;i<2;i++){
             var staging=base.at(i==0?-1:1,1,0);
             var hand=at(t,i,role,staging,true);
-            if(hand==null&&t.made==0)hand=at(t,i,role,staging,false);
+            if(hand==null&&t.made==0&&t.cursor>0){
+                // The square at the centre can be several blocks below grade.
+                // Start on the laid edge instead of hiring inside the next fill.
+                var edge=Charter.plan(t).phases.get(1).get(0);
+                hand=at(t,i,role,base.at(edge.x(),1,edge.z()),true);
+            }
             if(hand==null)continue;
-            BlockPos aim=target;
+            if(wait&&hand.getBoundingBox().intersects(new AABB(target).inflate(0,14,0))){
+                // Do not countermand a walk out of the construction column.
+                var path=hand.getNavigation().getPath();
+                if(path!=null&&path.canReach()&&!path.isDone()){
+                    var goal=path.getTarget();
+                    if(goal.getX()!=target.getX()||goal.getZ()!=target.getZ())hand.work(goal,"让出工位",false);
+                }
+                continue;
+            }
+            BlockPos aim=hand.blockPosition();
             for(int k=0;k<8;k++){
                 double a=k*.785+Math.PI*i;
                 BlockPos pos=new BlockPos(target.getX()+Math.round(2.3*Math.cos(a)),t.base+1,target.getZ()+Math.round(2.3*Math.sin(a)));

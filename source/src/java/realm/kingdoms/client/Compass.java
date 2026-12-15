@@ -44,15 +44,21 @@ public final class Compass {
         while(key.consumeClick()){
             if(mc.screen!=null)continue;
             if(Gazette.client==null){
-                mc.player.displayClientMessage(new TextComponent("图志尚未送达。请在新境主世界中稍候。"),true);
+                mc.player.displayClientMessage(new TextComponent("图志尚未送达。请回到主世界稍候，或查看账本提示。"),true);
                 return;
             }
             turn();
-            mc.setScreen(new Almanac(Gazette.client));
+            if(Gazette.client.chart().isEmpty()){
+                mc.setScreen(new net.minecraft.client.gui.screens.AlertScreen(()->mc.setScreen(null),
+                    new TextComponent("龙冠诸国 · 拓境未启用"),new TextComponent(Gazette.client.restriction())));
+            }else mc.setScreen(new Almanac(Gazette.client));
         }
         if(mc.level.dimension()==Level.OVERWORLD&&target>=0&&Gazette.client!=null){
             var s=selected();
             if(s==null){target=-1;return;}
+            // A remote flag can move during the first ground inspection.
+            // Keep following its id until the workers confirm the site.
+            if(target>=128&&!Chronicle.current.town(target-128).surveyed)return;
             if(distance(s)<13&&Math.abs(mc.player.getY()-s.y())<28){
                 mc.player.displayClientMessage(new TextComponent("§6◆ §f已抵达  "+destinationName(s)),true);
                 mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_CHIME,1.15f,.55f));

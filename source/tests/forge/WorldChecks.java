@@ -1,0 +1,458 @@
+package realm.kingdoms;
+
+import java.util.*;
+import java.nio.file.*;
+import com.mojang.authlib.GameProfile;
+import net.minecraft.core.*;
+import net.minecraft.gametest.framework.*;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.*;
+import net.minecraft.server.packs.repository.PackRepository;
+import net.minecraft.util.Unit;
+import net.minecraft.world.level.*;
+import net.minecraft.world.level.storage.*;
+import net.minecraftforge.common.util.FakePlayer;
+import static realm.kingdoms.ForgeCheck.say;
+
+/** Real noise, decoration, settlements and save files. The test only loads chunks
+ * along an explicit visit. World time is advanced without waiting in real time. */
+final class WorldChecks {
+    static GameTestServer server(LevelStorageSource.LevelStorageAccess access,PackRepository packs,
+            List<GameTestBatch> tests,String phase)throws Exception{
+        long seed=switch(phase){
+            case "worldFresh","worldDeparted","worldBuilt","worldLegacy","worldLegacyBack" -> Crown.NORTHWIND;
+            default -> Long.getLong("check.seed",42L);
+        };
+        return NoiseWorld.open(access,packs,tests,seed);
+    }
+    static class Guest extends FakePlayer {
+        List<String> messages=new ArrayList<>();
+        boolean viewing;
+        @Override public boolean isSpectator(){return viewing||super.isSpectator();}
+        Guest(ServerLevel w){super(w,new GameProfile(new UUID(45,781),"CourtGuest"));}
+        @Override public net.minecraft.world.phys.Vec3 position(){return new net.minecraft.world.phys.Vec3(getX(),getY(),getZ());}
+        @Override public BlockPos blockPosition(){return new BlockPos(getX(),getY(),getZ());}
+        @Override public void displayClientMessage(Component message,boolean status){if(messages!=null)messages.add(message.getString());}
+    }
+    final GameTestServer server;
+    final java.lang.reflect.Field gameTick;
+    final ServerLevel w;
+    final Guest host;
+    final Watch watch;
+    final Frontier f;
+    int checked;
+    WorldChecks(GameTestServer server,ServerLevel w)throws Exception{
+        this.server=server;this.w=w;
+        gameTick=net.minecraft.server.MinecraftServer.class.getDeclaredField("f_129766_");
+        gameTick.setAccessible(true);
+        var start=w.getSharedSpawnPos();
+        host=new Guest(w);host.moveTo(start.getX()+.5,86,start.getZ()+.5,0,0);
+        w.addNewPlayer(host);
+        var ctor=Watch.class.getDeclaredConstructor(ServerLevel.class);ctor.setAccessible(true);
+        watch=ctor.newInstance(w);
+        var live=Watch.class.getDeclaredField("live");live.setAccessible(true);live.set(null,watch);
+        f=watch.frontier;
+    }
+    void verify(boolean ok,String why){
+        if(!ok)throw new AssertionError(why);
+        checked++;
+    }
+    void clock(int n){
+        // Vanilla mob goal selection alternates on server ticks.
+        long stamp=w.getGameTime()+n;
+        try{gameTick.setInt(server,(int)stamp);}catch(IllegalAccessException failure){throw new AssertionError(failure);}
+        ((ServerLevelData)w.getLevelData()).setGameTime(stamp);
+    }
+    void settle(int turns){
+        for(int i=0;i<turns;i++){
+            clock(Expanse.PERIOD);
+            f.sim.advance(f.geo,f.ledger::reserved,true);
+            f.reserve();f.changed();watch.court.map.refresh();
+        }
+    }
+    void visit(Expanse.Town town){
+        var cp=new ChunkPos(new BlockPos(town.x,town.y,town.z));
+        w.getChunkSource().addRegionTicket(TicketType.START,cp,4,Unit.INSTANCE);
+        for(int x=-3;x<=3;x++)for(int z=-3;z<=3;z++)w.getChunk(cp.x+x,cp.z+z);
+        host.moveTo(town.x+33.5,town.y+12,town.z+.5,0,0);
+        Integer id;while((id=watch.chart.growing.poll())!=null)f.ledger.wild.set(id);
+        verify(f.works.safeCell(town),"loaded footprint");
+        say("Visit "+town.name+" "+town.x+","+town.y+","+town.z+" fresh="+f.ledger.newPlot(town)+" wild="+f.ledger.wild.cardinality());
+    }
+    void finishDecoration(){
+        // WorldGenRegion queues POI updates via MinecraftServer.execute.
+        // A blocking getChunk loop alone does not run these server tasks.
+        var done=new java.util.concurrent.atomic.AtomicBoolean();
+        server.tell(new net.minecraft.server.TickTask(server.getTickCount(),()->done.set(true)));
+        long until=System.nanoTime()+9_000_000_000L;
+        server.managedBlock(()->done.get()||System.nanoTime()>until);
+        verify(done.get(),"queued decoration callbacks");
+    }
+    private void surfaceEvidence(Expanse.Town t){
+        int min=512,max=-128,wet=0,far=0,tall=0;
+        var unfamiliar=new TreeMap<String,Integer>();
+        var base=Charter.base(t);
+        for(var task:Charter.plan(t).surfaces){
+            int x=t.x+base.dx(task.x(),task.z()),z=t.z+base.dz(task.x(),task.z());
+            int surface=f.works.top(x,z);
+            if(!f.works.withinReach(new BlockPos(x,surface,z),surface,t.y))far++;
+            else if(surface>t.y+49)tall++;
+            if(w.getBlockState(new BlockPos(x,surface,z)).is(net.minecraft.world.level.block.Blocks.WATER))wet++;
+            while(surface>=t.y-11){
+                var state=w.getBlockState(new BlockPos(x,surface,z));
+                if(Masonry.cover(state)){surface--;continue;}
+                if(!Masonry.filler(state))unfamiliar.merge(state.getBlock().toString(),1,Integer::sum);
+                break;
+            }
+            min=Math.min(min,surface);max=Math.max(max,surface);
+        }
+        say("Ground "+min+".."+max+" wet="+wet+" cliffs="+far+" tall="+tall+" non-soil="+unfamiliar);
+    }
+    private void moveWorkers(Expanse.Town t){
+        var area=new net.minecraft.world.phys.AABB(new BlockPos(t.x,t.y,t.z)).inflate(38);
+        for(var mob:w.getEntitiesOfClass(net.minecraft.world.entity.Mob.class,area))
+            if(mob.isAlive()&&!mob.isPassenger()&&!mob.isRemoved())w.tickNonPassenger(mob);
+    }
+    void build(Expanse.Town t,boolean interrupt){
+        for(int attempt=0;attempt<6;attempt++){
+            visit(t);
+            int key=t.tile();boolean sawCrew=false;
+            if(!t.surveyed)surfaceEvidence(t);
+            for(int tick=0;tick<3500&&t.tile()==key&&t.made<t.stage&&!t.frozen;tick++){
+                clock(1);
+                f.buildNext(w.getGameTime());
+                if(t.made==0&&t.cursor>0&&!sawCrew){
+                    var builders=new ArrayList<String>();
+                    for(var body:w.getAllEntities())if(body instanceof Pioneer p&&p.project==t.id&&p.peer==0)
+                        builders.add(p.blockPosition().toShortString());
+                    if(!builders.isEmpty()){sawCrew=true;say("Crew cursor="+t.cursor+" grade="+t.base+" feet="+builders);}
+                }
+                if(t.hold==Expanse.OBSTRUCTED||tick%4==0)moveWorkers(t);
+                if(tick%20==0)f.workers.clear();
+                if(interrupt&&t.made==1&&t.cursor>0){
+                    say("Interrupted construction at "+t.x+","+t.z+" age="+t.age+" made="+t.made+" cursor="+t.cursor);
+                    f.changed();
+                    return;
+                }
+            }
+            say("Work "+t.name+" stage="+t.stage+" made="+t.made+" cursor="+t.cursor+" hold="+t.hold+" reason="+t.reason);
+            if(t.tile()!=key&&!host.messages.isEmpty())say("Reroute "+host.messages.get(host.messages.size()-1));
+            if(t.tile()==key){
+                if(t.made<t.stage){
+                    var task=Charter.plan(t).phases.get(t.made+1).get(t.cursor);
+                    var at=Charter.base(t).at(task.x(),task.y(),task.z());
+                    var box=new net.minecraft.world.phys.AABB(at).inflate(.25,task.ground()?12:1,.25);
+                    var nearby=w.getEntitiesOfClass(net.minecraft.world.entity.LivingEntity.class,box).stream()
+                        .map(e->e.getType().toString()+" "+e.blockPosition()).toList();
+                    say("Work paused at "+at+" task="+task+" nearby="+nearby);
+                }
+                break;
+            }
+        }
+        verify(!interrupt&&t.made>=3&&t.surveyed,"terrain produced a working town");
+        for(int j=0;j<5;j++){
+            watch.settleBudget=2;
+            f.pulse();
+        }
+        verify(t.households>0,"settled households");
+        // Hold storage space open and ripen the field. Workers must still
+        // cut the crop, carry it to the warehouse and register the receipt.
+        var r=f.sim.realms[t.occupier];
+        r.grain=80;r.wood=80;r.stone=80;
+        w.setDayTime(1000);
+        var plan=Charter.plan(t);
+        for(var item:plan.crops){
+            var crop=(net.minecraft.world.level.block.CropBlock)item.state().getBlock();
+            var at=Charter.base(t).at(item.x(),item.y(),item.z());
+            w.setBlock(at,crop.getStateForAge(crop.getMaxAge()),Masonry.FLAGS);
+        }
+        for(int tick=0;tick<3200&&r.grain==80;tick++){
+            clock(1);moveWorkers(t);
+            if(tick%20==0){f.workers.clear();f.workers.collect(t,plan);f.causeway.build(t);}
+        }
+        say("Registered "+t.households+" households, grain 80 -> "+r.grain+" road="+t.lane+" receipts="+t.hauls);
+        verify(r.grain==82&&t.hauls>0&&!f.sim.deposit(t,t.loads[0],t.occupier),"physical receipt only once");
+        host.moveTo(.5,86,-56.5,0,0);
+        settle(1);
+        f.ledger.setDirty();
+    }
+    void sample(int ticks){
+        int loaded=w.getChunkSource().getLoadedChunksCount();
+        var times=new ArrayList<Long>();
+        var q=f.ledger.terrain;
+        long started=System.nanoTime();
+        for(int i=0;i<ticks&&f.geo.scouting;i++){
+            // Only the accelerated fixture waits. The real server defers a
+            // busy probe and goes on running its court, troops and builders.
+            if(q.reading!=null)q.reading.join();
+            long begin=System.nanoTime();
+            q.tick(w,f.geo,f.ledger);
+            times.add(System.nanoTime()-begin);
+        }
+        verify(!times.isEmpty(),"survey advanced");
+        verify(w.getChunkSource().getLoadedChunksCount()==loaded,"survey never loaded a chunk");
+        Collections.sort(times);
+        var cells=f.geo.cells;
+        int lo=0,hi=0,shore=0,river=0;
+        for(var c:cells){
+            verify(c.y()>=63&&c.slope()<=10,"dry and buildable");
+            if(c.y()<=66)lo++;
+            if(c.y()>=90)hi++;
+            if(c.water()>0)shore++;
+            if(c.biome()==1)river++;
+        }
+        say("Survey cursor="+q.cursor+" cells="+cells.size()+" low/high/water/river="+lo+"/"+hi+"/"+shore+"/"+river+
+            " loaded="+loaded+" slices="+times.size()+" p95 us="+times.get(times.size()*95/100)/1000+
+            " max us="+times.get(times.size()-1)/1000+" server ms="+times.stream().mapToLong(v->v).sum()/1000000+
+            " elapsed ms="+(System.nanoTime()-started)/1000000);
+        if(ticks==80&&f.geo.scouting){
+            var early=new Expanse();
+            early.advance(f.geo,f.ledger::reserved,true);
+            int nearby=early.towns.size();
+            early.permit(true);
+            var first=early.attempt(f.geo,early.realms[0],f.ledger::reserved);
+            say("Opening at 80 survey slices, foreign="+nearby+" orange="+first);
+        }
+        var tag=f.ledger.save(new net.minecraft.nbt.CompoundTag());
+        var copy=Ledger.read(tag);
+        var restored=copy.terrain;
+        verify(restored.reading==null,"no live task carried by a save");
+        verify(restored.cursor==q.cursor&&restored.observations.equals(cells)&&restored.seat.equals(q.seat),"exact terrain restore");
+        if(!restored.complete()){
+            var scratch=new Survey(w.getSeed(),restored.observations,f.geo.hubs);
+            for(int i=0;i<1024&&restored.reading==null&&!restored.complete();i++)restored.tick(w,scratch,copy);
+            verify(restored.reading!=null,"interrupted survey resumes");
+            int id=restored.activeTile(),cursor=restored.cursor;
+            var value=restored.reading;
+            restored.reading=new java.util.concurrent.CompletableFuture<>();
+            restored.tick(w,scratch,copy);
+            verify(restored.cursor==cursor&&!restored.reading.isDone(),"a late result never stalls or advances the journal");
+            restored.reading=value;
+            copy.occupied.set(id);
+            restored.reading.join();restored.tick(w,scratch,copy);
+            verify(restored.cursor>cursor&&scratch.cells.stream().noneMatch(cell->cell.key()==id),
+                "protected during probe: no late publication");
+            restored.detach();
+            verify(restored.reading==null,"disconnect isolates a pending task");
+        }
+        tag.getCompound("Terrain").putInt("Cursor",-1);
+        try{Ledger.read(tag);throw new AssertionError("corrupt journal accepted");}
+        catch(IllegalStateException expected){verify(expected.getMessage().contains("terrain"),"diagnostic journal");}
+    }
+    void capital(){
+        var place=watch.chart.sites.stream().filter(s->s.house()==1&&s.type()==0).findFirst().orElseThrow();
+        var cp=new ChunkPos(place.at(0,0,0));
+        w.getChunkSource().addRegionTicket(TicketType.START,cp,5,Unit.INSTANCE);
+        long wait=System.nanoTime();
+        for(int x=-4;x<=4;x++)for(int z=-4;z<=4;z++)w.getChunk(cp.x+x,cp.z+z);
+        long elapsed=(System.nanoTime()-wait)/1000000;
+        finishDecoration();
+        var status=watch.landmarks.inspect(place);
+        say("Fixed site "+place+" gate="+place.waypoint()+" "+status+" first visit 81 chunks ms="+elapsed);
+        verify(status.valid()&&status.houses()>0&&status.posts()>0,"foreign fixed site and functioning buildings");
+        int enrolled=0,slot=0;
+        for(var bed:Blueprint.forSite(place).beds)if(watch.book.house(w,place,bed,slot++))enrolled++;
+        say("Actual fixed-site households="+enrolled);
+        verify(enrolled>0,"residents took real beds and jobs after decoration");
+        host.moveTo(place.x()+.5,place.y()+2,place.z()+.5,0,0);
+        f.audience.pulse();
+        boolean monarch=false;
+        for(var unit:w.getAllEntities())if(unit instanceof Pioneer p&&p.house()==1&&p.peer==f.sim.realms[1].peers.ruler)monarch=true;
+        verify(monarch,"monarch at the atlas location");
+    }
+    void candidates(){
+        var seat=f.ledger.terrain.seat;
+        host.moveTo(seat.x()+.5,seat.y()+1,seat.z()+.5,0,0);
+        f.audience.pulse();
+        Set<UUID> first=new HashSet<>();
+        for(var unit:w.getAllEntities())if(unit instanceof Pioneer p&&p.house()==0&&p.peer>0&&p.isAlive())first.add(p.getUUID());
+        verify(!first.isEmpty(),"orange candidates on actual dry ground");
+        host.moveTo(seat.x()+180,seat.y()+1,seat.z(),0,0);f.audience.pulse();
+        host.moveTo(seat.x()+.5,seat.y()+1,seat.z()+.5,0,0);f.audience.pulse();
+        Set<UUID> after=new HashSet<>();
+        for(var unit:w.getAllEntities())if(unit instanceof Pioneer p&&p.house()==0&&p.peer>0&&p.isAlive())after.add(p.getUUID());
+        verify(first.equals(after),"same candidates after returning");
+    }
+    private void seaTest(Expanse.Town t){
+        var g=w.getChunkSource().getGenerator();
+        int x=0,z=0,bottom=1000;
+        for(int key=0;key<16384;key+=7){
+            x=(key%128)*64-4064;z=(key/128)*64-4064;
+            if(!f.geo.available(x,z)||f.ledger.reserved(key))continue;
+            bottom=g.getBaseHeight(x,z,net.minecraft.world.level.levelgen.Heightmap.Types.OCEAN_FLOOR_WG,w)-1;
+            if(bottom<48)break;
+        }
+        verify(bottom<48,"deep water present");
+        int launches=f.sim.realms[0].launches,households=f.sim.realms[0].home;
+        int grain=f.sim.realms[0].grain,wood=f.sim.realms[0].wood,stone=f.sim.realms[0].stone;
+        int residents=t.residents,stage=t.stage;
+        // Deliberately direct a paid but unbuilt charter at a deep basin.
+        // This is a fault-injection case, not an ordinary generator decision.
+        t.x=x;t.z=z;t.y=64;
+        visit(t);
+        int old=t.tile();
+        for(int i=0;i<100&&old==t.tile()&&!t.frozen;i++)f.buildNext(w.getGameTime());
+        verify(old!=t.tile()&&!t.surveyed&&t.made==0&&t.cursor==0,"relocated before any earthwork");
+        var realm=f.sim.realms[0];
+        verify(t.residents==residents&&t.stage==stage&&launches==realm.launches&&households==realm.home&&
+            grain==realm.grain&&wood==realm.wood&&stone==realm.stone,"no double payment");
+        say("Sea test "+x+","+z+" bottom="+bottom+" -> "+t.x+","+t.z+" paid rank="+stage+" unduplicated");
+    }
+    private void signForTerrain(String land){
+        var all=new ArrayList<>(f.geo.cells);
+        var g=w.getChunkSource().getGenerator();
+        // Restrict the first orange choice for the terrain matrix only.
+        // The real eligibility checks, ranking and funding remain in effect.
+        f.geo.cells.removeIf(c->!switch(land){
+            case "coast" -> c.y()<=66&&c.water()>0;
+            case "high" -> c.y()>=95;
+            case "river" -> {
+                boolean river=false;
+                for(int x=-2;x<=2&&!river;x++)for(int z=-2;z<=2;z++)
+                    if(g.getNoiseBiome((c.x()>>2)+x*8,16,(c.z()>>2)+z*8).is(net.minecraft.world.level.biome.Biomes.RIVER)){
+                        river=true;break;
+                    }
+                yield river;
+            }
+            case "sea" -> true;
+            default -> throw new IllegalArgumentException(land);
+        });
+        say("Terrain case "+land+" candidate count="+f.geo.cells.size());
+        f.toggle(host,true);f.toggle(host,true);
+        f.geo.cells.clear();f.geo.cells.addAll(all);
+    }
+    private void longRun(){
+        var test=Ledger.read(f.ledger.save(new net.minecraft.nbt.CompoundTag()));
+        int existing=w.getChunkSource().getLoadedChunksCount();
+        long start=System.nanoTime();
+        for(int n=1;n<=20000;n++){
+            test.sim.advance(f.geo,test::reserved,true);
+            if(n%500==0)test=Ledger.read(test.save(new net.minecraft.nbt.CompoundTag()));
+        }
+        var m=test.sim;
+        say("Long run turns=20000 ms="+(System.nanoTime()-start)/1000000+" towns="+m.towns.size()+
+            " fought="+(m.nextWar-1)+" changes="+m.taken+" deserted="+m.deserted+" recovered="+m.recovered);
+        verify(existing==w.getChunkSource().getLoadedChunksCount()&&m.towns.size()<=32,"no remote terrain forcing");
+        verify(m.taken>0&&m.deserted>0&&m.recovered>0&&m.towns.stream().noneMatch(t->t.builder==0&&t.occupier>0),
+            "wars, reflag, revival and orange protection");
+    }
+    private void random(String phase)throws Exception{
+        verify(w.getSeed()==Long.getLong("check.seed",42L),"keep selected seed");
+        verify(f!=null&&f.allowed(host)&&f.ledger.terrain!=null,"frontier for default noise "+watch.opening);
+        var atlas=watch.chart;
+        var seat=f.ledger.terrain.seat;
+        verify(!atlas.home&&!watch.marked&&atlas.sites.size()==25&&atlas.sites.get(0).equals(seat),"orange and all fixed sites");
+        say("Seat "+seat+" initial spawn="+w.getSharedSpawnPos());
+        var m=f.sim;var orange=m.realms[0];
+        if(phase.equals("worldTerrain")){candidates();capital();}
+        if(phase.equals("worldSurvey")){
+            verify(atlas.fresh&&f.geo.scouting&&m.turn==0,"starting a new survey");
+            sample(80);
+            verify(f.geo.scouting,"survey in progress");
+            return;
+        }
+        if(phase.equals("worldVoyage")||phase.equals("worldTerrain")){
+            if(phase.equals("worldVoyage"))
+                verify(!atlas.fresh&&f.ledger.terrain.cursor>0&&m.turn==0,"resume survey");
+            if(phase.equals("worldTerrain"))sample(80);
+            sample(100000);
+            verify(!f.geo.scouting&&!f.geo.cells.isEmpty(),"survey complete");
+            int loaded=w.getChunkSource().getLoadedChunksCount();
+            settle(16);
+            verify(orange.launches==0&&m.towns.stream().map(t->t.builder).distinct().count()==7,"all seven depart independently");
+            verify(m.towns.stream().anyMatch(t->t.stage>=1)&&w.getChunkSource().getLoadedChunksCount()==loaded,"remote settlements");
+            if(phase.equals("worldTerrain"))signForTerrain(System.getProperty("check.land","sea"));
+            else {f.toggle(host,true);f.toggle(host,true);}
+            verify(orange.launches==1&&m.charter,"one orange departure");
+            orange.peers.members.get(0).remember(m.turn,Peerage.Deed.AID,0);
+            f.changed();
+            if(phase.equals("worldVoyage"))return;
+        }
+        verify(!f.geo.scouting&&orange.peers.members.get(0).memories.size()==1&&m.charter,"charter and peer");
+        var t=m.towns.stream().filter(a->a.builder==0).findFirst().orElseThrow();
+        if(phase.equals("worldTerrain")||phase.equals("worldBuild")){
+            verify(t.stage<1&&m.turn==16,"in transit");
+            settle(74);
+            verify(t.stage>=3&&t.occupier==0,"orange protected");
+            if(phase.equals("worldTerrain")&&System.getProperty("check.land","sea").equals("sea"))seaTest(t);
+            build(t,phase.equals("worldBuild"));
+        }else if(phase.equals("worldFinish")){
+            verify(t.made==1&&t.cursor>0,"partial building reopened");
+            build(t,false);
+        }else if(phase.equals("worldReturn")){
+            verify(t.surveyed&&t.made>=3&&t.households>0&&t.hauls>0,"deliveries and settlement after return");
+            visit(t);
+            var seen=Chronicle.decode(Chronicle.view(m)).town(t.id);
+            verify(t.x==seen.x&&t.z==seen.z&&t.base==seen.base,"report matches town");
+            var home=Charter.plan(t).homes.get(0);
+            verify(Landmarks.house(w,Charter.base(t),home.home()),"real home matches coordinates");
+            longRun();
+        }else throw new IllegalArgumentException(phase);
+        say(phase+" PASS "+checked+" turn="+m.turn+" launches="+orange.launches+" towns="+m.towns.size()+
+            " royal="+orange.peers.members.get(0).identity());
+    }
+    private void slope(){
+        verify(w.getSeed()==-7046029254386353131L,"replay seed");
+        var t=new Expanse.Town();
+        t.id=1;t.occupier=t.builder=0;t.stage=6;t.residents=10;
+        t.x=-1120;t.y=64;t.z=-32;t.azimuth=2;t.name="橙湾溪亭";
+        f.sim.permit(true);f.sim.turn=90;f.sim.towns.add(t);f.reserve();
+        clock(108002);
+        build(t,false);
+        verify(t.made==6,"crew reached all six construction phases");
+    }
+    void run(String phase)throws Exception{
+        if(phase.equals("worldSlope")){slope();return;}
+        if(phase.equals("worldProfile")){new ProfileCheck(this).run();return;}
+        if(phase.startsWith("worldMod")||Set.of("worldFlat","worldNoStructures","worldLarge","worldSingle").contains(phase)){
+            new TerrainMods(this).run(phase);return;
+        }
+        if(phase.startsWith("worldExisting")){new ExistingWorld(this).run(phase);return;}
+        if(w.getSeed()!=Crown.NORTHWIND){random(phase);return;}
+        verify(w.getSeed()==Crown.NORTHWIND&&watch.chart.sites.size()==25,"seed and atlas preserved");
+        boolean legacy=phase.startsWith("worldLegacy");
+        verify(watch.marked==legacy&&Files.exists(BookIO.directory(w).resolve("dragonhold.guard"))==legacy,"legacy marker");
+        verify(f!=null&&f.allowed(host),"enabled for host");
+        verify(watch.court.map.sites.containsKey(0)&&((watch.court.map.at(0,-56)!=null)==legacy),"seat and village claims");
+        var m=f.sim;
+        var orange=m.realms[0];
+        var royal=orange.peers.members.get(0);
+        if(phase.equals("worldFresh")||phase.equals("worldLegacy")){
+            verify((legacy||watch.chart.fresh)&&!m.charter&&m.towns.isEmpty(),"fresh and unsigned");
+            if(!legacy){
+                watch.chart.fresh=false;
+                verify(Opening.check(w,watch.chart,false)==Opening.ASK,"same seed alone cannot activate an old world");
+                watch.chart.fresh=true;
+            }
+            int loaded=w.getChunkSource().getLoadedChunksCount();
+            settle(16);
+            verify(m.towns.stream().anyMatch(t->t.stage>=1)&&orange.launches==0&&
+                m.towns.stream().map(t->t.builder).distinct().count()==7,"seven autonomous neighbours");
+            verify(loaded==w.getChunkSource().getLoadedChunksCount(),"no remote generation");
+            say("Remote turn "+m.turn+" towns="+m.towns.size()+" loaded chunks="+loaded);
+            f.toggle(host,true);f.toggle(host,true);
+            verify(orange.launches==1&&m.charter,"one expedition");
+            royal.remember(m.turn,Peerage.Deed.AID,0);
+            f.changed();
+        }else{
+            verify(!watch.chart.fresh&&m.charter&&orange.launches>=1&&royal.memories.size()==1,"restored charter and memory");
+            var t=m.towns.stream().filter(a->a.builder==0).findFirst().orElseThrow();
+            if(phase.equals("worldLegacyBack")){
+                verify(t.stage<1&&m.turn==16&&orange.launches==1,"legacy court and expedition continue");
+                settle(10);
+                verify(t.stage>=1&&orange.launches==1,"no duplicated expedition");
+            }else if(phase.equals("worldDeparted")){
+                verify(t.stage<1&&m.turn==16,"reopened in transit");
+                settle(74);
+                verify(t.stage>=3&&t.occupier==0,"operating orange town");
+                build(t,false);
+            }else{
+                verify(t.made>=3&&t.hauls>0&&t.households>0,"built town, census and deposit persisted");
+                visit(t);
+                var home=Charter.plan(t).homes.get(0);
+                verify(Landmarks.house(w,Charter.base(t),home.home()),"buildings still match map position");
+            }
+        }
+        say(phase+" PASS "+checked+" turn="+m.turn+" towns="+m.towns.size()+" royal="+royal.identity());
+    }
+}

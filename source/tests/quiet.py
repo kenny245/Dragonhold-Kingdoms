@@ -1,6 +1,6 @@
 """Offline Java/Forge checks. All processes inherit the no-window flag and low priority.
 No client main, public port, credentials, display surface or user saves are used."""
-import sys,json,shutil,zipfile,os,time,tempfile,subprocess as sp
+import sys,json,shutil,zipfile,os,time,tempfile,hashlib,subprocess as sp
 from pathlib import Path
 from types import SimpleNamespace
 ROOT=Path(__file__).resolve().parents[1]
@@ -32,11 +32,19 @@ def assemble_tests():
   folder=Path(tmp)
   compile_to([ROOT/'tests/TestTarget.java'],folder/'tools',libs)
   pack(folder/'tools',QA/'tests.jar',True)
+  compile_to([ROOT/'tests/legacy/PriorWorld.java',ROOT/'tests/forge/Household.java',ROOT/'tests/forge/NoiseWorld.java'],folder/'prior',libs)
+  pack(folder/'prior',QA/'prior.jar')
+  remap(QA/'prior.jar',QA/'prior-srg.jar','named','srg',CACHE/'official.jar',CACHE/'forge.jar')
   compile_to(sorted((ROOT/'tests/forge').rglob('*.java')),folder/'suite',[dev]+libs)
   pack(folder/'suite',QA/'suite.jar')
   remap(QA/'suite.jar',QA/'suite-srg.jar','named','srg',CACHE/'official.jar',CACHE/'forge.jar',dev)
+TERRAIN={'terralith':('terralith','cristel-lib'),'biomesoplenty':('biomes-o-plenty','terrablender'),
+         'regions_unexplored':('regions-unexplored','terrablender')}
 def launch(ice=False,phase='full',saved=None):
- scene=QA/(phase if phase!='full' else 'ice' if ice else 'vanilla')
+ profile=os.environ.get('DK_TERRAIN','') if phase.startswith('worldMod') else ''
+ if phase.startswith('worldMod') and profile not in TERRAIN:
+  raise SystemExit('Set DK_TERRAIN to one of '+', '.join(TERRAIN))
+ scene=QA/((profile+'-' if profile else '')+(phase if phase!='full' else 'ice' if ice else 'vanilla'))
  assert scene.resolve().parent==QA
  scene.mkdir(parents=True,exist_ok=True)
  mods=scene/'mods';mods.mkdir(exist_ok=True)
@@ -44,22 +52,37 @@ def launch(ice=False,phase='full',saved=None):
  source=CACHE/JAR
  # GameTestServer reports no integrated owner. Only the named, headless
  # ownership fixture injects a host, in its disposable check.jar.
- host=phase in ('ownerOrders','ownerOrdersice') or phase.startswith('crown')
- if host:
-  with zipfile.ZipFile(source) as original,zipfile.ZipFile(f,'w') as copy:
-   for member in original.infolist():
-    content=original.read(member)
-    if member.filename=='dragonkingdoms.mixins.json':
-     mix=json.loads(content)
-     assert mix['package']=='realm.kingdoms.mixin' and 'FixtureHost' not in mix['mixins']
-     mix['mixins'].append('FixtureHost')
-     content=json.dumps(mix).encode()
-    copy.writestr(member,content)
- else:shutil.copyfile(source,f)
- with zipfile.ZipFile(f,'a') as z,zipfile.ZipFile(QA/'suite-srg.jar') as tests:
-  for n in tests.namelist():
-   if not host and n.endswith('/FixtureHost.class'):continue
-   put(z,n,tests.read(n))
+ host=phase in ('ownerOrders','ownerOrdersice') or phase.startswith(('world','crown'))
+ if phase=='beforeWorld':
+  # A minimal writer with no Dragonhold code, data, features or registry entries.
+  with zipfile.ZipFile(QA/'prior-srg.jar') as prior,zipfile.ZipFile(f,'w') as z:
+   for name in prior.namelist():put(z,name,prior.read(name))
+   put(z,'META-INF/mods.toml',b'modLoader="javafml"\nloaderVersion="[40,)"\nlicense="MIT"\n[[mods]]\nmodId="priorworld"\nversion="1"\n')
+ else:
+  if host:
+   with zipfile.ZipFile(source) as original,zipfile.ZipFile(f,'w') as copy:
+    for member in original.infolist():
+     content=original.read(member)
+     if member.filename=='dragonkingdoms.mixins.json':
+      mix=json.loads(content)
+      assert mix['package']=='realm.kingdoms.mixin' and 'FixtureHost' not in mix['mixins']
+      mix['mixins'].append('FixtureHost')
+      content=json.dumps(mix).encode()
+     copy.writestr(member,content)
+  else:shutil.copyfile(source,f)
+  with zipfile.ZipFile(f,'a') as z,zipfile.ZipFile(QA/'suite-srg.jar') as tests:
+   for n in tests.namelist():
+    if not host and n.endswith('/FixtureHost.class'):continue
+    put(z,n,tests.read(n))
+ if profile:
+  records=json.loads((ROOT/'tests/terrain-inputs.json').read_text(encoding='utf8'))
+  for key in TERRAIN[profile]:
+   entry=records[key]
+   artifact=CACHE/'compat'/entry['jar']
+   if not artifact.is_file() or hashlib.sha256(artifact.read_bytes()).hexdigest()!=entry['sha256']:
+    raise SystemExit('Provide '+str(artifact)+' from '+entry['page'])
+   print('Verified',artifact.name,flush=True)
+   shutil.copyfile(artifact,mods/artifact.name)
  if ice:
   for pat in ['iceandfire*.jar','citadel*.jar','DragonholdWard*.jar','higan*.jar']:
    options=list((INST/'mods').glob(pat))
@@ -74,7 +97,7 @@ def launch(ice=False,phase='full',saved=None):
   for name,rep in variables.items():v=v.replace(chr(36)+'{'+name+'}',str(rep))
   return v.replace('\\','/')
  sandbox=saved if saved else tempfile.TemporaryDirectory(prefix="world-",dir=scene)
- args=['-Dcheck.phase='+phase,'-Dcheck.sandbox='+Path(sandbox.name).as_posix(),'-Xms256M','-Xmx1830M','-XX:ActiveProcessorCount=2','-XX:+UseSerialGC','-Djava.awt.headless=true',
+ args=['-Dcheck.profile='+profile,'-Dcheck.land='+os.environ.get('DK_TEST_LAND','sea'),'-Dcheck.seed='+str(int(os.environ.get('DK_TEST_SEED','42'))),'-Dcheck.phase='+phase,'-Dcheck.sandbox='+Path(sandbox.name).as_posix(),'-Xms256M','-Xmx1830M','-XX:ActiveProcessorCount=2','-XX:+UseSerialGC','-Djava.awt.headless=true',
   '-Dfile.encoding=UTF-8','-Dfml.earlyprogresswindow=false','-Dforge.logging.console.level=warn','-Djava.net.preferIPv4Stack=true',
   '-Dsun.net.client.defaultConnectTimeout=2300','-Dsun.net.client.defaultReadTimeout=2300','-Dcheck.where='+scene.as_posix(),'-Dcheck.ice='+str(ice).lower()]
  args+=[expand(x)for x in j['arguments']['jvm'] if type(x)==str]
@@ -99,6 +122,15 @@ if __name__=='__main__':
  # All scenarios run against the current build. Reject unknown names before launching Forge.
  batches={
   'throne':[('crownVacancy','crownDeputy','crownAccession','crownReopen')],
+  'terrainMod':[('worldModTour','worldModReturn')],
+  'settings':[('worldFlat',),('worldNoStructures',),('worldLarge',),('worldSingle',)],
+  'original':[('beforeWorld','worldExistingOriginal')],
+  'fixedAdoption':[('beforeWorld','worldExistingBuild','worldExistingWriter','worldExistingWait','worldExistingAccept','worldExistingCheck')],
+  'adopt':[('beforeWorld','worldExistingWait','worldExistingAccept','worldExistingCheck')],
+  'adoptionCut':[('beforeWorld','worldExistingCut','worldExistingResume','worldExistingCheck')],
+  'random':[('worldSurvey','worldVoyage','worldBuild','worldFinish','worldReturn')],
+  'starter':[('worldLegacy','worldLegacyBack')],
+  'northwind':[('worldFresh','worldDeparted','worldBuilt')],
   'editWave':[('editsBefore','editsAfter','editsClosed')],
   'netherHomes':[('vacancyStart','vacancyDue','vacancyClosed')],
   'claimsRestart':[('claimsLight','claimsUndo','claimsFree','claimsClosed')],
@@ -109,7 +141,7 @@ if __name__=='__main__':
   'books':[('guard0','guard1','guard2'),('all0',),('noBackup0',)],
   'sites':[('sites0','sites1','sites2')]
  }
- single={'full','scale','atlas','yielding','royals','crownLand','crownTax','crownWrits','crownService','regicide','crownPlayer',
+ single={'worldSlope','worldProfile','worldTerrain','full','scale','atlas','yielding','royals','crownLand','crownTax','crownWrits','crownService','regicide','crownPlayer',
          'capitalFresh','capitalBeds','capitalTravel','towns','claims','notices','ownerOrders',
          'netherBorder','auditSites','walls','routes','crew','cargo','types','loss','border','compile'}
  args=[arg for arg in sys.argv[1:] if arg not in ('ice','reuse')] or ['full']
@@ -118,6 +150,8 @@ if __name__=='__main__':
   raise SystemExit('Choose a current test or restart group: '+', '.join(sorted(single|set(batches))))
  if 'reuse' not in sys.argv:assemble_tests()
  for name in args:
+  if name=='original' and os.environ.get('DK_TEST_SEED')!='26751987':
+   raise SystemExit('The protected historical seed check requires DK_TEST_SEED=26751987')
   if name in single:
    if name=='compile':continue
    suffix=ice and name not in ('full','capitalFresh','capitalBeds','types')
@@ -125,6 +159,12 @@ if __name__=='__main__':
    continue
   for batch in batches[name]:
    with tempfile.TemporaryDirectory(prefix='checkpoint-',dir=QA) as arena:
+    if batch[0]=='worldLegacy':
+     import runpy
+     fixture=runpy.run_path(str(ROOT.parent/'make_starter.py'))
+     target=Path(arena)/'court';(target/'data').mkdir(parents=True)
+     (target/'level.dat').write_bytes(fixture['world']())
+     (target/'data/dragonhold.guard').write_bytes(bytes(672*672//8))
     for part in batch:
      launch(ice,part,SimpleNamespace(name=arena))
      if part.startswith(('guard','all','noBackup')):

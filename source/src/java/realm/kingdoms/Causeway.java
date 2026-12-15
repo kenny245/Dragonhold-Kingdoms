@@ -22,7 +22,7 @@ final class Causeway {
         return true;
     }
     private boolean lightCover(BlockState s){
-        return s.isAir()||s.is(GRASS)||s.is(FERN)||s.is(DEAD_BUSH)||s.is(SNOW)||s.is(BlockTags.SMALL_FLOWERS)||s.is(TALL_GRASS);
+        return s.isAir()||s.is(GRASS)||s.is(FERN)||s.is(DEAD_BUSH)||s.is(SNOW)||s.is(BlockTags.SMALL_FLOWERS)||s.is(TALL_GRASS)||GroundCover.herb(s);
     }
     private int natural(int x,int z){
         int y=f.works.top(x,z);

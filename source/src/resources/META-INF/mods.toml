@@ -7,7 +7,7 @@ version="@VERSION@"
 displayName="龙冠诸国 | Dragonhold Kingdoms"
 authors="Dragonhold"
 description='''Seven crowns, three free companies and the orange banner of Dragonhold.
-山海之间，诸城各有其旗。见证、报信、追捕、赈济与橙旗民心。按 J 打开图志，按 R 查看声望。'''
+山海之间，诸城各有其旗。见证、报信、追捕、赈济与橙旗民心。创建世界可选「龙冠新境」，默认地形开启生成结构。J 打开图志，Tab 看拓境，R 查看声望。'''
 [[dependencies.dragonkingdoms]]
 modId="minecraft"
 mandatory=true

@@ -10,18 +10,18 @@ public final class Survey {
         int key(){return tile(x,z);}
     }
     public record Hub(int house,int x,int z,int radius,int type){}
-    final List<Cell> cells;
+    final List<Cell> cells=new ArrayList<>();
+    boolean roaming,scouting;
     final List<Hub> hubs;
     final long seed;
     public Survey(long salt,List<Cell> source,List<Hub> hubs) {
         this.seed=salt;this.hubs=List.copyOf(hubs);
-        List<Cell> usable=new ArrayList<>();
-        outer:for(Cell c:source){
-            if(!inRange(c.x,c.z))continue;
-            for(Hub h:hubs)if(dist(c.x,c.z,h.x,h.z)<h.radius+139)continue outer;
-            usable.add(c);
-        }
-        cells=List.copyOf(usable);
+        for(Cell c:source)if(available(c.x,c.z))cells.add(c);
+    }
+    boolean available(int x,int z){
+        if(!inRange(x,z))return false;
+        for(Hub h:hubs)if(dist(x,z,h.x,h.z)<h.radius+139)return false;
+        return true;
     }
     static boolean inRange(int x,int z){return Math.max(Math.abs(x),Math.abs(z))>=755&&Math.hypot(x,z)<=3820;}
     static int tile(int x,int z){return ((x+4096)>>6)+(((z+4096)>>6)<<7);}
@@ -60,19 +60,22 @@ public final class Survey {
         int needFood=r.grain<86?5:2,needLog=r.wood<45?4:2,needRock=r.stone<42?5:2;
         long spin=seed+0xac613715bf1dL*(owner+1)+0x714fd2d543L*(r.launches+salt*127L);
         int preferred=noise(spin,8);
+        // Give local sites priority. A broad first sample can justify a
+        // longer expedition around a sea without waiting for the entire map.
+        int reach=roaming&&(!scouting||cells.size()>=24)?3200:1390;
         Expanse.Town former=sim.town(salt);
         outer:for(Cell c:cells){
             int id=c.key();
             if(sim.rejected.contains(id)||veto.test(id))continue;
-            if(owner==0&&r.launches==0&&Math.max(Math.abs(c.x),Math.abs(c.z))>1450)continue;
+            if(!roaming&&owner==0&&r.launches==0&&Math.max(Math.abs(c.x),Math.abs(c.z))>1450)continue;
             int d=999999,ix=0,iz=0;
             for(var pt:starts){
                 int delta=Math.max(Math.abs(c.x-pt[0]),Math.abs(c.z-pt[1]));
-                if(delta>=d||delta>1430)continue;
+                if(delta>=d||delta>reach)continue;
                 delta=dist(c.x,c.z,pt[0],pt[1]);
                 if(delta<d){d=delta;ix=pt[0];iz=pt[1];}
             }
-            if(d<224||d>1390)continue;
+            if(d<224||d>reach)continue;
             int rival=2500;
             for(var s:sim.towns){
                 if(s.awaitingSite()||s.id==salt&&s.relocating)continue;
@@ -96,8 +99,19 @@ public final class Survey {
             int score=c.soil*needFood+c.rock*needRock+c.forest*needLog+Math.min(4,c.water)*5+bonus
                     -c.slope*5-diff*9-Math.abs(d-(owner==0?880:460))/12
                     +noise(spin+id*930077L,46)+(rival<810&&r.men>10?16:0);
+            if(d>1390)score-=12000;
             // Find the nearest workable alternative when a protected tile is encountered.
-            if(former!=null&&former.relocating)score-=dist(c.x,c.z,former.originalX,former.originalZ)*2;
+            if(former!=null&&former.relocating){
+                int fromOrigin=dist(c.x,c.z,former.originalX,former.originalZ);
+                if(!roaming||former.reroutes<2)score-=fromOrigin*2;
+                else{
+                    // A second failed inspection often means an entire grove
+                    // or slope is unsuitable. Prefer another part of the map
+                    // without excluding the last viable site on an island.
+                    int clearance=Math.min(fromOrigin,dist(c.x,c.z,former.x,former.z));
+                    score-=fromOrigin/8+Math.max(0,384-clearance)*2+(c.biome==former.biome?90:0);
+                }
+            }
             examined++;
             if(score>best){best=score;target=c;ax=ix;az=iz;}
         }

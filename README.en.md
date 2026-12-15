@@ -1,6 +1,6 @@
 # Dragonhold Kingdoms · 龙冠诸国
 
-> **P3 development branch · Crown and Vassals** — Open the royal court with J → Tab → 4 to appoint governors, manage tribute, hear petitions and designate an heir. See the [checkpoint notes](source/P3.md), [build guide](source/README.md) and [issue #3](https://github.com/kenny245/Dragonhold-Kingdoms/issues/3). Test on a complete world copy. Restore the matching world and mod together to roll back. The release links below still point to stable 1.2.2.
+> **World compatibility and royal court · Integration branch** — Build this branch and install one JAR. Keep Default terrain and Generate Structures enabled. Use J → Tab to open the frontier, then 4 for the court. See [new and existing worlds](source/P25.md), [governance](source/P3.md), [integration checks](source/INTEGRATION.md) and the [build guide](source/README.md). Use a complete world copy. Restore the matching world and mod together to roll back. The release links below still point to stable 1.2.2.
 
 <img src="images/p3-lord.png" width="48%" alt="Meeting a governor in a border town"> <img src="images/p3-answer.png" width="48%" alt="The governor requested a deferral with 52 grain in store. The latest inventory shows 63, with 80 needed.">
 

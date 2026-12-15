@@ -1,4 +1,10 @@
 {
+ "dragonkingdoms.start.notice": "默认地形＋生成结构 · 七国自动拓境",
+ "dragonkingdoms.start.choose": "龙冠新境 · 推荐",
+ "dragonkingdoms.start.selected": "已选新境 · 撤销",
+ "dragonkingdoms.start.mode": "选用推荐种子，再点一次还原。",
+ "dragonkingdoms.start.features": "保留默认地形和生成结构，再点创建。",
+ "dragonkingdoms.start.orders": "七国自动开拓。橙旗由主人在图志中签令。",
  "key.dragonkingdoms.atlas": "诸国图志 / 目的地",
  "key.categories.dragonkingdoms": "龙冠诸国",
  "entity.dragonkingdoms.pioneer": "拓境队员",
