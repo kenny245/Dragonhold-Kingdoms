@@ -114,7 +114,9 @@ def launch(ice=False,phase='full',saved=None):
   except sp.TimeoutExpired:proc.terminate();proc.wait();status=124
  if not saved:sandbox.cleanup()
  rows=out.read_text('utf8',errors='replace').splitlines()
- print('Exit',status,'time',round(time.monotonic()-t));print('\n'.join([x for x in rows if 'CHECK 'in x][-13:]))
+ print('Exit',status,'time',round(time.monotonic()-t))
+ checks=[x for x in rows if 'CHECK 'in x]
+ print('\n'.join(checks if profile else checks[-13:]))
  if status or not any('CHECK FINISHED'in x for x in rows):
   print('\n'.join(rows[-13:]))
   raise SystemExit(1)

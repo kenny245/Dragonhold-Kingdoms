@@ -70,6 +70,18 @@ final class WorldChecks {
             f.reserve();f.changed();watch.court.map.refresh();
         }
     }
+    // A synchronous terrain read need not have run the entity callbacks.
+    // Pump the server queue before accelerating the actor under observation.
+    private void awaitEntity(String actor,java.util.function.BooleanSupplier ready){
+        if(ready.getAsBoolean())return;
+        say("Waiting for entity callbacks: "+actor);
+        long limit=System.nanoTime()+10_000_000_000L;
+        server.managedBlock(()->{
+            if(ready.getAsBoolean()||System.nanoTime()>limit)return true;
+            w.getChunkSource().pollTask();return false;
+        });
+        verify(ready.getAsBoolean(),actor+" did not become visible");
+    }
     void visit(Expanse.Town town){
         var cp=new ChunkPos(new BlockPos(town.x,town.y,town.z));
         w.getChunkSource().addRegionTicket(TicketType.START,cp,4,Unit.INSTANCE);
@@ -112,6 +124,18 @@ final class WorldChecks {
         var area=new net.minecraft.world.phys.AABB(new BlockPos(t.x,t.y,t.z)).inflate(38);
         for(var mob:w.getEntitiesOfClass(net.minecraft.world.entity.Mob.class,area))
             if(mob.isAlive()&&!mob.isPassenger()&&!mob.isRemoved())w.tickNonPassenger(mob);
+    }
+    private List<Pioneer> farmers(Expanse.Town t){
+        var area=new net.minecraft.world.phys.AABB(new BlockPos(t.x,t.base,t.z)).inflate(38);
+        return w.getEntitiesOfClass(Pioneer.class,area,
+            p->p.project==t.id&&p.role()==Pioneer.FARMHAND&&p.journey==0&&p.isAlive());
+    }
+    private void farmReport(Expanse.Town t,int tick){
+        var lot=t.loads[0];
+        say("Farm tick="+tick+" grain="+lot.state+" units="+lot.amount+" total receipts="+t.hauls+
+            " farmers="+farmers(t).stream().map(p->p.getId()+" at "+p.blockPosition().toShortString()+
+                " age="+p.tickCount+" shelter="+p.hiding()+" carrying="+(p.assignment==lot)+
+                " pathDone="+p.getNavigation().isDone()).toList());
     }
     void build(Expanse.Town t,boolean interrupt){
         for(int attempt=0;attempt<6;attempt++){
@@ -166,12 +190,20 @@ final class WorldChecks {
             var at=Charter.base(t).at(item.x(),item.y(),item.z());
             w.setBlock(at,crop.getStateForAge(crop.getMaxAge()),Masonry.FLAGS);
         }
+        int receipts=t.hauls;
+        var last=t.loads[0].state;
         for(int tick=0;tick<3200&&r.grain==80;tick++){
             clock(1);moveWorkers(t);
             if(tick%20==0){f.workers.clear();f.workers.collect(t,plan);f.causeway.build(t);}
+            if(tick==0)awaitEntity("farmer",()->farmers(t).stream().anyMatch(p->w.isPositionEntityTicking(p.blockPosition())));
+            if(tick==0||last!=t.loads[0].state||tick==3199)farmReport(t,tick);
+            last=t.loads[0].state;
         }
-        say("Registered "+t.households+" households, grain 80 -> "+r.grain+" road="+t.lane+" receipts="+t.hauls);
-        verify(r.grain==82&&t.hauls>0&&!f.sim.deposit(t,t.loads[0],t.occupier),"physical receipt only once");
+        var grain=t.loads[0];
+        say("Registered "+t.households+" households, grain 80 -> "+r.grain+" road="+t.lane+
+            " grain receipt="+grain.state+" total receipts="+t.hauls);
+        verify(r.grain==82&&t.hauls>receipts&&grain.state==Expanse.LocalLoad.State.RECEIVED&&
+            grain.amount==2&&grain.owner==t.occupier&&!f.sim.deposit(t,grain,t.occupier),"physical grain receipt only once");
         host.moveTo(.5,86,-56.5,0,0);
         settle(1);
         f.ledger.setDirty();
@@ -256,9 +288,12 @@ final class WorldChecks {
         verify(enrolled>0,"residents took real beds and jobs after decoration");
         host.moveTo(place.x()+.5,place.y()+2,place.z()+.5,0,0);
         f.audience.pulse();
-        boolean monarch=false;
-        for(var unit:w.getAllEntities())if(unit instanceof Pioneer p&&p.house()==1&&p.peer==f.sim.realms[1].peers.ruler)monarch=true;
-        verify(monarch,"monarch at the atlas location");
+        var ruler=f.sim.realms[1].peers.find(f.sim.realms[1].peers.ruler);
+        boolean immediate=w.getEntity(ruler.identity())!=null;
+        if(!immediate)awaitEntity("monarch",()->w.getEntity(ruler.identity())!=null);
+        var unit=w.getEntity(ruler.identity());
+        say("Monarch visible on first pulse="+immediate+" after callbacks="+(unit!=null)+" ruler="+ruler.id);
+        verify(unit instanceof Pioneer p&&p.house()==1&&p.peer==ruler.id&&p.isAlive(),"monarch at the atlas location");
     }
     void candidates(){
         var seat=f.ledger.terrain.seat;

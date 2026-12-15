@@ -86,9 +86,12 @@ final class TerrainMods {
         var real=w.getBiome(new BlockPos(t.x,t.base,t.z)).unwrapKey().orElseThrow().location();
         var map=Chronicle.decode(Chronicle.view(m)).town(t.id);
         say("Mod site "+profile+" biome="+real+" position="+t.x+","+t.base+","+t.z+" rank="+t.made+
-            " households="+t.households+" road="+t.lane+" receipts="+t.hauls+" turn="+m.turn);
+            " households="+t.households+" road="+t.lane+" grain receipt="+t.loads[0].state+
+            " total receipts="+t.hauls+" turn="+m.turn);
         test.verify(real.getNamespace().equals(profile),"physical settlement in mod biome");
         test.verify(t.surveyed&&t.made>=3&&t.hauls>0&&t.households>0&&t.x==map.x&&t.z==map.z&&t.base==map.base,"map and operations");
+        test.verify(t.loads[0].state==Expanse.LocalLoad.State.RECEIVED&&t.loads[0].amount==2&&
+            t.loads[0].owner==t.occupier,"grain receipt at the mapped town");
         test.verify(Landmarks.house(w,Charter.base(t),Charter.plan(t).homes.get(0).home()),"registered bed and work site");
         say(phase+" "+profile+" PASS "+test.checked);
     }
