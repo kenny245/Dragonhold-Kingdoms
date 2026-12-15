@@ -87,6 +87,7 @@ public final class Diplomacy {
     }
     static Diplomacy legacy(Expanse m){
         var d=new Diplomacy();
+        for(var p:d.pairs)p.since=p.last=m.turn;
         for(var war:m.wars){
             var p=d.pair(war.attacker,war.defender);
             p.relation=Relation.HOSTILE;

@@ -128,10 +128,13 @@ public final class Annals {
     private boolean identity(Peerage peers,int id){
         return Peerage.belongs(id,house)&&id<peers.next;
     }
+    private boolean label(int id,String name){
+        return name!=null&&name.length()<=32&&(id==0?name.isEmpty():
+            !name.isBlank()&&name.codePoints().noneMatch(c->Character.isISOControl(c)||c==167));
+    }
     private boolean validEvent(Expanse m,Peerage peers,Event e){
         if(e.kind==null||e.at<0||e.at>m.turn||e.dynasty<0||e.dynasty>serial||
-           e.name==null||e.name.length()>32||e.who==0&&!e.name.isEmpty()||
-           e.who!=0&&(!identity(peers,e.who)||e.name.isBlank()))return false;
+           !label(e.who,e.name)||e.who!=0&&!identity(peers,e.who))return false;
         boolean partner=e.other>=0&&e.other<8&&e.other!=house;
         boolean town=m.town(e.site)!=null&&e.who==0&&e.value==0;
         return switch(e.kind){
@@ -144,7 +147,7 @@ public final class Annals {
     }
     void validate(Expanse m,Realm realm){
         var peers=realm.peers;
-        if(version!=VERSION||house!=realm.id||serial<0||reigns.size()>REIGNS||events.size()>EVENTS||
+        if(version!=VERSION||house!=realm.id||serial<0||serial>peers.next/8||reigns.size()>REIGNS||events.size()>EVENTS||
            periods.size()>PERIODS||claims.size()>peers.members.size()||priorReigns<0||priorEvents<0)
             throw new IllegalStateException("Invalid royal register "+house);
         var last=latest();
@@ -157,14 +160,14 @@ public final class Annals {
         for(var r:reigns){
             if(r.how==null||r.at<prev||r.at>m.turn||r.began<0||r.began>r.at||
                r.end< -1||r.end>=0&&(r.end<r.at||r.end>m.turn)||r!=last&&r.end<0||
-               r.dynasty<1||r.dynasty>serial||r.number<1||r.name==null||r.name.length()>32||
+               r.dynasty<1||r.dynasty>serial||r.number<1||r.number>peers.next/8||!label(r.who,r.name)||
                !known.add(r.who)||r.end>=0&&peers.find(r.who)!=null||
-               (house==0?r.who!=0||!r.name.isEmpty():!identity(peers,r.who)||r.name.isBlank()))
+               (house==0?r.who!=0:!identity(peers,r.who)))
                 throw new IllegalStateException("Invalid reign "+house);
             prev=r.end;
         }
         for(var c:claims)if(!known.add(c.who)||peers.find(c.who)==null||c.dynasty<1||c.dynasty>serial||
-            c.began<0||c.began>m.turn||c.number<1)throw new IllegalStateException("Invalid affiliation "+house);
+            c.began<0||c.began>m.turn||c.number<1||c.number>peers.next/8)throw new IllegalStateException("Invalid affiliation "+house);
         prev=0;
         for(var e:events){
             if(e.at<prev||!validEvent(m,peers,e))throw new IllegalStateException("Invalid milestone "+house);

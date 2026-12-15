@@ -53,11 +53,15 @@ final class Ledger extends SavedData {
             if(a.getAsJsonArray("reigns").size()>Annals.REIGNS||a.getAsJsonArray("events").size()>Annals.EVENTS||
                 a.getAsJsonArray("periods").size()>Annals.PERIODS||a.getAsJsonArray("claims").size()>Expanse.CAP+3)
                 throw new IllegalStateException("Oversized royal register");
-            for(var r:a.getAsJsonArray("reigns"))
-                BookIO.object(r,"dynasty","began","number","who","at","end","name","how");
+            for(var r:a.getAsJsonArray("reigns")){
+                var row=BookIO.object(r,"dynasty","began","number","who","at","end","name","how");
+                if(!row.getAsJsonPrimitive("name").isString())throw new IllegalStateException("Invalid royal name");
+            }
             for(var c:a.getAsJsonArray("claims"))BookIO.object(c,"who","dynasty","began","number");
-            for(var e:a.getAsJsonArray("events"))
-                BookIO.object(e,"at","dynasty","site","other","who","value","kind","name");
+            for(var e:a.getAsJsonArray("events")){
+                var row=BookIO.object(e,"at","dynasty","site","other","who","value","kind","name");
+                if(!row.getAsJsonPrimitive("name").isString())throw new IllegalStateException("Invalid event name");
+            }
             for(var p:a.getAsJsonArray("periods"))BookIO.object(p,"first","reigns","events");
         }
     }
@@ -72,6 +76,7 @@ final class Ledger extends SavedData {
         // A partial *new* record cannot safely use their migration defaults.
         int edition=raw.get("edition").getAsInt();
         if(edition>=Expanse.GOVERNMENT_EDITION)government(raw);
+        else if(raw.has("annals")||raw.has("diplomacy"))throw new IllegalStateException("Unversioned royal register");
         if(edition>=16){
             BookIO.object(raw,"continent");
             data.pages.read(n);
