@@ -12,7 +12,10 @@ final class Geography {
     private static final int[] TURNS={0,3,0,0,1,1,2,3,3,2,1};
     private static final int[] PRIORITY={5,7,3,1,4,2,6,9,8,10};
     private static final int[][] RIM={{0,1},{-1,0},{0,-1},{1,0},{-1,-1},{1,-1},{1,1},{-1,1}};
-    interface Ground {int height(int x,int z);}
+    interface Ground {
+        int height(int x,int z);
+        default boolean water(int x,int z,int surface){return height(x,z)<surface;}
+    }
     record Plot(int house,int type,int x,int y,int z,int turn,int variant){
         int key(){return 3*house+type;}
         int radius(){return radiusFor(house,type);}
@@ -90,6 +93,17 @@ final class Geography {
         decisions.add(new Review(key,List.copyOf(pass.subList(0,Math.min(pass.size(),3))),conflicts,unsafe));
     }
 
+    // Five adjacent lanes must meet the natural shore, including the
+    // intervening cells. A wet endpoint alone can conceal a sand bar.
+    boolean channel(int x,int z,int direction){
+        int dx=RIM[direction][0],dz=RIM[direction][1];
+        for(int a=304;a<=308;a++)for(int b=-2;b<=2;b++){
+            probes++;
+            if(!ground.water(x+a*dx+b*dz,z+a*dz-b*dx,sea-1))return false;
+        }
+        return true;
+    }
+
     private Option rate(int h,int type,int x,int z,boolean city){
         int center=sample(x,z);
         if(center<sea-1||center>175)return null;
@@ -125,7 +139,7 @@ final class Geography {
             form=2;
             for(int k=0;k<4;k++)if(edge[k]<=sea-2&&
                 sample(x+RIM[k][0]*268,z+RIM[k][1]*268)<=sea-2&&
-                sample(x+RIM[k][0]*308,z+RIM[k][1]*308)<=sea-2){
+                sample(x+RIM[k][0]*308,z+RIM[k][1]*308)<=sea-2&&channel(x,z,k)){
                 forward=k;form=1;y=sea;break;
             }
         }else if(city){

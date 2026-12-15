@@ -1,0 +1,6 @@
+look shape1 7 0 -55 59 103 196 12 4200
+look gate1 7 0 0 1 155 180 -11 6400
+look mill1 7 0 73 1 16 116 -8 14700
+look gallery1 7 0 -40 1 36 223 -4 5500
+look terrace1 7 0 0 19 -40 179 -9 6700
+look palace1 7 0 0 39 -123 198 -9 5500

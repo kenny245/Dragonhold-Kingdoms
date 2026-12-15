@@ -21,7 +21,12 @@ final class Commerce {
         GUILD=Goods.GUILD,JEWEL=Goods.JEWEL,WORKSHOP=Goods.WORKSHOP,EXCHANGE=Goods.EXCHANGE;
     static final int RELIEF=Reputation.COIN_COST;
     record Counter(int site,int stall,int origin,int owner,int services,LivingEntity merchant,
-                   BlockPos bed,BlockPos paddock,long revision){
+                   BlockPos bed,BlockPos paddock,long revision,HomeCounter.Posting posting){
+        static final int MERCHANT_RANGE=12;
+        Counter(int site,int stall,int origin,int owner,int services,LivingEntity merchant,
+                BlockPos bed,BlockPos paddock,long revision){
+            this(site,stall,origin,owner,services,merchant,bed,paddock,revision,null);
+        }
         Counter {
             if(site<0||site>255||stall<0||origin<0||origin>10||owner<0||owner>10||services<1||services>Goods.ALL)
                 throw new IllegalArgumentException("Invalid shop location");

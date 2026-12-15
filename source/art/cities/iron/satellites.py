@@ -179,6 +179,7 @@ def border(p):
         p.mark('shop',use+'_stall',(x,1,3),use,(x,1,4),'exchange')
 
     p.rank=5
+    p.line(-18,0,18,-17,18,ASH)
     for s in (-1,1):
         p.line(9*s,15,22,10*s,22,'black_wool')
     p.line(-4,0,26,4,26,CUT)

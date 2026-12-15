@@ -8,7 +8,7 @@ import static realm.kingdoms.Survey.*;
 public final class Expanse {
     public static final int OPEN=0,DRAGON=1,OBSTRUCTED=2,PRIVATE=3,ALARM=4,SIEGE=5,CREW=6,TERRAIN=7,UNLOADED=8,INVALID_WORK=9,UNCERTAIN=10;
     public static final String UNCERTAIN_REASON="保护记录不足，暂无法核实";
-    public static final int PERIOD=1200, DAY=20, CAP=4, LIMIT=32, FIRST_EDITION=2, EDITION=17;
+    public static final int PERIOD=1200, DAY=20, CAP=4, LIMIT=32, FIRST_EDITION=2, EDITION=18;
     public static final String[] RANK={"移民队","营地","农庄","工坊","村镇","关寨","城堡"};
     public static final String[] WORK={"移民抵达","设营","垦田","建工坊","筑民居","修城防","建城堡"};
     public static final String[] SEASONS={"播种季","盛夏","丰收季","霜降季"};
@@ -20,6 +20,7 @@ public final class Expanse {
     private static final String[][] END={{"坡","原"},{"溪","汀"},{"岗","亭"},{"森","林"},{"泉","井"},{"雪","台"},{"岩","岗"},{"野","洲"},{"田","坡"},{"岭","峰"}};
     public int edition=EDITION,turn=0,remainder,cycle=0;
     public boolean charter,continent;
+    public Outworks outworks=new Outworks();
     public Convoys convoys=new Convoys();
     public long clock=-1;
     public Realm[] realms=new Realm[8];
@@ -939,6 +940,7 @@ public final class Expanse {
         Manors.council(this);
         for(var r:realms)r.peers.line.step(this,r);
         convoys.step(this);
+        outworks.step(this);
     }
     /** The ordinary watch, also used by the fixed-government siege replay. */
     void develop(Survey geo,IntPredicate veto,boolean allowWar){
@@ -1030,6 +1032,7 @@ public final class Expanse {
         if(lastBattle==null||lastCost==null||lastDelivery==null||log.stream().anyMatch(l->l==null||l.text==null))
             throw new IllegalStateException("Invalid report");
         convoys.validate(turn);
+        outworks.validate(turn);
         edition=EDITION;
     }
 }
