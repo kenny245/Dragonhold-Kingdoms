@@ -23,16 +23,31 @@ public final class ScaleChecks {
         measure(warm);
         var m=OldBehaviour.create(g,1);
         long[] batches=new long[200];
+        // Optional attribution only. Counter reads happen outside the measured
+        // watch loop. On Windows the CPU timer can have coarse tick resolution.
+        boolean diagnose="1".equals(System.getenv("DK_SCALE_TIMING"));
+        var cpu=diagnose?java.lang.management.ManagementFactory.getThreadMXBean():null;
+        var collectors=diagnose?java.lang.management.ManagementFactory.getGarbageCollectorMXBeans():null;
+        long cpuTime=0,pauses=0,elapsed=0;
         System.out.println("SCALE initial "+Arrays.toString(measure(m)));
         for(int block=0;block<batches.length;block++){
+            long gc=diagnose?collectors.stream().mapToLong(java.lang.management.GarbageCollectorMXBean::getCollectionTime).sum():0;
+            long thread=diagnose?cpu.getCurrentThreadCpuTime():0;
             long start=System.nanoTime();
             for(int i=0;i<100;i++)m.advance(g,k->false,true);
             batches[block]=System.nanoTime()-start;
+            if(diagnose){
+                cpuTime+=cpu.getCurrentThreadCpuTime()-thread;
+                pauses+=collectors.stream().mapToLong(java.lang.management.GarbageCollectorMXBean::getCollectionTime).sum()-gc;
+                elapsed+=batches[block];
+            }
             if(m.turn==100||m.turn==1000||m.turn==5000||m.turn==10000||m.turn==20000){
                 m.validate();
                 System.out.println("SCALE watch "+m.turn+" towns "+m.towns.size()+" raw/gzip "+Arrays.toString(measure(m)));
             }
         }
+        if(diagnose)System.out.printf("TIMING watch loops wall_ms=%d thread_ms=%d collections_ms=%d%n",
+            elapsed/1_000_000,cpuTime/1_000_000,pauses);
         Arrays.sort(batches);
         if(m.towns.size()!=32||m.log.size()>100||m.wars.size()>2)throw new AssertionError("frontier bound");
         // One block is 100 watches. Use the median of 200 such block means.
