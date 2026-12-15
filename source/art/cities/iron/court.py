@@ -1,8 +1,7 @@
 """The weigh gate, western pass and the walkable Blackstone keep."""
 from marches import bark, lamp, slab, stair
-from .stone import (BRICK, TILE, CUT, RIB, BOOT, CAP, SMOKE, LINING, WARM, HONEY,
-                    BRASS, BLUE, ASH, TIMBER, IRON, LIGHT, arch, drop, crest, loot,
-                    bunk, room, stairs, facade, beacon)
+from .stone import (BRICK, CUT, RIB, BOOT, CAP, WARM, BRASS, BLUE, ASH, TIMBER,
+                    LIGHT, arch, drop, crest, loot, bunk, room, stairs, facade)
 from .rooms import dining, loft
 
 
@@ -137,6 +136,7 @@ def high_hall(p):
     for x,z in [(-4,0),(4,0),(0,-4),(0,4)]:
         p.set(x,7,z,lamp())
     stairs(p,14,8,11,3)
+    drop(p,17,18,9,15)
     stairs(p,-16,4,7,3,11)
     loot(p,'chancellery','explore','crown',5,12,15,'north')
     p.mark('sight','balcony',(0,12,12),'gallery',district='crown')

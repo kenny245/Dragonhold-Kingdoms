@@ -1,9 +1,9 @@
 """The two permanent sites and the additive six phases on the frontier."""
-from marches import bark, front, lamp, slab, stair
+from marches import bark, lamp, slab, stair
 from .ridge import pad, way, flight
-from .rooms import trade, dwelling, chimney, stock, counter
-from .stone import (BRICK, TILE, CUT, RIB, BOOT, CAP, BRASS, BLUE, ASH, TIMBER, LIGHT,
-                    beacon, loot, arch, crest, crane, drop)
+from .rooms import trade, dwelling, chimney, stock
+from .stone import (BRICK, CUT, RIB, BOOT, CAP, BRASS, ASH, TIMBER, LIGHT, beacon,
+                    loot, arch, crest, crane, drop)
 
 
 def terrace(p, w, back, lip, h):

@@ -1,7 +1,7 @@
 """Structural vocabulary shared by Ironspine, the village and the watch.
 A room is drawn around its floor centre, with its entrance on +Z.
 """
-from marches import bark, front, jobs, lamp, seq, slab, stair
+from marches import bark, front, jobs, lamp, slab, stair
 
 BRICK = 'deepslate_bricks'
 TILE = 'deepslate_tiles'

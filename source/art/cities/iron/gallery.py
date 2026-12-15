@@ -1,7 +1,7 @@
 """Long cut galleries, cross streets, the lamp court and the workings beyond the gates."""
-from marches import bark, front, lamp, slab, stair
-from .stone import (BRICK, TILE, CUT, RIB, BOOT, CAP, BRASS, BLUE, ASH, TIMBER, LIGHT, WARM,
-                    arch, drop, beacon, crest, grain)
+from marches import bark, lamp, slab, stair
+from .stone import (BRICK, TILE, CUT, RIB, BOOT, CAP, BRASS, BLUE, ASH, TIMBER,
+                    LIGHT, WARM, arch, drop, beacon, crest)
 from .rooms import dining, hearth, stock
 from .ridge import LEVELS
 
@@ -89,6 +89,12 @@ def lantern_court(p,m):
                 dining(p,10 if s>0 else -21,1,z,4)
             p.line(4*s,0,-13,4*s,11,BRASS)
         p.line(-5,0,-1,5,8,BOOT)
+        for y in range(11-m,0):
+            stone=BRASS if y in (-1,11-m) else CUT
+            for side in (-1,1):
+                p.line(side*4,y,-1,side*4,8,stone)
+            for z in (-1,8):
+                p.line(-4,y,z,4,z,stone)
         for x in range(-3,4):
             for z in range(0,8):
                 glass='orange_stained_glass' if abs(x)==3 or z in (0,7) else 'glass'
@@ -112,6 +118,15 @@ def galleries(p,variant):
         arcade(p,lo,hi,m,variant)
     if variant=='A':
         lantern_court(p,m)
+        p.line(-25,m+1,-5,25,-5,CUT)
+        for x in (-20,-8,8,20):
+            with p.here(x,m,-7):
+                beacon(p,0,0,3)
+                p.line(-2,1,-2,2,-2,stair('spruce','north'))
+        for x in (-16,16):
+            with p.here(x,m,-12):
+                arch(p,0,0,0,3,5)
+                drop(p,0,6,0,4)
     for s in (-1,1):
         # A short covered stretch of the upper residential promenade. The open
         # stretches and projecting balconies let the view alternate along the seam.
@@ -177,6 +192,20 @@ def cargo_gate(p):
 def streets(p,variant):
     m, top=LEVELS[variant]
     cargo_gate(p)
+    beacon(p,52,23,3)
+    # The wheat sheaf and arrow are readable from the toll arch before the shop name is in range.
+    with p.here(10,0,110):
+        for x in (-3,3):
+            p.post(x,0,1,10,RIB)
+            p.set(x,1,0,BRASS)
+            p.set(x,11,0,LIGHT)
+            p.set(x,12,0,slab(CAP))
+        for j,row in enumerate(('..x..','x.x.x','.xxx.','x.x.x','.xxx.','..x..')):
+            for i,c in enumerate(row):
+                p.set(i-2,10-j,0,'yellow_wool' if c=='x' else BOOT)
+        p.line(-2,3,0,2,0,BRASS)
+        for h in (2,4):
+            p.set(1,h,0,BRASS)
     # Pairs of gardens break up the open ground between the lodgings and the bazaar.
     for s in (-1,1):
         for x,z,h in [(40,89,7),(41,72,9),(58,75,6),(78,116,8),(107,90,8),(123,72,9),

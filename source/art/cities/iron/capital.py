@@ -1,11 +1,10 @@
 """Ironspine's layout. Positions in the tables are centres, in east / south order."""
-from marches import bark, front, lamp, slab, stair
+from marches import bark, lamp, slab, stair
 from .court import gatehouse, high_hall, scales, tower
 from .gallery import galleries, streets
 from .ridge import LEVELS, lowlands, ridge, stairs, haulway, pad, way
-from .rooms import trade, common, dwelling, moulds, furnace, hearth, stock, chimney
-from .stone import (BRICK, TILE, CUT, RIB, BOOT, CAP, WARM, BRASS, BLUE, ASH, TIMBER,
-                    LIGHT, arch, beacon, loot, crane, grain, drop)
+from .rooms import trade, common, dwelling, moulds, furnace, stock, chimney
+from .stone import BRICK, TILE, CUT, RIB, BOOT, BRASS, BLUE, ASH, TIMBER, arch, beacon, loot, crane, drop
 
 
 def bazaar(p):

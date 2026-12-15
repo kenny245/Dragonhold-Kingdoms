@@ -1,7 +1,7 @@
 """Ironspine traders, homes, furnace and local landmarks."""
-from marches import bark, front, lamp, slab, stair
-from .stone import (BRICK, TILE, CUT, RIB, BOOT, CAP, SMOKE, LINING, WARM, BRASS, BLUE, ASH,
-                    TIMBER, IRON, LIGHT, arch, drop, crest, loot, bunk, tenant, room, crane)
+from marches import bark, lamp, slab, stair
+from .stone import (BRICK, CUT, RIB, BOOT, CAP, SMOKE, LINING, WARM, BRASS, BLUE,
+                    ASH, TIMBER, IRON, LIGHT, arch, drop, crest, loot, bunk, tenant, room)
 
 # Merchant, sign material and interior display. No market inventory is kept in the building.
 TRADERS = {

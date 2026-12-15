@@ -2,9 +2,9 @@
 CityPlan's per-column foundation joins the bottommost block to the natural substrate.
 """
 from math import sin
-from marches import bark, lamp, slab, stair
-from .stone import (BRICK, TILE, CUT, RIB, BOOT, CAP, BRASS, BLUE, ASH, TIMBER, LIGHT,
-                    grain, beacon, arch, crest, drop, loot, room)
+from marches import bark, lamp, stair
+from .stone import (BRICK, TILE, CUT, RIB, BOOT, BRASS, BLUE, ASH, LIGHT, grain,
+                    beacon, arch, crest, drop, loot, room)
 
 LEVELS = {'A': (18, 38), 'B': (14, 30), 'C': (10, 22)}
 SCREE = ('stone', 'andesite', 'tuff', 'stone', 'cobblestone', 'coarse_dirt', 'grass_block')
