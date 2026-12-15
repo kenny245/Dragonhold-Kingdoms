@@ -46,7 +46,7 @@ final class Council extends Screen {
         buttons.add(new Button(x,y,w,16,click));
     }
     private void header(PoseStack g,Expanse.Realm r){
-        line(g,"王廷  ·  "+Crown.of(house).name(),15,21,138,GOLD);
+        line(g,RoyalText.words("王廷  ·  ","Court  ·  ")+RoyalText.realm(house),15,21,138,GOLD);
         for(int i=0;i<8;i++){
             int h=i,x=154+i*26;
             boolean hot=in(mx,my,x,12,24,25);
@@ -55,7 +55,7 @@ final class Council extends Screen {
             if(hot)tip=Crown.of(h).name();
             buttons.add(new Button(x,12,24,25,()->choose(h)));
         }
-        button(g,396,16,76,"返回拓境志",false,this::back);
+        button(g,396,16,76,RoyalText.words("返回拓境志","Back"),false,this::back);
         line(g,"王都直辖  ·  "+Crown.of(house).places()[0],16,47,182,IVORY);
         line(g,"在位  ·  "+r.peers.sovereign(house),209,47,259,GOLD);
         String[] tabs={"名册","封地","财赋","王令","继承"};
@@ -72,7 +72,9 @@ final class Council extends Screen {
         box(g,12,62,181,191,TAUPE,INK);
         line(g,"王库  ·  "+(allowed()?"可执王印":"只读"),20,71,165,GOLD);
         line(g,r.balance(),20,86,166,IVORY);
-        line(g,"只用公账，私产归原主",20,101,166,MUTED);
+        if(in(mx,my,20,70,168,28))tip=RoyalText.words("只用公账，私产归原主","Only royal stores are used.");
+        button(g,19,100,81,RoyalText.words("王朝  V","Dynasty V"),false,()->RoyalBook.throne(this,house));
+        button(g,104,100,81,RoyalText.words("外交  D","Diplomacy D"),false,()->RoyalBook.treaties(this,house));
         line(g,"边镇  "+list.size(),20,121,80,GOLD);
         if(list.size()>5){
             int next=first+5<list.size()?first+5:0;
@@ -289,6 +291,8 @@ final class Council extends Screen {
         if(key.matches(code,scan)){onClose();return true;}
         switch(code){
             case GLFW.GLFW_KEY_TAB,GLFW.GLFW_KEY_ESCAPE,GLFW.GLFW_KEY_4->back();
+            case GLFW.GLFW_KEY_V->{RoyalBook.throne(this,house);return true;}
+            case GLFW.GLFW_KEY_D->{RoyalBook.treaties(this,house);return true;}
             case GLFW.GLFW_KEY_LEFT->choose(house-1);
             case GLFW.GLFW_KEY_RIGHT->choose(house+1);
             default->{return super.keyPressed(code,scan,mods);}
