@@ -61,6 +61,7 @@ public final class Watch {
         var f=MinecraftForge.EVENT_BUS;
         f.addListener(Watch::tick);f.addListener(Watch::stop);
         f.addListener(Watch::logout);
+        f.addListener(Watch::returnToAtlas);
         f.addListener(net.minecraftforge.eventbus.api.EventPriority.LOWEST,true,
             net.minecraftforge.event.world.WorldEvent.CreateSpawnPosition.class,Opening::spawn);
         f.addListener(net.minecraftforge.eventbus.api.EventPriority.LOWEST,false,
@@ -123,6 +124,14 @@ public final class Watch {
             if(live.frontier!=null&&live.frontier.ledger.terrain!=null)live.frontier.ledger.terrain.detach();
         }
         live=null;Site.clear();
+    }
+    private static void returnToAtlas(PlayerEvent.PlayerChangedDimensionEvent event){
+        if(event.getTo()==Level.OVERWORLD&&event.getPlayer() instanceof ServerPlayer p&&live!=null&&
+           live.world==p.getLevel()&&live.court!=null){
+            live.chartTo(p);
+            if(live.frontier!=null)live.frontier.send(p);
+            Reputation.send(live.court,p);
+        }
     }
     private static void logout(PlayerEvent.PlayerLoggedOutEvent e){
         if(live!=null&&e.getPlayer() instanceof ServerPlayer p){
