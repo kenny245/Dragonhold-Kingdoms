@@ -69,8 +69,26 @@ final class CrownOrders extends Farm {
         x.expect(x.m.realms[0].grain==grain-20&&t.accounts.supplying()&&!t.rationAppeal,"one ruling on reload");
         say("Appeal after farming order at 50/80, one relief decision");
     }
+    private void cancel(){
+        send(Decree.request(x.m,x.town,AID,1,10));
+        send(Decree.request(x.m,x.town,RECALL,0,0));
+    }
+    private void recalls()throws Exception{
+        firstFief();cancel();send(appointment(24));
+        x.m.turn++;x.town.accounts.step(x.m,x.town);cancel();
+        x.expect(!new String(Chronicle.view(x.m),java.nio.charset.StandardCharsets.UTF_8).contains("brokenPromises"),
+            "unheard reports stay on the server");
+        for(int now=2;now<=4;now++){
+            x.saveAndReturn();x.m.turn=now;
+            x.town.accounts.step(x.m,x.town);
+            var report=x.visible().realms[0];
+            x.expect(report.grain==50&&report.peers.find(8).trust==16&&report.peers.find(24).trust==(now==2?52:26),
+                "one recall per former or current beneficiary, watch "+now);
+        }
+        say("Recall news at watches 2/3, former trust 16, new trust 26, treasury 50");
+    }
     void review()throws Exception{
-        appeal();
+        appeal();recalls();
     }
     void writs()throws Exception{
         x.establish(0);send(appointment(8));

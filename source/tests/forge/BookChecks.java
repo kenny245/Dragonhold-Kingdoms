@@ -122,6 +122,16 @@ final class BookChecks {
         return l;
     }
     private static JsonObject first(JsonObject root){return root.getAsJsonArray("towns").get(0).getAsJsonObject();}
+    private static void oldAccounts(JsonObject root,int edition){
+        root.addProperty("edition",edition);
+        for(var entry:root.getAsJsonArray("towns")){
+            var town=entry.getAsJsonObject();
+            town.remove("rationAppeal");
+            var a=town.getAsJsonObject("accounts");
+            a.remove("brokenPromises");a.addProperty("brokenAt",0);a.addProperty("disappointed",0);
+            if(edition>=11)a.addProperty("brokenBy",0);
+        }
+    }
     /** Run the same malformed inputs on the pinned CP2 release and the candidate. */
     void fieldTypes(boolean previous)throws Exception{
         var legacy=edited(sample(),"History",o->{
@@ -144,14 +154,26 @@ final class BookChecks {
         district.writ.completed=district.writ.proposed=50;
         for(int reviewed:new int[]{0,80}){
             var legacyLevy=edited(levy,"History",o->{
-                o.addProperty("edition",12);
+                oldAccounts(o,12);
                 var town=first(o);
-                town.remove("rationAppeal");town.addProperty("reviewAfter",reviewed);
+                town.addProperty("reviewAfter",reviewed);
                 town.getAsJsonObject("writ").addProperty("pressured",true);
             });
             var court=Ledger.read(legacyLevy).sim;
             check((Petition.current(court,court.town(1))==Petition.APPEAL)==(reviewed==0),"old pressure and prior ruling");
         }
+        var pending=edited(sample(),"History",o->{
+            oldAccounts(o,12);
+            var a=first(o).getAsJsonObject("accounts");
+            a.addProperty("brokenAt",89);a.addProperty("disappointed",17);a.addProperty("brokenBy",9);
+        });
+        var migrated=Ledger.read(nbt(Ledger.read(pending))).sim;
+        var receiver=migrated.realms[1].peers.find(17);
+        var place=migrated.town(1);
+        migrated.turn=88;place.accounts.step(migrated,place);
+        check(receiver.trust==52,"old recall still in transit");
+        migrated.turn=89;place.accounts.step(migrated,place);place.accounts.step(migrated,place);
+        check(receiver.trust==26&&receiver.memories.size()==1,"old recall arrived once");
         var treasury=sample();var target=treasury.sim.town(1);
         target.accounts.supply(treasury.sim,target,1,20);
         invalidFrontier("falseReceipt",change(treasury,"History",o->first(o).getAsJsonObject("accounts")
@@ -163,7 +185,7 @@ final class BookChecks {
         invalidFrontier("regentAndKing",change(sample(),"History",o->o.getAsJsonArray("realms").get(1).getAsJsonObject()
             .getAsJsonObject("peers").getAsJsonObject("line").addProperty("regent",17)));
         var interim=edited(sample(),"History",o->{
-            o.addProperty("edition",10);
+            oldAccounts(o,10);
             var peers=o.getAsJsonArray("realms").get(1).getAsJsonObject().getAsJsonObject("peers");
             peers.addProperty("ruler",0);peers.remove("line");peers.getAsJsonArray("members").remove(0);
         });

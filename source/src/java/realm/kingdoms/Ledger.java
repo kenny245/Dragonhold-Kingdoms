@@ -70,8 +70,17 @@ final class Ledger extends SavedData {
             }
             if(edition>=9){
                 var accounts=BookIO.object(t.get("accounts"),"rate","next","owed","exempt","notice");
-                if(edition>=10)BookIO.object(accounts,"brokenAt","disappointed");
-                if(edition>=11)BookIO.object(accounts,"brokenBy");
+                if(edition>=14){
+                    BookIO.object(accounts,"brokenPromises");
+                    for(var p:accounts.getAsJsonArray("brokenPromises"))BookIO.object(p,"lord","ruler","due");
+                }else if(edition>=10){
+                    BookIO.object(accounts,"brokenAt","disappointed");
+                    if(edition>=11)BookIO.object(accounts,"brokenBy");
+                    int due=JSON.fromJson(accounts.get("brokenAt"),int.class);
+                    int lord=JSON.fromJson(accounts.get("disappointed"),int.class);
+                    int ruler=edition>=11?JSON.fromJson(accounts.get("brokenBy"),int.class):0;
+                    if(due!=0)accounts.add("brokenPromises",JSON.toJsonTree(List.of(new Accounts.BrokenPromise(lord,ruler,due))));
+                }
                 for(String key:List.of("tax","aid"))if(accounts.has(key))BookIO.object(accounts.get(key),
                     "house","from","to","job","amount","sent","due","received","returned","lost");
             }

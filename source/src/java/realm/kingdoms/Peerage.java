@@ -11,7 +11,8 @@ public final class Peerage {
         "琳恩","希尔","伊森","安雅","维克","埃文","米拉","罗恩","蕾拉","奥兰","西尔","菲尔"
     };
     private static final int STAFF=Expanse.CAP+2;
-    static boolean belongs(int id,int house){return id>=8&&id%8==house;}
+    static int houseOf(int id){return id%8;}
+    static boolean belongs(int id,int house){return id>=8&&houseOf(id)==house;}
 
     public enum Deed {
         AID("亲受救济",6,12,-4), KEPT("王室践约",5,18,-2), BROKEN("王室失信",-12,-26,4),
@@ -54,7 +55,7 @@ public final class Peerage {
         public List<Memory> memories=new ArrayList<>();
         private Noble(){}
         Noble(int id){this.id=id;}
-        public int house(){return id%8;}
+        public int house(){return houseOf(id);}
         public String name(){return nameOf(id);}
         UUID identity(){
             return UUID.nameUUIDFromBytes(("dragonkingdoms:peer/"+id).getBytes(StandardCharsets.UTF_8));

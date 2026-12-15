@@ -22,6 +22,7 @@ public final class Chronicle {
         .addSerializationExclusionStrategy(new ExclusionStrategy(){
         public boolean shouldSkipClass(Class<?> ignored){return false;}
         public boolean shouldSkipField(FieldAttributes f){
+            if(f.getDeclaringClass()==Accounts.class&&f.getName().equals("brokenPromises"))return true;
             if(f.getDeclaringClass()==Peerage.Noble.class&&f.getName().equals("health"))return true;
             if(f.getDeclaringClass()==Service.class&&(f.getName().equals("person")||f.getName().equals("health")))return true;
             if(f.hasModifier(java.lang.reflect.Modifier.TRANSIENT))return f.getDeclaredClass()!=Mandate.class;

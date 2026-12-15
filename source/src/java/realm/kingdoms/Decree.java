@@ -70,13 +70,7 @@ public record Decree(Action action,int town,int choice,int amount,int turn,int s
             }
             case WAIVE,DEFER->a.waive(m,t,action==Action.DEFER);
             case AID->a.supply(m,t,choice,amount);
-            case RECALL->{
-                if(t.lord!=0&&a.aid.received==0){
-                    a.disappointed=t.lord;a.brokenBy=m.realms[house].peers.ruler;
-                    a.brokenAt=Math.max(m.turn+1,a.aid.due);
-                }
-                a.recall(m,t);
-            }
+            case RECALL->a.withdraw(m,t);
             case DEMAND,SUPPORT,CALL,FOCUS->Writ.issue(m,t,this);
             case ALLOW->{t.writ.allow(m,t);return "";}
             case INSIST->{t.writ.answer(m,t,true);return "";}

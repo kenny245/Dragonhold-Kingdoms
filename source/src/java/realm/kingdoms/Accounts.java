@@ -1,12 +1,16 @@
 package realm.kingdoms;
 
+import java.util.ArrayList;
+import java.util.List;
+
 import static realm.kingdoms.Expanse.*;
 
 /** One assessment and two waybills per town. Money already in a wagon is in
  * neither store. Retain the last receipt until a new consignment takes its place. */
 public final class Accounts {
-    public int rate,next,owed,exempt,brokenAt,disappointed,brokenBy;
+    public int rate,next,owed,exempt;
     public Shipment tax,aid;
+    private final List<BrokenPromise> brokenPromises=new ArrayList<>();
     public String notice="";
     public static final String[] GOODS={"","粮","木","石","金"};
 
@@ -44,7 +48,7 @@ public final class Accounts {
     void end(Expanse m,Town t){
         t.rationAppeal=false;
         if(owed>0)m.note(t.occupier,-1,2,t,t.name+"撤封，未起运欠粮 "+owed+" 注销");
-        owed=rate=next=exempt=brokenAt=disappointed=brokenBy=0;notice="";
+        owed=rate=next=exempt=0;notice="";
         // Cargo already sent as tribute remains payable to the original Crown.
     }
     void waive(Expanse m,Town t,boolean defer){
@@ -74,6 +78,20 @@ public final class Accounts {
         aid.donor=source.lord;
         target.seal++;
         m.note(source.occupier,-1,2,target,aid.route(m)+" 起运");
+    }
+    // Only a voluntary recall before first receipt breaks a promise.
+    // Notices travel to the original people, even after a change of office.
+    static final class BrokenPromise {
+        int lord,ruler,due;
+        BrokenPromise(int lord,int ruler,int due){this.lord=lord;this.ruler=ruler;this.due=due;}
+    }
+    void withdraw(Expanse m,Town t){
+        if(t.lord!=0&&aid.received==0){
+            int ruler=m.realms[t.occupier].peers.ruler,due=Math.max(m.turn+1,aid.due);
+            if(brokenPromises.stream().noneMatch(p->p.lord==t.lord&&p.ruler==ruler&&p.due==due))
+                brokenPromises.add(new BrokenPromise(t.lord,ruler,due));
+        }
+        recall(m,t);
     }
     void recall(Expanse m,Town t){
         if(!supplying())return;
@@ -111,9 +129,11 @@ public final class Accounts {
         if(!s.moving()&&(s.to!=0||s.house==0))m.note(s.house,-1,2,t,s.route(m)+" · "+s.progress(m.turn));
     }
     void step(Expanse m,Town t){
-        if(brokenAt!=0&&m.turn>=brokenAt){
-            m.realms[t.occupier].peers.learn(disappointed,m.turn,Peerage.Deed.BROKEN,brokenBy);
-            brokenAt=disappointed=brokenBy=0;
+        for(var it=brokenPromises.iterator();it.hasNext();){
+            var notice=it.next();
+            if(m.turn<notice.due)continue;
+            m.realms[Peerage.houseOf(notice.lord)].peers.learn(notice.lord,m.turn,Peerage.Deed.BROKEN,notice.ruler);
+            it.remove();
         }
         arrive(m,t,tax);arrive(m,t,aid);
         if(t.lord==0||m.turn<next||collecting()||t.occupier==0&&m.rebelling()||m.turn<t.defiantUntil||
@@ -128,8 +148,9 @@ public final class Accounts {
         if(t.occupier==0)m.note(0,-1,2,t,t.name+" · "+notice);
     }
     boolean valid(Expanse m,Town t){
+        for(var p:brokenPromises)
+            if(p.lord<8||p.due<=0||p.ruler!=0&&!Peerage.belongs(p.ruler,Peerage.houseOf(p.lord)))return false;
         return rateAllowed(rate)&&next>=0&&owed>=0&&owed<=50&&exempt>=0&&notice!=null&&
-            (brokenBy==0||Peerage.belongs(brokenBy,t.occupier))&&
             (t.lord!=0||rate==0&&owed==0&&next==0&&exempt==0)&&
             (tax==null||tax.valid(m,t,true))&&(aid==null||aid.valid(m,t,false));
     }

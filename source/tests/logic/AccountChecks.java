@@ -17,7 +17,57 @@ final class AccountChecks {
         }
         return m;
     }
+    private static void withdraw(Expanse m){
+        var t=m.town(1);
+        int balance=m.realms[t.occupier].grain;
+        ok(Decree.request(m,t,AID,1,10).apply(m,t.occupier).isEmpty(),"send aid");
+        var order=Decree.request(m,t,RECALL,0,0);
+        ok(order.apply(m,t.occupier).isEmpty()&&!order.apply(m,t.occupier).isEmpty(),"recall only once");
+        ok(t.accounts.aid.returned==10&&balance==m.realms[t.occupier].grain,"recall balance");
+    }
+    private static void news(Expanse m,int turn){
+        m.turn=turn;
+        var t=m.town(1);
+        t.accounts.step(m,t);t.accounts.step(m,t);
+    }
+    private static void recalls(){
+        var m=pair(0);
+        withdraw(m);withdraw(m);
+        ok(Manors.appoint(m,0,m.town(1),24),"new beneficiary");
+        news(m,1);withdraw(m);
+        m=copy(m);news(m,2);
+        var p=m.realms[0].peers;
+        ok(p.find(8).trust==16&&p.find(24).trust==52,"first notice on time, same arrival counted once");
+        m=copy(m);news(m,3);
+        p=m.realms[0].peers;
+        ok(p.find(8).trust==16&&p.find(24).trust==26,"new lord heard only the second recall");
+
+        m=pair(0);
+        for(int i=0;i<10;i++){
+            withdraw(m);m=copy(m);news(m,i+1);
+            var n=m.realms[0].peers.find(8);
+            ok(n.memories.size()==Math.min(i,4)&&n.trust==Math.max(0,52-26*i),"continuous recalls "+i);
+            if(i>0)ok(n.memories.get(n.memories.size()-1).turn==i+1,"each new delivery on time");
+        }
+        m=copy(m);news(m,11);
+        var old=G.toJson(m.realms[0].peers);
+        m=copy(m);news(m,12);
+        ok(old.equals(G.toJson(m.realms[0].peers)),"last news cannot repeat");
+
+        m=pair(1);withdraw(m);
+        m.occupy(m.town(1),2);m=copy(m);news(m,2);
+        ok(m.realms[1].peers.find(17).trust==26&&m.realms[2].peers.find(18).trust==52,"news follows the former governor across a flag change");
+        m=pair(1);withdraw(m);
+        ok(Decree.designate(m,1,41).apply(m,1).isEmpty(),"designate");
+        Succession.deaths(m,java.util.List.of(m.realms[1].peers.find(9)));
+        int trust=m.realms[1].peers.find(17).trust;
+        m=copy(m);news(m,2);
+        var governor=m.realms[1].peers.find(17);
+        ok(governor.trust==trust&&governor.recall().contains(Peerage.nameOf(9)),"successor is not to blame");
+        System.out.println("Issue 5 recalls: trust 16/26, consecutive notices at 2..11, one per arrival and author PASS");
+    }
     static void audit(){
+        recalls();
         for(int first:new int[]{1,2})for(int job=1;job<=4;job++){
             var m=pair(0);var r=m.realms[0];
             r.receive(job,20-r.amount(job));
@@ -54,6 +104,9 @@ final class AccountChecks {
         var recall=Decree.request(m,t,RECALL,0,0);
         ok(recall.apply(m,0).isEmpty()&&!recall.apply(m,0).isEmpty()&&r.wood==35&&t.local.wood==340,"return only the remainder");
         ok(t.accounts.aid.received==5&&t.accounts.aid.returned==15&&t.accounts.aid.lost==0,"return receipt");
+        int trust=r.peers.find(t.lord).trust;
+        news(m,m.turn+2);
+        ok(r.peers.find(t.lord).trust==trust,"partial receipt counts as help");
         ok(Decree.request(m,t,AID,1,-10).apply(m,0).length()>0&&!Decree.request(m,t,AID,20,10).apply(m,0).isEmpty(),"unsupported amounts and kinds");
 
         m=pair(1);t=m.town(1);r=m.realms[1];r.grain=100;t.local.grain=140;
