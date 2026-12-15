@@ -72,7 +72,7 @@ def cottage(p, name, district, job, i, *, w=8, d=8, shop=None, loot=None):
         p.set(-1, 8, 0, lamp(False))
         p.set(-1, 8, bz, 'potted_fern')
         p.set(-1, 7, bz, LIGHT)
-        if i % 3 == 1:
+        if i % 3 == 1 or w < 7:
             p.line(-2, 7, 3, 1, 3, stair('spruce', 'south'))
         else:
             p.line(2, 7, bz, 2, -2, 'bookshelf')

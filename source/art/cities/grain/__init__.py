@@ -4,6 +4,7 @@ from .fields import outskirts
 from .houses import neighborhoods
 from .market import market
 from .production import old_granary, race, stables, watermill, windmill
+from .settlements import border, keep, village
 from .streets import entrances, grade, ground
 
 
@@ -65,5 +66,9 @@ def build(p, kind, variant):
         raise ValueError(('unknown grain terrain', variant))
     if kind == 'capital':
         capital(p)
+    elif kind == 'village':
+        village(p)
+    elif kind == 'keep':
+        keep(p)
     else:
         raise ValueError(('unknown grain settlement', kind))
