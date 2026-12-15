@@ -167,12 +167,9 @@ final class Frontier {
         }
         send(p);
     }
-    static final String NO_LAND="图内没有合适的新地块。已探索区域不补建，原有聚落照常运作。可另建默认世界。";
+    static final String NO_LAND="橙旗"+Launch.NO_SITE.label+"。旧地不补建，原有聚落照常运作。可另建默认世界。";
     boolean exhausted(){
-        if(geo.scouting)return false;
-        for(var cell:geo.cells)
-            if(!ledger.occupied.get(cell.key())&&!sim.rejected.contains(cell.key()))return false;
-        return true;
+        return !geo.scouting&&sim.realms[0].launches==0&&geo.seek(sim,0,0,ledger::reserved)==null;
     }
     void toggle(ServerPlayer p,boolean value){
         if(!allowed(p)||sim.charter==value)return;
@@ -188,8 +185,7 @@ final class Frontier {
             if(sim.realms[0].launches==0){
                 var launch=sim.attempt(geo,sim.realms[0],ledger::reserved);
                 if(launch==Launch.READY){reserve();message+="斥候已出发。";}
-                else if(launch==Launch.NO_SITE&&geo.scouting)message+="正在勘察新地，找到合适位置后会自动出发。";
-                else if(launch==Launch.NO_SITE&&exhausted())message+=NO_LAND;
+                else if(launch==Launch.NO_SITE)message+=NO_LAND;
                 else message+=launch.label+"。";
             }
         }
@@ -218,7 +214,7 @@ final class Frontier {
         if(geo.scouting){
             int count=geo.cells.size();
             ledger.terrain.tick(world,geo,ledger);
-            if(count!=geo.cells.size()&&sim.charter&&sim.realms[0].launches==0&&
+            if((count!=geo.cells.size()||!geo.scouting)&&sim.charter&&sim.realms[0].launches==0&&
                sim.attempt(geo,sim.realms[0],ledger::reserved)==Launch.READY){
                 reserve();changed();
                 announce("橙旗斥候正前往"+sim.towns.get(sim.towns.size()-1).name+"。");

@@ -105,7 +105,7 @@ final class ExistingWorld {
         check(f!=null&&f.sim.turn==0&&!f.sim.charter&&f.sim.towns.isEmpty(),"fresh, unsigned ledger");
         check(f.ledger.occupied.get(Survey.tile(Household.HOUSE.getX(),Household.HOUSE.getZ())),"skip old plot");
         var q=f.ledger.terrain;
-        while(q.cursor<2050){
+        while(f.geo.scouting&&q.cursor<2050){
             if(q.reading!=null)q.reading.join();
             q.tick(w,f.geo,f.ledger);
         }
@@ -115,6 +115,10 @@ final class ExistingWorld {
         f.geo.scouting=false;
         check(f.exhausted()&&Frontier.NO_LAND.contains("另建")&&
               f.geo.seek(f.sim,0,0,f.ledger::reserved)==null,"exhausted old atlas and next choice");
+        f.toggle(host,true);
+        check(Chronicle.report(host,f).launch()==Expanse.Launch.NO_SITE&&
+            test.host.messages.stream().anyMatch(s->s.contains(Frontier.NO_LAND)),"site limit shown at signature and in report");
+        f.toggle(host,false);
         f.ledger.occupied.clear();f.ledger.occupied.or(old);
         f.geo.scouting=searching;
         var m=f.sim;
@@ -129,6 +133,53 @@ final class ExistingWorld {
         // the founding roster. P3 appointment gameplay has its own test suite.
         town.lord=n.id;n.remember(m.turn,Peerage.Deed.AID,0);
         f.changed();
+    }
+    /** The old house is real. Occupancy bits stand in for the rest of the
+     * explored square, without generating thousands of chunks for the test. */
+    private void remote(boolean returning)throws Exception{
+        if(!returning){
+            check(watch.opening==Opening.ASK&&watch.frontier==null,"host opt-in required");
+            Watch.accept(host);
+        }
+        var f=watch.frontier;
+        var m=f.sim;
+        var orange=m.realms[0];
+        if(!returning){
+            for(int x=-1376;x<1408;x+=64)for(int z=-1376;z<1408;z+=64)
+                f.ledger.occupied.set(Survey.tile(x,z));
+            var q=f.ledger.terrain;
+            while(f.geo.scouting){
+                if(q.reading!=null)q.reading.join();
+                q.tick(w,f.geo,f.ledger);
+            }
+            f.toggle(host,true);
+            say("Existing first dispatch, "+test.host.messages.get(test.host.messages.size()-1));
+        }
+        String before=BookIO.JSON.toJson(m);
+        if(returning)check(Files.readString(expected).equals(before),"same charter, supplies and parties on disk");
+        Watch.accept(host);f.toggle(host,true);
+        check(watch.frontier==f&&before.equals(BookIO.JSON.toJson(m)),"repeat admission and signature are free");
+        for(int i=0;i<(returning?100:1000);i++)m.advance(f.geo,f.ledger::reserved,true);
+        f.reserve();f.changed();
+        say("Explored ±1408 seed="+w.getSeed()+" turn="+m.turn+" orange="+orange.launches+
+            " towns="+m.towns.size()+" exhausted="+f.exhausted());
+        check(m.towns.stream().noneMatch(t->f.ledger.occupied.get(t.tile())),"avoid every old plot");
+        if(!returning){Files.writeString(expected,BookIO.JSON.toJson(m));return;}
+        check(orange.launches>0,"first orange expedition after crossing the old centre");
+        var t=m.towns.stream().filter(a->a.builder==0).findFirst().orElseThrow();
+        int count=orange.launches,grain=orange.grain,wood=orange.wood,stone=orange.stone,home=orange.home;
+        for(int i=0;i<6&&!t.surveyed;i++){
+            check(!f.ledger.occupied.get(t.tile())&&!t.awaitingSite(),"new ground for inspection");
+            test.visit(t);
+            int key=t.tile();
+            for(int n=0;n<100&&key==t.tile()&&!t.surveyed;n++)f.buildNext(w.getGameTime()+n);
+            if(t.tile()!=key)check(m.rejected.contains(key),"site rejected once");
+        }
+        check(t.surveyed&&f.ledger.newPlot(t),"approved a fresh site outside the old centre");
+        check(count==orange.launches&&home==orange.home&&grain==orange.grain&&wood==orange.wood&&stone==orange.stone,
+            "inspection and reroutes do not debit a second expedition");
+        protect();
+        say("Existing inspected "+t.x+","+t.z+" reroutes="+t.reroutes+" old home and trade intact");
     }
     void run(String phase)throws Exception{
         if(phase.equals("worldExistingBuild")){
@@ -145,6 +196,9 @@ final class ExistingWorld {
         Household.recover(w);protect();
         if(Files.exists(fixed))verifyFixed();
         check(!watch.chart.fresh,"pre-existing world");
+        if(phase.equals("worldExistingRemote")||phase.equals("worldExistingReturn")){
+            remote(phase.equals("worldExistingReturn"));return;
+        }
         if(phase.equals("worldExistingOriginal")){
             check(w.getSeed()==26751987L&&watch.opening==Opening.ORIGINAL&&watch.chart.sites.isEmpty(),"reserved original world");
             Watch.accept(host);

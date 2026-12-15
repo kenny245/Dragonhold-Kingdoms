@@ -60,14 +60,13 @@ public final class Survey {
         int needFood=r.grain<86?5:2,needLog=r.wood<45?4:2,needRock=r.stone<42?5:2;
         long spin=seed+0xac613715bf1dL*(owner+1)+0x714fd2d543L*(r.launches+salt*127L);
         int preferred=noise(spin,8);
-        // Give local sites priority. A broad first sample can justify a
-        // longer expedition around a sea without waiting for the entire map.
-        int reach=roaming&&(!scouting||cells.size()>=24)?3200:1390;
+        // The preset already has a complete survey. Give Orange the same
+        // distant fallback around explored land as on a generated map.
+        int reach=(roaming||owner==0)&&(!scouting||cells.size()>=24)?3200:1390;
         Expanse.Town former=sim.town(salt);
         outer:for(Cell c:cells){
             int id=c.key();
             if(sim.rejected.contains(id)||veto.test(id))continue;
-            if(!roaming&&owner==0&&r.launches==0&&Math.max(Math.abs(c.x),Math.abs(c.z))>1450)continue;
             int d=999999,ix=0,iz=0;
             for(var pt:starts){
                 int delta=Math.max(Math.abs(c.x-pt[0]),Math.abs(c.z-pt[1]));

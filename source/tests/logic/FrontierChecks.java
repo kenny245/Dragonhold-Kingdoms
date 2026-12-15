@@ -125,6 +125,32 @@ public final class FrontierChecks {
             "1000 watches: original team recovers, other teams continue");
         System.out.println("Fix2 original charter resumed, protected alternatives skipped, all four orange towns at rank 6 PASS");
     }
+    static void oldCentre(){
+        for(int edge:new int[]{0,1280,1408,2048,3328,4096}){
+            var used=new BitSet();
+            for(int x=32-edge;x<edge;x+=64)for(int z=32-edge;z<edge;z+=64)used.set(Survey.tile(x,z));
+            var m=new Expanse();m.permit(true);
+            var home=m.realms[0];
+            var before=G.toJson(home);
+            var first=m.attempt(geo,home,used::get);
+            if(edge>3200){
+                ok(first==Launch.NO_SITE&&m.preview(geo,used::get)==Launch.NO_SITE,"no reachable ground");
+                ok(before.equals(G.toJson(home)),"no fee or fictitious cooldown");
+            }else{
+                ok(first==Launch.READY,"first expedition around old centre "+edge);
+                var t=m.town(1);
+                int d=Survey.dist(t.x,t.z,t.ax,t.az);
+                ok((d<=1390)==(edge<1408)&&d<=3200,"local first, distant only when necessary");
+                if(edge==0)ok(t.x==-864&&t.z==-352,"unobstructed starter unchanged");
+                if(edge==1280)ok(t.x==-32&&t.z==-1312,"last local alternative unchanged");
+            }
+            while(m.turn<1000)m.advance(geo,used::get,true);
+            m=copy(m);
+            ok(m.realms[0].launches==(edge>3200?0:CAP)&&m.towns.stream().noneMatch(t->used.get(t.tile())),
+                "after 1000 watches and reload, old centre "+edge);
+            System.out.println("Old centre ±"+edge+" launches="+m.realms[0].launches+" towns="+m.towns.size());
+        }
+    }
     static void terrainAlternatives(){
         var a=new Survey.Cell(800,32,130,4,5,13,8,1,2);
         var b=new Survey.Cell(864,32,132,4,5,13,8,1,2);
@@ -468,7 +494,7 @@ public final class FrontierChecks {
         ThroneChecks.run();
         ContinuityChecks.run();
         PolicyChecks.run();
-        historic(Path.of(args[0]));
+        oldCentre();historic(Path.of(args[0]));
         monotone();muster();camps();resiting();terrainAlternatives();expeditions();stores();localCargo();migrations();interruptedWorks();settledProduction();mandates();endurance();
         System.out.println("FRONTIER PASS "+tests);
     }

@@ -445,7 +445,7 @@ public final class Expanse {
     public enum Launch {
         UNSIGNED("尚不能出发"), BLOCKED("暂停新派遣"), LIMIT_REACHED("开拓名额已满"), WAIT("等候下轮派遣"),
         SUPPLIES("王库物资不足"), PEOPLE("王都人口不足"), PREVIOUS("前队尚未立稳"),
-        NO_SITE("尚无合适地点"), READY("已具备出发条件");
+        NO_SITE("补给范围内暂无可用新地"), READY("已具备出发条件"), SCOUTING("正在勘测，找到新地后自动出发");
         public final String label;
         Launch(String value){label=value;}
     }
@@ -463,7 +463,7 @@ public final class Expanse {
         var status=preparation(r);
         if(status!=Launch.READY)return new Plan(status,null);
         var d=world.seek(this,r.id,0,veto);
-        return new Plan(d==null?Launch.NO_SITE:Launch.READY,d);
+        return new Plan(d!=null?Launch.READY:world.scouting?Launch.SCOUTING:Launch.NO_SITE,d);
     }
     Launch preview(Survey world,IntPredicate veto){return plan(world,realms[0],veto).status;}
     boolean send(Survey world,Realm r,IntPredicate veto){
@@ -471,11 +471,10 @@ public final class Expanse {
     }
     Launch attempt(Survey world,Realm r,IntPredicate veto){
         Plan next=plan(world,r,veto);
-        if(next.status==Launch.NO_SITE){
-            // A first signed expedition may depart the moment a probe finds land.
-            // Success still uses the regular launch count, schedule and payment.
-            r.next=world.scouting?(r.id==0&&r.launches==0?turn:turn+1):turn+8;
-        }
+        // A failed first charter has no departure cooldown. Keep the actual
+        // reason visible and retry when land becomes available.
+        if((next.status==Launch.NO_SITE||next.status==Launch.SCOUTING)&&(r.id!=0||r.launches>0))
+            r.next=world.scouting?turn+1:turn+8;
         if(next.status!=Launch.READY)return next.status;
         var d=next.location;
         Town t=new Town();t.id=towns.size()+1;t.builder=t.occupier=r.id;

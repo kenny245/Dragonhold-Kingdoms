@@ -220,10 +220,11 @@ public final class FrontierBook extends Screen {
             String status="侦察队正在准备下一次远行";
             if(realm==0){
                 if(!m.charter)status=Chronicle.owner&&m.accepts()?"签发橙旗拓境令可派出第一队":"橙旗王室尚未签发拓境令";
-                else if(Chronicle.owner)status=Chronicle.launch==Launch.NO_SITE?"找到合适地块后自动出发":Chronicle.launch.label;
+                else if(Chronicle.owner)status=Chronicle.launch.label;
             }
             mid(g,status,MID,134,WHITE);
-            mid(g,"王室自备物资，不动玩家库存",MID,151,MUTED);
+            boolean noLand=realm==0&&Chronicle.owner&&Chronicle.launch==Launch.NO_SITE;
+            mid(g,noLand?"旧地不补建，可另建默认世界":"王室自备物资，不动玩家库存",MID,151,MUTED);
         }
         for(int i=0;i<4&&i+page*4<view.size();i++){
             var t=view.get(i+page*4);int y=111+i*15;

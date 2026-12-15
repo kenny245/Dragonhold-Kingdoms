@@ -127,6 +127,7 @@ if __name__=='__main__':
   'original':[('beforeWorld','worldExistingOriginal')],
   'fixedAdoption':[('beforeWorld','worldExistingBuild','worldExistingWriter','worldExistingWait','worldExistingAccept','worldExistingCheck')],
   'adopt':[('beforeWorld','worldExistingWait','worldExistingAccept','worldExistingCheck')],
+  'remoteAdoption':[('beforeWorld','worldExistingRemote','worldExistingReturn')],
   'adoptionCut':[('beforeWorld','worldExistingCut','worldExistingResume','worldExistingCheck')],
   'random':[('worldSurvey','worldVoyage','worldBuild','worldFinish','worldReturn')],
   'starter':[('worldLegacy','worldLegacyBack')],
