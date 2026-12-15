@@ -1,0 +1,445 @@
+package realm.kingdoms.client;
+
+import java.util.*;
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.PoseStack;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.renderer.GameRenderer;
+import net.minecraft.client.resources.language.I18n;
+import net.minecraft.core.Registry;
+import net.minecraft.network.chat.TextComponent;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.Mth;
+import net.minecraft.world.item.*;
+import net.minecraft.world.item.enchantment.*;
+import net.minecraft.world.level.Level;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.client.event.ClientPlayerNetworkEvent;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+import org.lwjgl.glfw.GLFW;
+import realm.kingdoms.*;
+
+/** Four keyboard-accessible pages. Confirmation is tied to this snapshot;
+ * changing page, quantity, or price always cancels a pending confirmation. */
+@Mod.EventBusSubscriber(value=Dist.CLIENT,modid=Kingdoms.ID)
+public final class TradeScreen extends Screen {
+    private static final int W=514,H=294,PAGE=6;
+    private static final int INK=0xff112126,PANEL=0xff20353b,ROW=0xff1a3036,BORDER=0xff987747,
+        GOLD=0xffffd381,PALE=0xfff5ebd6,SUB=0xffacc5c2,TEAL=0xff8fe4bb,RED=0xffffa687,HOT=0xff3b5559,ON=0xff75462c;
+    private final List<Integer> choices=new ArrayList<>();
+    private TradeView report;
+    private int tab,selected,lots=1,confirm,waiting,ox,oy,mx,my;
+    private boolean help,enter,done;
+    private float scale;
+    private String tip="";
+    private TradeStatus result=TradeStatus.OK;
+    private static String tr(String id,Object... args){return I18n.get("dragonkingdoms.market."+id,args);}
+    private static String money(long value){return tr("cash",value);}
+    private String town(){
+        return report.site()<128&&I18n.exists("dragonkingdoms.market.place"+report.site())?
+            tr("place"+report.site()):report.label();
+    }
+    private TradeScreen(TradeView view){
+        super(new TextComponent(tr("title")));
+        report=view;
+        int first=view.chart()?3:view.wallet()==0&&has(1)?1:has(0)?0:has(1)?1:2;
+        selectTab(first);
+    }
+    @SubscribeEvent public static void logout(ClientPlayerNetworkEvent.LoggedOutEvent event){TradeView.incoming=null;}
+    @SubscribeEvent public static void receive(TickEvent.ClientTickEvent event){
+        if(event.phase!=TickEvent.Phase.END)return;
+        var view=TradeView.incoming;if(view==null)return;
+        TradeView.incoming=null;
+        var mc=Minecraft.getInstance();
+        if(mc.level==null||mc.level.dimension()!=Level.OVERWORLD||mc.player==null||!mc.player.isAlive())return;
+        if(view.opening()){
+            if(mc.screen==null||mc.screen instanceof TradeScreen)mc.setScreen(new TradeScreen(view));
+            else view.close();
+            return;
+        }
+        if(view.ended()){
+            if(mc.screen instanceof TradeScreen screen&&screen.report.session()==view.session()){
+                screen.done=true;screen.onClose();
+            }
+            mc.player.displayClientMessage(view.status().message(),true);
+        }else if(mc.screen instanceof TradeScreen screen&&screen.report.session()==view.session())screen.replace(view);
+    }
+    private void replace(TradeView view){
+        String id=tab!=3&&!choices.isEmpty()?row().id():"";
+        int old=selected;
+        report=view;selectTab(tab);
+        selected=Math.min(old,Math.max(0,count()-1));
+        for(int i=0;i<choices.size();i++)if(report.rows().get(choices.get(i)).id().equals(id))selected=i;
+        waiting=0;result=view.status();
+    }
+    @Override protected void init(){
+        double pixel=minecraft.getWindow().getGuiScale();
+        float fit=Math.min((width-6f)/W,(height-6f)/H);
+        scale=(float)Math.min(fit,Math.max(1,Math.floor(fit*pixel))/pixel);
+        ox=Math.round((width-W*scale)/2);oy=Math.round((height-H*scale)/2);
+    }
+    @Override public boolean isPauseScreen(){return false;}
+    @Override public void removed(){
+        if(!done&&minecraft.player!=null&&minecraft.player.connection.getConnection().isConnected())report.close();
+    }
+    @Override public void tick(){
+        if(minecraft.player==null||minecraft.level==null||minecraft.level.dimension()!=Level.OVERWORLD||
+            !minecraft.player.isAlive()||minecraft.player.isSleeping()){onClose();return;}
+        if(confirm>0)confirm--;
+        if(waiting>0&&--waiting==0){done=true;onClose();minecraft.player.displayClientMessage(TradeStatus.RETRY.message(),false);}
+    }
+
+    private static int category(Goods.Line line){return line.bid()?1:line.kind()==Goods.Kind.BUY?0:2;}
+    private boolean has(int page){
+        if(page==3)return !report.routes().isEmpty()||report.chart();
+        for(var r:report.rows())if(category(Goods.get(report.origin(),r.id()))==page)return true;
+        return false;
+    }
+    private int count(){return tab==3?report.routes().size():choices.size();}
+    private TradeView.Row row(){return report.rows().get(choices.get(selected));}
+    private Goods.Line line(){return Goods.get(report.origin(),row().id());}
+    private void change(){
+        confirm=0;result=TradeStatus.OK;
+    }
+    private void selectTab(int page){
+        if(!has(page))return;
+        tab=page;selected=0;lots=1;change();choices.clear();
+        if(tab!=3){
+            for(int i=0;i<report.rows().size();i++)if(category(Goods.get(report.origin(),report.rows().get(i).id()))==page)choices.add(i);
+        }else for(int i=0;i<report.routes().size();i++)if(report.routes().get(i).house()==7)selected=i;
+    }
+    private void cycle(int dir){
+        for(int n=1;n<=4;n++){
+            int page=Math.floorMod(tab+dir*n,4);
+            if(has(page)){selectTab(page);Compass.turn();return;}
+        }
+    }
+    private void choose(int target){
+        if(count()==0)return;
+        selected=Math.floorMod(target,count());lots=1;change();Compass.turn();
+    }
+    private int max(){
+        var line=line();var row=row();
+        if(line.single())return 1;
+        int ceiling=row.left();
+        if(line.bid())ceiling=Math.min(ceiling,row.available()/line.count());
+        else if(line.kind()==Goods.Kind.CHANGE)ceiling=Math.min(ceiling,row.available()/(line.from()<line.to()?100:1));
+        else if(row.unit()>0)ceiling=Math.min(ceiling,(int)(report.wallet()/row.unit()));
+        return Math.max(1,ceiling);
+    }
+    private void amount(int target){
+        if(tab==3||count()==0)return;
+        lots=Mth.clamp(target,1,max());change();
+    }
+    private void action(){
+        if(waiting>0||count()==0)return;
+        if(tab==3){
+            Compass.target=report.routes().get(selected).house()*3;
+            Compass.turn();onClose();return;
+        }
+        if(row().reason()!=TradeStatus.OK){result=row().reason();return;}
+        if(confirm==0){change();confirm=80;Compass.turn();return;}
+        confirm=0;waiting=180;report.buy(choices.get(selected),lots);Compass.turn();
+    }
+    private void refresh(){
+        if(waiting>0||report.chart())return;
+        change();waiting=180;report.refresh();
+    }
+
+    @Override public boolean keyPressed(int k,int scan,int mods){
+        if(k==GLFW.GLFW_KEY_H||help&&k==GLFW.GLFW_KEY_ESCAPE){help=!help;change();Compass.turn();return true;}
+        if(k==GLFW.GLFW_KEY_ESCAPE||Compass.key!=null&&Compass.key.matches(k,scan)){onClose();return true;}
+        if(help||waiting>0)return true;
+        int step=hasShiftDown()?5:1;
+        switch(k){
+            case GLFW.GLFW_KEY_TAB->cycle(hasShiftDown()?-1:1);
+            case GLFW.GLFW_KEY_UP->choose(selected-1);
+            case GLFW.GLFW_KEY_DOWN->choose(selected+1);
+            case GLFW.GLFW_KEY_PAGE_UP->choose(Math.max(0,selected-PAGE));
+            case GLFW.GLFW_KEY_PAGE_DOWN->choose(Math.min(count()-1,selected+PAGE));
+            case GLFW.GLFW_KEY_HOME->amount(1);
+            case GLFW.GLFW_KEY_END->amount(Integer.MAX_VALUE);
+            case GLFW.GLFW_KEY_LEFT,GLFW.GLFW_KEY_MINUS->amount(lots-step);
+            case GLFW.GLFW_KEY_RIGHT,GLFW.GLFW_KEY_EQUAL->amount(lots+step);
+            case GLFW.GLFW_KEY_F5->refresh();
+            case GLFW.GLFW_KEY_ENTER,GLFW.GLFW_KEY_KP_ENTER->{if(!enter)action();enter=true;}
+            default->{return super.keyPressed(k,scan,mods);}
+        }
+        return true;
+    }
+    @Override public boolean keyReleased(int k,int scan,int mods){
+        if(k==GLFW.GLFW_KEY_ENTER||k==GLFW.GLFW_KEY_KP_ENTER){enter=false;return true;}
+        return super.keyReleased(k,scan,mods);
+    }
+    @Override public boolean mouseScrolled(double x,double y,double delta){
+        if(!help&&waiting==0&&delta!=0)choose(selected+(delta>0?-1:1));
+        return true;
+    }
+    private void point(double x,double y){mx=(int)Math.floor((x-ox)/scale);my=(int)Math.floor((y-oy)/scale);}
+    private boolean hit(int x,int y,int w,int h){return mx>=x&&mx<x+w&&my>=y&&my<y+h;}
+    @Override public boolean mouseClicked(double x,double y,int button){
+        if(button!=0)return false;point(x,y);
+        if(hit(480,12,22,22)){onClose();return true;}
+        if(hit(453,12,22,22)){help=!help;change();Compass.turn();return true;}
+        if(help||waiting>0)return true;
+        for(int i=0;i<4;i++)if(hit(12+i*124,48,118,19)&&has(i)){selectTab(i);Compass.turn();return true;}
+        if(hit(437,266,65,18)){refresh();return true;}
+        if(tab==3){
+            for(int i=0;i<count();i++)if(hit(15,78+21*i,203,20)){choose(i);return true;}
+            if(hit(363,202,132,21))action();
+            return true;
+        }
+        int start=selected/PAGE*PAGE;
+        for(int i=0;i<PAGE&&start+i<count();i++)if(hit(15,77+i*23,203,22)){choose(start+i);return true;}
+        if(hit(15,216,50,14)){choose(Math.max(0,start-PAGE));return true;}
+        if(hit(165,216,53,14)){choose(Math.min(count()-1,start+PAGE));return true;}
+        if(hit(237,202,21,21))amount(lots-(hasShiftDown()?5:1));
+        else if(hit(297,202,21,21))amount(lots+(hasShiftDown()?5:1));
+        else if(hit(322,202,37,21))amount(Integer.MAX_VALUE);
+        else if(hit(364,202,131,21))action();
+        else change();
+        return true;
+    }
+
+    private void box(PoseStack g,int x,int y,int w,int h,int color){fill(g,x,y,x+w,y+h,color);}
+    private void frame(PoseStack g,int x,int y,int w,int h,int edge,int color){
+        box(g,x,y,w,h,edge);box(g,x+1,y+1,w-2,h-2,color);
+    }
+    private void text(PoseStack g,String value,int x,int y,int width,int color){
+        int length=font.width(value);
+        if(length<=width){font.draw(g,value,x,y,color);return;}
+        if(hit(x,y-2,width,13))tip=value;
+        float factor=width/(float)length;
+        g.pushPose();g.translate(x,y+(1-factor)*4,0);g.scale(factor,factor,1);font.draw(g,value,0,0,color);g.popPose();
+    }
+    private void right(PoseStack g,String v,int x,int y,int width,int c){text(g,v,x-Math.min(width,font.width(v)),y,width,c);}
+    private void center(PoseStack g,String v,int x,int y,int width,int c){text(g,v,x-Math.min(width,font.width(v))/2,y,width,c);}
+    private void wrapped(PoseStack g,String v,int x,int y,int w,int h,int c){
+        var lines=font.split(new TextComponent(v),w);
+        float factor=Math.min(1f,h/(float)Math.max(1,lines.size()*12));
+        g.pushPose();g.translate(x,y,0);g.scale(factor,factor,1);
+        int i=0;
+        for(var line:lines)font.draw(g,line,0,i++*12,c);
+        g.popPose();
+    }
+    private void button(PoseStack g,int x,int y,int w,int h,String value,boolean enabled,boolean active){
+        int bg=active?ON:enabled&&hit(x,y,w,h)?HOT:INK;
+        frame(g,x,y,w,h,active?GOLD:enabled?BORDER:ROW,bg);
+        center(g,value,x+w/2,y+(h-8)/2,w-6,enabled?active?GOLD:PALE:SUB);
+    }
+    private void icon(PoseStack g,ItemStack stack,int x,int y){
+        var matrix=RenderSystem.getModelViewStack();
+        matrix.pushPose();matrix.mulPoseMatrix(g.last().pose());RenderSystem.applyModelViewMatrix();
+        itemRenderer.renderAndDecorateItem(stack,x,y);
+        matrix.popPose();RenderSystem.applyModelViewMatrix();
+    }
+    private void seal(PoseStack g,int house,int x,int y,int w,int h){
+        RenderSystem.enableBlend();RenderSystem.defaultBlendFunc();RenderSystem.setShaderColor(1,1,1,1);
+        RenderSystem.setShader(GameRenderer::getPositionTexShader);
+        RenderSystem.setShaderTexture(0,ResourceLocation.tryParse("dragonkingdoms:textures/gui/seal_"+house+".png"));
+        blit(g,x,y,w,h,0,0,32,40,32,40);RenderSystem.disableBlend();
+    }
+    private static ItemStack item(String name){return new ItemStack(Registry.ITEM.get(ResourceLocation.tryParse(name)));}
+    private static ItemStack coin(int metal){return item("dragonkingdoms:"+switch(metal){case 0->"copper_coin";case 1->"silver_coin";default->"gold_coin";});}
+    private static ItemStack icon(Goods.Line line,TradeView.Row row){
+        return switch(line.kind()){
+            case HORSE->new ItemStack(Items.LEAD);
+            case REST->new ItemStack(Items.WHITE_BED);
+            case REPAIR->new ItemStack(row.repairItem()>0?Registry.ITEM.byId(row.repairItem()):Items.ANVIL);
+            case CHANGE->coin(line.to());
+            default->line.id().equals("binding")?EnchantedBookItem.createForEnchantment(new EnchantmentInstance(Enchantments.UNBREAKING,2)):item(line.item());
+        };
+    }
+    private static String label(Goods.Line line,ItemStack icon){
+        return line.item().isEmpty()||line.id().equals("binding")?tr(line.id()):icon.getHoverName().getString();
+    }
+    private String fees(){
+        String rep=(report.reputation()>0?"+":"")+report.reputation()+"%";
+        String tax=(report.tariff()/100)+(report.tariff()%100==0?"":String.format(Locale.ROOT,".%02d",report.tariff()%100))+"%";
+        return tr("rate",report.score(),rep,tax);
+    }
+    private void header(PoseStack g){
+        boolean chart=report.chart();
+        if(chart)icon(g,item("dragonkingdoms:route_chart"),17,17);else seal(g,report.owner(),15,11,23,29);
+        String title=chart?I18n.get("item.dragonkingdoms.route_chart"):town()+"  ·  "+tr("title");
+        text(g,title,45,13,222,GOLD);
+        text(g,chart?tr("issue"):tr("owner",tr("realm"+report.owner())),45,29,222,SUB);
+        right(g,chart?tr("public"):tr("wallet",report.wallet()),443,13,173,PALE);
+        right(g,chart?tr("quote",report.turn()):fees(),443,29,174,SUB);
+        if(!chart&&report.excluded()>0){
+            text(g,"!",272,13,7,RED);
+            if(hit(267,9,180,30))tip=tr("ignored",report.excluded());
+        }
+        button(g,453,12,22,22,"?",true,help);button(g,480,12,22,22,"×",true,false);
+        if(hit(453,12,22,22))tip=tr("help")+" · H";
+        if(hit(480,12,22,22))tip=tr("close")+" · Esc";
+        for(int i=0;i<4;i++){
+            boolean enabled=has(i);
+            button(g,12+124*i,48,118,19,(enabled?"":"– ")+tr("tab"+i),enabled,i==tab&&!help);
+        }
+    }
+    private void list(PoseStack g){
+        int first=selected/PAGE*PAGE;
+        frame(g,12,73,209,160,BORDER,INK);
+        for(int i=0;i<PAGE&&first+i<count();i++){
+            int y=77+i*23;
+            var row=report.rows().get(choices.get(first+i));
+            var line=Goods.get(report.origin(),row.id());
+            boolean on=selected==first+i,hot=hit(15,y,203,22),enabled=row.reason()==TradeStatus.OK;
+            box(g,15,y,203,22,on?ON:hot?HOT:i%2==0?ROW:INK);
+            if(on)box(g,15,y,2,22,GOLD);
+            var stack=icon(line,row);
+            icon(g,stack,20,y+3);
+            String name=label(line,stack)+(line.count()>1?" ×"+line.count():"");
+            text(g,name,41,y+7,112,on?GOLD:enabled?PALE:SUB);
+            String price=row.left()==0?tr(line.bid()?"filled":"out"):
+                row.reason()==TradeStatus.LEVEL?tr("closed"):
+                line.kind()==Goods.Kind.CHANGE?"1 ↔ 100":money(row.unit());
+            right(g,(enabled?"":"× ")+price,212,y+7,55,enabled?line.bid()?TEAL:PALE:RED);
+            if(hot)tip=name+"   "+(enabled?tr("service"+Integer.lowestOneBit(line.services()&report.services())):row.reason().message().getString());
+        }
+        int pages=Math.max(1,(count()+PAGE-1)/PAGE);
+        if(pages>1){text(g,"◀",22,218,18,first>0?GOLD:SUB);right(g,"▶",210,218,18,first+PAGE<count()?GOLD:SUB);}
+        center(g,(first/PAGE+1)+" / "+pages,116,218,93,SUB);
+    }
+    private void detail(PoseStack g){
+        if(count()==0)return;
+        var r=row();var line=line();var item=icon(line,r);
+        boolean exchange=line.kind()==Goods.Kind.CHANGE;
+        boolean order=line.kind()==Goods.Kind.ORDER;
+        frame(g,228,73,274,160,BORDER,INK);
+        icon(g,item,238,82);text(g,label(line,item),261,81,229,GOLD);
+        String service=tr("service"+Integer.lowestOneBit(line.services()&report.services()));
+        String role=line.bid()?tr("recipient",town(),service):service+(line.standing()>0?"  ·  "+tr("rank",line.standing()):"");
+        text(g,role,261,95,231,SUB);
+        box(g,237,109,257,1,BORDER);
+        if(exchange){
+            text(g,tr("money"),238,118,253,PALE);
+            text(g,tr("issue"),238,134,253,SUB);
+            text(g,tr("available",r.available()),238,150,253,SUB);
+            int from=lots*(line.from()<line.to()?100:1),to=lots*(line.from()>line.to()?100:1);
+            text(g,tr("change",coin(line.from()).getHoverName().getString(),from,coin(line.to()).getHoverName().getString(),to),238,167,253,GOLD);
+            text(g,tr("free"),238,184,254,TEAL);
+        }else{
+            text(g,tab==2?tr("service_fee",r.unit()):tr("price",line.count(),r.unit()),238,118,157,PALE);
+            right(g,tr(line.bid()?"cap":"stock",r.left()),492,118,92,r.left()==0?RED:PALE);
+            text(g,order?tr(r.shortage()?"scarcity":"fixed"):tr("quote",report.turn()),238,134,137,SUB);
+            right(g,tr(order?"deadline":"renew",r.due()),492,134,112,SUB);
+            String info=line.bid()?tr("available",r.available()):
+                line.kind()==Goods.Kind.REPAIR&&r.maximum()>0?tr("durability",r.maximum()-r.damage(),r.maximum(),r.maximum(),r.maximum()):
+                line.kind()==Goods.Kind.BUY?tr("held",r.available()):tr("owner",tr("realm"+report.owner()));
+            text(g,info,238,150,253,TEAL);
+            text(g,tr("batch",lots,line.count(),line.count()*lots),238,167,255,PALE);
+            text(g,tr(line.bid()?"receive":"pay",r.unit()*lots),238,184,140,GOLD);
+            right(g,tr("tax",r.tax()*lots),492,184,112,SUB);
+        }
+        boolean enabled=r.reason()==TradeStatus.OK&&waiting==0;
+        button(g,237,202,21,21,"−",lots>1,false);
+        center(g,Integer.toString(lots),277,208,32,PALE);
+        button(g,297,202,21,21,"+",lots<max(),false);
+        button(g,322,202,37,21,tr("max"),lots<max(),false);
+        String action=tr(waiting>0?"await":confirm>0?"confirm":exchange?"swap":line.bid()?"sell":tab==2?"take":"buy");
+        button(g,364,202,131,21,(enabled?"":"× ")+action,enabled,confirm>0);
+        if(hit(364,202,131,21))tip=enabled?tr("verify"):r.reason().message().getString();
+    }
+    private String hint(){
+        if(waiting>0)return tr("await");
+        if(confirm>0)return tr("verify");
+        if(result!=TradeStatus.OK)return result.message().getString();
+        if(tab==3)return tr("route_hint");
+        if(count()==0)return "";
+        if(row().reason()!=TradeStatus.OK)return row().reason().message().getString();
+        var line=line();
+        return switch(line.kind()){
+            case HORSE->tr("horse_info");
+            case REST->tr("room_info");
+            case REPAIR->tr("repair_info");
+            case CHANGE->tr("issue");
+            case SELL->tr("plain");
+            case ORDER->tr("order_ref",row().opened())+"   "+tr("release");
+            case BUY->line.id().equals("chart")?tr("chart_info"):line.id().equals("buy_wheat")&&report.origin()==3?tr("trail"):tr("hint");
+        };
+    }
+    private void routes(PoseStack g){
+        if(count()==0){center(g,tr("no_routes"),W/2,135,380,SUB);return;}
+        frame(g,12,73,209,160,BORDER,INK);
+        for(int i=0;i<count();i++){
+            var r=report.routes().get(i);int y=78+i*21;
+            var line=Goods.get(r.house(),r.id());
+            boolean active=i==selected;
+            box(g,15,y,203,20,active?ON:hit(15,y,203,20)?HOT:i%2==0?ROW:INK);
+            seal(g,r.house(),19,y+2,13,16);
+            text(g,tr("place"+r.house()*3),37,y+6,81,active?GOLD:PALE);
+            icon(g,item(line.item()),122,y+2);
+            right(g,r.reason()==TradeStatus.OK?money(r.price()):tr(r.reason()==TradeStatus.STOCK?"filled":"closed"),212,y+6,70,
+                r.reason()==TradeStatus.OK?TEAL:RED);
+        }
+        var r=report.routes().get(selected);var goods=Goods.get(r.house(),r.id());
+        frame(g,228,73,274,160,BORDER,INK);
+        map(g,r);
+        text(g,tr("order_source",tr("place"+r.house()*3)),364,82,129,GOLD);
+        text(g,item(goods.item()).getHoverName().getString()+" ×"+goods.count()+"  ·  "+money(r.price()),364,98,129,PALE);
+        text(g,r.reason()==TradeStatus.OK?tr("cap",r.left()):tr(r.reason()==TradeStatus.STOCK?"filled":"closed"),364,114,129,r.reason()==TradeStatus.OK?TEAL:RED);
+        text(g,tr("deadline",r.due()),364,130,129,SUB);
+        text(g,tr("quote",report.turn()),364,146,129,SUB);
+        text(g,tr("gate",r.x(),r.z()),364,164,129,PALE);
+        double dx=r.x()-minecraft.player.getX(),dz=r.z()-minecraft.player.getZ();
+        int dir=Math.floorMod((int)Math.round(Math.atan2(dz,dx)*4/Math.PI),8);
+        text(g,tr("distance",tr("dir"+dir),Math.round(Math.hypot(dx,dz))),364,180,129,PALE);
+        button(g,363,202,132,21,tr("navigate"),true,Compass.target==r.house()*3);
+        if(hit(363,79,132,116))tip=r.reason()==TradeStatus.OK?tr("window",r.opened(),r.due()):r.reason().message().getString();
+    }
+    private void map(PoseStack g,TradeView.Route destination){
+        int px=minecraft.player.getBlockX(),pz=minecraft.player.getBlockZ(),minX=px,maxX=px,minZ=pz,maxZ=pz;
+        for(var n:report.routes()){
+            minX=Math.min(minX,n.x());maxX=Math.max(maxX,n.x());minZ=Math.min(minZ,n.z());maxZ=Math.max(maxZ,n.z());
+        }
+        double ratio=99.0/Math.max(1,Math.max(maxX-minX,maxZ-minZ));
+        int left=295-(int)Math.round((maxX+minX)*.5*ratio),top=145-(int)Math.round((maxZ+minZ)*.5*ratio);
+        frame(g,236,81,119,128,BORDER,ROW);
+        for(int n=0;n<5;n++){box(g,245+n*25,83,1,124,0xff274249);box(g,238,94+n*25,115,1,0xff274249);}
+        center(g,tr("north")+" ↑",296,84,58,SUB);
+        int x0=left+(int)Math.round(px*ratio),y0=top+(int)Math.round(pz*ratio);
+        int x1=left+(int)Math.round(destination.x()*ratio),y1=top+(int)Math.round(destination.z()*ratio);
+        for(int k=0;k<=18;k++)box(g,x0+(x1-x0)*k/18,y0+(y1-y0)*k/18,1,1,GOLD);
+        for(var n:report.routes()){
+            int x=left+(int)Math.round(n.x()*ratio),y=top+(int)Math.round(n.z()*ratio);
+            if(n==destination)frame(g,x-6,y-6,13,13,GOLD,ON);
+            frame(g,x-3,y-3,7,7,PALE,0xff000000|Crown.of(n.house()).rgb());
+            if(hit(x-5,y-5,11,11))tip=tr("place"+n.house()*3);
+        }
+        frame(g,x0-2,y0-2,5,5,INK,TEAL);
+        center(g,"◆ "+tr("you"),295,215,112,TEAL);
+    }
+    private void guide(PoseStack g){
+        frame(g,12,73,490,189,BORDER,INK);
+        text(g,tr("help"),23,83,450,GOLD);
+        for(int i=1;i<=5;i++)wrapped(g,i+".  "+tr("help"+i),23,103+(i-1)*30,469,26,i%2==0?SUB:PALE);
+    }
+    @Override public void render(PoseStack g,int mouseX,int mouseY,float partial){
+        point(mouseX,mouseY);tip="";renderBackground(g);
+        g.pushPose();g.translate(ox,oy,0);g.scale(scale,scale,1);
+        frame(g,0,0,W,H,BORDER,INK);frame(g,3,3,W-6,H-6,GOLD,PANEL);
+        header(g);
+        if(help)guide(g);
+        else{
+            if(tab==3)routes(g);else{list(g);detail(g);}
+            int color=result!=TradeStatus.OK&&result.ordinal()>TradeStatus.DELIVERED.ordinal()||
+                result==TradeStatus.OK&&tab!=3&&count()>0&&row().reason()!=TradeStatus.OK?RED:confirm>0?GOLD:PALE;
+            wrapped(g,hint(),16,239,480,24,color);
+        }
+        text(g,tr(tab==3?"routes_keys":"keys"),16,272,414,SUB);
+        if(!report.chart()&&!help)button(g,437,266,65,18,tr("refresh"),waiting==0,false);
+        if(!tip.isEmpty()){
+            int w=Math.min(292,font.width(tip)+14);
+            int h=10+12*font.split(new TextComponent(tip),w-12).size();
+            int x=Math.max(5,Math.min(W-w-5,mx+6)),y=my-h-6>=6?my-h-6:my+9;
+            g.pushPose();g.translate(0,0,350);
+            frame(g,x,y,w,h,GOLD,INK);wrapped(g,tip,x+6,y+6,w-12,h-9,PALE);g.popPose();
+        }
+        g.popPose();
+    }
+}

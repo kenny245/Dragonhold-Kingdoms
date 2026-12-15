@@ -105,7 +105,7 @@ final class CounterMarket {
         var repair=line.kind()==Goods.Kind.REPAIR?tray.repair():new Tray.Repair(OK,0,0,0,0);
         var price=Goods.price(line,repair.fee(),profile.discount,policy.tariffBasisPoints(),bin.shortage(),bin.left());
         var item=sample(line);
-        int available=line.kind()==Goods.Kind.CHANGE?tray.amount(new ItemStack(Mint.coin(line.from()))):line.bid()?tray.amount(item):0;
+        int available=line.kind()==Goods.Kind.CHANGE?tray.amount(new ItemStack(Mint.coin(line.from()))):item.isEmpty()?0:tray.amount(item);
         if(status==OK){
             if(!line.item().isEmpty()&&item.isEmpty())status=UNAVAILABLE;
             else if(line.kind()==Goods.Kind.REPAIR)status=repair.status();

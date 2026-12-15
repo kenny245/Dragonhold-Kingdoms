@@ -88,11 +88,11 @@ public final class Goods {
         table.take(JEWEL,"emerald",8,1,8);
         table.take(JEWEL,"diamond",1,68,3);
         table.offer(JEWEL,"amethyst_shard",3,25,100,8,4);
-        table.offer(WORKSHOP,"quartz_pillar",4,34,100,8,4);
         if(h>=1&&h<=7){
             table.add(new Line("sample",WORKSHOP|JEWEL,Kind.BUY,"dragonkingdoms:"+LOCAL[h][0],1,45,100,6,3,0));
             table.add(new Line("masterwork",WORKSHOP,Kind.BUY,"dragonkingdoms:"+LOCAL[h][1],2,72,100,4,2,10));
         }
+        table.offer(WORKSHOP,"quartz_pillar",4,34,100,8,4);
         switch(h){
             case 1->{
                 table.take(FARM,"wheat",16,11,8);table.order("brick",8,16);
