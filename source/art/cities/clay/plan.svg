@@ -1,0 +1,198 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1360 990" width="1360" height="990" lang="zh-CN" role="img" aria-labelledby="title desc">
+<title id="title">赫日城 · 沿陶渠上日轮台</title>
+<desc id="desc">施工前分区总图。上北下南，西南果园与东部窑场相连。只完成左图紫框的双院小样，右下放大其室内路线。虚线表示预留与待复核视线。</desc>
+<defs>
+  <pattern id="grid" width="64" height="64" patternUnits="userSpaceOnUse"><path d="M0 64V0H64" fill="none" stroke="#e1c9a9" stroke-width="1"/></pattern>
+  <pattern id="grove" width="15" height="14" patternUnits="userSpaceOnUse">
+    <rect width="15" height="14" fill="#d4d7a4"/><circle cx="4" cy="4" r="3" fill="#84955e"/><circle cx="11" cy="11" r="2.4" fill="#96a66c"/>
+  </pattern>
+  <pattern id="racks" width="12" height="12" patternUnits="userSpaceOnUse">
+    <rect width="12" height="12" fill="#e4b183"/><path d="M1 3H11M1 8H11" stroke="#af6c42" stroke-width="2"/>
+  </pattern>
+  <g id="house" fill="#ba724d" stroke="#975435" stroke-width="1">
+    <path fill-rule="evenodd" d="M-14 -13H13V-6H16V12H-9V8H-14ZM-6 -6V4H6V-6Z"/>
+    <path d="M-14 -13H-8V-7H-14ZM10 6H16V12H10Z" fill="#793e2c"/>
+  </g>
+  <g id="kiln"><circle r="10" fill="#a94d2a"/><circle r="6" fill="#f2bf84"/><circle r="3" fill="#67362b"/></g>
+  <g id="beacon"><path d="M0 -11L4 -4L11 0L4 4L0 11L-4 4L-11 0L-4 -4Z" fill="#8c2d2e" stroke="#fff6de" stroke-width="2"/></g>
+  <g id="plaza"><circle r="9" fill="#78905b"/><circle r="4" fill="#99b067"/></g>
+  <marker id="vision" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="6" markerHeight="6" orient="auto"><path d="M0 0L8 4 0 8Z" fill="#a33a2b"/></marker>
+  <style>
+    text{font-family:"Microsoft YaHei","Noto Sans CJK SC",sans-serif;fill:#492d27}
+    .num{font-family:Consolas,monospace;font-size:14px;fill:#85563f}
+    .major{font-size:20px;font-weight:700}
+    .note{font-size:16px}
+    .tiny{font-size:14px}
+    .l{font-size:12px;font-weight:700;text-anchor:middle;paint-order:stroke;stroke:#fff7e5;stroke-width:3;stroke-linejoin:round}
+    .grade{font-size:10px;fill:#90512d;paint-order:stroke;stroke:#f9eddb;stroke-width:2}
+    .road{fill:none;stroke:#8b522f;stroke-linejoin:round;stroke-linecap:round}
+    .aqua{fill:none;stroke:#147e86;stroke-linejoin:round}
+    .ahead{stroke:#a33a2b;fill:none;stroke-width:1.8;stroke-dasharray:6 4;marker-end:url(#vision)}
+    .signal{fill:#faf0ff;stroke:#794070;stroke-width:2;stroke-dasharray:4 2}
+    .pin{fill:#bf552d;stroke:#fff7e5;stroke-width:1}
+  </style>
+</defs>
+<rect width="1360" height="990" fill="#fffbf2"/>
+<path d="M46 38H68V60H46ZM74 38H96V60H74ZM60 66H82V88H60Z" fill="#aa3c33"/>
+<text x="120" y="67" font-size="36" font-weight="700">赫日城　沿陶渠上日轮台</text>
+<text x="122" y="102" class="note">赤砂王国  /  烈日旗　　分区、坡线与进城视野　　P4 · 双城验收前方案</text>
+<text x="1312" y="62" text-anchor="end" class="num">06    /    A + B    /    V1</text>
+<text x="1312" y="96" text-anchor="end" class="note">棕色为拟建范围，紫框内为已校验小样</text>
+<path d="M46 123H1314" stroke="#bb8d6e"/>
+<rect x="45" y="150" width="780" height="780" fill="#f9eddb" stroke="#d4b089"/>
+<g transform="translate(435 540) scale(1.28)">
+  <rect x="-292" y="-292" width="584" height="584" fill="url(#grid)" stroke="#caa178" stroke-dasharray="4 5"/>
+  <g fill="none" stroke="#c59767" stroke-width="1.2">
+    <path d="M-285 -38Q-207 -50 -150 -34T-31 -34Q63 -62 134 -38T285 -45"/>
+    <path d="M-285 -95Q-192 -122 -113 -103T-31 -98Q33 -82 136 -111T285 -105"/>
+    <path d="M-285 -147Q-203 -127 -131 -151T23 -140Q110 -130 188 -167T285 -166"/>
+    <path d="M-285 -219Q-223 -179 -112 -199T23 -199Q148 -176 229 -203T285 -211"/>
+    <path d="M-285 194Q-209 210 -140 192T-31 205Q77 218 138 192T285 188"/>
+  </g>
+  <g class="grade">
+    <text x="-282" y="-46">+6 / +3</text><text x="-282" y="-103">+16 / +8</text>
+    <text x="-282" y="-154">+24 / +12</text><text x="-282" y="-225">+30 / +15</text>
+    <text x="-276" y="189">0 / 0</text>
+  </g>
+  <path fill="#dfae77" fill-opacity=".15" stroke="#a35735" stroke-width="3" d="M-156 176H-112V230H-45V249H-15V216H94V184H161V100H211V12H246V-22H211V-131H158V-195H95V-247H-50V-205H-128V-150H-187V-48H-223V31H-183V114H-156Z"/>
+  <path fill="url(#grove)" d="M-269 72H-201V98H-187V151H-162V184H-215V162H-269ZM-174 -125H-100V-86H-146V-68H-174ZM-103 121H-66V175H-112V148H-103ZM-68 171H-49V214H-87V196H-68Z"/>
+  <path fill="url(#racks)" d="M172 25H205V14H258V46H209V94H172Z"/>
+  <path fill="#d49c6c" d="M-75 -146V-192H-42V-239H83V-184H120V-143Z"/>
+  <path fill="#a95b3b" fill-rule="evenodd" d="M-38 -232H76V-185H102V-158H-24V-183H-38ZM-6 -215V-183H52V-215Z"/>
+  <path fill="#76392e" d="M-38 -232H-24V-218H-38ZM62 -232H76V-218H62ZM-24 -172H-10V-158H-24ZM88 -172H102V-158H88Z"/>
+  <path fill="#a1c6ba" stroke="#177d82" stroke-width="2" d="M-8 -266H50V-248H-8ZM-59 -133H-16V-115H-59Z"/>
+  <g fill="#bd7752" fill-rule="evenodd">
+    <path d="M-172 -36H-112V22H-166V-7H-172ZM-154 -19V7H-130V-19Z"/>
+    <path d="M31 14H119V72H47V60H31ZM50 28V53H94V28Z"/>
+    <path d="M37 112H132V161H100V175H37ZM52 125V151H108V125Z"/>
+    <path d="M-14 152H15V201H-4V172H-14ZM-64 231H-47V257H-70V244H-64Z"/>
+    <path d="M-104 39H-53V67H-104ZM-83 48V57H-66V48Z"/>
+    <path d="M-3 -18H17V65H-3ZM127 -95H180V-30H147V-52H127Z"/>
+  </g>
+  <use xlink:href="#house" transform="translate(-141 -54) rotate(90)"/>
+  <use xlink:href="#house" transform="translate(-97 -51) scale(1.15 1.35)"/>
+  <use xlink:href="#house" transform="translate(-111 -8) rotate(180)"/>
+  <use xlink:href="#house" transform="translate(-74 3) rotate(-90)"/>
+  <use xlink:href="#house" transform="translate(-71 -92) scale(1.3 1)"/>
+  <use xlink:href="#house" transform="translate(-86 -171) rotate(90)"/>
+  <use xlink:href="#house" transform="translate(85 -117) scale(1.5 1.1)"/>
+  <use xlink:href="#house" transform="translate(151 49) rotate(180)"/>
+  <use xlink:href="#house" transform="translate(67 -58) scale(1.7 1.3)"/>
+  <use xlink:href="#house" transform="translate(13 97) rotate(180)"/>
+  <use xlink:href="#house" transform="translate(-80 87) scale(1 1.3)"/>
+  <use xlink:href="#house" transform="translate(48 193) rotate(90)"/>
+  <use xlink:href="#house" transform="translate(-227 126) scale(1.5 1)"/>
+  <use xlink:href="#house" transform="translate(-210 87) rotate(90)"/>
+  <use xlink:href="#house" transform="translate(258 75) rotate(-90)"/>
+  <use xlink:href="#kiln" x="185" y="46"/><use xlink:href="#kiln" x="197" y="73"/>
+  <use xlink:href="#kiln" x="214" y="34"/><use xlink:href="#kiln" x="241" y="29"/>
+  <g class="road" stroke-width="3">
+    <path d="M-31 110H-123V134H-211V84H-252M-123 134V188H-122V218M-31 210H-76V225H-122"/>
+    <path d="M-31 31H-138V-27H-62V-71H-31M-138 -27H-186V-112H-115V-144H-31"/>
+    <path d="M23 -116H120V-14H175V-5M-31 -74H98V-26H120M-31 131H28V91H151V75H220V59H238"/>
+    <path d="M46 42H23V-5M93 42H132V92M57 148H28V184H-14M107 145H149V93"/>
+  </g>
+  <path class="road" stroke-width="7" d="M-31 278V221H-14V182H-31V-110H23V-220M-31 -5H278M-31 88H25V79H132V15H247"/>
+  <path class="aqua" stroke-width="4" d="M18 -252V-142H-36V177H-91M-36 117H-130V143H-239M18 -142H111V-22H160V26H221"/>
+  <path class="aqua" stroke-width="2" d="M-36 12H-158V-2M-219 143V92M-36 64H-110V82"/>
+  <g fill="#f7e6c6" stroke="#824125" stroke-width="1"><path d="M-41 27H-30V35H-41ZM-41 106H-30V114H-41ZM-41 -78H-30V-70H-41ZM-41 -31H-30V-23H-41ZM-41 -148H-30V-140H-41Z"/></g>
+  <use xlink:href="#plaza" x="-44" y="197"/><use xlink:href="#plaza" x="-2" y="187"/>
+  <use xlink:href="#plaza" x="64" y="133"/><use xlink:href="#plaza" x="94" y="142"/>
+  <use xlink:href="#plaza" x="-143" y="-7"/>
+  <path class="ahead" d="M-31 247L18 -196"/><path class="ahead" d="M239 -5L67 -58"/>
+  <use xlink:href="#beacon" x="18" y="-196"/><use xlink:href="#beacon" x="67" y="-58"/>
+  <use xlink:href="#beacon" x="-31" y="247"/><use xlink:href="#beacon" x="239" y="-5"/>
+  <use xlink:href="#beacon" x="197" y="73"/>
+  <rect class="signal" x="224" y="54" width="16" height="16"/>
+  <rect class="signal" x="-132" y="209" width="16" height="16"/>
+  <rect x="-62" y="71" width="57" height="35" fill="#fff8dc" stroke="#644066" stroke-width="2"/>
+  <path fill="#aa553f" d="M-62 75H-42V99H-62ZM-27 77H-5V104H-19V101H-27Z"/>
+  <path class="aqua" stroke-width="3" d="M-36 71V106"/>
+  <g class="l">
+    <text x="19" y="-272">北蓄水池</text>
+    <text x="17" y="-178">日轮台 · 王廷</text>
+    <text x="-40" y="-100">分水院</text>
+    <text x="-135" y="-87">高园</text>
+    <text x="69" y="-38">刻漏楼</text>
+    <text x="-123" y="13">井巷民居</text>
+    <text x="-80" y="57">染坊街</text>
+    <text x="-29" y="92">双院</text>
+    <text x="20" y="114">陶市</text>
+    <text x="73" y="46">商会</text>
+    <text x="87" y="155">客商庭</text>
+    <text x="-219" y="126">西南果园</text>
+    <text x="191" y="59">东窑场</text>
+    <text x="-35" y="164">荫院</text>
+    <text x="240" y="-20">东门</text>
+    <text x="-30" y="267">南门</text>
+    <text x="238" y="108">① 晒坯场</text>
+    <text x="-129" y="240">② 歇脚院</text>
+  </g>
+  <g transform="translate(259 -262)"><text class="l" y="-10">北</text><path d="M0 -5L-8 17 0 12 8 17Z" fill="#74392a"/></g>
+  <g transform="translate(-267 268)"><path d="M0 0V5H64V0M32 0V5" stroke="#58352c" fill="none" stroke-width="2"/><text class="grade" x="0" y="-4">0</text><text class="grade" x="25" y="-4">32</text><text class="grade" x="51" y="-4">64 格</text></g>
+</g>
+<g transform="translate(858 153)">
+  <text y="22" class="major">01　两道入口，共用街市</text>
+  <g class="note">
+    <text y="58">南门先看台冠，转入树荫，循渠进双院。</text>
+    <text y="86">东门循刻漏楼，到商会接货，沿南街回客商庭。</text>
+  </g>
+  <path d="M0 117H44" stroke="#8b522f" stroke-width="7"/>
+  <path d="M226 117H270" stroke="#147e86" stroke-width="5"/>
+  <path d="M0 152H45" class="ahead"/>
+  <rect class="signal" x="240" y="144" width="16" height="16"/>
+  <use xlink:href="#beacon" x="22" y="187"/>
+  <rect x="225" y="180" width="45" height="16" fill="url(#grove)"/>
+  <g class="tiny">
+    <text x="58" y="123">主街 / 细线为支巷</text><text x="282" y="123">陶渠与蓄水池</text>
+    <text x="58" y="158">视线待实景复核</text><text x="282" y="158">扩建用地 16 × 16</text>
+    <text x="58" y="192">天际线与入口</text><text x="282" y="192">园圃与树荫</text>
+  </g>
+  <path d="M0 216H456" stroke="#d4b089"/>
+  <text y="253" class="major">02　坡线读法</text>
+  <text y="282" class="note">按 A / B 标地面高程，脚部坐标加一格。</text>
+  <g class="tiny">
+    <path d="M0 377H104V359H172V329H251V305H335V287H449" transform="translate(0 10)" stroke="#a45b38" fill="none" stroke-width="3"/>
+    <path d="M0 387H104V378H172V363H251V351H335V342H449" stroke="#32706e" fill="none" stroke-width="3"/>
+    <text x="7" y="369">街市 0</text>
+    <text x="110" y="358">6 / 3</text>
+    <text x="180" y="329">16 / 8</text>
+    <text x="258" y="305">24 / 12</text>
+    <text x="353" y="319">30 / 15</text>
+    <text x="4" y="413">南</text><text x="427" y="413">北</text>
+    <text x="42" y="413">A 砂岩浅渠　　　B 石基深渠，收低北坡</text>
+  </g>
+  <path d="M0 434H456" stroke="#d4b089"/>
+  <text y="469" class="major">03　双院样段　57 × 35 格</text>
+  <text y="498" class="tiny">紫线为楼上，白线为地面。圆点标两座楼梯和柜台。</text>
+  <g transform="translate(202 635) scale(6.45)">
+    <rect x="-26.5" y="-17.5" width="57" height="35" fill="#f6efdf"/>
+    <rect x="-6.5" y="-17.5" width="15" height="35" fill="#e5cc9e"/>
+    <rect x="-1.5" y="-16.5" width="3" height="33" fill="#147e86"/>
+    <path fill="#9c693f" d="M-2.5 7.5H2.5V12.5H-2.5ZM-2.5 -13.5H2.5V-8.5H-2.5Z"/>
+    <rect x="-26.5" y="-13.5" width="20" height="24" fill="#c17e57"/>
+    <path d="M8.5 -11.5H30.5V15.5H16.5V12.5H8.5Z" fill="#d09a6d"/>
+    <rect x="-26.5" y="-13.5" width="13" height="11" fill="#854c35"/>
+    <rect x="-15.5" y="-1.5" width="6" height="5" fill="#e9e1ff"/>
+    <rect x="15.5" y="-7.5" width="6" height="5" fill="#fff1c0"/>
+    <rect x="22.5" y="-10.5" width="7" height="7" fill="#984a2f"/>
+    <circle cx="26" cy="-7" r="1.5" fill="#482d2a"/>
+    <path fill="#d5a77a" d="M-7.5 -6.5H9.5V-1.5H-7.5Z"/>
+    <g stroke-width=".65" fill="none" stroke-linejoin="round" stroke-linecap="round">
+      <path stroke="#fffbe8" d="M5 17V10H-4V6H-19V5M-13 6V1M25 4V0H26V-4M26 -2H23V-3H22V-5H14V1H13V5H5V10"/>
+      <path stroke="#fffbe8" d="M29 5H25V7H22V15"/>
+      <path stroke="#542451" d="M-19 5V-4H14V0H16V4H25M-15 -4V-9H-24V-6H-17"/>
+    </g>
+    <g fill="#742952" stroke="#fff8ed" stroke-width=".3"><circle cx="-19" cy="5" r=".95"/><circle cx="25" cy="4" r=".95"/><circle cx="13" cy="5" r=".95"/></g>
+    <rect x="-16.8" y="-6.8" width="1.6" height="1.6" fill="#ffdc78"/>
+    <g font-size="2.2" text-anchor="middle" font-weight="700">
+      <text x="-16" y="9.3">染坊</text><text x="18" y="10.2">陶市</text>
+      <text x="-19" y="-10.7" style="fill:#fff4d6">晒台箱</text>
+      <text x="26" y="-6.3" style="fill:#fff4d6">窑</text>
+      <text x="8.6" y="16.2">南接荫院</text>
+    </g>
+  </g>
+  <text y="775" class="tiny">局部原点落在渠心。接入总图时平移至 (−36, 0, 88)。</text>
+</g>
+<text x="46" y="962" class="tiny">总图以 64 格为一网。上北为 −Z，右东为 +X。留白保留自然地貌，棕色轮廓仅示分区用地。成品须另验种子、入口人眼视野、夜景与实走。</text>
+</svg>
