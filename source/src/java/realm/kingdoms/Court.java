@@ -363,19 +363,19 @@ final class Court implements Justice.Sink {
     }
     // A price is valid for the specific incident and the most recent payment.
     // Replaying an old quote after its cooldown cannot pay a second instalment.
-    void pay(ServerPlayer p,int h,int quotedDebt,long stamp){
+    void pay(ServerPlayer p,int h,int quotedDebt,long stamp){pay(p,h,quotedDebt,stamp,false);}
+    void pay(ServerPlayer p,int h,int quotedDebt,long stamp,boolean coin){
         if(!owner(p)||p.level!=world||!realm(h))return;
+        var ready=Commerce.market(world).book.recover(p,this);
+        if(ready!=TradeStatus.OK){p.displayClientMessage(ready.message(),false);return;}
         var f=law.peek(p.getUUID(),h);
         if(f==null||!f.matches(quotedDebt,stamp)){
             chat(p,"赈济条件已变化，请重新核对。未扣除物品。");update=true;return;
         }
-        relief(p,h);
+        relief(p,h,coin);
     }
-    private static boolean plain(net.minecraft.world.item.ItemStack item){
-        return item.is(Items.EMERALD)&&!item.hasTag();
-    }
-    record Payment(boolean allowed,String message){
-        static Payment denied(String reason){return new Payment(false,reason);}
+    record Payment(boolean allowed,boolean coins,String message,TradeStatus coinStatus){
+        static Payment denied(String reason){return new Payment(false,false,reason,TradeStatus.UNAVAILABLE);}
     }
     Payment payment(ServerPlayer p,int h){
         if(!actual(p)||p.level!=world||!realm(h))return Payment.denied("需在主世界生存模式办理。");
@@ -391,19 +391,22 @@ final class Court implements Justice.Sink {
                 return Payment.denied("可赈济前还需 "+Reputation.left(due,time())+"。重案须逐份赔偿。");
             case READY: break;
         }
-        int count=0;
-        for(var item:p.getInventory().items)if(plain(item))count+=item.getCount();
-        return count<COST?Payment.denied("需 "+COST+" 颗普通绿宝石，背包现有 "+count+" 颗。"):new Payment(true,"");
+        var tray=new Tray(p);
+        int count=tray.emeralds();
+        var status=tray.pay(Reputation.COIN_COST);
+        String need=count<COST?"需 "+COST+" 颗普通绿宝石，背包现有 "+count+" 颗。":"";
+        return new Payment(count>=COST,status==TradeStatus.OK,need,status);
     }
-    void relief(ServerPlayer p,int h){
+    void relief(ServerPlayer p,int h){relief(p,h,false);}
+    private void relief(ServerPlayer p,int h,boolean coin){
         var decision=payment(p,h);
-        if(!decision.allowed){chat(p,decision.message+"未扣除物品。");update=true;return;}
-        if(!law.pay(p.getUUID(),h,time(),this))return;
-        var bag=p.getInventory();int due=COST;
-        for(var item:bag.items)if(plain(item)){
-            int n=Math.min(due,item.getCount());item.shrink(n);due-=n;if(due==0)break;
+        if(!(coin?decision.coins:decision.allowed)){
+            if(coin&&decision.coinStatus!=TradeStatus.UNAVAILABLE)p.displayClientMessage(decision.coinStatus.message(),false);
+            else chat(p,decision.message+"未扣除物品。");
+            update=true;return;
         }
-        bag.setChanged();p.inventoryMenu.broadcastChanges();dirty();
+        var result=Commerce.relief(this,p,h,coin);
+        if(result!=TradeStatus.OK){p.displayClientMessage(result.message(),false);update=true;}
     }
     Justice.File sovereign(){
         return book.ruler==null?null:law.peek(book.ruler,0);

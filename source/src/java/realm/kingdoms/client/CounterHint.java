@@ -1,0 +1,39 @@
+package realm.kingdoms.client;
+
+import realm.kingdoms.*;
+
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiComponent;
+import net.minecraft.client.resources.language.I18n;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.client.event.RenderGameOverlayEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+
+/** A client-side label for a known desk. Opening hours and every price
+ * remain the server's responsibility. */
+@Mod.EventBusSubscriber(modid=Kingdoms.ID,value=Dist.CLIENT)
+public final class CounterHint {
+    @SubscribeEvent public static void draw(RenderGameOverlayEvent.Post event){
+        if(event.getType()!=RenderGameOverlayEvent.ElementType.ALL||Gazette.client==null)return;
+        var mc=Minecraft.getInstance();
+        if(mc.level==null||mc.player==null||mc.screen!=null||mc.options.hideGui||mc.options.renderDebug||
+           mc.level.dimension()!=Level.OVERWORLD||mc.player.isSpectator()||
+           !(mc.hitResult instanceof BlockHitResult hit)||hit.getType()!=HitResult.Type.BLOCK)return;
+        int service=Counters.identify(Gazette.client,Chronicle.current,hit.getBlockPos());
+        if(service==0)return;
+        String message=I18n.get("dragonkingdoms.market.desk",
+            I18n.get("dragonkingdoms.market.service"+service),mc.options.keyUse.getTranslatedKeyMessage().getString(),
+            mc.options.keyShift.getTranslatedKeyMessage().getString());
+        var g=event.getMatrixStack();
+        int x=mc.getWindow().getGuiScaledWidth()/2,y=mc.getWindow().getGuiScaledHeight()/2+24;
+        String label=mc.font.plainSubstrByWidth(message,x*2-16);
+        int width=mc.font.width(label)/2+6;
+        GuiComponent.fill(g,x-width,y-3,x+width,y+12,0xcf172029);
+        GuiComponent.drawCenteredString(g,mc.font,label,x,y,0xfff3d49b);
+    }
+}

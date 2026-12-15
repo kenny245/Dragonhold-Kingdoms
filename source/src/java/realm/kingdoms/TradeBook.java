@@ -1,0 +1,280 @@
+package realm.kingdoms;
+
+import java.io.*;
+import java.nio.file.*;
+import java.util.*;
+import java.util.function.Supplier;
+import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.*;
+import net.minecraft.server.level.*;
+import net.minecraft.world.entity.animal.horse.Horse;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.storage.LevelResource;
+import static realm.kingdoms.TradeStatus.*;
+
+/**
+ * One overworld file contains both market balances and its write-ahead
+ * record. The other side of the hand-off is an inventory + monotonic ID
+ * saved together in the player's NBT. There is never a durable stock change
+ * without a durable receipt, nor an auto-retry of an external service.
+ */
+final class TradeBook {
+    static final int EDITION=1,RECEIPTS=64,TAIL=128,ACCOUNTS=256;
+    static final String NAME="dragonkingdoms_market.dat";
+    private static final String MARK="DragonholdTrade";
+    private static final org.slf4j.Logger LOG=com.mojang.logging.LogUtils.getLogger();
+
+    record Receipt(long id,long turn,int site,int stall,int owner,int origin,String product,
+                   int lots,int units,int debit,int tax,int before,int after){
+        Receipt {
+            if(id<=0||turn<0||site<0||site>255||stall<0||owner<0||owner>10||origin<0||origin>10||
+                lots<1||lots>Goods.MAX_LOTS||units<1||units>6400||debit< -23_040_000||debit>23_040_000||
+                tax<0||tax>Math.max(0,debit)||before<0||before>Goods.MAX_LOTS||after<0||after>before)
+                throw new IllegalArgumentException("Invalid trade receipt");
+            if(product.equals("relief_coin")||product.equals("relief_gem")){
+                if(lots!=1||site!=0||stall!=0||owner!=origin||!Justice.realm(owner)||before!=0||after!=0||
+                    debit!=(product.equals("relief_coin")?Reputation.COIN_COST:0)||units!=(debit==0?Justice.COST:Reputation.COIN_COST))
+                    throw new IllegalArgumentException("Invalid relief receipt");
+            }else{
+                var line=Goods.get(origin,product);
+                if(line==null||units!=line.units(lots)||line.bid()!=(debit<0)||line.limited()!=(debit!=0)||
+                    before-after!=(line.limited()?lots:0))throw new IllegalArgumentException("Unknown trade product");
+            }
+        }
+        boolean relief(){return product.startsWith("relief_");}
+    }
+    record Case(int debt,long stamp,long paid){
+        Case {
+            if(debt<0||debt>Justice.MAX_DEBT||paid<0||stamp>=paid)throw new IllegalArgumentException("Invalid case");
+        }
+    }
+    record Ticket(UUID player,long previous,Receipt receipt,List<Tray.Edit> edits,Stockroom.Shelf shelf,
+                  Case relief,UUID horse,BlockPos bed){
+        Ticket {
+            if(previous<0||previous>=receipt.id||edits.isEmpty()||edits.size()>Wallet.SIZE||
+                edits.stream().map(Tray.Edit::slot).distinct().count()!=edits.size()||
+                receipt.relief()!=(relief!=null)||receipt.relief()!=(shelf==null))
+                throw new IllegalArgumentException("Invalid trade ticket");
+            var line=shelf==null?null:shelf.line();
+            if((horse!=null)!=(line!=null&&line.kind()==Goods.Kind.HORSE)||
+                (bed!=null)!=(line!=null&&line.kind()==Goods.Kind.REST))
+                throw new IllegalArgumentException("Mismatched service");
+            if(shelf!=null&&(shelf.key().site()!=receipt.site||!line.id().equals(receipt.product)||
+                shelf.bin().origin()!=receipt.origin||shelf.bin().left()!=receipt.before||
+                !line.bid()&&shelf.key().stall()!=receipt.stall||shelf.bin().due()<=receipt.turn))
+                throw new IllegalArgumentException("Mismatched stock");
+        }
+        long id(){return receipt.id;}
+    }
+    final Stockroom stock=new Stockroom();
+    final Deque<Receipt> recent=new ArrayDeque<>();
+    final List<Ticket> pending=new ArrayList<>();
+    // Last transaction known to exist in the saved player, by account.
+    final Map<UUID,Long> checkpoint=new LinkedHashMap<>();
+    final Set<UUID> frozen=new LinkedHashSet<>();
+    final Path file;
+    UUID identity=UUID.randomUUID();
+    long sequence,clock,offset;
+    boolean externalClock;
+    Ticket prepared;
+    boolean failed;
+    private boolean exists;
+    private long written;
+    private final Set<UUID> checked=new HashSet<>();
+
+    TradeBook(ServerLevel world){this(BookIO.directory(world).resolve(NAME));}
+    TradeBook(Path path){
+        file=path;
+        if(Files.notExists(file,LinkOption.NOFOLLOW_LINKS))return;
+        exists=true;
+        try{TradeArchive.load(this);written=stock.revision();}
+        catch(Exception bad){disable(bad);}
+    }
+    private void disable(Exception problem){
+        failed=true;
+        LOG.error("Market isolated. Keep original file {} edition {} turn {} transaction {}",
+            file,EDITION,clock,sequence,problem);
+    }
+    long turn(ServerLevel world){
+        var frontier=Watch.border(world);
+        if(frontier==null){
+            externalClock=true;
+            clock=Math.max(clock,world.getGameTime()/Expanse.PERIOD);
+        }else{
+            if(externalClock){offset=Math.max(0,clock-frontier.sim.turn);externalClock=false;}
+            clock=Math.max(clock,offset+frontier.sim.turn);
+        }
+        return clock;
+    }
+    long next(){return Math.addExact(sequence,1);}
+    boolean saveOrders(){return !failed&&(written==stock.revision()||flush());}
+    boolean flush(){
+        if(failed)return false;
+        try{
+            TradeArchive.save(this,exists);
+            exists=true;written=stock.revision();return true;
+        }catch(Exception problem){disable(problem);return false;}
+    }
+    private TradeStatus quarantine(UUID player,String cause){
+        if(frozen.size()<ACCOUNTS)frozen.add(player);
+        else failed=true;
+        LOG.error("Ambiguous trade in {} edition {} turn {} transaction {}. {}. Keep the entire world backup.",
+            file,EDITION,clock,sequence,cause);
+        flush();return FROZEN;
+    }
+    private long marker(CompoundTag data){
+        if(!data.contains(MARK))return 0;
+        var mark=data.getCompound(MARK);
+        if(!mark.hasUUID("World")||!identity.equals(mark.getUUID("World"))||!mark.contains("Trade",Tag.TAG_LONG))return -1;
+        long id=mark.getLong("Trade");return id>0?id:-1;
+    }
+    private long marker(ServerPlayer player){return marker(player.getPersistentData().getCompound(Player.PERSISTED_NBT_TAG));}
+    private void mark(ServerPlayer player,long id){
+        var persistent=player.getPersistentData();
+        var data=persistent.getCompound(Player.PERSISTED_NBT_TAG);
+        var stamp=new CompoundTag();stamp.putUUID("World",identity);stamp.putLong("Trade",id);
+        data.put(MARK,stamp);persistent.put(Player.PERSISTED_NBT_TAG,data);
+    }
+    private long head(UUID player){
+        for(int i=pending.size()-1;i>=0;i--)if(pending.get(i).player.equals(player))return pending.get(i).id();
+        return checkpoint.getOrDefault(player,0L);
+    }
+    private boolean paid(Court court,Ticket ticket){
+        var f=court.law.peek(ticket.player,ticket.receipt.owner);
+        return f!=null&&f.paidAt>=ticket.relief.paid;
+    }
+    private boolean externalKnown(ServerPlayer p,Ticket t){
+        if(t.horse!=null)return p.getLevel().getEntity(t.horse) instanceof Horse h&&p.getUUID().equals(h.getOwnerUUID());
+        return t.bed==null||p.getSleepingPos().filter(t.bed::equals).isPresent();
+    }
+    private void acknowledge(UUID player,long id){
+        if(id>0){
+            checkpoint.put(player,id);
+            pending.removeIf(t->t.player.equals(player)&&t.id()<=id);
+        }
+    }
+    void leave(UUID player){checked.remove(player);}
+
+    /** Called at entry, before a new menu or payment. Check the entire
+     * missing prefix in memory before touching a single live slot. */
+    TradeStatus recover(ServerPlayer player,Court court){
+        UUID id=player.getUUID();
+        if(failed||frozen.contains(id))return FROZEN;
+        if(prepared!=null&&!prepared.player.equals(id))return CHECKPOINT;
+        long saved=marker(player);
+        if(checked.contains(id)&&prepared==null)
+            return head(id)==saved?OK:quarantine(id,"Live player stamp differs");
+        if(saved<checkpoint.getOrDefault(id,0L)||saved>sequence)return quarantine(id,"Missing saved receipt");
+        boolean changed=false;
+        if(prepared!=null){
+            Ticket t=prepared;
+            if(saved==t.id()||t.relief!=null&&paid(court,t)){
+                if((t.horse!=null||t.bed!=null)&&!externalKnown(player,t))return quarantine(id,"Unverified external delivery");
+                promote(t);changed=true;
+            }else if(t.horse!=null||t.bed!=null)return quarantine(id,"Interrupted external service");
+        }
+        long previous=checkpoint.getOrDefault(id,0L),newStamp=saved;
+        boolean found=saved==previous;
+        var tray=new Tray(player);
+        var courtActions=new ArrayList<Ticket>();
+        Justice simulation=null;
+        for(Ticket t:pending)if(t.player.equals(id)){
+            if(t.previous!=previous)return quarantine(id,"Broken trade chain");
+            previous=t.id();found|=previous==saved;
+            if(previous>saved){
+                if(!externalKnown(player,t))return quarantine(id,"Cannot verify delivered horse or room");
+                if(!tray.replay(t.edits))return quarantine(id,"Player slots differ from receipt");
+                newStamp=previous;
+            }
+            if(t.relief!=null&&!paid(court,t)){
+                if(simulation==null)simulation=CourtBook.decode(CourtBook.encode(court.law));
+                var f=simulation.peek(id,t.receipt.owner);
+                if(f==null||!f.matches(t.relief.debt,t.relief.stamp)||
+                    !simulation.pay(id,t.receipt.owner,t.relief.paid,e->{}))return quarantine(id,"Case changed in recovery");
+                courtActions.add(t);
+            }
+        }
+        if(!found)return quarantine(id,"Foreign player stamp");
+        if(prepared!=null){
+            // This transaction was not committed on either side. Never
+            // infer delivery from a matching total alone.
+            if(prepared.previous!=previous||!tray.matchesBefore(prepared.edits))return quarantine(id,"Unknown preparation");
+            prepared=null;changed=true;
+        }
+        if(newStamp>saved){tray.commit(player);mark(player,newStamp);}
+        for(Ticket t:courtActions){
+            if(!court.law.pay(id,t.receipt.owner,t.relief.paid,court))return quarantine(id,"Cannot apply case");
+            court.dirty();
+        }
+        // The loaded marker proves durability of the player side only.
+        // Keep a repaired case until the next world save also has it.
+        if(saved>checkpoint.getOrDefault(id,0L)&&courtActions.isEmpty()){
+            acknowledge(id,saved);changed=true;
+        }
+        if(changed&&!flush())return FROZEN;
+        checked.add(id);return OK;
+    }
+
+    /** Verify the disk side before pruning. The integrated owner is loaded
+     * from level.dat, which can lag behind the separate playerdata file. */
+    void saved(ServerPlayer player,Court court){
+        if(failed||prepared!=null||pending.isEmpty())return;
+        var id=player.getUUID();
+        if(!checked.contains(id)||frozen.contains(id)||head(id)==checkpoint.getOrDefault(id,0L))return;
+        Path root=player.getServer().getWorldPath(LevelResource.ROOT);
+        boolean owner=Court.owner(player);
+        Path path=owner?root.resolve("level.dat"):root.resolve("playerdata").resolve(id+".dat");
+        try{
+            if(!Files.isRegularFile(path,LinkOption.NOFOLLOW_LINKS))return;
+            CompoundTag tag=NbtIo.readCompressed(path.toFile());
+            if(owner)tag=tag.getCompound("Data").getCompound("Player");
+            if(!tag.hasUUID("UUID")||!id.equals(tag.getUUID("UUID")))return;
+            long saved=marker(tag.getCompound("ForgeData").getCompound(Player.PERSISTED_NBT_TAG));
+            if(saved!=head(id)||saved!=marker(player))return;
+            if(pending.stream().anyMatch(t->t.player.equals(id)&&t.relief!=null)){
+                var lawFile=file.resolveSibling(CourtBook.KEY+".dat");
+                if(!Files.isRegularFile(lawFile,LinkOption.NOFOLLOW_LINKS))return;
+                var law=CourtBook.load(NbtIo.readCompressed(lawFile.toFile()).getCompound("data")).law;
+                for(Ticket t:pending)if(t.player.equals(id)&&t.relief!=null){
+                    var actual=law.peek(id,t.receipt.owner);
+                    if(actual==null||actual.paidAt<t.relief.paid||!paid(court,t))return;
+                }
+            }
+            acknowledge(id,saved);
+            flush();
+        }catch(Exception problem){LOG.warn("Retaining trade receipts until next verified save in {}",file,problem);}
+    }
+    private void promote(Ticket t){
+        if(t.shelf!=null&&t.shelf.line().limited())stock.store(t.shelf.take(t.receipt.lots));
+        if(recent.size()>=RECEIPTS)recent.removeFirst();
+        recent.addLast(t.receipt);pending.add(t);prepared=null;
+    }
+    Ticket ticket(ServerPlayer p,Tray tray,Receipt receipt,Stockroom.Shelf shelf,Case relief,UUID horse,BlockPos bed){
+        return new Ticket(p.getUUID(),marker(p),receipt,tray.changes(),shelf,relief,horse,bed);
+    }
+    /** Preparation, external service and promotion execute on the server
+     * thread. A service rejection must have had no externally visible effect. */
+    TradeStatus exchange(ServerPlayer p,Court court,Tray tray,Ticket t,Supplier<TradeStatus> service){
+        var ready=recover(p,court);
+        if(ready!=OK)return ready;
+        if(!t.player.equals(p.getUUID())||t.previous!=head(t.player)||t.id()!=next()||
+            prepared!=null||!tray.matches(p)||!tray.changes().equals(t.edits))return INVENTORY;
+        if(!TradeArchive.fits(t))return UNSUPPORTED;
+        if(pending.size()>=TAIL)saved(p,court);
+        if(pending.size()>=TAIL||!checkpoint.containsKey(t.player)&&checkpoint.size()>=ACCOUNTS)return CHECKPOINT;
+        checkpoint.putIfAbsent(t.player,0L);
+        prepared=t;sequence=t.id();
+        if(!flush())return FROZEN;
+        try{
+            var applied=service.get();
+            if(applied!=OK){
+                prepared=null;
+                return flush()?applied:FROZEN;
+            }
+            tray.commit(p);
+            mark(p,t.id());
+            promote(t);
+            return flush()?OK:FROZEN;
+        }catch(RuntimeException bad){disable(bad);return FROZEN;}
+    }
+}

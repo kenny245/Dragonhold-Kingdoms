@@ -18,6 +18,8 @@ public final class Kingdoms {
     public Kingdoms() {
         var bus=net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext.get().getModEventBus();
         TROOPS.register(bus);
+        Mint.register(bus);
+        Commerce.register();
         bus.addListener(this::attributes);
         TownFeature.REG.register(bus);
         TownFeature.listen();

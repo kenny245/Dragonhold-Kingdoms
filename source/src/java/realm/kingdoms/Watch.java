@@ -252,6 +252,7 @@ public final class Watch {
                 if(book.house(world,place,b,home))settleBudget--;
             }
             i=0;
+            if(place.districts())Counters.duty(this,place);
             for(var post:plan.posts){
                 if(postBudget<=0)break;
                 var a=place.at(post.x(),post.floor()+1,post.z());
@@ -286,6 +287,8 @@ public final class Watch {
             }
             boolean known=book.greeted(p);
             if(court.book.welcome.add(p.getUUID())||!known){
+                if(chart.sites.stream().anyMatch(s->s.house()==Crown.MARKET))
+                    p.displayClientMessage(new TranslatableComponent("dragonkingdoms.market.welcome"),false);
                 court.book.setDirty();
                 p.displayClientMessage(new TextComponent("§6◆ §e龙冠诸国  §7·  §f按 ").append(new KeybindComponent("key.dragonkingdoms.atlas")).append(" §f打开图志，按 §eR §f看声望与通缉，§eH §f查律法"),false);
             }

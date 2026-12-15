@@ -437,6 +437,7 @@ final class WorldChecks {
         verify(t.made==6,"crew reached all six construction phases");
     }
     void run(String phase)throws Exception{
+        if(Set.of("worldGrain","worldIron","worldLamp").contains(phase)){new TownTrade(this).run(phase);return;}
         if(phase.startsWith("worldRoute")){RouteChecks.run(this,phase);return;}
         if(phase.startsWith("worldCity")){CityChecks.run(this,phase);return;}
         if(phase.startsWith("worldMap")||phase.equals("worldGrid")){MapChecks.run(this,phase);return;}

@@ -1,0 +1,157 @@
+package realm.kingdoms;
+
+import java.util.UUID;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.*;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.npc.Villager;
+import net.minecraft.world.entity.ai.memory.MemoryModuleType;
+import net.minecraft.world.entity.ai.memory.WalkTarget;
+import net.minecraft.world.entity.schedule.Activity;
+import net.minecraft.world.entity.schedule.Schedule;
+import net.minecraft.world.entity.schedule.ScheduleBuilder;
+import static realm.kingdoms.Commerce.*;
+
+/** A sale belongs to a named place and a piece of furniture. A replacement
+ * shopkeeper uses the same counter, local stock and city procurement budget. */
+public final class Counters {
+    public static int identify(Gazette atlas,Expanse m,BlockPos at){
+        for(var place:atlas.chart()){
+            if(place.house()==0||Math.abs(place.x()-at.getX())>place.envelope()||
+                    Math.abs(place.z()-at.getZ())>place.envelope())continue;
+            var plan=Blueprint.forSite(place);
+            if(plan.city!=null){
+                for(var mark:plan.city.shops)if(mark.phase()==0&&mark.block(place).equals(at))return Counters.service(mark.profile());
+            }else for(var home:plan.beds)
+                if(place.at(home.jobX(),home.floor()+1,home.jobZ()).equals(at))return Goods.FARM;
+        }
+        if(m!=null)for(var t:m.towns){
+            if(!t.surveyed||t.made<2||t.fallen()||Math.abs(t.x-at.getX())>30||Math.abs(t.z-at.getZ())>30)continue;
+            var place=Charter.base(t);
+            for(var entry:Charter.plan(t).homes)if(entry.rank()<=t.made){
+                var home=entry.home();
+                if(place.at(home.jobX(),home.floor()+1,home.jobZ()).equals(at))return Goods.FARM;
+            }
+        }
+        return 0;
+    }
+
+    // An innkeeper works nights and rests after sunrise. Original villagers
+    // keep their own schedules, jobs and MerchantOffers.
+    private static final Schedule NIGHT=new ScheduleBuilder(new Schedule())
+        .changeActivityAt(0,Activity.IDLE).changeActivityAt(300,Activity.REST)
+        .changeActivityAt(2400,Activity.WORK).changeActivityAt(11500,Activity.IDLE)
+        .changeActivityAt(12200,Activity.WORK).build();
+
+    static int service(String kind){
+        return switch(kind){
+            case "market"->FARM;case "smith"->SMITH;case "inn"->INN;case "stable"->STABLE;
+            case "books"->BOOKS;case "guild"->GUILD;case "gems"->JEWEL;
+            case "royal"->WORKSHOP;case "exchange"->EXCHANGE;
+            default->throw new IllegalArgumentException(kind);
+        };
+    }
+
+    static Counter find(ServerPlayer p,BlockPos pos){
+        var court=Watch.court(p.level);
+        if(court==null||!Watch.loaded(court.world,pos,0))return null;
+        var watch=court.watch;
+        var site=watch.chart.atChunk(pos.getX()>>4,pos.getZ()>>4);
+        if(site!=null)return fixed(watch,site,pos);
+        if(watch.frontier!=null)for(var t:watch.frontier.sim.towns){
+            if(!t.surveyed||t.made<2||t.fallen()||Math.abs(t.x-pos.getX())>30||Math.abs(t.z-pos.getZ())>30)continue;
+            return township(watch,t,pos);
+        }
+        return null;
+    }
+    private static Counter fixed(Watch w,Site site,BlockPos pos){
+        var plan=Blueprint.forSite(site);
+        if(plan.city==null){
+            // Old occupational blocks are opt-in counters. Never change their
+            // contents, the building or the merchant's own right-click menu.
+            for(int i=0;i<plan.beds.size();i++){
+                var bed=plan.beds.get(i);
+                if(!site.at(bed.jobX(),bed.floor()+1,bed.jobZ()).equals(pos))continue;
+                var member=Landmarks.house(w.world,site,bed)&&w.landmarks.status(site).valid()?
+                    villager(w,w.book.tenant(site,i)):null;
+                int services=FARM|GUILD|EXCHANGE;
+                if(site.house()<8&&site.type()==0)services|=WORKSHOP|SMITH|BOOKS|JEWEL;
+                if(site.house()==8)services|=BOOKS;
+                if(site.house()==9)services|=BOOKS|JEWEL;
+                if(site.house()==10)services|=SMITH;
+                return new Counter(site.key(),i,site.house(),site.house(),services,member,null,null,0);
+            }
+            return null;
+        }
+        for(var mark:plan.city.shops){
+            if(!mark.block(site).equals(pos)||mark.phase()!=0)continue;
+            var owner=staff(w,site,plan.city,mark);
+            if(!intact(w,site,plan,mark))owner=null;
+            var guest=plan.city.first("guest");var pad=plan.city.first("paddock");
+            int capability=service(mark.profile());
+            if(site.type()!=0)capability|=FARM|EXCHANGE|BOOKS;
+            return new Counter(site.key(),stall(mark),site.house(),site.house(),capability,owner,
+                guest==null?null:guest.block(site),pad==null?null:pad.feet(site),site.variant());
+        }
+        return null;
+    }
+
+    private static int stall(CityPlan.Point mark){return (mark.district()+"/"+mark.id()).hashCode()&0x7fffffff;}
+    private static Villager villager(Watch w,UUID id){
+        return id!=null&&w.world.getEntity(id) instanceof Villager trader&&trader.isAlive()&&!trader.isTrading()?trader:null;
+    }
+    private static boolean intact(Watch w,Site site,Blueprint plan,CityPlan.Point point){
+        var at=point.at();var stand=point.feet(site);
+        if(!Watch.loaded(w.world,stand,0)||!w.world.getBlockState(stand.above()).getCollisionShape(w.world,stand.above()).isEmpty())
+            return false;
+        var column=plan.column(at.getX(),at.getZ());
+        for(int i=0;i<column.heights.length;i++)if(column.heights[i]==at.getY())
+            return w.world.getBlockState(point.block(site)).is(plan.palette[column.states[i]].getBlock());
+        return false;
+    }
+    private static Villager staff(Watch w,Site site,CityPlan plan,CityPlan.Point mark){
+        int i=plan.trader(mark);
+        if(i<0||!Landmarks.house(w.world,site,plan.homes.get(i)))return null;
+        return villager(w,w.book.tenant(site,i));
+    }
+
+    /** Bounded by the current district, once per second. Offer a walk target
+     * when a vendor strays. Never move someone instantly or turn an unloaded
+     * person into a vacancy. Shelter and vanilla trade retain priority. */
+    static void duty(Watch w,Site site){
+        var plan=CityPlan.of(site);
+        for(var mark:plan.shops){
+            if(mark.phase()!=0)continue;
+            BlockPos desk=mark.block(site);
+            if(!w.nearby(desk,60)||!Watch.loaded(w.world,desk,1))continue;
+            var seller=staff(w,site,plan,mark);
+            if(seller==null||seller.isBaby()||w.court.response.unsafe(desk)||w.court.response.sealed(site.key()))continue;
+            var brain=seller.getBrain();
+            if(mark.profile().equals("inn")&&brain.getSchedule()!=NIGHT){
+                brain.setSchedule(NIGHT);
+                brain.updateActivityFromSchedule(w.world.getDayTime(),w.world.getGameTime());
+            }
+            if(seller.isSleeping()||brain.isActive(Activity.REST)||brain.isActive(Activity.PANIC)||brain.isActive(Activity.RAID))continue;
+            var target=plan.lots.get(plan.trader(mark)).feet(site);
+            double d=desk.distToCenterSqr(seller.position());
+            if(d>9*9&&d<52*52&&Watch.loaded(w.world,target,2))
+                brain.setMemory(MemoryModuleType.WALK_TARGET,new WalkTarget(target,.6f,1));
+        }
+    }
+    private static Counter township(Watch w,Expanse.Town t,BlockPos pos){
+        var site=Charter.base(t);var plan=Charter.plan(t);
+        for(int i=0;i<plan.homes.size();i++){
+            var entry=plan.homes.get(i);var b=entry.home();
+            if(entry.rank()>t.made||!site.at(b.jobX(),b.floor()+1,b.jobZ()).equals(pos))continue;
+            LivingEntity keeper=Landmarks.house(w.world,site,b)&&!w.court.stopped(t)?
+                    villager(w,w.book.household(t.id,i)):null;
+            int services=FARM|(t.made>=3?SMITH:0)|(t.made>=4?EXCHANGE|GUILD|BOOKS:0)|(t.made>=6?WORKSHOP:0);
+            return new Counter(Justice.FRONTIER+t.id,i,t.builder,t.occupier,services,keeper,null,null,t.seal);
+        }
+        return null;
+    }
+
+    static Policy policy(ServerPlayer player,int owner){
+        return new Policy(0,true,true,true,0);
+    }
+}

@@ -1,0 +1,148 @@
+package realm.kingdoms;
+
+import java.util.*;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.*;
+import net.minecraft.world.*;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.event.entity.player.PlayerEvent;
+import net.minecraftforge.event.entity.player.PlayerInteractEvent;
+import net.minecraftforge.event.server.ServerStoppedEvent;
+import net.minecraftforge.event.world.WorldEvent;
+import net.minecraftforge.eventbus.api.EventPriority;
+import static realm.kingdoms.TradeStatus.*;
+
+/** The only entry to the kingdom shop is a physical counter. Vanilla
+ * entity interaction, audience gestures and the merchant menu stay separate. */
+final class Commerce {
+    static final int FARM=Goods.FARM,SMITH=Goods.SMITH,INN=Goods.INN,STABLE=Goods.STABLE,BOOKS=Goods.BOOKS,
+        GUILD=Goods.GUILD,JEWEL=Goods.JEWEL,WORKSHOP=Goods.WORKSHOP,EXCHANGE=Goods.EXCHANGE;
+    static final int RELIEF=Reputation.COIN_COST;
+    record Counter(int site,int stall,int origin,int owner,int services,LivingEntity merchant,
+                   BlockPos bed,BlockPos paddock,long revision){
+        Counter {
+            if(site<0||site>255||stall<0||origin<0||origin>10||owner<0||owner>10||services<1||services>Goods.ALL)
+                throw new IllegalArgumentException("Invalid shop location");
+            if(bed!=null)bed=bed.immutable();
+            if(paddock!=null)paddock=paddock.immutable();
+        }
+    }
+    record Policy(int tariffBasisPoints,boolean goods,boolean official,boolean luxury,long revision){
+        Policy {
+            if(tariffBasisPoints<0||tariffBasisPoints>10_000)throw new IllegalArgumentException("Invalid tariff");
+        }
+        TradeStatus permission(Goods.Line line){
+            if(line.kind()==Goods.Kind.CHANGE)return OK;
+            if(!goods)return EMBARGO;
+            if(!official&&line.kind()==Goods.Kind.ORDER)return OFFICIAL;
+            if(!luxury&&line.luxury())return LUXURY;
+            return OK;
+        }
+    }
+    private static CounterMarket current;
+    static CounterMarket market(ServerLevel world){
+        if(current==null||current.world!=world)current=new CounterMarket(world);
+        return current;
+    }
+    static void register(){
+        TradeView.register();
+        var bus=MinecraftForge.EVENT_BUS;
+        bus.addListener(EventPriority.HIGH,false,PlayerInteractEvent.RightClickBlock.class,Commerce::open);
+        bus.addListener(EventPriority.LOWEST,false,TickEvent.PlayerTickEvent.class,Commerce::tick);
+        bus.addListener(EventPriority.NORMAL,false,PlayerEvent.PlayerLoggedOutEvent.class,Commerce::logout);
+        bus.addListener(EventPriority.NORMAL,false,PlayerEvent.PlayerChangedDimensionEvent.class,Commerce::close);
+        bus.addListener(EventPriority.NORMAL,false,PlayerEvent.Clone.class,Commerce::close);
+        bus.addListener(EventPriority.NORMAL,false,WorldEvent.Save.class,e->{
+            if(current!=null&&current.world==e.getWorld())current.saved=true;
+        });
+        bus.addListener(EventPriority.NORMAL,false,ServerStoppedEvent.class,e->current=null);
+    }
+    private static void close(PlayerEvent event){
+        if(current!=null&&event.getPlayer() instanceof ServerPlayer p)current.close(p.getUUID());
+    }
+    private static void logout(PlayerEvent.PlayerLoggedOutEvent e){
+        if(current==null||!(e.getPlayer() instanceof ServerPlayer p))return;
+        var id=p.getUUID();current.close(id);current.seen.remove(id);current.book.leave(id);
+    }
+    private static void tick(TickEvent.PlayerTickEvent e){
+        if(e.phase!=TickEvent.Phase.END||!(e.player instanceof ServerPlayer p))return;
+        var court=Watch.court(p.level);if(court==null)return;
+        var m=market(court.world);var id=p.getUUID();
+        if(m.seen.add(id)){
+            var result=m.book.recover(p,court);
+            if(result!=OK)p.displayClientMessage(result.message(),false);
+        }
+        if(m.saved){
+            m.saved=false;
+            for(var other:m.world.players())m.book.saved(other,court);
+        }
+        if(!Court.actual(p)||p.containerMenu!=p.inventoryMenu||p.isSleeping())m.close(id);
+        else m.expire(p);
+    }
+    private static void open(PlayerInteractEvent.RightClickBlock event){
+        if(!(event.getPlayer() instanceof ServerPlayer p)||
+            p.isShiftKeyDown()||p.level.dimension()!=net.minecraft.world.level.Level.OVERWORLD)return;
+        BlockPos pos=event.getPos().immutable();
+        if(pos.distToCenterSqr(p.position())>36||!Watch.loaded(p.getLevel(),pos,0))return;
+        if(event.getHand()!=InteractionHand.MAIN_HAND){
+            var session=current==null?null:current.session(p);
+            if(session!=null&&session.pos().equals(pos)){
+                event.setCanceled(true);event.setCancellationResult(InteractionResult.SUCCESS);
+            }
+            return;
+        }
+        Counter counter=Counters.find(p,pos);
+        if(counter==null)return;
+        event.setCanceled(true);event.setCancellationResult(InteractionResult.SUCCESS);
+        var result=market(p.getLevel()).open(p,pos,counter);
+        deliver(p,result);
+    }
+    static void chart(ServerPlayer p){
+        if(!Court.actual(p)||Watch.court(p.level)==null){p.displayClientMessage(WORLD.message(),true);return;}
+        deliver(p,market(p.getLevel()).chart(p));
+    }
+    private static void deliver(ServerPlayer p,CounterMarket.Result result){
+        if(result==null)return;
+        if(result.view()!=null)result.view().send(p);
+        else if(result.status()!=OK)p.displayClientMessage(result.status().message(),false);
+    }
+    static void handle(ServerPlayer p,TradeView.Request action){
+        var market=current;
+        if(market==null||market.world!=p.level)return;
+        var session=market.session(p);
+        if(action.choice()==TradeView.CLOSE){
+            if(session!=null&&session.view().session()==action.session())market.close(p.getUUID());
+            return;
+        }
+        if(session==null||session.view().session()!=action.session()){TradeView.end(action.session(),MENU).send(p);return;}
+        if(action.token()!=session.view().token()){p.displayClientMessage(EXPIRED.message(),false);return;}
+        var pos=session.pos();
+        Counter active=null;
+        if(pos.distToCenterSqr(p.position())<=36&&Watch.loaded(market.world,pos,0))active=Counters.find(p,pos);
+        var result=market.act(p,action,active);
+        if(result.view()==null)TradeView.end(action.session(),result.status()).send(p);
+        else deliver(p,result);
+    }
+
+    /** Both restitution methods submit the same statutory case. They
+     * deliberately never call the shop, availability or diplomacy checks. */
+    static TradeStatus relief(Court court,ServerPlayer p,int house,boolean coin){
+        var book=market(court.world).book;
+        var result=book.recover(p,court);if(result!=OK)return result;
+        var file=court.law.peek(p.getUUID(),house);
+        if(file==null||!court.law.canPay(p.getUUID(),house,court.time()))return CHANGED;
+        var tray=new Tray(p);
+        var debit=coin?tray.pay(RELIEF):tray.takeEmeralds();
+        if(debit!=OK)return debit;
+        var receipt=new TradeBook.Receipt(book.next(),book.turn(court.world),0,0,house,house,
+            coin?"relief_coin":"relief_gem",1,coin?RELIEF:Justice.COST,coin?RELIEF:0,0,0,0);
+        var claim=new TradeBook.Case(file.debt,file.quoteStamp(),court.time());
+        var ticket=book.ticket(p,tray,receipt,null,claim,null,null);
+        return book.exchange(p,court,tray,ticket,()->{
+            if(!court.law.pay(p.getUUID(),house,claim.paid(),court))return CHANGED;
+            court.dirty();return OK;
+        });
+    }
+}

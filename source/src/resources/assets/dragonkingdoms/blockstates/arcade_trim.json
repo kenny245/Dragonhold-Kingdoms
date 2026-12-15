@@ -1,0 +1,20 @@
+{
+ "variants": {
+  "facing=north": {
+   "model": "dragonkingdoms:block/arcade_trim",
+   "y": 0
+  },
+  "facing=east": {
+   "model": "dragonkingdoms:block/arcade_trim",
+   "y": 90
+  },
+  "facing=south": {
+   "model": "dragonkingdoms:block/arcade_trim",
+   "y": 180
+  },
+  "facing=west": {
+   "model": "dragonkingdoms:block/arcade_trim",
+   "y": 270
+  }
+ }
+}

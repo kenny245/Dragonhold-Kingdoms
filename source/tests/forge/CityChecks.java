@@ -70,7 +70,7 @@ final class CityChecks {
     }
     // GameTestServer is executing a synchronous scenario. Vanilla retrieves the
     // persisted residents only when its entity manager processes the disk queue.
-    private static void restore(WorldChecks x,BlockPos at,UUID expected)throws Exception{
+    static void restore(WorldChecks x,BlockPos at,UUID expected)throws Exception{
         for(var field:ServerLevel.class.getDeclaredFields())if(field.getType()==PersistentEntitySectionManager.class){
             field.setAccessible(true);
             var manager=(PersistentEntitySectionManager<?>)field.get(x.w);

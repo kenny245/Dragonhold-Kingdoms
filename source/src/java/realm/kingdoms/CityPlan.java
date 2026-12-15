@@ -32,7 +32,9 @@ final class CityPlan {
     final List<Point> points;
     final List<Blueprint.Post> posts;
     final List<Blueprint.Bed> homes;
-    final List<Point> lots;
+    final List<Point> lots,shops;
+    private final Map<Point,Integer> traders=new HashMap<>();
+    int trader(Point p){return traders.getOrDefault(p,-1);}
     final List<Addition> anchors;
     final List<List<Addition>> additions;
     final Point entrance;
@@ -87,6 +89,17 @@ final class CityPlan {
                 beds.add(new Blueprint.Bed(in.readUTF(),in.readShort(),in.readShort(),in.readShort(),in.readShort(),in.readShort(),in.readShort(),in.readShort()));
             homes=List.copyOf(beds);
             if(lots.size()!=homes.size())throw new IOException("Missing addresses "+name);
+            shops=points.stream().filter(p->p.kind.equals("shop")).toList();
+            for(var shop:shops){
+                int selected=-1;
+                double distance=101;
+                for(int i=0;i<lots.size();i++){
+                    double d=shop.at.distSqr(lots.get(i).stand);
+                    if(d<distance){distance=d;selected=i;}
+                }
+                if(selected<0)throw new IOException("No designated household for "+shop.id);
+                traders.put(shop,selected);
+            }
             var patrols=new ArrayList<Blueprint.Post>();
             for(int i=in.readUnsignedByte();i>0;i--)
                 patrols.add(new Blueprint.Post(in.readUnsignedByte(),in.readShort(),in.readShort(),in.readShort(),in.readShort(),in.readShort()));

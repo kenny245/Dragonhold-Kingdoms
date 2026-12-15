@@ -188,6 +188,7 @@ final class Census extends SavedData {
         }
         return "";
     }
+    UUID household(int town,int index){return homes.get(512+town*8+index);}
     int occupied(int town){
         int n=0;
         for(int i=0;i<6;i++){int k=512+town*8+i;if(settled.get(k)&&!empty.containsKey(k))n++;}
