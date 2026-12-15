@@ -81,11 +81,39 @@ final class CityChecks {
             });
         }
     }
+    /** New generated streets must be clear all the way up. A late spring or
+     * boulder at a chunk seam may be invisible at each counter's feet. */
+    static void inspectSky(WorldChecks x,Site p,BlockPos origin){
+        int lava=0,rocks=0,checked=0,top=0,cuts=0;
+        var plan=Blueprint.forSite(p);
+        var g=x.w.getChunkSource().getGenerator();
+        var pos=new BlockPos.MutableBlockPos();
+        for(int sx=-46;sx<=46;sx++)for(int sz=-46;sz<=46;sz++){
+            int a=origin.getX()+sx,b=origin.getZ()+sz;
+            var column=plan.column(p.dx(a-p.x(),p.z()-b),-p.dz(a-p.x(),p.z()-b));
+            if(column==null||column.margin!=0||!x.w.hasChunk(a>>4,b>>4))continue;
+            int roof=p.y()+column.heights[column.heights.length-1];
+            int end=x.w.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.WORLD_SURFACE,a,b);
+            for(int h=p.y()+column.heights[0];h<end;h++){
+                var state=x.w.getBlockState(pos.set(a,h,b));
+                if(state.is(Blocks.LAVA)){if(lava++<5)say("Hot column "+pos.toShortString());}
+                if(h>roof&&state.is(Blocks.MOSSY_COBBLESTONE)){if(rocks++<5)say("Unplanned rock "+pos.toShortString());}
+            }
+            checked++;
+            if((sx%9==0)&&(sz%9==0)){
+                int natural=g.getBaseHeight(a,b,net.minecraft.world.level.levelgen.Heightmap.Types.OCEAN_FLOOR_WG,x.w)-1;
+                top=Math.max(top,natural);cuts=Math.max(cuts,natural-column.heights[0]-p.y());
+            }
+        }
+        say("Street audit "+p.label()+" columns="+checked+" maxNatural="+top+" maxCut="+cuts+" lava="+lava+" rocks="+rocks);
+        x.verify(checked>500&&lava==0&&rocks==0,"clear city streets");
+    }
     private static List<String> market(WorldChecks x,Site p,boolean reopening)throws Exception{
         var b=Blueprint.forSite(p);
         var c=b.city;
         var centre=c.points.stream().filter(m->m.kind().equals("shop")&&m.profile().equals("market")).findFirst().orElseThrow();
         load(x,centre.feet(p),3);
+        inspectSky(x,p,centre.feet(p));
         var status=x.watch.landmarks.inspect(p);
         say("Market "+p.label()+" turn="+p.turn()+" form="+p.variant()+" "+status);
         x.verify(status.valid()&&status.houses()>0,"market identified, jobs active");

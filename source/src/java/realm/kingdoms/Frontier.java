@@ -44,6 +44,15 @@ final class Frontier {
         geo=new Survey(w.getSeed(),terrain==null?Survey.northwind():terrain.observations,hubs);
         geo.roaming=terrain!=null;geo.scouting=geo.roaming&&!terrain.complete();
         chart.recording=true;
+        if(sim.continent&&sim.convoys.lanes.isEmpty()){
+            int[][] gates=new int[11][];
+            for(var site:chart.sites)if(site.type()==0&&site.house()!=0){
+                var p=site.waypoint();
+                gates[site.house()]=new int[]{p.getX(),p.getZ()};
+            }
+            for(int h=1;h<=7;h++)sim.convoys.connect(h,gates);
+            ledger.setDirty();
+        }
         workers=new Labour(this);works=new Masonry(this);causeway=new Causeway(this);muster=new Muster(this);
         audience=new Audience(this);
         knownHeir=sim.realms[0].peers.line.heir;
@@ -344,6 +353,7 @@ final class Frontier {
             }
         }
         for(var mission:sim.journeys)workers.caravan(mission);
+        for(var lane:sim.convoys.lanes)workers.mail(lane);
         for(var war:sim.wars)muster.deploy(war);
         muster.levies();
         audience.pulse();

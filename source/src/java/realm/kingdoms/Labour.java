@@ -143,6 +143,12 @@ final class Labour {
                 t.migrantHealth[i]=actor.getHealth();f.ledger.setDirty();
             }
         }
+        for(var lane:f.sim.convoys.lanes)if(lane.moving()){
+            var carrier=gang.get(-2-lane.from);
+            if(carrier!=null&&carrier.carriage==lane.id()&&carrier.isAlive()&&!carrier.isRemoved()&&lane.health!=carrier.getHealth()){
+                lane.health=carrier.getHealth();f.ledger.setDirty();
+            }
+        }
         if(f.sim.journeys.isEmpty())return;
         for(var person:gang.values())if(person.journey!=0&&person.isAlive()&&!person.isRemoved()){
             Journey j=f.sim.journey(person.journey);
@@ -155,7 +161,10 @@ final class Labour {
         for(var it=gang.entrySet().iterator();it.hasNext();){
             var entry=it.next();
             Pioneer p=entry.getValue();
-            if(p.journey!=0){
+            if(p.carriage!=0){
+                var lane=f.sim.convoys.route(p.house());
+                if(lane!=null&&lane.moving()&&lane.id()==p.carriage)continue;
+            }else if(p.journey!=0){
                 var j=f.sim.journey(p.journey);
                 if(j!=null&&j.alive(p.traveller))continue;
             }else{
@@ -177,6 +186,10 @@ final class Labour {
         }
     }
     void casualty(Pioneer p){
+        if(p.carriage!=0){
+            if(f.sim.convoys.lost(p.house(),p.carriage))f.changed();
+            return;
+        }
         if(p.journey==0)return;
         Journey j=f.sim.journey(p.journey);
         if(j==null||p.house()!=j.house||p.project!=j.base||!j.alive(p.traveller))return;
@@ -296,6 +309,42 @@ final class Labour {
             }
             if(unit!=null){unit.party=party;unit.start=ground;unit.end=end;unit.arrived=false;unit.orderExpiry=w.getGameTime()+65;}
         }
+    }
+    /** The logical shipment owns all receipts. Entering the window only lends
+     * its current identity and health to a short-lived, unlootable courier. */
+    private BlockPos alongRoad(int x,int z){
+        var site=f.watch.chart.atChunk(x>>4,z>>4);
+        if(site!=null&&site.districts()){
+            var at=new BlockPos(x,site.waypoint().getY(),z);
+            return Watch.loaded(w,at,0)&&Watch.clear(w,at)?at:null;
+        }
+        return Frontier.ground(w,x,z);
+    }
+    void mail(Convoys.Lane l){
+        if(!l.moving())return;
+        int x=l.position(f.sim.turn,f.sim.remainder,true),z=l.position(f.sim.turn,f.sim.remainder,false);
+        int key=-2-l.from;
+        var actor=gang.get(key);
+        if(actor!=null&&(actor.carriage!=l.id()||actor.distanceToSqr(x,actor.getY(),z)>48*48)){
+            actor.discard();gang.remove(key);actor=null;
+        }
+        if(actor==null&&gang.size()>=BUDGET)return;
+        var feet=alongRoad(x,z);
+        if(feet==null||!f.near(feet,actor==null?82:100)||!Watch.loaded(w,feet,10)||f.watch.court.response.unsafe(feet))return;
+        if(actor==null){
+            if(Watch.nearDragon(w,feet,19)||!w.getEntitiesOfClass(LivingEntity.class,new AABB(feet).inflate(.15)).isEmpty())return;
+            actor=Kingdoms.PIONEER.get().create(w);
+            if(actor==null)return;
+            actor.hire(l.from,Pioneer.PORTER,0,feet);
+            actor.setUUID(new UUID(0x6361726176616E31L,l.id()));
+            actor.carriage=l.id();actor.setHealth(l.health);
+            actor.setCustomName(new net.minecraft.network.chat.TextComponent(Expanse.flag(l.from)+" · 商盟信使"));
+            if(!w.addFreshEntity(actor))return;
+            gang.put(key,actor);
+        }
+        int a=l.position(f.sim.turn,f.sim.remainder+16,true),b=l.position(f.sim.turn,f.sim.remainder+16,false);
+        var ahead=alongRoad(a,b);
+        actor.work(ahead==null?feet:ahead,"运送行情函至"+Crown.of(l.to).places()[0]+" · 剩 "+(l.due-f.sim.turn)+" 轮",false);
     }
     void caravan(Expanse.Journey mission){
         Town t=f.sim.town(mission.base);if(t==null||t.fallen()||t.occupier!=mission.house||f.watch.court.stopped(t))return;

@@ -91,7 +91,8 @@ public final class TownFeature extends Feature<NoneFeatureConfiguration> {
                     if(s.isAir())continue;
                     if((s.getBlock() instanceof LeavesBlock&&!s.getValue(LeavesBlock.PERSISTENT)||
                        s.is(Blocks.GRASS)||s.is(Blocks.TALL_GRASS)||s.is(Blocks.FERN)||s.is(Blocks.LARGE_FERN)||
-                       s.is(Blocks.SWEET_BERRY_BUSH)||s.is(BlockTags.LOGS)||s.is(Blocks.VINE))&&
+                       s.is(Blocks.SWEET_BERRY_BUSH)||s.is(BlockTags.LOGS)||s.is(Blocks.VINE)||
+                       p.districts()&&s.is(MOSSY_COBBLESTONE))&&
                        (Registry.BLOCK.getKey(s.getBlock()).getNamespace().equals("minecraft")||GroundCover.growth(s))&&!s.hasBlockEntity()
                        &&gen.ensureCanWrite(pos))gen.setBlock(pos.immutable(),AIR.defaultBlockState(),FLAGS);
                 }
@@ -134,7 +135,10 @@ public final class TownFeature extends Feature<NoneFeatureConfiguration> {
         // Do not carve through foreign nests, treasure chests or mod machines.
         for(int check=y;check<=top;check++){
             var state=level.getBlockState(work.setY(check));
-            if(reserved(state)||p.districts()&&state.is(LAVA))return false;
+            // This is a first-decoration column, never a visited chunk. An isolated
+            // natural lava spring must leave with the hillside. Retaining one column
+            // while excavating all of its neighbours releases it into the street.
+            if(reserved(state))return false;
         }
         BlockState base=palette[col.states[0]];
         boolean sand=p.house()==5||p.house()==6||p.house()==9;
