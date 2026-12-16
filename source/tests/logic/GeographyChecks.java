@@ -70,7 +70,14 @@ final class GeographyChecks {
             int x=-4552,z=3688;
             Geography.Ground water=(a,b)->60;
             Geography.Ground bar=(a,b)->a==x+305*dx+2*dz&&b==z+305*dz-2*dx?63:60;
+            var icy=new Geography.Ground(){
+                public int height(int a,int b){return 60;}
+                public boolean freezes(int a,int b,int y){
+                    return a==x+187*dx+dz&&b==z+187*dz-dx&&y==62;
+                }
+            };
             check(new Geography(42,home,63,water).channel(x,z,turn),"five lanes");
+            check(!new Geography(42,home,63,icy).channel(x,z,turn),"warm mouth, frozen passage at 187");
             check(!new Geography(42,home,63,bar).channel(x,z,turn),"blocked at 305");
         }
         var rng=new SplittableRandom(0x4d41494e4c414e44L);
