@@ -1,0 +1,106 @@
+GEO-05 · 1040af7 · 无头 Forge 日志摘录
+保留生成器、实际群系、君主、田工、粮单、住户、库存与重启结果。省去本机目录及临时移民 UUID 列表。
+
+[regions_unexplored]
+Verified RegionsUnexploredForge-0.4.1_1+1.18.2.jar
+Verified TerraBlender-forge-1.18.2-1.2.0.126.jar
+Exit 0 time 257
+CHECK Preset after datapacks regions_unexplored possible=0 seed=42
+CHECK Noise world worldModTour from disk=false
+CHECK Mod regions_unexplored loaded=true biomes=64 generator=NoiseBasedChunkGenerator reference=false status=ACTIVE
+CHECK Fixed site Site[house=1, type=0, x=-4632, y=71, z=-3448, turn=2, variant=2, districts=false] gate=BlockPos{x=-4632, y=72, z=-3495} Status[valid=true, houses=8, posts=8, damagedHomes=0, damagedPosts=0, partial=false] first visit 81 chunks ms=18239
+CHECK Actual fixed-site households=8
+CHECK Monarch visible on first pulse=true after callbacks=true ruler=9
+CHECK Survey cursor=1599 cells=195 low/high/water/river=58/29/94/3 loaded=3434 slices=4800 p95 us=59 max us=3235 server ms=126 elapsed ms=13181
+CHECK Departure regions_unexplored choices=98 of 195
+CHECK Orange charter 8 at -31,6 toward -1120,352 paid for 4 households, tick=0 delegates=3
+CHECK Survey cursor=5619 cells=681 low/high/water/river=185/94/312/5 loaded=3434 slices=12105 p95 us=29 max us=2884 server ms=166 elapsed ms=28939
+CHECK Inspection of charter 8 regions_unexplored choices=397 of 681
+CHECK Turned 1 -> 2 retained blocks=16
+CHECK Farm tick=0 grain=EMPTY units=0 total receipts=0 farmers=[393 at 1697, 71, -871 age=1 shelter=false carrying=false pathDone=true]
+CHECK Farm tick=300 grain=IN_TRANSIT units=2 total receipts=0 farmers=[393 at 1698, 71, -872 age=301 shelter=false carrying=true pathDone=true]
+CHECK Farm tick=400 grain=RECEIVED units=2 total receipts=2 farmers=[393 at 1698, 71, -865 age=401 shelter=false carrying=false pathDone=false]
+CHECK Registered 6 households, grain 80 -> 82 road=36 grain receipt=RECEIVED total receipts=2
+CHECK Mod site regions_unexplored biome=regions_unexplored:lupine_plains position=1696,70,-864 rank=6 households=6 road=36 grain receipt=RECEIVED total receipts=2 turn=91
+CHECK Confirmed 6 living households, initially unseen=3
+CHECK Revisit regions_unexplored ruler=fb599cf2-d73b-39f7-a64e-a841a0d5af50 charter=8 facing=2 stock=87 hauls=2 reroutes=3
+CHECK worldModTour regions_unexplored PASS 1395
+CHECK FINISHED
+Verified RegionsUnexploredForge-0.4.1_1+1.18.2.jar
+Verified TerraBlender-forge-1.18.2-1.2.0.126.jar
+Exit 0 time 70
+CHECK Noise world worldModReturn from disk=true
+CHECK Mod regions_unexplored loaded=true biomes=64 generator=NoiseBasedChunkGenerator reference=false status=ACTIVE
+CHECK Mod site regions_unexplored biome=regions_unexplored:lupine_plains position=1696,70,-864 rank=6 households=6 road=36 grain receipt=RECEIVED total receipts=2 turn=91
+CHECK Confirmed 6 living households, initially unseen=6
+CHECK Revisit regions_unexplored ruler=fb599cf2-d73b-39f7-a64e-a841a0d5af50 charter=8 facing=2 stock=87 hauls=2 reroutes=3
+CHECK worldModReturn regions_unexplored PASS 27
+CHECK FINISHED
+
+[biomesoplenty]
+Verified BiomesOPlenty-1.18.2-16.0.0.134.jar
+Verified TerraBlender-forge-1.18.2-1.2.0.126.jar
+Exit 0 time 215
+CHECK Preset after datapacks biomesoplenty possible=0 seed=42
+CHECK Noise world worldModTour from disk=false
+CHECK Mod biomesoplenty loaded=true biomes=60 generator=NoiseBasedChunkGenerator reference=false status=ACTIVE
+CHECK Fixed site Site[house=1, type=0, x=-4632, y=71, z=-3448, turn=2, variant=2, districts=false] gate=BlockPos{x=-4632, y=72, z=-3495} Status[valid=true, houses=8, posts=8, damagedHomes=0, damagedPosts=0, partial=false] first visit 81 chunks ms=20296
+CHECK Actual fixed-site households=8
+CHECK Monarch visible on first pulse=true after callbacks=true ruler=9
+CHECK Survey cursor=1599 cells=195 low/high/water/river=58/29/94/4 loaded=3434 slices=4800 p95 us=59 max us=2250 server ms=120 elapsed ms=14926
+CHECK Departure biomesoplenty choices=114 of 195
+CHECK Orange charter 8 at -31,6 toward -1120,352 paid for 4 households, tick=40 delegates=3
+CHECK Survey cursor=5619 cells=681 low/high/water/river=185/94/312/8 loaded=3434 slices=12105 p95 us=28 max us=4923 server ms=191 elapsed ms=31679
+CHECK Inspection of charter 8 biomesoplenty choices=398 of 681
+CHECK Farm tick=0 grain=IN_TRANSIT units=2 total receipts=0 farmers=[336 at -1127, 66, 414 age=1 shelter=false carrying=true pathDone=true]
+CHECK Farm tick=80 grain=RECEIVED units=2 total receipts=1 farmers=[336 at -1121, 66, 415 age=81 shelter=false carrying=false pathDone=true]
+CHECK Registered 6 households, grain 80 -> 82 road=30 grain receipt=RECEIVED total receipts=1
+CHECK Mod site biomesoplenty biome=biomesoplenty:clover_patch position=-1120,65,416 rank=5 households=6 road=30 grain receipt=RECEIVED total receipts=1 turn=91
+CHECK Confirmed 6 living households, initially unseen=0
+CHECK Revisit biomesoplenty ruler=fb599cf2-d73b-39f7-a64e-a841a0d5af50 charter=8 facing=1 stock=93 hauls=1 reroutes=1
+CHECK worldModTour biomesoplenty PASS 1229
+CHECK FINISHED
+Verified BiomesOPlenty-1.18.2-16.0.0.134.jar
+Verified TerraBlender-forge-1.18.2-1.2.0.126.jar
+Exit 0 time 46
+CHECK Noise world worldModReturn from disk=true
+CHECK Mod biomesoplenty loaded=true biomes=60 generator=NoiseBasedChunkGenerator reference=false status=ACTIVE
+CHECK Mod site biomesoplenty biome=biomesoplenty:clover_patch position=-1120,65,416 rank=5 households=6 road=30 grain receipt=RECEIVED total receipts=1 turn=91
+CHECK Confirmed 6 living households, initially unseen=6
+CHECK Revisit biomesoplenty ruler=fb599cf2-d73b-39f7-a64e-a841a0d5af50 charter=8 facing=1 stock=93 hauls=1 reroutes=1
+CHECK worldModReturn biomesoplenty PASS 31
+CHECK FINISHED
+
+[terralith]
+Verified Terralith_1.18.2_v2.2.6.jar
+Verified cristellib-forge-1.0.0.jar
+Exit 0 time 330
+CHECK Preset after datapacks terralith possible=90 seed=-5377699103830758403
+CHECK Noise world worldModTour from disk=false
+CHECK Mod terralith loaded=true biomes=90 generator=NoiseBasedChunkGenerator reference=false status=ACTIVE
+CHECK Fixed site Site[house=1, type=0, x=-4424, y=69, z=-2232, turn=0, variant=2, districts=false] gate=BlockPos{x=-4424, y=70, z=-2185} Status[valid=true, houses=8, posts=8, damagedHomes=0, damagedPosts=0, partial=false] first visit 81 chunks ms=20292
+CHECK Actual fixed-site households=8
+CHECK Monarch visible on first pulse=true after callbacks=true ruler=9
+CHECK Survey cursor=1564 cells=222 low/high/water/river=71/23/106/18 loaded=3459 slices=4800 p95 us=55 max us=5594 server ms=116 elapsed ms=26759
+CHECK Departure terralith choices=123 of 222
+CHECK Orange charter 8 at 47,-12 toward 800,-1248 paid for 4 households, tick=0 delegates=3
+CHECK Survey cursor=5604 cells=814 low/high/water/river=235/92/350/64 loaded=3459 slices=12686 p95 us=28 max us=6622 server ms=177 elapsed ms=67850
+CHECK Inspection of charter 8 terralith choices=458 of 814
+CHECK Farm tick=0 grain=IN_TRANSIT units=2 total receipts=0 farmers=[431 at -1623, 123, 674 age=1 shelter=false carrying=true pathDone=true]
+CHECK Farm tick=100 grain=RECEIVED units=2 total receipts=1 farmers=[431 at -1631, 123, 674 age=101 shelter=false carrying=false pathDone=true]
+CHECK Registered 6 households, grain 80 -> 82 road=27 grain receipt=RECEIVED total receipts=1
+CHECK Mod site terralith biome=terralith:brushland position=-1632,122,672 rank=6 households=6 road=27 grain receipt=RECEIVED total receipts=1 turn=91
+CHECK Confirmed 6 living households, initially unseen=4
+CHECK Revisit terralith ruler=fb599cf2-d73b-39f7-a64e-a841a0d5af50 charter=8 facing=3 stock=61 hauls=1 reroutes=3
+CHECK worldModTour terralith PASS 1492
+CHECK FINISHED
+Verified Terralith_1.18.2_v2.2.6.jar
+Verified cristellib-forge-1.0.0.jar
+Exit 0 time 50
+CHECK Noise world worldModReturn from disk=true
+CHECK Mod terralith loaded=true biomes=90 generator=NoiseBasedChunkGenerator reference=false status=ACTIVE
+CHECK Mod site terralith biome=terralith:brushland position=-1632,122,672 rank=6 households=6 road=27 grain receipt=RECEIVED total receipts=1 turn=91
+CHECK Confirmed 6 living households, initially unseen=6
+CHECK Revisit terralith ruler=fb599cf2-d73b-39f7-a64e-a841a0d5af50 charter=8 facing=3 stock=61 hauls=1 reroutes=3
+CHECK worldModReturn terralith PASS 26
+CHECK FINISHED
