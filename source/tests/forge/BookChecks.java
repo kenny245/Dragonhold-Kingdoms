@@ -124,6 +124,10 @@ final class BookChecks {
     private static JsonObject first(JsonObject root){return root.getAsJsonArray("towns").get(0).getAsJsonObject();}
     private static void preGovernment(JsonObject root){
         root.remove("annals");root.remove("diplomacy");
+        for(var entry:root.getAsJsonArray("towns")){
+            var a=entry.getAsJsonObject().getAsJsonObject("accounts");
+            for(String key:List.of("tax","aid"))if(a.has(key))a.getAsJsonObject(key).remove("promisedTo");
+        }
         for(var r:root.getAsJsonArray("realms")){
             var peers=r.getAsJsonObject().getAsJsonObject("peers");
             if(peers==null)continue;
@@ -254,7 +258,32 @@ final class BookChecks {
         var kept=Ledger.read(nbt(travelling())).sim.town(1);
         check(kept.escortLosses==1&&kept.residents==4,"valid escort mask retained");
         say("CP2-fix1 exact field checks PASS "+count);
-        cargoFields();marchFields();royalFields();waybillFields();
+        cargoFields();marchFields();royalFields();waybillFields();promiseFields();
+    }
+    private void promiseFields()throws Exception{
+        var book=sample();var m=book.sim;var town=m.town(1);
+        check(Manors.appoint(m,1,town,17),"original governor at dispatch");
+        town.accounts.supply(m,town,1,20);
+        check(Manors.appoint(m,1,town,25),"new governor before first save");
+        for(boolean legacy:new boolean[]{true,false}){
+            var raw=legacy?edited(book,"History",o->{preGovernment(o);o.addProperty("edition",19);}):nbt(book);
+            var restored=Ledger.read(nbt(Ledger.read(raw)));
+            var sim=restored.sim;var t=sim.town(1);
+            sim.turn=88;
+            check(Decree.request(sim,t,Decree.Action.RECALL,0,0).apply(sim,1).isEmpty()&&t.accounts.aid.returned==20,
+                "voluntary recall after migration");
+            var replay=Ledger.read(nbt(restored)).sim;var site=replay.town(1);
+            replay.turn=89;site.accounts.step(replay,site);site.accounts.step(replay,site);
+            var peers=replay.realms[1].peers;
+            check(peers.find(17).trust==(legacy?42:16)&&peers.find(25).trust==(legacy?26:52),
+                "legacy current governor or original recipient, legacy="+legacy);
+        }
+        invalidFrontier("missingPromisedTo",change(book,"History",o->
+            first(o).getAsJsonObject("accounts").getAsJsonObject("aid").remove("promisedTo")));
+        for(String bad:List.of("null","-2","18","9001"))
+            invalidFrontier("badPromisedTo"+bad,change(book,"History",o->
+                first(o).getAsJsonObject("accounts").getAsJsonObject("aid").add("promisedTo",JsonParser.parseString(bad))));
+        say("GOV-01 MIG-02 voluntary recall after a change of governor, old and new waybills PASS");
     }
     private void waybillFields()throws Exception{
         var book=sample();var m=book.sim;var town=m.town(1);
