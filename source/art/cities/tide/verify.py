@@ -87,6 +87,21 @@ def access(p):
     for (x,y,z),state in p.cells.items():
         if y == -1 and state == 'smooth_sandstone' and p.get(x,0,z)=='air':
             assert (x,0,z) in seen,('unconnected low tread',x,z)
+    # Inspect both lanes of every indoor flight, including the ones that are not
+    # on a named tour. Bridge flights are five-wide. Six rises per flight.
+    flights = 0
+    for (x,h,z),state in p.cells.items():
+        direction = rise(state)
+        if not direction:
+            continue
+        dx,dz = direction
+        if not all(rise(p.get(x+i*dx,h+i,z+i*dz))==direction for i in range(1,6)):
+            continue
+        low,high = (x-dx,h,z-dz),(x+6*dx,h+6,z+6*dz)
+        assert low in seen and high in seen,('landing',low,high)
+        assert go(p,low,(high[0],high[2]))[-1]==high,('flight',low,high)
+        flights += 1
+    assert flights == ((78 if p.variant=='A' else 68),4,8)[p.kind],('stairs',flights)
     for job,_,y,_,bx,bz,jx,jz in p.beds:
         for a,b in ((bx,bz),(jx,jz)):
             assert any((a+dx,y+1,b+dz) in seen for dx,dz in STEP.values()),(job,a,y,b)
