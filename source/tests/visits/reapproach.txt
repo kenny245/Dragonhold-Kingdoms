@@ -1,0 +1,7 @@
+# Seed -5186373324478313344. Same staging position again before leaving each city.
+walk entry4 4 0 morning 4200
+walk repeat4 4 0 morning 4200
+walk entry5 5 0 morning 4200
+walk repeat5 5 0 morning 4200
+walk entry7 7 0 morning 4200
+walk repeat7 7 0 morning 4200

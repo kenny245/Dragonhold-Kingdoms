@@ -25,7 +25,7 @@ $env:P4_VIEW='10'
 $env:P4_SCALE='2'
 $env:P4_LANG='zh_cn'
 $env:P4_PEACEFUL='true'
-Remove-Item Env:P4_REOPEN -ErrorAction SilentlyContinue
+Remove-Item Env:P4_REOPEN,Env:P4_TERRAIN -ErrorAction SilentlyContinue
 python -B tests/visits/visit.py compile
 if ($LASTEXITCODE) { throw 'Compile the visitor before measuring' }
 
@@ -74,6 +74,36 @@ python -B tests/visits/timings.py warm_walk mounted two_rounds --out .build/moti
 
 计时粒度受客户端刻频影响。墙钟时间包含途中等待、截图与脚本输入间隔。门口通行和商铺开页是客户端最早观测值，不能精确定位服务端首次可用的瞬间。新观察者只在相关步骤采集，结束该步骤的服刻与帧采样后再把事件按“步骤名、事件名、相对观察者初始化的微秒数”写入 `access.tsv`。没有这份记录的旧试验不生成入城与开单行。未观察到的位置或门口可通行时刻留空。
 
+## 复查跨区长刻
+
+若首次进城的 `server.tsv` 出现长刻，可在另一个新世界重走同一路线。先按[首次开单](README.md#多世界的进城与购物)生成 `morning.txt`。使用上面的显示和视距设置。下面用两份跨区试验做诊断。
+
+```powershell
+$env:P4_LEGACY='false'
+$env:P4_PEACEFUL='true'
+Remove-Item Env:P4_REOPEN,Env:P4_TERRAIN -ErrorAction SilentlyContinue
+$env:P4_TRACE_TICKS='true'
+try {
+    foreach ($test in 'crossing5 -5186373324478313344','crossing3 0') {
+        $name, $env:P4_SEED=$test.Split(' ')
+        Copy-Item -LiteralPath .build/visits/morning.txt -Destination ".build/visits/$name.txt"
+        python -B tests/visits/visit.py game $name
+        if ($LASTEXITCODE) { throw $name }
+    }
+    $env:P4_SEED='-5186373324478313344'
+    python -B tests/visits/visit.py game reapproach
+    if ($LASTEXITCODE) { throw 'Check the repeated entry' }
+} finally {
+    Remove-Item Env:P4_TRACE_TICKS -ErrorAction SilentlyContinue
+}
+```
+
+`reapproach` 直接到林环堡、碧潮港和铁脊堡。每城刚走到柜位就摆回同一段的门外起点，再走一遍。两次均不交易。对照邻近区块未离开加载范围时，同一通路的摆位和行走会不会再次出现长刻。
+
+客户端渲染结束时，检查整合服当前刻是否已超过 150 毫秒。若还在执行，间隔至少 50 毫秒读取一次该线程的调用栈。用 `tick sample` 和 `long tick` 后的同一编号关联样本和整刻耗时。调用栈中的 SRG 方法名可通过 `.build/forge.tiny` 的 `named` 列复核。渲染线程也停顿时可能完全采不到样本，缺样本的长刻不能据此归因。
+
+采样会影响被测线程。只用这个开关定位长刻。常规性能表、复走、营业高峰与旧版对照均关掉它。主动跨区、等待视野载入、门前步行和营业所需时间分别记录。
+
 ## 无头分片诊断
 
 从 `source` 执行。与前面所有对照分开运行。测试入口在七都分别请求正门邻近区块，用原版碰撞移动穿门。记录成功写入据点方块的 `TownFeature.place` 和未命中缓存时的 `CityPlan.read`。仅 `worldSlices` 的临时检查包安装两对计时探针，读写存档和正常游戏不经过探针。
@@ -94,5 +124,5 @@ Select-String -LiteralPath .build/checks/worldSlices/Check.log -Pattern '^CHECK 
 - `steps.csv` 按单次进程和命令分行。帧和服刻各列出样本数、P50、P95、P99、最长值、总微秒数和超过 50 毫秒的次数。排序后按从零开始的下标 `n × p // 100` 取值，和 `Tour.append` 的上中位数及分位数一致。逐条核对原日志。每帧记录两次渲染结束的间隔，客户端限制 40 FPS。服刻只记从本刻开始到结束的工作时间，不能把每刻耗时求和当成墙钟时间。
 - `wall_ms` 是该命令的计时区间，含末张截图与短暂收尾。`look` 和 `camera` 包括摆位及等待区块稳定。`profile` 在单独的观察与强制回收后重新清零，目标 305 秒。五分钟标记还检查实际墙钟、累计帧间隔和服刻数据。`walk` 的整段采样包括抵达起点和摆位，另记 `walk_ms` 为实际走动耗时。`horse` 与 `boat` 从骑乘成功时重新计时。`serve` 包括受控跨区、尝试交互、等候及成交，`trade` 只在原地交易。两者都记录尝试次数与成交核对，不把总时长解释成首帧可用等待。进城与开单另查 `access.csv`，逐分片耗时需另做生成诊断。
 - `comparison.csv` 只比较完整五分钟的 `profile`。按命令行顺序逐对给出结果，再分别对各侧的逐次 P95 取中位数。每对和中位数分别标记帧耗时 P95 恶化达到 30% 及新包服刻 P95 严格超过 50 毫秒的情形。单次尖峰仍留在 `steps.csv`。预警需要核对场景、硬件、后台负载与原始分布。没有传入 `--baseline` 时只输出逐次数据，不作跨版判断。
-- `observations.csv` 单独记录 `OBS`。区块实体 `tiles` 统计附近已加载区块，`entities`、`residents` 等是当前主世界已加载的实体。城市设计户数、登记数与当前可见数分别为 `designed`、`leased`、`present`。`construction`、`yards`、`notices` 是不同种类的待办量，`cached` 为城市分片缓存，`reports` 为当时的图志字节数。`heap` 与 `used` 均为已使用字节数，前者在请求 GC 前取得，后者在请求后取得，停顿可参考 `gcCount` 和 `gcMillis` 的变化。对照两轮进入同城时的读数，短测不能证明长期没有泄漏。
+- `observations.csv` 单独记录 `OBS`。区块实体 `tiles` 统计附近已加载区块，`entities`、`residents` 等是当前主世界已加载的实体。城市设计户数、登记数与当前可见数分别为 `designed`、`leased`、`present`。`construction` 为进度落后于当前阶段的边镇数，`yards` 为已拨款未开放的王都项目数，`notices` 为尚待账本接收的区块初生记录数，`cached` 为城市分片缓存，`reports` 为当时的图志字节数。`heap` 与 `used` 均为已使用字节数，前者在请求 GC 前取得，后者在请求后取得，停顿可参考 `gcCount` 和 `gcMillis` 的变化。对照两轮进入同城时的读数，短测不能证明长期没有泄漏。
 - `samples.zip` 留下每次的原始 `sequence.txt`、`frame.tsv`、`server.tsv` 和有记录时的 `access.tsv`。完整运行日志、指令参数、测试存档、游戏文件均不打包。图形记录之外仍须分别核验远方推演的五次批均测量、六个存档与报文规模采样点以及远方区块请求数。

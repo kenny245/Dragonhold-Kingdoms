@@ -36,6 +36,11 @@ public final class Tour {
  static volatile boolean ready;
  static volatile String error;
  static long began,frame,serverStart;
+ // Optional diagnostic replay only. Sampling can itself lengthen a tick.
+ static final boolean traceTicks=Boolean.parseBoolean(System.getenv("P4_TRACE_TICKS"));
+ static volatile long activeTick;
+ static long lastSample;
+ static Thread serverThread;
  // One monotonic clock across a walk and its following purchase. Keep
  // observations on the client thread and flush outside the sampled step.
  static final long origin=System.nanoTime();
@@ -89,13 +94,33 @@ public final class Tour {
    throw new AssertionError("missing "+key);
  }
  @SubscribeEvent public static void server(TickEvent.ServerTickEvent e){
-    if(e.phase==TickEvent.Phase.START)serverStart=System.nanoTime();
-    else if(serverStart!=0)ticks.add((System.nanoTime()-serverStart)/1000L);
+    if(e.phase==TickEvent.Phase.START){
+        serverStart=System.nanoTime();
+        if(traceTicks){serverThread=Thread.currentThread();activeTick=serverStart;}
+    }else if(serverStart!=0){
+        long elapsed=(System.nanoTime()-serverStart)/1000L;
+        if(traceTicks){
+            activeTick=0;
+            if(elapsed>=150000)log("long tick "+serverStart+" "+name+" us="+elapsed);
+        }
+        ticks.add(elapsed);
+    }
+ }
+ static void sampleTick(long now){
+    long stamp=activeTick;
+    if(stamp==0||now-stamp<150000000L||now-lastSample<50000000L)return;
+    lastSample=now;
+    var frames=serverThread.getStackTrace();
+    if(activeTick!=stamp)return;
+    var stack=new StringJoiner(" <- ");
+    for(var call:frames)stack.add(call.getClassName()+"."+call.getMethodName()+":"+call.getLineNumber());
+    log("tick sample "+stamp+" "+name+" us="+(now-stamp)/1000L+" "+stack);
  }
  @SubscribeEvent public static void frame(TickEvent.RenderTickEvent e){
     if(e.phase!=TickEvent.Phase.END)return;
     long now=System.nanoTime();if(frame!=0)frameTimes.add((now-frame)/1000L);
     frame=now;frames++;
+    if(traceTicks)sampleTick(now);
  }
  static void report()throws Exception{
     if(name==null)return;
