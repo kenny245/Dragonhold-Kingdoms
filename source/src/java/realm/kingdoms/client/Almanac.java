@@ -374,6 +374,9 @@ public final class Almanac extends AtlasCanvas {
             if(streets==null){
                 if(site!=null)AtlasRoutes.roads(ink,lane,site,player(),supply);
             }else{
+                // Water uses the authored dock positions. The walking path
+                // ends at their dry stands even on the same street sheet.
+                if(streets.waterway())ink.between(streets.inlet,streets.basin,AtlasInk.Line.WATER);
                 var trace=preview.from(player());
                 var path=trace.corners();
                 if(trace.approach()&&StreetMap.nearby(site,player()))
@@ -395,8 +398,8 @@ public final class Almanac extends AtlasCanvas {
             }
             area(LEFT,265,SIDE,17,tr("legend.tip"),this::help);
         }else{
-            mid(g,tr("walking.legend"),CENTER,270,SIDE,IVORY);
-            area(LEFT,265,SIDE,17,tr("walking.tip"),this::help);
+            mid(g,tr(streets.waterway()?"water.legend":"walking.legend"),CENTER,270,SIDE,IVORY);
+            area(LEFT,265,SIDE,17,tr("walking.tip")+(streets.waterway()?"\n"+tr("water.tip"):""),this::help);
         }
     }
     private void map(PoseStack g,int hover){
@@ -465,7 +468,7 @@ public final class Almanac extends AtlasCanvas {
             Site s=issue.find(house*3+i);
             int y=74+i*20;
             if(s==null){
-                row(g,y,18,""+(i+1),tr("place."+(house*3+i)),tr("unplaced"),false,false,false,tr("unset"),null);
+                row(g,y,18,""+(i+1),tr("place."+(house*3+i)),tr("unplaced"),false,false,false,tr(issue.wide()&&house!=0?"unset.tip":"unset"),null);
                 continue;
             }
             var p=s.waypoint();
@@ -504,6 +507,7 @@ public final class Almanac extends AtlasCanvas {
         }else{
             text(g,tr("unset"),PANEL+3,151,PW-6,RED);
             text(g,tr("no.coordinates"),PANEL+3,171,PW-6,MUTE);
+            if(issue.wide()&&house!=0)area(PANEL,140,PW,50,tr("unset.tip"),null);
         }
         var enemies=AtlasRoutes.enemies(house);
         String summary=font.width(enemies.detail())<=PW-6?enemies.detail():
