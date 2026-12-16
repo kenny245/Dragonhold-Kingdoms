@@ -76,13 +76,23 @@ final class Commerce {
         bus.addListener(EventPriority.LOWEST,false,LivingDeathEvent.class,e->{
             if(e.getEntity() instanceof Horse horse)witness(horse);
         });
-        bus.addListener(EventPriority.NORMAL,false,ServerStoppedEvent.class,e->current=null);
+        bus.addListener(EventPriority.NORMAL,false,ServerStoppedEvent.class,e->{
+            if(current!=null&&current.world.getServer()==e.getServer())current=null;
+        });
     }
+    // A paid mount can load and die in another dimension before its owner
+    // ever ticks in the overworld. Record the identities while they are known.
     private static void witness(Horse horse){
-        var service=current;
-        if(service==null||horse.getServer()!=service.world.getServer())return;
-        service.world.getServer().execute(()->{
-            if(current==service)service.book.witnessed(horse);
+        if(!(horse.level instanceof ServerLevel level))return;
+        var owner=horse.getOwnerUUID();
+        if(owner==null)return;
+        var id=horse.getUUID();
+        var server=level.getServer();
+        server.execute(()->{
+            if(server.isStopped()||server.getLevel(level.dimension())!=level)return;
+            var world=server.overworld();
+            if(world==null||current!=null&&current.world!=world)return;
+            if(current!=null||TradeBook.stored(world))market(world).book.witnessed(id,owner);
         });
     }
     private static void close(PlayerEvent event){
