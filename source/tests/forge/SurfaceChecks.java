@@ -11,11 +11,21 @@ import static realm.kingdoms.ForgeCheck.say;
 final class SurfaceChecks {
     /** A lake from an adjacent chunk once stripped a workshop floor.
      * A gate visit or walking the street did not reveal the fire underneath. */
-    static void workshop(WorldChecks x){
+    static void workshop(WorldChecks x,String phase){
         x.verify(x.w.getSeed()==42,"forest regression seed");
         var hearth=new BlockPos(5469,64,-511);
         var site=x.watch.chart.atChunk(hearth.getX()>>4,hearth.getZ()>>4);
         x.verify(site.districts()&&site.house()==4&&site.type()==0,"forest workshop");
+        if(phase.endsWith("North")||phase.endsWith("South")){
+            boolean north=phase.endsWith("North");
+            int cx=hearth.getX()>>4,cz=hearth.getZ()>>4;
+            int first=cz+(north?-2:1),other=north?cz:cz-1;
+            x.w.getChunk(cx,first);
+            x.finishDecoration();
+            x.verify(x.w.getChunkSource().getChunkNow(cx,other)==null,"other side not yet visited");
+            say("BLD-01 "+phase+" first="+first+" other="+other+" still unloaded");
+            return;
+        }
         CityChecks.load(x,hearth,2);
         var plan=Blueprint.forSite(site);
         int checked=0,changed=0,lava=0,fire=0;
