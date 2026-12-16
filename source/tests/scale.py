@@ -1,4 +1,4 @@
-"""Repeatable strategic cost and serialized frontier size. Compare against the original 1.2.2 or CP2 JAR."""
+"""Repeatable strategic cost and serialized frontier size. Compare against a pinned release or CP2 JAR."""
 from pathlib import Path
 import hashlib,os,sys,statistics,re
 from quiet import QA,ROOT,CLASSPATH,J17,run,compile_to
@@ -10,9 +10,10 @@ jars=[CACHE/JAR]
 if sys.argv[1:]:
     reference=Path(sys.argv[1]).resolve()
     if hashlib.sha256(reference.read_bytes()).hexdigest() not in {
+        '71a1011c4b2cd3ecbf28f3d5fdbbdcf026d37bb6553d986ceafdb3d7e9d035f7',
         'd6a95ba76b4ae1d7e69d50151d5647970fb9446a6314927a5e079ac085522f42',
         '8327397e99e2f1f1ffa03100391dadfc72cfd91db3996d88ba82fa583622c223'}:
-        raise SystemExit('Expected the original 1.2.2 release or P4 CP2 build.')
+        raise SystemExit('Expected 1.2.2, 1.2.3 or the P4 CP2 build.')
     jars.insert(0,reference)
 out=QA/'scale-classes'
 compile_to([ROOT/'tests/logic'/name for name in ('OldBehaviour.java','ScaleChecks.java')],out,[jars[0],gson])

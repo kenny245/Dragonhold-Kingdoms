@@ -1,0 +1,10 @@
+look h2_tower_door 2 0 0 2 -33 149 -14 6400
+look h2_seal_room 2 0 11 10 -79 142 4 6400
+look h2_intercalary 2 0 -94 10 -91 140 4 6400
+look h2_reed_pen 2 0 -104 2 15 239 6 6400
+look h2_parcel_depot 2 0 -20 -7 167 60 5 6400
+look h2_gems_door 2 0 51 -4 84 135 3 6400
+look h2_exchange_door 2 0 18 -4 79 292 6 6400
+look h2_tesserae 2 0 95 -4 92 156 3 6400
+look h2_glass_cutter 2 0 171 -4 84 234 5 6400
+look h2_ink_manifest 2 0 234 -4 50 138 4 6400

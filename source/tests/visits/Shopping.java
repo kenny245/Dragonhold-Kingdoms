@@ -18,7 +18,7 @@ final class Shopping {
     final BlockPos pos;
     int step,elapsed,frame,index,attempts;
     long start,expected;
-    boolean success;
+    boolean success,opened,receipt;
     String status="new";
     Shopping(Minecraft mc,String[] cmd,Site city){
         this.mc=mc;product=cmd[5];batches=Integer.parseInt(cmd[6]);label=cmd[1];
@@ -76,7 +76,22 @@ final class Shopping {
         if(mc.screen!=null)mc.screen.onClose();
         return true;
     }
+    private boolean accepted(TradeView v){
+        return v.status()==TradeStatus.BOUGHT||v.status()==TradeStatus.SOLD;
+    }
+    private boolean paid(TradeView v){
+        return v.wallet()==expected&&coins(mc)==expected;
+    }
     boolean tick()throws Exception{
+        // Read the UI before the scripted input delay. These two observations
+        // never advance a step, send an order or replace the checkout assertions.
+        if(step==2&&!opened&&mc.screen instanceof TradeScreen){
+            Tour.mark("open");opened=true;
+        }
+        if(step==4&&!receipt&&mc.screen instanceof TradeScreen&&(int)field("waiting")==0){
+            var view=(TradeView)field("report");
+            if(accepted(view)&&paid(view)){Tour.mark("receipt");receipt=true;}
+        }
         ++elapsed;
         if(elapsed>1700||attempts>66)return stop("checkout timeout "+pos.toShortString());
         if(elapsed<8||Tour.frames<=frame+2)return false;
@@ -89,9 +104,10 @@ final class Shopping {
             }
             case 1 -> {
                 var hit=pointed(mc,pos);
-                if(hit==null){attempts++;next(0,"lost aim");return false;}
+                if(hit==null){attempts++;Tour.mark("aim_lost");next(0,"lost aim");return false;}
                 if(attempts==0)Tour.shot(label+"-desk");
                 attempts++;
+                Tour.mark("use");
                 mc.gameMode.useItemOn(player,mc.level,InteractionHand.MAIN_HAND,hit);
                 player.swing(InteractionHand.MAIN_HAND);
                 next(2,"use attempt "+attempts);
@@ -106,7 +122,7 @@ final class Shopping {
                             var person=staff==null?null:staff.merchant();
                             Tour.log("service wait at "+day+" "+pos+" "+(person==null?"vacant":person.blockPosition()+" resting="+person.isSleeping()));
                         });
-                        next(0,"await staff");
+                        Tour.mark("retry");next(0,"await staff");
                     }
                     return false;
                 }
@@ -118,6 +134,7 @@ final class Shopping {
                 var row=v.rows().get(index);
                 var item=Goods.get(v.origin(),product);
                 if(row.reason()!=TradeStatus.OK||row.left()<batches)return stop(row.toString());
+                Tour.mark("quote");
                 start=coins(mc);expected=start+(item.bid()?1:-1)*(long)batches*row.unit();
                 int tab=item.bid()?1:item.kind()==Goods.Kind.BUY?0:2;
                 for(int i=0;i<4&&(int)field("tab")!=tab;i++)key(GLFW_KEY_TAB);
@@ -132,15 +149,15 @@ final class Shopping {
             }
             case 3 -> {
                 if(!(mc.screen instanceof TradeScreen)||((int)field("confirm"))<=0)return stop("confirmation");
-                Tour.shot(label+"-confirm");key(GLFW_KEY_ENTER);next(4,"confirm");
+                Tour.shot(label+"-confirm");Tour.mark("confirm");key(GLFW_KEY_ENTER);next(4,"confirm");
             }
             case 4 -> {
                 if(!(mc.screen instanceof TradeScreen))return stop("counter ended");
                 TradeView v=(TradeView)field("report");
                 if((int)field("waiting")>0)return false;
-                if(v.status()!=TradeStatus.BOUGHT&&v.status()!=TradeStatus.SOLD)return stop(v.status().toString());
-                if(v.wallet()!=expected||coins(mc)!=expected)return false;
-                next(5,"verified "+v.status());
+                if(!accepted(v))return stop(v.status().toString());
+                if(!paid(v))return false;
+                Tour.mark("verified");next(5,"verified "+v.status());
             }
             case 5 -> {
                 Tour.shot(label+"-receipt");

@@ -1,16 +1,16 @@
-# 龙冠诸国 1.2.3 · 从源码复建 / Rebuilding Dragonhold Kingdoms
+# 龙冠诸国 P4 · 从源码复建 / Rebuilding the P4 candidate
 
-[正式版 / Download](https://github.com/kenny245/Dragonhold-Kingdoms/releases/tag/v1.2.3) · [SHA-256](https://github.com/kenny245/Dragonhold-Kingdoms/blob/v1.2.3/SHA256SUMS) · [发布验证 / Results](CHECKPOINTS.md) · [MIT](LICENSE)
+[第一次远行](P4-PLAY.md) · [检查点](P4.md) · [迁移和回退](P4-MIGRATION.md) · [七国与腹地](P4-CITIES.md) · [交易和恢复](P4-MARKET.md) · [边镇](P4-BORDER.md) · [王廷](DYNASTIES.md) · [图形试验](tests/visits/README.md) · [MIT](LICENSE)
 
-1.2.3 从[已验收的整合提交](https://github.com/kenny245/Dragonhold-Kingdoms/commit/5dee3934e69fcf670f4a7b6e544cd3bfe0dc3492)发布。与验收包对照，JAR 内只有 `META-INF/MANIFEST.MF` 和 `META-INF/mods.toml` 的版本号变化。[世界接入与地形](P25.md) · [王冠与封臣](P3.md) · [整合修复与迁移](INTEGRATION.md)。
+本工作分支的版本为 `1.2.3-p4-cp10`。为候选包单列[校验文件](P4.sha256)。[正式版 1.2.3](https://github.com/kenny245/Dragonhold-Kingdoms/releases/tag/v1.2.3) 与仓库根目录的 `SHA256SUMS` 保留作基线。要重建较早的检查点，请使用该次提交中的说明与版本号。
 
-This release combines [world support](P25.md) and [Crown and Vassals](P3.md) with the [integration fixes](INTEGRATION.md). Only two version strings inside the JAR differ from the accepted build. A new campaign needs just the JAR. Keep the whole world and its original mods for rollback.
+Build the candidate from its recorded commit and compare it with [P4.sha256](P4.sha256). The repository's release links and root checksum still describe 1.2.3. The earlier [world support](P25.md), [Crown and Vassals](P3.md) and [integration notes](INTEGRATION.md) document its baseline.
 
 ## 在干净环境中构建 / Clean build
 
-用对应标签新建检出，保留 `.gitattributes` 规定的文件字节。编译时请保留已经提交的资源，不要先重画贴图。以下 PowerShell 命令在含 `build.py` 的目录内执行。
+用对应的候选提交新建检出，保留 `.gitattributes` 规定的文件字节。编译时请保留已经提交的资源，不要先重画贴图。以下 PowerShell 命令在含 `build.py` 的目录内执行。
 
-Use a fresh checkout of the selected tag. Run these commands from the directory containing `build.py`. Keep the checked-in resource bytes. No graphical client or save is required for compilation.
+Use a fresh checkout of the candidate commit. Run these commands from the directory containing `build.py`. Keep the checked-in resource bytes. No graphical client or save is required for compilation.
 
 - Windows x64，Microsoft OpenJDK 21.0.9+10 LTS 编译，目标 Java 17。CPython 3.14.0，zlib 1.3.1.zlib-ng。无头游戏测试另用 Temurin 17.0.2+8。
 - Minecraft Java 1.18.2，Forge 40.3.12，MCP 1.18.2-20220404.173914。用合法安装生成游戏库、客户端补丁和映射。将 `MC_HOME` 指向有 `libraries` 与 `versions` 的游戏目录，将 `DK_INSTANCE` 设置为实际实例文件夹名。客户端文件为 `versions/<id>/<id>.jar`。若启动器使用继承式实例，可在独立构建目录按此布局提供原版客户端和库。
@@ -27,21 +27,21 @@ python -B build.py
 Get-ChildItem -LiteralPath .build -File -Filter 'DragonholdKingdoms-*.jar' | Get-FileHash -Algorithm SHA256
 ```
 
-在 `source` 目录核对输出与仓库根目录的 `SHA256SUMS`。构建不会自动安装模组或打开世界。标准开局无需模板。根目录的 `make_starter.py` 仅在复验早期新境时提供世界设置和空白标记。
+在 `source` 目录核对输出与同目录的 `P4.sha256`。构建不会自动安装模组或打开世界。标准开局无需模板。根目录的 `make_starter.py` 仅在复验早期新境时提供世界设置和空白标记。
 
-Compare the output in `source/.build` with `SHA256SUMS` in the repository root. Building leaves your instance and worlds untouched. The legacy starter fixture uses `make_starter.py` from the repository root.
+Compare the candidate in `source/.build` with `source/P4.sha256`. Building leaves your instance and worlds untouched. The legacy starter fixture uses `make_starter.py` from the repository root.
 
 ```powershell
-$jar = '.\.build\DragonholdKingdoms-1.2.3-forge-1.18.2.jar'
-$expected = '71a1011c4b2cd3ecbf28f3d5fdbbdcf026d37bb6553d986ceafdb3d7e9d035f7'
+$jar = '.\.build\DragonholdKingdoms-1.2.3-p4-cp10-forge-1.18.2.jar'
+$expected = ((Get-Content -LiteralPath P4.sha256 -First 1) -split '\s+')[0]
 if ((Get-FileHash -LiteralPath $jar -Algorithm SHA256).Hash -ne $expected) { throw 'JAR mismatch' }
 ```
 
-## 正式版复验 / Release checks
+## 候选包复验 / Candidate checks
 
-普通回归不需要个人存档或旧版 JAR。下文两组升级对照需要旧包，全部使用临时世界。拓境账本 15、司法账本 2、拓境志协议 9。回退时同时恢复原版程序与升级前的完整世界。
+普通回归不需要个人存档或旧版 JAR。下文两组升级对照需要旧包，全部使用临时世界。拓境账本 20、司法账本 2、商业账本 3。拓境志协议 14，商铺与声望通道均为 4。回退时同时恢复原版程序与升级前的完整世界。
 
-The regular suite needs no old binaries or player saves. Only the optional upgrade comparisons require earlier builds. They create their own worlds. The release uses frontier ledger 15, justice ledger 2 and atlas protocol 9.
+The regular suite needs no old binaries or player saves. Only the optional upgrade comparisons require earlier builds. They create their own worlds. P4 uses frontier ledger 20, justice ledger 2, commercial ledger 3 and frontier protocol 14. Match the client and server builds.
 
 ### 构建与推演 / Build and simulation
 
@@ -49,6 +49,10 @@ The regular suite needs no old binaries or player saves. Only the optional upgra
 python -B tests/links.py
 python -B tests/rules.py
 python -B tests/defence.py
+python -B tests/economy.py
+python -B tests/streets.py
+python -B tests/desks.py
+python -B tests/visits/inventory.py --complete
 ```
 
 - `links.py` 核对打包后的代码引用。加 `installed` 可检查已安装的同名正式包。

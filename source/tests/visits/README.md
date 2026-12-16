@@ -108,3 +108,30 @@ Remove-Item Env:P4_REOPEN -ErrorAction SilentlyContinue
 $env:P4_SEED='42'
 python -B tests/visits/visit.py game forestproof
 ```
+
+### 多世界的进城与购物
+
+在执行过本页开头的编译命令后，`morning.py` 按包内每种地形生成一段从正门外六格到农贸柜位的无跳路线。随后的图形试验每次新建一个世界，角色只在进每座王都前受控摆位，穿门后按实际地面行走，站定才右击柜台。`trade` 直接使用行走终点。每城买一批面包，预算是出发前提供的 1 金，空钱包另见双城生存。每段需有 `walk end … done=true`、报价、确认、实付回执，整轮以客户端报告 `PASS` 为准。
+
+```powershell
+python -B tests/visits/morning.py $jar
+if ($LASTEXITCODE) { throw 'Missing gate or market' }
+Remove-Item Env:P4_REOPEN -ErrorAction SilentlyContinue
+$env:P4_LEGACY='false'
+$env:P4_PEACEFUL='true'
+$i=0
+foreach ($seed in '-5377699103830758403','42','0','8339241314562614225','-5186373324478313344','3831803116758806529') {
+    $env:P4_SEED=$seed
+    $i++
+    Copy-Item -LiteralPath .build/visits/morning.txt -Destination ".build/visits/morning$i.txt"
+    python -B -u tests/visits/visit.py game "morning$i" 2>&1 |
+        Set-Content -LiteralPath ".build/visits/morning$i.log" -Encoding utf8
+    if ($LASTEXITCODE) { throw "Visit failed $seed" }
+}
+```
+
+`python -B tests/visits/timings.py morning1 morning2 morning3 morning4 morning5 morning6 --out .build/first-orders` 将首次可见入口、实际通过、到柜、开单与回执分开计时。详见 [进城与开单记录](TIMINGS.md#从入城到开单)。
+
+### 复拍一座城的入口
+
+`python -B tests/visits/rooms.py $jar 2 B` 输出星钟城坡麓版的取景步骤和坐标表。用 `python -B tests/visits/visit.py game rooms2B` 从种子 42 复拍。程序从每栋首建房屋的门口找站位，优先取有遮盖、能看到生活用品和职业材料的角度。相邻两门很近时，自动选点可能拍到对街。已有实机复核的地点在各国的 `interiors_A.txt` 或 `interiors_B.txt` 里指定机位，仍须通过原门口到机位的无跳通路检查。没列出的地点继续自动选角。林环堡的誓环是露天集会场，场地中心没有屋顶。

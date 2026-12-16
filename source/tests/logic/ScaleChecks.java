@@ -48,6 +48,7 @@ public final class ScaleChecks {
         }
         if(diagnose)System.out.printf("TIMING watch loops wall_ms=%d thread_ms=%d collections_ms=%d%n",
             elapsed/1_000_000,cpuTime/1_000_000,pauses);
+        if(diagnose)System.out.println("TIMING chronological batches_ns="+Arrays.toString(batches));
         Arrays.sort(batches);
         if(m.towns.size()!=32||m.log.size()>100||m.wars.size()>2)throw new AssertionError("frontier bound");
         // One block is 100 watches. Use the median of 200 such block means.

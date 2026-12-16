@@ -129,13 +129,22 @@ public final class Walk {
     public BlockPos narrowestAt() { return narrowCell<0 ? null : points.get(narrowCell).pos; }
     private long milliseconds() { return started==0 ? 0 : (System.nanoTime()-started)/1000000L; }
     private Point target() { return points.get(cursor); }
-    private boolean loaded(BlockPos pos) {
+    private static boolean loaded(ClientLevel level, BlockPos pos) {
         // ClientLevel.hasChunk reports true even for missing data on 1.18.2.
         return level.getChunkSource().getChunkNow(pos.getX()>>4,pos.getZ()>>4)!=null;
     }
 
-    private boolean clearColumn(BlockPos q) {
-        if (!loaded(q)) return false;
+    // Observe only the prefix through the first interior waypoint. Do not
+    // request any chunks or query the server's plan before the cold visit.
+    public boolean clearThrough(ClientLevel view, int via) {
+        for (Point p : points) {
+            if (!clearColumn(view,p.pos)) return false;
+            if (p.via==via) return true;
+        }
+        return false;
+    }
+    private static boolean clearColumn(ClientLevel level, BlockPos q) {
+        if (!loaded(level,q)) return false;
         BlockState under=level.getBlockState(q.below()), feet=level.getBlockState(q);
         return !under.getCollisionShape(level,q.below()).isEmpty() && feet.getFluidState().isEmpty() &&
                (feet.getBlock() instanceof CarpetBlock || feet.getCollisionShape(level,q).isEmpty()) &&
@@ -149,7 +158,7 @@ public final class Walk {
         if (sx!=0 || sz!=0) {
             for (int side=-1; side<=1; side+=2) {
                 for (int d=1; d<=4; d++) {
-                    if (!clearColumn(b.offset(sx*d*side,0,sz*d*side))) break;
+                    if (!clearColumn(level,b.offset(sx*d*side,0,sz*d*side))) break;
                     width++;
                 }
             }
@@ -251,7 +260,7 @@ public final class Walk {
         activeTicks++;
         if (p.isSprinting()) sprintTicks++;
         if (activeTicks>steps()*90+1200) return end(mc,false,"walk time limit");
-        if (!loaded(target().pos)) {
+        if (!loaded(level,target().pos)) {
             release(mc);
             if (unloaded++==0) line("waiting","target chunk not available");
             if (unloaded>400) return end(mc,false,"target remained unavailable");
@@ -278,7 +287,7 @@ public final class Walk {
                 return false;
             }
             t=target();
-            if (!loaded(t.pos)) { release(mc); return false; }
+            if (!loaded(level,t.pos)) { release(mc); return false; }
             dx=t.pos.getX()+.5-pos.x;
             dz=t.pos.getZ()+.5-pos.z;
             h=Math.hypot(dx,dz);

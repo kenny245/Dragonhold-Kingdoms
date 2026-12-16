@@ -1,0 +1,13 @@
+# Both builds, 42. World coordinates independent of quarter turns.
+camera sun_flyin 3 0 698 135 -3848 148 33 5100
+observe sun_start 3 0 gc
+profile sun_fixed 3 0 305
+observe sun_finish 3 0 gc
+camera ridge_flyin 7 0 -3350 162 2210 62 32 5100
+observe ridge_start 7 0 gc
+profile ridge_fixed 7 0 305
+observe ridge_finish 7 0 gc
+camera wild_flyin 3 0 16384 174 16384 148 33 5100
+observe wild_start 3 0 gc
+profile wild_fixed 3 0 305
+observe wild_finish 3 0 gc

@@ -4,6 +4,7 @@ import hashlib,shutil,sys,tempfile
 from pathlib import Path
 from types import SimpleNamespace
 import quiet
+from seams import snapshot
 
 if len(sys.argv)!=2:
     raise SystemExit("Pass the path of the original 1.2.2 JAR to run this optional upgrade comparison.")
@@ -26,7 +27,10 @@ for write,checks in [('cut',['sign','deliver','receipt']),
         original.mkdir()
         quiet.JAR=old
         quiet.launch(False,write,SimpleNamespace(name=original))
+        before=snapshot(original)
         saved=shutil.copytree(original,Path(folder)/'copy')
         quiet.JAR=current
         for phase in checks:
             quiet.launch(False,phase,SimpleNamespace(name=saved))
+        assert before and snapshot(original)==before
+        print('MIG-01 old writer unchanged',write,len(before),'files',flush=True)

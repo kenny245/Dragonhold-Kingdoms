@@ -1,0 +1,7 @@
+look h3_door_works_13 3 0 133 4 -100 311 6 6400
+look h3_door_works_9 3 0 93 4 -101 306 9 6400
+look h3_door_house_14 3 0 128 1 20 222 6 6400
+look h3_door_works_11 3 0 93 -2 130 34 3 6400
+look h3_door_north_barn 3 0 25 9 -244 130 4 6400
+look h3_door_north_croft 3 0 -26 9 -245 140 5 6400
+look h3_door_house_13 3 0 128 1 -20 229 5 6400
