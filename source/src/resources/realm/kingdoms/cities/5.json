@@ -1,10 +1,10 @@
 [
   {
-    "blocks": 235800,
-    "columns": 133627,
+    "blocks": 236615,
+    "columns": 133632,
     "files": {
-      "5-0-A.dki": "fe875283f567d362526ea79214ffc6a0a2e566141f8dc8f9d6f7f18ee0c71d4e",
-      "5-0-A.dks": "14bdd81d44080df6b1b7767959e3b6cb145130dddc9eecfdce92ebfaa4914917"
+      "5-0-A.dki": "90537e9fa45d09e3b0a91cb46daa577006d93b45b22e3a1d8d091fd6596e65ca",
+      "5-0-A.dks": "f5432506d00642185e3e2991a58c0368c45735585690e1e5721fd54e0bb615c7"
     },
     "house": 5,
     "markers": {
@@ -31,11 +31,11 @@
     "variant": "A"
   },
   {
-    "blocks": 215312,
-    "columns": 127126,
+    "blocks": 217862,
+    "columns": 127965,
     "files": {
-      "5-0-B.dki": "abc048ce0f17e7b38a4788c9754b13d7db484bf41cda0095774001ff7120b701",
-      "5-0-B.dks": "227e38295aae6f29ac62d7e2c11d9c87db253d301a91b8e1da574f9efc6418ae"
+      "5-0-B.dki": "ccb03fbf59bb3584ce1ecde3c5a007c35c39fbc002ecffc3d9083d6e5d2ea891",
+      "5-0-B.dks": "32adf1ec48059c061fc1c43e8d318e13ef663ad1ed0f79f08344ec430c334924"
     },
     "house": 5,
     "markers": {
@@ -57,15 +57,15 @@
     },
     "site": "capital",
     "states": 148,
-    "tiles": 557,
+    "tiles": 560,
     "variant": "B"
   },
   {
-    "blocks": 15264,
-    "columns": 4790,
+    "blocks": 15333,
+    "columns": 4855,
     "files": {
-      "5-1-A.dki": "347bed537d7960eb6ad2c6873ac0eed255a0643dce8b763530896ba4d0275b51",
-      "5-1-A.dks": "e7d8917fe3e8447ed8c6dc565f92860f757012a6683be17a98e14259487f7770"
+      "5-1-A.dki": "8a2ad7c5c4bed33688d538bfab80dd3ae79b3e9e2569e18b9e473c3f63a568d5",
+      "5-1-A.dks": "203b17338761735a94a1436beb48d5ee2c479288813f80e0f371b9e193301536"
     },
     "house": 5,
     "markers": {
@@ -80,16 +80,16 @@
       "sight": 1
     },
     "site": "village",
-    "states": 81,
+    "states": 82,
     "tiles": 33,
     "variant": "A"
   },
   {
-    "blocks": 11364,
+    "blocks": 11368,
     "columns": 2858,
     "files": {
-      "5-2-A.dki": "1ca388272388821759ab253aad6dd18e4ce4dd3723e5f26ee607093bcf59b3d9",
-      "5-2-A.dks": "91067d19057d74247c8bb3d303cf5f2ba6f6ffdf7bc3fd3c8546c1eca7a55649"
+      "5-2-A.dki": "c1af297d6b5e9e0b9213ee275b7f12ea8ed34f2329ac835f0120a6487c1c0b8e",
+      "5-2-A.dks": "16125f7b5a304e3fe2910c45d0e782b98f12454971e399e4bd6968a451b43aaa"
     },
     "house": 5,
     "markers": {
@@ -104,7 +104,7 @@
       "sight": 2
     },
     "site": "keep",
-    "states": 62,
+    "states": 63,
     "tiles": 16,
     "variant": "A"
   }
