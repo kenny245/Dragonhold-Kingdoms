@@ -1,7 +1,5 @@
-"""Two open-ended timber sections. Each local origin is at floor level.
-The town layout, registration and any rewards belong to the later city build.
-"""
-from marches import bark, front, jobs, lamp, slab, stair
+"""The arched nave, central hearth, lower arcade and their shared winter profile."""
+from marches import bark, front, full, jobs, lamp, slab, stair
 
 SIDES = (-1, 1)
 STAVE = bark('dark_oak')
@@ -37,7 +35,7 @@ def winter_road(p, south, north):
             p.set(x, y, z, material)
 
 
-def roof(p, outer, inner, eave, depth, *, steep=False):
+def roof(p, outer, inner, eave, depth, *, steep=False, tile='deepslate_tile'):
     """Overlapping courses. Only the nave and the low market have a ridge."""
     for side in SIDES:
         facing = 'east' if side < 0 else 'west'
@@ -48,8 +46,8 @@ def roof(p, outer, inner, eave, depth, *, steep=False):
             x = side*distance
             # A horizontal overlap at each rise ties the rafters face to face.
             if previous < y:
-                p.fill(x, previous, -depth, x, y-1, depth, 'deepslate_tiles')
-            p.line(x, y, -depth, x, depth, stair('deepslate_tile', facing) if x else SILL)
+                p.fill(x, previous, -depth, x, y-1, depth, full(tile))
+            p.line(x, y, -depth, x, depth, stair(tile, facing) if x else SILL)
             for end in (-depth, depth):
                 p.post(x, end, previous, y, SILL)
                 if i and i % 4 == 1:
@@ -162,7 +160,7 @@ def gallery(p):
     p.mark('sight', 'east_slot', (14, 11, -5), 'timber', district='hall')
 
 
-def hearth(p):
+def hearth(p, *, sample=True):
     """Contained glow under amber glass. No flame, active stove or hopper."""
     p.line(-1, 0, -3, 1, 3, 'polished_andesite')
     p.line(0, 0, -2, 0, 2, 'shroomlight')
@@ -180,11 +178,12 @@ def hearth(p):
     p.line(-3, 9, 0, 3, 0, TIE)
     for x in (-3, 0, 3):
         p.set(x, 8, 0, lamp())
-    p.mark('door', 'hall_cut', (0, 1, 10), 'assembly', district='hall')
+    if sample:
+        p.mark('door', 'hall_cut', (0, 1, 10), 'assembly', district='hall')
     p.mark('landmark', 'high_roof', (0, 1, 8), 'assembly', district='hall')
 
 
-def trading_bays(p):
+def trading_bays(p, *, sample=True):
     """A low market section with one habitable recess behind its counter."""
     p.line(-12, 0, -7, 12, 7, 'stone_bricks')
     p.line(-10, 0, -6, -5, 6, BOARD)
@@ -223,7 +222,8 @@ def trading_bays(p):
     p.set(-5, 2, 4, lamp(False))
     p.home('market_home', 'farmer', (-7, 1, 2), (-9, 1, -4), (-9, 1, 3), 'arcade')
     p.mark('shop', 'provisions', (-5, 1, 2), 'market', (-4, 1, 2), 'arcade')
-    p.mark('door', 'merchant_room', (-7, 1, -1), 'quarters', district='arcade')
+    if sample:
+        p.mark('door', 'merchant_room', (-7, 1, -1), 'quarters', district='arcade')
     for z in (-4, -3, -2, 2, 3, 4):
         p.line(9, 1, z, 10, z, bark('spruce', 'x'))
         if abs(z) == 3:
