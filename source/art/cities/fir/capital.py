@@ -2,9 +2,10 @@
 from .halls import assembly, court
 from .homes import house_rows, old_store
 from .industry import additions, depot, logging, yard
-from .streets import edge, lights, streets
+from .streets import crossing_lights, edge, lights, streets
 from .timber import level
 from .trade import arcade, money_houses, relay, workshops
+from .yards import frontage, merchant_courts, west_courts
 
 
 def routes(p):
@@ -42,6 +43,7 @@ def routes(p):
 
 def capital(p):
     streets(p)
+    frontage(p)
     edge(p)
     assembly(p)
     court(p)
@@ -55,5 +57,8 @@ def capital(p):
     logging(p)
     depot(p)
     additions(p)
+    west_courts(p)
+    merchant_courts(p)
     lights(p)
+    crossing_lights(p)
     routes(p)

@@ -210,7 +210,7 @@ def drain(p):
         p.line(-13,0,3,-6,5,BOARD)
         for z in (2,6):
             p.line(-13,0,z,-6,z,TIE)
-            p.line(-12,1,z,-6,z,RAIL)
+            p.line(-10,1,z,-6,z,RAIL)
             p.set(-6,2,z,lamp(False))
         p.mark('sight','settling_bed',(-7,1,4),'drain',district='fir_logging')
 
@@ -293,3 +293,27 @@ def edge(p):
     with site(p,-160,42,1):
         west_gate(p)
     drain(p)
+
+def crossing_lights(p):
+    """A cold pair of flush inlays marks changes of direction in the snow.
+    They stay outside the centre, nested in stone, and never replace a stair.
+    """
+    for x,z,along_x in (
+            (0,153,0),(-3,137,1),(70,101,1),(88,154,0),(-41,272,1),
+            (26,8,1),(80,-7,0),(-32,-20,0),(-121,42,1),(-88,42,1),(-32,-209,0),
+            (-16,137,1),(-59,94,0),(88,62,0),(88,135,0),(0,62,0),
+            (46,230,1),(28,230,1),(-21,272,1),(0,269,0),
+            (-13,42,1),(-24,42,1),(-34,42,1),(-131,42,1),(0,37,0),
+            (80,-25,0),(80,-53,0),(80,-61,0),(80,-81,0),(44,-92,0),
+            (-32,-56,0),(-87,-16,0),(-87,-165,0),(-87,-174,0),
+            (-87,-228,0),(-78,-236,1),(-32,-236,1),(-32,-184,0)):
+        for s in SIDES:
+            a,b=(x,z+2*s) if along_x else (x+2*s,z)
+            h=level(p.variant,b)
+            if p.get(a,h+1,b)!='air' or p.get(a,h,b)=='air' or h!=level(p.variant,b+1):
+                continue
+            p.set(a,h,b,'sea_lantern')
+            for k in SIDES:
+                u,v=(a+k,b) if along_x else (a,b+k)
+                if p.get(u,h,v) in (STONE,ASHLAR,SILL,TIE):
+                    p.set(u,h,v,'dark_prismarine')

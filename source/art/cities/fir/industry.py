@@ -110,9 +110,10 @@ def sawmill(p):
             for k in range(6):
                 p.post(s*(5-k),z,16+k,17+k,TIE)
     roof(p,13,0,9,16)
-    p.fill(-10,1,-13,-5,5,-13,BOARD)
+    p.fill(-10,1,-12,-3,5,-12,BOARD)
     p.fill(-10,1,-12,-10,5,0,FACING)
-    bedroom(p,10,12,'sawyer','toolsmith','fir_logging')
+    with p.here(-2,0,0):
+        bedroom(p,8,12,'sawyer','toolsmith','fir_logging')
     sideboard(p,-9,3,6,'flower_pot')
     logstack(p,8,-11,12,courses=2,axis='z')
     # Split timbers and the channel of the saw table.
