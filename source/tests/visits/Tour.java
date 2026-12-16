@@ -34,6 +34,15 @@ public final class Tour {
  static volatile boolean ready;
  static volatile String error;
  static long began,frame,serverStart;
+ // One monotonic clock across a walk and its following purchase. Keep
+ // observations on the client thread and flush outside the sampled step.
+ static final long origin=System.nanoTime();
+ static final List<String> access=new ArrayList<>();
+ static boolean morning,entryClear,atCounter;
+ static void mark(String event){
+    long stamp=event.equals("start")?began:System.nanoTime();
+    access.add(name+"\t"+event+"\t"+(stamp-origin)/1000L);
+ }
  static int frames;
  static boolean openingAnother;
  static long secondSeed;
@@ -91,6 +100,10 @@ public final class Tour {
     for(Long p;(p=ticks.poll())!=null;)current.add(p);
     append("server",current);append("frame",frameTimes);frameTimes.clear();
     log("finish "+name+" ms="+(System.nanoTime()-began)/1000000+" player="+mc.player.position());
+    if(!access.isEmpty()){
+        Files.write(dir.resolve("access.tsv"),access,StandardOpenOption.CREATE,StandardOpenOption.APPEND);
+        access.clear();
+    }
     name=null;
  }
  static void append(String kind,List<Long> data)throws Exception{
@@ -156,6 +169,9 @@ public final class Tour {
     if(commands.isEmpty()){next(90);return;}
     cmd=commands.remove().split(" +");name=cmd[1];began=System.nanoTime();
     ticks.clear();frameTimes.clear();
+    morning=cmd[0].equals("walk")&&cmd[4].equals("morning");
+    entryClear=atCounter=false;
+    if(morning||cmd[0].equals("trade")||cmd[0].equals("serve")||cmd[0].equals("reach"))mark("start");
     log("begin "+String.join(" ",cmd));
     site=site(n(2),n(3));
     if(campaign()&&!Set.of("start","kelp","harvest","travel","reach","trade","guide","sod","lamp","foot").contains(cmd[0]))
@@ -287,6 +303,17 @@ public final class Tour {
         expect(error==null,error);
         expect(mc.gameDirectory.toPath().toAbsolutePath().normalize().equals(dir.toAbsolutePath().normalize()),"isolated instance");
         if(++idle%500==0)log("status "+(mc.player==null?mc.screen:mc.player.position())+" "+name+" "+(walk==null?"":walk.status()));
+        if(step==6&&morning&&ready&&!entryClear&&walk.clearThrough(mc.level,2)){
+            mark("clear");entryClear=true;
+        }
+        if(step==35&&ready&&!atCounter){
+            var delta=mc.player.position().subtract(goal);
+            var pos=mc.player.chunkPosition();
+            if(Math.abs(delta.x)<.5&&Math.abs(delta.z)<.5&&Math.abs(delta.y)<=1.5&&
+               mc.level.getChunkSource().getChunkNow(pos.x,pos.z)!=null){
+                mark("counter");atCounter=true;
+            }
+        }
         if(mc.getOverlay()!=null||delay-->0)return;
         if(++age>6000&&step!=7&&step!=8&&step!=20&&step!=21&&step!=22&&step!=31)throw new AssertionError("timeout "+step+" "+name+" "+mc.screen);
         if(mc.screen instanceof ConfirmScreen q&&q.getTitle().toString().contains("backupQuestion.experimental")){
@@ -330,9 +357,24 @@ public final class Tour {
             if(ready&&age>80&&mc.player.position().distanceToSqr(goal)>1.0){
                 log("reset staging position before route");age=0;steady=0;position(walk.start(),yaw,0,n(5),false);return;
             }
-            if(settled()){log("walk starting "+walk.start()+" goal="+walk.goal()+" steps="+walk.steps());next(7);}}
+            if(settled()){
+                if(morning)mark("steady");
+                log("walk starting "+walk.start()+" goal="+walk.goal()+" steps="+walk.steps());next(7);
+            }
+        }
         case 7 -> {
-            if(walk.tick(mc)){
+            int before=walk.lastVia();
+            boolean finished=walk.tick(mc);
+            // morning.py exports the outside start, south gate, inside and desk.
+            if(morning&&walk.lastVia()!=before){
+                switch(walk.lastVia()){
+                    case 0 -> mark("outside");
+                    case 1 -> mark("gate");
+                    case 2 -> mark("inside");
+                    case 3 -> mark("counter");
+                }
+            }
+            if(finished){
                 log("walk end "+name+" "+walk.status()+" done="+walk.success()+" distance="+walk.distance()+" ticks="+walk.ticks());
                 if(!walk.success())failed=true;
                 shot(name);walk=null;next(4);
@@ -343,6 +385,7 @@ public final class Tour {
             if(state!=SurvivalWalk.State.WALKING){
                 log("travel "+state+" reason="+travel.reason()+" distance="+travel.distance()+" ticks="+travel.ticks()+" water="+travel.waterTicks());
                 if(state!=SurvivalWalk.State.ARRIVED){halt(travel.reason());travel=null;return;}
+                if(cmd[0].equals("reach"))mark("counter");
                 shot(name);travel=null;next(4);
             }
         }
@@ -400,7 +443,7 @@ public final class Tour {
         case 34 -> {
             if(Shopping.coins(mc)==10000){log("trial budget "+Shopping.bag(mc));next(4);}
         }
-        case 35 -> {if(settled()){buying=new Shopping(mc,cmd,site);next(20);}}
+        case 35 -> {if(settled()){mark("steady");buying=new Shopping(mc,cmd,site);next(20);}}
         case 36 -> {if(settled()){ride.place();next(37);}}
         case 37 -> {if(ride.tick()){
             if(!ride.passed){halt("vehicle blocked");return;}
