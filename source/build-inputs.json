@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "baseline": "1.2.3",
+  "baseline": "1.2.5",
   "environment": {
     "os": "Windows x64",
     "compiler": "Microsoft OpenJDK 21.0.9+10-LTS",

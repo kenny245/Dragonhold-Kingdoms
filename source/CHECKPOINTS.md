@@ -1,5 +1,16 @@
 # Dragonhold Kingdoms · 正式版与源码记录 / Release and source history
 
+## 正式版 · [v1.2.5](https://github.com/kenny245/Dragonhold-Kingdoms/releases/tag/v1.2.5) · 七国与商路 / Seven Realms and Trade Routes
+
+[第一次远行](P4-PLAY.md) · [升级与回退](P4-MIGRATION.md) · [P4 验收](P4-ACCEPTANCE.md) · [P4.5 复核与样本](P45.md) · [复建步骤](README.md)
+
+- **本版变化**　合入 [P4](https://github.com/kenny245/Dragonhold-Kingdoms/commit/f477fb2) 和 [P4.5](https://github.com/kenny245/Dragonhold-Kingdoms/commit/e6b4a4c528dcc6f47fb841fe5127ba1fa7d20ee8)。七国王都、地区商铺、商队、特色边镇、王朝和条约进入正式版。新大陆七都及龙冠会面点水平中心间距至少 5,000 格，沿途可生成六个独立势力聚落。旧世界沿用原规划。
+- **维护成本**　沿用审查包的存档与协议。大陆规划 2 兼读 1，拓境账本 20、司法账本 2、商业账本 3、拓境志协议 14、大陆图志协议 6。回退请恢复升级前的完整世界和原程序。
+- **验证结果**　核验 74 份构建输入。正式包与 P4.5 候选包的 994 个条目逐项比对，281 个编译类和资源完全相同，只有 `META-INF/MANIFEST.MF` 和 `META-INF/mods.toml` 的版本号变更。沿用候选阶段的地形取样、推演和无头 Forge 实地检查。发布时未另开客户端或重新跑地形模组组合。
+- **检查点建议**　后续开发基于 `v1.2.5`。需要观察远行成本和外交节奏。合成经营地块的对照中远征总数下降 18.1%，不能据此预测某一真实存档的国境变化。
+
+`DragonholdKingdoms-1.2.5-forge-1.18.2.jar` · 33,207,757 bytes · SHA-256 `8a1e360131dc080ad34b42338304a6c3917e8d0901fe75886d20be7c48e44b1e`
+
 ## 正式版 · [v1.2.3](https://github.com/kenny245/Dragonhold-Kingdoms/releases/tag/v1.2.3) · 王冠与封臣 / Crown and Vassals
 
 [单 JAR 开局与地形设置](P25.md) · [领主、王令与继承](P3.md) · [整合修复对照](INTEGRATION.md) · [复建与复验](README.md)

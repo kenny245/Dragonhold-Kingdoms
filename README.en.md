@@ -1,8 +1,6 @@
 # Dragonhold Kingdoms · 龙冠诸国
 
-> Local P4 candidate. See the [build instructions](source/README.md) and [checkpoint record](source/P4.md). The download link below still points to the published 1.2.3 release.
-
-[简体中文](README.md)　·　English　·　[Download the 1.2.3 JAR](https://github.com/kenny245/Dragonhold-Kingdoms/releases/download/v1.2.3/DragonholdKingdoms-1.2.3-forge-1.18.2.jar)　·　[Release notes](https://github.com/kenny245/Dragonhold-Kingdoms/releases/tag/v1.2.3)　·　[SHA-256](SHA256SUMS)　·　[Report an issue](https://github.com/kenny245/Dragonhold-Kingdoms/issues)
+[简体中文](README.md)　·　English　·　[Download the 1.2.5 JAR](https://github.com/kenny245/Dragonhold-Kingdoms/releases/download/v1.2.5/DragonholdKingdoms-1.2.5-forge-1.18.2.jar)　·　[Release notes](https://github.com/kenny245/Dragonhold-Kingdoms/releases/tag/v1.2.5)　·　[SHA-256](SHA256SUMS)　·　[Report an issue](https://github.com/kenny245/Dragonhold-Kingdoms/issues)
 
 **Minecraft Java 1.18.2 · Forge 40.3.12 · Java 17 · Singleplayer**
 
@@ -10,7 +8,17 @@
 
 Seven neighboring realms choose land based on terrain, water and supplies. A line of tents can grow into a walled town. Ride back through the same valley a few days later and you might find a new banner above the gate.
 
-## 1.2.3 · Crown and Vassals
+## 1.2.5 · Seven Realms and Trade Routes
+
+Before hauling wheat from Sungrain to Ironridge, check how much the workshops will buy and what they will pay. Stop at Reed Quay or Windsalt Market to restock. At Ironridge, climb the rock gallery and spend your earnings on a forged lantern.
+
+- **New worlds.** The seven capitals and the Dragonhold meeting point are at least 5,000 blocks apart, measured between centers on the horizontal plane. Each realm has distinctive architecture, villages, outposts and frontier towns. Jadeport looks for a navigable channel. Ironridge can occupy a cliff, valley or plateau.
+- **Along the way.** Three independent factions can establish up to six additional settlements where the terrain permits. Watch for hostile camps and carry supplies for the gaps.
+- **Court and diplomacy.** Rulers can agree to trade pacts and truces. Treaties survive succession. The chronicles keep track of reigns and events on the frontier.
+
+[First journey](source/P4-PLAY.md) · [Seven capitals](source/P4-CITIES.md) · [Shops and currency](source/P4-MARKET.md) · [Dynasties and treaties](source/DYNASTIES.md) · [Northwind coordinates and checks](source/P45.md) (Chinese)
+
+### Crown and Vassals
 
 Your town has 100 grain. Its people need 80. You ask for 50, and the governor offers 20 now and the rest later. You can agree, insist on full payment, or ride out with wheat yourself. Your governor will remember whether you kept your word.
 
@@ -20,7 +28,7 @@ A visit to a fief and a second request for more time. The isolated client tests 
 
 ## Start with one JAR
 
-1. Put [DragonholdKingdoms-1.2.3-forge-1.18.2.jar](https://github.com/kenny245/Dragonhold-Kingdoms/releases/download/v1.2.3/DragonholdKingdoms-1.2.3-forge-1.18.2.jar) in your instance's `mods` folder. Keep one copy of Dragonhold Kingdoms. No starter world or extra mods are required. GitHub's source archives are for developers.
+1. Put [DragonholdKingdoms-1.2.5-forge-1.18.2.jar](https://github.com/kenny245/Dragonhold-Kingdoms/releases/download/v1.2.5/DragonholdKingdoms-1.2.5-forge-1.18.2.jar) in your instance's `mods` folder. Keep one copy of Dragonhold Kingdoms. No starter world or extra mods are required. GitHub's source archives are for developers.
 2. In **Singleplayer → Create New World**, keep **Default** terrain and **Generate Structures** enabled. Leave the seed blank, enter your own or click **Northwind** in the upper right. Click again to restore your previous choice.
 3. The seven realms expand on their own. Press **J → Tab** for the frontier atlas. Select the leftmost orange crown, click **未签令 · 签发** and confirm. Select a party and press **Enter** to track it. Surveying and relocation take time. One charter is enough.
 4. Press **J → Tab → 4** for the court. View the roster (名册) and succession (继承) right away. Once a camp is established, appoint a governor or keep direct rule under 封地. Use 财赋 to supply a town and check receipts. Read replies and petitions marked **!** under 王令.
@@ -31,11 +39,13 @@ Northwind uses seed `-5377699103830758403` with the orange meeting point at X 0,
 
 ### Upgrade an existing world
 
-**Quit Minecraft and back up the whole world and its original mods.** Replace the previous JAR with 1.2.3 and keep your terrain settings. An active Northwind save resumes with its existing charter and progress.
+**Quit Minecraft and back up the whole world and its original mods.** Replace the previous JAR with 1.2.5 and keep your terrain settings. An active Northwind save resumes with its existing charter and progress.
 
 In a supported survival save, open **J → Tab** in the Overworld as the host. Choose **确认开启拓境** to start the seven realms, or **暂不接入** to decide later. The orange charter is a separate decision. New border towns and roads use chunks generated after you opt in. If nearby plots are already explored, the settlers look farther afield within supply range. If there is no suitable land left, start another world for expansion.
 
-This release uses frontier ledger 15, justice ledger 2 and atlas protocol 9. **To roll back, restore the complete pre-upgrade world with its matching mods.** [Opt-in screen](images/p25-admit.png) · [Requirements and world settings](source/P25.md)
+**Start a new Default world for the new capitals and 5,000-block spacing.** Existing worlds keep their layouts, settlements and progress. They receive no retroactive relocations or extra stops. Keep the entire world `data` directory intact. See [migration notes](source/P4-MIGRATION.md).
+
+This release uses frontier ledger 20, justice ledger 2, commercial ledger 3, frontier protocol 14 and map protocol 6. **To roll back, restore the complete pre-upgrade world with its matching mods.** [Opt-in screen](images/p25-admit.png) · [Requirements and world settings](source/P25.md)
 
 ### Ruling from the court
 
@@ -86,7 +96,7 @@ For the 1.1 trailer, we started a fresh playthrough using that release’s two f
 
 - **Six construction phases.** Camps become farmsteads, workshops, villages, fortified towns and keeps. Builders lay approach roads and timber crossings where terrain permits. A mature settlement has six households and five guard posts.
 - **Working town life.** Thirteen vanilla professions get distinctive clothing and accessories. Villagers retain their normal beds, jobs and trades. Children and wandering traders have their own looks.
-- **A changing map.** Seven realms with a capital, village and outpost each, plus three independent factions, give you 24 permanent landmarks. Up to 28 new settlements can be founded by neighboring realms, or 32 with the orange crown enabled.
+- **A changing map.** Seven realms with a capital, village and outpost each, plus three independent factions, can provide up to 30 permanent landmarks beyond Dragonhold. Up to 28 new settlements can be founded by neighboring realms, or 32 with the orange crown enabled.
 - **Border wars.** Food and manpower fund expeditions. Local casualties can change the outcome. Conquered towns change colors and garrisons. A deserted settlement can recover. Original capitals and the player's territories stay out of annexation.
 
 ![Librarian, cartographer, cleric and leatherworker](images/people.png)
@@ -97,6 +107,9 @@ For the 1.1 trailer, we started a fresh playthrough using that release’s two f
 
 | Control | Action |
 | --- | --- |
+| J → M → C | View a visited district and find a counter. |
+| J → G | Read market letters. Confirm the current price and quantity at the shop. |
+| J → Tab → 4 → D / V | Open diplomacy or dynasties and succession at court. |
 | J → R → H | Open the atlas, view reputation and warrants, then read the rules. R returns to the previous page. |
 | J → Tab | Switch between the original map and the frontier |
 | 1 / 2 / 3 / 4 on the frontier | Holdings (拓境), history (国史), campaigns (战局), court (王廷) |
@@ -109,15 +122,15 @@ One economic turn takes roughly one minute at normal game speed. Sleeping advanc
 
 Full frontier play requires a Default Overworld with Generate Structures enabled. Superflat, single-biome worlds, other noise presets and custom world heights are outside the supported range. Turning off structures also disables new permanent outposts. The original Silver Tide capital stays as it was.
 
-We tested Terralith 2.2.6 with Cristel Lib 1.0.0, Biomes O’ Plenty 16.0.0.134 with TerraBlender 1.2.0.126, and Regions Unexplored 0.4.1_1 with the same TerraBlender version, each in a separate world. See [versions and settings](source/P25.md) and [construction, delivery and reload checks](source/INTEGRATION.md). Mixed terrain packs, switching generators mid-save and multiplayer servers remain untested.
+Earlier builds were tested with Terralith 2.2.6 with Cristel Lib 1.0.0, Biomes O’ Plenty 16.0.0.134 with TerraBlender 1.2.0.126, and Regions Unexplored 0.4.1_1 with the same TerraBlender version, each in a separate world. These checks were not repeated for the release build. See [terrain notes](source/P4-TERRAIN.md), [versions and settings](source/P25.md) and [construction, delivery and reload checks](source/INTEGRATION.md). Mixed terrain packs, switching generators mid-save and multiplayer servers remain untested.
 
-Ice and Fire 2.1.13 and Citadel 1.11.3 are optional. With them, scribes and their lecterns integrate with the economy, and spacing rules help keep new roosts away from towns. Initial terrain generation can cause short frame drops. Direct army commands, player-issued declarations of war and treaty negotiation are outside this release.
+Ice and Fire 2.1.13 and Citadel 1.11.3 are optional. With them, scribes and their lecterns integrate with the economy, and spacing rules help keep new roosts away from towns. Initial terrain generation can cause short frame drops. Press **D** at court to negotiate trade and truces or break a pact with an embargo. Direct army commands and unrestricted declarations of war remain unavailable.
 
 ## Contributing
 
 **The mod source, tests, original textures, building plans, terrain inputs and generators are available under the [MIT license](LICENSE).** [Build from source](source/README.md) · [Checkpoint and test records](source/CHECKPOINTS.md)
 
-The maintained release is 1.2.3. Earlier source tags remain available for reference. Minecraft, Forge and third-party works retain their own licenses.
+The maintained release is 1.2.5. Earlier source tags remain available for reference. Minecraft, Forge and third-party works retain their own licenses.
 
 Issues and pull requests are welcome. Include the version, steps from a known starting state, expected result and actual result. Please leave out account information, private configuration and personal worlds.
 
