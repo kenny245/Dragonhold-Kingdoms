@@ -13,7 +13,7 @@ from citypack import Writer, metadata
 from cityplan import CityPlan
 from marches import jobs
 from . import build, houses, interiors, landmarks, yards
-from .verify import segment
+from .verify import DOORS, segment
 
 
 # Local coordinates and look directions from the first in-game review (coast6 60..93).
@@ -177,7 +177,7 @@ def materials(p,changed):
 
 def view(p,changed):
     assert set(p.rooms)==set(CAMERAS)-{'audience_hall','beacon'}
-    shared = []
+    shared,entries = [],[]
     for label,pose in CAMERAS.items():
         x,y,z = pose[:3]
         assert footing(p.get(x,y-1,z)) and clear(p.get(x,y,z)) and clear(p.get(x,y+1,z)),label
@@ -187,7 +187,14 @@ def view(p,changed):
         hits = [a for a in first_hits(p.cells,pose) if a in targets]
         assert hits,('details hidden at previous review position',label)
         shared.append((len(hits),len(set(hits)),label))
+        face, = (side for side,keys in DOORS.items() if label in keys.split())
+        yaw = {'south':180,'north':0,'east':90,'west':270}[face]
+        entry = (*p.markers[label].stand,yaw,3)
+        visible = [a for a in first_hits(p.cells,entry) if a in targets]
+        assert visible,('details hidden at entrance',label)
+        entries.append((len(visible),len(set(visible)),label))
     print(' ',len(shared),'rooms visible, smallest changed silhouette',min(shared))
+    print(' ',len(entries),'doorways visible, smallest changed silhouette',min(entries))
 
 
 def trails(p):
