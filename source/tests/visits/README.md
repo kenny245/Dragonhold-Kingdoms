@@ -113,3 +113,7 @@ foreach ($seed in '-5377699103830758403','42','0','8339241314562614225','-518637
     if ($LASTEXITCODE) { throw "Visit failed $seed" }
 }
 ```
+
+### 复拍一座城的入口
+
+`python -B tests/visits/rooms.py $jar 2 B` 输出星钟城坡麓版的取景步骤和坐标表。用 `python -B tests/visits/visit.py game rooms2B` 从种子 42 复拍。程序从每栋首建房屋的门口找站位，优先取有遮盖、能看到生活用品和职业材料的角度。相邻两门很近时，自动选点可能拍到对街。已有实机复核的地点在各国的 `interiors_A.txt` 或 `interiors_B.txt` 里指定机位，仍须通过原门口到机位的无跳通路检查。没列出的地点继续自动选角。林环堡的誓环是露天集会场，场地中心没有屋顶。

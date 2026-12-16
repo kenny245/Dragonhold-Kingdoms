@@ -1,7 +1,8 @@
 """Find standing camera positions inside the actual candidate doorways.
 The results only prescribe angles to the separate graphical client.
 """
-from routes import packed_plan
+from routes import packed_plan, leg
+from cityplan import NATIONS
 from citycheck import clear,block,floor
 from collections import deque
 from pathlib import Path
@@ -83,6 +84,29 @@ def interior(plan,door):
     _,x,z,d=order[0]
     return (x,y,z,180,0,d,roof(x,z))
 
+def approved_angles(house,variant):
+    # Cover at the opposite shop can win the automatic framing score.
+    # These poses were checked at the named doors in a real test world.
+    file=Path(__file__).resolve().parents[2]/'art/cities'/NATIONS[house]/f'interiors_{variant}.txt'
+    angles={}
+    if file.exists():
+        for line in file.read_text(encoding='ascii').splitlines():
+            op,image,h,t,*coords=line.split()
+            if op!='look' or int(h)!=house or t!='0' or image in angles or len(coords)!=6:
+                raise ValueError(('invalid interior pose',file,line))
+            angles[image]=tuple(map(int,coords))
+    return angles
+
+
+def inspect_pose(plan,door,pose):
+    x,y,z,yaw,pitch,hour=pose
+    steps=leg(plan.cells,door.stand,(x,y,z),False,set())
+    if steps is None or not clear(plan.cells.get((x,y+1,z),'air')):
+        raise ValueError(('unreachable interior pose',door.id,pose))
+    roof=next((k for k in range(2,22) if floor(plan.cells.get((x,y+k,z),'air'))),0)
+    return x,y,z,yaw,pitch,len(steps),roof,hour
+
+
 if __name__=='__main__':
     a=argparse.ArgumentParser(description=__doc__)
     a.add_argument('packed',type=Path)
@@ -91,10 +115,14 @@ if __name__=='__main__':
     a.add_argument('--out',type=Path,default=Path(__file__).resolve().parents[2]/'.build/visits')
     opts=a.parse_args()
     p=packed_plan(opts.packed,opts.house,'capital',opts.variant)
+    angles=approved_angles(opts.house,opts.variant)
     views=[]
     for m in p.markers.values():
         if m.kind=='door' and m.phase==0:
-            views.append((m,*interior(p,m)))
+            pose=angles.pop(f'h{opts.house}_{m.id}',None)
+            view=inspect_pose(p,m,pose) if pose else (*interior(p,m),6400)
+            views.append((m,*view))
+    if angles:raise ValueError(('unknown entrance',sorted(angles)))
     left=views[:]
     x=z=0
     order=[]
@@ -108,8 +136,8 @@ if __name__=='__main__':
     with path.with_suffix('.csv').open('w',encoding='utf-8-sig',newline='') as output,path.with_suffix('.txt').open('w',encoding='ascii') as sequence:
         sheet=csv.writer(output)
         sheet.writerow(['house','variant','building','district','use','door','camera','yaw','pitch','steps','roof','image'])
-        for m,x,y,z,yaw,pitch,d,r in order:
+        for m,x,y,z,yaw,pitch,d,r,hour in order:
             img=f'h{opts.house}_{m.id}'
             sheet.writerow([opts.house,opts.variant,m.id,m.district,m.profile,str(m.stand),str((x,y,z)),yaw,pitch,d,r,img+'.png'])
-            sequence.write(f'look {img} {opts.house} 0 {x} {y} {z} {yaw} {pitch} 6400\n')
-    print(path.name,'door frames',len(order),'no roof above position',[(m.id,m.profile)for m,*rest,r in order if r==0])
+            sequence.write(f'look {img} {opts.house} 0 {x} {y} {z} {yaw} {pitch} {hour}\n')
+    print(path.name,'door frames',len(order),'no roof above position',[(m.id,m.profile)for m,*rest,r,hour in order if r==0])
