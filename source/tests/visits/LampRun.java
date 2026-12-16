@@ -107,10 +107,18 @@ final class LampRun {
                 mc.options.keyAttack.setDown(false);
                 if(count!=1&&ticks>25){
                     if(walk==null){
+                        // A falling item can roll past the block it came from.
+                        var items=mc.level.getEntitiesOfClass(net.minecraft.world.entity.item.ItemEntity.class,
+                            new AABB(at).inflate(5),e->e.getItem().is(lamp));
+                        if(items.size()!=1)return false;
+                        var drop=items.get(0).blockPosition();
+                        Tour.log("walk to the visible drop at "+drop);
                         walk=new SurvivalWalk(Tour.dir.resolve(label+"-pickup.csv"));
-                        walk.start("dropped item",at,0,4);
+                        walk.start("dropped item",drop,0,2);
                     }
-                    if(walk.tick(mc)!=SurvivalWalk.State.WALKING&&ticks>70)return stop("missed pickup");
+                    var motion=walk.tick(mc);
+                    if(motion==SurvivalWalk.State.BLOCKED)return stop("missed pickup");
+                    if(motion==SurvivalWalk.State.ARRIVED&&ticks%20==0)walk=null;
                 }
                 if(count==1){
                     if(walk!=null)walk.stop(mc);

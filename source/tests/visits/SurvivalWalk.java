@@ -115,8 +115,9 @@ public final class SurvivalWalk {
 
     static boolean overhead(Terrain g,Point a,Point b) {
         if(b.h-a.h<=9 || b.stair || a.wet) return true;
-        // A full-block jump peaks about one and a quarter blocks above take-off.
-        for(int y=(a.h+15)>>4;y<=((a.h+BODY+20-1)>>4);y++)
+        // A ceiling clips the apex. A three-block corridor still leaves
+        // headroom to ascend one ordinary block.
+        for(int y=(a.h+15)>>4;y<=((b.h+BODY-1)>>4);y++)
             if(g.cell(a.x,y,a.z)!=AIR) return false;
         return true;
     }

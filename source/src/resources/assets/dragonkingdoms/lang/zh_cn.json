@@ -480,6 +480,7 @@
  "dragonkingdoms.atlas.trade.controls": "方向键或滚轮选线   ·   回车或右键指引至终点",
  "dragonkingdoms.atlas.trade.via": "驿路中转   %s   ·   %s",
  "dragonkingdoms.atlas.extension": "城郊工地",
+ "dragonkingdoms.atlas.yard.back": "返回   Y / Esc",
  "dragonkingdoms.atlas.yard.short": "扩建 Y",
  "dragonkingdoms.atlas.yard.title": "城郊营造册",
  "dragonkingdoms.atlas.yard.industry": "产业工场",
@@ -500,11 +501,11 @@
  "dragonkingdoms.atlas.yard.work": "正在施工，离开时保留进度",
  "dragonkingdoms.atlas.yard.gate": "先前往城门",
  "dragonkingdoms.atlas.yard.track": "前往",
- "dragonkingdoms.atlas.yard.cost": "国库备料　木 %s　石 %s",
- "dragonkingdoms.atlas.yard.paid": "国库已付　木 %s　石 %s",
- "dragonkingdoms.atlas.yard.at": "受阻位置　%s　%s　%s",
+ "dragonkingdoms.atlas.yard.cost": "国库备料  木 %s  石 %s",
+ "dragonkingdoms.atlas.yard.paid": "国库已付  木 %s  石 %s",
+ "dragonkingdoms.atlas.yard.at": "受阻位置  %s  %s  %s",
  "dragonkingdoms.atlas.yard.perk.1": "完工后市场也可购买本国工坊货品",
  "dragonkingdoms.atlas.yard.perk.2": "完工后旅馆也可换币、打听道路",
  "dragonkingdoms.atlas.yard.note": "王国自行备料。到场后分段施工，遇到阻碍暂停，清障后恢复。",
- "dragonkingdoms.atlas.yard.keys": "上下选择王都　·　左右选择工地　·　回车指路　·　Tab 返回"
+ "dragonkingdoms.atlas.yard.keys": "上下选择王都  ·  左右选择工地  ·  回车指路  ·  Tab 返回"
 }

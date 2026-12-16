@@ -60,6 +60,7 @@ public final class Tour {
  static LampRun lamp;
  static ReadAtlas atlas;
  static Ride ride;
+ static BlockPos sod;
  static SurvivalWalk travel;
  static final List<Long> frameTimes=new ArrayList<>();
  static final java.util.concurrent.ConcurrentLinkedQueue<Long> ticks=new java.util.concurrent.ConcurrentLinkedQueue<>();
@@ -157,7 +158,7 @@ public final class Tour {
     ticks.clear();frameTimes.clear();
     log("begin "+String.join(" ",cmd));
     site=site(n(2),n(3));
-    if(campaign()&&!Set.of("start","kelp","harvest","travel","reach","trade","guide","settle","lamp","foot").contains(cmd[0]))
+    if(campaign()&&!Set.of("start","kelp","harvest","travel","reach","trade","guide","sod","lamp","foot").contains(cmd[0]))
         throw new IllegalStateException("No staging in campaign "+cmd[0]);
     switch(cmd[0]){
         case "start" -> {
@@ -185,6 +186,19 @@ public final class Tour {
             Shopping.freeHand(mc);
             travel.start(name,target,0,1);
             log("reach "+cmd[4]+" "+target);next(8);
+        }
+        case "sod" -> {
+            // One grass block at a natural cave exit. This is never an
+            // option for a city route, a marked site or a player's world.
+            sod=new BlockPos(n(4),n(5),n(6));
+            expect(campaign()&&mc.gameMode.getPlayerMode()==GameType.SURVIVAL&&mc.level.getBlockState(sod).is(net.minecraft.world.level.block.Blocks.GRASS_BLOCK),"natural bank");
+            for(var point:Gazette.client.chart())expect(Math.abs(point.x()-sod.getX())>point.envelope()||
+                Math.abs(point.z()-sod.getZ())>point.envelope(),"outside every settlement");
+            expect(Chronicle.current!=null&&Chronicle.current.towns.stream().noneMatch(t->
+                Math.abs(t.x-sod.getX())<=72&&Math.abs(t.z-sod.getZ())<=72),"outside every town");
+            Shopping.freeHand(mc);
+            expect(mc.player.getMainHandItem().isEmpty(),"empty hand");
+            next(38);
         }
         case "foot" -> {
             travel=new SurvivalWalk(dir.resolve(name+".csv"));
@@ -355,6 +369,18 @@ public final class Tour {
         case 35 -> {if(settled()){buying=new Shopping(mc,cmd,site);next(20);}}
         case 36 -> {if(settled()){ride.place();next(37);}}
         case 37 -> {if(ride.tick()){ride=null;next(4);delay=20;}}
+        case 38 -> {
+            if(!mc.level.getBlockState(sod).is(net.minecraft.world.level.block.Blocks.GRASS_BLOCK)){
+                mc.options.keyAttack.setDown(false);
+                if(!mc.level.getBlockState(sod).isAir()){halt("unexpected bank");return;}
+                log("dug one grass block at "+sod+" using empty hand");
+                shot(name);next(4);
+            }else if(age>160||!Shopping.aim(mc,sod,.45)){
+                mc.options.keyAttack.setDown(false);halt("bank not in reach");
+            }else if(age>4&&mc.hitResult instanceof net.minecraft.world.phys.BlockHitResult hit&&hit.getBlockPos().equals(sod)){
+                mc.options.keyAttack.setDown(true);
+            }
+        }
         case 90 -> {mc.options.hideGui=false;mc.setScreen(null);mc.level.disconnect();mc.clearLevel(new TitleScreen());next(91);}
         case 91 -> {if(mc.getSingleplayerServer()!=null)return;step=100;log((failed?"STOPPED ":"PASS ")+mode);mc.stop();}
         }
