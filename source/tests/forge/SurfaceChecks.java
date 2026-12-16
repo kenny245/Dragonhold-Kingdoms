@@ -19,7 +19,7 @@ final class SurfaceChecks {
         CityChecks.load(x,hearth,2);
         var plan=Blueprint.forSite(site);
         int checked=0,changed=0,lava=0,fire=0;
-        for(int a=-14;a<=14;a++)for(int b=13;b<=40;b++){
+        for(int a=-15;a<=15;a++)for(int b=12;b<=41;b++){
             var col=plan.column(a,b);
             var origin=site.at(a,0,b);
             if(col!=null)for(int n=0;n<col.heights.length;n++){
