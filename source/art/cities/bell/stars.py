@@ -1,9 +1,9 @@
 """Open dial, low book galleries, map bridge and the meridian instrument."""
 from math import isqrt
-from marches import bark, front, lamp, slab, stair
-from .masonry import (COPPER, DIAL, GOLD, GLASS, GRILLE, INDIGO, LAMP, LIME, MAGENTA,
-                      PINE, QUARTZ, SIDES, SKY, STONE, TURQUOISE, VIOLET, WHITE, WOOD,
-                      arch, cache, desk, door, flight, pendant, pier, resident, screen, star)
+from marches import bark, lamp, slab, stair
+from .masonry import (COPPER, DIAL, GOLD, GLASS, GRILLE, INDIGO, LAMP, LIME, MAGENTA, PINE,
+                      QUARTZ, SIDES, SKY, STONE, TURQUOISE, VIOLET, WHITE, WOOD, arch, cache,
+                      desk, door, flight, pendant, resident, screen, star)
 from .portal import DARK, GATE_Z, LEVELS, portal
 from .tower import BRIDGE, TOWER_Z, octagon, tower
 
@@ -67,13 +67,13 @@ def arcade(p):
 
 def drawing_bridge(p):
     """A single masonry span between two bearing walls. The lower street uses x=32."""
-    p.line(17, 0, -3, 40, 3, STONE)
+    p.line(17, 0, -3, 39, 3, STONE)
     for z in (-3, 0, 3):
         arch(p, 28, z, 9, BRIDGE-2, trim='bricks')
         for x in (19, 37):
             p.fill(x-1, 1, -3, x+1, 6, 3, 'bricks')
             p.line(x-1, 6, -3, x+1, 3, QUARTZ)
-    for x in range(17, 41):
+    for x in range(17, 40):
         p.line(x, BRIDGE-1, -3, x, 3, bark('dark_oak', 'z'))
         p.line(x, BRIDGE, -3, x, 3, QUARTZ)
         p.set(x, BRIDGE, 0, COPPER if x%2 else GOLD)
@@ -210,6 +210,9 @@ def stars(p):
             star(p, x, 0)
         with p.here(0, 0, GATE_Z):
             portal(p)
+            # In the full city, avoid rival job sites in these unstaffed alcoves.
+            p.set(-13, 1, 0, 'bookshelf')
+            p.set(13, 1, 0, WHITE)
         with p.here(0, 0, TOWER_Z):
             tower(p)
             with p.here(0, BRIDGE, 0):

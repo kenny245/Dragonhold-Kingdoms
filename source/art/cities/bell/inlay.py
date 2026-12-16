@@ -1,10 +1,10 @@
 """House courts and the east production street, from dry materials to cut-glass samples."""
-from marches import bark, front, lamp, slab, stair
+from marches import bark, front, slab
 from .bazaar import service
-from .houses import dwelling, kitchen, specimen
-from .masonry import (COPPER, GLASS, GOLD, GRILLE, INDIGO, INLAY, LAMP, LANE, LIME, MAGENTA,
-                      PINE, QUARTZ, SIDES, STONE, TURQUOISE, VIOLET, WHITE, WOOD, arch, cache,
-                      desk, door, flight, lightwell, pendant, pier, resident, screen, shell, star)
+from .houses import dwelling
+from .masonry import (COPPER, GLASS, INDIGO, INLAY, LAMP, LANE, MAGENTA, QUARTZ, SIDES, STONE,
+                      TURQUOISE, VIOLET, WHITE, WOOD, arch, cache, desk, door, lightwell, pendant,
+                      pier, resident, screen, shell, star)
 from .portal import DARK, LEVELS
 from .streets import avenue, court, garden
 
@@ -103,6 +103,7 @@ def turning_table(p):
         for z in (-8, -5, 1):
             p.line(s*5, 1, z, s*6, z+1, COPPER if s > 0 else 'white_wool')
             p.set(s*6, 2, z, STONE)
+    star(p, 0, 0, size=2)
     p.mark('delivery', 'inlay_freight', (0, 1, 0), 'inlay_freight', district=INLAY)
 
 
@@ -136,7 +137,7 @@ def inlay(p):
         for z in (17, 28, 53, 71, 100):
             star(p, 113, z)
     for x, z, w, d in ((119, 85, 3, 4), (155, 82, 3, 4), (177, 49, 5, 3),
-                       (106, 22, 4, 4), (83, 100, 3, 3)):
+                       (106, 22, 4, 4)):
         garden(p, x, z, w, d)
 
 

@@ -1,11 +1,11 @@
 """The paper works and the pack station. All expansion work begins above an existing yard."""
-from marches import bark, front, lamp, slab, stair
-from .houses import dwelling, specimen
-from .masonry import (CARAVAN, COPPER, GLASS, GOLD, GRILLE, INDIGO, LAMP, LIME, PAPER, PINE,
-                      QUARTZ, SIDES, STONE, TURQUOISE, VIOLET, WHITE, WOOD, arch, cache,
-                      desk, door, flight, lightwell, pendant, pier, resident, screen, shell, star)
+from marches import bark, lamp, slab
+from .houses import dwelling
+from .masonry import (CARAVAN, COPPER, GLASS, GRILLE, INDIGO, LAMP, PAPER, PINE, QUARTZ, STONE,
+                      TURQUOISE, WOOD, arch, cache, door, flight, lightwell, pendant, pier,
+                      resident, screen, shell, star)
 from .portal import DARK, LEVELS
-from .streets import avenue, court, garden, grove
+from .streets import avenue, court, grove
 
 
 def airer(p, x, z, width=5):
@@ -161,12 +161,14 @@ def caravan(p):
     court(p, 213, 15, 261, 42, trim='coarse_dirt', cut=5)
     court(p, 241, 72, 269, 96, trim=PINE, cut=5)
     avenue(p, 226, 12, 226, 42, 2)
+    avenue(p, 268, 62, 268, 92, 2)
     with p.here(0, low, 0):
         with p.here(232, 0, 81, 2):
             dwelling(p, 'dispatch', CARAVAN, 'leatherworker', 10, 9, 'vault', True,
                      porch=2, public=True)
         with p.here(257, 0, 83):
             caravan_loft(p)
+        star(p, 268, 84)
         with p.here(234, 0, 46):
             dwelling(p, 'ink_manifest', CARAVAN, 'scribe', 9, 6, 'flat', False,
                      porch=2, public=True)

@@ -1,10 +1,10 @@
-"""The open courts of Mistbell village and the cross-road belfry at Far Chime Pass."""
+"""The open courts of Mistbell village and the cross-road belfry at Echo Pass."""
 from marches import bark, front, lamp, slab, stair
 from .houses import dwelling, kitchen, specimen
 from .masonry import (COPPER, GLASS, GOLD, GRILLE, INDIGO, KEEP, LAMP, LIME, MAGENTA, PINE,
-                      QUARTZ, SIDES, STONE, TURQUOISE, VILLAGE, VIOLET, WHITE, WOOD, arch, bed,
-                      cache, counter, desk, door, flight, lightwell, pendant, pier, resident,
-                      screen, shell, star)
+                      QUARTZ, SIDES, STONE, TURQUOISE, VILLAGE, VIOLET, WOOD, arch, cache,
+                      counter, desk, door, flight, lightwell, pendant, pier, resident, screen,
+                      shell, star)
 from .outskirts import airer
 from .portal import DARK, rosette
 from .streets import grove
@@ -131,6 +131,7 @@ def village(p):
 def gate_gallery(p):
     p.line(-23, 0, 4, 23, 23, STONE)
     p.line(-4, 0, 4, 4, 23, QUARTZ)
+    star(p, 0, 10, size=2)
     # Long through spans with massive lateral abutments. Two open stairs reach the bridge.
     for z in (13, 17, 21):
         arch(p, 0, z, 5, 10)

@@ -1,7 +1,7 @@
 """Six additive stages. Keep the inherited cabin, crop, quarry and patrol coordinates."""
 from marches import bark, front, lamp, slab
-from .masonry import (GLASS, GOLD, INDIGO, LAMP, MAGENTA, QUARTZ, TURQUOISE, VIOLET, WOOD,
-                      arch, cache, lightwell, pier)
+from .masonry import (GLASS, INDIGO, LAMP, MAGENTA, QUARTZ, TURQUOISE, VIOLET, WOOD, arch, cache,
+                      lightwell, pier)
 from .portal import DARK, SIDES, rosette
 
 
@@ -19,6 +19,8 @@ def field_desks(p):
         p.line(7*s, 5, -5, 9*s, -1, INDIGO)
         p.line(8*s, 5, -5, 8*s, -1, GLASS)
     p.rank = 2
+    p.line(-18, 0, 6, -18, 17, QUARTZ)
+    p.line(-18, 0, 17, -6, 17, QUARTZ)
     # Keep the crosswalk at z=5 clear. The farmhouse entrance faces the grain.
     cache(p, 'dried_leaf', 'bell_farm', 'local', -12, 1, 4, 'east')
     for x in (-17, -13):
@@ -26,6 +28,9 @@ def field_desks(p):
     p.line(-17, 5, 4, -13, 4, bark('spruce', 'x'))
     p.fill(-16, 3, 4, -14, 4, 4, 'white_wool')
     p.rank = 3
+    # At phase 5 the gate buttress closes the short approach to the quarry
+    # at x=8. The outside path remains on authored ground through phase 6.
+    p.line(18, 0, 6, 18, 18, QUARTZ)
     # Keep all of z=18 free for quarry work, including the approach from the west.
     p.line(11, 0, 19, 16, 19, QUARTZ)
     for x in (11, 16):
@@ -78,7 +83,7 @@ def crown_gate(p):
         p.post(0, z, 16, 17, 'bricks')
     p.line(-2, 26, 20, 2, 24, DARK)
     p.line(0, 24, 20, 0, 24, bark('spruce', 'z'))
-    p.post(0, 22, 22, 23, 'chain')
+    p.set(0, 23, 22, 'chain')
     p.set(0, 21, 22, front('bell', 'south', 'attachment=ceiling'))
     p.set(0, 22, 22, WOOD)
     lightwell(p, 0, 22, 26, 2)
