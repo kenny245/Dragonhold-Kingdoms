@@ -146,7 +146,7 @@ def workrooms(p):
     p.set(-7, 2, 3, lamp(False))
     for x in (-4, 4):
         p.line(x, 1, -8, x, -5, stair('spruce', 'west' if x < 0 else 'east'))
-    p.mark('sight', 'plummet', (-6, 1, 0), district='dial')
+    p.mark('sight', 'plummet', (-6, 1, 0), district='bell_dial')
 
     # A second skin of bookscreens hides the recessed archive from the landing.
     p.fill(-7, 11, -7, 3, 14, -7, 'bookshelf')
@@ -162,8 +162,8 @@ def workrooms(p):
         for dz in SIDES:
             p.set(-6, 10, z+dz, TURQUOISE)
     p.set(-6, 11, -5, front('chest', 'south', 'type=single'))
-    p.mark('loot', 'ephemeris', (-6, 11, -5), 'explore', (-6, 11, -4), 'dial')
-    p.mark('sight', 'indices', (3, 11, 5), district='dial')
+    p.mark('loot', 'ephemeris', (-6, 11, -5), 'explore', (-6, 11, -4), 'bell_dial')
+    p.mark('sight', 'indices', (3, 11, 5), district='bell_dial')
 
     # East-facing map room. The cabinet and drafting bench leave a five-wide exit.
     p.fill(-6, 21, -4, -6, 23, 4, 'bookshelf')
@@ -174,7 +174,7 @@ def workrooms(p):
     p.set(4, 21, 4, 'cartography_table')
     p.set(6, 22, 4, lamp(False))
     p.line(4, 21, 6, 5, 6, stair('spruce', 'south'))
-    p.mark('sight', 'drafting', (4, 21, 3), district='dial')
+    p.mark('sight', 'drafting', (4, 21, 3), district='bell_dial')
 
     # Calibration room. Twelve pale marks count toward the gold star in the south wall.
     for x, z in ((0, 6), (3, 5), (5, 3), (6, 0), (5, -3), (3, -5)):
@@ -184,7 +184,7 @@ def workrooms(p):
         p.line(7*side, 31, -4, 7*side, 4, 'chiseled_quartz_block')
         for z in (-3, 0, 3):
             p.set(7*side, 32, z, lamp(False) if not z else 'waxed_cut_copper')
-    p.mark('sight', 'clock', (5, 31, 0), district='dial')
+    p.mark('sight', 'clock', (5, 31, 0), district='bell_dial')
 
 
 def bridge_head(p):
@@ -198,7 +198,7 @@ def bridge_head(p):
         p.line(x, BRIDGE-1, -3, x, 3, bark('dark_oak', 'z'))
     for z in SIDES:
         p.set(15, BRIDGE, z*2, LAMP)
-    p.mark('sight', 'bridge_head', (15, BRIDGE+1, 0), district='dial')
+    p.mark('sight', 'bridge_head', (15, BRIDGE+1, 0), district='bell_dial')
 
 
 def belfry(p):
@@ -235,7 +235,7 @@ def belfry(p):
     p.set(0, 66, 0, 'lightning_rod')
     # The downhill sightline grazes the edge of the deck below the railing.
     p.line(-1, DECK, 13, 1, 13, 'light_blue_stained_glass')
-    p.mark('landmark', 'star_belfry', (0, DECK+1, 12), district='dial')
+    p.mark('landmark', 'star_belfry', (0, DECK+1, 12), district='bell_dial')
 
 
 def tower(p):
@@ -250,4 +250,4 @@ def tower(p):
     workrooms(p)
     bridge_head(p)
     belfry(p)
-    p.mark('door', 'tower_door', (0, 1, 12), 'clocktower', district='dial')
+    p.mark('door', 'tower_door', (0, 1, 12), 'clocktower', district='bell_dial')

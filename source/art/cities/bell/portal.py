@@ -130,7 +130,7 @@ def reading_bay(p, archive):
     p.set(13, 1, 0, front('lectern', 'west') if archive else 'cartography_table')
     p.set(13, 1, 2, 'dark_oak_planks')
     p.set(13, 2, 2, lamp(False))
-    p.mark('sight', 'iwan_books' if archive else 'iwan_map', (12, 1, 0), district='dial')
+    p.mark('sight', 'iwan_books' if archive else 'iwan_map', (12, 1, 0), district='bell_dial')
 
 
 def portal(p):
@@ -141,4 +141,4 @@ def portal(p):
     for r in (0, 2):
         with p.here(0, 0, 0, r):
             reading_bay(p, r == 2)
-    p.mark('landmark', 'star_iwan', (0, 1, 5), district='dial')
+    p.mark('landmark', 'star_iwan', (0, 1, 5), district='bell_dial')
