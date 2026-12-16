@@ -1,0 +1,7 @@
+look grove_roof 4 0 -5 34 50 196 32 5000
+look grove_work 4 0 2 1 34 135 8 5900
+look grove_side 4 0 0 1 29 285 0 6300
+fund purse 0 0
+serve grove_sale 4 0 royal sample 1
+look grove_reopen 4 0 2 1 34 135 8 6100
+observe workshop_saved 4 0 gc

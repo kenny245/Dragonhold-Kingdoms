@@ -3,11 +3,46 @@ package realm.kingdoms;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.*;
 import net.minecraft.world.level.material.Fluids;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import static realm.kingdoms.ForgeCheck.say;
 
 /** Seed 42. Inspect the same columns as the saved field, port and high pass
  * from the graphical inspection, then actually tick the water beside the crop. */
 final class SurfaceChecks {
+    /** A lake from an adjacent chunk once stripped a workshop floor.
+     * A gate visit or walking the street did not reveal the fire underneath. */
+    static void workshop(WorldChecks x){
+        x.verify(x.w.getSeed()==42,"forest regression seed");
+        var hearth=new BlockPos(5469,64,-511);
+        var site=x.watch.chart.atChunk(hearth.getX()>>4,hearth.getZ()>>4);
+        x.verify(site.districts()&&site.house()==4&&site.type()==0,"forest workshop");
+        CityChecks.load(x,hearth,2);
+        var plan=Blueprint.forSite(site);
+        int checked=0,changed=0,lava=0,fire=0;
+        for(int a=-15;a<=15;a++)for(int b=12;b<=41;b++){
+            var col=plan.column(a,b);
+            var origin=site.at(a,0,b);
+            if(col!=null)for(int n=0;n<col.heights.length;n++){
+                var want=plan.palette[col.states[n]];
+                if(!want.is(net.minecraft.tags.BlockTags.LOGS)&&!want.is(net.minecraft.tags.BlockTags.PLANKS)&&
+                        !want.is(Blocks.HONEYCOMB_BLOCK)&&!want.is(Blocks.ORANGE_STAINED_GLASS))continue;
+                checked++;
+                if(!x.w.getBlockState(origin.above(col.heights[n])).is(want.getBlock()))changed++;
+            }
+            for(int y=-3;y<=28;y++){
+                var state=x.w.getBlockState(origin.above(y));
+                if(state.is(Blocks.LAVA))lava++;
+                if(state.is(Blocks.FIRE))fire++;
+            }
+        }
+        say("BLD-01 forest workshop timbers="+checked+" lost="+changed+" lava="+lava+" fire="+fire);
+        x.verify(checked>1000&&changed==0&&lava==0&&fire==0,"intact woodland shop "+hearth);
+        var shallow=BoundingBox.fromCorners(hearth.offset(-15,-7,-15),hearth);
+        var deep=BoundingBox.fromCorners(hearth.offset(-15,-55,-15),hearth.below(48));
+        x.verify(site.usesGround(shallow,false)&&!site.usesGround(deep,false)&&site.usesGround(deep,true),
+            "buried lakes remain possible and surface structures retain whole-column checks");
+        say("BLD-01 woodland PASS controls="+x.checked);
+    }
     static void run(WorldChecks x,boolean old){
         x.verify(x.w.getSeed()==42&&x.watch.chart.continent,"continental regression seed");
         int damage=0,protectedColumns=0;
