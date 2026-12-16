@@ -60,7 +60,9 @@ public record Reputation(int current,int seat,String news,List<Row> rows){
     public static volatile Reputation currentBook;
     static void register(){
         BUS.registerMessage(0,Reputation.class,Reputation::write,Reputation::read,(report,ctx)->{
-            var net=ctx.get();net.enqueueWork(()->currentBook=report);net.setPacketHandled(true);
+            var net=ctx.get();
+            net.enqueueWork(()->{if(net.getNetworkManager().isConnected())currentBook=report;});
+            net.setPacketHandled(true);
         },Optional.of(NetworkDirection.PLAY_TO_CLIENT));
         BUS.registerMessage(1,Offer.class,(o,b)->{b.writeByte(o.flag);b.writeByte(o.due);b.writeLong(o.stamp);b.writeBoolean(o.coin);},
             Offer::read,(o,ctx)->{
