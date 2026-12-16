@@ -146,6 +146,8 @@ final class Ledger extends SavedData {
                         "house","from","to","job","amount","sent","due","received","returned","lost");
                     // v10 introduced the donor. Zero is a valid recorded value.
                     if(edition>=10)BookIO.object(shipment,"donor");
+                    if(edition>=Expanse.GOVERNMENT_EDITION)BookIO.object(shipment,"promisedTo");
+                    else if(shipment.has("promisedTo"))throw new IllegalStateException("Unexpected governor on old waybill");
                 }
             }
             if(edition>=10){

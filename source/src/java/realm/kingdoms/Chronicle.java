@@ -32,6 +32,7 @@ public final class Chronicle {
                 return !f.getName().equals("relation")&&!f.getName().equals("revision");
             if(f.getDeclaringClass()==Peerage.Noble.class&&f.getName().equals("legacyMemories"))return true;
             if(f.getDeclaringClass()==Accounts.class&&f.getName().equals("brokenPromises"))return true;
+            if(f.getDeclaringClass()==Accounts.Shipment.class&&f.getName().equals("promisedTo"))return true;
             if(f.getDeclaringClass()==Peerage.Noble.class&&f.getName().equals("health"))return true;
             if(f.getDeclaringClass()==Service.class&&(f.getName().equals("person")||f.getName().equals("health")))return true;
             if(f.hasModifier(java.lang.reflect.Modifier.TRANSIENT))return f.getDeclaredClass()!=Mandate.class;
