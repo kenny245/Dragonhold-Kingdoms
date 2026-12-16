@@ -1,0 +1,117 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="1170" viewBox="0 0 1440 1170" lang="zh-CN" font-family="Microsoft YaHei, Noto Sans CJK SC, sans-serif" fill="#322641">
+  <title>云钟王国　星钟城施工前总图</title>
+  <desc>上北下南。三条游线在书廊交会，星门与辰星钟楼为本轮试装。细线是坡地版设计等高线，虚线为站在书市与东桥看到的地标，斜纹表示扩建。</desc>
+  <defs>
+    <g id="reserve" stroke="#91551e" stroke-width=".8">
+      <rect width="15" height="15" fill="#ffe5aa"/>
+      <path d="M0 5 5 0M0 10 10 0M0 15 15 0M5 15 15 5M10 15 15 10" stroke-width="1.5"/>
+    </g>
+    <g id="trees" stroke="#84a288" fill="#d5dfc3">
+      <path d="M-264 1H-245V32H-264ZM-231 1H-180V17H-231Z"/>
+      <path d="M-259 6H-257M-252 6H-250M-259 16H-257M-252 16H-250M-259 26H-257M-252 26H-250M-226 6H-224M-216 6H-214M-206 6H-204M-196 6H-194M-186 6H-184M-226 12H-224M-216 12H-214M-206 12H-204M-196 12H-194M-186 12H-184" stroke-width="4" stroke-linecap="round"/>
+    </g>
+    <path id="spark" d="M0-14L3-4 8-8 5-2 15 0 5 2 8 8 3 4 0 14-3 4-8 8-5 2-15 0-5-2-8-8-3-4Z"/>
+    <marker id="sight" markerWidth="5" markerHeight="5" refX="4" refY="2.5" orient="auto"><path d="M0 0 5 2.5 0 5Z" fill="#342548"/></marker>
+  </defs>
+  <rect width="1440" height="1170" fill="#f9f6ee"/>
+  <use href="#spark" transform="translate(67 53) scale(1.38)" fill="#813d82"/>
+  <text x="103" y="66" font-size="36" font-weight="700" letter-spacing="3">云钟王国　星钟城</text>
+  <text x="565" y="64" font-size="22">从书市望向辰星钟楼</text>
+  <text x="1388" y="64" font-size="17" text-anchor="end">P4　/　02　　　施工前总图　　　局部方块坐标</text>
+  <path d="M52 92H1388M52 931H1388" stroke="#72537e" stroke-width="2"/>
+  <g transform="translate(720 418) scale(2.34)" text-anchor="middle" font-size="7.5">
+    <!-- Schematic contours of B, with the flat variant's raised court inside them. -->
+    <path d="M-283 22Q-211-28-168-52T-57-128Q42-143 114-97T279 42L258 88Q183 133 98 141L45 205Q-7 225-51 195L-85 141Q-167 117-234 88Z" fill="#ede5d5"/>
+    <path d="M-233 8L-160-53Q-81-128-20-125T143-68L228 6Q133-15 77-6T-74-4Z" fill="#dfe6d6"/>
+    <path d="M-150-61Q-42-160 71-112L152-63Q53-84-11-68T-150-61Z" fill="#ccdaca"/>
+    <g stroke="#9c9f80" stroke-width=".65" fill="none">
+      <path d="M-196-31C-126-91-46-130 31-113S115-92 179-42"/>
+      <path d="M-212-17Q-157-64-112-89T41-103T156-50L203-20"/>
+      <path d="M-226-1C-141-54-111-68-23-69S108-57 221-4"/>
+      <path d="M-280 30Q-174 6-96 25T18 12T116 8T269 32"/>
+      <path d="M-232 98Q-164 64-99 72T0 55T109 69T241 101"/>
+      <path d="M-138 137Q-111 106-54 121T48 126T148 135"/>
+      <path d="M-82 164Q-28 121 85 164"/>
+      <path d="M-64 182Q-20 171 65 182"/>
+    </g>
+    <g fill="#666957" font-size="7">
+      <text x="-96" y="-112">B　+9</text><text x="137" y="-76">+6</text>
+      <text x="198" y="-14">+1</text><text x="240" y="111">−5</text><text x="64" y="195">−8</text>
+    </g>
+    <path d="M-35-57H35V-2L44 13V32L18 49H-18L-44 32V13L-35-2Z" fill="#f9f2dc" stroke="#a9783f" stroke-width="1.2" stroke-dasharray="2 2"/>
+    <g fill="none" stroke="#fffcf3" stroke-linecap="round" stroke-linejoin="round">
+      <path stroke-width="9" d="M0 206V-29M-273 38H-89V60H107V51H269M-71 122H80L113 106V51"/>
+      <path stroke-width="6" d="M-239 38V-3H-133V38M-111 38V-49H-47V-93M-152 38V-22H-53V38M-53-28H54V60M-28-28V29H28V-28M-70 60V122M78 60V122M-52 122V152H56V122M111 26V80H164V28H113"/>
+    </g>
+    <!-- Private roofs and public buildings are footprints, not a full plot fill. -->
+    <g stroke="#655776" stroke-width=".85" fill="#b9abc2">
+      <use href="#trees"/>
+      <path d="M-236 20H-211V31H-236ZM-159 0H-139V12H-154V17H-159ZM-128-16H-117V3H-128ZM-105-14H-82V-1H-105ZM-103 7H-87V29H-103ZM-145 18H-135V25H-123V31H-145ZM-145-39H-122V-28H-145Z"/>
+      <path d="M-84-97H-54V-70H-64V-79H-74V-70H-84Z M-102-81H-90V-59H-102Z M-81-65H-62V-54H-81Z"/>
+      <path d="M-76-20H-59V10H-76Z M63-31H86V-16H63ZM64-7H86V25H74V12H64Z"/>
+      <path d="M96 30H107V48H90V41H96ZM123 24H151V42H123ZM123 61H145V74H123ZM169 38H183V66H169ZM226 58H251V76H226Z"/>
+      <path d="M-43 69H-11V87H-43ZM-29 96H-10V113H-29ZM13 69H29V85H13ZM41 70H60V85H41ZM13 96H48V113H13Z"/>
+      <path d="M-41 133H-14V145H-41ZM12 131H39V146H12ZM-47 157H-17V174H-47ZM12 160H46V174H12Z"/>
+    </g>
+    <g fill="#a492ae" stroke="#594365" stroke-width="1">
+      <path d="M-180 26H-170V50H-180ZM-15 178H15V186H-15Z"/>
+      <circle cx="54" cy="-40" r="13"/><path d="M54-50V-30M51-49V-31" stroke="#fff2ca" stroke-width="2"/>
+      <path d="M12-40H41" stroke-width="6"/><path d="M12-40H41" stroke="#f9eed2" stroke-width="4"/>
+    </g>
+    <g fill="#643e80" stroke="#3b244f" stroke-width="1.1">
+      <path d="M-9-52H9L12-49V-31L9-28H-9L-12-31V-49Z"/>
+      <path d="M-14 32H14V44H-14Z"/>
+    </g>
+    <use href="#spark" fill="#f5db93" transform="translate(0 -40) scale(.58)"/>
+    <circle r="17" fill="#fff6de" stroke="#9669a3"/><use href="#spark" fill="#c395a8"/>
+    <use href="#reserve" x="-212.5" y="58.5"/><use href="#reserve" x="203.5" y="68.5"/>
+    <!-- Routes are diagrammatic centre-lines. -->
+    <g fill="none" stroke-width="2.2" stroke-linejoin="round">
+      <path d="M-2 194V92H-49V65H68V92H85V57H117V45H160V80H113V106L80 122H52V152H2V194Z" stroke="#b75527"/>
+      <path d="M0 60V21H-27V-24H0V-40H54V-18H58V43H67V60Z" stroke="#7c368b"/>
+      <path d="M-175 38H-239V-3H-133V11H-111V-24H-53V1H-67V-6H-51V-49H-88V-44H-152V38Z" stroke="#247973"/>
+    </g>
+    <g stroke="#342548" stroke-width="1" stroke-dasharray="4 2" marker-end="url(#sight)" fill="none">
+      <path d="M0 60V-32M32-40L5-6M-10-31L-59-11"/>
+    </g>
+    <defs><g id="labels" font-weight="bold">
+      <text x="-69" y="-101">校历院 · 王廷</text><text x="0" y="-58">辰星钟楼</text><text x="54" y="-58">观测台</text>
+      <text x="81" y="3">抄写院</text><text x="-70" y="2">书库</text><text x="23" y="3">星庭</text>
+      <text x="0" y="31">星门</text><text x="0" y="88">书市</text><text x="-123" y="1">西里</text><text x="-175" y="22">西门</text>
+      <text x="-228" y="53">桑纸场</text><text x="-204" y="83">晾纸棚</text><text x="211" y="95">车马棚</text>
+      <text x="136" y="21">镶工街</text><text x="239" y="46">东驿</text><text x="0" y="128">驿前</text>
+      <text x="-27" y="140">旅店</text><text x="26" y="140">马厩</text><text x="0" y="182">南门</text>
+      <text x="0" y="214">南驿道</text>
+    </g></defs>
+    <use href="#labels" stroke="#faf6eb" stroke-width="2.1"/>
+    <use href="#labels" fill="#322641"/>
+    <g transform="translate(253 -105)">
+      <path d="M0-13L-5 7 0 4 5 7Z" fill="#43324f"/><text y="-17" font-weight="700">北</text>
+    </g>
+    <g transform="translate(-272 174)" font-size="6.5">
+      <path d="M0 0H64M0-2V2M32-2V2M64-2V2" stroke="#342548" stroke-width="1"/>
+      <text x="0" y="10">0</text><text x="32" y="10">32</text><text x="64" y="10">64 格</text>
+    </g>
+  </g>
+  <g font-size="17">
+    <path d="M55 964H109" stroke="#b75527" stroke-width="5"/><text x="123" y="970">商路</text>
+    <path d="M216 964H270" stroke="#7c368b" stroke-width="5"/><text x="284" y="970">星路</text>
+    <path d="M376 964H430" stroke="#247973" stroke-width="5"/><text x="444" y="970">纸路</text>
+    <path d="M541 964H600" stroke="#342548" stroke-dasharray="7 4" stroke-width="2" marker-end="url(#sight)"/><text x="616" y="970">视线</text>
+    <rect x="711" y="954" width="26" height="18" fill="#643e80"/><text x="750" y="970">本轮小样</text>
+    <rect x="871" y="954" width="26" height="18" fill="#b9abc2"/><text x="910" y="970">建筑用地</text>
+    <use href="#reserve" transform="translate(1036 954) scale(1.7 1.2)"/><text x="1075" y="970">预留地</text>
+    <path d="M1188 964H1235" stroke="#9c9f80" stroke-width="2"/><text x="1246" y="970">B 设计等高线</text>
+  </g>
+  <g font-size="18">
+    <text x="54" y="1020" font-weight="bold">A　平地抬庭</text>
+    <text x="54" y="1082" font-weight="bold">B　坡麓顺阶</text>
+    <g fill="none" stroke="#846492" stroke-width="3" stroke-linejoin="round">
+      <path d="M254 1035H611V1027H648V1019H1100L1170 1035H1340"/>
+      <path d="M254 1110H397L426 1098H611V1086H648V1074H1100L1170 1042H1340"/>
+    </g>
+    <text x="256" y="1025">南门 0</text><text x="480" y="1025">书市 0</text><text x="690" y="1009">星门 +4</text><text x="978" y="1009">钟楼 +4</text>
+    <text x="256" y="1099">南门 −8</text><text x="480" y="1088">书市 −5</text><text x="690" y="1064">星门 +1</text><text x="978" y="1064">钟楼 +1</text><text x="1204" y="1069">北苑 +9</text>
+    <text x="54" y="1147" fill="#745e74" font-size="16">剖面从南到北，横向为示意。标高为路面格，站位高一格。总图未包含实际种子地形、实机观测或城外村哨。</text>
+  </g>
+</svg>

@@ -12,7 +12,7 @@ import net.minecraftforge.network.simple.SimpleChannel;
  * Requests carry the displayed decision, never an issuer or a balance. */
 public final class Chronicle {
     private static final SimpleChannel BUS=NetworkRegistry.newSimpleChannel(
-            ResourceLocation.tryParse(Kingdoms.ID+":frontier"),()->"12","12"::equals,"12"::equals);
+            ResourceLocation.tryParse(Kingdoms.ID+":frontier"),()->"13","13"::equals,"13"::equals);
     public static volatile Expanse current;
     public static boolean owner;
     public static Expanse.Launch launch=Expanse.Launch.UNSIGNED;

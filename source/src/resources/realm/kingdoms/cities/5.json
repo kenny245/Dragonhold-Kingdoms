@@ -1,0 +1,111 @@
+[
+  {
+    "blocks": 237982,
+    "columns": 133632,
+    "files": {
+      "5-0-A.dki": "2709c48ef8de135cef677d69a5622cf399b6138842ba3fde22693d4b3caf9593",
+      "5-0-A.dks": "dbaf371e44ff64215311b7659e878b4739434fbcb8575e166dee6b5a2c8da504"
+    },
+    "house": 5,
+    "markers": {
+      "court": 1,
+      "delivery": 6,
+      "dock": 5,
+      "door": 34,
+      "extension": 2,
+      "gate": 4,
+      "guard": 8,
+      "guest": 1,
+      "home": 31,
+      "landmark": 4,
+      "loot": 15,
+      "paddock": 1,
+      "relief": 1,
+      "road": 1,
+      "shop": 9,
+      "sight": 14
+    },
+    "site": "capital",
+    "states": 255,
+    "tiles": 581,
+    "variant": "A"
+  },
+  {
+    "blocks": 219229,
+    "columns": 127965,
+    "files": {
+      "5-0-B.dki": "46f0a5d10b8f3e935fd3f5febfb5d4ae422f06c33efc202647efda1c95e7b027",
+      "5-0-B.dks": "450fa8b2d0ec7a3a3dd2b01ff4d673386baffa5ea43efd10568ecb3867605911"
+    },
+    "house": 5,
+    "markers": {
+      "court": 1,
+      "delivery": 7,
+      "door": 34,
+      "extension": 2,
+      "gate": 4,
+      "guard": 8,
+      "guest": 1,
+      "home": 31,
+      "landmark": 4,
+      "loot": 15,
+      "paddock": 1,
+      "relief": 1,
+      "road": 1,
+      "shop": 9,
+      "sight": 14
+    },
+    "site": "capital",
+    "states": 255,
+    "tiles": 560,
+    "variant": "B"
+  },
+  {
+    "blocks": 15333,
+    "columns": 4855,
+    "files": {
+      "5-1-A.dki": "8a2ad7c5c4bed33688d538bfab80dd3ae79b3e9e2569e18b9e473c3f63a568d5",
+      "5-1-A.dks": "203b17338761735a94a1436beb48d5ee2c479288813f80e0f371b9e193301536"
+    },
+    "house": 5,
+    "markers": {
+      "delivery": 1,
+      "door": 6,
+      "gate": 1,
+      "guard": 4,
+      "home": 6,
+      "landmark": 1,
+      "loot": 4,
+      "shop": 1,
+      "sight": 1
+    },
+    "site": "village",
+    "states": 82,
+    "tiles": 33,
+    "variant": "A"
+  },
+  {
+    "blocks": 11368,
+    "columns": 2858,
+    "files": {
+      "5-2-A.dki": "c1af297d6b5e9e0b9213ee275b7f12ea8ed34f2329ac835f0120a6487c1c0b8e",
+      "5-2-A.dks": "16125f7b5a304e3fe2910c45d0e782b98f12454971e399e4bd6968a451b43aaa"
+    },
+    "house": 5,
+    "markers": {
+      "delivery": 1,
+      "door": 3,
+      "gate": 1,
+      "guard": 4,
+      "home": 2,
+      "landmark": 1,
+      "loot": 2,
+      "shop": 1,
+      "sight": 2
+    },
+    "site": "keep",
+    "states": 63,
+    "tiles": 16,
+    "variant": "A"
+  }
+]

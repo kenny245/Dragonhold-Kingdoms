@@ -25,7 +25,27 @@
    "entries": [
     {
      "type": "minecraft:item",
-     "name": "dragonkingdoms:clay_mosaic"
+     "name": "dragonkingdoms:clay_mosaic",
+     "functions": [
+      {
+       "function": "minecraft:set_name",
+       "name": {
+        "translate": "dragonkingdoms.discovery.6",
+        "color": "gold",
+        "italic": false
+       }
+      },
+      {
+       "function": "minecraft:set_lore",
+       "lore": [
+        {
+         "translate": "dragonkingdoms.discovery.note",
+         "color": "gray",
+         "italic": false
+        }
+       ]
+      }
+     ]
     }
    ]
   },

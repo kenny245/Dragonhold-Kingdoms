@@ -1,0 +1,12 @@
+look grain_approach 3 0 0 -7 246 178 -6 11600
+look grain_gate 3 0 -5 -3 211 169 -12 6200
+look grain_south_leaf 3 0 0 -4 187 180 8 5600
+look grain_cross 3 0 52 1 -51 42 -4 14800
+walk grain_fields 3 0 grain 14600
+look grain_moon 3 0 13 24 -55 164 12 14500
+look iron_entry 7 0 0 1 159 180 -14 11950
+look iron_furnace 7 0 73 1 16 148 -11 14400
+look iron_split 7 0 0 1 36 135 -7 14750
+walk iron_night 7 0 haul 14750
+look iron_crest 7 0 25 65 75 171 1 14200
+observe shelter 7 0 gc

@@ -5,6 +5,9 @@ import java.util.*;
 import net.minecraft.core.*;
 import net.minecraft.nbt.*;
 import net.minecraft.world.item.*;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import static realm.kingdoms.ForgeCheck.say;
@@ -35,7 +38,18 @@ final class TownTrade {
         CityChecks.load(x,feet,2);
         staff(p,plan.trader(m),feet,service);
     }
+    private boolean inSight(){
+        var eye=x.host.getEyePosition();
+        for(double y:new double[]{.6,.32,.85}){
+            var aim=new Vec3(pos.getX()+.5,pos.getY()+y,pos.getZ()+.5);
+            var end=eye.add(aim.subtract(eye).normalize().scale(4.5));
+            var result=x.w.clip(new ClipContext(eye,end,ClipContext.Block.OUTLINE,ClipContext.Fluid.NONE,x.host));
+            if(result.getType()==HitResult.Type.BLOCK&&result.getBlockPos().equals(pos))return true;
+        }
+        return false;
+    }
     void staff(Site p,int i,BlockPos feet,String service)throws Exception{
+        if(p.districts())x.verify(inSight(),"counter obscured from "+feet+" to "+pos+" "+service);
         int h=p.house();
         var home=Blueprint.forSite(p).beds.get(i);
         var house=p.at(home.x(),home.floor()+1,home.z());
@@ -83,6 +97,27 @@ final class TownTrade {
         x.host.load(NbtIo.readCompressed(inventory.toFile()));
         x.verify(market.book.recover(x.host,x.watch.court)==OK,"recovered purchase");
     }
+    private void changeKeeper()throws Exception{
+        var shop=counter;
+        var old=(net.minecraft.world.entity.npc.Villager)shop.merchant();
+        var site=x.watch.chart.sites.stream().filter(s->s.key()==shop.site()).findFirst().orElseThrow();
+        var plan=CityPlan.of(site);
+        var mark=plan.shops.stream().filter(a->a.block(site).equals(pos)).findFirst().orElseThrow();
+        int i=plan.trader(mark);long sequence=market.book.sequence;
+        old.setHealth(0);old.die(net.minecraft.world.damagesource.DamageSource.GENERIC);
+        x.watch.book.death(old,x.w.getGameTime());
+        x.verify(x.watch.book.tenant(site,i)==null,"vacancy confirmed");
+        x.clock(11999);
+        x.verify(!x.watch.book.house(x.w,site,plan.homes.get(i),i),"replacement too early");
+        x.clock(1);
+        select(site,"guild");
+        x.verify(counter.stall()==shop.stall()&&counter.merchant()!=old,"new merchant, same desk");
+        var v=open();
+        x.verify(v.rows().get(row(v,"order_wheat")).left()==0&&market.book.sequence==sequence&&coins()==150,
+            "seller replacement does not refill the order or pay twice");
+        say("ECO-03 new keeper "+counter.merchant().getUUID()+" same desk "+counter.stall()+" receipts="+sequence);
+    }
+
     void run(String phase)throws Exception{
         var player=x.host;
         if(phase.equals("worldGrain")){
@@ -103,6 +138,7 @@ final class TownTrade {
             x.verify(coins()==98&&wheat()==64,"partial delivery");
             act("order_wheat",4,SOLD);
             x.verify(coins()==150&&wheat()==0,"delivered only once");
+            changeKeeper();
             save();
         }else if(phase.equals("worldLamp")){
             restore();select(7,"guild");

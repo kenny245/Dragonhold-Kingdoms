@@ -5,6 +5,8 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.network.chat.TextComponent;
 import net.minecraft.world.level.*;
 import net.minecraft.world.level.block.*;
+import net.minecraft.world.level.chunk.*;
+import net.minecraftforge.event.world.ChunkDataEvent;
 import net.minecraft.world.level.block.entity.*;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.*;
@@ -26,9 +28,25 @@ public final class TownFeature extends Feature<NoneFeatureConfiguration> {
     public static final DeferredRegister<Feature<?>> REG=DeferredRegister.create(ForgeRegistries.FEATURES,Kingdoms.ID);
     private static final RegistryObject<TownFeature> TOWN=REG.register("marches",TownFeature::new);
     private static Holder<PlacedFeature> feature;
+    // The neighbour can finish in a later session. Keep the 256 successful
+    // column bits with the unfinished chunk, never with a playable chunk.
+    private static final String EDGE="DragonholdConstruction";
+    private static final Map<ProtoChunk,BitSet> builtColumns=Collections.synchronizedMap(new WeakHashMap<>());
     public TownFeature(){super(NoneFeatureConfiguration.CODEC);}
     public static void listen(){
         MinecraftForge.EVENT_BUS.addListener(EventPriority.LOWEST,false,BiomeLoadingEvent.class,TownFeature::add);
+        MinecraftForge.EVENT_BUS.addListener(EventPriority.NORMAL,false,ChunkDataEvent.Save.class,e->{
+            if(e.getChunk() instanceof ProtoChunk chunk&&!(chunk instanceof ImposterProtoChunk)){
+                var built=builtColumns.get(chunk);
+                if(built!=null)e.getData().putLongArray(EDGE,built.toLongArray());
+            }
+        });
+        MinecraftForge.EVENT_BUS.addListener(EventPriority.NORMAL,false,ChunkDataEvent.Load.class,e->{
+            if(e.getChunk() instanceof ProtoChunk chunk&&!(chunk instanceof ImposterProtoChunk)&&e.getData().contains(EDGE)){
+                var bits=e.getData().getLongArray(EDGE);
+                if(bits.length<=4)builtColumns.put(chunk,BitSet.valueOf(bits));
+            }
+        });
     }
     private static synchronized void add(BiomeLoadingEvent e){
         if(!TOWN.isPresent())return;
@@ -45,57 +63,69 @@ public final class TownFeature extends Feature<NoneFeatureConfiguration> {
         if(p==null){atlas.wild(cp.x,cp.z);return false;}
         var plan=Blueprint.forSite(p);
         int x0=cp.getMinBlockX(),z0=cp.getMinBlockZ();
-        int put=0;
+        var built=new BitSet(256);
         for(int z=z0;z<z0+16;z++)for(int x=x0;x<x0+16;x++){
             int a=x-p.x(),b=z-p.z();
             var col=plan.column(p.dx(a,-b),-p.dz(a,-b));
             if(col!=null&&write(region,p,x,z,col,plan.palette)){
-                put++;
+                built.set((z&15)*16+(x&15));
                 if(p.house()>=8)Discovery.rest(region,p,x,z,FLAGS);
             }
         }
-        if(put>0){
+        if(!built.isEmpty()){
             // A carved hillside can lose the last block of a whole light
             // section. The original emitters still appear in ProtoChunk's
             // construction list and would be sent to a nonexistent light layer.
-            if(p.districts()&&gen.getChunk(cp.x,cp.z) instanceof net.minecraft.world.level.chunk.ProtoChunk chunk&&
-                    !(chunk instanceof net.minecraft.world.level.chunk.ImposterProtoChunk)){
-                var emitters=((realm.kingdoms.mixin.GenerationLights)chunk).dragonkingdoms$getLights();
-                emitters.removeIf(at->chunk.getBlockState(at).isAir());
+            if(gen.getChunk(cp.x,cp.z) instanceof ProtoChunk chunk&&!(chunk instanceof ImposterProtoChunk)){
+                builtColumns.put(chunk,built);
+                if(p.districts()){
+                    var emitters=((realm.kingdoms.mixin.GenerationLights)chunk).dragonkingdoms$getLights();
+                    emitters.removeIf(at->chunk.getBlockState(at).isAir());
+                }
             }
-            atlas.decorated.add(cp.toLong());
-            clearOverhangs(region,atlas,p,plan,cp);
         }
-        return put>0;
+        // An unbuilt parcel beside a street can itself be the source of a tree.
+        if(!built.isEmpty()||p.districts())finishEdges(region,atlas,p,plan,cp);
+        return !built.isEmpty();
     }
-    // Adjacent vanilla trees can place a canopy over streets decorated earlier. Trim
-    // only natural foliage on the newly generated side of these seams. Never touch
-    // an existing level chunk, a block entity, or anything authored by another mod.
-    private static void clearOverhangs(WorldGenLevel gen,Site.Atlas atlas,Site p,Blueprint plan,ChunkPos cp){
+    // A later neighbour can grow a tree over a street or put an ore vein
+    // through its stonework. Use only successful writes in new protochunks.
+    private static void finishEdges(WorldGenLevel gen,Site.Atlas atlas,Site p,Blueprint plan,ChunkPos cp){
         var pos=new BlockPos.MutableBlockPos();
         for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++){
             if(i==0&&j==0)continue;
             int cx=cp.x+i,cz=cp.z+j;
-            if(!atlas.decorated.contains(ChunkPos.asLong(cx,cz))||atlas.atChunk(cx,cz)!=p)continue;
-            var chunk=gen.getChunk(cx,cz);
-            if(!(chunk instanceof net.minecraft.world.level.chunk.ProtoChunk)||
-                 chunk instanceof net.minecraft.world.level.chunk.ImposterProtoChunk)continue;
-            int minX=16*cx+(i<0?11:0),maxX=16*cx+(i>0?4:15);
-            int minZ=16*cz+(j<0?11:0),maxZ=16*cz+(j>0?4:15);
-            for(int x=minX;x<=maxX;x++)for(int z=minZ;z<=maxZ;z++){
+            if(atlas.atChunk(cx,cz)!=p||!(gen.getChunk(cx,cz) instanceof ProtoChunk chunk)||
+                    chunk instanceof ImposterProtoChunk)continue;
+            var built=builtColumns.get(chunk);
+            if(built==null)continue;
+            // Ore disks can reach the far half of a neighbouring chunk.
+            // Visit only columns previously written by this same plan.
+            int width=p.districts()?16:5;
+            int minX=16*cx+(i<0?16-width:0),maxX=16*cx+(i>0?width-1:15);
+            int minZ=16*cz+(j<0?16-width:0),maxZ=16*cz+(j>0?width-1:15);
+            for(int index=built.nextSetBit(0);index>=0;index=built.nextSetBit(index+1)){
+                int x=16*cx+(index&15),z=16*cz+(index>>4);
+                if(x<minX||x>maxX||z<minZ||z>maxZ)continue;
                 var col=plan.column(p.dx(x-p.x(),p.z()-z),-p.dz(x-p.x(),p.z()-z));
                 if(col==null||col.margin!=0)continue;
                 int top=Math.min(p.districts()?120:24,chunk.getHeight(Heightmap.Types.WORLD_SURFACE,x,z)-p.y());
-                int cursor=1;
-                for(int y=col.heights[0]+1;y<=top;y++){
-                    if(cursor<col.heights.length&&col.heights[cursor]==y){cursor++;continue;}
+                int cursor=0;
+                for(int y=col.heights[0];y<=top;y++){
                     pos.set(x,p.y()+y,z);
                     var s=chunk.getBlockState(pos);
+                    if(cursor<col.heights.length&&col.heights[cursor]==y){
+                        var placed=plan.palette[col.states[cursor++]];
+                        if(p.districts()&&!s.is(placed.getBlock())&&placed.is(BlockTags.BASE_STONE_OVERWORLD)&&
+                           !s.hasBlockEntity()&&Registry.BLOCK.getKey(s.getBlock()).getNamespace().equals("minecraft")&&
+                           s.getMaterial().isSolid()&&gen.ensureCanWrite(pos))gen.setBlock(pos.immutable(),placed,FLAGS);
+                        continue;
+                    }
                     if(s.isAir())continue;
                     if((s.getBlock() instanceof LeavesBlock&&!s.getValue(LeavesBlock.PERSISTENT)||
                        s.is(Blocks.GRASS)||s.is(Blocks.TALL_GRASS)||s.is(Blocks.FERN)||s.is(Blocks.LARGE_FERN)||
                        s.is(Blocks.SWEET_BERRY_BUSH)||s.is(BlockTags.LOGS)||s.is(Blocks.VINE)||
-                       p.districts()&&s.is(MOSSY_COBBLESTONE))&&
+                       p.districts()&&(s.is(MOSSY_COBBLESTONE)||s.is(Blocks.POINTED_DRIPSTONE)))&&
                        (Registry.BLOCK.getKey(s.getBlock()).getNamespace().equals("minecraft")||GroundCover.growth(s))&&!s.hasBlockEntity()
                        &&gen.ensureCanWrite(pos))gen.setBlock(pos.immutable(),AIR.defaultBlockState(),FLAGS);
                 }
@@ -130,6 +160,11 @@ public final class TownFeature extends Feature<NoneFeatureConfiguration> {
         double factor=col.margin*.01;
         int baseY=p.y()+col.heights[0];
         int y=baseY+(int)Math.round((surface-baseY)*factor);
+        // The blend can sit below a neighbouring river. Three rows of the
+        // eight-percent apron form the low bank before natural water resumes.
+        if(p.districts()&&col.margin>0&&col.margin<=24){
+            y=Math.max(y,Math.min(level.getSeaLevel()-1,baseY+col.margin/8));
+        }
         int datum=y-col.heights[0];
         int begin=Math.min(surface,y);
         int roof=datum+col.heights[col.heights.length-1];
@@ -144,7 +179,8 @@ public final class TownFeature extends Feature<NoneFeatureConfiguration> {
             if(reserved(state))return false;
         }
         BlockState base=palette[col.states[0]];
-        boolean sand=p.house()==5||p.house()==6||p.house()==9;
+        boolean inland=p.districts()&&p.type()==0&&p.variant()==2;
+        boolean sand=p.house()==9||!inland&&(p.house()==5||p.house()==6);
         if(col.margin>0){
             if(surface==y&&col.margin>65)return false;
             if(surface<62&&y<63&&col.margin>30)return false;

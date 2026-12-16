@@ -98,9 +98,12 @@ final class YardWorks {
                     ground=world.getBlockState(base).is(plan.palette[col.states[k]].getBlock());
                 if(!ground||claim.at(world,base)){hold(y,Hold.LAND,base);return;}
             }
+            // Check the space below a beam as well. A player's chest there
+            // must stop the job even when no wall would replace the chest.
+            var occupied=claim.obstruction(world,at,Math.min(y.y,at.getY()),at.getY());
+            if(occupied!=null){hold(y,Hold.OCCUPIED,occupied);return;}
             var before=world.getBlockState(at);
-            if(claim.at(world,at)||before.hasBlockEntity()||
-                !before.isAir()&&!before.is(Blocks.SNOW)&&before!=item.state()){
+            if(before.hasBlockEntity()||!before.isAir()&&!before.is(Blocks.SNOW)&&before!=item.state()){
                 hold(y,Hold.OCCUPIED,at);return;
             }
             if(survey)checked.put(y,i+1);

@@ -1,5 +1,6 @@
 """Ironspine traders, homes, furnace and local landmarks."""
 from marches import bark, lamp, slab, stair
+from .fittings import civic, dies, inspection
 from .stone import (BRICK, CUT, RIB, BOOT, CAP, SMOKE, LINING, WARM, BRASS, BLUE,
                     ASH, TIMBER, IRON, LIGHT, arch, drop, crest, loot, bunk, tenant, room)
 
@@ -110,7 +111,8 @@ def trade(p, profile, district, w, d, roof, upper=False):
         p.mark('paddock', 'mount', (0, 1, d+4), 'horse', district=district)
     elif profile in ('books', 'guild'):
         p.fill(1, 1, 1-d, w-2, 3, 1-d, 'bookshelf')
-        p.fill(1-w, 1, 1, 1-w, 3, d-2, 'bookshelf')
+        if profile == 'books':
+            p.fill(1-w, 1, 1, 1-w, 3, d-2, 'bookshelf')
         p.line(2, 1, 2-d, 4, 2-d, 'dark_oak_planks')
         p.set(2, 2, 2-d, 'potted_fern')
         if profile == 'guild':
@@ -215,6 +217,7 @@ def common(p, name, district, use, w, d, roof, upper=True):
             p.set(x, 2, 3-d, BRASS)
         p.line(2, 1, 4, w-4, 4, CUT)
         p.set(2, 2, 4, lamp(False))
+    civic(p, use, w, d)
 
 
 def moulds(p):
@@ -237,6 +240,7 @@ def moulds(p):
         for z in (-4, 4):
             p.set(5*s, 1, z, 'crafting_table')
             p.set(5*s, 2, z, lamp(False))
+        dies(p, s)
     p.mark('landmark', 'castings', (0, 1, 2), 'vault', district='furnace')
 
 
@@ -298,6 +302,7 @@ def furnace(p, height):
         else:
             p.line(x-2, 1, 8, x+2, 9, BLUE)
             p.line(x-1, 2, 8, x+1, 8, 'light_blue_stained_glass')
+        inspection(p, x)
     crest(p, 0, 12, d+1)
     p.line(-2, 0, 0, 2, d, ASH)
     p.line(-w, 0, 0, w, 0, BRASS)

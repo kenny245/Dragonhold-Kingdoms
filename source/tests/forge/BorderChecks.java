@@ -222,7 +222,7 @@ final class BorderChecks {
         for(var shop:plan.shops){
             var mark=shop.point();var pos=mark.block(site);
             var counter=Counters.find(x.host,pos);
-            int hint=Counters.identify(gazette,report,pos);
+            int hint=Counters.identify(gazette,report,pos,x.w.getBlockState(pos));
             if(mark.phase()>t.made){
                 x.verify(counter==null&&hint==0,"no early trading "+mark.id());
                 continue;
@@ -284,7 +284,9 @@ final class BorderChecks {
             trade.counter=Counters.find(x.host,pos);
             var state=x.w.getBlockState(pos);
             x.w.setBlock(pos,Blocks.CHEST.defaultBlockState(),Masonry.FLAGS);
-            x.verify(Counters.find(x.host,pos)==null,"a personal box is not the counter");
+            var gazette=new Gazette(false,x.watch.chart.sites,0,0,0,"","",false);
+            x.verify(Counters.find(x.host,pos)==null&&Counters.identify(gazette,Chronicle.decode(Chronicle.view(x.f.sim)),
+                pos,x.w.getBlockState(pos))==0,"a personal box is not the counter");
             x.w.setBlock(pos,state,Masonry.FLAGS);
         }
         var stock=market.book.stock.entries().get(new Stockroom.Key(Justice.FRONTIER+t.id,shop.slot(),line.id()));

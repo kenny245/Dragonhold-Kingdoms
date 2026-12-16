@@ -55,6 +55,9 @@ final class Landmarks {
         var facing=head.getValue(BedBlock.FACING);
         var foot=w.getBlockState(at.relative(facing.getOpposite()));
         if(!foot.is(head.getBlock())||foot.getValue(BedBlock.PART)!=BedPart.FOOT||foot.getValue(BedBlock.FACING)!=facing)return false;
+        return workstation(b,desk);
+    }
+    static boolean workstation(Blueprint.Bed b,BlockState desk){
         var type=Scriptorium.profession(b.job(),desk.getBlock());
         return type!=null&&PoiType.forState(desk).orElse(null)==type.getJobPoiType();
     }

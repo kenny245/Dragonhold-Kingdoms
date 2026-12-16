@@ -5,6 +5,9 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.*;
 import net.minecraft.world.*;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.animal.horse.Horse;
+import net.minecraftforge.event.entity.EntityJoinWorldEvent;
+import net.minecraftforge.event.entity.living.LivingDeathEvent;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
@@ -21,7 +24,12 @@ final class Commerce {
         GUILD=Goods.GUILD,JEWEL=Goods.JEWEL,WORKSHOP=Goods.WORKSHOP,EXCHANGE=Goods.EXCHANGE;
     static final int RELIEF=Reputation.COIN_COST;
     record Counter(int site,int stall,int origin,int owner,int services,LivingEntity merchant,
-                   BlockPos bed,BlockPos paddock,long revision){
+                   BlockPos bed,BlockPos paddock,long revision,HomeCounter.Posting posting){
+        static final int MERCHANT_RANGE=12;
+        Counter(int site,int stall,int origin,int owner,int services,LivingEntity merchant,
+                BlockPos bed,BlockPos paddock,long revision){
+            this(site,stall,origin,owner,services,merchant,bed,paddock,revision,null);
+        }
         Counter {
             if(site<0||site>255||stall<0||origin<0||origin>10||owner<0||owner>10||services<1||services>Goods.ALL)
                 throw new IllegalArgumentException("Invalid shop location");
@@ -57,7 +65,20 @@ final class Commerce {
         bus.addListener(EventPriority.NORMAL,false,WorldEvent.Save.class,e->{
             if(current!=null&&current.world==e.getWorld())current.saved=true;
         });
+        bus.addListener(EventPriority.LOWEST,false,EntityJoinWorldEvent.class,e->{
+            if(e.loadedFromDisk()&&e.getEntity() instanceof Horse horse)witness(horse);
+        });
+        bus.addListener(EventPriority.LOWEST,false,LivingDeathEvent.class,e->{
+            if(e.getEntity() instanceof Horse horse)witness(horse);
+        });
         bus.addListener(EventPriority.NORMAL,false,ServerStoppedEvent.class,e->current=null);
+    }
+    private static void witness(Horse horse){
+        var service=current;
+        if(service==null||horse.getServer()!=service.world.getServer())return;
+        service.world.getServer().execute(()->{
+            if(current==service)service.book.witnessed(horse);
+        });
     }
     private static void close(PlayerEvent event){
         if(current!=null&&event.getPlayer() instanceof ServerPlayer p)current.close(p.getUUID());

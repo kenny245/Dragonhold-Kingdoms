@@ -1,0 +1,12 @@
+look tide_hive_a 5 0 -99 10 11 90 10 6000
+look tide_hive_b 5 0 -93 13 -38 270 4 7200
+look tide_portico 5 0 -59 1 54 180 -6 6800
+look tide_avenue 5 0 -54 1 62 180 -7 6800
+look tide_roof_after 5 0 -83 16 -76 294 11 7000
+look tide_high 5 0 28 54 144 168 22 6500
+look tide_garden 5 0 -113 3 -17 180 -4 5400
+look grain_culvert 3 0 57 5 244 180 59 5350
+look grain_field 3 0 67 -4 235 7 22 6250
+look grain_south 3 0 51 -6 245 172 7 5400
+look pass_portal 7 0 196 4 23 182 -10 5300
+look pass_east 7 0 209 9 9 90 22 4900

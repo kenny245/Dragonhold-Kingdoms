@@ -98,8 +98,8 @@ public final class FrontierChecks {
             var m=new Expanse();m.continent=continent;m.turn=10;m.permit(true);
             ok(m.send(geo,m.realms[h],k->false),"departure "+h);
             var t=m.town(1);
-            int layout=continent?Town.latest(h):0;
-            ok(t.layout==layout&&(!continent||h!=3&&h!=7||layout==1),"issued layout "+h);
+            int layout=continent&&h!=0?1:0;
+            ok(t.layout==layout,"issued layout "+h);
             t.stage=1;t.residents=4;
             int start=t.tile();
             m.unsuitable(geo,t,"断崖",k->false);

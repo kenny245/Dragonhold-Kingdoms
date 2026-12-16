@@ -1,0 +1,32 @@
+fund coins 0 0
+serve r1h1 1 0 market buy_bread 1
+observe r1h1_stats 1 0 gc
+serve r1h2 2 0 market buy_bread 1
+observe r1h2_stats 2 0 gc
+serve r1h3 3 0 market buy_bread 1
+observe r1h3_stats 3 0 gc
+serve r1h4 4 0 market buy_bread 1
+observe r1h4_stats 4 0 gc
+serve r1h5 5 0 market buy_bread 1
+observe r1h5_stats 5 0 gc
+serve r1h6 6 0 market buy_bread 1
+observe r1h6_stats 6 0 gc
+serve r1h7 7 0 market buy_bread 1
+observe r1h7_stats 7 0 gc
+serve r2h7 7 0 market buy_bread 1
+observe r2h7_stats 7 0 gc
+serve r2h6 6 0 market buy_bread 1
+observe r2h6_stats 6 0 gc
+serve r2h5 5 0 market buy_bread 1
+observe r2h5_stats 5 0 gc
+serve r2h4 4 0 market buy_bread 1
+observe r2h4_stats 4 0 gc
+serve r2h3 3 0 market buy_bread 1
+observe r2h3_stats 3 0 gc
+serve r2h2 2 0 market buy_bread 1
+observe r2h2_stats 2 0 gc
+serve r2h1 1 0 market buy_bread 1
+observe r2h1_stats 1 0 gc
+different restart 0 0 0
+observe other_seed 0 0 gc
+guide other_map 0 0 WAIT WAIT J CAPTURE J

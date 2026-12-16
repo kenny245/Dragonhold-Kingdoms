@@ -149,7 +149,7 @@ public final class Expanse {
             this.builder=occupier=builder;
             layout=continent?latest(builder):0;
         }
-        static int latest(int builder){return builder==3||builder==7?1:0;}
+        static int latest(int builder){return builder>=1&&builder<=7?1:0;}
         public int lord; // 0 = administered by the Crown. Never a flag.
         public int seal;
         public Stores local=new Stores();

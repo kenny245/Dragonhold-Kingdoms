@@ -1,0 +1,12 @@
+start bank 0 0
+foot ledge 0 0 -2355 80 1452 0 0
+sod daylight 0 0 -2356 81 1452
+foot overbank 0 0 -2357 82 1453 1 1
+foot pine_rise 0 0 -2365 86 1450 1 1
+foot ravine 0 0 -2377 77 1436 2 3
+foot crossing 0 0 -2390 78 1421 2 3
+foot low_road 0 0 -2377 85 1418 1 2
+foot forest 0 0 -2340 87 1416 2 2
+foot headland 0 0 -2291 90 1380 7 60
+travel return 0 0 0 0 0 3 255
+lamp home_light 0 0

@@ -39,7 +39,15 @@ def table(h,tier):
         pools.append(stack(LOCAL[h],1,3))
     else:
         special=('dragonkingdoms:' if 0<h<8 else '')+SAMPLE[h]
-        pools.append(stack(special,chance=1 if tier=='rare' else .16))
+        sample=stack(special,chance=1 if tier=='rare' else .16)
+        if tier=='rare':
+            # A named keepsake tells visitors where they can buy the plain
+            # version. It is not a second currency or a repeatable order.
+            sample['entries'][0]['functions']=[
+                {'function':'minecraft:set_name','name':{'translate':f'dragonkingdoms.discovery.{h}','color':'gold','italic':False}},
+                {'function':'minecraft:set_lore','lore':[{'translate':'dragonkingdoms.discovery.note','color':'gray','italic':False}]},
+            ]
+        pools.append(sample)
         pools.append(stack(LOCAL[h],1,2))
         if tier=='rare':
             pools.append(stack('dragonkingdoms:silver_coin',chance=.06))

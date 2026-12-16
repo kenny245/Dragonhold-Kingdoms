@@ -1,7 +1,9 @@
 """Ironspine's layout. Positions in the tables are centres, in east / south order."""
 from marches import bark, lamp, slab, stair
 from .court import gatehouse, high_hall, scales, tower
+from .fittings import shopfront
 from .gallery import galleries, streets
+from .households import family
 from .ridge import LEVELS, lowlands, ridge, stairs, haulway, pad, way
 from .rooms import trade, common, dwelling, moulds, furnace, stock, chimney
 from .stone import BRICK, TILE, CUT, RIB, BOOT, BRASS, BLUE, ASH, TIMBER, arch, beacon, loot, crane, drop
@@ -21,6 +23,7 @@ def bazaar(p):
     ):
         with p.here(x, 0, z, r):
             trade(p, name, district, width, depth, roof, loft)
+            shopfront(p, name, width, depth)
             if name in ('inn', 'guild', 'books'):
                 reward='explore' if name=='books' else 'local'
                 loot(p, name+'_parcel', reward, district, 2, 7, 4, 'west')
@@ -81,6 +84,7 @@ def homes(p, m, top):
         for name,job,x,z,r,w,d,roof,upper,porch in plots:
             with p.here(x,h,z,r):
                 dwelling(p,name,job,district,w,d,roof,upper,porch)
+                family(p,name,w,d,upper)
                 if name in ('bellows','carver'):
                     loot(p,name+'_crate','explore',district,2,7,-3,'west')
 
@@ -88,6 +92,7 @@ def homes(p, m, top):
 def citadel(p,m,top):
     with p.here(70,m,-43):
         trade(p,'royal','artisans',12,9,'backed',True)
+        shopfront(p,'royal',12,9)
     with p.here(-68,m,-43):
         common(p,'stonehall','gallery','guildhall',12,9,'lantern')
     with p.here(0,top,-117):

@@ -71,6 +71,14 @@ final class YardChecks {
         x.verify(first!=null&&second!=null&&first.total>50&&second.total>50,"two distinct plots");
         var tasks=CityPlan.of(p).additions.get(0);
         var obstacle=block(p,tasks.get(tasks.size()/2));
+        if(h==3){
+            Set<BlockPos> intended=new HashSet<>();
+            for(var t:tasks)intended.add(block(p,t));
+            obstacle=tasks.stream().map(t->block(p,t)).filter(top->top.getY()>=first.y+3)
+                .map(top->top.atY(first.y)).filter(spot->!intended.contains(spot)&&!intended.contains(spot.above()))
+                .findFirst().orElseThrow();
+            x.verify(!intended.contains(obstacle),"player storage only under a future roof");
+        }
         say("Capital "+p+" industry="+at(first)+" service="+at(second)+" private="+obstacle);
         if(phase.startsWith("worldYardStart")){
             explore(x,p,false);
@@ -94,7 +102,8 @@ final class YardChecks {
             x.verify(r.wood==wood&&r.stone==stone,"no double debit");
             x.host.moveTo(first.x+.5,first.y,first.z+.5,0,0);
             for(int i=1;i<200&&first.hold==Hold.CLEAR;i++)x.f.yards.step(i);
-            x.verify(first.hold==Hold.OCCUPIED&&first.cursor==0&&first.blockedX==obstacle.getX(),"blocked before first write "+first.hold);
+            x.verify(first.hold==Hold.OCCUPIED&&first.cursor==0&&first.blockedX==obstacle.getX()&&
+                first.blockedY==obstacle.getY()&&first.blockedZ==obstacle.getZ(),"blocked before first write "+first.hold);
             x.verify(box.getItem(0).getCount()==13,"private chest untouched");
             x.settle(22);
             x.verify(second.ready(sim.turn)&&second.cursor==0,"other plot unblocked");

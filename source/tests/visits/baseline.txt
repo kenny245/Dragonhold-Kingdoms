@@ -1,0 +1,8 @@
+look old_sun 3 0 0 1 17 170 -5 7100
+observe old_sun_entry 3 0 gc
+profile old_sun_warm 3 0 305
+observe old_sun_idle 3 0 gc
+look old_ridge 7 0 0 1 24 180 -16 5100
+observe old_ridge_entry 7 0 gc
+profile old_ridge_warm 7 0 305
+observe old_ridge_idle 7 0 gc
