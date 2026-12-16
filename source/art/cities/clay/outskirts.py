@@ -1,8 +1,8 @@
 """The eastern ceramic kilns, irrigated date gardens and the two reserved plots."""
 from marches import bark, front, lamp, slab, stair
-from .courts import EARTH, RUST, SEAL, LIME, CUT, PAVE, TILE, TIMBER, rim
-from .fabric import (KILNS, GARDENS, POST, BEAM, CREAM, LIT, RED,
-                     light, chest, canopy, screen, palm, bench, sitting, portico)
+from .courts import EARTH, RUST, SEAL, CUT, PAVE, TILE, TIMBER, rim
+from .fabric import (KILNS, GARDENS, POST, BEAM, LIT,
+                     light, chest, screen, palm, bench, sitting, portico)
 from .houses import house, living
 from .medina import rest
 from .streets import pool
@@ -111,7 +111,7 @@ def groves(p):
     # The near orchard repeats the canopy and woven crates of the outlying press.
     for x,z in ((-109,138),(-91,157),(-76,140),(-63,158),(-79,184),(-96,181)):
         fruit_bed(p,x,z)
-    for x,z,Z in ((-115,133,159),(-66,130,154),(-86,165,185)):
+    for x,z,Z in ((-117,133,159),(-66,130,154),(-86,165,185)):
         with p.here(x,0,z):
             pool(p,-1,1,1,Z-z-1)
     with p.here(-99,0,192,2):
@@ -128,6 +128,8 @@ def yards(p):
             p.line(-7,0,-8,8,7,CUT)
             rim(p,-7,-8,8,7,0,TILE)
             p.line(-2,0,-8,2,7,PAVE)
+            for dx in (-1,1):
+                p.set(dx,0,0,LIT)
             for a in (-7,8):
                 for b in (-8,7):
                     light(p,a,b)
@@ -159,10 +161,11 @@ def yards(p):
                 else:
                     p.line(-6,7,-6,6,6,TILE)
                     rim(p,-6,-6,6,6,8,EARTH)
-                    for z0 in (-6,):
-                        p.fill(-6,1,z0,6,5,z0,RUST)
-                        for a in (-4,-2,0,2,4):
-                            p.post(a,z0,3,4,'orange_stained_glass')
+                    p.fill(-6,1,-6,6,5,-6,RUST)
+                    for a in (-4,-2,0,2,4):
+                        p.post(a,-6,3,4,'orange_stained_glass')
+                    p.fill(-2,1,-6,2,4,-6,None)
+                    p.line(-2,5,-6,2,-6,BEAM)
                     for a in (-6,6):
                         p.fill(a,1,-5,a,4,5,EARTH)
                         for b in (-3,2):

@@ -1,8 +1,8 @@
-"""Terrace contours, cart lanes and closed irrigation reaches of Helios Court."""
+"""Terrace contours, cart lanes and closed irrigation reaches of House 6."""
 from functools import lru_cache
 from marches import bark, front, lamp, stair
-from .courts import EARTH, RUST, SEAL, LIME, CUT, PAVE, TILE, TIMBER, rim
-from .fabric import (SHADE, HOMES, WATER, SUN, KILNS, CREAM, WALL, LIT, BEAM, POST,
+from .courts import SEAL, CUT, PAVE, TILE, TIMBER, rim
+from .fabric import (SHADE, HOMES, WATER, SUN, KILNS, CREAM, WALL, LIT, BEAM,
                      ashlar, light, pendant, chest, bench, stair_run, canopy)
 
 # The four rises are separated by level streets. Endpoints are block elevations.
@@ -13,36 +13,57 @@ def grade(v,z):
     return steps if v=='A' else steps//2
 
 
-def ground(p):
-    """Cultivated bench under the high streets. The north rim falls back to the
-    valley in a sequence of low ledges, with a different shoulder in the wet site."""
+def shoulder(p):
+    """A separate slope for each shelf. Intermediate hummocks merge by height,
+    so the empty northwest corner returns to native terrain. No band texture."""
+    from math import sin, cos, hypot
     dry = p.variant=='A'
+    shelves = (
+        (-151,-79,115,-31,6), (-112,-132,115,-83,16),
+        (-42,-178,114,-135,24), (-38,-245,84,-179,30),
+        (-12,-266,54,-245,30))
+    # A shoulder of lower soil protrudes round orchards. The two terrain cases
+    # share the walkable ledges and return to different outer limits.
     for z in range(-291,-29):
-        h = grade(p.variant,z)
-        # The upper complex retreats from the west village. Slope all four
-        # exposed shoulders, including the two concave corners at the north.
-        for x in range(-177,159):
-            edge = min(x+175, 157-x, z+292, (x+z+378)//2, (z-x+402)//2)
-            if edge<=0:
+        growth=cos(z*.083)*4+sin(z*.19)*1.5
+        for x in range(-182,166):
+            ledge=grade(p.variant,z)
+            # Break the strict horizontal slope between the paved staircases.
+            if -101<=z<=-83 or -150<=z<=-135 or -190<=z<=-179 or -41<=z<=-31:
+                distance = min(abs(x-a) for a in (-141,-69,-40,-31,18,23,75,108))
+                bend = int((sin(.088*x+1.7)+cos(.19*x)) * min(2,max(0,distance-6)/5))
+                if bend:
+                    north,south = ((-42,-30) if z>=-42 else (-102,-82) if z>=-102
+                                   else (-150,-134) if z>=-150 else (-190,-178))
+                    ledge=grade(p.variant,max(north,min(south,z+bend)))
+            if not ledge:
                 continue
-            shoulder = min((edge*6+3)//5,edge//2+16)
-            if not dry:
-                shoulder = (shoulder+1)//2
-            y = min(h,shoulder)
-            if y<=0:
+            wave=growth+sin(.079*x+.039*z)*3+cos(.135*x-.027*z)*2
+            y=0
+            for a,b,A,B,h in shelves:
+                dx=max(0,a-x,x-A)
+                dz=max(0,b-z,z-B)
+                if not dx and not dz:
+                    y=ledge
+                    break
+                d=hypot(dx,dz)
+                height = (h if dry else h/2)-(d*.61 if dry else d*.48)
+                y=max(y,min(ledge,round(height+wave*min(1,d/16))))
+            y=min(y,(z+292)*6//5)
+            if y<1:
                 continue
-            fleck = (x//3+2*(z//4)+x//9-z//12)%11
-            if y<h:
-                if dry:
-                    tile = ('red_sandstone' if fleck<3 else 'sandstone') if y%6 else RUST
-                else:
-                    tile = 'grass_block' if fleck>2 else 'stone'
-            elif dry:
-                tile = 'sandstone' if fleck>1 else EARTH
+            soil=sin(x*.142+cos(.061*z)*2)+cos(z*.167+.06*x)+sin(.46*x+.33*z)*.34
+            if dry:
+                tile = ('red_sandstone' if soil>1.6 else 'terracotta' if soil>1.18
+                        else 'smooth_sandstone' if soil<-1.39 else 'sandstone')
             else:
-                tile = 'coarse_dirt' if fleck<2 else 'grass_block'
+                tile = 'coarse_dirt' if soil>1.08 else 'stone' if soil<-1.22 else 'grass_block'
             p.set(x,y,z,tile)
 
+
+def ground(p):
+    dry = p.variant=='A'
+    shoulder(p)
     # Forecourts leave interstitial ground untouched. No rectangular city pad.
     for x,z,X,Z in ((-77,174,19,232),(-77,235,-8,265),(-119,33,-43,106),
                     (-27,10,27,117),(33,8,122,75),(34,104,137,184),
@@ -53,7 +74,8 @@ def ground(p):
     for x,z,X,Z in ((-75,178,16,225),(-118,35,-44,103),(-26,12,25,115),
                     (37,11,119,72),(38,107,132,181),(-185,-24,-96,28),
                     (171,15,254,101),(-132,209,-117,224),(224,54,239,69),
-                    (-151,-79,102,-44),(-73,-133,76,-104),(-40,-176,86,-152),
+                    (-145,-72,-80,-45),(-62,-71,14,-45),(53,-70,81,-43),
+                    (-70,-133,-5,-104),(27,-133,56,-105),(-33,-176,14,-151),(29,-176,74,-152),
                     (-37,-244,83,-192),(-12,-266,54,-245)):
         h = grade(p.variant,z)
         assert h==grade(p.variant,Z)

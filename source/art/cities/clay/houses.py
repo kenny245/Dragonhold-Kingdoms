@@ -132,6 +132,7 @@ def lodging(p,d,district):
     bed(p,1,3-d,'yellow')
     p.mark('guest','guest_couch',(1,1,3-d),'lodging',(2,1,3-d),district)
     p.line(2,1,2-d,3,5-d,'pink_carpet')
+    p.set(2,1,3-d,None)
     p.line(5,1,1-d,5,5-d,'acacia_planks')
     p.set(5,2,2-d,lamp(False))
     p.set(5,2,4-d,'flower_pot')
@@ -213,7 +214,7 @@ def working_side(p, key, district, profile, w, d, goods):
 def terrace(p, w, d, goods, loft, loot, district):
     """Offset upper chamber on the back half. Leave a clear east-west roof path."""
     if loft=='shed':
-        with p.here(-4,0,5-d):
+        with p.here(-4,0,4-d if goods=='glass' else 5-d):
             canopy(p,4,3,5,'red')
             screen(p,-4,4,1,-3,RUST)
             bench(p,0,-2,0,2,goods)
@@ -301,3 +302,135 @@ def house(p, key, district, job, w, d, goods, profile='', loft='shed', loot=None
     for x,z in ((0,d-3),(0,1),(3,5-d)):
         if p.get(x,4,z)=='air':
             pendant(p,x,z,6,4)
+    shop_front(p,profile,w,d,goods)
+
+
+def balance(p,x,z,y,arm):
+    """Hanging copper pans on a timber beam, under an actual cross tie."""
+    p.post(x,z,y,y+2,POST)
+    p.line(x-arm,y,z,x+arm,z,BEAM)
+    for dx in (-arm,arm):
+        p.post(x+dx,z,y-2,y-1,'chain')
+        p.line(x+dx-1,y-3,z,x+dx+1,z,'cut_copper_slab')
+        p.set(x+dx,y-3,z,'cut_copper')
+
+
+def shop_front(p,profile,w,d,goods):
+    """Finished fittings on the public side, separate from the working bay."""
+    if profile=='guild':
+        # A high weigh-house with two recessed bays beside the carpeted hall.
+        p.line(1-w,0,d+1,w-1,d+6,PAVE)
+        for a in (-13,-6,6,13):
+            p.post(a,d+5,1,9,EARTH)
+            p.set(a,1,d+5,CUT)
+            p.set(a,9,d+5,SEAL)
+            p.line(a,8,d,a,d+5,bark('acacia','z'))
+            p.set(a,10,d+5,lamp(False))
+        for s in (-1,1):
+            p.line(6*s,8,d+1,13*s,d+4,TILE)
+            p.line(6*s,8,d+5,13*s,d+5,BEAM)
+            bench(p,9*s,d+1,0,2,'jars' if s>0 else 'cloth')
+        p.line(-6,9,d+5,6,d+5,BEAM)
+        p.line(-5,9,d+1,5,d+4,'orange_wool')
+        balance(p,0,d+5,8,3)
+        for x in (-6,6):
+            p.set(x,6,d+5,LIT)
+        p.line(-1,1,d-6,1,d-1,'red_carpet')
+    elif profile=='exchange':
+        # Frosted counter windows and a warm copper ceiling over the balance.
+        p.line(0,6,2,4,5,'cut_copper')
+        p.line(2,6,3,2,5,BEAM)
+        balance(p,2,4,5,1)
+        p.line(1,1,5,4,5,stair('acacia','south'))
+        for x in (-w+1,w-1):
+            p.line(x,8,-3,x,6,'cut_copper_slab')
+        p.line(-3,5,d+1,3,d+1,'cut_copper')
+    elif profile=='gems':
+        # Amber lantern over the low display table and a cyan mullioned slit.
+        p.line(1,1,3,3,5,'polished_blackstone')
+        p.set(2,2,4,LIT)
+        for x in (1,3):
+            p.post(x,4,2,3,'cyan_stained_glass')
+            p.post(x,d,4,6,'yellow_stained_glass')
+        p.set(2,3,4,'lime_stained_glass')
+        p.line(0,7,3,4,6,'yellow_stained_glass')
+        rim(p,0,3,4,6,8,TILE)
+        p.line(1,8,4,3,5,'cyan_stained_glass')
+        p.line(1,9,4,3,4,'yellow_stained_glass')
+    elif profile=='books':
+        # The cabinet of maps has low reading steps and a glass clerestory.
+        for a in (2,4):
+            p.line(a,1,2,a,6,'bookshelf')
+            p.line(a,2,2,a,6,'bookshelf')
+            p.set(a,2,4,LIT)
+        p.line(1,7,2,4,7,'light_blue_stained_glass')
+        for z in (2,4,6):
+            p.line(1,8,z,4,z,BEAM)
+        p.line(1,1,7,4,7,stair('acacia','north'))
+        p.set(5,1,7,'crafting_table')
+    elif profile=='inn':
+        # Open tea patio over the breakfast table. The roof path turns north
+        # of this balustrade, rather than crossing the opening.
+        p.line(-7,7,6,-3,8,None)
+        rim(p,-8,5,-2,9,8,CUT)
+        for x in (-8,-2):
+            p.line(x,6,5,x,9,bark('acacia','z'))
+            p.post(x,9,1,5,POST)
+        p.line(1,7,1-d,5,4-d,'yellow_stained_glass')
+        p.set(3,7,2-d,front(RED,'south'))
+        p.fill(2,1,6,5,1,8,'bricks')
+        p.set(3,1,6,front('furnace','north'))
+        p.set(4,2,8,'water_cauldron level=3')
+        p.set(2,2,7,'flower_pot')
+    elif profile=='stable':
+        # Daylight over the full approach to the sale pen. The lintels here
+        # span the aisle without any post inside the delivery volume.
+        p.line(1,7,3-d,5,d-2,None)
+        rim(p,0,2-d,6,d-1,8,RUST)
+        for z in (3-d,5-d,8-d,3,d-2):
+            p.line(0,7,z,6,z,BEAM)
+            if z!=5-d:
+                p.set(3,6,z,lamp())
+        p.line(1-w,8,2-d,-3,0,slab(PAVE))
+        screen(p,2-w,-2,8,1,EARTH)
+        for x in (7,10):
+            p.line(x,1,3,x,d-4,'dark_oak_fence')
+            p.set(x,1,2,POST)
+            p.set(x,2,2,lamp(False))
+    elif profile=='smith':
+        p.fill(w-3,1,3,w-2,3,7,'bricks')
+        p.set(w-3,2,5,LIT)
+        p.set(w-4,2,5,'iron_bars')
+        p.set(w-4,1,5,'polished_blackstone')
+        for x in (2,5):
+            p.fill(x-1,7,2-d,x+1,8,3-d,TILE)
+            p.line(x,7,1-d,x,2-d,'bricks')
+        for a in (-7,7):
+            p.post(a,d,2,8,'bricks')
+            p.set(a,9,d,lamp(False))
+    elif profile=='royal':
+        for r in range(4):
+            with p.here(2,0,4,r):
+                p.set(0,0,1,front(RED,'south'))
+                p.set(1,0,1,ACCENT)
+                p.set(0,0,2,CREAM)
+        for s in (-1,1):
+            p.line(s*6,0,d+1,s*10,d+1,TILE)
+            screen(p,min(s*6,s*10),max(s*6,s*10),1,d+1,SEAL)
+        p.line(-5,6,d,5,d,'yellow_terracotta')
+        for x in (-4,0,4):
+            p.set(x,6,d,front(RED,'south'))
+    elif goods=='glass':
+        for x in range(-7,0):
+            p.post(x,d,2,4,('light_blue','yellow','orange')[x%3]+'_stained_glass')
+        p.line(-7,5,d,-1,d,BEAM)
+        p.fill(1,1,3,3,3,5,'bricks')
+        p.set(2,2,3,LIT)
+        p.set(2,2,2,'orange_stained_glass')
+        p.set(2,1,3,front('furnace','north'))
+    elif goods=='pots':
+        p.line(1,1,4,3,5,'clay')
+        for x in (1,3):
+            p.set(x,2,4,'flower_pot')
+        p.line(1,6,4,5,4,BEAM)
+        p.line(1,7,4,5,5,'orange_stained_glass')
