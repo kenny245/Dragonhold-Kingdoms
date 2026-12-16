@@ -27,7 +27,7 @@ def arch(p):
         p.set(x,8,0,lamp(False))
     p.line(-4,6,0,4,0,bark('dark_oak','x'))
     p.line(-3,7,0,3,0,'stripped_birch_wood')
-    for x in (-2,2):
+    for x in (-3,3):
         p.set(x,5,0,lamp())
     antler(p,0,8,0)
 
@@ -74,6 +74,10 @@ def village(p):
         p.set(0,0,21*s,'shroomlight')
         p.set(0,0,31*s,'shroomlight')
         p.set(0,0,11*s,'shroomlight')
+        for z in (-12,12):
+            post_lamp(p,33*s,z)
+    for x,z in ((-24,-12),(-19,15),(-25,31)):
+        p.set(x,0,z,'shroomlight')
     crown(p,6 if p.variant=='A' else 8)
     for turn in range(4):
         with p.here(0,0,0,turn):
@@ -132,6 +136,7 @@ def keep(p):
         post_lamp(p,s*3,12)
         post_lamp(p,s*3,-20)
         p.set(s*8,0,7,'shroomlight')
+        post_lamp(p,17*s,22)
     for z in (-15,-6,5,16,25):
         p.set(0,0,z,'shroomlight')
     with p.here(0,0,21):
@@ -146,6 +151,8 @@ def keep(p):
             trellis(p)
         spiral(p,'thorn_gate')
         p.line(-6,13,3,-6,5,p.fence)
+        p.set(3,0,-1,'shroomlight')
+        p.set(10,0,-2,'shroomlight')
     p.mark('gate','north',(0,1,-25),'rider_pass',district='thorn_gate')
     p.mark('road','rider_post',(0,1,5),'rider_post',district='thorn_gate')
     p.mark('landmark','thorn_deck',(5,1,-5),'thorn_deck',district='thorn_gate')

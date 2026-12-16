@@ -58,6 +58,9 @@ def herbarium(p):
     p.line(-2, 3, 7, 1, 7, bark(p.beam, 'x'))
     p.set(0, 3, 8, lamp())
     p.set(0, 13, 0, 'dark_oak_slab')
+    for x in (-7,7):
+        for z in (-7,7):
+            p.set(x,0,z,'shroomlight')
 
     # No open fire or generic storage with a loot table. Visitors circulate
     # around the amber hearth. Reading to the east, sleep and work to the west.
@@ -213,6 +216,15 @@ def shell(p, w, style, loft=False, cart=False, open_sides=False):
                     tile = p.stone
                 p.set(x,0,z,tile)
     thatch(p,w,tie,style)
+    # Four resin beads mark the runoff band where the eave turns away from
+    # the street. The illuminated stone remains flush with the drip channel.
+    n=round((w+2)*.7071)
+    for x in (-n,n):
+        for z in (-n,n):
+            p.set(x,0,z,'shroomlight')
+    if w>=11:
+        for x in (-w-3,w+3):
+            p.set(x,0,0,'shroomlight')
     porch(p,w,2 if cart else 0,style)
     if open_sides:
         for x in (-w,w):

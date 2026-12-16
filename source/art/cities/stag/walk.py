@@ -38,13 +38,15 @@ def moves(cells, q):
             yield a,y+1,b
 
 
-def traverse(cells, start, *, level=False):
+def traverse(cells, start, *, level=False, surface=None):
     seen = {start}
     todo = deque(seen)
     while todo:
         q = todo.popleft()
         for nxt in moves(cells,q):
             if nxt not in seen and (not level or nxt[1]==start[1]):
+                if surface is not None and surface(nxt[2])+1!=nxt[1]:
+                    continue
                 seen.add(nxt)
                 todo.append(nxt)
     return seen

@@ -1,6 +1,7 @@
 """A public stair around the old oak and the landing on the round hall's east side."""
 from marches import bark, front, lamp, seq, stair
 from .roundhouse import ring
+from .streets import trace
 
 
 def crown(p, lower=0):
@@ -148,3 +149,24 @@ def boughs(p, variant):
     (crown if variant == 'A' else trellis)(p)
     spiral(p)
     bridge(p)
+
+
+RING = ((0, 13), (-6, 13), (-13, 6), (-13, -6), (-6, -13),
+        (6, -13), (13, -6), (13, 6), (6, 13), (0, 13))
+SPURS = (((0, 24), (0, 13), (25, 13), (25, 10)),
+         ((-4, 4), (-4, 24), (0, 24)), ((-20, 19), (-20, 21), (-4, 21)))
+
+
+def approach(p):
+    for points, width in ((RING, 5), *((s, 3) for s in SPURS)):
+        d = width//2
+        for x, z in trace(points):
+            for a in seq(x-d, x+d):
+                for b in seq(z-d, z+d):
+                    if p.get(a, 0, b) in ('air', 'grass_block', 'coarse_dirt'):
+                        p.set(a, 0, b, 'andesite' if (a*3+b) % 9 == 0 else 'stone_bricks')
+    for x, z in ((-8, 18), (-10, -14), (3, -10), (10, 1),
+                 (16, 10), (28, 16), (3, 22), (-17, 23), (-16, 0), (-7, 7)):
+        p.set(x, 0, z, 'mossy_cobblestone')
+        p.post(x, z, 1, 2, bark('oak'))
+        p.set(x, 3, z, lamp(False))

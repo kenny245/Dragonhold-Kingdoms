@@ -221,6 +221,10 @@ def royal_rooms(p):
     p.set(0,26,-4,lamp(False))
     for z in (-2,2):
         p.set(-3,26,z,'potted_fern')
+    # Amber studs light the far edges of the gallery and the stair soffit.
+    p.set(-7,12,0,'shroomlight')
+    for z in (-8,8):
+        p.set(7,18,z,'shroomlight')
     p.mark('sight','screen_gallery',(0,19,6),'screen_gallery',district='boughs')
     reward(p,'crown_coffer','rare','boughs',3,25,-2,'east')
 

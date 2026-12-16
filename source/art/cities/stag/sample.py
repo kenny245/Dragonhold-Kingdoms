@@ -1,43 +1,9 @@
-"""Partial V1 section with two terrain choices. No live city registration."""
+"""Isolated scale fixture. Production never imports this test harness."""
 from cityplan import CityPlan
-from marches import bark, lamp, seq
-from .canopy import boughs
+from .canopy import RING, SPURS, approach, boughs
 from .layout import OAK, SHOP
 from .roundhouse import herbarium
-
-
-# East of the planned round hall. All sample geometry uses this local frame.
-RING = ((0, 13), (-6, 13), (-13, 6), (-13, -6), (-6, -13),
-        (6, -13), (13, -6), (13, 6), (6, 13), (0, 13))
-SPURS = (((0, 24), (0, 13), (25, 13), (25, 10)),
-         ((-4, 4), (-4, 24), (0, 24)), ((-20, 19), (-20, 21), (-4, 21)))
-
-
-def trace(points):
-    """Four-connected centre line, including the interleaved diagonal runs."""
-    for (x, z), (a, b) in zip(points, points[1:]):
-        while (x, z) != (a, b):
-            yield x, z
-            if abs(a-x) >= abs(b-z):
-                x += 1 if a > x else -1
-            else:
-                z += 1 if b > z else -1
-    yield points[-1]
-
-
-def approach(p):
-    for points, width in ((RING, 5), *((s, 3) for s in SPURS)):
-        d = width//2
-        for x, z in trace(points):
-            for a in seq(x-d, x+d):
-                for b in seq(z-d, z+d):
-                    if p.get(a, 0, b) in ('air', 'grass_block', 'coarse_dirt'):
-                        p.set(a, 0, b, 'andesite' if (a*3+b) % 9 == 0 else 'stone_bricks')
-    for x, z in ((-8, 18), (-10, -14), (3, -10), (10, 1),
-                 (16, 10), (28, 16), (3, 22), (-17, 23), (-16, 0), (-7, 7)):
-        p.set(x, 0, z, 'mossy_cobblestone')
-        p.post(x, z, 1, 2, bark('oak'))
-        p.set(x, 3, z, lamp(False))
+from .streets import trace
 
 
 def section(variant, turn=0):

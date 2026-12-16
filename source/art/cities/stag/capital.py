@@ -1,12 +1,11 @@
 """The street plan is shared between forest ridge and nursery terrain."""
-from .canopy import boughs
+from .canopy import approach, boughs
 from .commons import commissions, gateway, guest_oak, oath_circle
 from .hall import round_hall
 from .layout import GATES, OAK, PLOTS, PORCHES
 from .rooms import roundhouse
 from .lodges import LODGE, acorn_court, lodge
 from .roundhouse import herbarium
-from .sample import approach
 from .yards import yards
 from .woodland import forest
 from .streets import grade, streets, wayside
@@ -72,7 +71,7 @@ def travel(p):
             at(62,75),stop('desk_gems'),stop('desk_inn'),at(36,157),at(8,157),at(20,177),
             at(20,204),at(0,211),stop('south'),stop('pilgrim_way'))
     p.route('antler_bridge',at(62,75),at(84,49),at(112,18),stop('door_honey'),
-            at(136,17),at(148,16),at(148,6),at(136,6),at(136,-19),at(112,-19),at(108,-28),
+            at(136,16),at(135,9),at(136,6),at(136,-19),at(112,-19),at(108,-28),
             (116,4,-28),(116,7,-36),(108,10,-36),stop('tree_deck'),stop('bough_store'),
             stop('hall_landing'),(84,13,-28),(81,13,-23),(81,7,-32),(76,7,-32),
             (76,1,-23),stop('antler_audience'),at(50,-28),at(8,-28),at(-38,-20),
