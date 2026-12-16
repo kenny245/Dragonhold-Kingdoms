@@ -449,7 +449,8 @@ public final class TradeScreen extends Screen {
                 result==TradeStatus.OK&&tab!=3&&count()>0&&row().reason()!=TradeStatus.OK?RED:confirm>0?GOLD:PALE;
             wrapped(g,hint(),16,239,480,24,color);
         }
-        text(g,tr(tab==3?"routes_keys":"keys"),16,272,414,SUB);
+        String keys=help?"help_keys":report.chart()?"chart_keys":tab==3?"routes_keys":"keys";
+        text(g,tr(keys),16,272,414,SUB);
         if(!help)button(g,437,266,65,18,tr(report.chart()?"map":"refresh"),waiting==0,false);
         if(!tip.isEmpty()){
             int w=Math.min(292,font.width(tip)+14);
