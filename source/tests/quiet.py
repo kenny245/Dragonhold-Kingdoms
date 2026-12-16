@@ -44,7 +44,11 @@ def launch(ice=False,phase='full',saved=None):
  profile=os.environ.get('DK_TERRAIN','') if phase.startswith('worldMod') else ''
  if phase.startswith('worldMod') and profile not in TERRAIN:
   raise SystemExit('Set DK_TERRAIN to one of '+', '.join(TERRAIN))
- scene=QA/((profile+'-' if profile else '')+(phase if phase!='full' else 'ice' if ice else 'vanilla'))
+ # Isolate optional mods by folder. The game receives the original scenario
+ # name, so world checks take the same branch with either mod set.
+ name=phase+('ice' if ice else '')
+ if phase=='full':name='ice' if ice else 'vanilla'
+ scene=QA/((profile+'-' if profile else '')+name)
  assert scene.resolve().parent==QA
  scene.mkdir(parents=True,exist_ok=True)
  mods=scene/'mods';mods.mkdir(exist_ok=True)
@@ -193,8 +197,7 @@ if __name__=='__main__':
    raise SystemExit('The protected historical seed check requires DK_TEST_SEED=26751987')
   if name in single:
    if name=='compile':continue
-   suffix=ice and name not in ('full','capitalFresh','capitalBeds','types')
-   launch(ice,name+'ice' if suffix else name)
+   launch(ice,name)
    continue
   for batch in batches[name]:
    with tempfile.TemporaryDirectory(prefix='checkpoint-',dir=QA) as arena:
