@@ -254,7 +254,38 @@ final class BookChecks {
         var kept=Ledger.read(nbt(travelling())).sim.town(1);
         check(kept.escortLosses==1&&kept.residents==4,"valid escort mask retained");
         say("CP2-fix1 exact field checks PASS "+count);
-        cargoFields();marchFields();royalFields();
+        cargoFields();marchFields();royalFields();waybillFields();
+    }
+    private void waybillFields()throws Exception{
+        var book=sample();var m=book.sim;var town=m.town(1);
+        check(Manors.appoint(m,1,town,17),"waybill recipient");
+        town.accounts.owed=10;town.accounts.levy(m,town,10);
+        town.accounts.supply(m,town,1,20);
+        for(int edition:new int[]{9,10,11,Expanse.EDITION}){
+            Consumer<JsonObject> format=o->{
+                if(edition<Expanse.GOVERNMENT_EDITION)oldAccounts(o,edition);
+                var accounts=first(o).getAsJsonObject("accounts");
+                // v9 had no donor. v10 wrote zero for royal aid and tax.
+                if(edition==9)for(String key:List.of("aid","tax"))accounts.getAsJsonObject(key).remove("donor");
+                if(edition==10)accounts.getAsJsonObject("aid").addProperty("donor",0);
+            };
+            var restored=Ledger.read(nbt(Ledger.read(edited(book,"History",format)))).sim;
+            var t=restored.town(1);var a=t.accounts;var lord=restored.realms[1].peers.find(17);
+            int donor=edition>=11?9:0;
+            check(a.tax.donor==0&&a.aid.donor==donor&&a.aid.remaining()==20&&a.tax.remaining()==10,
+                "original consignments v"+edition);
+            restored.turn=89;a.step(restored,t);a.step(restored,t);
+            check(a.aid.received==20&&a.tax.received==10&&t.local.grain==40&&restored.realms[1].grain==54&&
+                lord.memories.size()==1&&lord.memories.get(0).peer==donor&&lord.trust==(donor==9?64:52),
+                "one delivery and correct trust v"+edition);
+            if(edition>=10)for(String key:List.of("aid","tax")){
+                invalidFrontier("missingDonor"+edition+key,change(book,"History",format.andThen(o->
+                    first(o).getAsJsonObject("accounts").getAsJsonObject(key).remove("donor"))));
+                invalidFrontier("nullDonor"+edition+key,change(book,"History",format.andThen(o->
+                    first(o).getAsJsonObject("accounts").getAsJsonObject(key).add("donor",JsonNull.INSTANCE))));
+            }
+        }
+        say("GOV-01 MIG-02 waybills v9/v10/v11/current, explicit zero, named donor and original files intact");
     }
     private static JsonObject pair(JsonObject root){
         return root.getAsJsonObject("diplomacy").getAsJsonArray("pairs").get(0).getAsJsonObject();
