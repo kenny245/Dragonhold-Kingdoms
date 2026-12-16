@@ -40,10 +40,21 @@ def assemble_tests():
   remap(QA/'suite.jar',QA/'suite-srg.jar','named','srg',CACHE/'official.jar',CACHE/'forge.jar',dev)
 TERRAIN={'terralith':('terralith','cristel-lib'),'biomesoplenty':('biomes-o-plenty','terrablender'),
          'regions_unexplored':('regions-unexplored','terrablender')}
+def terrain_mods(profile,mods):
+ records=json.loads((ROOT/'tests/terrain-inputs.json').read_text(encoding='utf8'))
+ for key in TERRAIN[profile]:
+  entry=records[key]
+  artifact=CACHE/'compat'/entry['jar']
+  if not artifact.is_file() or hashlib.sha256(artifact.read_bytes()).hexdigest()!=entry['sha256']:
+   raise SystemExit('Provide '+str(artifact)+' from '+entry['page'])
+  print('Verified',artifact.name,flush=True)
+  shutil.copyfile(artifact,mods/artifact.name)
 def launch(ice=False,phase='full',saved=None):
- profile=os.environ.get('DK_TERRAIN','') if phase.startswith('worldMod') else ''
- if phase.startswith('worldMod') and profile not in TERRAIN:
-  raise SystemExit('Set DK_TERRAIN to one of '+', '.join(TERRAIN))
+ terrain=phase.startswith('worldMod') or phase=='terrainControl'
+ profile=os.environ.get('DK_TERRAIN','') if terrain else ''
+ if terrain and profile not in TERRAIN:raise SystemExit('Set DK_TERRAIN to one of '+', '.join(TERRAIN))
+ # The control includes the terrain profile but no Dragonhold registry or mixins.
+ if phase=='terrainControl':phase='beforeWorld'
  # Isolate optional mods by folder. The game receives the original scenario
  # name, so world checks take the same branch with either mod set.
  name=phase+('ice' if ice else '')
@@ -80,15 +91,7 @@ def launch(ice=False,phase='full',saved=None):
    for n in tests.namelist():
     if not host and n.endswith('/FixtureHost.class'):continue
     put(z,n,tests.read(n))
- if profile:
-  records=json.loads((ROOT/'tests/terrain-inputs.json').read_text(encoding='utf8'))
-  for key in TERRAIN[profile]:
-   entry=records[key]
-   artifact=CACHE/'compat'/entry['jar']
-   if not artifact.is_file() or hashlib.sha256(artifact.read_bytes()).hexdigest()!=entry['sha256']:
-    raise SystemExit('Provide '+str(artifact)+' from '+entry['page'])
-   print('Verified',artifact.name,flush=True)
-   shutil.copyfile(artifact,mods/artifact.name)
+ if profile:terrain_mods(profile,mods)
  if ice:
   for pat in ['iceandfire*.jar','citadel*.jar','DragonholdWard*.jar','higan*.jar']:
    options=list((INST/'mods').glob(pat))
@@ -206,7 +209,7 @@ if __name__=='__main__':
   'books':[('guard0','guard1','guard2'),('all0',),('noBackup0',)],
   'sites':[('sites0','sites1','sites2')]
  }
- single={'crownDesk','worldCampaigns','crownTrade','crownTradeWalk','cityAssets','discoveries','worldSpacing','worldWoodland','worldSurface','worldCitySky','worldGrid','worldBaseline','worldSlope','worldProfile','worldSlices','worldTerrain','full','scale','atlas','yielding','royals','crownLand','crownTax','crownWrits','crownService','regicide','crownPlayer',
+ single={'terrainControl','crownDesk','worldCampaigns','crownTrade','crownTradeWalk','cityAssets','discoveries','worldSpacing','worldWoodland','worldSurface','worldCitySky','worldGrid','worldBaseline','worldSlope','worldProfile','worldSlices','worldTerrain','full','scale','atlas','yielding','royals','crownLand','crownTax','crownWrits','crownService','regicide','crownPlayer',
          'crownReview','capitalFresh','capitalBeds','capitalTravel','towns','claims','notices','ownerOrders',
          'netherBorder','auditSites','walls','routes','crew','cargo','types','loss','border','homeTrade','compile'}
  args=[arg for arg in sys.argv[1:] if arg not in ('ice','reuse')] or ['full']

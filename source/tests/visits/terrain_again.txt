@@ -1,0 +1,5 @@
+# Open the original stall on a copy of the first visit. No second purchase.
+desk receipt 3 0 IS:READY DISPLAY AUDIT SNAP:HINT MARKET SNAP:BUY_BREAD_1 J IS:CLOSED AUDIT
+desk neighbourhood 3 0 J SNAP:ATLAS M SNAP:STREETS C IS:CLEAR SNAP:STREETS C SNAP:COUNTER J IS:CLOSED
+start return_to_shop 3 0
+observe city3_back 3 0 gc

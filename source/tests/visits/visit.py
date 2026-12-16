@@ -23,6 +23,10 @@ def game():
  jar='DragonholdKingdoms-1.2.3-forge-1.18.2.jar' if os.environ.get("P4_LEGACY")=="true" else JAR
  root=Path(tempfile.mkdtemp(prefix='screen-',dir=H))
  (root/'mods').mkdir()
+ profile=os.environ.get('P4_TERRAIN')
+ if profile:
+  if profile not in quiet.TERRAIN:raise SystemExit('Unknown test terrain '+profile)
+  quiet.terrain_mods(profile,root/'mods')
  run=sys.argv[-1]
  if not re.fullmatch('[a-zA-Z0-9_-]+',run):raise ValueError('Expected a test name')
  op=HERE/(run+'.txt')

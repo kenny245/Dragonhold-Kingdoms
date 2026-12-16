@@ -7,3 +7,5 @@ look inland_basin 5 0 0 1 82 180 -3 7100
 look inland_shed 5 0 50 1 79 235 -6 5500
 look inland_night 5 0 0 7 40 359 -4 14200
 serve inland_trade 5 0 market buy_bread 1
+# The nearest market is already reached. Switch to the next counter for a route.
+desk local_index 5 0 IS:READY J SNAP:ATLAS M SNAP:STREETS C IS:CLEAR SNAP:STREETS C SNAP:COUNTER J IS:CLOSED

@@ -168,3 +168,33 @@ try {
 ### 复拍一座城的入口
 
 `python -B tests/visits/rooms.py $jar 2 B` 输出星钟城坡麓版的取景步骤和坐标表。用 `python -B tests/visits/visit.py game rooms2B` 从种子 42 复拍。程序从每栋首建房屋的门口找站位，优先取有遮盖、能看到生活用品和职业材料的角度。相邻两门很近时，自动选点可能拍到对街。已有实机复核的地点在各国的 `interiors_A.txt` 或 `interiors_B.txt` 里指定机位，仍须通过原门口到机位的无跳通路检查。没列出的地点继续自动选角。林环堡的誓环是露天集会场，场地中心没有屋顶。
+
+## 可选地形组合的实机复访
+
+先按[地形复验](../../P4-TERRAIN.md)放好与输入表摘要匹配的依赖。完成本页开头的编译，再执行以下单组对照。脚本只给独立副本加入所选组合。每次都将角色放到日穗城门外，给 1 金测试预算，走到柜台并买一批面包。重开刚才的测试档副本，在原柜台查询面包报价，取消后检查钱包与交易序号，再进街区图找柜台。运行前确保没有其他图形测试。需要保留多组时，在新试验前记下本次 `PROBE` 的路径。
+
+```powershell
+$env:P4_TERRAIN = 'regions_unexplored'
+$env:P4_SEED = '42'
+$env:P4_WIDTH = '1280'
+$env:P4_HEIGHT = '720'
+$env:P4_VIEW = '6'
+$env:P4_SCALE = '2'
+$env:P4_LANG = 'zh_cn'
+$env:P4_PEACEFUL = 'true'
+$env:P4_LEGACY = 'false'
+Remove-Item Env:P4_REOPEN -ErrorAction SilentlyContinue
+try {
+    python -B tests/visits/morning.py $jar
+    if ($LASTEXITCODE) { throw 'Gate routes' }
+    python -B tests/visits/visit.py game terrain_gate
+    if ($LASTEXITCODE) { throw 'First visit' }
+    $env:P4_REOPEN = 'terrain_gate'
+    python -B tests/visits/visit.py game terrain_again
+    if ($LASTEXITCODE) { throw 'Return visit' }
+} finally {
+    Remove-Item Env:P4_TERRAIN,Env:P4_REOPEN -ErrorAction SilentlyContinue
+}
+```
+
+`biomesoplenty` 使用种子 42，`terralith` 使用种子 −5377699103830758403。重开后钱包应和成交后的余额相同，背包保留面包，原店的交易序号不增加。用同一地形搭配也可在 `DK_TERRAIN` 和 `DK_TEST_SEED` 下运行 `python -B tests/quiet.py reuse terrainControl`，只启动没有本模组的无头写档夹具，比较启动日志。
