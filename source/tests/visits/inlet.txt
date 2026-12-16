@@ -1,0 +1,5 @@
+# Only a confirmed bay layout. Stage at the last sampled water cell, then move using normal input.
+look inlet_front 5 0 0 10 287 4 24 5000
+look inlet_west 5 0 -12 8 310 254 29 5200
+look inlet_mast 5 0 0 5 321 180 6 5400
+boat ice_lane 5 0 0 0 308 4 5100

@@ -136,6 +136,35 @@ foreach ($seed in '-5377699103830758403','42','0','8339241314562614225','-518637
 
 `python -B tests/visits/timings.py morning1 morning2 morning3 morning4 morning5 morning6 --out .build/first-orders` 将首次可见入口、实际通过、到柜、开单与回执分开计时。详见 [进城与开单记录](TIMINGS.md#从入城到开单)。
 
+### 碧潮港水门复航
+
+碧潮港先从本次世界的 `VISIT … world seed=…` 查找 `house=5, type=0`，确认 `variant=1` 后才运行 `python -B tests/visits/visit.py game inlet`。在门外取外港近景、岸侧和朝城内的视角。船从局部 (0,0,308) 的最后一排天然水面开始，沿中线驶向内港。沿中线可以通过与五格全部畅通是两项检查。后者还需在同种子上跑 `python -B tests/quiet.py reuse sevenGates`。内陆版没有通外海的入口，使用 `inland`。
+
+以下命令接在本页的编译和显示设置之后。与早期程序对照时，将本目录的 `inlet.txt` 和 `inlet_watch.txt` 复制到对照检出的 `.build/visits` 后再执行。每版单独编译驱动和脚本，使用独立空世界。新程序打开旧版副本时另保留原件。`inlet_watch` 在水道旁等候 305 秒再航行，用来检查结冰，不用于性能对照。
+
+```powershell
+$env:DK_TEST_SEED='0'
+$env:P4_SEED=$env:DK_TEST_SEED
+$env:P4_LEGACY='false'
+$env:P4_PEACEFUL='true'
+Remove-Item Env:P4_REOPEN,Env:P4_TERRAIN -ErrorAction SilentlyContinue
+python -B tests/quiet.py reuse sevenGates
+```
+
+在日志核对碧潮港类型。若为 A 版，用下列步骤复航。失败试验也留存 `client.log`、`stopped-*.png` 及退出后的世界副本。自动对照的另一种子为 `333962454152769247`。
+
+```powershell
+python -B tests/visits/visit.py game inlet
+if ($LASTEXITCODE) { throw 'Inspect the boat log and the last position' }
+$env:P4_REOPEN='inlet'
+try {
+    python -B tests/visits/visit.py game inlet_watch
+    if ($LASTEXITCODE) { throw 'Inspect the second crossing' }
+} finally {
+    Remove-Item Env:P4_REOPEN -ErrorAction SilentlyContinue
+}
+```
+
 ### 复拍一座城的入口
 
 `python -B tests/visits/rooms.py $jar 2 B` 输出星钟城坡麓版的取景步骤和坐标表。用 `python -B tests/visits/visit.py game rooms2B` 从种子 42 复拍。程序从每栋首建房屋的门口找站位，优先取有遮盖、能看到生活用品和职业材料的角度。相邻两门很近时，自动选点可能拍到对街。已有实机复核的地点在各国的 `interiors_A.txt` 或 `interiors_B.txt` 里指定机位，仍须通过原门口到机位的无跳通路检查。没列出的地点继续自动选角。林环堡的誓环是露天集会场，场地中心没有屋顶。

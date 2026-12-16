@@ -1,0 +1,4 @@
+look overnight 5 0 0 12 98 8 13 14600
+profile local_watch 5 0 305
+look daytime 5 0 0 15 94 193 23 5200
+boat middle 5 0 0 0 308 4 5100
