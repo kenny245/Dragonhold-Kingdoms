@@ -1,8 +1,8 @@
 """Street sections. East freight stays low, the paper road enters above the book market."""
 from functools import lru_cache
 from marches import bark, slab, stair
-from .masonry import (BOOKS, CARAVAN, COURT, INLAY, LANE, PAPER, POST, SKY,
-                      GOLD, INDIGO, LAMP, LIME, QUARTZ, SIDES, STONE, TURQUOISE, WOOD, beacon, star)
+from .masonry import (BOOKS, CARAVAN, COURT, INLAY, LANE, PAPER, POST, SKY, INDIGO, LAMP, LIME,
+                      QUARTZ, SIDES, STONE, arch, beacon, star)
 from .portal import LEVELS, approach, approach_height
 
 
@@ -56,12 +56,12 @@ def avenue(p, x, z, a, b, half=4):
                         QUARTZ if off == 0 else STONE)
             if edge == half-1 and i%10 == 0:
                 material = LAMP
-            if north:
-                for dz, face in ((1, 'north'), (-1, 'south')):
-                    if grade(p.variant, u, v+dz) < y:
-                        p.set(u, y-1, v, STONE)
-                        material = stair('quartz' if edge in (0, half) else STONE, face)
-                        break
+            slope = ((0, 1, 'north'), (0, -1, 'south')) if north else ((1, 0, 'west'), (-1, 0, 'east'))
+            for dx, dz, face in slope:
+                if grade(p.variant, u+dx, v+dz) < y:
+                    p.set(u, y-1, v, STONE)
+                    material = stair('quartz' if edge in (0, half) else STONE, face)
+                    break
             p.set(u, y, v, material)
 
 
@@ -117,19 +117,64 @@ def garden(p, x, z, w=3, d=3, tree=True):
                 p.set(i, 1, s*(d-1), 'cornflower' if i%2 else 'oxeye_daisy')
 
 
+def shoulder_gardens(p):
+    """Bind the gaps between adjacent stairs before the compiler blends the outer perimeter.
+
+    Leaving empty fingers of natural terrain between high and low parcels makes the
+    two blends meet at a sharp ridge. Lay shallow planted shelves inside the city,
+    with a short stone return on every exposed change of contour.
+    """
+    for x0, z0, x1, z1 in (
+            (-90, -71, 81, -53), (-95, -54, -76, 36), (-88, 32, 97, 57),
+            (86, 8, 101, 32), (-47, 121, 48, 130), (-91, -6, -81, 32),
+            (-178, -10, -165, 35), (65, 69, 78, 110), (188, 25, 220, 57),
+            (-200, 14, -171, 35), (-244, 40, -227, 71), (75, 105, 114, 118),
+            (-261, 43, -238, 47), (-181, 1, -173, 24), (190, 67, 201, 90)):
+        for z in range(z0, z1+1):
+            for x in range(x0, x1+1):
+                y = grade(p.variant, x, z)
+                if p.get(x, y, z) != 'air':
+                    continue
+                edge = (x in (x0, x1) or z in (z0, z1))
+                lower = min(grade(p.variant, x+a, z+b)
+                            for a, b in ((1, 0), (-1, 0), (0, 1), (0, -1)))
+                key = (x*19+z*23+x*z)%37
+                if lower < y:
+                    p.set(x, y-1, z, 'bricks')
+                tile = 'grass_block' if edge or lower == y else 'mossy_stone_bricks' if key < 5 else STONE
+                p.set(x, y, z, tile)
+                if tile == 'grass_block' and not edge:
+                    if key in (3, 7, 18):
+                        p.set(x, y+1, z, ('cornflower', 'azure_bluet', 'grass')[key%3])
+                    elif key == 20:
+                        p.set(x, y+1, z, 'flowering_azalea')
+    for x, z in ((-71, -61), (9, -61), (63, -61), (-68, 46), (-30, 46), (26, 46),
+                 (73, 46), (-10, 130), (10, 130), (201, 33), (211, 33)):
+        with p.here(x, grade(p.variant, x, z), z):
+            grove(p, 0, 0, 4, 'birch', reach=1 if z < 0 else 2)
+    # An indirect corridor to the east court, with a low blue-and-gold screen.
+    for x in range(191, 213):
+        p.set(x, grade(p.variant, x, 36), 36, QUARTZ)
+    for x in (197, 206):
+        with p.here(x, grade(p.variant, x, 36), 36):
+            p.line(-4, 0, -1, 4, 1, STONE)
+            arch(p, 0, 0, 4, 8)
+            p.set(0, 8, 0, LAMP)
+
+
 def roads(p):
     # The nine courts are islands connected by strips of street. Do not flatten
     # the spaces between neighbourhoods or force the far terrain onto one plane.
     for bounds in (
-            (-52, 130, 52, 178), (-23, 176, 23, 191),            # caravanserai
+            (-52, 130, 52, 181), (-23, 176, 23, 191),            # caravanserai
             (-58, 67, 69, 118), (-91, 58, 90, 68),              # book bazaar
             (-46, -54, 45, 32), (-44, 30, 44, 44),              # dial
-            (-81, -47, -42, 32), (41, -54, 89, 31),            # library and observatory
+            (-81, -53, -42, 32), (41, -54, 89, 32),            # library and observatory
             (-102, -116, -9, -72), (-12, -93, 38, -72),        # calendar palace
             (-168, -43, -90, 32), (-194, 26, -164, 50),        # west homes
             (-250, 17, -197, 55), (-234, 52, -194, 78),       # mulberry mill
-            (99, 15, 189, 55), (99, 67, 187, 99),             # inlay
-            (198, 38, 260, 54), (194, 68, 264, 95)):           # pack yard
+            (99, 15, 189, 57), (99, 67, 187, 99),             # inlay
+            (198, 38, 260, 57), (194, 67, 264, 95)):           # pack yard
         court(p, *bounds)
     # Horizontal cart road. The western arm enters on the high contour, then
     # the grade at x=-85 steps down to the shared low bazaar crossing.
@@ -138,7 +183,7 @@ def roads(p):
             (-50, 152, 52, 152, 3), (-246, -7, -134, -7, 3),
             (-152, -45, 86, -45, 3), (-153, -22, -41, -22, 2),
             (-103, -74, 57, -74, 3), (-51, -57, 56, -57, 2),
-            (103, 103, 176, 103, 3), (166, 12, 246, 12, 3),
+            (103, 103, 176, 103, 3), (88, 12, 246, 12, 3), (44, 38, 88, 38, 3),
             (-247, 53, -197, 53, 2), (195, 92, 257, 92, 2)):
         avenue(p, *args)
     for args in (
@@ -148,15 +193,23 @@ def roads(p):
             (-239, -7, -239, 53, 2), (-133, -7, -133, 38, 2), (-152, -45, -152, 38, 2),
             (-110, -45, -110, 38, 2), (190, 12, 190, 92, 3), (245, 12, 245, 41, 2),
             (-6, -74, -6, -54, 2), (32, -74, 32, -6, 3), (78, -74, 78, -49, 2),
-            (-86, -74, -86, -45, 2)):
+            (-86, -74, -86, -45, 2), (88, 12, 88, 62, 2)):
         avenue(p, *args)
     for x in (-85, -52, 55):
         terrace_edge(p, x, 45, 56)
     for x in (-52, -6, 32):
         terrace_edge(p, x, -69, -58)
+    p.set(-87, terrace(p.variant, -61), -61, LAMP)
     for x in (-45, 0, 46):
         terrace_edge(p, x, 123, 129)
     approach(p, p.variant)
+    # End both stair cheeks before the transverse cart crossing. Keep the
+    # nine-lane approach drawn by the iwan study itself unchanged.
+    for x in (-5, 5):
+        y = LEVELS[p.variant][0]
+        p.fill(x, y+1, 58, x, y+2, 60, None)
+        p.line(x, y, 58, x, 60, STONE)
+        p.set(x, y, 59, LAMP)
     for x, z in ((0, 152), (0, 119), (0, 92), (0, 62), (-85, 38), (-85, 62),
                  (55, 62), (113, 62), (162, 62), (-110, -22), (-152, -22), (-52, -45),
                  (-52, -74), (32, -74), (190, 62), (113, 103), (-239, 38)):

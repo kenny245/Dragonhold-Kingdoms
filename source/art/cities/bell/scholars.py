@@ -1,10 +1,9 @@
 """Two research courts. The open library void and palace gallery share no roof or stair."""
-from marches import bark, front, lamp, slab, stair
-from .houses import dwelling, kitchen, specimen
-from .masonry import (COPPER, COURT, DIAL, GLASS, GOLD, GRILLE, INDIGO, LAMP, LIME, MAGENTA,
-                      PINE, QUARTZ, SIDES, SKY, STONE, TURQUOISE, VIOLET, WHITE, WOOD,
-                      arch, cache, desk, door, flight, lightwell, pendant, pier, resident, screen,
-                      shell, star)
+from marches import bark, lamp, slab, stair
+from .houses import dwelling
+from .masonry import (COURT, DIAL, GRILLE, INDIGO, LAMP, QUARTZ, SIDES, SKY, STONE, TURQUOISE,
+                      VIOLET, WHITE, WOOD, arch, cache, desk, door, flight, lightwell, pendant,
+                      resident, screen, shell, star)
 from .portal import LEVELS, rosette
 from .streets import garden, terrace
 
@@ -207,7 +206,7 @@ def scholars(p):
         dwelling(p, 'lunar_records', SKY, 'librarian', 8, 9, 'vault', True, porch=2, public=True)
     with p.here(75, high, 24, 1):
         dwelling(p, 'ink_mixer', SKY, 'cleric', 6, 8, 'lantern', False, porch=2)
-    for x, z, w, d in ((-100, -80, 3, 3), (-44, -97, 4, 9), (28, -84, 5, 4),
+    for x, z, w, d in ((-100, -80, 3, 3), (-44, -97, 3, 9), (28, -84, 5, 4),
                        (-68, -32, 6, 5), (-70, 26, 6, 4), (41, 13, 5, 6),
                        (41, -14, 4, 5), (-41, 15, 4, 5)):
         garden(p, x, z, w, d)

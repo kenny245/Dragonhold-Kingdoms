@@ -6,7 +6,7 @@ from .masonry import (BOOKS, PAPER, COPPER, GLASS, GOLD, GRILLE, INDIGO, INLAY, 
                       WHITE, WOOD, arch, bed, cache, counter, desk, door, flight, pendant,
                       pier, resident, screen, shell, star)
 from .portal import DARK, LEVELS, rosette
-from .streets import garden, grade, terrace
+from .streets import garden, grade, grove, terrace
 
 
 def waypoint(p, key, district, west=False):
@@ -59,7 +59,7 @@ def waypoint(p, key, district, west=False):
 def reading_stalls(p):
     # The middle nine lanes are open sky. Bookshelves break for every front door.
     for s in SIDES:
-        for z in (68, 92):
+        for z in (67, 93):
             with p.here(8*s, 0, z):
                 p.line(-3, 5, 0, 3, 22, WOOD)
                 for x in (-2, 2):
@@ -176,6 +176,31 @@ def workbench(p, role, w, d):
         p.set(7, 2, -2, lamp(False))
         star(p, 5, 7, size=2)
     specimen(p, SERVICES[role][0], 2-w, 3)
+    # Visitors can inspect a finished piece in the front bay before approaching
+    # the counter. The delivery aisle down the middle remains five blocks wide.
+    for x in (-10, -5):
+        p.post(x, 6, 1, 5, bark('spruce'))
+        p.set(x, 4, 6, LAMP)
+    p.line(-10, 5, 6, -5, 6, bark('spruce', 'x'))
+    p.line(-9, 1, 7, -6, 7, WOOD)
+    if role == 'smith':
+        p.line(-9, 2, 7, -8, 7, COPPER)
+        p.set(-7, 2, 7, 'lightning_rod')
+        p.set(-6, 2, 7, WHITE)
+    else:
+        for x in (-9, -6):
+            p.post(x, 7, 2, 4, QUARTZ)
+        p.fill(-8, 2, 7, -7, 4, 7, GLASS)
+        p.set(-8, 3, 7, MAGENTA)
+        p.set(-7, 3, 7, MAGENTA)
+    p.mark('sight', role+'_display', (-7, 1, 8), district=INLAY)
+    p.line(-5, 6, d+1, 5, d+3, INDIGO)
+    p.line(-5, 0, d+1, 5, d+3, STONE)
+    for x in (-5, 5):
+        pier(p, x, d+3, 5)
+        p.set(x, 4, d+3, LAMP)
+    p.line(-4, 6, d+3, 4, d+3, TURQUOISE)
+    p.set(0, 6, d+3, LAMP)
     p.line(-1, 0, 1-d, 1, d-1, STONE)
     for z in range(2-d, d-1, 4):
         p.set(0, 0, z, LAMP)
@@ -191,7 +216,14 @@ def service(p, role, district, w, d, form, upper=False):
     p.set(1-w, 2, -2, lamp(False))
     counter(p, role, district, -3, 2, tile)
     p.set(-4, 2, 2, lamp(False))
-    p.set(-2, 2, 2, raw)
+    if role in ('smith', 'royal'):
+        # Keep the material sample behind the counter's left end. A five-wide
+        # cart must pass directly through both shops and across the street.
+        p.set(-2, 1, 2, None)
+        p.set(-5, 1, 2, WOOD)
+        p.set(-5, 2, 2, raw)
+    else:
+        p.set(-2, 2, 2, raw)
     p.line(1-w, 1, d-1, -4, d-1, PINE)
     p.line(1-w, 2, d-1, -4, d-1, sample)
     # A lintel sample is visible from the book aisle. Counters face the entrance.
@@ -251,11 +283,56 @@ def service(p, role, district, w, d, form, upper=False):
         workbench(p, role, w, d)
 
 
+def bindery(p):
+    """The southwest return of the bazaar. Incoming rags, a binding screw and finished books."""
+    p.line(-7, 0, 10, 7, 12, QUARTZ)
+    for x in (-4, 4):
+        arch(p, x, 12, 3, 7, trim=VIOLET)
+        p.line(x-3, 7, 10, x+3, 11, bark('dark_oak', 'x'))
+        pendant(p, x, 7, 11, 3)
+    p.line(-7, 7, 12, 7, 12, bark('dark_oak', 'x'))
+    p.line(-6, 1, 11, -3, 11, WOOD)
+    for x in (-6, -5, -4):
+        p.set(x, 2, 11, 'white_wool' if x%2 else 'brown_wool')
+    p.line(3, 1, 11, 6, 11, 'bookshelf')
+    p.set(4, 2, 11, lamp(False))
+    for x in (2, 6):
+        p.post(x, -2, 1, 5, bark('dark_oak'))
+    p.line(2, 5, -2, 6, -2, bark('dark_oak', 'x'))
+    p.line(3, 1, -2, 5, -2, 'white_wool')
+    p.line(3, 2, -2, 5, -2, PINE)
+    p.post(4, -2, 3, 4, 'chain')
+    p.line(1, 1, 6, 5, 6, WOOD)
+    p.set(2, 2, 6, 'bookshelf')
+    p.set(5, 2, 6, lamp(False))
+    p.mark('sight', 'binding_screw', (3, 1, -1), district=BOOKS)
+    p.mark('sight', 'bindings', (0, 1, 11), district=BOOKS)
+
+
+def gate_wings(p):
+    """A low, double-sided shade court stops at the two gardens flanking the south gate."""
+    for side in SIDES:
+        for i in range(3):
+            x = side*(21+8*i)
+            p.line(x-4, 0, -3, x+4, 3, STONE)
+            for z in (-3, 3):
+                arch(p, x, z, 4, 8, trim=TURQUOISE if i == 1 else INDIGO)
+            p.line(x-4, 9, -3, x+4, 3, DARK)
+            p.line(x-1, 9, -2, x+1, 2, GLASS)
+            p.line(x, 8, -3, x, 3, bark('dark_oak', 'z'))
+            pendant(p, x, 8, 0, 4)
+            if i != 1:
+                p.line(x-2, 1, -3, x+2, -3, stair('dark_oak', 'north'))
+        p.line(side*40, 0, -7, side*46, 4, 'grass_block')
+        grove(p, side*45, 0, 6, 'birch')
+
+
 def bazaar(p):
     low, high = LEVELS[p.variant]
     south = terrace(p.variant, 183)
     with p.here(0, south, 183):
         waypoint(p, 'south', POST)
+        gate_wings(p)
         cache(p, 'gate_fare', POST, 'supply', -14, 1, 0, 'east')
     with p.here(-176, high, 38, 1):
         waypoint(p, 'west', LANE, True)
@@ -281,11 +358,14 @@ def bazaar(p):
         with p.here(x, grade(p.variant, x, z), z, r):
             dwelling(p, key, POST if z > 120 else BOOKS, job, w, d, form, upper,
                      find=find, porch=2, public=True)
+            if key == 'rag_binder':
+                bindery(p)
     with p.here(0, low, 0):
         p.mark('relief', 'traveller_relief', (-8, 1, 117), district=BOOKS)
         p.line(-12, 1, 117, -10, 117, slab('dark_oak', True))
         p.set(-12, 2, 117, lamp(False))
         p.set(-10, 2, 117, 'flower_pot')
-    for x, z, w, d in ((-47, 80, 6, 7), (35, 82, 3, 6), (64, 103, 3, 6),
-                       (-40, 164, 4, 5), (42, 165, 4, 5), (-8, 166, 3, 6), (8, 166, 3, 6)):
+    for x, z, w, d in ((-47, 80, 6, 7), (35, 82, 3, 6), (65, 103, 3, 6),
+                       (-41, 164, 4, 5), (42, 165, 4, 5), (-8, 158, 3, 3), (8, 166, 3, 6)):
         garden(p, x, z, w, d)
+    star(p, 64, 82, low)

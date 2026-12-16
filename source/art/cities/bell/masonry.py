@@ -118,6 +118,8 @@ def arch(p, x, z, r, top, low=1, trim=INDIGO):
 
 def door(p, key, usage, district, x, z, half=1, closed=False):
     p.fill(x-half, 1, z, x+half, 4, z, None)
+    # Projecting window sills stop at both jambs, even in the narrower street bays.
+    p.line(x-half, 1, z+1, x+half, z+1, None)
     if closed:
         assert half == 0
         for y, part in ((1, 'lower'), (2, 'upper')):
