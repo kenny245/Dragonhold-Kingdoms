@@ -141,8 +141,9 @@ def envelope(p):
             p.line(-span-1,4 if y else 6,16,span+1,17,bark('oak','x'))
             if not y:
                 antler(p,0,7,17)
-                for x in (-2,2):
-                    p.set(x,5,17,lamp())
+                for x in (-3,3):
+                    p.set(x,6,18,bark('oak','z'))
+                    p.set(x,5,18,lamp())
     p.line(15,12,-2,20,2,'oak_planks')
     for z in (-2,2):
         p.line(15,11,z,20,z,bark('dark_oak','x'))

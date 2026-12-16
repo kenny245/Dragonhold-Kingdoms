@@ -106,3 +106,71 @@ LANES = {
     'herbal': ((112,18), (112,-19), (137,-19)),
     'copse': ((-94,-270), (-96,-267), (-115,-267), (-134,-258)),
 }
+
+# Occupied hillside lodges, the tool store serving the cooper, and the open
+# inner exchange. The cooper works from the adjacent press. The arbours around
+# the exchange share the main vendor and do not count as additional shops.
+PLOTS['songs'] += (('pipes',-115,-144,11),('mews',65,-133,11))
+PLOTS['herbs'] += (('honey_press',122,-136,12),('cooper',154,-105,13))
+PLOTS['nursery'] += (('cuttings',151,97,12),('medlar',107,131,13),('slips',216,4,13))
+PLOTS['ring'] += (('acorn_court',1,95,14),)
+PORCHES.update({
+    'pipes':(3,(-91,-144)), 'mews':(1,(34,-133)), 'honey_press':(2,(122,-166)),
+    'cooper':(3,(189,-105)), 'cuttings':(2,(151,60)), 'medlar':(0,(107,163)),
+    'slips':(1,(179,4)), 'acorn_court':(0,(1,157)),
+})
+LANES.update({
+    'apiary':((95,-173),(95,-151),(93,-131),(103,-117),(136,-117),(148,-141),(165,-141)),
+    'beekeeper':((65,-170),(65,-150),(90,-151),(122,-151)),
+    'mews_walk':((74,-76),(94,-72),(113,-72),(113,-117)),
+    'hoops':((113,-100),(136,-100),(136,-117)),
+    'fig':((84,165),(84,119),(107,111),(139,118),(146,147)),
+    'sapling':((113,83),(130,92),(139,118),(168,117),(183,98),(184,73),(162,52)),
+    'fruit':((168,117),(180,120)),
+    'reed':((-120,-24),(-111,-2),(-119,14),(-117,45)),
+    'dye':((-111,-2),(-86,-17)),
+    'tannin':((-176,0),(-210,1),(-234,5),(-266,10),(-270,41),(-250,64)),
+    'birch':((-188,64),(-211,64),(-207,22),(-210,1)),
+    'malt':((1,95),(26,95)), 'stall':((1,95),(-24,95)),
+    'annexe':((1,95),(1,70),(13,53)),
+    'western_lease':((-94,-270),(-134,-270),(-147,-244),(-140,-223),(-93,-222)),
+})
+
+# Small outside industries. The final coordinate is the point where the yard's
+# open side reaches a lane. No shop, resident or extra reward is minted here.
+YARDS = (
+    ('willows','rods',-104,15,1,(-119,15)),
+    ('woad','dye',-78,24,3,(-51,24)),
+    ('resin_saws','saws',-191,23,1,(-207,23)),
+    ('tan_bark','hides',-226,-17,0,(-226,4)),
+    ('stackyard','logs',-225,43,3,(-209,43)),
+    ('sap_pots','skep',-247,-10,0,(-247,6)),
+    ('felling','rods',-269,-8,0,(-267,9)),
+    ('charpit','coal',-132,-234,1,(-144,-234)),
+    ('bentwood','saws',-143,-120,0,(-143,-98)),
+    ('basket_glaze','kiln',-101,-69,3,(-77,-69)),
+    ('amber_carts','logs',-180,140,2,(-180,119)),
+    ('dry_racks','dye',-52,184,3,(-20,184)),
+    ('horse_line','horses',-102,158,3,(-39,157)),
+    ('pilgrims','shelter',36,246,1,(0,246)),
+    ('inn_court','horses',49,203,1,(20,203)),
+    ('fruit_baskets','fruit',76,183,2,(76,164)),
+    ('cider','fruit',166,151,2,(166,131)),
+    ('slip_kiln','kiln',226,148,3,(245,148)),
+    ('saplings','seedlings',232,27,3,(262,27)),
+    ('pots','seedlings',197,-22,1,(179,-22)),
+    ('hiveyard','skep',161,18,1,(148,18)),
+    ('balm_beds','herbs',103,51,1,(83,51)),
+    ('oak_drugs','herbs',164,-37,2,(164,-56)),
+    ('cloister','shelter',45,-55,2,(45,-79)),
+    ('hill_carts','logs',212,-134,1,(189,-120)),
+    ('apple_garth','fruit',166,-72,0,(166,-56)),
+    ('bark_steps','shelter',10,-13,2,(10,-28)),
+    ('schoolyard','rods',-42,-219,0,(-42,-184)),
+    ('honey_bins','skep',100,-104,3,(113,-104)),
+    ('press_beds','herbs',86,-124,3,(99,-124)),
+    ('sap_store','seedlings',168,84,3,(184,84)),
+    ('press_carts','fruit',119,100,0,(119,112)),
+)
+LANES['colour_walk']=((-77,-69),(-69,-62),(-64,-40),(-59,0))
+LANES['hill_carts']=((189,-120),(181,-130))

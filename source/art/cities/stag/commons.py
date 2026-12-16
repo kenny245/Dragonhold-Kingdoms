@@ -40,9 +40,9 @@ def guest_oak(p, sparse=False):
             p.line(-3,4,7,3,7,'oak_slab')
             p.set(-3,2,7,lamp())
             p.set(3,2,7,lamp())
-            for x in (-3,3):
-                p.line(x,1,12,x,13,'oak_planks')
-                p.set(x,2,12,lamp(False))
+            for x in (-5,5):
+                p.set(x,1,11,'oak_planks')
+                p.set(x,2,11,lamp(False))
             p.line(-1,0,9,1,17,'polished_andesite')
     p.line(-1,0,17,1,18,'stone_bricks')
     p.line(-1,0,-19,1,-16,'stone_bricks')

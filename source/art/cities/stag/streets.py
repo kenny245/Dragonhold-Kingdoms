@@ -1,6 +1,6 @@
 """Grade, crossing and paving, with no default pad outside the walked streets."""
 from marches import bark, lamp, stair, step
-from .layout import BROOK, EXTENSIONS, GATES, LANES, PLOTS, PORCHES, ROADS
+from .layout import BROOK, EXTENSIONS, GATES, LANES, PLOTS, PORCHES, ROADS, YARDS
 from .roundhouse import ring
 
 
@@ -34,6 +34,9 @@ def paths():
         yield name, points, half
     for name, points in LANES.items():
         yield name, points, 2 if name in ('court_road','herbal','return','wash') else 1
+    for key,_,x,z,turn,end in YARDS:
+        i,j=step(0,7,turn)
+        yield 'yard_'+key, [(x+i,z+j),end], 1
     for lots in PLOTS.values():
         for key, x, z, r in lots:
             turn, *ends = PORCHES[key]
