@@ -93,3 +93,23 @@ Remove-Item Env:P4_REOPEN -ErrorAction SilentlyContinue
 ```
 
 赤土货道仍为 2,104 步，碧潮港仍为 1,412 步。原地的柱墙应能在复查视角中看到，移动过程不拆墙或关停施工。原失败点在赫日城局部 (226, 1, 55)，本次世界坐标为 (−4342, 66, 5567)。
+
+### 多世界的进城与购物
+
+在执行过本页开头的编译命令后，`morning.py` 按包内每种地形生成一段从正门外六格到农贸柜位的无跳路线。随后的图形试验每次新建一个世界，角色只在进每座王都前受控摆位，穿门后按实际地面行走，站定才右击柜台。`trade` 直接使用行走终点。每城买一批面包，预算是出发前提供的 1 金，空钱包另见双城生存。每段需有 `walk end … done=true`、报价、确认、实付回执，整轮以客户端报告 `PASS` 为准。
+
+```powershell
+python -B tests/visits/morning.py $jar
+if ($LASTEXITCODE) { throw 'Missing gate or market' }
+Remove-Item Env:P4_REOPEN -ErrorAction SilentlyContinue
+$env:P4_LEGACY='false'
+$env:P4_PEACEFUL='true'
+$i=0
+foreach ($seed in '-5377699103830758403','42','0','8339241314562614225','-5186373324478313344','3831803116758806529') {
+    $env:P4_SEED=$seed
+    $i++
+    Copy-Item -LiteralPath .build/visits/morning.txt -Destination ".build/visits/morning$i.txt"
+    python -B tests/visits/visit.py game "morning$i"
+    if ($LASTEXITCODE) { throw "Visit failed $seed" }
+}
+```
