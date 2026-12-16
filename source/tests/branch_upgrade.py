@@ -3,6 +3,7 @@ import hashlib,os,shutil,sys,tempfile
 from pathlib import Path
 from types import SimpleNamespace
 import quiet
+from seams import snapshot
 
 if len(sys.argv)!=3:
     raise SystemExit('Pass the P2.5-D JAR and P3-CP8 JAR, in that order.')
@@ -22,10 +23,13 @@ def upgrade(previous,writer,phases,starter=False):
         print('Writer',previous.name,writer,flush=True)
         quiet.JAR=previous
         quiet.launch(False,writer,SimpleNamespace(name=source))
+        original=snapshot(source)
         saved=shutil.copytree(source,Path(tmp)/'after')
         quiet.JAR=current
         for phase in phases:
             quiet.launch(False,phase,SimpleNamespace(name=saved))
+        assert original and snapshot(source)==original
+        print("MIG-01 unchanged",writer,len(original),"files",flush=True)
 
 for jar,seed in [(compat,42),(crown,-5377699103830758403)]:
     os.environ['DK_TEST_SEED']=str(seed)
