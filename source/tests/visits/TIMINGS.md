@@ -74,6 +74,18 @@ python -B tests/visits/timings.py warm_walk mounted two_rounds --out .build/moti
 
 计时粒度受客户端刻频影响。墙钟时间包含途中等待、截图与脚本输入间隔。门口通行和商铺开页是客户端最早观测值，不能精确定位服务端首次可用的瞬间。新观察者只在相关步骤采集，结束该步骤的服刻与帧采样后再把事件按“步骤名、事件名、相对观察者初始化的微秒数”写入 `access.tsv`。没有这份记录的旧试验不生成入城与开单行。未观察到的位置或门口可通行时刻留空。
 
+## 无头分片诊断
+
+从 `source` 执行。与前面所有对照分开运行。测试入口在七都分别请求正门邻近区块，用原版碰撞移动穿门。记录成功写入据点方块的 `TownFeature.place` 和未命中缓存时的 `CityPlan.read`。仅 `worldSlices` 的临时检查包安装两对计时探针，读写存档和正常游戏不经过探针。
+
+```powershell
+$env:DK_TEST_SEED='42'
+python -B tests/quiet.py worldSlices
+Select-String -LiteralPath .build/checks/worldSlices/Check.log -Pattern '^CHECK SLICE '
+```
+
+依次为操作、布局名、区块 X / Z、执行线程和墙钟纳秒。`read` 含该次读取到解压完成的时间，第一片可能同时取回整个压缩资源。`place` 只计装饰函数内的工作，含其触发的解码与相邻收口。保护查询也能触发解码。两组样本存在包含关系，不能相加。各次测量包含调度、回收等停顿，原始数据在工作线程记录，主线程在穿门后统一打印。
+
 ## 如何读结果
 
 `timings.py` 仅依赖 Python 标准库。可用 `--root` 指定另一个构建树的 `.build/visits` 目录。用 `python -B tests/visits/test_timings.py` 检查分位数与阈值边界，测试值不属于游戏测量。
