@@ -268,4 +268,10 @@ def shell(p, key, purpose, district, w, d, *, loft=True, style='hip', loggia=Fal
             p.band(2, 2, h+1, VERDIGRIS)
             p.slabbox(-1, -1, 1, 1, h+1, 'light_blue_stained_glass')
             p.line(-2, h+2, 0, 2, 0, BRONZE)
+    if freight or double:
+        # Recess light in the lintel. A hanging fixture would reduce the cart headroom.
+        p.set(2, 6, d-1, 'shroomlight')
+    if freight:
+        p.set(2, 6, 0, 'sea_lantern')
+        p.set(0, 6, 2-d, 'sea_lantern')
     p.mark('door', key, (0,1,d-1), purpose, district=district)

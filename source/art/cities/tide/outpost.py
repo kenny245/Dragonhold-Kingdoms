@@ -51,8 +51,13 @@ def border(p):
 
     p.rank = 2
     drying_bridge(p,-1)
+    # Join the back of the hay store on authored stone, before the wall ring is built.
+    p.line(-18,0,6,-18,16,SILL)
+    p.slabbox(-18,17,-9,18,0,SILL)
     p.rank = 3
     drying_bridge(p,1)
+    # The return from the working face of the quarry stays open after the gate towers rise.
+    p.line(18,0,6,18,18,SILL)
     chest(p,'twine','local','fisher',16,1,5,'north')
 
     p.rank = 4

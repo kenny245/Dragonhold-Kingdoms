@@ -2,10 +2,9 @@
 from marches import bark, lamp, slab, stair
 from .harbour import pond, sill
 from .houses import house
-from .joinery import (BEAM, BRONZE, COPPER, IVORY, SILL, TEAL, VERDIGRIS,
+from .joinery import (BEAM, BRONZE, IVORY, SILL, TEAL, VERDIGRIS,
                       bollard, bureau, chest, crates, hip, lantern, rack, salon, sling, vault)
 from .landmarks import beacon
-from .streets import trellis
 
 
 def gateway(p, x, z, area):
@@ -35,7 +34,7 @@ def pier(p, x, z, length):
 
 
 def village(p):
-    p.slabbox(-37,-33,33,31,0,IVORY)
+    p.slabbox(-38,-33,33,31,0,IVORY)
     p.slabbox(-17,29,14,36,0,SILL)
     for x in (-15,8):
         p.line(x-3,0,-32,x+3,33,SILL)
@@ -93,6 +92,7 @@ def village(p):
     for z in (-13,0,21):
         bollard(p,4,z)
     chest(p,'waybread','supply','weirs',2,1,32,'south')
+    bollard(p,-18,-8)
     p.mark('delivery','new_nets',(-15,1,-4),'nets',district='weirs')
     p.mark('landmark','net_pier',(-20,1,7),'jetty',district='shore')
     p.guard('jetty_watch',0,(-15,1,21),(-15,1,-21),'shore')
@@ -134,6 +134,7 @@ def keep(p):
         hip(p,5,5,7,'bricks',BRONZE)
         sling(p,0,-1)
         chest(p,'stores_box','supply','signal',-2,1,2,'south')
+    bollard(p,4,6)
     p.mark('delivery','runners',(0,1,8),'cart',district='signal')
     p.guard('gate_watch',0,(0,1,25),(0,1,10),'signal')
     p.guard('lamp_round',1,(-16,1,5),(16,1,5),'signal')

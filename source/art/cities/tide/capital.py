@@ -1,7 +1,7 @@
 """District order, patrols and public routes for the two versions of the port."""
 from .streets import ground, streetscape
 from .harbour import harbour
-from .houses import gate_quarter, fish_market, accounts, well_court, book_street, shipyard
+from .houses import gate_quarter, fish_market, accounts, well_court, book_street, shipyard, rope_walk
 from .landmarks import lighthouse_jetty, north_court
 from .yards import yards
 
@@ -59,6 +59,7 @@ def capital(p):
     well_court(p)
     book_street(p)
     shipyard(p)
+    rope_walk(p)
     lighthouse_jetty(p)
     north_court(p)
     yards(p)

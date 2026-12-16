@@ -2,8 +2,8 @@
 from marches import bark, front, lamp, slab, stair
 from .arches import merchant_house
 from .joinery import (BEAM, BRONZE, COPPER, IVORY, SILL, TEAL, VERDIGRIS,
-                      bureau, cargo_number, chest, counter, crates, door, hip, lantern,
-                      panel, rack, resident, salon, shell, sling, stairwell, vault)
+                      bureau, cargo_number, chest, counter, crates, door, lantern,
+                      rack, resident, salon, shell, sling, stairwell)
 
 
 def quarters(p, number, job, area, w, d, y=1):
@@ -201,12 +201,12 @@ def accounts(p):
         p.line(-6,0,3,-6,9,SILL)
         # A low west return makes the accounting room L-shaped. Open through to the court.
         p.slabbox(-18,-11,-13,1,0,IVORY)
-        p.fill(-18,1,-11,-18,5,1,p.wattle)
-        p.fill(-17,1,-11,-14,5,-11,SILL)
-        p.line(-17,5,1,-13,1,bark(BEAM,'x'))
+        p.fill(-17,1,-11,-17,5,1,p.wattle)
+        p.fill(-16,1,-11,-14,5,-11,SILL)
+        p.line(-16,5,1,-13,1,bark(BEAM,'x'))
         p.slabbox(-19,-12,-13,2,6,BRONZE)
         p.fill(-13,1,-4,-13,4,-2,None)
-        p.fill(-17,1,-10,-17,3,-7,'bookshelf')
+        p.fill(-16,1,-10,-16,3,-7,'bookshelf')
         p.slabbox(-19,-12,-13,2,0,IVORY)
         lantern(p,-16,-5)
     with p.here(-70,0,55,3):
@@ -255,7 +255,9 @@ def accounts(p):
         cargo_number(p,x,0,72)
     for z in (71,64,60):
         cargo_number(p,-88,0,z)
-    for x in (-81,-61,-47,-39):
+    for x in (-81,-69,-59,-52):
+        cargo_number(p,x,0,69)
+    for x in (-47,-39):
         cargo_number(p,x,0,64)
     chest(p,'west_provisions','supply','scales',-159,1,78,'north')
 
@@ -457,3 +459,46 @@ def shipyard(p):
                     p.slabbox(-5,-2,5,2,2,p.plank)
                     sling(p,0,0)
         p.mark('sight','wheel_shop',(50,1,79),'cart',district='slip')
+
+def rope_walk(p):
+    """On the east bank, follow planks from the street to the drying nets and the slip."""
+    # A shaded measuring table faces the head of the timber road. The long work surface
+    # has visible copper inlays, and three sizes of cargo are sorted beside it.
+    with p.here(118,0,34):
+        for x in (-10,0,10):
+            for z in (-3,3):
+                p.post(x,z,1,5,bark(BEAM))
+                p.set(x,1,z,SILL)
+            p.line(x,6,-3,x,3,bark(BEAM,'z'))
+            lantern(p,x,0)
+        for z in (-3,3):
+            p.line(-10,6,z,10,z,bark(BEAM,'x'))
+        for x in range(-11,12):
+            p.line(x,7,-4,x,4,'white_wool' if x%4 in (0,1) else 'cyan_wool')
+        p.line(-8,1,1,8,1,bark('oak','x'))
+        for x in range(-8,9,4):
+            p.set(x,1,1,BRONZE)
+        for x in (-9,-3,5):
+            crates(p,x,-3,x == -9)
+    # Nets suspended between uprights read from both the high gallery and street level.
+    # Keep the sloped northern lane and the east-west route through this forecourt clear.
+    for x in (61,72,83):
+        with p.here(x,0,9):
+            rack(p,0,0,x!=72)
+            p.line(-3,1,-2,3,-2,bark(p.wood,'x'))
+            p.set(3,2,-2,lamp(False))
+    for x in (58,89):
+        with p.here(x,0,31):
+            sling(p,0,0)
+            crates(p,-4,2)
+    for x,z in ((65,-42),(92,-13),(114,8),(126,8),(89,60),(139,77)):
+        with p.here(x,0,z):
+            p.slabbox(-2,-2,2,2,0,SILL)
+            p.slabbox(-1,-1,1,1,0,'grass_block')
+            p.post(0,0,1,4,bark('acacia'))
+            p.slabbox(-1,-1,1,1,5,p.leaves)
+            for a in (-1,1):
+                p.line(a,4,-2,a,2,p.leaves)
+                p.line(-2,4,a,2,a,p.leaves)
+            p.set(-2,1,2,IVORY)
+            p.set(-2,2,2,lamp(False))

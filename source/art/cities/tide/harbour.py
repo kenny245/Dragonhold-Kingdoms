@@ -33,7 +33,8 @@ def wet_columns(sea):
             if -9 <= z <= 12 and 17 <= abs(x) <= 21:
                 continue
             if sea and (197 <= z <= 223 and -12 <= x <= -8 or
-                        237 <= z <= 268 and 8 <= x <= 12):
+                        237 <= z <= 268 and 8 <= x <= 12 or
+                        20 <= x <= 24 and (59 <= z <= 69 or 93 <= z <= 107)):
                 continue
             yield x, z
 
@@ -72,6 +73,7 @@ def landing_steps(p, sea):
     for sign in (-1, 1):
         sill(p, 17*sign, -3, 3 if sign < 0 else 1)
         bollard(p, 20*sign, -8)
+    sill(p, 21, 0, 3)
     for z in (-17, -6):
         sill(p, -34, z, 3)
         sill(p, 43, z, 1)
@@ -84,6 +86,11 @@ def landing_steps(p, sea):
         sill(p, -7, 71, 3)
         sill(p, 7, 71, 1)
         return
+    sill(p, -12, 212, 1)
+    sill(p, 12, 254, 3)
+    for z in (65, 98):
+        sill(p, 20, z, 1)
+        sill(p, 24, z, 3)
     for x, z in ((-8,216), (8,242), (8,255), (-7,73), (-7,96), (-7,118), (7,120), (43,77), (43,88),
                  (-23,151), (-23,165), (18,151), (18,165),
                  (-7,185), (7,185), (-32,216), (35,216), (-32,236), (35,236),
@@ -125,12 +132,13 @@ def water_gate(p, sea):
 
 def dry_wharf(p):
     """Former southern basin becomes two freight sheds and an open axis under a portico."""
+    p.slabbox(-24, 81, 24, 235, 0, SILL)
     p.line(-2, 0, 81, 2, 232, SILL)
     p.line(0, 0, 81, 0, 232, IVORY)
     for side in (-1, 1):
         p.line(side*4, 0, 83, side*4, 231, TEAL)
-        for z in (102, 155, 211):
-            with p.here(side*9, 0, z):
+        for z in (107, 155, 211):
+            with p.here(side*19, 0, z):
                 for a in (-3,3):
                     for b in (-7,0,7):
                         p.post(a, b, 1, 5, bark(BEAM))
@@ -141,8 +149,8 @@ def dry_wharf(p):
                 crates(p, -1, -5, z != 211)
                 sling(p, 0, 4)
                 lantern(p, 0, 0)
-        for z in (89, 119, 174, 227):
-            with p.here(side*9, 0, z):
+        for z in (87, 119, 174, 227):
+            with p.here(side*19, 0, z):
                 # Wheels inset beside the cargo bed, a long tongue to the next hook.
                 for x in (-2,2):
                     p.set(x, 1, -1, TEAL)
@@ -152,11 +160,13 @@ def dry_wharf(p):
                 p.line(-1, 2, 0, 1, 0, 'hay_block')
     with p.here(0, 0, 132):
         for z in (-5,5):
-            for x in range(-16,17,8):
-                vault(p, x, z, 4, 6)
-        for x in (-20,-12,-4,4,12,20):
-            p.line(x, 6, -5, x, 5, bark(BEAM,'z'))
-            lantern(p, x, 0)
+            for x in (-11,0,11):
+                vault(p, x, z, 4, 7)
+            for s in (-1,1):
+                p.post(20*s,z,1,7,SILL)
+        for x in (-20,-15,-7,-4,4,7,15,20):
+            p.line(x, 7, -5, x, 5, bark(BEAM,'z'))
+            lantern(p, x, 0, 7)
         p.slabbox(-21, -6, 21, 6, 7, SILL)
         hip(p, 21, 6, 7, VERDIGRIS, BRONZE)
         p.mark('sight','cart_crossing',(0,1,0),'portico',district='slip')
@@ -194,6 +204,8 @@ def harbour(p):
     p.slabbox(-24, 184, 24, 199, 0, IVORY)
     p.slabbox(-24, 124, 24, 140, 0, IVORY)
     if sea:
+        p.slabbox(14, 53, 27, 59, 0, SILL)
+        p.slabbox(14, 103, 27, 116, 0, SILL)
         p.slabbox(-49, 204, -26, 244, 0, SILL)
         p.slabbox(27, 204, 52, 244, 0, SILL)
     pond(p, set(wet_columns(sea)), sea=sea)
