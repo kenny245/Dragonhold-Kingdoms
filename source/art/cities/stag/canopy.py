@@ -3,14 +3,15 @@ from marches import bark, front, lamp, seq, stair
 from .roundhouse import ring
 
 
-def crown(p):
+def crown(p, lower=0):
     # Follow the scaffold branches out to the lobes of the crown. Keep a
     # window above the bridge and the south belvedere clear below y=17.
-    p.fill(-1, 1, -1, 1, 20, 1, 'oak_wood')
-    p.post(0, 0, 21, 23, bark('oak'))
+    p.fill(-1, 1, -1, 1, 20-lower, 1, 'oak_wood')
+    p.post(0, 0, 21-lower, 23-lower, bark('oak'))
     limbs = ((-9,-1,22,4), (-6,4,24,3), (-2,-5,26,4), (1,2,25,4),
              (7,-4,22,3), (10,1,21,3), (6,4,20,3), (-3,-1,23,3))
     for a, b, h, r in limbs:
+        h -= lower
         # Join even steep forks by faces. The trunk and all limbs are explicit.
         x = z = 0
         for i in range(1, 7):
@@ -93,7 +94,7 @@ def spiral(p):
         antler(p, x, 13, z)
     p.set(5, 13, 3, front('chest', 'west', 'type=single'))
     p.mark('loot', 'bough_store', (5, 13, 3), 'explore', (4, 13, 3), 'boughs')
-    p.mark('sight', 'tree_deck', (-4, 13, 4), district='boughs')
+    p.mark('sight', 'tree_deck', (-4, 13, 4), 'tree_deck', district='boughs')
 
 
 def antler(p, x, y, z):
@@ -135,7 +136,7 @@ def bridge(p):
             if z in (10, 14):
                 p.post(x, z, 1, y, bark('oak'))
                 p.set(x, y+2, z, lamp(False))
-    p.mark('sight', 'hall_landing', (-20, 13, 4), district='boughs')
+    p.mark('sight', 'hall_landing', (-20, 13, 4), 'hall_landing', district='boughs')
 
 
 def boughs(p, variant):

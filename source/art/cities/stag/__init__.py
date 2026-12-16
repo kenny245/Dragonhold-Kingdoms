@@ -1,5 +1,11 @@
-"""Stag, P4 design study. Use cities.stag.sample for the isolated 1:1 section.
+"""Kingdom of the Stag. Local geometry only, P4 public city contract."""
+from .capital import capital
 
-The CP6 build and border entry points are deliberately absent until the sample
-cities have been accepted. This package cannot be packed as a complete site.
-"""
+
+def build(p,kind,variant):
+    if variant not in ('A','B'):
+        raise ValueError(('unknown stag variant',variant))
+    if kind=='capital':
+        capital(p)
+    else:
+        raise ValueError(('unknown stag settlement',kind))
