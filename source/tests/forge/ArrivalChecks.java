@@ -33,14 +33,16 @@ final class ArrivalChecks {
             int span=z<=303?6:2;
             for(int i=-span;i<=span;i++){
                 var pos=site.at(i,-1,z);
-                x.verify(x.w.getFluidState(pos).is(FluidTags.WATER),"wet entrance "+pos);
+                x.verify(x.w.getFluidState(pos).is(FluidTags.WATER),"wet entrance "+pos+" found "+x.w.getBlockState(pos));
                 for(int j=1;j<=2;j++){
                     var above=pos.above(j);
                     x.verify(x.w.getBlockState(above).getCollisionShape(x.w,above).isEmpty(),"headroom "+above);
                 }
             }
         }
-        say("GEO-04 physical shore 156 authored source columns and 25 natural cells, two clear above");
+        var mouth=site.at(0,-1,308);
+        say("GEO-04 physical shore 156 authored source columns and 25 natural cells, two clear above at "+
+            mouth+" biome="+x.w.getBiome(mouth).unwrapKey().map(k->k.location().toString()).orElse("?"));
         return true;
     }
     private static void protects(WorldChecks x,String name,java.util.function.Consumer<JsonObject> damage)throws Exception{
