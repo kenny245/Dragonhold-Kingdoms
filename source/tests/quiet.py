@@ -146,6 +146,7 @@ if __name__=='__main__':
   'horseJournal':[('crownTradeHorseFile','crownTradeHorseFileBack','crownTradeHorseFileAgain')],
   'serviceCuts':[(f'crownTrade{name}',f'crownTrade{name}Back',f'crownTrade{name}Again') for name in ('Horse','Room')],
   'serviceLoss':[('worldServices7','worldServicesLost','worldServicesLostAgain')],
+  'workshopReturn':[tuple(f'worldWorkshop{i}' for i in range(1,6))],
   'cityServices':[(f'worldServices{h}',) for h in range(1,8)],
   'capitalYards':[(f'worldYardStart{h}',f'worldYardResume{h}',f'worldYardBack{h}') for h in range(1,8)],
   'shelfReturn':[('worldGrain','worldIron','worldLamp','worldRevisit','worldRevisitAgain')],
