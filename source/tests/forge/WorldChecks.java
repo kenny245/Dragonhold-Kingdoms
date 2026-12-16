@@ -446,6 +446,7 @@ final class WorldChecks {
         if(phase.startsWith("worldSeam")){SeamChecks.run(this,phase);return;}
         if(phase.startsWith("worldSpacing")){VillageContacts.run(this,phase);return;}
         if(phase.startsWith("worldRevisit")){RevisitChecks.run(this,phase);return;}
+        if(phase.startsWith("worldMarket")){MarketFate.run(this,phase);return;}
         if(phase.startsWith("worldCircuit")){CircuitChecks.run(this,phase);return;}
         if(phase.startsWith("worldSupply")){SupplyChecks.run(this,phase);return;}
         if(phase.startsWith("worldServices")){ServiceChecks.run(this,phase);return;}
