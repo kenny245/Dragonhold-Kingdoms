@@ -161,8 +161,9 @@ public final class TradeScreen extends Screen {
     }
 
     @Override public boolean keyPressed(int k,int scan,int mods){
+        if(Compass.key!=null&&Compass.key.matches(k,scan)){onClose();return true;}
         if(k==GLFW.GLFW_KEY_H||help&&k==GLFW.GLFW_KEY_ESCAPE){help=!help;change();Compass.turn();return true;}
-        if(k==GLFW.GLFW_KEY_ESCAPE||Compass.key!=null&&Compass.key.matches(k,scan)){onClose();return true;}
+        if(k==GLFW.GLFW_KEY_ESCAPE){onClose();return true;}
         if(help||waiting>0)return true;
         int step=hasShiftDown()?5:1;
         switch(k){
@@ -193,6 +194,7 @@ public final class TradeScreen extends Screen {
     private void point(double x,double y){mx=(int)Math.floor((x-ox)/scale);my=(int)Math.floor((y-oy)/scale);}
     private boolean hit(int x,int y,int w,int h){return mx>=x&&mx<x+w&&my>=y&&my<y+h;}
     @Override public boolean mouseClicked(double x,double y,int button){
+        if(button>1&&Compass.key!=null&&Compass.key.matchesMouse(button)){onClose();return true;}
         if(button!=0)return false;point(x,y);
         if(hit(480,12,22,22)){onClose();return true;}
         if(hit(453,12,22,22)){help=!help;change();Compass.turn();return true;}

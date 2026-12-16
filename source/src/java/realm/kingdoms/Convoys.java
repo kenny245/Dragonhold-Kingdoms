@@ -70,7 +70,7 @@ public final class Convoys {
         return null;
     }
     void step(Expanse m){
-        for(var l:lanes)advance(m,l,!Crown.foes(l.from,l.to));
+        for(var l:lanes)advance(m,l,m.official(l.from,l.to));
     }
     static void advance(Expanse m,Lane l,boolean permitted){
         if(m.turn/20>l.cycle){

@@ -140,14 +140,14 @@ public final class Writ {
         if(proposed>free){
             t.rationAppeal=true;
             t.order=Math.max(1,t.order-10);
-            n.remember(m.turn,Deed.PRESSURE,0);t.reviewAfter=0;
+            n.remember(m,Deed.PRESSURE,0,Peerage.Source.DECREE);t.reviewAfter=0;
         }
         if(action==DEMAND){
             var a=t.accounts;
             a.owed=amount;a.next=m.turn+DAY;
             if(proposed>0)a.levy(m,t,proposed);
             result=a.owed==0?"全额起运":"余 "+a.owed+" 延期一日";
-            if(!insist&&a.owed>0)n.remember(m.turn,Deed.KEPT,0);
+            if(!insist&&a.owed>0)n.remember(m,Deed.KEPT,0,Peerage.Source.DECREE);
             a.notice=result;
         }else{
             if(proposed>0)m.town(choice).accounts.support(m,t,m.town(choice),proposed);

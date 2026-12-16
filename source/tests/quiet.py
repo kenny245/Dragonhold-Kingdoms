@@ -136,6 +136,7 @@ def starter(arena):
 if __name__=='__main__':
  # All scenarios run against the current build. Reject unknown names before launching Forge.
  batches={
+  **{f'border{h}':[tuple(f'worldBorder{h}Step{i}' for i in range(1,9))] for h in range(1,8)},
   'homeTradeRestart':[('homeTrade','homeTradeBack')],
   'marketRestart':[('crownTradePrep','crownTradePrepBack'),('crownTradeBag','crownTradeBagBack','crownTradeBagAgain'),
                    ('crownTradeReceipt','crownTradeReceiptBack','crownTradeReceiptAgain')],
@@ -148,6 +149,7 @@ if __name__=='__main__':
   'cityServices':[(f'worldServices{h}',) for h in range(1,8)],
   'capitalYards':[(f'worldYardStart{h}',f'worldYardResume{h}',f'worldYardBack{h}') for h in range(1,8)],
   'shelfReturn':[('worldGrain','worldIron','worldLamp','worldRevisit','worldRevisitAgain')],
+  'treatyRoad':[('worldGrain','worldIron','worldLamp','worldTreaty','worldTreatyReturn','worldTreatyEnd','worldTreatyFlag','worldTreatyFlagBack')],
   'grainRoad':[('worldGrain','worldIron','worldLamp')],
   'convoys':[('worldRoute','worldRouteDue','worldRouteReturn')],
   'markets':[('worldCity','worldCityReopen')],
@@ -155,6 +157,7 @@ if __name__=='__main__':
   'pilotGates':[('worldMapPilot',)],
   'sevenGates':[('worldMapGates',)],
   'continental':[('worldMap','worldMapReopen')],
+  'diplomacy':[('crownPact','crownTruce','crownPeace')],
   'throne':[('crownVacancy','crownDeputy','crownAccession','crownReopen')],
   'terrainMod':[('worldModTour','worldModReturn')],
   'settings':[('worldFlat',),('worldNoStructures',),('worldLarge',),('worldSingle',)],
@@ -176,7 +179,7 @@ if __name__=='__main__':
   'books':[('guard0','guard1','guard2'),('all0',),('noBackup0',)],
   'sites':[('sites0','sites1','sites2')]
  }
- single={'crownTrade','crownTradeWalk','cityAssets','discoveries','worldSpacing','worldSurface','worldCitySky','worldGrid','worldBaseline','worldSlope','worldProfile','worldTerrain','full','scale','atlas','yielding','royals','crownLand','crownTax','crownWrits','crownService','regicide','crownPlayer',
+ single={'crownDesk','worldCampaigns','crownTrade','crownTradeWalk','cityAssets','discoveries','worldSpacing','worldSurface','worldCitySky','worldGrid','worldBaseline','worldSlope','worldProfile','worldTerrain','full','scale','atlas','yielding','royals','crownLand','crownTax','crownWrits','crownService','regicide','crownPlayer',
          'crownReview','capitalFresh','capitalBeds','capitalTravel','towns','claims','notices','ownerOrders',
          'netherBorder','auditSites','walls','routes','crew','cargo','types','loss','border','homeTrade','compile'}
  args=[arg for arg in sys.argv[1:] if arg not in ('ice','reuse')] or ['full']

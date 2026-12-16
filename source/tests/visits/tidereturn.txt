@@ -1,0 +1,4 @@
+look tide_shade 5 0 -193 1 27 88 -15 4500
+look tide_under 5 0 -198 11 35 186 33 5200
+walk h5_0_freight 5 0 freight 10500
+observe h5_return 5 0 gc

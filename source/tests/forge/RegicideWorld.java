@@ -31,7 +31,7 @@ final class RegicideWorld extends ThroneWorld {
         p.moveTo(king.getX()-2,king.getY(),king.getZ(),0,0);
         LivingEntity witness=null;
         if(mode==1)witness=x.a.guard(1,0,60,0,0);
-        else if(mode==4)witness=person(25);
+        else if(mode==4||mode==5)witness=person(mode==4?25:41);
         else if(mode>=2){
             witness=x.a.add(EntityType.VILLAGER,0,0);
             witness.getPersistentData().putInt("DragonholdSite",3);
@@ -50,6 +50,9 @@ final class RegicideWorld extends ThroneWorld {
             x.expect(law.waiting(id,1)==1&&law.grade(id,1,3,now)==CLEAR&&law.knownCourier(witness.getUUID()),"courier alone");
             if(mode==4)x.expect(peers().find(25).recall().contains("目击")&&peers().find(17).recall().contains("悼念"),
                 "only a direct witness knows the cause before the report");
+            if(mode==5)x.expect(peers().find(41).memories.stream().anyMatch(n->
+                n.deed==Peerage.Deed.WITNESS&&n.office==Peerage.Office.CANDIDATE&&n.source==Peerage.Source.PERSONAL),
+                "new sovereign witnessed the attack as a candidate");
             long due=law.firstReport(id,1);
             if(mode==3){
                 x.kill(witness);x.a.after(4000);
@@ -75,7 +78,7 @@ final class RegicideWorld extends ThroneWorld {
             law.peek(id,1).debt==1&&law.peek(id,5)==null&&peers().ruler==41&&m.taken==0,"one sentence, one realm");
         x.expect(m.log.stream().filter(l->l.text.contains("弑君")).count()==1&&
             !new String(Chronicle.view(m),java.nio.charset.StandardCharsets.UTF_8).contains(id.toString()),"no culprit id on atlas");
-        say("P3 CP7 "+(mode==1?"direct":mode==4?"peer witness":"courier and saved testimony")+" identified at "+now+", frontier letter at "+deadline+", debt 1");
+        say("P3 CP7 "+(mode==1?"direct":mode==4?"peer witness":mode==5?"heir witness":"courier and saved testimony")+" identified at "+now+", frontier letter at "+deadline+", debt 1");
     }
     void cases()throws Exception{
         build();
@@ -84,7 +87,7 @@ final class RegicideWorld extends ThroneWorld {
             x.w.setBlock(floor.offset(i,0,j),Blocks.STONE.defaultBlockState(),2);
             for(int y=1;y<=3;y++)x.w.setBlock(floor.offset(i,y,j),Blocks.AIR.defaultBlockState(),2);
         }
-        for(int i=0;i<5;i++)trial(i);
+        for(int i=0;i<6;i++)trial(i);
     }
     static void player(Scenario a)throws Exception{
         var x=new FrontierWorld(a);x.prepare(FrontierWorld.X,FrontierWorld.Z,4);x.base();

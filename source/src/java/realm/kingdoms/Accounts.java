@@ -17,6 +17,9 @@ public final class Accounts {
     public static final class Shipment {
         public int house,from,to,job,amount,sent,due,received,returned,lost;
         int donor;
+        // Old waybills have no record of the governor. Zero records direct Crown rule.
+        private static final int UNRECORDED=-1;
+        private int promisedTo=UNRECORDED;
         private Shipment(){}
         Shipment(int h,int from,int to,int job,int amount,int turn){
             house=h;this.from=from;this.to=to;this.job=job;this.amount=amount;sent=turn;due=turn+2;
@@ -37,6 +40,8 @@ public final class Accounts {
                 due==sent+2&&received>=0&&received<=amount&&returned>=0&&returned<=amount&&lost>=0&&lost<=amount&&
                 remaining()>=0&&(received==0||m.turn>=due)&&(returned+lost==0||!moving())&&
                 (donor==0||Peerage.belongs(donor,house))&&
+                (promisedTo==UNRECORDED||from==0&&(promisedTo==0||
+                    Peerage.belongs(promisedTo,house)&&promisedTo<m.realms[house].peers.next))&&
                 (tribute?to==0&&from==t.id&&job==1:to==t.id&&(from==0||
                     from!=to&&m.town(from)!=null&&job==1&&donor!=0)&&(!moving()||t.occupier==house));
         }
@@ -72,6 +77,7 @@ public final class Accounts {
         m.realms[t.occupier].receive(job,-units);
         aid=new Shipment(t.occupier,0,t.id,job,units,m.turn);
         aid.donor=m.realms[t.occupier].peers.ruler;
+        aid.promisedTo=t.lord;
         m.note(t.occupier,-1,2,t,aid.route(m)+" 起运");
     }
     void support(Expanse m,Town source,Town target,int units){
@@ -88,10 +94,13 @@ public final class Accounts {
         BrokenPromise(int lord,int ruler,int due){this.lord=lord;this.ruler=ruler;this.due=due;}
     }
     void withdraw(Expanse m,Town t){
-        if(t.lord!=0&&aid.received==0){
+        // The recipient was fixed at dispatch. The decision to recall belongs
+        // to today's ruler, even if a predecessor originally sent the goods.
+        int lord=aid.promisedTo==Shipment.UNRECORDED?t.lord:aid.promisedTo;
+        if(lord!=0&&aid.received==0){
             int ruler=m.realms[t.occupier].peers.ruler,due=Math.max(m.turn+1,aid.due);
-            if(brokenPromises.stream().noneMatch(p->p.lord==t.lord&&p.ruler==ruler&&p.due==due))
-                brokenPromises.add(new BrokenPromise(t.lord,ruler,due));
+            if(brokenPromises.stream().noneMatch(p->p.lord==lord&&p.ruler==ruler&&p.due==due))
+                brokenPromises.add(new BrokenPromise(lord,ruler,due));
         }
         recall(m,t);
     }
@@ -124,7 +133,7 @@ public final class Accounts {
                 t.grainDebt=Math.max(0,t.grainDebt-units/5);t.relief++;
             }
             var peers=m.realms[t.occupier].peers;
-            if(t.lord!=0)peers.learn(t.lord,m.turn,s.from==0?Peerage.Deed.AID:Peerage.Deed.NEIGHBOUR,s.donor);
+            if(t.lord!=0)peers.learn(t.lord,m,s.from==0?Peerage.Deed.AID:Peerage.Deed.NEIGHBOUR,s.donor);
         }
         if(s.to!=0&&s.job==1)Petition.helped(m,t);
         Writ.receipt(m,s);
@@ -134,7 +143,7 @@ public final class Accounts {
         for(var it=brokenPromises.iterator();it.hasNext();){
             var notice=it.next();
             if(m.turn<notice.due)continue;
-            m.realms[Peerage.houseOf(notice.lord)].peers.learn(notice.lord,m.turn,Peerage.Deed.BROKEN,notice.ruler);
+            m.realms[Peerage.houseOf(notice.lord)].peers.learn(notice.lord,m,Peerage.Deed.BROKEN,notice.ruler);
             it.remove();
         }
         arrive(m,t,tax);arrive(m,t,aid);

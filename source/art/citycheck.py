@@ -24,6 +24,12 @@ def clear(state):
         name.endswith('_door') and name!='iron_door')
 
 
+def building_clearance(additions):
+    """Foot positions that will lose floor-level or head clearance as the plots fill."""
+    return {(x,feet,z) for (x,y,z),state in additions if not clear(state)
+            for feet in (y,y-1)}
+
+
 @lru_cache(None)
 def floor(state):
     name=block(state)

@@ -124,7 +124,7 @@ final class YardWorks {
             checked.remove(y);
             y.done=front.sim.turn;
             String news=site.label()+(y.number==1?"外缘工场完工，市场增设工坊货架。":"驿站完工，旅馆可兑换钱币和问路。");
-            front.sim.note(y.house,-1,0,null,news);
+            front.sim.expanded(y.house,y.number-1);
             front.announce(news);
             front.changed();
         }

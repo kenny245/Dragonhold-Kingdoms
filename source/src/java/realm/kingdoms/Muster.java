@@ -168,7 +168,14 @@ final class Muster {
             }
         }
     }
+    // A municipal guard loses his post in the very turn the banner
+    // changes. A later death of that body cannot deplete its successor.
     boolean ended(Retainer u){
+        if(u.campaign==0){
+            if(u.slot<2000||u.slot>=2500)return false;
+            var town=f.sim.town((u.slot-2000)/8);
+            return town==null||town.occupier!=u.house();
+        }
         var b=f.sim.battle(u.campaign);
         if(b==null||!b.alive(u.company,u.member)||(u.company==0?b.attacker:b.defender)!=u.house())return true;
         // A distant observer may still see a former road segment when the column
@@ -182,7 +189,8 @@ final class Muster {
     void recall(){
         for(var it=watch.active.values().iterator();it.hasNext();){
             Retainer r=it.next();
-            if(r.campaign==0||!ended(r))continue;
+            r.reviewOpponent();
+            if(!r.dismissedPatrol()&&!ended(r))continue;
             if(r.isAlive()){r.setTarget(null);r.discard();}it.remove();
         }
     }
@@ -231,7 +239,8 @@ final class Muster {
     }
     void deploy(Battle b){
         Town t=f.sim.town(b.destination);
-        if(t==null||t.occupier!=b.defender||t.blockedCamp()||!watch.wildEnabled()||b.remaining(0)==0)return;
+        if(t==null||t.occupier!=b.defender||t.blockedCamp()||!watch.wildEnabled()||b.remaining(0)==0||
+           !f.sim.foes(b.attacker,b.defender)||f.sim.battle(b.id)!=b)return;
         boolean gate=f.sim.turn>=b.arrival;
         if(gate)siege(t);
         double part=Math.min(1,(f.sim.turn-b.start+f.sim.remainder/(double)PERIOD)/Math.max(1,b.arrival-b.start));

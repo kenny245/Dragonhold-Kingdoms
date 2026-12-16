@@ -3,6 +3,7 @@ package realm.kingdoms;
 import java.util.*;
 import static realm.kingdoms.Expanse.*;
 import static realm.kingdoms.Peerage.Noble;
+import static realm.kingdoms.Annals.Accession;
 
 /** The throne changes hands. The realm, its flag, accounts and campaign rolls stay put. */
 public final class Succession {
@@ -26,6 +27,7 @@ public final class Succession {
     }
     void nominate(Expanse m,Realm r,int person){
         heir=person;seal++;
+        m.annals[r.id].nominate(person);
         report=person==0?"已撤回继承指定":"指定"+r.peers.find(person).name()+"为继承人";
         m.note(r.id,-1,0,null,flag(r.id)+report);
     }
@@ -52,7 +54,7 @@ public final class Succession {
         }
         return null;
     }
-    private void crown(Expanse m,Realm r,Noble king,String why){
+    private void crown(Expanse m,Realm r,Noble king,Accession how){
         var peers=r.peers;
         var t=m.fief(king.id);
         if(t!=null){
@@ -64,21 +66,26 @@ public final class Succession {
         }
         peers.ruler=king.id;heir=regent=until=0;seal++;
         for(var n:peers.members)if(n!=king)n.swear(king);
-        report=king.name()+"即位 · "+why;
+        var reign=m.annals[r.id].accede(king.id,m.turn,how);
+        m.diplomacy.succession(m,r.id);
+        report=king.name()+"即位 · "+how.text+(reign.opened()?" · 推举开朝":"");
         m.note(r.id,-1,0,null,flag(r.id)+report);
     }
     private void interim(Expanse m,Realm r,List<Noble> pool,String why){
         var deputy=pool.stream().max(MERIT).orElse(null);
         regent=deputy==null?0:deputy.id;
-        if(until==0)until=m.turn+3;
+        boolean replacing=until!=0;
+        if(!replacing)until=m.turn+3;
+        m.annals[r.id].interim(m.turn,regent,until,replacing);
+        m.diplomacy.succession(m,r.id);
         report=why+"，"+(deputy==null?"王室":deputy.name())+"摄政至第 "+until+" 轮";
         m.note(r.id,-1,4,null,flag(r.id)+report);
     }
     private void vacancy(Expanse m,Realm r){
         var pool=eligible(m,r);
-        if(heir!=0){crown(m,r,r.peers.find(heir),"依指定继承");return;}
+        if(heir!=0){crown(m,r,r.peers.find(heir),Accession.DESIGNATED);return;}
         var elected=ballot(m,pool);
-        if(elected!=null){crown(m,r,elected,"封臣过半推举");return;}
+        if(elected!=null){crown(m,r,elected,Accession.ELECTED);return;}
         String why=pool.isEmpty()?"无合资格人选":pool.stream().noneMatch(n->m.fief(n.id)!=null)?"无领主推举":"推举未过半";
         interim(m,r,pool,why);
     }
@@ -90,11 +97,12 @@ public final class Succession {
             int h=n.house();var peers=m.realms[h].peers;
             if(!peers.members.remove(n))continue;
             houses.add(h);
+            m.annals[h].retire(n.id,m.turn);
             var t=m.fief(n.id);
             String title=m.office(n);
             if(t!=null)Manors.revert(m,t);
             if(n.id==peers.ruler){
-                for(var v:peers.members)v.record(m.turn,v.loyalty+v.trust>=100?Peerage.Deed.MOURN:Peerage.Deed.PARTING,n.id);
+                for(var v:peers.members)v.record(m,v.loyalty+v.trust>=100?Peerage.Deed.MOURN:Peerage.Deed.PARTING,n.id,Peerage.Source.NOTICE);
                 peers.ruler=0;
             }
             if(n.id==peers.line.regent)peers.line.regent=0;
@@ -116,9 +124,9 @@ public final class Succession {
             if(m.turn>=until){
                 var pool=eligible(m,r);
                 var elected=ballot(m,pool);
-                if(elected!=null)crown(m,r,elected,"摄政后复议通过");
-                else if(!pool.isEmpty())crown(m,r,pool.stream().max(MERIT).orElseThrow(),"摄政期满，按荣誉、忠诚和资历推立");
-                else crown(m,r,peers.admit(),"摄政期满，由王室补举新人");
+                if(elected!=null)crown(m,r,elected,Accession.SECOND);
+                else if(!pool.isEmpty())crown(m,r,pool.stream().max(MERIT).orElseThrow(),Accession.MERIT);
+                else crown(m,r,peers.admit(),Accession.EMERGENCY);
             }
             return;
         }

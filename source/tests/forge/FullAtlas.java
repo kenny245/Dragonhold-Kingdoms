@@ -49,7 +49,7 @@ final class FullAtlas {
                 view.town(32).accounts.aid.remaining()==20&&buf.readableBytes()==0,"full report survives codec");
             String text=new String(plain,StandardCharsets.UTF_8);
             a.ok(!text.contains("migrantIds")&&!text.contains("\"health\"")&&!text.contains("\"person\"")&&
-                !text.contains(new UUID(987,1).toString()),"private identities and wounds absent");
+                !text.contains("promisedTo")&&!text.contains(new UUID(987,1).toString()),"private identities and wounds absent");
             say("P3 CP8 full atlas bytes="+plain.length+" 32 fiefs, 32 levies, 64 live waybills, 96 local lots, 100 notices");
         }finally{buf.release();}
     }

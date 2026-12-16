@@ -1,4 +1,10 @@
 look sun_extent 3 0 85 90 127 148 29 4100
+look sun_south_far 3 0 0 -7 263 180 -3 4800
+look sun_south_mid 3 0 0 -4 202 180 -11 4900
+look sun_south_gate 3 0 0 -4 192 184 -16 5000
+look sun_east_far 3 0 266 1 0 90 -5 5350
+look sun_east_mid 3 0 215 1 0 91 -8 5500
+look sun_east_gate 3 0 194 1 0 87 -13 5700
 look sun_market 3 0 10 1 28 165 -9 7700
 look sun_count 3 0 -2 1 5 40 -6 7400
 look sun_houses 3 0 -113 1 -43 124 -8 4800

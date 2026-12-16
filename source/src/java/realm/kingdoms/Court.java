@@ -4,6 +4,7 @@ import java.util.*;
 import net.minecraft.core.*;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.TextComponent;
+import net.minecraft.network.chat.TranslatableComponent;
 import net.minecraft.server.level.*;
 import net.minecraft.world.*;
 import net.minecraft.world.damagesource.DamageSource;
@@ -18,6 +19,8 @@ import net.minecraftforge.event.entity.living.*;
 import net.minecraftforge.event.entity.player.*;
 import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.registries.ForgeRegistries;
+import realm.kingdoms.Reputation.Advice;
+import realm.kingdoms.Reputation.Recovery;
 import static realm.kingdoms.Justice.*;
 
 /** One coordinator per active overworld. The damage event captures evidence before
@@ -52,13 +55,15 @@ final class Court implements Justice.Sink {
     record Threat(int house,int key,long until,boolean dragon){}
     record HitKey(UUID player,int flag,int seat,long action,boolean identified){}
     record Blow(ServerPlayer player,LivingEntity victim,DamageSource damage,float before,float amount,
-                Place gate,BlockPos point,List<LivingEntity> eyes,Hand hand,int monarch){}
+                Place gate,BlockPos point,List<LivingEntity> eyes,Hand hand,int monarch,
+                Map<Integer,Peerage.Office> offices){}
     static final class Batch {
         final Testimony caseFile;
         final BlockPos point;
         final ServerPlayer player;
         final ArrayList<LivingEntity> victims=new ArrayList<>();
         final Set<UUID> seen=new HashSet<>();
+        Map<Integer,Peerage.Office> offices=Map.of();
         Batch(Testimony t,Blow hit){caseFile=t;point=hit.point;player=hit.player;}
     }
     Court(Watch watch,CourtBook register){
@@ -158,7 +163,10 @@ final class Court implements Justice.Sink {
     Threat intruder(Entity e){
         if(!(e instanceof Mob mob))return null;
         var known=threats.get(e.getUUID());
-        if(known!=null&&known.until>=time())return known;
+        if(known!=null&&known.until>=time()){
+            if(!(e instanceof Retainer r)||Watch.foes(world,r.house(),known.house))return known;
+            threats.remove(e.getUUID());
+        }
         LivingEntity v=mob.getTarget();
         if(v==null||!citizen(v)||v.distanceToSqr(e)>32*32)return null;
         var site=map.home(v);
@@ -166,7 +174,7 @@ final class Court implements Justice.Sink {
         return new Threat(site.house(),site.key(),time()+160,wildDragon(e));
     }
     boolean validThreat(Entity mob,Place target){
-        if(mob instanceof Retainer r)return Crown.foes(r.house(),target.house());
+        if(mob instanceof Retainer r)return Watch.foes(world,r.house(),target.house());
         return Retainer.hostileMob(mob)||wildDragon(mob);
     }
     private void damage(LivingEntity v,DamageSource source,float amount){
@@ -209,7 +217,15 @@ final class Court implements Justice.Sink {
         // Snapshot the office before the death batch can replace its holder.
         int monarch=v instanceof Pioneer u&&u.peer!=0&&watch.frontier!=null&&watch.frontier.audience.current(u)&&
             watch.frontier.sim.realms[u.house()].peers.ruler==u.peer?u.peer:0;
-        blows.add(new Blow(p,v,source,v.getHealth(),amount,home,v.blockPosition().immutable(),eyes,h,monarch));
+        // A direct witness may inherit the throne in this very death batch.
+        // Capture the office held when the attack was seen, before succession.
+        Map<Integer,Peerage.Office> offices=Map.of();
+        if(monarch!=0){
+            var m=watch.frontier.sim;
+            offices=new HashMap<>();
+            for(var peer:m.realms[home.house()].peers.members)offices.put(peer.id,Peerage.Office.of(m,peer));
+        }
+        blows.add(new Blow(p,v,source,v.getHealth(),amount,home,v.blockPosition().immutable(),eyes,h,monarch,offices));
     }
     private void deathEvidence(LivingEntity v,DamageSource source){
         UUID uid=v.getUUID();
@@ -251,7 +267,7 @@ final class Court implements Justice.Sink {
                 a.add(fatal,!(v instanceof Retainer),v.isBaby(),!graze&&isSerious(b.amount,b.before,v.getMaxHealth()));
                 a.defending|=b.hand.helping;
                 if(fatal||b.amount>=6)a.subject=job(v);
-                if(fatal&&b.monarch!=0)a.monarch=b.monarch;
+                if(fatal&&b.monarch!=0){a.monarch=b.monarch;group.offices=b.offices;}
                 if(v instanceof Pioneer p&&p.peer==0)a.worker=true;
                 group.victims.add(v);
                 for(var eye:b.eyes)if(eye.isAlive()&&!eye.isRemoved()){
@@ -275,7 +291,7 @@ final class Court implements Justice.Sink {
         if(a.monarch!=0&&watch.frontier!=null&&!a.eyes.isEmpty()){
             var f=watch.frontier;
             for(var n:f.sim.realms[a.house].peers.members)if(a.eyes.containsKey(n.identity())){
-                n.record(f.sim.turn,Peerage.Deed.WITNESS,a.monarch);f.changed();
+                n.witness(f.sim.turn,a.monarch,batch.offices.getOrDefault(n.id,Peerage.Office.UNKNOWN));f.changed();
             }
         }
         if(a.deaths>0&&a.eyes.isEmpty()&&batch.victims.stream().anyMatch(v->v instanceof Pioneer u&&u.role()==Pioneer.SCOUT))
@@ -370,31 +386,34 @@ final class Court implements Justice.Sink {
         if(ready!=TradeStatus.OK){p.displayClientMessage(ready.message(),false);return;}
         var f=law.peek(p.getUUID(),h);
         if(f==null||!f.matches(quotedDebt,stamp)){
-            chat(p,"赈济条件已变化，请重新核对。未扣除物品。");update=true;return;
+            p.displayClientMessage(new TranslatableComponent("dragonkingdoms.relief.changed"),false);update=true;return;
         }
         relief(p,h,coin);
     }
-    record Payment(boolean allowed,boolean coins,String message,TradeStatus coinStatus){
-        static Payment denied(String reason){return new Payment(false,false,reason,TradeStatus.UNAVAILABLE);}
+    record Payment(boolean allowed,boolean coins,Recovery advice,TradeStatus coinStatus){
+        static Payment denied(Advice reason){return denied(reason,0);}
+        static Payment denied(Advice reason,long seconds){
+            return new Payment(false,false,new Recovery(reason,seconds),TradeStatus.UNAVAILABLE);
+        }
     }
     Payment payment(ServerPlayer p,int h){
-        if(!actual(p)||p.level!=world||!realm(h))return Payment.denied("需在主世界生存模式办理。");
+        if(!actual(p)||p.level!=world||!realm(h))return Payment.denied(Advice.SURVIVAL);
         if(!atPeace(p)){
             long end=calmAt(p);refreshAt(end);
-            return Payment.denied(end>time()?"避开追兵，脱战等待还剩 "+Reputation.left(end,time())+"。":"仍有追兵，先离开交战区。");
+            return end>time()?Payment.denied(Advice.COMBAT,Recovery.seconds(end,time())):Payment.denied(Advice.PURSUIT);
         }
         switch(law.relief(p.getUUID(),h,time())){
-            case NONE: return Payment.denied("当前无需赈济。");
-            case TESTIMONY: return Payment.denied("仍有证言在途中，请等候裁定。");
+            case NONE: return Payment.denied(Advice.CLEAR);
+            case TESTIMONY: return Payment.denied(Advice.TESTIMONY);
             case COOLDOWN:
                 long due=law.peek(p.getUUID(),h).readyAt();refreshAt(due);
-                return Payment.denied("可赈济前还需 "+Reputation.left(due,time())+"。重案须逐份赔偿。");
+                return Payment.denied(Advice.COOLDOWN,Recovery.seconds(due,time()));
             case READY: break;
         }
         var tray=new Tray(p);
         int count=tray.emeralds();
         var status=tray.pay(Reputation.COIN_COST);
-        String need=count<COST?"需 "+COST+" 颗普通绿宝石，背包现有 "+count+" 颗。":"";
+        var need=count<COST?new Recovery(Advice.EMERALDS,count):new Recovery(Advice.DONATE);
         return new Payment(count>=COST,status==TradeStatus.OK,need,status);
     }
     void relief(ServerPlayer p,int h){relief(p,h,false);}
@@ -402,7 +421,7 @@ final class Court implements Justice.Sink {
         var decision=payment(p,h);
         if(!(coin?decision.coins:decision.allowed)){
             if(coin&&decision.coinStatus!=TradeStatus.UNAVAILABLE)p.displayClientMessage(decision.coinStatus.message(),false);
-            else chat(p,decision.message+"未扣除物品。");
+            else p.displayClientMessage(new TranslatableComponent("dragonkingdoms.relief.denied",decision.advice.message()),false);
             update=true;return;
         }
         var result=Commerce.relief(this,p,h,coin);

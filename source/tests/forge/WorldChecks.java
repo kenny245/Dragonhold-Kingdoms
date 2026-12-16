@@ -127,7 +127,7 @@ final class WorldChecks {
         say("Ground "+min+".."+max+" wet="+wet+" cliffs="+far+" tall="+tall+" non-soil="+unfamiliar);
         return marked;
     }
-    private void moveWorkers(Expanse.Town t){
+    void moveWorkers(Expanse.Town t){
         var area=new net.minecraft.world.phys.AABB(new BlockPos(t.x,t.y,t.z)).inflate(38);
         for(var mob:w.getEntitiesOfClass(net.minecraft.world.entity.Mob.class,area))
             if(mob.isAlive()&&!mob.isPassenger()&&!mob.isRemoved())w.tickNonPassenger(mob);
@@ -482,6 +482,7 @@ final class WorldChecks {
         verify(t.made==6,"crew reached all six construction phases");
     }
     void run(String phase)throws Exception{
+        if(phase.startsWith("worldBorder")){BorderChecks.run(this,phase);return;}
         if(Set.of("worldGrain","worldIron","worldLamp").contains(phase)){new TownTrade(this).run(phase);return;}
         if(phase.startsWith("worldDuty")){WorkdayChecks.run(this,phase);return;}
         if(phase.startsWith("worldSeam")){SeamChecks.run(this,phase);return;}
@@ -494,6 +495,8 @@ final class WorldChecks {
         if(phase.startsWith("worldServices")){ServiceChecks.run(this,phase);return;}
         if(phase.startsWith("worldYard")){YardChecks.run(this,phase);return;}
         if(phase.startsWith("worldRoute")){RouteChecks.run(this,phase);return;}
+        if(phase.startsWith("worldTreaty")){new TreatyTrade(this).run(phase);return;}
+        if(phase.equals("worldCampaigns")){ContinentalCampaigns.run(this);return;}
         if(phase.startsWith("worldCity")){CityChecks.run(this,phase);return;}
         if(phase.startsWith("worldMap")||phase.equals("worldGrid")){MapChecks.run(this,phase);return;}
         if(phase.equals("worldBaseline")){BaselineAtlas.visit(this);return;}

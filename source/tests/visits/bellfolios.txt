@@ -1,8 +1,8 @@
 look bell_extent 2 0 33 70 109 162 25 4100
 look bell_crest 2 0 -32 22 48 200 -14 8200
-look bell_far_extra 2 0 0 -7 237 181 -13 6100
+look bell_far_extra 2 0 0 -4 223 181 -8 6100
 look bell_far 2 0 0 -7 206 180 -16 4200
-look bell_front 2 0 0 -7 201 180 -48 4373
+look bell_front 2 0 0 -7 201 180 -22 4373
 look bell_gate 2 0 2 -7 191 -131 -43 4546
 look bell_portal 2 0 0 -7 183 180 -12 4719
 look bell_grove 2 0 -274 2 38 -155 -11 4892
@@ -11,8 +11,8 @@ look bell_west_mid 2 0 -204 2 38 -76 -14 5238
 look bell_west_gate 2 0 -188 2 36 -124 -18 5411
 look bell_bazaar 2 0 -8 -4 85 68 3 5584
 look bell_market 2 0 -15 -4 106 90 12 5757
-look bell_binding 2 0 -44 -4 102 -117 6 5930
-look bell_night 2 0 0 -4 79 -98 -7 14900
+look bell_binding 2 0 -47 -4 106 219 6 5930
+look bell_night 2 0 0 -4 79 181 -6 14900
 look bell_star_gate 2 0 0 -4 60 180 -35 12010
 look bell_dial 2 0 0 2 26 180 4 6449
 look bell_plumb 2 0 -5 2 -40 -90 -47 6622
@@ -24,12 +24,12 @@ look bell_cross 2 0 31 2 -52 19 -60 7487
 look bell_court_scribe 2 0 75 2 -1 53 3 7660
 look bell_library 2 0 -62 2 0 48 -36 7833
 look bell_upper 2 0 -75 8 0 -19 7 8006
-look bell_cellar 2 0 -70 -4 8 90 -30 8179
+look bell_cellar 2 0 -70 -4 12 181 3 8179
 look bell_audience 2 0 -67 10 -91 180 -7 8352
 look bell_homes 2 0 -124 2 19 -90 8 8525
 look bell_window 2 0 -133 2 13 -50 -26 8698
-look bell_forge 2 0 143 -4 48 180 -30 8871
-look bell_artisan 2 0 132 -4 76 0 -30 9044
+look bell_forge 2 0 140 -4 38 327 -9 8871
+look bell_artisan 2 0 134 -4 85 144 2 9044
 look bell_edge 2 0 267 -4 62 33 -22 9217
 look bell_village 2 1 0 1 37 180 -74 4200
 look bell_village_paper 2 1 0 1 6 -39 -5 4373

@@ -25,6 +25,7 @@ public final class Kingdoms {
         TownFeature.listen();
         Gazette.register();
         Chronicle.register();
+        RoyalWire.register();
         Reputation.register();
         Watch.bind();
     }

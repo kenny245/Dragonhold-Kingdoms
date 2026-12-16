@@ -23,7 +23,7 @@ final class GoodsChecks {
                 coverage|=line.services();
                 if(line.kind()==Kind.SELL&&(line.services()&FARM)!=0&&line.standing()==0)common=true;
                 if(line.kind()==Kind.CHANGE)continue;
-                for(int rep:new int[]{-20,-12,-6,0,12,24})for(int duty:new int[]{0,125,1000,10000})
+                for(int rep:new int[]{-20,-18,-12,-6,0,12,24})for(int duty:new int[]{0,125,500,1000,10000})
                     for(boolean hungry:new boolean[]{false,true})for(int n=0;n<=line.limit();n++){
                         Price value=price(line,27,rep,duty,hungry,n);
                         check(value.unit()>0&&value.tax()>=0&&value.tax()<value.unit());

@@ -60,6 +60,12 @@ public final class StreetChecks {
             var map=StreetMap.open(site);
             check(map!=null&&map.stops.get(0).feet().equals(site.waypoint()),key+" gate");
             check(map.gate(site.waypoint()).equals(map.stops.get(0)),key+" entry");
+            check(map.waterway()==(h==5&&t==0&&!legacy&&v==1),key+" true water entrance");
+            if(map.waterway()){
+                check(site.at(0,-1,292).equals(map.inlet),"outer water gate");
+                check(map.basin.getY()==map.inlet.getY()&&map.basin.distSqr(map.inlet)>36,
+                    "inner berth on the same water level");
+            }
             if(legacy){
                 var frozen=new Site(h,t,site.x(),site.y(),site.z(),turn,1,false);
                 check(StreetGuide.radius(frozen)==site.radius(),"CP1 keeps original footprint");
