@@ -4,6 +4,12 @@ from .canopy import antler
 from .roundhouse import reward, ring, thatch
 
 
+def tie(p,x,z,y):
+    """Seat the old charter's pendant block and four short rafters on a tie."""
+    for d in (-3,-2,-1,1,2,3):
+        p.set(x,y,z+d,bark('dark_oak','z'))
+
+
 def border(p):
     p.rank=1
     # Camp supplies look back down the central lane.
@@ -17,6 +23,7 @@ def border(p):
         p.set(x,3,-6,lamp(False))
 
     p.rank=2
+    tie(p,-12,11,4)
     # The first circle rises over the path between the two working faces.
     # Its posts remain outside the worker's aisle at x=-2, z=7..15.
     for x in (-2,2):
@@ -30,6 +37,7 @@ def border(p):
         p.set(0,3,z,lamp())
 
     p.rank=3
+    tie(p,12,11,4)
     for x in range(-4,5):
         for z in range(7,16):
             if ring(x,z-11)==4:
@@ -44,6 +52,9 @@ def border(p):
     p.set(14,4,17,lamp())
 
     p.rank=4
+    for x in (-15,15):
+        tie(p,x,-15,4)
+        tie(p,x,-5,9)
     p.mark('shop','leaf_fair',(-7,1,3),'market',(-7,1,4),'leaf_fair')
     p.mark('shop','loom_fair',(7,1,3),'royal',(7,1,4),'leaf_fair')
     reward(p,'weavers_roll','local','leaf_fair',-6,1,5,'north')
@@ -56,6 +67,9 @@ def border(p):
         p.set(x+2,5,1,lamp())
 
     p.rank=5
+    # Join the two faces of each banner where the cloth folds back.
+    for s in (-1,1):
+        p.line(9*s,31,22,10*s,22,p.col)
     # The second circular court has an open centre until the look-out is added.
     for x in seq(-4,4):
         for z in seq(-1,7):
@@ -69,6 +83,7 @@ def border(p):
     antler(p,0,7,7)
 
     p.rank=6
+    p.line(3,28,-14,4,-14,p.col)
     # A narrow stair starts beside the original west tent. No crown, crop or
     # stage-four counter is reused as a tread.
     for i in range(6):

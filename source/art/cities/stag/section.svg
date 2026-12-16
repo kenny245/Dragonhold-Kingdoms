@@ -1,222 +1,54 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1270" height="1010" viewBox="0 0 1270 1010">
-<title>树台短桥与药草圆屋的南向投影和桥下剖面</title>
-<rect width="1270" height="1010" fill="#faf7ed"/>
+<svg xmlns="http://www.w3.org/2000/svg" width="1800" height="1750" viewBox="0 0 1800 1750">
+<title>林环堡实物轮廓、桥头剖面和腹地立面</title>
+<rect x="0" y="0" width="1800" height="1750" fill="#faf7ed"/>
 <g font-family="Microsoft YaHei, DengXian, sans-serif" stroke-linejoin="round" stroke-linecap="round">
-<text x="38" y="55" font-size="32" fill="#183b34" text-anchor="start" font-weight="700">从桥下看林环堡</text>
-<text x="1230" y="53" font-size="18" fill="#183b34" text-anchor="end" font-weight="400">围树货道　 /　南向去色投影　 ·　每格 9 像素</text>
-<text x="42" y="107" font-size="21" fill="#183b34" text-anchor="start" font-weight="700">A　老栎树台</text>
-<g transform="translate(249 390) scale(9)">
-<polyline fill="none" stroke="#b1b3aa" stroke-width="0.12" points="-23,-13 36,-13" stroke-dasharray=".75 .65"/>
-<polyline fill="none" stroke="#9ca49a" stroke-width="0.16" points="-23,0 36,0"/>
-<path fill="#303735" d="M-5 -29h7v1h-7ZM-5 -28h10v1h-10ZM-7 -27h12v1h-12ZM-9 -26h15v1h-15ZM-12 -25h17v1h-17ZM6 -25h3v1h-3ZM-12 -24h24v1h-24ZM-13 -23h14v1h-14ZM4 -23h9v1h-9ZM-13 -22h14v1h-14ZM4 -22h10v1h-10ZM-12 -21h7v1h-7ZM-4 -21h18v1h-18ZM-4 -20h16v1h-16ZM-2 -19h10v1h-10ZM-1 -18h5v1h-5ZM-17 -17h1v1h-1ZM-13 -17h1v1h-1ZM-7 -17h1v1h-1ZM-3 -17h1v1h-1ZM-1 -17h3v1h-3ZM4 -17h1v1h-1ZM-17 -16h2v1h-2ZM-14 -16h2v1h-2ZM-7 -16h2v1h-2ZM-4 -16h2v1h-2ZM-1 -16h3v1h-3ZM3 -16h2v1h-2ZM-22 -15h1v1h-1ZM-18 -15h1v1h-1ZM-16 -15h3v1h-3ZM-8 -15h1v1h-1ZM-6 -15h3v1h-3ZM-1 -15h5v1h-5ZM6 -15h1v1h-1ZM-22 -14h29v1h-29ZM25 -14h1v1h-1ZM-22 -13h29v1h-29ZM25 -13h1v1h-1ZM-22 -12h29v1h-29ZM24 -12h3v1h-3ZM-23 -11h7v1h-7ZM-14 -11h1v1h-1ZM-9 -11h11v1h-11ZM6 -11h1v1h-1ZM23 -11h5v1h-5ZM-22 -10h5v1h-5ZM-8 -10h1v1h-1ZM-6 -10h8v1h-8ZM6 -10h1v1h-1ZM22 -10h7v1h-7ZM-22 -9h5v1h-5ZM-8 -9h1v1h-1ZM-6 -9h1v1h-1ZM-2 -9h4v1h-4ZM5 -9h2v1h-2ZM21 -9h9v1h-9ZM-22 -8h5v1h-5ZM-8 -8h1v1h-1ZM-6 -8h1v1h-1ZM-2 -8h9v1h-9ZM20 -8h11v1h-11ZM-22 -7h5v1h-5ZM-8 -7h1v1h-1ZM-6 -7h1v1h-1ZM-2 -7h9v1h-9ZM19 -7h13v1h-13ZM-22 -6h5v1h-5ZM-8 -6h1v1h-1ZM-6 -6h1v1h-1ZM-2 -6h9v1h-9ZM18 -6h15v1h-15ZM-22 -5h5v1h-5ZM-8 -5h1v1h-1ZM-6 -5h1v1h-1ZM-2 -5h9v1h-9ZM17 -5h17v1h-17ZM-22 -4h7v1h-7ZM-10 -4h1v1h-1ZM-8 -4h3v1h-3ZM-2 -4h9v1h-9ZM10 -4h1v1h-1ZM16 -4h19v1h-19ZM-22 -3h7v1h-7ZM-10 -3h1v1h-1ZM-8 -3h3v1h-3ZM-2 -3h6v1h-6ZM6 -3h1v1h-1ZM10 -3h1v1h-1ZM16 -3h19v1h-19ZM-22 -2h7v1h-7ZM-10 -2h1v1h-1ZM-8 -2h3v1h-3ZM-2 -2h6v1h-6ZM6 -2h1v1h-1ZM10 -2h1v1h-1ZM16 -2h1v1h-1ZM18 -2h15v1h-15ZM-23 -1h59v1h-59ZM16 0h19v1h-19Z"/>
-</g>
-<text x="42" y="424" font-size="15" fill="#183b34" text-anchor="start" font-weight="400">圆厅桥头</text>
-<text x="219" y="424" font-size="15" fill="#183b34" text-anchor="start" font-weight="400">回转梯</text>
-<text x="467" y="424" font-size="15" fill="#183b34" text-anchor="middle" font-weight="400">药草圆屋</text>
-<text x="662" y="107" font-size="21" fill="#183b34" text-anchor="start" font-weight="700">B　苗圃木架</text>
-<g transform="translate(869 390) scale(9)">
-<polyline fill="none" stroke="#b1b3aa" stroke-width="0.12" points="-23,-13 36,-13" stroke-dasharray=".75 .65"/>
-<polyline fill="none" stroke="#9ca49a" stroke-width="0.16" points="-23,0 36,0"/>
-<path fill="#303735" d="M-1 -21h3v1h-3ZM-3 -20h7v1h-7ZM-5 -19h11v1h-11ZM-6 -18h13v1h-13ZM-17 -17h1v1h-1ZM-13 -17h1v1h-1ZM-7 -17h14v1h-14ZM-17 -16h2v1h-2ZM-14 -16h2v1h-2ZM-7 -16h2v1h-2ZM-4 -16h2v1h-2ZM-1 -16h3v1h-3ZM3 -16h2v1h-2ZM-22 -15h1v1h-1ZM-18 -15h1v1h-1ZM-16 -15h3v1h-3ZM-8 -15h1v1h-1ZM-6 -15h3v1h-3ZM-1 -15h5v1h-5ZM6 -15h1v1h-1ZM-22 -14h29v1h-29ZM25 -14h1v1h-1ZM-22 -13h29v1h-29ZM25 -13h1v1h-1ZM-22 -12h29v1h-29ZM24 -12h3v1h-3ZM-23 -11h7v1h-7ZM-14 -11h1v1h-1ZM-9 -11h11v1h-11ZM6 -11h1v1h-1ZM23 -11h5v1h-5ZM-22 -10h5v1h-5ZM-8 -10h1v1h-1ZM-6 -10h8v1h-8ZM6 -10h1v1h-1ZM22 -10h7v1h-7ZM-22 -9h5v1h-5ZM-8 -9h1v1h-1ZM-6 -9h1v1h-1ZM-2 -9h4v1h-4ZM5 -9h2v1h-2ZM21 -9h9v1h-9ZM-22 -8h5v1h-5ZM-8 -8h1v1h-1ZM-6 -8h1v1h-1ZM-2 -8h9v1h-9ZM20 -8h11v1h-11ZM-22 -7h5v1h-5ZM-8 -7h1v1h-1ZM-6 -7h1v1h-1ZM-2 -7h9v1h-9ZM19 -7h13v1h-13ZM-22 -6h5v1h-5ZM-8 -6h1v1h-1ZM-6 -6h1v1h-1ZM-2 -6h9v1h-9ZM18 -6h15v1h-15ZM-22 -5h5v1h-5ZM-8 -5h1v1h-1ZM-6 -5h1v1h-1ZM-2 -5h9v1h-9ZM17 -5h17v1h-17ZM-22 -4h7v1h-7ZM-10 -4h1v1h-1ZM-8 -4h3v1h-3ZM-2 -4h9v1h-9ZM10 -4h1v1h-1ZM16 -4h19v1h-19ZM-22 -3h7v1h-7ZM-10 -3h1v1h-1ZM-8 -3h3v1h-3ZM-2 -3h6v1h-6ZM6 -3h1v1h-1ZM10 -3h1v1h-1ZM16 -3h19v1h-19ZM-22 -2h7v1h-7ZM-10 -2h1v1h-1ZM-8 -2h3v1h-3ZM-2 -2h6v1h-6ZM6 -2h5v1h-5ZM16 -2h1v1h-1ZM18 -2h15v1h-15ZM-23 -1h59v1h-59ZM16 0h19v1h-19Z"/>
-</g>
-<text x="662" y="424" font-size="15" fill="#183b34" text-anchor="start" font-weight="400">圆厅桥头</text>
-<text x="839" y="424" font-size="15" fill="#183b34" text-anchor="start" font-weight="400">回转梯</text>
-<text x="1087" y="424" font-size="15" fill="#183b34" text-anchor="middle" font-weight="400">药草圆屋</text>
-<polyline fill="none" stroke="#b5b4a8" stroke-width="1" points="38,459 1230,459"/>
-<text x="38" y="505" font-size="24" fill="#183b34" text-anchor="start" font-weight="700">从街面到藏箱</text>
-<text x="38" y="541" font-size="17" fill="#183b34" text-anchor="start" font-weight="400">剖切在 Z −28，向北看。浅灰色标出截面后两格的支柱和横撑。</text>
-<g transform="translate(508 911) scale(20)">
-<rect x="-23" y="-11" width="1" height="1" fill="#d4d1c6"/>
-<rect x="-22" y="-2" width="1" height="1" fill="#d4d1c6"/>
-<rect x="-22" y="-3" width="1" height="1" fill="#d4d1c6"/>
-<rect x="-22" y="-4" width="1" height="1" fill="#d4d1c6"/>
-<rect x="-22" y="-5" width="1" height="1" fill="#d4d1c6"/>
-<rect x="-22" y="-6" width="1" height="1" fill="#d4d1c6"/>
-<rect x="-22" y="-7" width="1" height="1" fill="#d4d1c6"/>
-<rect x="-22" y="-8" width="1" height="1" fill="#d4d1c6"/>
-<rect x="-22" y="-9" width="1" height="1" fill="#d4d1c6"/>
-<rect x="-22" y="-10" width="1" height="1" fill="#d4d1c6"/>
-<rect x="-22" y="-11" width="1" height="1" fill="#d4d1c6"/>
-<rect x="-22" y="-12" width="1" height="1" fill="#d4d1c6"/>
-<rect x="-21" y="-11" width="1" height="1" fill="#d4d1c6"/>
-<rect x="-21" y="-12" width="1" height="1" fill="#d4d1c6"/>
-<rect x="-20" y="-12" width="1" height="1" fill="#d4d1c6"/>
-<rect x="-19" y="-11" width="1" height="1" fill="#d4d1c6"/>
-<rect x="-19" y="-12" width="1" height="1" fill="#d4d1c6"/>
-<rect x="-18" y="-2" width="1" height="1" fill="#d4d1c6"/>
-<rect x="-18" y="-3" width="1" height="1" fill="#d4d1c6"/>
-<rect x="-18" y="-4" width="1" height="1" fill="#d4d1c6"/>
-<rect x="-18" y="-5" width="1" height="1" fill="#d4d1c6"/>
-<rect x="-18" y="-6" width="1" height="1" fill="#d4d1c6"/>
-<rect x="-18" y="-7" width="1" height="1" fill="#d4d1c6"/>
-<rect x="-18" y="-8" width="1" height="1" fill="#d4d1c6"/>
-<rect x="-18" y="-9" width="1" height="1" fill="#d4d1c6"/>
-<rect x="-18" y="-10" width="1" height="1" fill="#d4d1c6"/>
-<rect x="-18" y="-11" width="1" height="1" fill="#d4d1c6"/>
-<rect x="-18" y="-12" width="1" height="1" fill="#d4d1c6"/>
-<rect x="-17" y="-11" width="1" height="1" fill="#d4d1c6"/>
-<rect x="-17" y="-12" width="1" height="1" fill="#d4d1c6"/>
-<rect x="-16" y="-12" width="1" height="1" fill="#d4d1c6"/>
-<rect x="-15" y="-12" width="1" height="1" fill="#d4d1c6"/>
-<rect x="-14" y="-12" width="1" height="1" fill="#d4d1c6"/>
-<rect x="-13" y="-12" width="1" height="1" fill="#d4d1c6"/>
-<rect x="-12" y="-12" width="1" height="1" fill="#d4d1c6"/>
-<rect x="-11" y="-12" width="1" height="1" fill="#d4d1c6"/>
-<rect x="-10" y="-12" width="1" height="1" fill="#d4d1c6"/>
-<rect x="-9" y="-11" width="1" height="1" fill="#d4d1c6"/>
-<rect x="-9" y="-12" width="1" height="1" fill="#d4d1c6"/>
-<rect x="-8" y="-2" width="1" height="1" fill="#d4d1c6"/>
-<rect x="-8" y="-3" width="1" height="1" fill="#d4d1c6"/>
-<rect x="-8" y="-4" width="1" height="1" fill="#d4d1c6"/>
-<rect x="-8" y="-5" width="1" height="1" fill="#d4d1c6"/>
-<rect x="-8" y="-6" width="1" height="1" fill="#d4d1c6"/>
-<rect x="-8" y="-7" width="1" height="1" fill="#d4d1c6"/>
-<rect x="-8" y="-8" width="1" height="1" fill="#d4d1c6"/>
-<rect x="-8" y="-9" width="1" height="1" fill="#d4d1c6"/>
-<rect x="-8" y="-10" width="1" height="1" fill="#d4d1c6"/>
-<rect x="-8" y="-11" width="1" height="1" fill="#d4d1c6"/>
-<rect x="-8" y="-12" width="1" height="1" fill="#d4d1c6"/>
-<rect x="-7" y="-11" width="1" height="1" fill="#d4d1c6"/>
-<rect x="-7" y="-12" width="1" height="1" fill="#d4d1c6"/>
-<rect x="-6" y="-2" width="1" height="1" fill="#d4d1c6"/>
-<rect x="-6" y="-3" width="1" height="1" fill="#d4d1c6"/>
-<rect x="-6" y="-4" width="1" height="1" fill="#d4d1c6"/>
-<rect x="-6" y="-5" width="1" height="1" fill="#d4d1c6"/>
-<rect x="-6" y="-6" width="1" height="1" fill="#d4d1c6"/>
-<rect x="-6" y="-7" width="1" height="1" fill="#d4d1c6"/>
-<rect x="-6" y="-8" width="1" height="1" fill="#d4d1c6"/>
-<rect x="-6" y="-9" width="1" height="1" fill="#d4d1c6"/>
-<rect x="-6" y="-10" width="1" height="1" fill="#d4d1c6"/>
-<rect x="-6" y="-11" width="1" height="1" fill="#d4d1c6"/>
-<rect x="-6" y="-12" width="1" height="1" fill="#d4d1c6"/>
-<rect x="-5" y="-12" width="1" height="1" fill="#d4d1c6"/>
-<rect x="-4" y="-12" width="1" height="1" fill="#d4d1c6"/>
-<rect x="-3" y="-12" width="1" height="1" fill="#d4d1c6"/>
-<rect x="-2" y="-2" width="1" height="1" fill="#d4d1c6"/>
-<rect x="-2" y="-12" width="1" height="1" fill="#d4d1c6"/>
-<rect x="-1" y="-2" width="1" height="1" fill="#d4d1c6"/>
-<rect x="-1" y="-12" width="1" height="1" fill="#d4d1c6"/>
-<rect x="0" y="-2" width="1" height="1" fill="#d4d1c6"/>
-<rect x="0" y="-3" width="1" height="1" fill="#d4d1c6"/>
-<rect x="0" y="-12" width="1" height="1" fill="#d4d1c6"/>
-<rect x="1" y="-3" width="1" height="1" fill="#d4d1c6"/>
-<rect x="1" y="-4" width="1" height="1" fill="#d4d1c6"/>
-<rect x="1" y="-12" width="1" height="1" fill="#d4d1c6"/>
-<rect x="2" y="-2" width="1" height="1" fill="#d4d1c6"/>
-<rect x="2" y="-3" width="1" height="1" fill="#d4d1c6"/>
-<rect x="2" y="-4" width="1" height="1" fill="#d4d1c6"/>
-<rect x="2" y="-12" width="1" height="1" fill="#d4d1c6"/>
-<rect x="3" y="-4" width="1" height="1" fill="#d4d1c6"/>
-<rect x="3" y="-12" width="1" height="1" fill="#d4d1c6"/>
-<rect x="4" y="-4" width="1" height="1" fill="#d4d1c6"/>
-<rect x="4" y="-12" width="1" height="1" fill="#d4d1c6"/>
-<rect x="5" y="-4" width="1" height="1" fill="#d4d1c6"/>
-<rect x="5" y="-12" width="1" height="1" fill="#d4d1c6"/>
-<rect x="6" y="-2" width="1" height="1" fill="#d4d1c6"/>
-<rect x="6" y="-3" width="1" height="1" fill="#d4d1c6"/>
-<rect x="6" y="-4" width="1" height="1" fill="#d4d1c6"/>
-<rect x="6" y="-5" width="1" height="1" fill="#d4d1c6"/>
-<rect x="6" y="-6" width="1" height="1" fill="#d4d1c6"/>
-<rect x="6" y="-7" width="1" height="1" fill="#d4d1c6"/>
-<rect x="6" y="-8" width="1" height="1" fill="#d4d1c6"/>
-<rect x="6" y="-9" width="1" height="1" fill="#d4d1c6"/>
-<rect x="6" y="-10" width="1" height="1" fill="#d4d1c6"/>
-<rect x="6" y="-11" width="1" height="1" fill="#d4d1c6"/>
-<rect x="6" y="-12" width="1" height="1" fill="#d4d1c6"/>
-<rect x="-23" y="-1" width="1" height="1" fill="#678366"/>
-<rect x="-22" y="-1" width="1" height="1" fill="#678366"/>
-<rect x="-22" y="-13" width="1" height="1" fill="#61472d"/>
-<rect x="-22" y="-14" width="1" height="1" fill="#61472d"/>
-<rect x="-21" y="-1" width="1" height="1" fill="#678366"/>
-<rect x="-21" y="-13" width="1" height="1" fill="#61472d"/>
-<rect x="-20" y="-1" width="1" height="1" fill="#678366"/>
-<rect x="-20" y="-11" width="1" height="1" fill="#927353"/>
-<rect x="-20" y="-12" width="1" height="1" fill="#927353"/>
-<rect x="-20" y="-13" width="1" height="1" fill="#61472d"/>
-<rect x="-19" y="-1" width="1" height="1" fill="#678366"/>
-<rect x="-19" y="-13" width="1" height="1" fill="#61472d"/>
-<rect x="-18" y="-1" width="1" height="1" fill="#678366"/>
-<rect x="-18" y="-13" width="1" height="1" fill="#61472d"/>
-<rect x="-17" y="-1" width="1" height="1" fill="#678366"/>
-<rect x="-17" y="-13" width="1" height="1" fill="#61472d"/>
-<rect x="-16" y="-1" width="1" height="1" fill="#678366"/>
-<rect x="-16" y="-13" width="1" height="1" fill="#61472d"/>
-<rect x="-15" y="-1" width="1" height="1" fill="#678366"/>
-<rect x="-15" y="-13" width="1" height="1" fill="#61472d"/>
-<rect x="-14" y="-1" width="1" height="1" fill="#678366"/>
-<rect x="-14" y="-11" width="1" height="1" fill="#927353"/>
-<rect x="-14" y="-12" width="1" height="1" fill="#927353"/>
-<rect x="-14" y="-13" width="1" height="1" fill="#61472d"/>
-<rect x="-13" y="-1" width="1" height="1" fill="#678366"/>
-<rect x="-13" y="-13" width="1" height="1" fill="#61472d"/>
-<rect x="-12" y="-1" width="1" height="1" fill="#678366"/>
-<rect x="-12" y="-13" width="1" height="1" fill="#61472d"/>
-<rect x="-11" y="-1" width="1" height="1" fill="#678366"/>
-<rect x="-11" y="-13" width="1" height="1" fill="#61472d"/>
-<rect x="-10" y="-1" width="1" height="1" fill="#678366"/>
-<rect x="-10" y="-13" width="1" height="1" fill="#61472d"/>
-<rect x="-9" y="-1" width="1" height="1" fill="#678366"/>
-<rect x="-9" y="-11" width="1" height="1" fill="#927353"/>
-<rect x="-9" y="-12" width="1" height="1" fill="#927353"/>
-<rect x="-9" y="-13" width="1" height="1" fill="#61472d"/>
-<rect x="-8" y="-1" width="1" height="1" fill="#678366"/>
-<rect x="-8" y="-13" width="1" height="1" fill="#61472d"/>
-<rect x="-7" y="-1" width="1" height="1" fill="#678366"/>
-<rect x="-7" y="-13" width="1" height="1" fill="#61472d"/>
-<rect x="-6" y="-1" width="1" height="1" fill="#678366"/>
-<rect x="-6" y="-2" width="1" height="1" fill="#927353"/>
-<rect x="-6" y="-13" width="1" height="1" fill="#61472d"/>
-<rect x="-5" y="-1" width="1" height="1" fill="#678366"/>
-<rect x="-5" y="-13" width="1" height="1" fill="#61472d"/>
-<rect x="-4" y="-1" width="1" height="1" fill="#678366"/>
-<rect x="-4" y="-13" width="1" height="1" fill="#61472d"/>
-<rect x="-3" y="-1" width="1" height="1" fill="#678366"/>
-<rect x="-3" y="-13" width="1" height="1" fill="#61472d"/>
-<rect x="-2" y="-1" width="1" height="1" fill="#678366"/>
-<rect x="-2" y="-13" width="1" height="1" fill="#61472d"/>
-<rect x="-1" y="-1" width="1" height="1" fill="#678366"/>
-<rect x="-1" y="-2" width="1" height="1" fill="#927353"/>
-<rect x="-1" y="-13" width="1" height="1" fill="#61472d"/>
-<rect x="0" y="-1" width="1" height="1" fill="#678366"/>
-<rect x="0" y="-2" width="1" height="1" fill="#927353"/>
-<rect x="0" y="-3" width="1" height="1" fill="#927353"/>
-<rect x="0" y="-13" width="1" height="1" fill="#61472d"/>
-<rect x="1" y="-1" width="1" height="1" fill="#678366"/>
-<rect x="1" y="-3" width="1" height="1" fill="#927353"/>
-<rect x="1" y="-4" width="1" height="1" fill="#927353"/>
-<rect x="1" y="-13" width="1" height="1" fill="#61472d"/>
-<rect x="2" y="-1" width="1" height="1" fill="#678366"/>
-<rect x="2" y="-3" width="1" height="1" fill="#927353"/>
-<rect x="2" y="-4" width="1" height="1" fill="#927353"/>
-<rect x="2" y="-13" width="1" height="1" fill="#61472d"/>
-<rect x="3" y="-1" width="1" height="1" fill="#678366"/>
-<rect x="3" y="-4" width="1" height="1" fill="#927353"/>
-<rect x="3" y="-13" width="1" height="1" fill="#61472d"/>
-<rect x="4" y="-1" width="1" height="1" fill="#678366"/>
-<rect x="4" y="-4" width="1" height="1" fill="#927353"/>
-<rect x="4" y="-13" width="1" height="1" fill="#61472d"/>
-<rect x="5" y="-1" width="1" height="1" fill="#678366"/>
-<rect x="5" y="-4" width="1" height="1" fill="#927353"/>
-<rect x="5" y="-13" width="1" height="1" fill="#61472d"/>
-<rect x="6" y="-1" width="1" height="1" fill="#678366"/>
-<rect x="6" y="-3" width="1" height="1" fill="#927353"/>
-<rect x="6" y="-4" width="1" height="1" fill="#927353"/>
-<rect x="6" y="-5" width="1" height="1" fill="#927353"/>
-<rect x="6" y="-13" width="1" height="1" fill="#61472d"/>
-<rect x="6" y="-14" width="1" height="1" fill="#61472d"/>
-<rect x="6" y="-15" width="1" height="1" fill="#61472d"/>
-<polyline fill="none" stroke="#bf5525" stroke-width="0.2" points="-22,-13.2 4,-13.2"/>
-<polyline fill="none" stroke="#315b75" stroke-width="0.2" points="-15,-1.2 -11,-1.2"/>
-</g>
-<text x="42" y="620" font-size="16" fill="#953c23" text-anchor="start" font-weight="400">上层 +13</text>
-<text x="236" y="876" font-size="16" fill="#315b75" text-anchor="middle" font-weight="400">地面 +1</text>
-<text x="745" y="600" font-size="20" fill="#183b34" text-anchor="start" font-weight="700">上层回环　　130 步，累计上升 12 格</text>
-<text x="745" y="643" font-size="18" fill="#183b34" text-anchor="start" font-weight="400">每次转向前都有平台。到顶先向东看鹿角，</text>
-<text x="745" y="678" font-size="18" fill="#183b34" text-anchor="start" font-weight="400">再向西过桥，顺圆厅外侧楼梯回到街面。</text>
-<text x="745" y="745" font-size="20" fill="#183b34" text-anchor="start" font-weight="700">地面回环　　192 步，全程同高</text>
-<text x="745" y="788" font-size="18" fill="#183b34" text-anchor="start" font-weight="400">货道净宽五格，通往书图铺的支路净宽三格。</text>
-<text x="745" y="823" font-size="18" fill="#183b34" text-anchor="start" font-weight="400">桥中段断开，仍可从地面到达床边与工位。</text>
-<text x="745" y="889" font-size="18" fill="#183b34" text-anchor="start" font-weight="400">两版使用相同的路口、楼梯、柜台和床位。</text>
-<polyline fill="none" stroke="#b5b4a8" stroke-width="1" points="38,946 1230,946"/>
-<text x="38" y="982" font-size="17" fill="#183b34" text-anchor="start" font-weight="400">方块几何投影　 ·　只含已试作的样段，左端是圆厅接口　 /　步数按相邻格计算，未测游戏内耗时。</text>
+<rect x="0" y="0" width="1800" height="96" fill="#183b34"/>
+<text x="54" y="63" font-size="38" fill="#faf7ed" text-anchor="start" font-weight="700">从街面到树梢</text>
+<text x="399" y="60" font-size="23" fill="#e8d490" text-anchor="start" font-weight="400">林环堡　 /　南向正投影与桥头剖面</text>
+<text x="1746" y="60" font-size="18" fill="#faf7ed" text-anchor="end" font-weight="400">04　　P4　·　方块轮廓</text>
+<text x="54" y="153" font-size="25" fill="#183b34" text-anchor="start" font-weight="700">01　林环堡 A　 /　南面全景</text>
+<text x="1746" y="151" font-size="17" fill="#47665a" text-anchor="end" font-weight="400">横纵同尺度　·　不含自然地形与过渡带</text>
+<g transform="translate(54 315) scale(2.9)"><path fill="#303735" d="M359 -46H360v1H359ZM365 -46H366v1H365ZM358 -45H360v1H358ZM365 -45H367v1H365ZM358 -44H360v1H358ZM365 -44H367v1H365ZM358 -43H361v1H358ZM364 -43H367v1H364ZM359 -42H362v1H359ZM363 -42H366v1H363ZM360 -41H362v1H360ZM363 -41H365v1H363ZM361 -40H364v1H361ZM362 -39H363v1H362ZM362 -38H363v1H362ZM361 -37H364v1H361ZM360 -36H365v1H360ZM359 -35H366v1H359ZM358 -34H367v1H358ZM357 -33H368v1H357ZM357 -32H368v1H357ZM356 -31H369v1H356ZM355 -30H370v1H355ZM287 -29H294v1H287ZM354 -29H371v1H354ZM399 -29H406v1H399ZM287 -28H297v1H287ZM353 -28H372v1H353ZM399 -28H409v1H399ZM285 -27H297v1H285ZM353 -27H372v1H353ZM397 -27H409v1H397ZM520 -27H523v1H520ZM136 -26H139v1H136ZM177 -26H178v1H177ZM283 -26H298v1H283ZM353 -26H372v1H353ZM395 -26H410v1H395ZM520 -26H523v1H520ZM136 -25H139v1H136ZM177 -25H178v1H177ZM280 -25H297v1H280ZM298 -25H301v1H298ZM352 -25H373v1H352ZM392 -25H409v1H392ZM410 -25H416v1H410ZM521 -25H522v1H521ZM137 -24H138v1H137ZM177 -24H178v1H177ZM251 -24H252v1H251ZM274 -24H277v1H274ZM280 -24H304v1H280ZM351 -24H374v1H351ZM392 -24H416v1H392ZM521 -24H522v1H521ZM137 -23H138v1H137ZM172 -23H173v1H172ZM177 -23H178v1H177ZM188 -23H193v1H188ZM251 -23H252v1H251ZM274 -23H277v1H274ZM279 -23H294v1H279ZM296 -23H305v1H296ZM322 -23H329v1H322ZM336 -23H339v1H336ZM350 -23H375v1H350ZM391 -23H405v1H391ZM408 -23H419v1H408ZM520 -23H523v1H520ZM136 -22H139v1H136ZM172 -22H173v1H172ZM176 -22H179v1H176ZM186 -22H195v1H186ZM233 -22H234v1H233ZM248 -22H249v1H248ZM251 -22H253v1H251ZM267 -22H268v1H267ZM275 -22H276v1H275ZM279 -22H295v1H279ZM296 -22H306v1H296ZM310 -22H313v1H310ZM318 -22H331v1H318ZM336 -22H339v1H336ZM349 -22H376v1H349ZM391 -22H405v1H391ZM408 -22H419v1H408ZM446 -22H447v1H446ZM518 -22H525v1H518ZM117 -21H122v1H117ZM135 -21H140v1H135ZM171 -21H181v1H171ZM184 -21H195v1H184ZM210 -21H211v1H210ZM224 -21H227v1H224ZM233 -21H234v1H233ZM247 -21H250v1H247ZM251 -21H254v1H251ZM267 -21H268v1H267ZM269 -21H270v1H269ZM275 -21H276v1H275ZM280 -21H287v1H280ZM288 -21H306v1H288ZM308 -21H315v1H308ZM317 -21H333v1H317ZM337 -21H338v1H337ZM348 -21H377v1H348ZM383 -21H386v1H383ZM392 -21H399v1H392ZM400 -21H418v1H400ZM446 -21H447v1H446ZM487 -21H488v1H487ZM517 -21H526v1H517ZM545 -21H546v1H545ZM100 -20H103v1H100ZM115 -20H124v1H115ZM134 -20H141v1H134ZM170 -20H182v1H170ZM184 -20H197v1H184ZM210 -20H211v1H210ZM222 -20H229v1H222ZM233 -20H234v1H233ZM236 -20H237v1H236ZM241 -20H242v1H241ZM247 -20H248v1H247ZM249 -20H254v1H249ZM259 -20H260v1H259ZM264 -20H265v1H264ZM267 -20H268v1H267ZM269 -20H270v1H269ZM274 -20H277v1H274ZM288 -20H304v1H288ZM308 -20H315v1H308ZM317 -20H334v1H317ZM337 -20H338v1H337ZM347 -20H378v1H347ZM381 -20H388v1H381ZM399 -20H418v1H399ZM432 -20H437v1H432ZM445 -20H448v1H445ZM487 -20H488v1H487ZM516 -20H527v1H516ZM545 -20H546v1H545ZM98 -19H105v1H98ZM115 -19H126v1H115ZM133 -19H143v1H133ZM169 -19H183v1H169ZM184 -19H197v1H184ZM209 -19H212v1H209ZM221 -19H229v1H221ZM233 -19H234v1H233ZM236 -19H237v1H236ZM241 -19H243v1H241ZM247 -19H248v1H247ZM249 -19H254v1H249ZM259 -19H260v1H259ZM264 -19H265v1H264ZM267 -19H271v1H267ZM273 -19H278v1H273ZM287 -19H304v1H287ZM307 -19H315v1H307ZM317 -19H334v1H317ZM336 -19H339v1H336ZM342 -19H379v1H342ZM381 -19H388v1H381ZM399 -19H400v1H399ZM402 -19H424v1H402ZM430 -19H439v1H430ZM443 -19H450v1H443ZM486 -19H489v1H486ZM515 -19H528v1H515ZM544 -19H547v1H544ZM98 -18H106v1H98ZM115 -18H126v1H115ZM132 -18H145v1H132ZM168 -18H184v1H168ZM186 -18H197v1H186ZM207 -18H214v1H207ZM221 -18H230v1H221ZM231 -18H232v1H231ZM233 -18H234v1H233ZM236 -18H237v1H236ZM240 -18H245v1H240ZM247 -18H255v1H247ZM259 -18H260v1H259ZM264 -18H265v1H264ZM267 -18H279v1H267ZM286 -18H305v1H286ZM307 -18H388v1H307ZM398 -18H401v1H398ZM403 -18H426v1H403ZM428 -18H439v1H428ZM442 -18H451v1H442ZM454 -18H459v1H454ZM484 -18H491v1H484ZM513 -18H530v1H513ZM543 -18H548v1H543ZM555 -18H556v1H555ZM562 -18H567v1H562ZM98 -17H106v1H98ZM113 -17H127v1H113ZM131 -17H145v1H131ZM161 -17H162v1H161ZM167 -17H195v1H167ZM206 -17H215v1H206ZM221 -17H281v1H221ZM285 -17H389v1H285ZM391 -17H392v1H391ZM397 -17H402v1H397ZM403 -17H426v1H403ZM428 -17H462v1H428ZM472 -17H473v1H472ZM483 -17H493v1H483ZM499 -17H502v1H499ZM512 -17H531v1H512ZM542 -17H549v1H542ZM555 -17H556v1H555ZM560 -17H569v1H560ZM42 -16H43v1H42ZM97 -16H106v1H97ZM109 -16H112v1H109ZM113 -16H127v1H113ZM130 -16H145v1H130ZM147 -16H150v1H147ZM153 -16H164v1H153ZM165 -16H193v1H165ZM205 -16H216v1H205ZM222 -16H282v1H222ZM284 -16H328v1H284ZM332 -16H389v1H332ZM390 -16H392v1H390ZM396 -16H426v1H396ZM428 -16H464v1H428ZM470 -16H475v1H470ZM482 -16H493v1H482ZM497 -16H504v1H497ZM508 -16H509v1H508ZM511 -16H532v1H511ZM541 -16H550v1H541ZM555 -16H556v1H555ZM560 -16H571v1H560ZM42 -15H43v1H42ZM97 -15H104v1H97ZM107 -15H121v1H107ZM123 -15H127v1H123ZM129 -15H146v1H129ZM147 -15H150v1H147ZM151 -15H164v1H151ZM165 -15H189v1H165ZM190 -15H193v1H190ZM203 -15H217v1H203ZM222 -15H228v1H222ZM230 -15H234v1H230ZM236 -15H237v1H236ZM241 -15H258v1H241ZM259 -15H330v1H259ZM331 -15H381v1H331ZM382 -15H391v1H382ZM395 -15H429v1H395ZM430 -15H464v1H430ZM468 -15H475v1H468ZM481 -15H494v1H481ZM497 -15H507v1H497ZM508 -15H509v1H508ZM510 -15H533v1H510ZM540 -15H551v1H540ZM554 -15H557v1H554ZM560 -15H571v1H560ZM40 -14H45v1H40ZM97 -14H103v1H97ZM107 -14H114v1H107ZM115 -14H120v1H115ZM122 -14H126v1H122ZM128 -14H147v1H128ZM148 -14H163v1H148ZM164 -14H193v1H164ZM201 -14H219v1H201ZM224 -14H227v1H224ZM229 -14H234v1H229ZM236 -14H237v1H236ZM240 -14H313v1H240ZM316 -14H464v1H316ZM465 -14H475v1H465ZM479 -14H537v1H479ZM539 -14H552v1H539ZM553 -14H571v1H553ZM38 -13H47v1H38ZM74 -13H77v1H74ZM92 -13H93v1H92ZM99 -13H102v1H99ZM106 -13H114v1H106ZM118 -13H121v1H118ZM123 -13H193v1H123ZM200 -13H221v1H200ZM224 -13H229v1H224ZM230 -13H234v1H230ZM236 -13H237v1H236ZM238 -13H313v1H238ZM314 -13H430v1H314ZM432 -13H474v1H432ZM478 -13H569v1H478ZM34 -12H48v1H34ZM57 -12H62v1H57ZM71 -12H79v1H71ZM86 -12H91v1H86ZM92 -12H93v1H92ZM98 -12H99v1H98ZM100 -12H102v1H100ZM103 -12H115v1H103ZM116 -12H197v1H116ZM199 -12H222v1H199ZM224 -12H229v1H224ZM230 -12H235v1H230ZM236 -12H431v1H236ZM434 -12H474v1H434ZM477 -12H566v1H477ZM567 -12H572v1H567ZM25 -11H28v1H25ZM32 -11H50v1H32ZM55 -11H64v1H55ZM69 -11H79v1H69ZM84 -11H95v1H84ZM98 -11H99v1H98ZM101 -11H223v1H101ZM225 -11H229v1H225ZM230 -11H432v1H230ZM433 -11H474v1H433ZM476 -11H574v1H476ZM23 -10H30v1H23ZM32 -10H52v1H32ZM53 -10H64v1H53ZM69 -10H80v1H69ZM82 -10H96v1H82ZM97 -10H100v1H97ZM101 -10H474v1H101ZM475 -10H576v1H475ZM23 -9H30v1H23ZM32 -9H66v1H32ZM69 -9H80v1H69ZM82 -9H459v1H82ZM460 -9H474v1H460ZM475 -9H576v1H475ZM22 -8H30v1H22ZM31 -8H66v1H31ZM67 -8H80v1H67ZM82 -8H109v1H82ZM110 -8H112v1H110ZM116 -8H124v1H116ZM126 -8H309v1H126ZM311 -8H381v1H311ZM382 -8H474v1H382ZM477 -8H576v1H477ZM22 -7H66v1H22ZM67 -7H78v1H67ZM84 -7H107v1H84ZM110 -7H111v1H110ZM116 -7H122v1H116ZM126 -7H309v1H126ZM311 -7H381v1H311ZM382 -7H459v1H382ZM460 -7H464v1H460ZM466 -7H473v1H466ZM477 -7H574v1H477ZM21 -6H65v1H21ZM67 -6H77v1H67ZM83 -6H107v1H83ZM108 -6H109v1H108ZM110 -6H112v1H110ZM113 -6H115v1H113ZM117 -6H121v1H117ZM126 -6H309v1H126ZM311 -6H312v1H311ZM313 -6H381v1H313ZM382 -6H473v1H382ZM477 -6H533v1H477ZM535 -6H571v1H535ZM17 -5H54v1H17ZM57 -5H65v1H57ZM68 -5H77v1H68ZM82 -5H116v1H82ZM118 -5H120v1H118ZM126 -5H536v1H126ZM537 -5H571v1H537ZM14 -4H15v1H14ZM17 -4H30v1H17ZM31 -4H54v1H31ZM59 -4H70v1H59ZM71 -4H76v1H71ZM80 -4H107v1H80ZM108 -4H117v1H108ZM118 -4H121v1H118ZM124 -4H125v1H124ZM126 -4H185v1H126ZM186 -4H237v1H186ZM238 -4H321v1H238ZM322 -4H381v1H322ZM382 -4H469v1H382ZM470 -4H472v1H470ZM473 -4H476v1H473ZM477 -4H524v1H477ZM525 -4H527v1H525ZM528 -4H529v1H528ZM530 -4H533v1H530ZM534 -4H536v1H534ZM537 -4H564v1H537ZM567 -4H571v1H567ZM576 -4H578v1H576ZM14 -3H15v1H14ZM17 -3H22v1H17ZM23 -3H24v1H23ZM25 -3H30v1H25ZM32 -3H53v1H32ZM58 -3H61v1H58ZM62 -3H76v1H62ZM80 -3H111v1H80ZM113 -3H121v1H113ZM124 -3H125v1H124ZM126 -3H235v1H126ZM236 -3H309v1H236ZM310 -3H311v1H310ZM313 -3H381v1H313ZM382 -3H469v1H382ZM470 -3H472v1H470ZM473 -3H476v1H473ZM477 -3H524v1H477ZM525 -3H527v1H525ZM528 -3H529v1H528ZM530 -3H532v1H530ZM534 -3H536v1H534ZM537 -3H564v1H537ZM567 -3H571v1H567ZM576 -3H578v1H576ZM14 -2H54v1H14ZM55 -2H111v1H55ZM113 -2H123v1H113ZM124 -2H125v1H124ZM126 -2H311v1H126ZM312 -2H476v1H312ZM477 -2H527v1H477ZM528 -2H566v1H528ZM567 -2H574v1H567ZM576 -2H578v1H576ZM14 -1H578v1H14ZM220 0H305v1H220ZM309 0H310v1H309ZM311 0H337v1H311ZM349 0H362v1H349ZM420 0H439v1H420ZM222 1H338v1H222ZM349 1H362v1H349ZM223 2H289v1H223ZM349 2H362v1H349ZM224 3H288v1H224ZM349 3H362v1H349ZM349 4H362v1H349ZM349 5H362v1H349Z"/></g>
+<polyline fill="none" stroke="#acbdab" stroke-width="0.9" points="54,315 1746,315"/>
+<text x="54" y="383" font-size="24" fill="#183b34" text-anchor="start" font-weight="700">02　A　 /　老栎承冠</text>
+<g transform="translate(54 780) scale(8)"><path fill="#303735" d="M17 -46H18v1H17ZM23 -46H24v1H23ZM16 -45H18v1H16ZM23 -45H25v1H23ZM16 -44H18v1H16ZM23 -44H25v1H23ZM16 -43H19v1H16ZM22 -43H25v1H22ZM17 -42H20v1H17ZM21 -42H24v1H21ZM18 -41H20v1H18ZM21 -41H23v1H21ZM19 -40H22v1H19ZM20 -39H21v1H20ZM20 -38H21v1H20ZM19 -37H22v1H19ZM18 -36H23v1H18ZM17 -35H24v1H17ZM16 -34H25v1H16ZM15 -33H26v1H15ZM15 -32H26v1H15ZM14 -31H27v1H14ZM13 -30H28v1H13ZM12 -29H29v1H12ZM57 -29H64v1H57ZM11 -28H30v1H11ZM57 -28H67v1H57ZM11 -27H30v1H11ZM55 -27H67v1H55ZM11 -26H30v1H11ZM53 -26H68v1H53ZM10 -25H31v1H10ZM50 -25H67v1H50ZM68 -25H71v1H68ZM9 -24H32v1H9ZM50 -24H74v1H50ZM8 -23H33v1H8ZM49 -23H63v1H49ZM66 -23H75v1H66ZM7 -22H34v1H7ZM49 -22H63v1H49ZM66 -22H76v1H66ZM6 -21H35v1H6ZM50 -21H57v1H50ZM58 -21H76v1H58ZM5 -20H36v1H5ZM58 -20H74v1H58ZM4 -19H37v1H4ZM60 -19H70v1H60ZM3 -18H38v1H3ZM61 -18H66v1H61ZM2 -17H39v1H2ZM45 -17H46v1H45ZM49 -17H50v1H49ZM55 -17H56v1H55ZM59 -17H60v1H59ZM61 -17H64v1H61ZM66 -17H67v1H66ZM2 -16H39v1H2ZM45 -16H47v1H45ZM48 -16H50v1H48ZM55 -16H57v1H55ZM58 -16H60v1H58ZM61 -16H64v1H61ZM65 -16H67v1H65ZM2 -15H39v1H2ZM40 -15H41v1H40ZM44 -15H45v1H44ZM46 -15H49v1H46ZM54 -15H55v1H54ZM56 -15H59v1H56ZM61 -15H66v1H61ZM68 -15H69v1H68ZM4 -14H69v1H4ZM87 -14H88v1H87ZM4 -13H69v1H4ZM87 -13H88v1H87ZM4 -12H69v1H4ZM86 -12H89v1H86ZM3 -11H37v1H3ZM38 -11H46v1H38ZM48 -11H49v1H48ZM53 -11H64v1H53ZM68 -11H69v1H68ZM85 -11H90v1H85ZM3 -10H37v1H3ZM38 -10H39v1H38ZM40 -10H45v1H40ZM54 -10H55v1H54ZM56 -10H64v1H56ZM68 -10H69v1H68ZM84 -10H91v1H84ZM3 -9H37v1H3ZM38 -9H39v1H38ZM40 -9H45v1H40ZM54 -9H55v1H54ZM56 -9H57v1H56ZM60 -9H64v1H60ZM67 -9H69v1H67ZM83 -9H92v1H83ZM3 -8H37v1H3ZM38 -8H39v1H38ZM40 -8H45v1H40ZM54 -8H55v1H54ZM56 -8H57v1H56ZM60 -8H69v1H60ZM82 -8H93v1H82ZM2 -7H37v1H2ZM38 -7H39v1H38ZM40 -7H45v1H40ZM54 -7H55v1H54ZM56 -7H57v1H56ZM60 -7H69v1H60ZM81 -7H94v1H81ZM2 -6H37v1H2ZM38 -6H39v1H38ZM40 -6H45v1H40ZM54 -6H55v1H54ZM56 -6H57v1H56ZM60 -6H69v1H60ZM80 -6H95v1H80ZM3 -5H37v1H3ZM38 -5H39v1H38ZM40 -5H45v1H40ZM54 -5H55v1H54ZM56 -5H57v1H56ZM60 -5H69v1H60ZM79 -5H96v1H79ZM0 -4H1v1H0ZM3 -4H37v1H3ZM38 -4H39v1H38ZM40 -4H47v1H40ZM52 -4H53v1H52ZM54 -4H57v1H54ZM60 -4H69v1H60ZM72 -4H74v1H72ZM78 -4H97v1H78ZM0 -3H1v1H0ZM3 -3H37v1H3ZM38 -3H39v1H38ZM40 -3H47v1H40ZM52 -3H53v1H52ZM54 -3H57v1H54ZM60 -3H66v1H60ZM68 -3H69v1H68ZM72 -3H74v1H72ZM78 -3H97v1H78ZM0 -2H1v1H0ZM3 -2H37v1H3ZM38 -2H39v1H38ZM40 -2H47v1H40ZM52 -2H53v1H52ZM54 -2H57v1H54ZM60 -2H66v1H60ZM68 -2H69v1H68ZM72 -2H74v1H72ZM78 -2H79v1H78ZM80 -2H95v1H80ZM0 -1H98v1H0ZM7 0H20v1H7ZM78 0H97v1H78ZM7 1H20v1H7ZM7 2H20v1H7ZM7 3H20v1H7ZM7 4H20v1H7ZM7 5H20v1H7Z"/></g>
+<polyline fill="none" stroke="#acbdab" stroke-width="1" points="54,780 854,780"/>
+<text x="212" y="865" font-size="18" fill="#183b34" text-anchor="middle" font-weight="700">鹿冠圆厅</text>
+<text x="409" y="865" font-size="17" fill="#47665a" text-anchor="middle" font-weight="400">树冠短桥</text>
+<text x="552" y="865" font-size="17" fill="#47665a" text-anchor="middle" font-weight="400">回转梯</text>
+<text x="750" y="865" font-size="18" fill="#183b34" text-anchor="middle" font-weight="700">书图铺</text>
+<polyline fill="none" stroke="#acbdab" stroke-width="1" points="54,902 1746,902"/>
+<text x="54" y="950" font-size="24" fill="#183b34" text-anchor="start" font-weight="700">04　桥面、厅内楼梯与地窖</text>
+<text x="54" y="983" font-size="17" fill="#47665a" text-anchor="start" font-weight="400">地上剖至 Z −28，浅灰为后两格内的构件。地下剖至 Z −36。</text>
+<g transform="translate(54 1264) scale(13)"><path fill="#c8cdc0" d="M3 -18H6v1H3ZM11 -18H17v1H11ZM24 -18H25v1H24ZM29 -18H30v1H29ZM35 -18H38v1H35ZM65 -18H66v1H65ZM2 -17H5v1H2ZM11 -17H12v1H11ZM15 -17H16v1H15ZM36 -17H39v1H36ZM2 -16H5v1H2ZM11 -16H12v1H11ZM15 -16H16v1H15ZM36 -16H39v1H36ZM2 -15H3v1H2ZM4 -15H5v1H4ZM11 -15H12v1H11ZM15 -15H16v1H15ZM36 -15H39v1H36ZM40 -15H41v1H40ZM44 -15H45v1H44ZM54 -15H55v1H54ZM4 -14H5v1H4ZM11 -14H12v1H11ZM15 -14H16v1H15ZM25 -14H26v1H25ZM29 -14H30v1H29ZM33 -14H34v1H33ZM36 -14H57v1H36ZM60 -14H69v1H60ZM4 -13H16v1H4ZM25 -13H30v1H25ZM33 -13H69v1H33ZM4 -12H5v1H4ZM11 -12H12v1H11ZM29 -12H30v1H29ZM35 -12H69v1H35ZM3 -11H5v1H3ZM36 -11H37v1H36ZM38 -11H42v1H38ZM43 -11H46v1H43ZM53 -11H57v1H53ZM68 -11H69v1H68ZM3 -10H5v1H3ZM36 -10H37v1H36ZM38 -10H39v1H38ZM40 -10H41v1H40ZM44 -10H45v1H44ZM54 -10H55v1H54ZM56 -10H57v1H56ZM68 -10H69v1H68ZM4 -9H5v1H4ZM24 -9H25v1H24ZM28 -9H30v1H28ZM33 -9H34v1H33ZM36 -9H37v1H36ZM38 -9H39v1H38ZM40 -9H41v1H40ZM44 -9H45v1H44ZM54 -9H55v1H54ZM56 -9H57v1H56ZM68 -9H69v1H68ZM4 -8H5v1H4ZM11 -8H12v1H11ZM24 -8H25v1H24ZM28 -8H34v1H28ZM36 -8H37v1H36ZM38 -8H39v1H38ZM40 -8H41v1H40ZM44 -8H45v1H44ZM54 -8H55v1H54ZM56 -8H57v1H56ZM68 -8H69v1H68ZM3 -7H12v1H3ZM24 -7H37v1H24ZM38 -7H39v1H38ZM40 -7H41v1H40ZM44 -7H45v1H44ZM54 -7H55v1H54ZM56 -7H57v1H56ZM68 -7H69v1H68ZM11 -6H12v1H11ZM24 -6H30v1H24ZM36 -6H37v1H36ZM38 -6H39v1H38ZM40 -6H41v1H40ZM44 -6H45v1H44ZM54 -6H55v1H54ZM56 -6H57v1H56ZM68 -6H69v1H68ZM24 -5H25v1H24ZM28 -5H29v1H28ZM36 -5H37v1H36ZM38 -5H39v1H38ZM40 -5H41v1H40ZM44 -5H45v1H44ZM54 -5H55v1H54ZM56 -5H57v1H56ZM68 -5H69v1H68ZM24 -4H25v1H24ZM28 -4H29v1H28ZM36 -4H37v1H36ZM38 -4H39v1H38ZM40 -4H41v1H40ZM44 -4H45v1H44ZM54 -4H55v1H54ZM56 -4H57v1H56ZM63 -4H69v1H63ZM9 -3H10v1H9ZM13 -3H14v1H13ZM24 -3H25v1H24ZM28 -3H29v1H28ZM36 -3H37v1H36ZM38 -3H39v1H38ZM40 -3H41v1H40ZM44 -3H45v1H44ZM54 -3H55v1H54ZM56 -3H57v1H56ZM62 -3H65v1H62ZM68 -3H69v1H68ZM9 -2H10v1H9ZM13 -2H14v1H13ZM24 -2H25v1H24ZM28 -2H29v1H28ZM36 -2H37v1H36ZM38 -2H39v1H38ZM40 -2H41v1H40ZM44 -2H45v1H44ZM54 -2H55v1H54ZM56 -2H57v1H56ZM60 -2H63v1H60ZM64 -2H65v1H64ZM68 -2H69v1H68ZM0 -1H71v1H0Z"/></g>
+<g transform="translate(54 1264) scale(13)"><path fill="#c8cdc0" d="M3 -18H6v1H3ZM11 -18H17v1H11ZM24 -18H25v1H24ZM29 -18H30v1H29ZM35 -18H38v1H35ZM2 -17H5v1H2ZM11 -17H16v1H11ZM36 -17H38v1H36ZM2 -16H5v1H2ZM11 -16H12v1H11ZM15 -16H16v1H15ZM2 -15H3v1H2ZM4 -15H5v1H4ZM11 -15H12v1H11ZM15 -15H16v1H15ZM4 -14H5v1H4ZM11 -14H12v1H11ZM15 -14H16v1H15ZM25 -14H26v1H25ZM29 -14H30v1H29ZM33 -14H34v1H33ZM67 -14H69v1H67ZM4 -13H16v1H4ZM25 -13H30v1H25ZM33 -13H69v1H33ZM4 -12H5v1H4ZM11 -12H12v1H11ZM29 -12H30v1H29ZM36 -12H37v1H36ZM38 -12H39v1H38ZM42 -12H43v1H42ZM48 -12H49v1H48ZM53 -12H54v1H53ZM4 -11H5v1H4ZM20 -11H21v1H20ZM36 -11H37v1H36ZM3 -10H5v1H3ZM29 -10H30v1H29ZM33 -10H34v1H33ZM36 -10H37v1H36ZM3 -9H5v1H3ZM29 -9H34v1H29ZM36 -9H37v1H36ZM4 -8H5v1H4ZM11 -8H12v1H11ZM24 -8H25v1H24ZM28 -8H34v1H28ZM36 -8H37v1H36ZM3 -7H12v1H3ZM24 -7H25v1H24ZM28 -7H37v1H28ZM11 -6H12v1H11ZM24 -6H30v1H24ZM36 -6H37v1H36ZM24 -5H29v1H24ZM36 -5H37v1H36ZM68 -5H69v1H68ZM24 -4H25v1H24ZM28 -4H29v1H28ZM36 -4H37v1H36ZM63 -4H69v1H63ZM24 -3H25v1H24ZM28 -3H29v1H28ZM36 -3H37v1H36ZM62 -3H65v1H62ZM68 -3H69v1H68ZM24 -2H25v1H24ZM28 -2H29v1H28ZM36 -2H37v1H36ZM56 -2H57v1H56ZM61 -2H63v1H61ZM0 -1H71v1H0Z"/></g>
+<g transform="translate(54 1264) scale(13)"><path fill="#5a4c3b" d="M3 -18H6v1H3ZM11 -18H12v1H11ZM15 -18H17v1H15ZM20 -18H21v1H20ZM24 -18H25v1H24ZM29 -18H30v1H29ZM35 -18H38v1H35ZM2 -17H5v1H2ZM11 -17H16v1H11ZM20 -17H21v1H20ZM29 -17H30v1H29ZM36 -17H38v1H36ZM2 -16H5v1H2ZM11 -16H16v1H11ZM20 -16H21v1H20ZM2 -15H3v1H2ZM4 -15H5v1H4ZM11 -15H12v1H11ZM15 -15H16v1H15ZM20 -15H21v1H20ZM68 -15H69v1H68ZM4 -14H5v1H4ZM11 -14H12v1H11ZM15 -14H16v1H15ZM20 -14H21v1H20ZM25 -14H26v1H25ZM29 -14H30v1H29ZM33 -14H34v1H33ZM68 -14H69v1H68ZM4 -13H16v1H4ZM20 -13H21v1H20ZM25 -13H30v1H25ZM33 -13H69v1H33ZM4 -12H5v1H4ZM11 -12H12v1H11ZM20 -12H21v1H20ZM29 -12H30v1H29ZM36 -12H37v1H36ZM38 -12H39v1H38ZM42 -12H43v1H42ZM48 -12H49v1H48ZM53 -12H54v1H53ZM4 -11H5v1H4ZM11 -11H12v1H11ZM19 -11H22v1H19ZM29 -11H30v1H29ZM33 -11H34v1H33ZM36 -11H37v1H36ZM38 -11H39v1H38ZM42 -11H43v1H42ZM48 -11H49v1H48ZM53 -11H54v1H53ZM4 -10H5v1H4ZM20 -10H21v1H20ZM29 -10H34v1H29ZM36 -10H37v1H36ZM3 -9H5v1H3ZM29 -9H34v1H29ZM36 -9H37v1H36ZM3 -8H5v1H3ZM11 -8H12v1H11ZM24 -8H25v1H24ZM28 -8H30v1H28ZM33 -8H34v1H33ZM36 -8H37v1H36ZM3 -7H12v1H3ZM24 -7H25v1H24ZM28 -7H37v1H28ZM11 -6H12v1H11ZM24 -6H25v1H24ZM28 -6H30v1H28ZM36 -6H37v1H36ZM11 -5H12v1H11ZM24 -5H30v1H24ZM36 -5H37v1H36ZM68 -5H69v1H68ZM24 -4H29v1H24ZM36 -4H37v1H36ZM63 -4H69v1H63ZM24 -3H25v1H24ZM28 -3H29v1H28ZM36 -3H37v1H36ZM62 -3H65v1H62ZM68 -3H69v1H68ZM24 -2H25v1H24ZM28 -2H29v1H28ZM36 -2H37v1H36ZM56 -2H57v1H56ZM61 -2H63v1H61ZM0 -1H71v1H0Z"/></g>
+<g transform="translate(54 1264) scale(13)"><path fill="#5a4c3b" d="M7 0H20v1H7ZM7 1H8v1H7ZM17 1H18v1H17ZM19 1H20v1H19ZM7 2H8v1H7ZM19 2H20v1H19ZM7 3H8v1H7ZM19 3H20v1H19ZM7 4H8v1H7ZM19 4H20v1H19ZM7 5H20v1H7Z"/></g>
+<polyline fill="none" stroke="#47665a" stroke-width="1" points="54,1264 977,1264"/>
+<polyline fill="none" stroke="#b9502c" stroke-width="2" points="444,1095 886,1095"/>
+<polyline fill="none" stroke="#2c7290" stroke-width="3" points="665,1251 730,1251"/>
+<text x="1016" y="1045" font-size="22" fill="#a44d28" text-anchor="start" font-weight="700">桥面 +12　 /　脚位 +13</text>
+<text x="1016" y="1085" font-size="18" fill="#183b34" text-anchor="start" font-weight="400">由东向西进入圆厅。栏杆之间净宽三格，</text>
+<text x="1016" y="1116" font-size="18" fill="#183b34" text-anchor="start" font-weight="400">树台和厅内各有楼梯，桥外另设一条落地梯。</text>
+<text x="1016" y="1188" font-size="22" fill="#24647e" text-anchor="start" font-weight="700">货道 ±0　 /　脚位 +1</text>
+<text x="1016" y="1229" font-size="18" fill="#183b34" text-anchor="start" font-weight="400">蓝线标明桥下货道。五格宽的中心路面</text>
+<text x="1016" y="1260" font-size="18" fill="#183b34" text-anchor="start" font-weight="400">保留五格净高，过桥的访客与居民在此分流。</text>
+<text x="1016" y="1320" font-size="18" fill="#47665a" text-anchor="start" font-weight="400">西侧地窖地面 −6，主厅最高灯室地面 +24。</text>
+<text x="924" y="383" font-size="24" fill="#183b34" text-anchor="start" font-weight="700">03　B　 /　苗圃木架</text>
+<g transform="translate(924 780) scale(8)"><path fill="#303735" d="M17 -46H18v1H17ZM23 -46H24v1H23ZM16 -45H18v1H16ZM23 -45H25v1H23ZM16 -44H18v1H16ZM23 -44H25v1H23ZM16 -43H19v1H16ZM22 -43H25v1H22ZM17 -42H20v1H17ZM21 -42H24v1H21ZM18 -41H20v1H18ZM21 -41H23v1H21ZM19 -40H22v1H19ZM20 -39H21v1H20ZM20 -38H21v1H20ZM19 -37H22v1H19ZM18 -36H23v1H18ZM17 -35H24v1H17ZM16 -34H25v1H16ZM15 -33H26v1H15ZM15 -32H26v1H15ZM14 -31H27v1H14ZM13 -30H28v1H13ZM12 -29H29v1H12ZM11 -28H30v1H11ZM11 -27H30v1H11ZM11 -26H30v1H11ZM10 -25H31v1H10ZM9 -24H32v1H9ZM8 -23H33v1H8ZM7 -22H34v1H7ZM6 -21H35v1H6ZM61 -21H64v1H61ZM5 -20H36v1H5ZM59 -20H66v1H59ZM4 -19H37v1H4ZM57 -19H68v1H57ZM3 -18H38v1H3ZM56 -18H69v1H56ZM2 -17H39v1H2ZM45 -17H46v1H45ZM49 -17H50v1H49ZM55 -17H69v1H55ZM2 -16H39v1H2ZM45 -16H47v1H45ZM48 -16H50v1H48ZM55 -16H57v1H55ZM58 -16H60v1H58ZM61 -16H64v1H61ZM65 -16H67v1H65ZM2 -15H39v1H2ZM40 -15H41v1H40ZM44 -15H45v1H44ZM46 -15H49v1H46ZM54 -15H55v1H54ZM56 -15H59v1H56ZM61 -15H66v1H61ZM68 -15H69v1H68ZM4 -14H69v1H4ZM87 -14H88v1H87ZM4 -13H69v1H4ZM87 -13H88v1H87ZM4 -12H69v1H4ZM86 -12H89v1H86ZM3 -11H37v1H3ZM38 -11H46v1H38ZM48 -11H49v1H48ZM53 -11H64v1H53ZM68 -11H69v1H68ZM85 -11H90v1H85ZM3 -10H37v1H3ZM38 -10H39v1H38ZM40 -10H45v1H40ZM54 -10H55v1H54ZM56 -10H64v1H56ZM68 -10H69v1H68ZM84 -10H91v1H84ZM3 -9H37v1H3ZM38 -9H45v1H38ZM54 -9H55v1H54ZM56 -9H57v1H56ZM60 -9H64v1H60ZM67 -9H69v1H67ZM83 -9H92v1H83ZM3 -8H37v1H3ZM38 -8H45v1H38ZM54 -8H55v1H54ZM56 -8H57v1H56ZM60 -8H69v1H60ZM82 -8H93v1H82ZM2 -7H37v1H2ZM38 -7H39v1H38ZM40 -7H45v1H40ZM54 -7H55v1H54ZM56 -7H57v1H56ZM60 -7H69v1H60ZM81 -7H94v1H81ZM2 -6H37v1H2ZM38 -6H45v1H38ZM54 -6H55v1H54ZM56 -6H57v1H56ZM60 -6H69v1H60ZM80 -6H95v1H80ZM3 -5H37v1H3ZM38 -5H39v1H38ZM40 -5H45v1H40ZM54 -5H55v1H54ZM56 -5H57v1H56ZM60 -5H69v1H60ZM79 -5H96v1H79ZM0 -4H1v1H0ZM3 -4H37v1H3ZM38 -4H39v1H38ZM40 -4H47v1H40ZM52 -4H53v1H52ZM54 -4H57v1H54ZM60 -4H69v1H60ZM72 -4H74v1H72ZM78 -4H97v1H78ZM0 -3H1v1H0ZM3 -3H37v1H3ZM38 -3H39v1H38ZM40 -3H47v1H40ZM52 -3H53v1H52ZM54 -3H57v1H54ZM60 -3H66v1H60ZM68 -3H69v1H68ZM72 -3H74v1H72ZM78 -3H97v1H78ZM0 -2H1v1H0ZM3 -2H37v1H3ZM38 -2H39v1H38ZM40 -2H47v1H40ZM52 -2H53v1H52ZM54 -2H57v1H54ZM60 -2H66v1H60ZM68 -2H74v1H68ZM78 -2H79v1H78ZM80 -2H95v1H80ZM0 -1H98v1H0ZM7 0H20v1H7ZM78 0H97v1H78ZM7 1H20v1H7ZM7 2H20v1H7ZM7 3H20v1H7ZM7 4H20v1H7ZM7 5H20v1H7Z"/></g>
+<polyline fill="none" stroke="#acbdab" stroke-width="1" points="924,780 1724,780"/>
+<text x="1082" y="865" font-size="18" fill="#183b34" text-anchor="middle" font-weight="700">鹿冠圆厅</text>
+<text x="1279" y="865" font-size="17" fill="#47665a" text-anchor="middle" font-weight="400">树冠短桥</text>
+<text x="1422" y="865" font-size="17" fill="#47665a" text-anchor="middle" font-weight="400">回转梯</text>
+<text x="1620" y="865" font-size="18" fill="#183b34" text-anchor="middle" font-weight="700">书图铺</text>
+<polyline fill="none" stroke="#acbdab" stroke-width="1" points="54,1382 1746,1382"/>
+<g transform="translate(54 1595) scale(7)"><path fill="#303735" d="M33 -23H40v1H33ZM13 -22H14v1H13ZM33 -22H43v1H33ZM13 -21H14v1H13ZM31 -21H43v1H31ZM12 -20H15v1H12ZM29 -20H44v1H29ZM11 -19H16v1H11ZM26 -19H43v1H26ZM44 -19H47v1H44ZM61 -19H62v1H61ZM10 -18H17v1H10ZM26 -18H50v1H26ZM60 -18H63v1H60ZM9 -17H18v1H9ZM25 -17H39v1H25ZM42 -17H51v1H42ZM59 -17H64v1H59ZM8 -16H19v1H8ZM25 -16H39v1H25ZM42 -16H52v1H42ZM58 -16H65v1H58ZM7 -15H20v1H7ZM26 -15H33v1H26ZM34 -15H52v1H34ZM57 -15H66v1H57ZM6 -14H21v1H6ZM34 -14H50v1H34ZM55 -14H68v1H55ZM5 -13H23v1H5ZM36 -13H46v1H36ZM53 -13H69v1H53ZM4 -12H24v1H4ZM36 -12H42v1H36ZM52 -12H70v1H52ZM3 -11H25v1H3ZM36 -11H41v1H36ZM51 -11H71v1H51ZM2 -10H25v1H2ZM37 -10H40v1H37ZM51 -10H72v1H51ZM2 -9H25v1H2ZM34 -9H35v1H34ZM37 -9H40v1H37ZM42 -9H43v1H42ZM51 -9H72v1H51ZM4 -8H24v1H4ZM34 -8H43v1H34ZM53 -8H71v1H53ZM4 -7H25v1H4ZM34 -7H43v1H34ZM53 -7H72v1H53ZM4 -6H26v1H4ZM34 -6H36v1H34ZM37 -6H40v1H37ZM41 -6H43v1H41ZM51 -6H73v1H51ZM4 -5H26v1H4ZM31 -5H36v1H31ZM37 -5H40v1H37ZM41 -5H46v1H41ZM51 -5H74v1H51ZM4 -4H27v1H4ZM28 -4H29v1H28ZM31 -4H36v1H31ZM37 -4H40v1H37ZM41 -4H46v1H41ZM48 -4H49v1H48ZM50 -4H74v1H50ZM4 -3H27v1H4ZM28 -3H29v1H28ZM31 -3H32v1H31ZM33 -3H44v1H33ZM45 -3H46v1H45ZM48 -3H49v1H48ZM50 -3H72v1H50ZM4 -2H27v1H4ZM28 -2H29v1H28ZM31 -2H46v1H31ZM48 -2H49v1H48ZM50 -2H72v1H50ZM1 -1H75v1H1Z"/></g>
+<text x="54" y="1644" font-size="20" fill="#183b34" text-anchor="start" font-weight="700">05　栎叶村　 /　老树与晒药坪</text>
+<g transform="translate(671 1595) scale(6)"><path fill="#303735" d="M33 -29H40v1H33ZM33 -28H43v1H33ZM31 -27H43v1H31ZM29 -26H44v1H29ZM26 -25H43v1H26ZM44 -25H47v1H44ZM26 -24H50v1H26ZM25 -23H39v1H25ZM42 -23H51v1H42ZM25 -22H39v1H25ZM42 -22H52v1H42ZM15 -21H16v1H15ZM26 -21H33v1H26ZM34 -21H52v1H34ZM15 -20H16v1H15ZM34 -20H50v1H34ZM15 -19H16v1H15ZM36 -19H46v1H36ZM14 -18H17v1H14ZM37 -18H42v1H37ZM13 -17H18v1H13ZM31 -17H32v1H31ZM35 -17H36v1H35ZM37 -17H40v1H37ZM42 -17H43v1H42ZM12 -16H19v1H12ZM31 -16H33v1H31ZM34 -16H36v1H34ZM37 -16H40v1H37ZM41 -16H43v1H41ZM45 -16H46v1H45ZM11 -15H20v1H11ZM32 -15H35v1H32ZM37 -15H42v1H37ZM44 -15H46v1H44ZM9 -14H22v1H9ZM32 -14H46v1H32ZM8 -13H24v1H8ZM25 -13H26v1H25ZM27 -13H28v1H27ZM31 -13H46v1H31ZM7 -12H29v1H7ZM30 -12H47v1H30ZM6 -11H40v1H6ZM43 -11H48v1H43ZM5 -10H41v1H5ZM42 -10H49v1H42ZM5 -9H34v1H5ZM35 -9H51v1H35ZM3 -8H4v1H3ZM6 -8H53v1H6ZM55 -8H56v1H55ZM2 -7H5v1H2ZM6 -7H53v1H6ZM54 -7H57v1H54ZM2 -6H27v1H2ZM32 -6H57v1H32ZM2 -5H26v1H2ZM32 -5H57v1H32ZM2 -4H27v1H2ZM32 -4H57v1H32ZM2 -3H27v1H2ZM32 -3H57v1H32ZM2 -2H27v1H2ZM32 -2H57v1H32ZM2 -1H57v1H2Z"/></g>
+<text x="671" y="1644" font-size="20" fill="#183b34" text-anchor="start" font-weight="700">06　青枝寨　 /　转折木栅</text>
+<g transform="translate(1230 1595) scale(5)"><path fill="#303735" d="M22 -34H23v1H22ZM34 -34H35v1H34ZM18 -33H23v1H18ZM34 -33H39v1H34ZM16 -32H23v1H16ZM34 -32H41v1H34ZM16 -31H23v1H16ZM28 -31H29v1H28ZM34 -31H41v1H34ZM17 -30H19v1H17ZM20 -30H21v1H20ZM22 -30H23v1H22ZM28 -30H33v1H28ZM34 -30H35v1H34ZM36 -30H37v1H36ZM38 -30H40v1H38ZM22 -29H23v1H22ZM28 -29H35v1H28ZM6 -28H7v1H6ZM22 -28H23v1H22ZM28 -28H35v1H28ZM50 -28H51v1H50ZM6 -27H7v1H6ZM22 -27H23v1H22ZM28 -27H29v1H28ZM30 -27H31v1H30ZM32 -27H35v1H32ZM50 -27H51v1H50ZM6 -26H7v1H6ZM22 -26H23v1H22ZM28 -26H29v1H28ZM34 -26H35v1H34ZM50 -26H51v1H50ZM6 -25H7v1H6ZM21 -25H24v1H21ZM28 -25H29v1H28ZM33 -25H36v1H33ZM50 -25H51v1H50ZM5 -24H8v1H5ZM21 -24H24v1H21ZM28 -24H29v1H28ZM33 -24H36v1H33ZM49 -24H52v1H49ZM5 -23H8v1H5ZM21 -23H24v1H21ZM28 -23H29v1H28ZM33 -23H36v1H33ZM49 -23H52v1H49ZM5 -22H8v1H5ZM20 -22H25v1H20ZM27 -22H30v1H27ZM32 -22H37v1H32ZM49 -22H52v1H49ZM4 -21H9v1H4ZM20 -21H25v1H20ZM26 -21H31v1H26ZM32 -21H37v1H32ZM48 -21H53v1H48ZM4 -20H9v1H4ZM18 -20H39v1H18ZM48 -20H53v1H48ZM3 -19H10v1H3ZM18 -19H39v1H18ZM47 -19H54v1H47ZM3 -18H54v1H3ZM2 -17H55v1H2ZM2 -16H55v1H2ZM1 -15H56v1H1ZM1 -14H56v1H1ZM4 -13H5v1H4ZM8 -13H49v1H8ZM52 -13H53v1H52ZM2 -12H3v1H2ZM4 -12H5v1H4ZM6 -12H7v1H6ZM8 -12H49v1H8ZM50 -12H51v1H50ZM52 -12H53v1H52ZM54 -12H55v1H54ZM2 -11H3v1H2ZM4 -11H53v1H4ZM54 -11H55v1H54ZM2 -10H55v1H2ZM2 -9H55v1H2ZM2 -8H55v1H2ZM3 -7H54v1H3ZM3 -6H54v1H3ZM2 -5H55v1H2ZM2 -4H55v1H2ZM2 -3H55v1H2ZM2 -2H55v1H2ZM3 -1H54v1H3Z"/></g>
+<text x="1230" y="1644" font-size="20" fill="#183b34" text-anchor="start" font-weight="700">07　边镇　 /　六期合成</text>
+<polyline fill="none" stroke="#acbdab" stroke-width="1" points="54,1684 1746,1684"/>
+<text x="54" y="1720" font-size="17" fill="#47665a" text-anchor="start" font-weight="400">02 与 03 使用同一比例。最下排按各据点单独缩放。</text>
+<text x="1746" y="1720" font-size="17" fill="#47665a" text-anchor="end" font-weight="400">蓝图投影　·　未作实机取景</text>
 </g></svg>
