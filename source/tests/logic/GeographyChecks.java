@@ -6,7 +6,39 @@ final class GeographyChecks {
     private static void check(boolean value,String tag){
         if(!value)throw new AssertionError(tag);
     }
+    private static void expedition(){
+        var origin=new Survey.Cell(864,32,68,4,6,13,5,0,2);
+        var next=new Survey.Cell(928,32,68,4,6,13,5,0,2);
+        var grove=new Survey.Cell(-992,32,68,2,6,13,5,0,2);
+        var wet=new Survey.Cell(-928,736,66,9,9,13,7,3,3);
+        var dry=new Survey.Cell(2016,416,72,2,11,6,5,0,7);
+        var blocked=new Survey.Cell(1696,-32,72,0,11,6,5,0,7);
+        var remote=new Survey.Cell(3680,32,72,0,11,6,5,0,7);
+        var map=new Survey(731,List.of(origin,next,grove,wet,dry,blocked,remote),
+            List.of(new Survey.Hub(0,0,0,303,0),new Survey.Hub(1,6700,0,303,0)));
+        map.roaming=true;
+        var m=new Expanse();m.continent=true;m.permit(true);
+        var realm=m.realms[0];
+        check(map.seek(m,0,0,k->k!=dry.key()&&k!=wet.key()).cell()==wet,"ordinary dispatch prefers nearby land");
+        check(m.send(map,realm,k->k!=origin.key()),"reachable origin");
+        var town=m.town(1);
+        for(int i=0;i<12&&town.stage<1;i++)m.advance(map,k->false,false);
+        check(town.stage==1,"paid camp before inspection");
+        int grain=realm.grain,wood=realm.wood,stone=realm.stone,home=realm.home;
+        m.unsuitable(map,town,"protected",k->k==blocked.key());
+        check(town.tile()==next.key(),"first retry remains local");
+        m.unsuitable(map,town,"protected",k->k==blocked.key());
+        check(town.tile()==dry.key(),"after repeated rejection prefer dry ground and another climate");
+        m.unsuitable(map,town,"protected",k->k!=grove.key()&&k!=remote.key());
+        check(town.tile()==grove.key(),"a similar climate remains a valid fallback");
+        m.unsuitable(map,town,"protected",k->k!=remote.key());
+        check(town.awaitingSite()&&town.virgin(),"never extend supply range");
+        check(realm.launches==1&&realm.home==home&&realm.grain==grain&&realm.wood==wood&&realm.stone==stone&&
+            town.residents==4&&town.stage==1,"same charter, payment and migrants");
+        System.out.println("GEO-05 repeated rejection, protected sites, dry fallback and supply limits PASS");
+    }
     public static void main(String[] args){
+        expedition();
         var keys=new BitSet();
         for(int x=-16352;x<16384;x+=64)for(int z=-16352;z<16384;z+=64){
             int key=LandGrid.tile(x,z);
