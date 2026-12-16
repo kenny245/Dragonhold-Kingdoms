@@ -132,29 +132,51 @@ public final class Counters {
             BlockPos desk=mark.block(site);
             if(!w.nearby(desk,60)||!Watch.loaded(w.world,desk,1))continue;
             var seller=staff(w,site,plan,mark);
-            if(seller==null||seller.isBaby()||w.court.response.unsafe(desk)||w.court.response.sealed(site.key()))continue;
-            var brain=seller.getBrain();
-            if(mark.profile().equals("inn")&&brain.getSchedule()!=NIGHT){
-                brain.setSchedule(NIGHT);
-                brain.updateActivityFromSchedule(w.world.getDayTime(),w.world.getGameTime());
-            }
-            if(seller.isSleeping()||brain.isActive(Activity.REST)||brain.isActive(Activity.PANIC)||brain.isActive(Activity.RAID))continue;
-            var target=plan.lots.get(plan.trader(mark)).feet(site);
-            double d=desk.distToCenterSqr(seller.position());
-            if(d>9*9&&d<52*52&&Watch.loaded(w.world,target,2))
-                brain.setMemory(MemoryModuleType.WALK_TARGET,new WalkTarget(target,.6f,1));
+            if(seller!=null)attend(w,site.key(),desk,plan.lots.get(plan.trader(mark)).feet(site),seller,mark.profile().equals("inn"));
         }
+    }
+    private static void attend(Watch w,int key,BlockPos desk,BlockPos target,Villager seller,boolean inn){
+        if(seller.isBaby()||w.court.response.unsafe(desk)||w.court.response.sealed(key))return;
+        var brain=seller.getBrain();
+        if(inn&&brain.getSchedule()!=NIGHT){
+            brain.setSchedule(NIGHT);
+            brain.updateActivityFromSchedule(w.world.getDayTime(),w.world.getGameTime());
+        }
+        if(seller.isSleeping()||brain.isActive(Activity.REST)||brain.isActive(Activity.PANIC)||brain.isActive(Activity.RAID))return;
+        double d=desk.distToCenterSqr(seller.position());
+        if(d>9*9&&d<52*52&&Watch.loaded(w.world,target,2))
+            brain.setMemory(MemoryModuleType.WALK_TARGET,new WalkTarget(target,.6f,1));
+    }
+    /** Only the assigned resident can open a completed stall. Its original
+     * household's standing point is reachable from both the job and the shop. */
+    static void duty(Watch w,Expanse.Town t,Site site,Charter plan){
+        for(var shop:plan.shops){
+            var point=shop.point();var desk=point.block(site);
+            if(point.phase()>t.made||!w.nearby(desk,60)||!Watch.loaded(w.world,desk,1))continue;
+            var counter=townStall(w,t,site,plan,shop,desk);
+            if(counter==null||!(counter.merchant() instanceof Villager seller))continue;
+            var home=plan.homes.get(shop.slot()).home();
+            var job=seller.getBrain().getMemory(MemoryModuleType.JOB_SITE).orElse(null);
+            if(job==null||job.dimension()!=w.world.dimension()||
+                !job.pos().equals(site.at(home.jobX(),home.floor()+1,home.jobZ())))continue;
+            var target=site.at(home.x(),home.floor()+1,home.z());
+            if(!Watch.loaded(w.world,target,2)||!Watch.clear(w.world,target)||
+               w.court.response.unsafe(target)||w.court.response.unsafe(seller.blockPosition()))continue;
+            if(seller.getBrain().isActive(Activity.WORK)&&!seller.blockPosition().equals(target))
+                attend(w,counter.site(),desk,target,seller,false);
+        }
+    }
+    private static Counter townStall(Watch w,Expanse.Town t,Site site,Charter plan,Charter.Shop shop,BlockPos pos){
+        if(!w.world.getBlockState(pos).is(shop.state().getBlock()))return null;
+        var point=shop.point();var stand=point.feet(site);
+        boolean ready=Watch.loaded(w.world,stand,0)&&Watch.clear(w.world,stand);
+        int services=service(point.profile())|(t.made>=6?WORKSHOP:0);
+        return local(w,t,site,plan.homes.get(shop.slot()).home(),shop.slot(),services,ready);
     }
     private static Counter township(Watch w,Expanse.Town t,BlockPos pos){
         var site=Charter.base(t);var plan=Charter.plan(t);
         var shop=plan.shop(site,pos,t.made);
-        if(shop!=null){
-            var point=shop.point();var stand=point.feet(site);
-            if(!w.world.getBlockState(pos).is(shop.state().getBlock()))return null;
-            boolean ready=Watch.loaded(w.world,stand,0)&&Watch.clear(w.world,stand);
-            int services=service(point.profile())|(t.made>=6?WORKSHOP:0);
-            return local(w,t,site,plan.homes.get(shop.slot()).home(),shop.slot(),services,ready);
-        }
+        if(shop!=null)return townStall(w,t,site,plan,shop,pos);
         for(int i=0;i<plan.homes.size();i++){
             var entry=plan.homes.get(i);var b=entry.home();
             if(entry.rank()>t.made||!site.at(b.jobX(),b.floor()+1,b.jobZ()).equals(pos))continue;

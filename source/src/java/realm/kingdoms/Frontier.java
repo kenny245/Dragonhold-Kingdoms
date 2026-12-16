@@ -351,6 +351,7 @@ final class Frontier {
                 ix++;
             }
             if(!t.invalidWork()&&!watch.court.stopped(t)){
+                if(sim.contest(t.id)==null)Counters.duty(watch,t,site,plan);
                 workers.collect(t,plan);
                 causeway.build(t);
             }
