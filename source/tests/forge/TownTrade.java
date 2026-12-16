@@ -5,6 +5,9 @@ import java.util.*;
 import net.minecraft.core.*;
 import net.minecraft.nbt.*;
 import net.minecraft.world.item.*;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import static realm.kingdoms.ForgeCheck.say;
@@ -35,7 +38,18 @@ final class TownTrade {
         CityChecks.load(x,feet,2);
         staff(p,plan.trader(m),feet,service);
     }
+    private boolean inSight(){
+        var eye=x.host.getEyePosition();
+        for(double y:new double[]{.6,.32,.85}){
+            var aim=new Vec3(pos.getX()+.5,pos.getY()+y,pos.getZ()+.5);
+            var end=eye.add(aim.subtract(eye).normalize().scale(4.5));
+            var result=x.w.clip(new ClipContext(eye,end,ClipContext.Block.OUTLINE,ClipContext.Fluid.NONE,x.host));
+            if(result.getType()==HitResult.Type.BLOCK&&result.getBlockPos().equals(pos))return true;
+        }
+        return false;
+    }
     void staff(Site p,int i,BlockPos feet,String service)throws Exception{
+        if(p.districts())x.verify(inSight(),"counter obscured from "+feet+" to "+pos+" "+service);
         int h=p.house();
         var home=Blueprint.forSite(p).beds.get(i);
         var house=p.at(home.x(),home.floor()+1,home.z());

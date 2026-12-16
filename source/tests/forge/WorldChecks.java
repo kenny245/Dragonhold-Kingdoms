@@ -271,29 +271,33 @@ final class WorldChecks {
         try{Ledger.read(tag);throw new AssertionError("corrupt journal accepted");}
         catch(IllegalStateException expected){verify(expected.getMessage().contains("terrain"),"diagnostic journal");}
     }
-    void capital(){
-        var place=watch.chart.sites.stream().filter(s->s.house()==1&&s.type()==0).findFirst().orElseThrow();
-        var cp=new ChunkPos(place.at(0,0,0));
-        w.getChunkSource().addRegionTicket(TicketType.START,cp,5,Unit.INSTANCE);
-        long wait=System.nanoTime();
-        for(int x=-4;x<=4;x++)for(int z=-4;z<=4;z++)w.getChunk(cp.x+x,cp.z+z);
-        long elapsed=(System.nanoTime()-wait)/1000000;
-        finishDecoration();
+    void capital(){capital(1);}
+    void capital(int house){
+        var place=watch.chart.sites.stream().filter(s->s.house()==house&&s.type()==0).findFirst().orElseThrow();
+        var city=Blueprint.forSite(place).city;
+        var court=city==null?place.at(0,2,0):city.first("court").feet(place);
+        if(city!=null){
+            var stall=city.shops.stream().filter(p->p.profile().equals("market")).findFirst().orElseThrow();
+            CityChecks.load(this,stall.feet(place),2);
+            var guard=city.posts.get(0);
+            CityChecks.load(this,place.at(guard.x(),guard.floor()+1,guard.z()),1);
+            CityChecks.load(this,place.at(guard.toX(),guard.floor()+1,guard.toZ()),1);
+        }
+        CityChecks.load(this,court,city==null?4:2);
         var status=watch.landmarks.inspect(place);
-        say("Fixed site "+place+" gate="+place.waypoint()+" "+status+" first visit 81 chunks ms="+elapsed);
+        say("Fixed site "+place+" gate="+place.waypoint()+" "+status+" court="+court);
         verify(status.valid()&&status.houses()>0&&status.posts()>0,"foreign fixed site and functioning buildings");
         int enrolled=0,slot=0;
         for(var bed:Blueprint.forSite(place).beds)if(watch.book.house(w,place,bed,slot++))enrolled++;
         say("Actual fixed-site households="+enrolled);
         verify(enrolled>0,"residents took real beds and jobs after decoration");
-        host.moveTo(place.x()+.5,place.y()+2,place.z()+.5,0,0);
         f.audience.pulse();
-        var ruler=f.sim.realms[1].peers.find(f.sim.realms[1].peers.ruler);
+        var ruler=f.sim.realms[house].peers.find(f.sim.realms[house].peers.ruler);
         boolean immediate=w.getEntity(ruler.identity())!=null;
         if(!immediate)awaitEntity("monarch",()->w.getEntity(ruler.identity())!=null);
         var unit=w.getEntity(ruler.identity());
         say("Monarch visible on first pulse="+immediate+" after callbacks="+(unit!=null)+" ruler="+ruler.id);
-        verify(unit instanceof Pioneer p&&p.house()==1&&p.peer==ruler.id&&p.isAlive(),"monarch at the atlas location");
+        verify(unit instanceof Pioneer p&&p.house()==house&&p.peer==ruler.id&&p.isAlive(),"monarch at the atlas location");
     }
     void candidates(){
         var seat=f.ledger.terrain.seat;
@@ -440,6 +444,7 @@ final class WorldChecks {
         if(Set.of("worldGrain","worldIron","worldLamp").contains(phase)){new TownTrade(this).run(phase);return;}
         if(phase.startsWith("worldSpacing")){VillageContacts.run(this,phase);return;}
         if(phase.startsWith("worldRevisit")){RevisitChecks.run(this,phase);return;}
+        if(phase.startsWith("worldCircuit")){CircuitChecks.run(this,phase);return;}
         if(phase.startsWith("worldSupply")){SupplyChecks.run(this,phase);return;}
         if(phase.startsWith("worldServices")){ServiceChecks.run(this,phase);return;}
         if(phase.startsWith("worldYard")){YardChecks.run(this,phase);return;}
