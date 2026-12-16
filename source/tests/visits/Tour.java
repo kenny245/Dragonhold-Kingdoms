@@ -204,6 +204,11 @@ public final class Tour {
             travel=new SurvivalWalk(dir.resolve(name+".csv"));
             travel.start(name,new BlockPos(n(4),n(5),n(6)),n(7),n(8));next(8);
         }
+        case "splash" -> {
+            mc.options.hideGui=false;
+            position(site.at(n(4),n(5),n(6)),n(7)+90*site.turn(),0,n(8),false);
+            next(39);
+        }
         case "boat","horse" -> {
             mc.options.hideGui=false;
             boolean boat=cmd[0].equals("boat");
@@ -311,6 +316,7 @@ public final class Tour {
         case 7 -> {
             if(walk.tick(mc)){
                 log("walk end "+name+" "+walk.status()+" done="+walk.success()+" distance="+walk.distance()+" ticks="+walk.ticks());
+                if(!walk.success())failed=true;
                 shot(name);walk=null;next(4);
             }
         }
@@ -368,7 +374,16 @@ public final class Tour {
         }
         case 35 -> {if(settled()){buying=new Shopping(mc,cmd,site);next(20);}}
         case 36 -> {if(settled()){ride.place();next(37);}}
-        case 37 -> {if(ride.tick()){ride=null;next(4);delay=20;}}
+        case 37 -> {if(ride.tick()){
+            if(!ride.passed){halt("vehicle blocked");return;}
+            ride=null;next(4);delay=20;
+        }}
+        case 39 -> {
+            if(ready&&mc.player.isInWater()&&mc.player.position().distanceToSqr(goal)<16){
+                log("swimmer entered water "+mc.player.position());
+                shot(name);next(4);
+            }else if(age>160)halt("dry landing");
+        }
         case 38 -> {
             if(!mc.level.getBlockState(sod).is(net.minecraft.world.level.block.Blocks.GRASS_BLOCK)){
                 mc.options.keyAttack.setDown(false);

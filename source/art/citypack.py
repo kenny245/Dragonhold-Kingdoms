@@ -98,6 +98,14 @@ def outlet(p,columns):
         return
     if p.h!=5 or p.variant!='A' or len(mouths)!=1 or mouths[0].at!=(0,-1,292):
         raise ValueError(('unexpected inlet', mouths))
+    basins=[m for m in p.markers.values() if m.kind=='dock' and m.profile=='basin']
+    if len(basins)!=1 or basins[0].at!=(0,-1,2):
+        raise ValueError(('harbour needs its landing',basins))
+    for x in range(-3,4):
+        for z in range(1,293):
+            if any(p.cells.get((x,y,z))!='water' for y in (-2,-1)) or any(
+                    (x,y,z) in p.cells for y in range(5)):
+                raise ValueError(('blocked waterway',x,z))
     for x in range(-7,8):
         edge=columns[x,292]
         if (not edge or abs(x)<7 and edge[-2:]!=[(-2,'water',0),(-1,'water',0)] or

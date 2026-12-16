@@ -2,10 +2,10 @@
 The coordinates in the tables are development evidence, not a public atlas feed.
 """
 import argparse, csv, hashlib, json, sys
-from collections import Counter
+from collections import Counter, deque
 from pathlib import Path
 from zipfile import ZipFile
-from routes import packed_plan, trace
+from routes import packed_plan, trace, moves
 from citycheck import block, clear, floor
 from cityplan import KINDS, SERVICES
 
@@ -56,6 +56,20 @@ def outline(directory,rows):
     (directory/'skyline.svg').write_text('\n'.join(out),encoding='utf8')
 
 
+def walking_distances(plan):
+    """Independent, jump-free distances through the fixed part of the build."""
+    start=plan.markers['south'].stand
+    distances={start:0}
+    queue=deque([start])
+    while queue:
+        pos=queue.popleft()
+        for nxt,action,_ in moves(plan.cells,pos,False):
+            if nxt not in distances:
+                distances[nxt]=distances[pos]+1
+                queue.append(nxt)
+    return distances
+
+
 def audit(path,directory,full):
     directory.mkdir(exist_ok=True,parents=True)
     with ZipFile(path) as z:
@@ -63,6 +77,7 @@ def audit(path,directory,full):
         districts(z,files)
         names=z.read(PREFIX+'cities/index.txt').decode('ascii').splitlines()
         countries=json.loads(z.read(PREFIX+'crowns.json'))
+        labels=[json.loads(z.read(f'assets/dragonkingdoms/lang/{lang}.json')) for lang in ('en_us','zh_cn')]
         desired=[f'{h}-{t}-{v}' for h in range(1,8) for t in range(3)
                  for v in ('A' if t else 'ABC' if h==7 else 'AB')]
         if full:
@@ -84,11 +99,19 @@ def audit(path,directory,full):
             role,x,y,z,bx,bz,dx,dz=bed
             assert m.stand==(x,y+1,z) and m.at==(bx,y+1,bz) and m.profile==role,(name,m.id)
             jobs.append((name,m.district,m.id,role,m.stand,m.at,(dx,y+1,dz)))
+        distances=walking_distances(p)
         stalls=set()
         for m in p.markers.values():
             uid=f'1/{3*h+t}/{v}/{m.district}/{m.id}'
             if uid in keys:raise ValueError(('Duplicate point',uid))
             keys.add(uid)
+            if m.kind in ('gate','court','shop','landmark','relief','delivery','dock','extension') and (
+                    m.phase==0 or m.kind=='extension'):
+                terms=['district.'+m.district]
+                families={'shop':'service','landmark':'landmark','delivery':'delivery','extension':'yard','dock':'dock'}
+                if m.kind in families:terms.append(families[m.kind]+'.'+m.profile)
+                for key in terms:
+                    assert all(lang.get('dragonkingdoms.atlas.'+key) for lang in labels),(name,m.id,key)
             if m.kind=='shop':
                 text=m.district+'/'+m.id
                 n=0
@@ -98,7 +121,10 @@ def audit(path,directory,full):
             if m.kind=='loot':
                 table=f'data/dragonkingdoms/loot_tables/discovery/{h}/{m.profile}.json'
                 assert table in files and block(p.cells[m.at])=='chest',(name,m.id)
-            marks.append((uid,name,m.district,m.id,m.kind,m.profile,m.phase,m.at,m.stand))
+            steps=distances.get(m.stand)
+            if steps is None and (not m.phase or m.kind=='extension'):
+                print('Review pedestrian access',name,m.kind,m.id,m.stand)
+            marks.append((uid,name,m.district,m.id,m.kind,m.profile,m.phase,m.at,m.stand,steps))
         cityname=countries[h]['places'][t]
         if t==0:
             assert {m.profile for m in p.markers.values()if m.kind=='shop'}==set(SERVICES)
@@ -115,7 +141,7 @@ def audit(path,directory,full):
             runs.append((name,k,trail[0][:3],trail[-1][:3],len(trail)-1,rise,len(p.routes[k])))
         del p
     csv_table(directory,'buildings.csv','plan place span_x span_y span_z fixed_blocks slices doors homes guards shops loot works_1 works_2 surfaces',footprints)
-    csv_table(directory,'markers.csv','variant_id plan district id kind profile phase at stand',marks)
+    csv_table(directory,'markers.csv','variant_id plan district id kind profile phase at stand steps_from_gate',marks)
     csv_table(directory,'addresses.csv','plan district id occupation stand bed work',jobs)
     csv_table(directory,'trails.csv','plan route from to steps ascent waypoints',runs)
     outline(directory,outlines)
