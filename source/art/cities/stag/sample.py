@@ -34,7 +34,7 @@ def approach(p):
                     if p.get(a, 0, b) in ('air', 'grass_block', 'coarse_dirt'):
                         p.set(a, 0, b, 'andesite' if (a*3+b) % 9 == 0 else 'stone_bricks')
     for x, z in ((-8, 18), (-10, -14), (3, -10), (10, 1),
-                 (16, 10), (25, 16), (3, 22), (-17, 23), (-16, 0), (-7, 7)):
+                 (16, 10), (28, 16), (3, 22), (-17, 23), (-16, 0), (-7, 7)):
         p.set(x, 0, z, 'mossy_cobblestone')
         p.post(x, z, 1, 2, bark('oak'))
         p.set(x, 3, z, lamp(False))

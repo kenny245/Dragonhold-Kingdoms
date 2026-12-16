@@ -4,8 +4,11 @@ from .commons import commissions, gateway, guest_oak, oath_circle
 from .hall import round_hall
 from .layout import GATES, OAK, PLOTS, PORCHES
 from .rooms import roundhouse
+from .lodges import LODGE, acorn_court, lodge
 from .roundhouse import herbarium
 from .sample import approach
+from .yards import yards
+from .woodland import forest
 from .streets import grade, streets, wayside
 
 
@@ -22,6 +25,10 @@ def districts(p):
                     herbarium(p)
                 elif name=='oath':
                     oath_circle(p)
+                elif name in LODGE:
+                    lodge(p,name,district,r)
+                elif name=='acorn_court':
+                    acorn_court(p)
                 else:
                     roundhouse(p,name,district,r,trade=name if district=='ring' else None)
     with p.here(*OAK):
@@ -59,7 +66,7 @@ def travel(p):
     ):
         p.guard(key,rank,at(x,z),at(a,b),district)
     p.route('ring_market',stop('pilgrim_way'),stop('south'),at(0,211),at(-22,194),
-            at(-18,176),at(-8,157),stop('desk_market'),stop('desk_stable'),stop('antler_paddock'),
+            at(-18,176),at(-8,157),at(1,157),stop('acorn_arcade'),at(-24,95),stop('desk_market'),stop('desk_stable'),stop('antler_paddock'),
             stop('desk_guild'),stop('desk_smith'),stop('desk_exchange'),stop('desk_royal'),
             at(62,75),at(84,49),at(112,18),stop('books'),at(112,-8),at(100,33),
             at(62,75),stop('desk_gems'),stop('desk_inn'),at(36,157),at(8,157),at(20,177),
@@ -84,5 +91,7 @@ def travel(p):
 def capital(p):
     bed = streets(p)
     districts(p)
+    yards(p)
     wayside(p,bed)
+    forest(p)
     travel(p)

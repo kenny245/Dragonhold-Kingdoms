@@ -26,7 +26,7 @@ ROOMS = {
     'basket': ('shepherd',0,True,'local','stripped_oak_wood','yellow_wool'),
     'clay': ('mason',4,False,None,'clay','terracotta'),
     'weaver': ('shepherd',3,False,None,'green_wool','orange_wool'),
-    'hide': ('leatherworker',2,False,'local','cauldron','brown_wool'),
+    'hide': ('leatherworker',2,False,'local','brown_wool','light_gray_wool'),
     'choir': ('librarian',2,True,None,'note_block','bookshelf'),
     'scribe': ('scribe',1,False,None,'bookshelf','smooth_stone'),
     'splitter': ('toolsmith',0,False,None,'oak_wood','stripped_oak_wood'),
@@ -45,16 +45,26 @@ ROOMS = {
 
 def occupation(p,name,job,w,district):
     """A floor-height walk round the end of a screen connects the two work faces."""
-    bedside(p,-1,-w+2)
-    p.line(0,1,-w+2,1,-w+2,'oak_planks')
-    p.set(0,2,-w+2,lamp(False))
-    p.set(1,2,-w+2,'potted_fern')
-    p.line(-2,1,-w+4,0,-w+4,p.plank)
-    p.line(-2,2,-w+4,0,-w+4,'oak_fence')
-    p.set(-2,3,-w+4,bark('oak','x'))
-    p.line(-1,3,-w+4,0,-w+4,bark('oak','x'))
-    p.set(-4,1,0,jobs[job])
-    p.home('house_'+name,job,(-3,1,0),(-1,1,-w+2),(-4,1,0),district)
+    z=-w+2
+    alcove=job in ('scribe','librarian','toolsmith','leatherworker','shepherd')
+    side=1 if alcove else -1
+    if job in ('fletcher','shepherd','cartographer'):
+        head=side*2
+        face='east' if side==1 else 'west'
+        for x,part in ((head,'head'),(side,'foot')):
+            p.set(x,1,z,front('lime_bed',face,'part='+part))
+    else:
+        head=side
+        bedside(p,side,z,'white' if job in ('scribe','cleric') else 'green')
+    p.line(-side,1,z,0,z,'bookshelf' if alcove else 'oak_planks')
+    p.set(0,2,z,lamp(False))
+    p.set(-side,2,z,'potted_fern')
+    p.line(2*side,1,z+2,0,z+2,p.plank)
+    p.line(2*side,2,z+2,0,z+2,'oak_fence' if not alcove else 'birch_fence')
+    p.line(2*side,3,z+2,0,z+2,bark('oak','x'))
+    shift=-1 if alcove else 0
+    p.set(-4,1,shift,jobs[job])
+    p.home('house_'+name,job,(-3,1,shift),(head,1,z),(-4,1,shift),district)
     # Closed wood cabinets take the place of ubiquitous loot chests.
     p.set(-4,1,2,'oak_planks')
     p.set(-4,2,2,'potted_azure_bluet')
@@ -66,7 +76,10 @@ def occupation(p,name,job,w,district):
 
 def counter(p, name, district, service, w):
     p.line(-2,1,1,-2,3,'stripped_oak_wood')
-    p.set(-2,1,2,'waxed_cut_copper' if service in ('exchange','gems') else 'stripped_birch_wood')
+    material={'exchange':'waxed_cut_copper','gems':'calcite','smith':'polished_andesite',
+              'inn':'stripped_spruce_wood','royal':'honeycomb_block','stable':'stripped_oak_wood',
+              'market':'stripped_birch_wood','guild':'chiseled_stone_bricks'}[service]
+    p.set(-2,1,2,material)
     p.set(-2,2,3,lamp(False))
     p.mark('shop','desk_'+name,(-2,1,2),service,(-1,1,2),district)
     if service=='inn':
@@ -157,7 +170,7 @@ def workbench(p, w, name, style, loft, wares):
         p.set(-4,1,w-4,stair('spruce','south'))
         if style%2 and not loft:
             p.set(-4,2,w-5,lamp(False))
-    elif not name=='honey':
+    elif name!='honey':
         p.set(1,1,3,stair('spruce','east'))
     p.set(0,0,0,'shroomlight')
     if name not in ('stable','market','honey'):
@@ -185,7 +198,105 @@ def roundhouse(p, name, district, radius, *, trade=None, details=None):
         loft_room(p,w,style,name,district,(first,second),prize)
     elif prize:
         reward(p,'stash_'+name,prize,district,1,1,-2,'west')
+    front_room(p,name,w,loft)
     if name=='infirmary':
         p.mark('relief','balm',(0,1,3),'herb_balm',district=district)
     if name in ('splitter','resin','stool','honey','graft'):
         p.mark('delivery',name+'_batches',(0,1,2),name+'_batches',district=district)
+
+
+def front_room(p,name,w,loft):
+    """The thing seen on entering: food, samples, animals' gear or the craft itself."""
+    # A different threshold marks the trade. Never place furniture on the
+    # straight approach, stair landing, or customer side of a counter.
+    if name in ('stable','market'):
+        for s in (-1,1):
+            p.line(3*s,1,5,3*s,8,'dark_oak_wood')
+            for z in (5,8):
+                p.post(s*3,z,2,4,bark('oak'))
+            p.line(s*3,4,5,s*3,8,bark('dark_oak','z'))
+            p.set(3*s,3,6,lamp())
+            if name=='market':
+                p.set(3*s,2,6,'melon' if s<0 else 'pumpkin')
+                p.set(3*s,2,7,'hay_block')
+            else:
+                p.set(3*s,2,6,'light_blue_stained_glass')
+                p.set(3*s,2,7,'hay_block')
+        return
+    if name in ('racks','basket_shed'):
+        # Sorted by diameter: full stacks to the left, narrow rods to the right.
+        for side in (-1,1):
+            for z in (-4,4):
+                for a in (3,6):
+                    p.post(a*side,z,1,4,bark('oak'))
+                p.line(side*3,4,z,side*6,z,bark('dark_oak','x'))
+                for h in (1,2,3):
+                    stock='stripped_birch_log axis=x' if side<0 else 'oak_fence'
+                    if name=='basket_shed':
+                        stock='hay_block' if h%2 else 'stripped_oak_wood'
+                    p.line(side*4,h,z,side*5,z,stock)
+                p.set(side*3,5,z,lamp(False))
+        return
+    if name in ('guild','exchange','gems'):
+        # Copper weigh beam, paired scales and a clear line to the shop block.
+        a=3 if w<8 else 4
+        z=w-3
+        p.line(1,1,z,a,z,'polished_andesite')
+        p.post(2,z,2,4,bark('dark_oak'))
+        p.line(1,4,z,3,z,'waxed_cut_copper')
+        for x in (1,3):
+            p.set(x,3,z,'chain')
+            p.set(x,2,z,'amethyst_block' if name=='gems' else 'waxed_cut_copper_slab type=top')
+    elif name in ('smith','charcoal','potter'):
+        # The material lay-down area is in front of the sealed kiln.
+        for x in (2,3,4):
+            p.set(x,1,6,'polished_andesite' if name!='potter' else 'bricks')
+            p.set(x,2,6,'flower_pot' if name=='potter' else 'iron_bars' if x==3 else 'iron_block')
+        p.line(-1,0,4,1,w-1,'polished_andesite')
+    elif name in ('royal','resin','weaver','reed','binder','basket','joiner'):
+        # The free-standing sample sits on the left of the stair approach.
+        z=w-2 if loft else w-3
+        for x in (1,3):
+            p.post(x,z,1,3,bark('stripped_oak'))
+        p.line(1,4,z,3,z,bark('oak','x'))
+        colour={'weaver':'green_wool','royal':'orange_stained_glass',
+                'resin':'honeycomb_block','basket':'yellow_wool'}.get(name,'birch_fence')
+        p.post(2,z,1,3,colour)
+        if name in ('royal','resin'):
+            p.set(2,2,z,'shroomlight')
+    elif name in ('inn','traveller','wayhouse','waystore'):
+        # A roadside refectory with two low seats or paired travel packs.
+        z=w-3
+        p.line(1,1,z,3,z,'oak_slab type=top')
+        p.set(1,2,z,lamp(False))
+        p.set(3,2,z,'potted_dandelion')
+        if name in ('inn','traveller'):
+            for x in (1,2):
+                p.set(x,1,z-1,stair('oak','north'))
+        else:
+            p.set(2,2,z,'white_wool')
+    elif name in ('honey','drying','infirmary','graft','stool','seed','leaf_market'):
+        selection={
+            'honey':('honeycomb_block','yellow_wool'), 'graft':('oak_wood','moss_block'),
+            'infirmary':('white_wool','red_wool'), 'drying':('green_wool','yellow_wool'),
+        }.get(name,('hay_block','melon'))
+        z=w-2
+        p.line(1,1,z,2,z,'oak_planks')
+        p.set(1,2,z,selection[0])
+        p.set(2,2,z,selection[1])
+        if name=='infirmary':
+            p.set(1,3,z,'red_wool')
+            p.set(2,3,z,'white_wool')
+    elif name in ('clay','splitter','hide'):
+        for x,v in ((1,'terracotta'),(2,'green_terracotta')):
+            p.set(x,1,w-2,v if name=='clay' else 'stripped_oak_wood')
+            p.set(x,2,w-2,'flower_pot' if name=='clay' else
+                  ('brown_wool' if name=='hide' else bark('oak','x')))
+    elif name in ('choir','council','archive','scribe'):
+        z=w-3
+        p.line(1,1,z,3,z,'note_block' if name=='choir' else 'bookshelf')
+        for x in (1,3):
+            p.set(x,2,z,lamp(False))
+        if name in ('council','choir'):
+            p.line(1,2,z+1,3,z+1,bark('oak','x'))
+            p.post(3,z+1,1,2,bark('oak'))
