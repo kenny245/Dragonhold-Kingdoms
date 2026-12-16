@@ -40,7 +40,7 @@ public final class Manors {
                 r.receive(job,-units);t.local.receive(job,units);
             }
         }else{
-            former.remember(m.turn,Peerage.Deed.DISMISSED,r.peers.ruler);
+            former.remember(m,Peerage.Deed.DISMISSED,r.peers.ruler,Peerage.Source.DECREE);
             if(protest)t.order-=12;
         }
         if(nominee==0)revert(m,t);

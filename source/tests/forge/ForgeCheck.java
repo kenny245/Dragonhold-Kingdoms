@@ -41,6 +41,8 @@ public final class ForgeCheck {
                 case "homeTrade","homeTradeice","homeTradeBack" -> HomeTrade.run(new Scenario(server,w),phase);
                 case "cityAssets" -> CityChecks.assets();
                 case "royals","royalsice" -> new RoyalChecks(new Scenario(server,w)).check();
+                case "crownDesk" -> RoyalDeskChecks.run(new Scenario(server,w));
+                case "crownPact","crownTruce","crownPeace" -> DiplomaticWorld.run(new Scenario(server,w),phase);
                 case "crownLand","crownLandice" -> new CrownOrders(new Scenario(server,w)).land();
                 case "crownTax","crownTaxice" -> new CrownOrders(new Scenario(server,w)).accounts();
                 case "crownWrits","crownWritsice" -> new CrownOrders(new Scenario(server,w)).writs();

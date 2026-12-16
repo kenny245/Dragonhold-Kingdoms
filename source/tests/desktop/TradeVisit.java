@@ -197,16 +197,13 @@ public final class TradeVisit {
             }
         }catch(Throwable e){log("FAILED "+e);e.printStackTrace();step=200;mc.stop();}
     }
-}
-
-/** Replace only the location adapter in the test copy. Stock, prices,
- * payments, server checks, transport and the entire GUI are unchanged. */
-final class Counters {
-    static Commerce.Counter find(ServerPlayer p,BlockPos pos){
-        if(!pos.equals(TradeVisit.pos))return null;
-        int mode=TradeVisit.mode,house=mode==3?3:7;
-        int services=mode==3?Goods.FARM:mode==7?Goods.GUILD:Goods.WORKSHOP;
-        return new Commerce.Counter(house*3,mode,house,house,services,TradeVisit.vendor,null,null,mode);
+    // Only this test's smooth-stone stand has a synthetic address.
+    static Commerce.Counter stall(ServerPlayer p,BlockPos at){
+        var clerk=vendor;int visit=mode;
+        if(!at.equals(pos)||clerk==null||clerk.level!=p.level||!p.level.getBlockState(at).is(Blocks.SMOOTH_STONE))return null;
+        guard();
+        int house=visit==3?3:7;
+        int services=switch(visit){case 3->Goods.FARM;case 7->Goods.GUILD;case 8->Goods.WORKSHOP;default->0;};
+        return services==0?null:new Commerce.Counter(house*3,visit,house,house,services,clerk,null,null,visit);
     }
-    static Commerce.Policy policy(ServerPlayer p,int owner){return new Commerce.Policy(0,true,true,true,0);}
 }

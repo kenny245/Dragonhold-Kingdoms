@@ -12,7 +12,7 @@ import net.minecraftforge.network.simple.SimpleChannel;
  * Requests carry the displayed decision, never an issuer or a balance. */
 public final class Chronicle {
     private static final SimpleChannel BUS=NetworkRegistry.newSimpleChannel(
-            ResourceLocation.tryParse(Kingdoms.ID+":frontier"),()->"13","13"::equals,"13"::equals);
+            ResourceLocation.tryParse(Kingdoms.ID+":frontier"),()->"14","14"::equals,"14"::equals);
     public static volatile Expanse current;
     public static boolean owner;
     public static Expanse.Launch launch=Expanse.Launch.UNSIGNED;
@@ -26,7 +26,13 @@ public final class Chronicle {
             // internal work queue are never displayed.
             if(f.getDeclaringClass()==Outworks.Yard.class)return f.getName().equals("signature");
             if(f.getDeclaringClass()==Convoys.Lane.class&&(f.getName().equals("health")||f.getName().equals("need")))return true;
+            if(f.getDeclaringClass()==Expanse.class&&f.getName().equals("annals"))return true;
+            if(f.getDeclaringClass()==Diplomacy.class)return !f.getName().equals("pairs");
+            if(f.getDeclaringClass()==Diplomacy.Pair.class)
+                return !f.getName().equals("relation")&&!f.getName().equals("revision");
+            if(f.getDeclaringClass()==Peerage.Noble.class&&f.getName().equals("legacyMemories"))return true;
             if(f.getDeclaringClass()==Accounts.class&&f.getName().equals("brokenPromises"))return true;
+            if(f.getDeclaringClass()==Accounts.Shipment.class&&f.getName().equals("promisedTo"))return true;
             if(f.getDeclaringClass()==Peerage.Noble.class&&f.getName().equals("health"))return true;
             if(f.getDeclaringClass()==Service.class&&(f.getName().equals("person")||f.getName().equals("health")))return true;
             if(f.hasModifier(java.lang.reflect.Modifier.TRANSIENT))return f.getDeclaredClass()!=Mandate.class;
@@ -77,7 +83,13 @@ public final class Chronicle {
             net.setPacketHandled(true);
         },Optional.of(NetworkDirection.PLAY_TO_SERVER));
     }
-    static Expanse decode(byte[] data){return VIEW.fromJson(new String(data,StandardCharsets.UTF_8),Expanse.class);}
+    static Expanse decode(byte[] data){
+        var report=VIEW.fromJson(new String(data,StandardCharsets.UTF_8),Expanse.class);
+        var pairs=report.diplomacy.pairs;
+        if(pairs.length!=Diplomacy.COUNT)throw new IllegalArgumentException("Incomplete relations");
+        for(var p:pairs)if(p==null||p.relation==null||p.revision<0)throw new IllegalArgumentException("Invalid relation");
+        return report;
+    }
     static byte[] view(Expanse sim){return VIEW.toJson(sim).getBytes(StandardCharsets.UTF_8);}
     static Report report(ServerPlayer player,Frontier f){
         boolean allowed=f.allowed(player);

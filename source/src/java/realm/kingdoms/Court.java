@@ -52,13 +52,15 @@ final class Court implements Justice.Sink {
     record Threat(int house,int key,long until,boolean dragon){}
     record HitKey(UUID player,int flag,int seat,long action,boolean identified){}
     record Blow(ServerPlayer player,LivingEntity victim,DamageSource damage,float before,float amount,
-                Place gate,BlockPos point,List<LivingEntity> eyes,Hand hand,int monarch){}
+                Place gate,BlockPos point,List<LivingEntity> eyes,Hand hand,int monarch,
+                Map<Integer,Peerage.Office> offices){}
     static final class Batch {
         final Testimony caseFile;
         final BlockPos point;
         final ServerPlayer player;
         final ArrayList<LivingEntity> victims=new ArrayList<>();
         final Set<UUID> seen=new HashSet<>();
+        Map<Integer,Peerage.Office> offices=Map.of();
         Batch(Testimony t,Blow hit){caseFile=t;point=hit.point;player=hit.player;}
     }
     Court(Watch watch,CourtBook register){
@@ -158,7 +160,10 @@ final class Court implements Justice.Sink {
     Threat intruder(Entity e){
         if(!(e instanceof Mob mob))return null;
         var known=threats.get(e.getUUID());
-        if(known!=null&&known.until>=time())return known;
+        if(known!=null&&known.until>=time()){
+            if(!(e instanceof Retainer r)||Watch.foes(world,r.house(),known.house))return known;
+            threats.remove(e.getUUID());
+        }
         LivingEntity v=mob.getTarget();
         if(v==null||!citizen(v)||v.distanceToSqr(e)>32*32)return null;
         var site=map.home(v);
@@ -166,7 +171,7 @@ final class Court implements Justice.Sink {
         return new Threat(site.house(),site.key(),time()+160,wildDragon(e));
     }
     boolean validThreat(Entity mob,Place target){
-        if(mob instanceof Retainer r)return Crown.foes(r.house(),target.house());
+        if(mob instanceof Retainer r)return Watch.foes(world,r.house(),target.house());
         return Retainer.hostileMob(mob)||wildDragon(mob);
     }
     private void damage(LivingEntity v,DamageSource source,float amount){
@@ -209,7 +214,15 @@ final class Court implements Justice.Sink {
         // Snapshot the office before the death batch can replace its holder.
         int monarch=v instanceof Pioneer u&&u.peer!=0&&watch.frontier!=null&&watch.frontier.audience.current(u)&&
             watch.frontier.sim.realms[u.house()].peers.ruler==u.peer?u.peer:0;
-        blows.add(new Blow(p,v,source,v.getHealth(),amount,home,v.blockPosition().immutable(),eyes,h,monarch));
+        // A direct witness may inherit the throne in this very death batch.
+        // Capture the office held when the attack was seen, before succession.
+        Map<Integer,Peerage.Office> offices=Map.of();
+        if(monarch!=0){
+            var m=watch.frontier.sim;
+            offices=new HashMap<>();
+            for(var peer:m.realms[home.house()].peers.members)offices.put(peer.id,Peerage.Office.of(m,peer));
+        }
+        blows.add(new Blow(p,v,source,v.getHealth(),amount,home,v.blockPosition().immutable(),eyes,h,monarch,offices));
     }
     private void deathEvidence(LivingEntity v,DamageSource source){
         UUID uid=v.getUUID();
@@ -251,7 +264,7 @@ final class Court implements Justice.Sink {
                 a.add(fatal,!(v instanceof Retainer),v.isBaby(),!graze&&isSerious(b.amount,b.before,v.getMaxHealth()));
                 a.defending|=b.hand.helping;
                 if(fatal||b.amount>=6)a.subject=job(v);
-                if(fatal&&b.monarch!=0)a.monarch=b.monarch;
+                if(fatal&&b.monarch!=0){a.monarch=b.monarch;group.offices=b.offices;}
                 if(v instanceof Pioneer p&&p.peer==0)a.worker=true;
                 group.victims.add(v);
                 for(var eye:b.eyes)if(eye.isAlive()&&!eye.isRemoved()){
@@ -275,7 +288,7 @@ final class Court implements Justice.Sink {
         if(a.monarch!=0&&watch.frontier!=null&&!a.eyes.isEmpty()){
             var f=watch.frontier;
             for(var n:f.sim.realms[a.house].peers.members)if(a.eyes.containsKey(n.identity())){
-                n.record(f.sim.turn,Peerage.Deed.WITNESS,a.monarch);f.changed();
+                n.witness(f.sim.turn,a.monarch,batch.offices.getOrDefault(n.id,Peerage.Office.UNKNOWN));f.changed();
             }
         }
         if(a.deaths>0&&a.eyes.isEmpty()&&batch.victims.stream().anyMatch(v->v instanceof Pioneer u&&u.role()==Pioneer.SCOUT))

@@ -29,7 +29,7 @@ public final class Retainer extends PathfinderMob implements Uniform {
     final GuardOrder order=new GuardOrder();
     static final String[] RANK={"旗尉","卫士","弓手"};
     BlockPos start=BlockPos.ZERO,end=BlockPos.ZERO;
-    int slot=-1,campaign,company,member=-1,convoy;
+    int slot=-1,campaign,company,member=-1,convoy,rival=-1;
     boolean sortie,arrived,route;
     Pioneer[] party;
     long orderExpiry;
@@ -93,8 +93,18 @@ public final class Retainer extends PathfinderMob implements Uniform {
         idle=field?10+number%7:20+Math.floorMod(number*13,70);
         seek=Math.floorMod(number,13);
     }
+    /** A paired field patrol disperses after peace. Personal writs, fixed
+     * posts and migration escorts have their own duties and lifetimes. */
+    boolean dismissedPatrol(){
+        return rival>=0&&order.job==GuardOrder.Job.POST&&!Watch.foes(level,house(),rival);
+    }
+    void reviewOpponent(){
+        if(getTarget() instanceof Retainer former&&!opponent(former)){
+            setTarget(null);stopUsingItem();navigation.stop();stuck=0;
+        }
+    }
     @Override public boolean isAlliedTo(Entity other){
-        if(other instanceof Retainer r)return !Crown.foes(house(),r.house());
+        if(other instanceof Retainer r)return !Watch.foes(level,house(),r.house());
         if(other instanceof Player p)return house()!=Crown.WOLVES&&!order.permitted(this,p);
         return super.isAlliedTo(other);
     }
@@ -102,7 +112,7 @@ public final class Retainer extends PathfinderMob implements Uniform {
     // raised dragons, eggs, mounts or summoned creatures can become implicit targets.
     boolean opponent(Entity e){
         if(e==this||!e.isAlive()||e.isRemoved()||e.level!=level)return false;
-        if(e instanceof Retainer r)return Crown.foes(house(),r.house());
+        if(e instanceof Retainer r)return Watch.foes(level,house(),r.house());
         if(e instanceof Player p)return house()!=Crown.WOLVES?order.permitted(this,p):!p.isCreative()&&!p.isSpectator()
                 &&!p.isPassenger()&&Math.max(Math.abs(p.getX()),Math.abs(p.getZ()))>475;
         if(house()==Crown.WOLVES||!hostileMob(e))return false;

@@ -37,9 +37,11 @@ final class CounterMarket {
         do n=ThreadLocalRandom.current().nextLong();while(n==0);
         return n;
     }
-    private static Profile profile(ServerPlayer player,Counter counter,Court court){
+    private static Profile profile(ServerPlayer player,Counter counter,Court court,Policy policy){
         var file=court.law.peek(player.getUUID(),counter.owner());
-        return file==null?new Profile(0,0):new Profile(file.standing(court.time()),file.trade(counter.site(),court.time()));
+        int standing=file==null?0:file.standing(court.time());
+        int personal=file==null?0:file.trade(counter.site(),court.time());
+        return new Profile(standing,policy.adjustment(personal));
     }
     private TradeStatus access(ServerPlayer p,BlockPos pos,Counter c,Court court){
         if(p.level!=world||court==null||court.player(p.getUUID())!=p||!Court.actual(p))return WORLD;
@@ -140,7 +142,7 @@ final class CounterMarket {
         if(ready!=OK)return new Result(ready,null);
         var tray=new Tray(p);long funds=tray.total(),turn=book.turn(world);
         var policy=Counters.policy(p,counter.owner());
-        var profile=profile(p,counter,court);
+        var profile=profile(p,counter,court,policy);
         int origin=counter.origin(),site=counter.site(),services=counter.services();
         var shelves=new ArrayList<Stockroom.Shelf>();
         var rows=new ArrayList<TradeView.Row>();
@@ -179,8 +181,8 @@ final class CounterMarket {
         if(index<0||index>=session.shelves.size()||lots<1||lots>Goods.MAX_LOTS)return LOTS;
         var previous=view.rows().get(index);long turn=book.turn(world);
         if(court.time()>=session.until||turn>=previous.due())return EXPIRED;
-        var profile=profile(p,current,court);
         var policy=Counters.policy(p,current.owner());
+        var profile=profile(p,current,court,policy);
         if(current.merchant()!=session.counter.merchant()||!current.equals(session.counter)||
             !session.policy.equals(policy)||profile.score!=view.score()||
             profile.discount!=view.reputation())return CHANGED;

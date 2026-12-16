@@ -189,7 +189,8 @@ final class Muster {
     void recall(){
         for(var it=watch.active.values().iterator();it.hasNext();){
             Retainer r=it.next();
-            if(!ended(r))continue;
+            r.reviewOpponent();
+            if(!r.dismissedPatrol()&&!ended(r))continue;
             if(r.isAlive()){r.setTarget(null);r.discard();}it.remove();
         }
     }
@@ -238,7 +239,8 @@ final class Muster {
     }
     void deploy(Battle b){
         Town t=f.sim.town(b.destination);
-        if(t==null||t.occupier!=b.defender||t.blockedCamp()||!watch.wildEnabled()||b.remaining(0)==0)return;
+        if(t==null||t.occupier!=b.defender||t.blockedCamp()||!watch.wildEnabled()||b.remaining(0)==0||
+           !f.sim.foes(b.attacker,b.defender)||f.sim.battle(b.id)!=b)return;
         boolean gate=f.sim.turn>=b.arrival;
         if(gate)siege(t);
         double part=Math.min(1,(f.sim.turn-b.start+f.sim.remainder/(double)PERIOD)/Math.max(1,b.arrival-b.start));

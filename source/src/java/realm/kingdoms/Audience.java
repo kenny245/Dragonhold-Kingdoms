@@ -29,7 +29,7 @@ final class Audience {
     void aided(Pioneer u){
         if(!current(u))return;
         var n=f.sim.realms[u.house()].peers.find(u.peer);
-        if(n!=null){n.remember(f.sim.turn,Peerage.Deed.AID,0);f.changed();}
+        if(n!=null){n.remember(f.sim,Peerage.Deed.AID,0,Peerage.Source.PERSONAL);f.changed();}
     }
     boolean donate(ServerPlayer p,Pioneer u){
         if(!current(u)||!f.allowed(p)||!Court.actual(p)||!p.isShiftKeyDown()||!u.isAlive()||

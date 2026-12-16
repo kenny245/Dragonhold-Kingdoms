@@ -204,6 +204,13 @@ public final class Counters {
     }
 
     static Policy policy(ServerPlayer player,int owner){
-        return new Policy(0,true,true,true,0);
+        var front=Watch.border(player.getLevel());
+        // Local Orange counters and the three independent houses keep their
+        // existing commercial arrangements irrespective of foreign treaties.
+        if(front==null||owner<=0||owner>=8)return new Policy(0,true,true,false,0);
+        var m=front.sim;
+        var relation=m.relation(Crown.HOME,owner);
+        return new Policy(relation==Diplomacy.Relation.TRUCE?Diplomacy.TRUCE_DUTY*100:0,m.permitted(Crown.HOME,owner,true),
+            m.official(Crown.HOME,owner),relation==Diplomacy.Relation.TRADE,m.revision(Crown.HOME,owner));
     }
 }

@@ -31,6 +31,7 @@ final class CharterChecks {
         x.verify(plan.crops.size()==18&&plan.logs.size()==4&&plan.quarry.size()==4,"explicit work targets");
 
         var previous=current.deepCopy();
+        BookChecks.preGovernment(previous);
         previous.addProperty("edition",18);
         reject(tag,previous,"new layout with old edition");
         first(previous).remove("layout");

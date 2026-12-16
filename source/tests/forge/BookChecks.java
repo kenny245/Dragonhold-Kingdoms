@@ -143,7 +143,25 @@ final class BookChecks {
         return l;
     }
     private static JsonObject first(JsonObject root){return root.getAsJsonArray("towns").get(0).getAsJsonObject();}
+    static void preGovernment(JsonObject root){
+        root.remove("annals");root.remove("diplomacy");
+        for(var entry:root.getAsJsonArray("towns")){
+            var a=entry.getAsJsonObject().getAsJsonObject("accounts");
+            for(String key:List.of("tax","aid"))if(a.has(key))a.getAsJsonObject(key).remove("promisedTo");
+        }
+        for(var r:root.getAsJsonArray("realms")){
+            var peers=r.getAsJsonObject().getAsJsonObject("peers");
+            if(peers==null)continue;
+            for(var record:peers.getAsJsonArray("members")){
+                var n=record.getAsJsonObject();n.remove("legacyMemories");
+                if(n.has("memories"))for(var entry:n.getAsJsonArray("memories")){
+                    var memory=entry.getAsJsonObject();memory.remove("source");memory.remove("office");
+                }
+            }
+        }
+    }
     private static void oldAccounts(JsonObject root,int edition){
+        preGovernment(root);
         root.addProperty("edition",edition);
         for(var entry:root.getAsJsonArray("towns")){
             var town=entry.getAsJsonObject();
@@ -156,6 +174,7 @@ final class BookChecks {
     /** Run the same malformed inputs on the pinned CP2 release and the candidate. */
     void fieldTypes(boolean previous)throws Exception{
         var legacy=edited(sample(),"History",o->{
+            preGovernment(o);
             o.addProperty("edition",5);
             for(var r:o.getAsJsonArray("realms"))r.getAsJsonObject().remove("peers");
             for(var t:o.getAsJsonArray("towns"))t.getAsJsonObject().remove("lord");
@@ -261,7 +280,113 @@ final class BookChecks {
         var kept=Ledger.read(nbt(travelling())).sim.town(1);
         check(kept.escortLosses==1&&kept.residents==4,"valid escort mask retained");
         say("CP2-fix1 exact field checks PASS "+count);
-        cargoFields();marchFields();
+        cargoFields();marchFields();royalFields();waybillFields();promiseFields();
+    }
+    private void promiseFields()throws Exception{
+        var book=sample();var m=book.sim;var town=m.town(1);
+        check(Manors.appoint(m,1,town,17),"original governor at dispatch");
+        town.accounts.supply(m,town,1,20);
+        check(Manors.appoint(m,1,town,25),"new governor before first save");
+        for(boolean legacy:new boolean[]{true,false}){
+            var raw=legacy?edited(book,"History",o->{preGovernment(o);o.addProperty("edition",19);}):nbt(book);
+            var restored=Ledger.read(nbt(Ledger.read(raw)));
+            var sim=restored.sim;var t=sim.town(1);
+            sim.turn=88;
+            check(Decree.request(sim,t,Decree.Action.RECALL,0,0).apply(sim,1).isEmpty()&&t.accounts.aid.returned==20,
+                "voluntary recall after migration");
+            var replay=Ledger.read(nbt(restored)).sim;var site=replay.town(1);
+            replay.turn=89;site.accounts.step(replay,site);site.accounts.step(replay,site);
+            var peers=replay.realms[1].peers;
+            check(peers.find(17).trust==(legacy?42:16)&&peers.find(25).trust==(legacy?26:52),
+                "legacy current governor or original recipient, legacy="+legacy);
+        }
+        invalidFrontier("missingPromisedTo",change(book,"History",o->
+            first(o).getAsJsonObject("accounts").getAsJsonObject("aid").remove("promisedTo")));
+        for(String bad:List.of("null","-2","18","9001"))
+            invalidFrontier("badPromisedTo"+bad,change(book,"History",o->
+                first(o).getAsJsonObject("accounts").getAsJsonObject("aid").add("promisedTo",JsonParser.parseString(bad))));
+        say("GOV-01 MIG-02 voluntary recall after a change of governor, old and new waybills PASS");
+    }
+    private void waybillFields()throws Exception{
+        var book=sample();var m=book.sim;var town=m.town(1);
+        check(Manors.appoint(m,1,town,17),"waybill recipient");
+        town.accounts.owed=10;town.accounts.levy(m,town,10);
+        town.accounts.supply(m,town,1,20);
+        for(int edition:new int[]{9,10,11,Expanse.EDITION}){
+            Consumer<JsonObject> format=o->{
+                if(edition<Expanse.GOVERNMENT_EDITION)oldAccounts(o,edition);
+                var accounts=first(o).getAsJsonObject("accounts");
+                // v9 had no donor. v10 wrote zero for royal aid and tax.
+                if(edition==9)for(String key:List.of("aid","tax"))accounts.getAsJsonObject(key).remove("donor");
+                if(edition==10)accounts.getAsJsonObject("aid").addProperty("donor",0);
+            };
+            var restored=Ledger.read(nbt(Ledger.read(edited(book,"History",format)))).sim;
+            var t=restored.town(1);var a=t.accounts;var lord=restored.realms[1].peers.find(17);
+            int donor=edition>=11?9:0;
+            check(a.tax.donor==0&&a.aid.donor==donor&&a.aid.remaining()==20&&a.tax.remaining()==10,
+                "original consignments v"+edition);
+            restored.turn=89;a.step(restored,t);a.step(restored,t);
+            check(a.aid.received==20&&a.tax.received==10&&t.local.grain==40&&restored.realms[1].grain==54&&
+                lord.memories.size()==1&&lord.memories.get(0).peer==donor&&lord.trust==(donor==9?64:52),
+                "one delivery and correct trust v"+edition);
+            if(edition>=10)for(String key:List.of("aid","tax")){
+                invalidFrontier("missingDonor"+edition+key,change(book,"History",format.andThen(o->
+                    first(o).getAsJsonObject("accounts").getAsJsonObject(key).remove("donor"))));
+                invalidFrontier("nullDonor"+edition+key,change(book,"History",format.andThen(o->
+                    first(o).getAsJsonObject("accounts").getAsJsonObject(key).add("donor",JsonNull.INSTANCE))));
+            }
+        }
+        say("GOV-01 MIG-02 waybills v9/v10/v11/current, explicit zero, named donor and original files intact");
+    }
+    private static JsonObject pair(JsonObject root){
+        return root.getAsJsonObject("diplomacy").getAsJsonArray("pairs").get(0).getAsJsonObject();
+    }
+    private static JsonObject firstHouse(JsonObject root){return root.getAsJsonArray("annals").get(1).getAsJsonObject();}
+    private void royalFields()throws Exception{
+        var book=sample();var m=book.sim;
+        var king=m.realms[1].peers.find(9);
+        king.remember(m,Peerage.Deed.AID,0,Peerage.Source.PERSONAL);
+        var legacy=edited(book,"History",o->{preGovernment(o);o.addProperty("edition",16);});
+        var read=Ledger.read(legacy);
+        var title=read.sim.annals[1].latest();
+        check(title.at==87&&title.how==Annals.Accession.LEGACY&&read.sim.annals[1].reigns.size()==1,"old incumbent only");
+        var old=read.sim.realms[1].peers.find(9);
+        check(old.legacyMemories==1&&old.memories.get(0).source==null&&old.recall().contains("未载"),"no invented office");
+        String prior=BookIO.JSON.toJson(old.memories);
+        var restored=Ledger.read(nbt(read)).sim;
+        old=restored.realms[1].peers.find(9);
+        check(BookIO.JSON.toJson(old.memories).equals(prior),"exact prior memory preserved");
+        for(int n=0;n<4;n++)old.remember(restored,Peerage.Deed.AID,0,Peerage.Source.PERSONAL);
+        check(old.legacyMemories==0&&old.memories.size()==4&&old.memories.get(0).office==Peerage.Office.KING,
+            "new memories displace old ones without adding a fifth");
+        var order=new Diplomacy.Order(1,Diplomacy.Action.OPEN,m.turn,0,9,0);
+        check(m.diplomacy.sign(m,order)==Diplomacy.Result.OK&&m.expanded(1,1),"campaign record sample");
+        var valid=Ledger.read(nbt(book)).sim;
+        check(valid.diplomacy.pair(1,0).pending.id==1&&valid.annals[1].events.size()==1,"valid royal record");
+        invalidFrontier("lostDynasty",change(book,"History",o->o.remove("annals")));
+        invalidFrontier("lostDiplomacy",change(book,"History",o->o.remove("diplomacy")));
+        invalidFrontier("oldEditionNewData",change(book,"History",o->o.addProperty("edition",16)));
+        invalidFrontier("futureDynasty",change(book,"History",o->firstHouse(o).addProperty("version",999)));
+        invalidFrontier("futurePact",change(book,"History",o->o.getAsJsonObject("diplomacy").addProperty("version",999)));
+        invalidFrontier("lostRuler",change(book,"History",o->firstHouse(o).getAsJsonArray("reigns").remove(0)));
+        invalidFrontier("wrongRuler",change(book,"History",o->firstHouse(o).getAsJsonArray("reigns").get(0)
+            .getAsJsonObject().addProperty("who",17)));
+        invalidFrontier("invalidRulerName",change(book,"History",o->firstHouse(o).getAsJsonArray("reigns").get(0)
+            .getAsJsonObject().addProperty("name","§a")));
+        invalidFrontier("lostTerm",change(book,"History",o->pair(o).getAsJsonObject("pending").remove("action")));
+        invalidFrontier("lostOffer",change(book,"History",o->pair(o).remove("pending")));
+        invalidFrontier("otherPair",change(book,"History",o->pair(o).addProperty("high",8)));
+        invalidFrontier("falseSignature",change(book,"History",o->pair(o).getAsJsonObject("pending").addProperty("recipient",17)));
+        invalidFrontier("missingOffice",change(book,"History",o->o.getAsJsonArray("realms").get(1).getAsJsonObject()
+            .getAsJsonObject("peers").getAsJsonArray("members").get(0).getAsJsonObject().getAsJsonArray("memories")
+            .get(0).getAsJsonObject().remove("office")));
+        invalidFrontier("missingEvent",change(book,"History",o->firstHouse(o).getAsJsonArray("events")
+            .get(0).getAsJsonObject().remove("kind")));
+        invalidFrontier("eventOverflow",change(book,"History",o->{
+            var events=firstHouse(o).getAsJsonArray("events");
+            for(int i=0;i<Annals.EVENTS;i++)events.add(events.get(0).deepCopy());
+        }));
+        say("GOV-03 old edition 16 and 15 malformed royal records PASS "+count);
     }
     private static JsonObject grain(JsonObject root){
         return first(root).getAsJsonArray("loads").get(0).getAsJsonObject();
