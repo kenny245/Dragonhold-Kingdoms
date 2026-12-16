@@ -1,0 +1,17 @@
+# P4, 42. Match the facing, time and duration of perf_old on the new market streets.
+look sun_arrival 3 0 0 1 24 150 -3 6000
+observe sun_before 3 0 gc
+profile sun_day 3 0 305
+look sun_exit 3 0 0 -7 246 180 -6 14600
+look sun_return 3 0 0 1 24 150 -3 14600
+observe sun_evening 3 0 gc
+profile sun_night 3 0 305
+observe sun_after 3 0 gc
+look ridge_arrival 7 0 0 1 62 270 -5 6000
+observe ridge_before 7 0 gc
+profile ridge_day 7 0 305
+look ridge_exit 7 0 0 1 158 180 -8 14600
+look ridge_return 7 0 0 1 62 270 -5 14600
+observe ridge_evening 7 0 gc
+profile ridge_night 7 0 305
+observe ridge_after 7 0 gc

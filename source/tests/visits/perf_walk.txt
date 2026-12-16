@@ -1,0 +1,9 @@
+# P4, 42. Reuse the same grain circuit. No cold runs counted as warm repeats.
+walk grain_first 3 0 grain 6000
+observe start_warm 3 0 gc
+walk grain_warm1 3 0 grain 6000
+walk grain_warm2 3 0 grain 6000
+walk grain_warm3 3 0 grain 6000
+observe end_warm 3 0 gc
+walk grain_after_dark 3 0 grain 14600
+observe end_night 3 0 gc
