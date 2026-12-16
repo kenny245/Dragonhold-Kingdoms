@@ -1,6 +1,7 @@
 package realm.kingdoms;
 
 import java.util.*;
+import java.util.function.Predicate;
 
 /**
  * Merchant-side catalogue. Identifiers, never list offsets, are saved.
@@ -43,13 +44,41 @@ public final class Goods {
         public int to(){return from()+(id.startsWith("split_")?-1:1);}
     }
 
+    // These bids were reachable through local villager trades and crafting.
+    // Keep their original IDs and terms for saved shelves, tickets and receipts.
+    private static final Map<String,String> PREVIOUS=Map.of(
+        "order_terracotta","order_brick",
+        "order_raw_iron","order_iron_ingot",
+        "sell_iron_hoe","sell_iron_pickaxe",
+        "sell_raw_iron","sell_iron_ingot",
+        "sell_sweet_berries","sell_apple");
     private static final List<Map<String,Line>> TABLE;
+    private static final List<List<Line>> CURRENT;
     static {
         var all=new ArrayList<Map<String,Line>>();
-        for(int i=0;i<=10;i++)all.add(build(i));
+        var current=new ArrayList<List<Line>>();
+        for(int i=0;i<=10;i++){
+            var rows=build(i);
+            all.add(rows);
+            var live=new LinkedHashMap<>(rows);
+            PREVIOUS.forEach((id,old)->{if(rows.containsKey(id))live.remove(old);});
+            current.add(List.copyOf(live.values()));
+        }
         TABLE=List.copyOf(all);
+        CURRENT=List.copyOf(current);
     }
-    static Collection<Line> lines(int origin){return TABLE.get(origin).values();}
+    static Collection<Line> lines(int origin){return CURRENT.get(origin);}
+    static Collection<Line> lines(int origin,Predicate<String> stillOpen){
+        var result=new ArrayList<Line>();
+        for(var line:lines(origin)){
+            String old=PREVIOUS.get(line.id);
+            if(old==null||!stillOpen.test(old))result.add(line);
+            // Honor published orders even when sold out. Ordinary bids can
+            // close immediately, but never grant a second budget mid-period.
+            else if(line.kind==Kind.ORDER)result.add(get(origin,old));
+        }
+        return result;
+    }
     public static Line get(int origin,String id){return TABLE.get(origin).get(id);}
     private final Map<String,Line> rows=new LinkedHashMap<>();
     private void add(Line line){
@@ -96,6 +125,7 @@ public final class Goods {
         switch(h){
             case 1->{
                 table.take(FARM,"wheat",16,11,8);table.order("brick",8,16);
+                table.order("terracotta",8,16);
                 table.offer(FARM,"spruce_log",8,18,75,10,5);
                 table.offer(FARM,"leather",4,19,80,8,4);
             }
@@ -103,9 +133,11 @@ public final class Goods {
             case 3->{
                 table.offer(FARM,"wheat",16,10,80,10,10);
                 table.order("iron_ingot",4,36);table.take(SMITH|FARM,"iron_pickaxe",1,18,3);
+                table.order("raw_iron",4,36);table.take(SMITH|FARM,"iron_hoe",1,18,3);
             }
             case 4->{
                 table.order("stone",16,12);table.take(FARM,"iron_ingot",4,33,6);
+                table.take(FARM,"raw_iron",4,33,6);
                 table.offer(FARM,"honey_bottle",2,18,80,8,4);table.offer(FARM,"fern",4,7,100,8,4);
                 table.offer(FARM,"spruce_log",8,18,85,8,4);
             }
@@ -115,11 +147,13 @@ public final class Goods {
             }
             case 6->{
                 table.order("wheat",16,12);table.take(FARM,"apple",4,13,6);
+                table.take(FARM,"sweet_berries",4,13,6);table.offer(FARM,"terracotta",8,13,75,10,5);
                 table.offer(FARM,"brick",8,13,75,10,5);table.offer(FARM,"glass",8,15,75,8,4);
                 table.offer(FARM,"orange_dye",4,8,75,8,4);
             }
             case 7->{
                 table.order("wheat",16,13);table.take(FARM,"leather",4,24,8);
+                table.offer(SMITH|FARM,"raw_iron",4,32,80,10,5);
                 table.offer(SMITH|FARM,"iron_ingot",4,32,80,10,5);
                 table.offer(SMITH,"coal",8,15,90,8,4);table.offer(FARM,"blackstone",16,18,85,8,4);
             }

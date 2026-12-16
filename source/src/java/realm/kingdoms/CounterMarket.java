@@ -70,12 +70,20 @@ final class CounterMarket {
         }
         return a==null||b==null?4800:(int)Math.ceil(Math.sqrt(a.d2(b.x(),b.z())));
     }
+    private Collection<Goods.Line> lines(int site,int origin,long turn){
+        var stock=book.stock.entries();
+        return Goods.lines(origin,id->{
+            var key=new Stockroom.Key(site,Stockroom.SHARED,id);
+            var bin=stock.get(key);
+            return bin!=null&&turn<bin.due()||book.unresolved(key,turn);
+        });
+    }
     private List<TradeView.Route> routes(ServerPlayer player,long turn){
         var result=new ArrayList<TradeView.Route>();
         for(var site:Site.chart(world).sites){
             int h=site.house();
             if(site.type()!=Site.CAPITAL||h<1||h>7)continue;
-            for(var item:Goods.lines(h))if(item.kind()==Goods.Kind.ORDER){
+            for(var item:lines(site.key(),h,turn))if(item.kind()==Goods.Kind.ORDER){
                 var shelf=book.stock.quote(site.key(),0,h,item,turn,shortage(h),distance(h));
                 var bin=shelf.bin();var gate=site.waypoint();
                 int price=Goods.price(item,0,0,0,bin.shortage(),bin.left()).unit();
@@ -136,7 +144,7 @@ final class CounterMarket {
         int origin=counter.origin(),site=counter.site(),services=counter.services();
         var shelves=new ArrayList<Stockroom.Shelf>();
         var rows=new ArrayList<TradeView.Row>();
-        for(var line:Goods.lines(origin)){
+        for(var line:lines(site,origin,turn)){
             if((line.services()&services)==0||line.kind()==Goods.Kind.ORDER&&site!=origin*3)continue;
             var offer=book.stock.quote(site,counter.stall(),origin,line,turn,shortage(counter.owner()),
                 line.kind()==Goods.Kind.ORDER?distance(origin):0);
