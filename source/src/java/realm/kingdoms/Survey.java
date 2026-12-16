@@ -71,6 +71,7 @@ public final class Survey {
         // distant fallback around explored land as on a generated map.
         int reach=(roaming||owner==0)&&(!scouting||cells.size()>=24)?3200:1390;
         Expanse.Town former=sim.town(salt);
+        boolean repeated=continent&&roaming&&former!=null&&former.relocating&&former.reroutes>=2;
         outer:for(Cell c:cells){
             int id=c.key();
             if(sim.rejected.contains(id)||veto.test(id))continue;
@@ -105,7 +106,7 @@ public final class Survey {
             int score=c.soil*needFood+c.rock*needRock+c.forest*needLog+Math.min(4,c.water)*5+bonus
                     -c.slope*5-diff*9-Math.abs(d-(owner==0?880:460))/12
                     +noise(spin+id*930077L,46)+(rival<810&&r.men>10?16:0);
-            if(d>1390)score-=12000;
+            if(d>1390&&!repeated)score-=12000;
             // Find the nearest workable alternative when a protected tile is encountered.
             if(former!=null&&former.relocating){
                 int fromOrigin=dist(c.x,c.z,former.originalX,former.originalZ);
@@ -115,7 +116,11 @@ public final class Survey {
                     // or slope is unsuitable. Prefer another part of the map
                     // without excluding the last viable site on an island.
                     int clearance=Math.min(fromOrigin,dist(c.x,c.z,former.x,former.z));
-                    score-=fromOrigin/8+Math.max(0,384-clearance)*2+(c.biome==former.biome?90:0);
+                    score-=Math.max(0,384-clearance)*2+(c.biome==former.biome?90:0);
+                    // Keep the same supply limit. Once two actual sites have failed,
+                    // prefer dry, open ground over another nearby bank or thicket.
+                    if(repeated)score-=fromOrigin/48+40*(c.slope+6*c.water+c.forest-c.soil);
+                    else score-=fromOrigin/8;
                 }
             }
             examined++;
