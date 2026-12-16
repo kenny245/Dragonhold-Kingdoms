@@ -1,6 +1,8 @@
 # 七国王都与腹地的验收记录
 
-本文对应 CP6。每座王都是一套完整的初建布局，另有两块已留好接入口的用地。玩家第一次到访就能使用主街和商铺。建镇图纸的分期、换旗和通勤另由 CP7 验证。龙冠堡保留给玩家自己营造。
+**使用提示**　CP6 初版在种子 42 的林环堡发现相邻区块的天然熔岩湖破坏工坊。请从包含 CP6 修正 1 的后续程序开始新世界。已经生成的村镇不自动重写，旧世界需要恢复完整备份或在副本中自行核实现场。
+
+本文记录 CP6 的分阶段试验。每座王都是一套完整的初建布局，另有两块已留好接入口的用地。玩家第一次到访就能使用主街和商铺。建镇图纸的分期、换旗和通勤另由 CP7 验证。龙冠堡保留给玩家自己营造。
 
 ## 从哪里进入
 
@@ -65,4 +67,6 @@ python -B tests/quiet.py compile
 python -B tests/quiet.py reuse sevenGates cityServices marketShifts circuit supplyStops capitalYards
 python -B tests/quiet.py reuse horseJournal horseReturn homeTradeRestart
 python -B tests/quiet.py reuse loss
+python -B tests/quiet.py reuse worldWoodland
+python -B tests/quiet.py reuse woodlandOrders
 ```

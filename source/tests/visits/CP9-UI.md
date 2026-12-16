@@ -2,9 +2,9 @@
 
 在已合并 CP9 的候选包上运行。沿用 [图形验收环境](README.md)，只使用测试目录、新建的离线身份和独立隐藏桌面。等待允许占用显卡的时段再运行。输入直接交给测试客户端的按键映射和页面，不移动系统鼠标。定位和发放测试预算均属夹具，不能作为生存实走证据。
 
-## 两种语言各跑一次
+## 双语与不同显示尺寸
 
-在 `source` 下完成候选包构建后执行。每次都从新世界开始。两次同名运行会覆盖目录指针，保留各次打印出的 `PROBE` 路径。
+在 `source` 下完成候选包构建后执行。每次都从新世界开始。重复同名运行会覆盖目录指针，保留各次打印出的 `PROBE` 路径。
 
 ```powershell
 $env:P4_LEGACY='false'
@@ -14,7 +14,7 @@ $env:P4_PEACEFUL='true'
 $env:P4_VIEW='6'
 python -B tests/visits/visit.py compile
 if ($LASTEXITCODE) { throw 'visit compile' }
-foreach ($profile in 'en_us 640 480 2','zh_cn 1920 1080 4') {
+foreach ($profile in 'en_us 640 480 2','zh_cn 1100 680 2','zh_cn 1920 1080 4','en_us 1920 1080 3','en_us 1280 720 3') {
     $env:P4_LANG, $env:P4_WIDTH, $env:P4_HEIGHT, $env:P4_SCALE = $profile.Split(' ')
     python -B tests/visits/visit.py game cp9ui
     if ($LASTEXITCODE) { throw $profile }
@@ -31,4 +31,4 @@ foreach ($profile in 'en_us 640 480 2','zh_cn 1920 1080 4') {
 
 ## 已有直辖边镇时
 
-如有此前 `.build/visits` 下的隔离测试副本，设置 `P4_REOPEN` 为该次测试名，`P4_SEED` 与原种子相同，执行 `python -B tests/visits/visit.py game cp9fief`。橙旗首个已落营边镇须为直辖，第一位候选人可任命，王库能支付首次拨款和 50 粮，且没有在途救济。预览中核对粮 30、木 40、石 19 扣减本地暂存后的差额，以及 10 粮和 50 粮的受援镇，全部以翻页取消。未准备此副本时单列为未测。
+如有此前 `.build/visits` 下的隔离测试副本，设置 `P4_REOPEN` 为该次测试名，`P4_SEED` 与原种子相同，执行 `python -B tests/visits/visit.py game cp9fief`。先核实橙旗队伍全部落营，再取预览前的名册。1.2.3 隔离样本第 90 轮尚有最后一队在途，第 91 轮抵达。首个已落营边镇须为直辖，第一位候选人可任命，王库能支付首次拨款和 50 粮，且没有在途救济。预览中核对粮 30、木 40、石 19 扣减本地暂存后的差额，以及 10 粮和 50 粮的受援镇，全部以翻页取消。未准备此副本时单列为未测。

@@ -90,7 +90,8 @@ public record Site(int house,int type,int x,int y,int z,int turn,int variant,boo
         private Atlas(ServerLevel level){this(level,false);}
         private Atlas(ServerLevel level,boolean first){
             fresh=first;
-            recording=first||Opening.recorded(level);
+            boolean recorded=Opening.recorded(level);
+            recording=first||recorded;
             long seed=level.getSeed();
             altered=seed==Crown.NORTHWIND&&Opening.altered(level);
             // Keep authored settlement positions in a marked starter. Its
@@ -105,15 +106,17 @@ public record Site(int house,int type,int x,int y,int z,int turn,int variant,boo
             var folder=BookIO.directory(level).resolve(Continent.NAME);
             boolean stored=!java.nio.file.Files.notExists(folder,java.nio.file.LinkOption.NOFOLLOW_LINKS);
             continent=stored||first&&Opening.generator(level)==Opening.ACTIVE&&
-                java.nio.file.Files.notExists(BookIO.directory(level).resolve("dragonhold.guard"))&&!Opening.recorded(level);
-            if(continent){
-                try{
+                java.nio.file.Files.notExists(BookIO.directory(level).resolve("dragonhold.guard"))&&!recorded;
+            try{
+                if(continent){
                     sites=Continent.open(level,folder,home&&!altered);
                     index();
-                }catch(IOException|RuntimeException bad){
-                    sites=List.of();byChunk.clear();broken=true;recording=false;
-                    com.mojang.logging.LogUtils.getLogger().error("Cannot use the original continental map. Retaining {}",folder,bad);
+                    return;
                 }
+                if(recorded)Opening.verifyLegacyMap(level);
+            }catch(IOException|RuntimeException bad){
+                sites=List.of();byChunk.clear();broken=true;recording=false;
+                com.mojang.logging.LogUtils.getLogger().error("Cannot verify the saved layout. Check {}",folder,bad);
                 return;
             }
             try(var lines=Crown.resource("northwind.tsv")){

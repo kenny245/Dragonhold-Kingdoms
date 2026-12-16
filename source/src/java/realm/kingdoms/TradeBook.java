@@ -90,7 +90,9 @@ final class TradeBook {
     private long written;
     private final Set<UUID> checked=new HashSet<>();
 
-    TradeBook(ServerLevel world){this(BookIO.directory(world).resolve(NAME));}
+    private static Path archive(ServerLevel world){return BookIO.directory(world).resolve(NAME);}
+    static boolean stored(ServerLevel world){return Files.isRegularFile(archive(world),LinkOption.NOFOLLOW_LINKS);}
+    TradeBook(ServerLevel world){this(archive(world));}
     TradeBook(Path path){
         file=path;
         if(Files.notExists(file,LinkOption.NOFOLLOW_LINKS))return;
@@ -140,10 +142,10 @@ final class TradeBook {
     }
     // Seeing a saved horse, or witnessing its death, settles the identity
     // without touching stock or issuing a replacement. Unloading is neither.
-    void witnessed(Horse animal){
-        var item=mounts.get(animal.getUUID());
-        if(item==null||!item.buyer.equals(animal.getOwnerUUID())||failed)return;
-        mounts.remove(animal.getUUID());
+    void witnessed(UUID horse,UUID owner){
+        var item=mounts.get(horse);
+        if(item==null||!item.buyer.equals(owner)||failed)return;
+        mounts.remove(horse);
         flush();
     }
     private boolean observed(ServerPlayer player){

@@ -57,7 +57,7 @@ final class BarterChecks {
     private static Ratio proceeds(int h,Line bid){
         return switch(bid.item()){
             case "emerald","paper"->new Ratio(1,1); // also allow wandering trader cane
-            case "kelp"->new Ratio(1,3);
+            case "kelp"->new Ratio(1,2); // A wandering trader can reduce the three-emerald price to two.
             case "brick"->new Ratio(10,1);
             case "apple"->new Ratio(4,1);
             case "iron_pickaxe"->new Ratio(1,2);

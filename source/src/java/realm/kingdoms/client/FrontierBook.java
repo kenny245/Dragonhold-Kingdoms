@@ -350,12 +350,21 @@ public final class FrontierBook extends Screen {
             boolean here=l.a==realm||l.b==realm;
             solid(g,LEFT,y,210,14,in(mx,my,LEFT,y,210,14)?0xff37595a:here?0xff353f3b:i%2==0?0xff20363d:INK);
             if(i==event)solid(g,LEFT,y,2,14,GOLD);
+            // Older notices store prose. Label the recorded realm in the
+            // current language without rewriting the original notice.
             String day=ui("date",1+l.at/DAY);
+            boolean named=l.a>=0&&l.a<FLAGS.length;
+            if(named)day+=" · "+AtlasNames.badge(l.a);
             int w=Mth.clamp(font.width(day),34,69);
             ink.left(g,day,LEFT+4,y+3,w,MUTED);
             int color=l.kind==4||l.kind==3?TERRA:l.kind==2?GREEN:l.kind==1?GOLD:IVORY;
             ink.left(g,l.text,LEFT+w+8,y+3,199-w,color);
-            if(in(mx,my,LEFT,y,210,14))tip=(l.at==0?ui("start"):RoyalText.watch(l.at))+"  ·  "+l.text;
+            if(in(mx,my,LEFT,y,210,14)){
+                tip=l.at==0?ui("start"):RoyalText.watch(l.at);
+                if(named)tip+=" · "+AtlasNames.realm(l.a);
+                if(l.b>=0&&l.b<FLAGS.length)tip+=" · "+AtlasNames.realm(l.b);
+                tip+="\n"+l.text;
+            }
         }
         button(g,ui("newer"),LEFT,235,48,in(mx,my,LEFT,235,48,15),false);
         button(g,ui("past"),MID-50,235,100,in(mx,my,MID-50,235,100,15),false);

@@ -138,6 +138,24 @@ def starter(arena):
  (target/'level.dat').write_bytes(fixture['world']())
  (target/'data/dragonhold.guard').write_bytes(bytes(672*672//8))
 
+def missing_plan(ice,arena):
+ # Leave the writer's original intact. Restore only the omitted directory
+ # after two attempts to open the same incomplete backup.
+ target=arena/'partial'
+ charts='dragonkingdoms_continent'
+ data=arena/'court'/'data'
+ shutil.copytree(data.parent,target/'court',ignore=shutil.ignore_patterns(charts))
+ shutil.copy2(arena/'locations.txt',target)
+ ledger=target/'court'/'data'/'dragonkingdoms_frontier.dat'
+ original=(data/ledger.name).read_bytes()
+ copy=SimpleNamespace(name=str(target))
+ for phase in ('worldMapMissing','worldMapMissingAgain'):
+  launch(ice,phase,copy)
+  if ledger.read_bytes()!=original:
+   raise SystemExit('Changed the frontier ledger while the continental map was absent')
+ shutil.copytree(data/charts,ledger.parent/charts)
+ launch(ice,'worldMapReopen',copy)
+
 if __name__=='__main__':
  # All scenarios run against the current build. Reject unknown names before launching Forge.
  batches={
@@ -148,6 +166,7 @@ if __name__=='__main__':
   'supplyStops':[(f'worldSupply{h}',f'worldSupplyBack{h}') for h in range(1,11)],
   'circuit':[(f'worldCircuit{h}',f'worldCircuitBack{h}') for h in range(1,8)],
   'horseReturn':[('worldServices7','worldServicesMount7')],
+  'horseNether':[('worldServicesNether','worldServicesNetherBack','worldServicesNetherAgain')],
   'horseJournal':[('crownTradeHorseFile','crownTradeHorseFileBack','crownTradeHorseFileAgain')],
   'serviceCuts':[(f'crownTrade{name}',f'crownTrade{name}Back',f'crownTrade{name}Again') for name in ('Horse','Room')],
   'serviceLoss':[('worldServices7','worldServicesLost','worldServicesLostAgain')],
@@ -164,6 +183,7 @@ if __name__=='__main__':
   'pilotGates':[('worldMapPilot',)],
   'sevenGates':[('worldMapGates',)],
   'continental':[('worldMap','worldMapReopen')],
+  'missingPlan':[('worldMap',)],
   'diplomacy':[('crownPact','crownTruce','crownPeace')],
   'throne':[('crownVacancy','crownDeputy','crownAccession','crownReopen')],
   'terrainMod':[('worldModTour','worldModReturn')],
@@ -215,3 +235,4 @@ if __name__=='__main__':
        if original.read_bytes()!=persisted.read_bytes():
         raise AssertionError('Shutdown rewrote '+persisted.name)
       print('CHECK CP1 post-exit identical',part,flush=True)
+    if name=='missingPlan':missing_plan(ice,Path(arena))

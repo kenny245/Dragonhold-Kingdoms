@@ -1,7 +1,15 @@
 package realm.kingdoms;
 
+import java.io.BufferedInputStream;
+import java.io.DataInputStream;
 import java.io.IOException;
 import java.nio.file.*;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.IntTag;
+import net.minecraft.nbt.NbtIo;
+import net.minecraft.nbt.Tag;
+import net.minecraft.nbt.visitors.CollectFields;
+import net.minecraft.nbt.visitors.FieldSelector;
 import net.minecraft.server.level.*;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.levelgen.*;
@@ -40,6 +48,26 @@ enum Opening {
     }
     static boolean recorded(ServerLevel w){
         return !Files.notExists(BookIO.directory(w).resolve(Ledger.KEY+".dat"),LinkOption.NOFOLLOW_LINKS);
+    }
+    /** The original map has either no survey or a v1 survey. Since CP1 a
+     * continental survey (v2) needs its own plan even on the Northwind seed.
+     * World generation can reach this before Watch. Read just the survey version.
+     * Calling Ledger.get would ask for this same atlas to validate the routes. */
+    static void verifyLegacyMap(ServerLevel w)throws IOException{
+        var file=BookIO.directory(w).resolve(Ledger.KEY+".dat");
+        var survey=new CollectFields(new FieldSelector("data","Terrain",IntTag.TYPE,"Edition"));
+        try(var input=new BufferedInputStream(Files.newInputStream(file))){
+            input.mark(2);
+            boolean compressed=input.read()==0x1f&&input.read()==0x8b;
+            input.reset();
+            if(compressed)NbtIo.parseCompressed(input,survey);
+            else NbtIo.parse(new DataInputStream(input),survey);
+        }
+        if(!(survey.getResult() instanceof CompoundTag root)||!root.contains("data",Tag.TAG_COMPOUND))
+            throw new IOException("Unreadable frontier survey in "+file);
+        var data=root.getCompound("data");
+        if(data.contains("Terrain")&&data.getCompound("Terrain").getInt("Edition")!=1)
+            throw new IOException("Missing continental plan or incompatible survey in "+file);
     }
     static Opening generator(ServerLevel w){
         var g=w.getChunkSource().getGenerator();
