@@ -166,26 +166,30 @@ final class CounterChecks {
         ok(balance()==200&&count(Items.BREAD)==0,"all denied operations left assets alone");
         say("ECO-03 stale menus, merchant swap/death/distance, buyer death, occupation, danger, reputation, expiry and bag change PASS");
     }
-    private void race(){
-        clear();
-        put(0,new ItemStack(Items.BRICK,64));put(1,new ItemStack(Items.BRICK,16));
-        var hall=counter(1,GUILD);
-        var first=act(open(hall),hall,"order_brick",9,SOLD);
+    private net.minecraft.server.level.ServerPlayer anotherGuest(){
         var second=new net.minecraftforge.common.util.FakePlayer(s.w,new com.mojang.authlib.GameProfile(new UUID(45,782),"LotBuyer")){
             @Override public Vec3 position(){return new Vec3(getX(),getY(),getZ());}
             @Override public BlockPos blockPosition(){return new BlockPos(getX(),getY(),getZ());}
         };
         second.moveTo(2.5,Scenario.Y,1.5,0,0);s.w.addNewPlayer(second);
-        second.getInventory().items.set(0,new ItemStack(Items.BRICK,8));
+        return second;
+    }
+    private void race(){
+        clear();
+        put(0,new ItemStack(Items.TERRACOTTA,64));put(1,new ItemStack(Items.TERRACOTTA,16));
+        var hall=counter(1,GUILD);
+        var first=act(open(hall),hall,"order_terracotta",9,SOLD);
+        var second=anotherGuest();
+        second.getInventory().items.set(0,new ItemStack(Items.TERRACOTTA,8));
         var competing=shop.open(second,desk,hall).view();
-        ok(competing!=null&&competing.rows().get(index(competing,"order_brick")).left()==1,"last lot visible twice");
-        var other=request(competing,"order_brick",1);
-        var finalLot=request(first,"order_brick",1);
+        ok(competing!=null&&competing.rows().get(index(competing,"order_terracotta")).left()==1,"last lot visible twice");
+        var other=request(competing,"order_terracotta",1);
+        var finalLot=request(first,"order_terracotta",1);
         ok(shop.act(second,finalLot,hall).status()==MENU,"player binding");
         int receipts=shop.book.recent.size();
         ok(shop.act(p,finalLot,hall).status()==SOLD,"first to commit gets final lot");
         ok(shop.act(second,other,hall).status()==STOCK&&shop.book.recent.size()==receipts+1,"no second payout");
-        ok(new Tray(second).total()==0&&new Tray(second).amount(new ItemStack(Items.BRICK))==8,"second cargo intact");
+        ok(new Tray(second).total()==0&&new Tray(second).amount(new ItemStack(Items.TERRACOTTA))==8,"second cargo intact");
         shop.close(second.getUUID());s.w.removePlayerImmediately(second,Entity.RemovalReason.DISCARDED);
         var view=open(hall);var old=request(view,"sell_cobblestone",1);
         net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(
@@ -264,6 +268,12 @@ final class CounterChecks {
         ok(shop.act(p,repeat,stable).status()==EXPIRED,"horse duplication rejected");
         var horses=s.w.getEntitiesOfClass(Horse.class,new AABB(pen).inflate(3));
         ok(horses.size()==1&&horses.get(0).isTamed()&&p.getUUID().equals(horses.get(0).getOwnerUUID()),"single owned horse");
+        var horse=horses.get(0);
+        ok(shop.book.mounts.containsKey(horse.getUUID()),"payment still needs independent delivery proof");
+        var charged=balance();var issued=shop.book.sequence;
+        horse.kill();
+        ok(!horse.isAlive()&&!shop.book.mounts.containsKey(horse.getUUID())&&balance()==charged&&issued==shop.book.sequence,
+            "observed death cannot lead to compensation or duplicate");
         clear();put(0,new ItemStack(Mint.SILVER.get()));var exchange=counter(9,EXCHANGE);
         var page=act(open(exchange),exchange,"split_silver",1,EXCHANGED);
         ok(count(Mint.COPPER.get())==100,"registered change");
@@ -319,6 +329,95 @@ final class CounterChecks {
         ok(p.isSleeping()&&p.getSleepingPos().orElseThrow().equals(bed)&&
             Objects.equals(spawn,p.getRespawnPosition())&&dimension==p.getRespawnDimension()&&balance()==funds-8,"real guest stay, unchanged spawn");
         say("ECO-03 actual guest bed; day, occupancy and danger refuse without charge. "+s.checks+" checks");
+    }
+    // Stop after the external action and the debit in memory. The test
+    // writes only the player to disk, never the matching creature or bed.
+    void paidHorseCut(String phase)throws Exception{
+        var stable=counter(6,STABLE);
+        var dir=java.nio.file.Path.of(System.getProperty("check.sandbox"));
+        var input=dir.resolve("customer.nbt").toFile();
+        var animal=dir.resolve("separate-horse.nbt").toFile();
+        if(phase.equals("crownTradeHorseFile")){
+            clear();put(0,new ItemStack(Mint.GOLD.get()));
+            act(open(stable),stable,"horse",1,DELIVERED);
+            var horses=s.w.getEntitiesOfClass(Horse.class,new AABB(pen).inflate(3));
+            ok(horses.size()==1&&balance()==9720&&shop.book.recent.size()==1,"real horse, receipt and payment");
+            net.minecraft.nbt.NbtIo.writeCompressed(p.saveWithoutId(new net.minecraft.nbt.CompoundTag()),input);
+            // Kept outside the world to model the original mount appearing later.
+            net.minecraft.nbt.NbtIo.writeCompressed(horses.get(0).saveWithoutId(new net.minecraft.nbt.CompoundTag()),animal);
+            say("EXPECTED CUT "+phase);System.out.flush();Runtime.getRuntime().halt(86);
+        }
+        p.load(net.minecraft.nbt.NbtIo.readCompressed(input));
+        ok(shop.book.recover(p,s.c)==OK&&balance()==9720&&shop.book.recent.size()==1,"paid once");
+        var held=open(stable);
+        var row=held.rows().get(index(held,"horse"));
+        say("ECO-04 "+phase+" paid balance="+balance()+" receipts="+shop.book.recent.size()+
+            " pending="+shop.book.pending.size()+" horse="+row.reason());
+        ok(row.reason()==FROZEN,"unconfirmed horse still needs evidence");
+        ok(open(counter(3,FARM)).wallet()==9720,"other shop unaffected");
+        var guest=anotherGuest();
+        guest.getInventory().items.set(0,new ItemStack(Mint.GOLD.get()));
+        var shared=shop.open(guest,desk,stable).view();
+        ok(shared.rows().get(index(shared,"horse")).reason()==OK,"other buyer can use remaining stock");
+        s.w.removePlayerImmediately(guest,Entity.RemovalReason.DISCARDED);
+        if(phase.endsWith("Again")){
+            var horse=EntityType.HORSE.create(s.w);
+            horse.load(net.minecraft.nbt.NbtIo.readCompressed(animal));
+            ok(s.w.addFreshEntity(horse),"returning unloaded original mount");
+            net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(
+                new net.minecraftforge.event.entity.EntityJoinWorldEvent(horse,s.w,true));
+            var screen=open(stable);
+            var restored=screen.rows().get(index(screen,"horse"));
+            ok(restored.reason()==HORSE_SPACE&&restored.left()==1&&shop.book.recent.size()==1&&balance()==9720,
+               "resolved original, occupied pen, no refund or new sale");
+        }
+        say("ECO-04 "+phase+" PASS");
+    }
+    void serviceCut(String phase)throws Exception{
+        if(phase.startsWith("crownTradeHorseFile")){paidHorseCut(phase);return;}
+        boolean horse=phase.startsWith("crownTradeHorse");
+        var counter=horse?counter(6,STABLE):counter(4,INN);
+        String product=horse?"horse":"guest_room";
+        if(!phase.endsWith("Back")&&!phase.endsWith("Again")){
+            clear();put(0,new ItemStack(Mint.GOLD.get()));
+            if(!horse){
+                var state=Blocks.RED_BED.defaultBlockState().setValue(BedBlock.FACING,Direction.NORTH);
+                s.w.setBlock(bed.south(),state.setValue(BedBlock.PART,BedPart.FOOT),2);
+                s.w.setBlock(bed,state.setValue(BedBlock.PART,BedPart.HEAD),2);
+                s.w.setDayTime(16000);s.w.updateSkyBrightness();
+            }
+            act(open(counter),counter,product,1,horse?DELIVERED:RESTED);
+            throw new AssertionError("external delivery cut was not reached");
+        }
+        var input=java.nio.file.Path.of(System.getProperty("check.sandbox"),"customer.nbt");
+        p.load(net.minecraft.nbt.NbtIo.readCompressed(input.toFile()));
+        if(p.isSleeping())p.stopSleeping();
+        long before=balance();
+        var book=shop.book;
+        ok(before<10000&&!book.failed&&book.sequence>=1,"interrupted debit");
+        ok(book.recover(p,s.c)==FROZEN&&book.recover(p,s.c)==FROZEN&&book.frozen.contains(p.getUUID())&&
+            !book.failed&&balance()==before&&book.recent.stream().noneMatch(r->r.product().equals(product)),
+            "no second debit or invented service receipt");
+        var hold=book.disputed.get(p.getUUID());
+        ok(hold!=null&&hold.id()==1&&hold.receipt().product().equals(product)&&book.held(hold.shelf())&&
+            book.prepared==null,"ambiguous service evidence retained outside the payment slot");
+        var other=anotherGuest();
+        var guest=input.resolveSibling("guest.nbt");
+        if(phase.endsWith("Again"))other.load(net.minecraft.nbt.NbtIo.readCompressed(guest.toFile()));
+        else other.getInventory().items.set(0,new ItemStack(Mint.SILVER.get()));
+        int loaves=new Tray(other).amount(new ItemStack(Items.BREAD));
+        var food=counter(3,FARM);
+        var access=shop.open(other,desk,food);
+        say("ECO-04 "+phase+" original frozen with "+balance()+" unrelated guest="+access.status());
+        ok(access.status()==OK,"a second guest should be able to buy food");
+        var reply=shop.act(other,request(access.view(),"buy_bread",1),food);
+        ok(reply.status()==BOUGHT&&new Tray(other).amount(new ItemStack(Items.BREAD))==loaves+3,"separate sale");
+        net.minecraft.nbt.NbtIo.writeCompressed(other.saveWithoutId(new net.minecraft.nbt.CompoundTag()),guest.toFile());
+        var locked=shop.open(other,desk,counter);
+        ok(locked.status()==OK&&locked.view().rows().get(index(locked.view(),product)).reason()==FROZEN,
+            "hold only the unverified service");
+        ok(book.recover(p,s.c)==FROZEN&&balance()==before,"a new receipt cannot unfreeze the first guest");
+        say("ECO-04 "+phase+" PASS unrelated purchase and preserved original evidence");
     }
     static void run(Scenario a)throws Exception{
         var test=new CounterChecks(a);

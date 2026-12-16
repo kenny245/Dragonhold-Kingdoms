@@ -155,6 +155,26 @@ final class LossChecks {
         ok(battle.foes==0&&x.m.realms[1].loss==0&&x.watch.book.depleted(POST,x.w.getGameTime()),"subsequent tick after rout");
         say("CP2 both orders, cancellation, rescue, removal, pre-arrival, withdrawal and later ticks pass");
     }
+    private void changeFlag()throws Exception{
+        setup(1,5,true,true);
+        x.m.standDown("停战");x.f.muster.recall();
+        ok(x.watch.active.get(POST)==post&&post.isAlive(),"a withdrawal keeps the town watch");
+        x.m.occupy(x.town,2);
+        // Frontier recalls the outgoing force in this turn, before the
+        // next one-second dispatch. Let a late death cross the handover.
+        x.f.muster.recall();
+        boolean gone=!x.watch.active.containsKey(POST)&&post.isRemoved();
+        if(gone){post.setHealth(0);notifyAgain(post);}else fatal(post,OUT);
+        x.pass(1);
+        boolean depleted=x.watch.book.depleted(POST,x.w.getGameTime());
+        say("GOV-02 fixed post change of flag retired="+gone+" depleted="+depleted);
+        ok(gone&&!depleted,"outgoing post must not close the incoming watch");
+        ok(x.watch.spawn(2,1,POST,x.at(-6,0,7),x.at(-6,0,10),false),"incoming watch");
+        var next=x.watch.active.get(POST);
+        notifyAgain(post);x.pass(1);
+        ok(x.watch.active.get(POST)==next&&next.house()==2&&next.isAlive()&&
+            !x.watch.book.depleted(POST,x.w.getGameTime()),"ignore a duplicate from the old banner");
+    }
     private void evidence(int witnesses)throws Exception{
         setup(1,1,true,true);
         var citizen=EntityType.VILLAGER.create(x.w);
@@ -220,7 +240,7 @@ final class LossChecks {
         q.natural(prior);
         if(!prior){
             q.permutations();
-            q.controls();
+            q.controls();q.changeFlag();
             q.evidence(0);q.evidence(3);
         }
         say("CP2 "+(prior?"controlled predecessor":"candidate")+" PASS checks="+q.checks);

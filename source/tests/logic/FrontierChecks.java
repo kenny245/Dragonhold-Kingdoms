@@ -93,6 +93,23 @@ public final class FrontierChecks {
         b=new Battle();b.gone=99;b.foes=5;b.force=6;b.local=4;b.normalize();
         ok(b.remaining(0)==0&&b.remaining(1)==0&&b.gone==6&&b.foes==4,"clamp old overcount");
     }
+    static void charterLayouts(){
+        for(boolean continent:new boolean[]{false,true})for(int h=0;h<=7;h++){
+            var m=new Expanse();m.continent=continent;m.turn=10;m.permit(true);
+            ok(m.send(geo,m.realms[h],k->false),"departure "+h);
+            var t=m.town(1);
+            int layout=continent&&h!=0?1:0;
+            ok(t.layout==layout,"issued layout "+h);
+            t.stage=1;t.residents=4;
+            int start=t.tile();
+            m.unsuitable(geo,t,"断崖",k->false);
+            ok(t.tile()!=start&&t.layout==layout,"same plan after survey "+h);
+            if(h!=0)m.occupy(t,h==3?7:3);
+            var saved=copy(m).town(1);
+            ok(saved.builder==h&&saved.layout==layout&&saved.occupier==t.occupier,"fixed charter after flag and reload "+h);
+        }
+        System.out.println("SIM-03 old and continental dispatch, relocation, flag and plan restore PASS");
+    }
     static void resiting(){
         var m=OldBehaviour.create(geo,1);var t=m.town(1);
         for(var realm:m.realms)realm.next=realm.nextMission=2000;
@@ -496,7 +513,7 @@ public final class FrontierChecks {
         DiplomaticChecks.run();
         ContinuityChecks.run();
         PolicyChecks.run();
-        oldCentre();historic(Path.of(args[0]));
+        charterLayouts();oldCentre();historic(Path.of(args[0]));
         monotone();muster();camps();resiting();terrainAlternatives();expeditions();stores();localCargo();migrations();interruptedWorks();settledProduction();mandates();endurance();
         System.out.println("FRONTIER PASS "+tests);
     }

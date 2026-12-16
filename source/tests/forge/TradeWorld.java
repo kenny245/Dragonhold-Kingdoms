@@ -23,6 +23,7 @@ final class TradeWorld {
     static void run(Scenario s,String phase)throws Exception{
         if(phase.startsWith("crownTradeUpgrade")){TradeUpgrade.run(s,phase);return;}
         if(phase.startsWith("crownTradeWalk")){CounterChecks.run(s);return;}
+        if(phase.startsWith("crownTradeHorse")||phase.startsWith("crownTradeRoom")){new CounterChecks(s).serviceCut(phase);return;}
         var check=new TradeWorld(s);
         if(phase.equals("crownTrade")||phase.equals("crownTradeice")){
             check.mint();check.tray();check.recovery();check.archives();check.scale();
@@ -157,7 +158,7 @@ final class TradeWorld {
             var b=new TradeBook(file);
             expect(b.failed&&!b.flush()&&Arrays.equals(bad,Files.readAllBytes(file)),"short or trailing data preserved");
         }
-        raw[7]=2;Files.write(file,raw);
+        raw[7]=(byte)(TradeBook.EDITION+1);Files.write(file,raw);
         var future=new TradeBook(file);
         expect(future.failed&&!future.flush()&&Arrays.equals(raw,Files.readAllBytes(file)),"future archive preserved");
         say("MIG-02 trade archive malformed and unknown version fail closed. Total "+s.checks+" checks");

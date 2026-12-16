@@ -4,6 +4,9 @@ import java.io.*;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 import net.minecraft.core.BlockPos;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.CropBlock;
 import net.minecraft.world.level.block.Rotation;
 import net.minecraft.world.level.block.state.BlockState;
 
@@ -12,6 +15,9 @@ final class Charter {
     record Entry(int rank,Blueprint.Bed home){}
     record Post(int rank,Blueprint.Post station){}
     record Task(int x,int y,int z,BlockState state,boolean ground){}
+    record Shop(CityPlan.Point point,int slot,BlockState state){}
+    final List<Shop> shops=new ArrayList<>();
+    final Map<Task,CityPlan.Point> loot=new HashMap<>();
     final List<Entry> homes=new ArrayList<>();
     final List<Post> posts=new ArrayList<>();
     final List<List<Task>> phases=new ArrayList<>();
@@ -20,7 +26,8 @@ final class Charter {
     private final Set<Integer> claimed=new HashSet<>();
     private static final Map<Integer,Charter> cache=new ConcurrentHashMap<>();
     static Charter plan(Expanse.Town t){
-        return cache.computeIfAbsent(t.builder*4+t.azimuth,k->new Charter(t.builder,t.azimuth));
+        int key=(t.layout*8+t.builder)*4+t.azimuth;
+        return cache.computeIfAbsent(key,k->new Charter(t.builder,t.azimuth,t.layout));
     }
     /** The cursor is the next unwritten task. A completed phase always stores zero. */
     static boolean validCursor(Expanse.Town t){
@@ -29,12 +36,16 @@ final class Charter {
                 t.cursor<plan(t).phases.get(t.made+1).size();
     }
     boolean includes(int x,int z){return claimed.contains(x*256+z);}
+    Shop shop(Site site,BlockPos pos,int made){
+        for(var shop:shops)if(shop.point.phase()<=made&&shop.point.block(site).equals(pos))return shop;
+        return null;
+    }
     static Site base(Expanse.Town t){return new Site(t.builder,0,t.x,t.base,t.z,t.azimuth);}
-    private Charter(int builder,int turn){
-        String file="border/"+builder+".dkf";
+    private Charter(int builder,int turn,int layout){
+        String file="border/"+builder+(layout==0?"":"-"+layout)+".dkf";
         for(int i=0;i<=6;i++)phases.add(new ArrayList<>());
         try(var in=new DataInputStream(new BufferedInputStream(Objects.requireNonNull(Charter.class.getResourceAsStream(file),file)))){
-            if(in.readInt()!=0x444B4632)throw new IOException(file);
+            if(in.readInt()!=(layout==0?0x444B4632:0x444B4633))throw new IOException(file);
             for(int i=in.readUnsignedByte();i>0;i--)posts.add(new Post(in.readByte(),new Blueprint.Post(in.readByte(),in.readByte(),in.readByte(),in.readByte(),in.readByte(),in.readByte())));
             for(int i=in.readUnsignedByte();i>0;i--){
                 String job=in.readUTF();
@@ -49,6 +60,7 @@ final class Charter {
                 BlockState floor=null;
                 for(int j=0;j<n;j++){
                     int tier=in.readUnsignedByte(),y=in.readUnsignedByte();
+                    if(tier<rank||tier>6||y>=52)throw new IOException("Invalid border phase or height");
                     BlockState state=palette[in.readUnsignedShort()];
                     if(y==0&&state.getFluidState().isEmpty()){floor=state;continue;}
                     Task task=new Task(x,y,z,state,false);
@@ -60,18 +72,65 @@ final class Charter {
                         (state.is(net.minecraft.world.level.block.Blocks.STONE_BRICKS)||state.is(net.minecraft.world.level.block.Blocks.SMOOTH_SANDSTONE)||
                          state.is(net.minecraft.world.level.block.Blocks.CALCITE)||state.is(net.minecraft.world.level.block.Blocks.DEEPSLATE_BRICKS)||
                          state.is(net.minecraft.world.level.block.Blocks.MOSSY_STONE_BRICKS)||state.is(net.minecraft.world.level.block.Blocks.SANDSTONE)))tracery.add(task);
-                    if(b instanceof net.minecraft.world.level.block.CropBlock&&x<0&&z>=6)crops.add(task);
-                    if(x==5&&z>=7&&z<=16&&y==3&&state.is(net.minecraft.tags.BlockTags.LOGS))logs.add(task);
-                    if(z==17&&x>11&&x<=15&&y==1)quarry.add(task);
+                    if(layout==0){
+                        if(b instanceof CropBlock&&x<0&&z>=6)crops.add(task);
+                        if(x==5&&z>=7&&z<=16&&y==3&&state.is(BlockTags.LOGS))logs.add(task);
+                        if(z==17&&x>11&&x<=15&&y==1)quarry.add(task);
+                    }
                 }
                 if(floor==null)floor=(builder==5||builder==6?net.minecraft.world.level.block.Blocks.SANDSTONE:net.minecraft.world.level.block.Blocks.STONE_BRICKS).defaultBlockState();
                 Task task=new Task(x,0,z,floor,true);
                 phases.get(rank).add(task);surfaces.add(task);claimed.add(x*256+z);
             }
+            if(layout>0)link(CityPlan.readPoints(in));
             if(in.read()!=-1)throw new IOException("Trailing bytes");
         }catch(IOException e){throw new UncheckedIOException(e);}
         // Neighbouring beds and doors stay together. A ground parcel never follows its roof.
         for(List<Task> tasks:phases)tasks.sort(Comparator.<Task>comparingInt(t->t.ground?-1:t.y)
              .thenComparingInt(t->(t.x>>3)*32+(t.z>>3)).thenComparingInt(Task::z).thenComparingInt(Task::x));
+    }
+    /** Bind once to the task in the specified phase. Decorations outside the
+     * marker list never become stock, harvestable blocks or discovery chests. */
+    private void link(List<CityPlan.Point> points)throws IOException{
+        Set<String> ids=new HashSet<>();
+        Set<BlockPos> targets=new HashSet<>();
+        for(var p:points){
+            var at=p.at();
+            if(p.phase()<1||p.phase()>6||!ids.add(p.id())||!targets.add(at))throw new IOException("Invalid border point "+p);
+            Task task=phases.get(p.phase()).stream().filter(t->!t.ground&&t.x==at.getX()&&t.y==at.getY()&&t.z==at.getZ())
+                .findFirst().orElseThrow(()->new IOException("Missing phased block "+p));
+            var state=task.state;
+            switch(p.kind()){
+                case "shop" -> shops.add(new Shop(p,trader(p),state));
+                case "loot" -> {
+                    if(!state.is(Blocks.CHEST))throw new IOException("Missing chest "+p);
+                    loot.put(task,p);
+                }
+                case "work" -> {
+                    if(!at.equals(p.stand()))throw new IOException("Ambiguous work target "+p);
+                    if(p.profile().equals("crop")&&p.phase()==2&&state.getBlock() instanceof CropBlock)crops.add(task);
+                    else if(p.profile().equals("log")&&p.phase()==3&&state.is(BlockTags.LOGS))logs.add(task);
+                    else if(p.profile().equals("quarry")&&p.phase()==3&&(state.is(Blocks.COBBLESTONE)||state.is(Blocks.SANDSTONE)))quarry.add(task);
+                    else throw new IOException("Invalid work target "+p);
+                }
+                default -> throw new IOException("Unknown border point "+p);
+            }
+        }
+        if(homes.size()!=6||posts.size()!=5||shops.isEmpty()||loot.isEmpty()||crops.isEmpty()||logs.isEmpty()||quarry.isEmpty())
+            throw new IOException("Incomplete border charter");
+    }
+    /** Keep the same household even during a vacancy or after a closer house opens. */
+    private int trader(CityPlan.Point shop)throws IOException{
+        int selected=-1;
+        double nearest=101;
+        for(int i=0;i<homes.size();i++){
+            var entry=homes.get(i);
+            if(entry.rank>shop.phase())continue;
+            var b=entry.home;
+            double d=shop.at().distSqr(new BlockPos(b.x(),b.floor()+1,b.z()));
+            if(d<nearest){nearest=d;selected=i;}
+        }
+        if(selected<0)throw new IOException("Missing shop household "+shop);
+        return selected;
     }
 }

@@ -138,6 +138,85 @@ def bakehouse_cellar(p):
         find(p, 'preserves', 'local', 'corners', 3, 1, -7)
 
 
+def fittings(p, service):
+    """Work at the public end of the counter, out of the seller's path."""
+    # The rear wall and the two ends of the long table are visible from
+    # the arcade. Leave its copper touch point and customer aisle bare.
+    if service in ('books', 'guild'):
+        p.fill(-9,1,-7,-5,3,-7,'bookshelf')
+    else:
+        p.fill(-9,1,-7,-5,3,-7,PLASTER)
+        p.line(-9,4,-7,-5,-7,BEAM)
+    if service == 'smith':
+        for x in (-9,-3):
+            p.post(x,2,2,5,'polished_basalt')
+        p.line(-9,5,2,-3,2,'polished_blackstone_bricks')
+        p.post(-4,2,3,4,'chain')
+        p.set(-4,2,2,'polished_andesite_slab')
+        p.line(-8,1,8,-5,8,STONE)
+        p.line(-8,2,8,-7,8,stair('polished_blackstone','west'))
+        p.set(-5,2,8,'polished_basalt')
+        p.line(-8,3,-7,-6,-7,'iron_bars')
+    elif service == 'exchange':
+        # A grille with a central opening for counted coins.
+        for x in (-9,-8,-4,-3):
+            p.post(x,2,3,4,'iron_bars')
+        p.line(-9,5,2,-3,2,BEAM)
+        p.set(-8,2,2,'polished_blackstone')
+        p.set(-4,2,2,'polished_blackstone')
+        p.set(-5,2,2,'light_weighted_pressure_plate')
+        for x in (-8,-6,-4):
+            p.set(x,1,8,STONE)
+            p.set(x,2,8,'heavy_weighted_pressure_plate')
+    elif service == 'gems':
+        for x,tint in ((-9,'purple'),(-8,'light_blue'),(-4,'pink'),(-3,'red')):
+            p.set(x,2,2,tint+'_stained_glass')
+            p.set(x,3,2,slab('dark_oak'))
+        p.line(-9,5,2,-3,2,BEAM)
+        p.line(-6,2,-7,-5,-7,'purple_terracotta')
+        for x in (-8,-5):
+            p.set(x,1,8,DARK)
+            p.set(x,2,8,'purple_stained_glass')
+    elif service == 'royal':
+        # Carved lintel and two demonstration capitals.
+        arch(p,-9,-3,2,5,y=2)
+        for x in (-8,-6,-4):
+            p.set(x,5,2,GILT)
+            p.set(x,1,8,'cut_sandstone')
+            p.set(x,2,8,'chiseled_sandstone')
+        p.line(-9,3,-7,-5,-7,'chiseled_sandstone')
+        p.set(-6,3,8,slab('sandstone'))
+    elif service == 'guild':
+        # Weighing beam over the far half of the table.
+        p.post(-9,2,2,5,POST)
+        p.line(-9,5,2,-5,2,BEAM)
+        p.post(-8,2,3,4,'chain')
+        p.set(-8,2,2,slab('polished_andesite'))
+        p.set(-4,2,2,'white_carpet')
+        p.line(-8,1,8,-6,8,LIGHT)
+        p.set(-7,2,8,'white_carpet')
+        p.set(-6,2,8,'flower_pot')
+    elif service == 'books':
+        p.fill(-9,2,2,-8,3,2,'bookshelf')
+        p.line(-6,2,8,-4,8,'bookshelf')
+        p.set(-4,2,2,'flower_pot')
+        p.set(-5,2,2,'white_carpet')
+    elif service == 'inn':
+        for x in (-9,-4):
+            p.post(x,2,2,4,POST)
+        p.line(-9,4,2,-4,2,slab('spruce',True))
+        for x in (-8,-6,-4):
+            p.set(x,5,2,'flower_pot')
+        p.set(-5,2,2,'cake')
+        p.line(-8,2,8,-5,8,'red_carpet')
+    else: # bakehouse
+        for x in (-8,-6,-4):
+            flour(p,x,2,8)
+        p.line(-9,4,2,-3,2,slab('spruce',True))
+        for x in (-9,-3):
+            p.post(x,2,2,3,FENCE)
+
+
 def shop(p, service, job, i):
     frame(p, 14, 10, 13, levels=2, variant=i, tone=(PLASTER, LIME, 'terracotta', 'sandstone')[i % 4])
     dormers = (((1, -5), (1, 5)), ((-1, 0),), (), ((1, 0), (-1, -5), (-1, 5)))[i % 4]
@@ -151,7 +230,6 @@ def shop(p, service, job, i):
     doorway(p, service, service, 'corners', (0, 1, 9))
     home(p, service, job, 'corners', -8, -5)
     p.fill(-10, 1, -8, -10, 4, -2, OAK)
-    p.fill(-9, 1, -7, -5, 3, -7, 'bookshelf')
     p.fill(-4, 1, -7, -4, 4, -4, OAK)
     p.line(-9, 1, -2, -8, -2, OAK)
     p.set(-9, 2, -2, lamp(False))
@@ -161,7 +239,10 @@ def shop(p, service, job, i):
         flour(p, -8, 2, 2)
     else:
         counter(p, service, service, 'corners', -6, 2)
-    p.line(-8, 1, 5, -4, 5, stair('oak', 'south'))
+    # Keep the existing bench footprint so the same street map also
+    # works in quarters that were built before the interior pass.
+    seat='oak' if service in ('inn','bread','books') else 'dark_oak'
+    p.line(-8, 1, 5, -4, 5, stair(seat,'south'))
     p.line(-9, 1, 8, -4, 8, slab('oak', True))
     p.set(-9, 1, 8, OAK)
     p.set(-9, 2, 8, lamp(False))
@@ -178,6 +259,7 @@ def shop(p, service, job, i):
         p.set(-13, 2, 1, lamp(False))
         p.set(-13, 2, 6, 'potted_fern')
     flight(p, 11, 3)
+    fittings(p, service)
     showcase(p, service, top)
     # Public upstairs reading, factoring, and dining rooms.
     p.line(-3, 7, -6, -3, 5, 'bookshelf')

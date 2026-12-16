@@ -168,7 +168,14 @@ final class Muster {
             }
         }
     }
+    // A municipal guard loses his post in the very turn the banner
+    // changes. A later death of that body cannot deplete its successor.
     boolean ended(Retainer u){
+        if(u.campaign==0){
+            if(u.slot<2000||u.slot>=2500)return false;
+            var town=f.sim.town((u.slot-2000)/8);
+            return town==null||town.occupier!=u.house();
+        }
         var b=f.sim.battle(u.campaign);
         if(b==null||!b.alive(u.company,u.member)||(u.company==0?b.attacker:b.defender)!=u.house())return true;
         // A distant observer may still see a former road segment when the column
@@ -183,7 +190,7 @@ final class Muster {
         for(var it=watch.active.values().iterator();it.hasNext();){
             Retainer r=it.next();
             r.reviewOpponent();
-            if(!r.dismissedPatrol()&&(r.campaign==0||!ended(r)))continue;
+            if(!r.dismissedPatrol()&&!ended(r))continue;
             if(r.isAlive()){r.setTarget(null);r.discard();}it.remove();
         }
     }

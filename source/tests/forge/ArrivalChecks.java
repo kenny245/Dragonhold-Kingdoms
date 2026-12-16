@@ -1,0 +1,110 @@
+package realm.kingdoms;
+
+import java.util.*;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.*;
+import com.google.gson.*;
+import net.minecraft.nbt.*;
+import net.minecraft.world.level.storage.DimensionDataStorage;
+import net.minecraft.util.datafix.DataFixers;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.TicketType;
+import net.minecraft.tags.FluidTags;
+import net.minecraft.util.Unit;
+import net.minecraft.world.entity.MoverType;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.phys.Vec3;
+import static realm.kingdoms.ForgeCheck.say;
+
+/** Headless physical gate checks. The visitor is initially staged just outside
+ * each gate. Movement after staging uses collisions, not a navigability flag. */
+final class ArrivalChecks {
+    private static boolean tidal(WorldChecks x,Site site){
+        var docks=CityPlan.of(site).points.stream().filter(p->p.kind().equals("dock")).toList();
+        if(site.variant()==2){
+            x.verify(docks.isEmpty(),"no marked sea passage inland");
+            return false;
+        }
+        x.verify(docks.stream().anyMatch(p->p.profile().equals("inlet")),"harbour opening");
+        var shoulder=site.at(7,1,292);
+        CityChecks.load(x,shoulder,2);
+        x.verify(Watch.clear(x.w,shoulder),"clear quay");
+        for(int z=292;z<=308;z++){
+            int span=z<=303?6:2;
+            for(int i=-span;i<=span;i++){
+                var pos=site.at(i,-1,z);
+                x.verify(x.w.getFluidState(pos).is(FluidTags.WATER),"wet entrance "+pos);
+                for(int j=1;j<=2;j++){
+                    var above=pos.above(j);
+                    x.verify(x.w.getBlockState(above).getCollisionShape(x.w,above).isEmpty(),"headroom "+above);
+                }
+            }
+        }
+        say("GEO-04 physical shore 156 authored source columns and 25 natural cells, two clear above");
+        return true;
+    }
+    private static void protects(WorldChecks x,String name,java.util.function.Consumer<JsonObject> damage)throws Exception{
+        var tag=x.f.ledger.save(new CompoundTag());
+        var root=JsonParser.parseString(new String(tag.getByteArray("History"),StandardCharsets.UTF_8)).getAsJsonObject();
+        damage.accept(root);
+        tag.putByteArray("History",root.toString().getBytes(StandardCharsets.UTF_8));
+        var path=Files.createTempDirectory(Path.of(System.getProperty("check.sandbox")),"missing-"+name);
+        var file=path.resolve(Ledger.KEY+".dat");
+        var wrapped=new CompoundTag();wrapped.putInt("DataVersion",2975);wrapped.put("data",tag);
+        NbtIo.writeCompressed(wrapped,file.toFile());
+        var bytes=Files.readAllBytes(file);
+        for(int i=0;i<2;i++){
+            var db=new DimensionDataStorage(path.toFile(),DataFixers.getDataFixer());
+            var invalid=BookIO.open(db,path,Ledger.KEY,n->Ledger.read(n,x.watch.chart.sites),Ledger::new);
+            x.verify(invalid==null,"refuse "+name);
+            db.save();
+            x.verify(Arrays.equals(bytes,Files.readAllBytes(file)),"preserve "+name);
+        }
+    }
+    private static void records(WorldChecks x)throws Exception{
+        var source=x.f.ledger.save(new CompoundTag());
+        var copy=Ledger.read(source,x.watch.chart.sites);
+        x.verify(copy.sim.convoys.lanes.size()==7&&copy.sim.outworks.plans.size()>=4,"complete roster");
+        protects(x,"route",o->o.getAsJsonObject("convoys").getAsJsonArray("lanes").remove(0));
+        protects(x,"bothPermits",o->{
+            var list=o.getAsJsonObject("outworks").getAsJsonArray("plans");
+            list.remove(0);list.remove(0);
+        });
+        protects(x,"permits",o->o.remove("outworks"));
+        protects(x,"cursor",o->o.getAsJsonObject("outworks").getAsJsonArray("plans").get(0).getAsJsonObject().remove("cursor"));
+        protects(x,"signature",o->o.getAsJsonObject("outworks").getAsJsonArray("plans").get(0).getAsJsonObject().remove("signature"));
+        say("MIG-02 five truncated registers rejected twice, original files preserved");
+    }
+    static void run(WorldChecks x,boolean pilot)throws Exception{
+        if(pilot)records(x);
+        var cities=x.watch.chart.sites.stream().filter(p->p.type()==0&&p.house()>0&&p.house()<=7&&
+            (!pilot||p.house()==3||p.house()==7)).toList();
+        x.verify(cities.size()==(pilot?2:7),"mapped capitals");
+        x.verify(x.watch.chart.continent&&x.f.sim.continent,"new world");
+        for(var site:cities){
+            x.verify(site.districts(),"expected full city "+site);
+            var mid=site.waypoint();
+            int dx=site.dx(0,-1),dz=site.dz(0,-1);
+            var entry=mid.offset(-dx*3,0,-dz*3);
+            var end=mid.offset(dx*3,0,dz*3);
+            CityChecks.load(x,mid,1);
+            var host=x.host;
+            host.moveTo(entry.getX()+.5,entry.getY(),entry.getZ()+.5,180+90*site.turn(),0);
+            x.verify(x.w.noCollision(host),"entrance start "+site+" "+entry);
+            for(int i=0;i<30;i++){
+                host.move(MoverType.SELF,new Vec3(.2*dx,-.1,.2*dz));
+                x.verify(host.isAlive()&&Math.abs(host.getY()-mid.getY())<=1.1&&!host.isInLava(),"entrance in use "+site);
+            }
+            var status=x.watch.landmarks.inspect(site);
+            say("GEO-03 arrival "+x.w.getSeed()+" "+site+" start="+entry+" through="+mid+
+                " target="+end+" actual="+host.blockPosition()+" "+status);
+            x.verify(end.distToCenterSqr(host.position())<1.5&&status.valid(),"physical entrance "+site+" "+host.position());
+            x.watch.book.discover(site);x.f.sim.outworks.visit(site.house(),x.f.sim.turn);
+            x.w.getChunkSource().removeRegionTicket(TicketType.START,new ChunkPos(mid),2,Unit.INSTANCE);
+            if(site.house()==5)tidal(x,site);
+        }
+        x.f.changed();
+        say("GEO-03 "+x.w.getSeed()+" gates PASS cities="+cities.size()+" checks="+x.checked+" loaded="+
+            x.w.getChunkSource().getLoadedChunksCount()+" cached="+CityPlan.cached());
+    }
+}

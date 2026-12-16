@@ -4,6 +4,8 @@ from marches import *
 from approach import open_space,footing
 from collections import deque
 
+POST_PHASES=(1,4,4,5,5)
+
 class Charter(Plan):
     def __init__(self,realm):
         self.rank=0
@@ -187,10 +189,17 @@ class Charter(Plan):
                 self.set(x,4,z,'lantern hanging=true')
     def export(self):
         self.camp();self.farms();self.yard();self.market();self.walls();self.finish()
-        col=co.defaultdict(list);palette={}
         self.sanity()
         from approach import district_routes
         for stage in range(1,7):district_routes(self,stage)
+        f=io.BytesIO()
+        columns=self.write(f)
+        d=DATA/'border';d.mkdir(exist_ok=True,parents=True)
+        (d/f'{self.owner}.dkf').write_bytes(f.getvalue())
+        print(self.owner,len(self.cells),columns,'households',len(self.beds),'districts',co.Counter(self.log.values()))
+    def write(self,f,magic=b'DKF2'):
+        """Write the common header and ordered columns of an already drawn plan."""
+        col=co.defaultdict(list);palette={}
         for (x,y,z),v in sorted(self.cells.items()):
             if x< -28 or x>28 or abs(z)>28 or not 0<=y<52:raise ValueError((x,y,z,v))
             if v.endswith('_fence'):
@@ -198,12 +207,11 @@ class Charter(Plan):
                     nb=self.get(x+a,y,z+b)
                     if nb.endswith(('_fence','_planks','_bricks','_wood')) or '_log' in nb:v+=' '+d+'=true'
             col[x,z].append((self.log[x,y,z],y,palette.setdefault(v,len(palette))))
-        f=io.BytesIO()
         def pack(fmt,*a):f.write(struct.pack('>'+fmt,*a))
         def text(s):
             v=s.encode('ascii');pack('H',len(v));f.write(v)
-        pack('4sB',b'DKF2',len(self.posts))
-        for j,v in enumerate(self.posts):pack('7b',(1,4,4,5,5)[j],*v)
+        pack('4sB',magic,len(self.posts))
+        for j,v in enumerate(self.posts):pack('7b',POST_PHASES[j],*v)
         pack('B',len(self.beds))
         for rank,(job,*fields) in zip(self.cabin,self.beds):
             text(job);pack('8b',rank,*fields)
@@ -214,9 +222,7 @@ class Charter(Plan):
             rank=min(row[0] for row in parts)
             pack('bbBB',x,z,rank,len(parts))
             for stage,y,v in parts:pack('BBH',max(rank,stage),y,v)
-        d=DATA/'border';d.mkdir(exist_ok=True,parents=True)
-        (d/f'{self.owner}.dkf').write_bytes(f.getvalue())
-        print(self.owner,len(self.cells),len(col),'households',len(self.beds),'districts',co.Counter(self.log.values()))
+        return len(col)
     def sanity(self):
         for i,(job,x,y,z,bx,bz,jx,jz) in enumerate(self.beds):
             assert self.get(jx,y+1,jz).startswith(jobs[job]),(self.h,job,self.get(jx,y+1,jz))

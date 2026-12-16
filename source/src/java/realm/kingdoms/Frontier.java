@@ -47,12 +47,7 @@ final class Frontier {
         geo.roaming=terrain!=null;geo.scouting=geo.roaming&&!terrain.complete();
         chart.recording=true;
         if(sim.continent&&sim.convoys.lanes.isEmpty()){
-            int[][] gates=new int[11][];
-            for(var site:chart.sites)if(site.type()==0&&site.house()!=0){
-                var p=site.waypoint();
-                gates[site.house()]=new int[]{p.getX(),p.getZ()};
-            }
-            for(int h=1;h<=7;h++)sim.convoys.connect(h,gates);
+            sim.convoys=routes(chart.sites);
             ledger.setDirty();
         }
         workers=new Labour(this);works=new Masonry(this);causeway=new Causeway(this);muster=new Muster(this);
@@ -60,6 +55,16 @@ final class Frontier {
         knownHeir=sim.realms[0].peers.line.heir;
         yards=new YardWorks(this);
         reserve();
+    }
+    static Convoys routes(List<Site> sites){
+        int[][] gates=new int[11][];
+        for(var site:sites)if(site.type()==0&&site.house()!=0){
+            var p=site.waypoint();
+            gates[site.house()]=new int[]{p.getX(),p.getZ()};
+        }
+        var book=new Convoys();
+        for(int h=1;h<=7;h++)book.connect(h,gates);
+        return book;
     }
     void reserve(){
         int[] points=new int[2*sim.towns.size()];int i=0;
@@ -353,6 +358,7 @@ final class Frontier {
                 ix++;
             }
             if(!t.invalidWork()&&!watch.court.stopped(t)){
+                if(sim.contest(t.id)==null)Counters.duty(watch,t,site,plan);
                 workers.collect(t,plan);
                 causeway.build(t);
             }
@@ -371,13 +377,7 @@ final class Frontier {
     void send(ServerPlayer p){Chronicle.send(p,this);}
     void remove(UUID uuid){synced.remove(uuid);royal.remove(uuid);}
     boolean obsolete(Retainer unit){
-        if(muster.released(unit))return true;
-        if(unit.campaign!=0)return muster.ended(unit);
-        if(unit.route&&unit.orderExpiry<=world.getGameTime())return true;
-        if(unit.slot>=2000&&unit.slot<2500){
-            var t=sim.town((unit.slot-2000)/8);
-            return t==null||unit.house()!=t.occupier;
-        }
-        return false;
+        return muster.released(unit)||muster.ended(unit)||
+            unit.campaign==0&&unit.route&&unit.orderExpiry<=world.getGameTime();
     }
 }

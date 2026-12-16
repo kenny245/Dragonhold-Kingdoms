@@ -1,0 +1,2 @@
+start home_reopen 0 0
+guide home_atlas 0 0 J CAPTURE TAB CAPTURE Y CAPTURE ESCAPE TAB J

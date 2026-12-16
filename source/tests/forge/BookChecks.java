@@ -107,6 +107,27 @@ final class BookChecks {
         return root.getAsJsonObject("people").getAsJsonObject(OWNER.toString())
             .getAsJsonObject("houses").getAsJsonObject("0");
     }
+    private void reliefClock()throws Exception{
+        var court=new CourtBook();
+        var seat=new Justice.Place(0,0,0,0,"龙冠堡");
+        var act=new Justice.Testimony(OWNER,seat,0,0,"居民",30000)
+            .add(true,true,false,true).add(true,true,false,true);
+        act.tell(new UUID(71,2),true);
+        court.law.report(act,seat,true,List.of(seat),e->{});
+        check(court.law.pay(OWNER,0,36000,e->{})&&court.law.peek(OWNER,0).debt==1,"one instalment left");
+        for(int edition:new int[]{1,2}){
+            // No runners or letters. Both formats write the time of the last instalment.
+            court.law.edition=edition;
+            var law=CourtBook.load(nbt(court)).law;
+            var file=law.peek(OWNER,0);
+            check(file.debt==1&&file.quoteStamp()==36000&&file.readyAt()==37200&&
+                law.relief(OWNER,0,37199)==Justice.Relief.COOLDOWN&&!law.pay(OWNER,0,37199,e->{})&&
+                law.pay(OWNER,0,37200,e->{})&&file.debt==0,"restored relief clock v"+edition);
+            invalidCourt("missingPaidAt"+edition,change(court,"Cases",o->crown(o).remove("paidAt")));
+            invalidCourt("nullPaidAt"+edition,change(court,"Cases",o->crown(o).add("paidAt",JsonNull.INSTANCE)));
+        }
+        say("ECO-06 MIG-02 court v1/v2 paid 36000, blocked 37199, ready 37200, missing/null originals intact");
+    }
     private static CompoundTag edited(SavedData source,String field,Consumer<JsonObject> edit){
         var tag=nbt(source);
         var tree=JsonParser.parseString(new String(tag.getByteArray(field),StandardCharsets.UTF_8)).getAsJsonObject();
@@ -122,7 +143,7 @@ final class BookChecks {
         return l;
     }
     private static JsonObject first(JsonObject root){return root.getAsJsonArray("towns").get(0).getAsJsonObject();}
-    private static void preGovernment(JsonObject root){
+    static void preGovernment(JsonObject root){
         root.remove("annals");root.remove("diplomacy");
         for(var entry:root.getAsJsonArray("towns")){
             var a=entry.getAsJsonObject().getAsJsonObject("accounts");
@@ -255,6 +276,7 @@ final class BookChecks {
         invalidFrontier("stringFlag",change(sample(),"History",o->o.addProperty("charter","true")));
         invalidFrontier("overflowClock",change(sample(),"History",o->o.add("clock",JsonParser.parseString("18446744073709551616"))));
         invalidCourt("stringLoyalty",change(sovereign(false),"Cases",o->crown(o).addProperty("loyalty","36")));
+        reliefClock();
         var kept=Ledger.read(nbt(travelling())).sim.town(1);
         check(kept.escortLosses==1&&kept.residents==4,"valid escort mask retained");
         say("CP2-fix1 exact field checks PASS "+count);

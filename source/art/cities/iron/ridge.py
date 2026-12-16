@@ -2,7 +2,8 @@
 CityPlan's per-column foundation joins the bottommost block to the natural substrate.
 """
 from math import sin
-from marches import bark, lamp, stair
+from marches import bark, lamp, slab, stair
+from .fittings import STONE, CAST, tally
 from .stone import (BRICK, TILE, CUT, RIB, BOOT, BRASS, BLUE, ASH, LIGHT, grain,
                     beacon, arch, crest, drop, loot, room)
 
@@ -253,6 +254,12 @@ def chamber(p):
         p.line(2, 1, -6, 10, -6, RIB)
         for x in (2, 6, 10):
             p.set(x, 2, -6, lamp(False))
+        tally(p, 4, 1, -6, STONE)
+        tally(p, 8, 1, -6, CAST)
+        p.set(3, 2, -6, 'chiseled_stone_bricks')
+        p.set(5, 2, -6, slab('andesite'))
+        p.set(7, 2, -6, 'chiseled_deepslate')
+        p.set(9, 2, -6, 'polished_blackstone_wall')
         crest(p, 6, 5, -7)
         loot(p, 'sealed_assay', 'rare', 'haulway', 6, 1, -4)
         p.mark('sight','side_exit', (13,1,0),'tunnel',district='haulway')

@@ -31,7 +31,24 @@ final class ServiceChecks {
         int h=Character.digit(phase.charAt(phase.length()-1),10);
         var site=x.watch.chart.sites.stream().filter(s->s.house()==h&&s.type()==0).findFirst().orElseThrow();
         var t=new TownTrade(x);
+        var identity=t.inventory.resolveSibling("horse-id.txt");
         var p=x.host;
+        if(phase.startsWith("worldServicesMount")){
+            var id=UUID.fromString(java.nio.file.Files.readString(identity));
+            t.restore();
+            x.w.setDayTime(6000);x.w.updateSkyBrightness();
+            t.select(h,"stable");
+            var pen=t.counter.paddock();
+            CityChecks.restore(x,pen,id);
+            x.verify(x.w.getEntity(id) instanceof Horse animal&&p.getUUID().equals(animal.getOwnerUUID()),
+                "returned to the same owned horse");
+            var page=t.market.open(p,t.pos,t.counter).view();
+            var row=page.rows().stream().filter(r->r.id().equals("horse")).findFirst().orElseThrow();
+            x.verify(!t.market.book.mounts.containsKey(id)&&row.reason()!=FROZEN&&row.left()==1&&
+                t.market.book.sequence==10,"reopened horse sale settled without repetition");
+            say("ECO-04 "+phase+" PASS original="+id+" receipts=10 left=1 status="+row.reason());
+            return;
+        }
         if(java.nio.file.Files.isRegularFile(t.inventory))t.restore();
         say("BLD-02 services "+site);
         var bag=p.getInventory();
@@ -73,6 +90,7 @@ final class ServiceChecks {
         t.select(h,"stable");t.act("horse",1,DELIVERED);
         var horses=x.w.getEntitiesOfClass(Horse.class,new AABB(t.counter.paddock()).inflate(3));
         x.verify(horses.size()==1&&p.getUUID().equals(horses.get(0).getOwnerUUID()),"one horse");
+        java.nio.file.Files.writeString(identity,horses.get(0).getUUID().toString());
         t.select(h,"inn");t.act("guest_room",1,DAY);
         x.w.setDayTime(16000);x.w.updateSkyBrightness();
         var spawn=p.getRespawnPosition();

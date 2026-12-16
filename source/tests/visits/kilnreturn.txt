@@ -1,0 +1,4 @@
+look clay_pillar 6 0 220 1 55 271 -13 4000
+look clay_racks 6 0 239 11 48 27 34 5800
+walk h6_0_ochre_cart 6 0 ochre_cart 2900
+observe h6_return 6 0 gc
