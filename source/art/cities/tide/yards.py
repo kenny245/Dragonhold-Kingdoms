@@ -1,5 +1,5 @@
 """The two working ends of the city. The intervening lanes carry raw and finished goods."""
-from marches import bark, front, lamp, slab, stair
+from marches import bark, lamp, slab, stair
 from .houses import house
 from .joinery import (BEAM, BRONZE, COPPER, IVORY, SILL, TEAL, VERDIGRIS, bollard,
                       bureau, crates, hip, rack, salon, sling)

@@ -1,5 +1,5 @@
 """The copper lantern and the north court. Their galleries are reached by stairs."""
-from marches import bark, front, lamp, slab, stair
+from marches import bark, lamp, slab, stair
 from .houses import house
 from .joinery import (BEAM, BRONZE, COPPER, IVORY, SILL, TEAL, VERDIGRIS, bollard,
                       bureau, chest, crates, hip, lantern, panel, salon, stairwell, vault)
@@ -128,6 +128,7 @@ def lighthouse_jetty(p):
         p.line(2,1,1,6,1,slab(p.wood,True))
         p.line(2,1,2,6,2,stair(p.wood,'south'))
         p.set(6,2,1,lamp(False))
+    p.slabbox(-45,133,-37,139,0,IVORY)
     p.mark('relief','petition',(-41,1,136),'watch',district='sound')
     p.mark('sight','lantern_foot',(39,1,150),'beacon',district='sound')
 
@@ -248,6 +249,9 @@ def cabinet(p):
         p.line(x,7,17,x,20,bark(BEAM,'z'))
         lantern(p,x,19,7)
         p.set(x,9,20,BRONZE)
+    for x in (-2,2):
+        p.set(x,8,17,'shroomlight')
+        p.set(x,0,21,'sea_lantern')
     p.mark('door','audience_hall',(0,1,16),'palace',district='court')
     p.mark('court','assembly',(0,1,0),'audience',district='court')
     p.mark('landmark','sea_dais',(0,1,21),'court',district='court')
