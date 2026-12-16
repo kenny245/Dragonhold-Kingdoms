@@ -438,6 +438,8 @@ final class WorldChecks {
     }
     void run(String phase)throws Exception{
         if(Set.of("worldGrain","worldIron","worldLamp").contains(phase)){new TownTrade(this).run(phase);return;}
+        if(phase.startsWith("worldDuty")){WorkdayChecks.run(this,phase);return;}
+        if(phase.startsWith("worldSeam")){SeamChecks.run(this,phase);return;}
         if(phase.startsWith("worldSpacing")){VillageContacts.run(this,phase);return;}
         if(phase.startsWith("worldRevisit")){RevisitChecks.run(this,phase);return;}
         if(phase.startsWith("worldSupply")){SupplyChecks.run(this,phase);return;}

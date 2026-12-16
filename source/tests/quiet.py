@@ -147,6 +147,7 @@ if __name__=='__main__':
   'grainRoad':[('worldGrain','worldIron','worldLamp')],
   'convoys':[('worldRoute','worldRouteDue','worldRouteReturn')],
   'markets':[('worldCity','worldCityReopen')],
+  'marketShifts':[(f'worldDuty{h}',) for h in (3,7)],
   'pilotGates':[('worldMapPilot',)],
   'sevenGates':[('worldMapGates',)],
   'continental':[('worldMap','worldMapReopen')],

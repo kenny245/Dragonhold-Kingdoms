@@ -109,7 +109,7 @@ public final class Counters {
     }
     private static boolean intact(Watch w,Site site,Blueprint plan,CityPlan.Point point){
         var at=point.at();var stand=point.feet(site);
-        if(!Watch.loaded(w.world,stand,0)||!w.world.getBlockState(stand.above()).getCollisionShape(w.world,stand.above()).isEmpty())
+        if(!Watch.loaded(w.world,stand,0)||!Watch.clear(w.world,stand))
             return false;
         var column=plan.column(at.getX(),at.getZ());
         for(int i=0;i<column.heights.length;i++)if(column.heights[i]==at.getY())
