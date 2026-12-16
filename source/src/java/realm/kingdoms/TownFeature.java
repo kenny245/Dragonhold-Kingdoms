@@ -125,7 +125,7 @@ public final class TownFeature extends Feature<NoneFeatureConfiguration> {
                     if((s.getBlock() instanceof LeavesBlock&&!s.getValue(LeavesBlock.PERSISTENT)||
                        s.is(Blocks.GRASS)||s.is(Blocks.TALL_GRASS)||s.is(Blocks.FERN)||s.is(Blocks.LARGE_FERN)||
                        s.is(Blocks.SWEET_BERRY_BUSH)||s.is(BlockTags.LOGS)||s.is(Blocks.VINE)||
-                       p.districts()&&(s.is(MOSSY_COBBLESTONE)||s.is(POINTED_DRIPSTONE)))&&
+                       p.districts()&&(s.is(MOSSY_COBBLESTONE)||s.is(Blocks.POINTED_DRIPSTONE)))&&
                        (Registry.BLOCK.getKey(s.getBlock()).getNamespace().equals("minecraft")||GroundCover.growth(s))&&!s.hasBlockEntity()
                        &&gen.ensureCanWrite(pos))gen.setBlock(pos.immutable(),AIR.defaultBlockState(),FLAGS);
                 }
