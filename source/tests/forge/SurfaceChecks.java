@@ -3,6 +3,7 @@ package realm.kingdoms;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.*;
 import net.minecraft.world.level.material.Fluids;
+import net.minecraft.world.level.levelgen.structure.BoundingBox;
 import static realm.kingdoms.ForgeCheck.say;
 
 /** Seed 42. Inspect the same columns as the saved field, port and high pass
@@ -36,6 +37,11 @@ final class SurfaceChecks {
         }
         say("BLD-01 forest workshop timbers="+checked+" lost="+changed+" lava="+lava+" fire="+fire);
         x.verify(checked>1000&&changed==0&&lava==0&&fire==0,"intact woodland shop "+hearth);
+        var shallow=BoundingBox.fromCorners(hearth.offset(-15,-7,-15),hearth);
+        var deep=BoundingBox.fromCorners(hearth.offset(-15,-55,-15),hearth.below(48));
+        x.verify(site.usesGround(shallow,false)&&!site.usesGround(deep,false)&&site.usesGround(deep,true),
+            "buried lakes remain possible and surface structures retain whole-column checks");
+        say("BLD-01 woodland PASS controls="+x.checked);
     }
     static void run(WorldChecks x,boolean old){
         x.verify(x.w.getSeed()==42&&x.watch.chart.continent,"continental regression seed");
