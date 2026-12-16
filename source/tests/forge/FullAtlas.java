@@ -40,6 +40,29 @@ final class FullAtlas {
         for(int i=0;i<100;i++)m.note(i%8,-1,4,m.town(i%32+1),
             "远山长谷 · 先锋作战后暂缓施工，受援队伍已抵达本镇，余粮转运至王都，旧任已卸任，新领主接管。");
         var read=Ledger.read(ledger.save(new CompoundTag())).sim;
+        report(a,read,"P3 CP8");
+        // Exercise the same crowded report with every P4 permit and lane populated.
+        read.continent=true;
+        int[][] gates=new int[11][];
+        for(int i=1;i<=9;i++)gates[i]=new int[]{-11500+2250*i,10900-1900*i};
+        for(int h=1;h<=7;h++){
+            read.convoys.connect(h,gates);
+            for(int i=1;i<=2;i++){
+                var y=new Outworks.Yard();
+                y.house=h;y.number=i;y.total=8192;y.cursor=8191;y.signature=Long.MAX_VALUE;
+                y.x=y.blockedX=gates[h][0]+120*i;y.y=y.blockedY=121;y.z=y.blockedZ=gates[h][1];
+                y.seen=18000;y.paid=19990;y.hold=Outworks.Hold.OCCUPIED;
+                read.outworks.plans.add(y);
+            }
+        }
+        for(var route:read.convoys.lanes){
+            route.sent=read.turn;route.due=read.turn+route.duration();route.departures=1;route.need=3;
+        }
+        read.outworks.validate(read.turn);
+        read.convoys.validate(read.turn);
+        report(a,read,"P4");
+    }
+    private static void report(Scenario a,Expanse read,String label){
         var buf=new FriendlyByteBuf(Unpooled.buffer());
         try{
             var plain=Chronicle.view(read);
@@ -50,7 +73,14 @@ final class FullAtlas {
             String text=new String(plain,StandardCharsets.UTF_8);
             a.ok(!text.contains("migrantIds")&&!text.contains("\"health\"")&&!text.contains("\"person\"")&&
                 !text.contains("promisedTo")&&!text.contains(new UUID(987,1).toString()),"private identities and wounds absent");
-            say("P3 CP8 full atlas bytes="+plain.length+" 32 fiefs, 32 levies, 64 live waybills, 96 local lots, 100 notices");
+            if(read.continent){
+                a.ok(view.outworks.plans.size()==14&&view.outworks.get(7,2).cursor==8191&&
+                    view.convoys.lanes.size()==7&&view.convoys.lanes.stream().allMatch(Convoys.Lane::moving),"public works and routes");
+                a.ok(!text.contains("\"signature\"")&&!text.contains("\"need\"")&&!text.contains("\"annals\""),
+                    "private signatures, orders and annals absent");
+            }
+            say(label+" full atlas bytes="+plain.length+" 32 fiefs, 32 levies, 64 live waybills, 96 local lots, 100 notices"+
+                " permits="+view.outworks.plans.size()+" lanes="+view.convoys.lanes.size());
         }finally{buf.release();}
     }
 }
