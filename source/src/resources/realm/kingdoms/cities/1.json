@@ -1,10 +1,10 @@
 [
   {
-    "blocks": 226027,
+    "blocks": 227829,
     "columns": 129229,
     "files": {
-      "1-0-A.dki": "5385aec3aeafa64f87ba6b09010cea16c2e97166ca57eddb9d9f2d0b7c9ca51f",
-      "1-0-A.dks": "2924801c3e0882eeaba03bb01b5bce31598c08fc0033465d719ac89cebc34732"
+      "1-0-A.dki": "9b599982e3570f71a6616f4d3c69bf81899036123091596efdae8347a344c125",
+      "1-0-A.dks": "76d97798b9d61856bc502b9d0eac68115946e09c0341f9a907424137389decda"
     },
     "house": 1,
     "markers": {
@@ -25,16 +25,16 @@
       "sight": 52
     },
     "site": "capital",
-    "states": 156,
+    "states": 212,
     "tiles": 575,
     "variant": "A"
   },
   {
-    "blocks": 227135,
+    "blocks": 228937,
     "columns": 129229,
     "files": {
-      "1-0-B.dki": "0535e7523e1a3a77f4854bf79df70f2b0311ae23b2ce3e2c70f27d4bd9b0a99d",
-      "1-0-B.dks": "34f7b0cc49c295e4393dc4e1373854e483b498da0bb560ad139af0435ac1a209"
+      "1-0-B.dki": "79b3d1ceb9772712d4a3a5f39b5bf580fe45d3b5e8ec4c372187f62c72fba947",
+      "1-0-B.dks": "f4dfb3b1c0b678dd4836c97fa62c15979d607fe33c58a6beef13ef45c1e02f96"
     },
     "house": 1,
     "markers": {
@@ -55,7 +55,7 @@
       "sight": 52
     },
     "site": "capital",
-    "states": 156,
+    "states": 212,
     "tiles": 575,
     "variant": "B"
   },
