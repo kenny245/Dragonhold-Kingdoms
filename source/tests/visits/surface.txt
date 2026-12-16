@@ -1,0 +1,8 @@
+look slope_upper 1 0 10 13 -135 180 22 5400
+look slope_floor 1 0 7 5 -140 209 -9 5600
+look council_step 1 0 40 5 -128 198 -3 6400
+look council_back 1 0 48 5 -128 162 -3 6400
+look ridge_return 7 0 196 4 23 182 -10 5300
+look slab_exit 7 0 9 1 -61 198 -26 6300
+look stone_vein 7 0 2 4 -54 166 -16 5200
+look tunnel_lamp 7 0 13 1 -55 165 -12 6900
