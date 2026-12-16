@@ -9,11 +9,16 @@ from math import sin,cos,pi,hypot
 from functools import lru_cache
 import csv, argparse
 
-SIGHTS=('shelf','bed','table','loom','chest','barrel','lantern','bell','grindstone','lectern','furnace','campfire','cauldron',
-        'smoker','candle','flower','potted','map','brewing_stand','anvil','composter','melon','pot','hay','glass','carpet')
+SIGHTS=('shelf','_bed','table','loom','barrel','bell','grindstone','lectern','furnace','campfire','cauldron',
+        'smoker','candle','flower','potted','brewing_stand','anvil','composter','melon','pot','hay','_ice',
+        '_wool','iron_bars','lightning_rod','_plate','rail','chain','beehive','cartography','fletching','smithing')
 @lru_cache(None)
 def furnishing(code):
-    return any(name in code for name in SIGHTS)
+    name=block(code)
+    if any(part in name for part in SIGHTS):return 4
+    if name.endswith(('lantern','chest','_carpet')):return 2
+    return 0
+
 # Minecraft yaw, oriented south to north.
 DIRECTIONS=[
     [(round(-sin(i*pi/16)*r),round(cos(i*pi/16)*r)) for r in range(1,13)]
@@ -33,38 +38,46 @@ def interior(plan,door):
         x,z,d=q.popleft()
         if (x,z) in seen:continue
         seen.add((x,z))
-        if d>7 or not clear(state(x,y,z)) or not clear(state(x,y+1,z)):continue
+        if d>10 or not clear(state(x,y,z)) or not clear(state(x,y+1,z)):continue
         if d>0 and not floor(state(x,y-1,z)):continue
         if floor(state(x,y-1,z)) and state(x,y+1,z)=='air':
             overhead=roof(x,z)
-            value=(10 if overhead else 0)+min(4,overhead)-abs(d-3.5)
+            value=(10 if overhead else 0)+min(5,overhead)-abs(d-6)
             candidates.append((value,x,z,d))
         for dx,dz in [(0,1),(-1,0),(0,-1),(1,0)]:q.append((x+dx,z+dz,d+1))
     order=sorted(candidates,reverse=True)
     if not order:return (*door.stand,180,0,0,0)
     best=None
-    for _,x,z,dist in order[:15]:
+    desks={m.at for m in plan.markers.values() if m.kind=='shop' and m.district==door.district}
+    for _,x,z,dist in order[:48]:
+        if not roof(x,z):continue
         rays=[]
         for path in DIRECTIONS:
-            length=0; interesting=0; under=0
-            for dx,dz in path:
+            length=0; interest=0; under=0
+            for r,(dx,dz) in enumerate(path,1):
                 a,b=x+dx,z+dz
                 if roof(a,b):under+=1
-                feet=state(a,y,b)
-                head=state(a,y+1,b)
-                if furnishing(head) or furnishing(feet):interesting+=1
-                if not clear(head) and 'glass' not in head or head.split(' ')[0].endswith('_door'):break
+                feet=state(a,y,b);head=state(a,y+1,b)
+                # Windows and doors end this interior. A table, display or work
+                # surface at knee height should be visible at a useful distance.
+                if r>=2:
+                    score=max(furnishing(feet),furnishing(head))
+                    if (a,y,b) in desks:score+=5
+                    if head=='air' and floor(feet) and not floor(state(a,y+2,b)):
+                        score+=1
+                    interest+=score*(1 if 3<=r<=8 else .55)
+                if not clear(head) or block(head).endswith('_door'):break
                 length+=1
-            rays.append((length,under,interesting))
-        for i in range(0,32,2):
-            front=rays[i]
-            if front[0]<2:continue
+            rays.append((length,under,min(interest,15)))
+        for i in range(32):
+            if rays[i][0]<3:continue
             score=0
             for j in range(-4,5):
                 n,r,a=rays[(i+j)%32]
-                score+=(min(n,7)*.7+min(r,5)*1.2+min(a,2)*1.55-(4 if n>9 and r<=2 else 0))*(1.5 if abs(j)<2 else 1)
-            score+=min(6,front[0])+min(6,roof(x,z))
-            line=(score,x,y,z,round(i*11.25),3 if roof(x,z)<6 else -5,dist,roof(x,z))
+                quality=min(n,6)+min(r,5)*.8+a*1.45-(4 if n>9 and r<=2 else 0)
+                score+=quality*(1.5 if abs(j)<2 else 1)
+            score+=min(6,rays[i][0])+min(6,roof(x,z))
+            line=(score,x,y,z,round(i*11.25),8 if roof(x,z)<7 else 2,dist,roof(x,z))
             if best is None or line[0]>best[0]:best=line
     if best:return best[1:]
     _,x,z,d=order[0]
