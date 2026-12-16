@@ -1,5 +1,7 @@
 # Dragonhold Kingdoms · 龙冠诸国
 
+> Local P4 candidate. See the [build instructions](source/README.md) and [checkpoint record](source/P4.md). The download link below still points to the published 1.2.3 release.
+
 [简体中文](README.md)　·　English　·　[Download the 1.2.3 JAR](https://github.com/kenny245/Dragonhold-Kingdoms/releases/download/v1.2.3/DragonholdKingdoms-1.2.3-forge-1.18.2.jar)　·　[Release notes](https://github.com/kenny245/Dragonhold-Kingdoms/releases/tag/v1.2.3)　·　[SHA-256](SHA256SUMS)　·　[Report an issue](https://github.com/kenny245/Dragonhold-Kingdoms/issues)
 
 **Minecraft Java 1.18.2 · Forge 40.3.12 · Java 17 · Singleplayer**

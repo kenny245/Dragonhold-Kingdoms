@@ -1,5 +1,7 @@
 # 龙冠诸国 · Dragonhold Kingdoms
 
+> 本地 P4 候选分支。七国王都、商路、边镇和王廷的使用方法见[第一次远行](source/P4-PLAY.md)，开发与验证见[检查点记录](source/P4.md)。下列下载链接仍指向已发布的 1.2.3。
+
 简体中文　·　[English](README.en.md)　·　[下载 1.2.3 模组 JAR](https://github.com/kenny245/Dragonhold-Kingdoms/releases/download/v1.2.3/DragonholdKingdoms-1.2.3-forge-1.18.2.jar)　·　[更新说明](https://github.com/kenny245/Dragonhold-Kingdoms/releases/tag/v1.2.3)　·　[SHA-256](SHA256SUMS)　·　[反馈问题](https://github.com/kenny245/Dragonhold-Kingdoms/issues)
 
 **Minecraft Java 1.18.2 · Forge 40.3.12 · Java 17 · 单人游戏**
