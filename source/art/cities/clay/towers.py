@@ -1,8 +1,8 @@
 """Gate houses, the water clock and the stepped royal terrace."""
-from marches import bark, front, lamp, slab, stair
+from marches import bark, front, lamp, stair
 from .courts import EARTH, RUST, SEAL, LIME, TILE, PAVE, CUT, TIMBER, rim, jamb
-from .fabric import (SHADE, GUILD, WATER, SUN, POST, BEAM, RED, LIT, ACCENT, CREAM,
-                     ashlar, patio_floor, vault, frieze, stair_run, screen,
+from .fabric import (WATER, SUN, POST, BEAM, RED, LIT, ACCENT, CREAM,
+                     ashlar, patio_floor, vault, frieze, stair_run,
                      light, pendant, sitting, chest, bench, canopy, palm, portico)
 from .streets import grade
 from .houses import house
@@ -277,7 +277,7 @@ def palace(p):
             jamb(p,0,0,face)
         light(p,(x+X)//2,-216,h+15)
     for x in (-27,68):
-        for z in (-237,-214,-199):
+        for z in (-237,-214):
             with p.here(x,h,z):
                 palm(p,0,0,8,fruit=(z==-237))
     # Offset garden walls and pools of shade frame the open palace stairs.

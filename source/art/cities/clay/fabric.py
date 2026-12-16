@@ -1,6 +1,6 @@
 """Masonry shared by the sunny courts. Coordinates in this file are floor-relative."""
 from marches import bark, front, lamp, slab, stair, jobs, DIR, step
-from .courts import EARTH, RUST, SEAL, LIME, CUT, PAVE, TILE, TIMBER, rim, jamb, private_room
+from .courts import EARTH, RUST, SEAL, LIME, CUT, PAVE, TILE, TIMBER, rim, private_room
 
 SHADE = 'sunshade'
 INN = 'caravanserai'

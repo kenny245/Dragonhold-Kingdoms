@@ -1,8 +1,8 @@
 """Red Clay Village, Sand Gate and additive decoration of the six Charter phases."""
 from marches import bark, front, lamp, slab, stair
-from .courts import EARTH, RUST, SEAL, LIME, CUT, PAVE, TILE, rim
-from .fabric import (BEAM, POST, LIT, RED, CREAM, ashlar, bench, sitting,
-                     light, chest, palm, canopy, screen, frieze)
+from .courts import EARTH, RUST, LIME, CUT, PAVE, TILE, rim
+from .fabric import (BEAM, POST, LIT, RED, ashlar,
+                     light, chest, palm, frieze)
 from .streets import reach
 from .houses import house, living
 from .towers import tower, portal
@@ -63,7 +63,7 @@ def village(p):
         living(p,'village_spinner',VILLAGE,'shepherd',7,7,'cloth','textile','sun_fibre')
     with p.here(-26,0,-26):
         living(p,'village_farmer',VILLAGE,'farmer',7,8,'fruit','patio','kitchen_jar')
-    with p.here(-9,0,-26):
+    with p.here(-10,0,-26):
         living(p,'village_glazier',VILLAGE,'mason',7,7,'glass','gallery')
     with p.here(20,0,-25):
         living(p,'village_jars',VILLAGE,'leatherworker',9,9,'jars','tower')
@@ -121,6 +121,8 @@ def keep(p):
         well(p)
     palm(p,-23,6,7)
     palm(p,24,11,8)
+    for x in (-3,3):
+        light(p,x,26)
     p.mark('gate','sand_rear',(0,1,-26),'cart',district=KEEP)
     p.mark('landmark','sand_twins',(0,1,26),'paired_towers',district=KEEP)
     for i,(x,z,X,Z) in enumerate(((-1,25,-1,8),(2,25,2,8),

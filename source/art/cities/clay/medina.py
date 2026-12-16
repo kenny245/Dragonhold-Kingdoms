@@ -1,9 +1,9 @@
 """The low courts. Shade, cloth, food, glass and pottery identify each approach."""
-from marches import bark, front, lamp, stair, slab
-from .courts import (DYE,POTS,EARTH,RUST,SEAL,LIME,CUT,PAVE,TILE,TIMBER,
+from marches import bark, lamp, stair
+from .courts import (DYE,POTS,EARTH,RUST,CUT,PAVE,TILE,TIMBER,
                      workshops,rim,jamb)
-from .fabric import (SHADE, INN, GUILD, HOMES, KILNS, WATER, SUN,
-                     BEAM, POST, LIT, RED, CREAM, WALL, light, chest, pendant,
+from .fabric import (SHADE, INN, GUILD, HOMES, WATER, SUN,
+                     BEAM, POST, LIT, light, chest,
                      palm, bench, sitting, screen, canopy, portico, frieze)
 from .houses import house,living
 from .towers import city_gate

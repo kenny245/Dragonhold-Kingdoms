@@ -5,6 +5,7 @@ from .towers import palace, public_works
 from .medina import shade, guilds, caravan, craftsmen, wells, roof_crossing, guards
 from .outskirts import kilns, groves, yards
 from .settlements import village, keep, border
+from .gardens import high_gardens, low_gardens
 
 
 def tours(p):
@@ -55,8 +56,10 @@ def tours(p):
 
 def capital(p):
     ground(p)
+    high_gardens(p)
     roads(p)
     channels(p)
+    low_gardens(p)
     vault_walk(p)
     shade(p)
     craftsmen(p)
