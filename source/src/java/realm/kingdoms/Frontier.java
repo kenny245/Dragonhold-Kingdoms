@@ -374,13 +374,7 @@ final class Frontier {
     void send(ServerPlayer p){Chronicle.send(p,this);}
     void remove(UUID uuid){synced.remove(uuid);}
     boolean obsolete(Retainer unit){
-        if(muster.released(unit))return true;
-        if(unit.campaign!=0)return muster.ended(unit);
-        if(unit.route&&unit.orderExpiry<=world.getGameTime())return true;
-        if(unit.slot>=2000&&unit.slot<2500){
-            var t=sim.town((unit.slot-2000)/8);
-            return t==null||unit.house()!=t.occupier;
-        }
-        return false;
+        return muster.released(unit)||muster.ended(unit)||
+            unit.campaign==0&&unit.route&&unit.orderExpiry<=world.getGameTime();
     }
 }
