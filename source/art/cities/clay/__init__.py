@@ -4,6 +4,7 @@ from .streets import ground, roads, channels, vault_walk, grade
 from .towers import palace, public_works
 from .medina import shade, guilds, caravan, craftsmen, wells, roof_crossing, guards
 from .outskirts import kilns, groves, yards
+from .settlements import village, keep, border
 
 
 def tours(p):
@@ -77,5 +78,9 @@ def build(p,kind,variant):
         raise ValueError(('unknown clay terrain',variant))
     if kind=='capital':
         capital(p)
+    elif kind=='village':
+        village(p)
+    elif kind=='keep':
+        keep(p)
     else:
         raise ValueError(('unknown clay settlement',kind))
