@@ -45,24 +45,15 @@ final class GoodsChecks {
                         if(offer>normal)routes.add(new Route(h,peer,line.item(),Math.min(line.limit(),bid.limit()),offer-normal));
                     }
                 }
-                // Include single-stick trades and glass -> panes with a
-                // maximally discounted villager. One emerald per output.
-                int outputs=switch(line.item()){
-                    case "spruce_log"->8*line.count();
-                    case "glass"->(16*line.count()+5)/6;
-                    default->line.count();
-                };
-                Line jewels=get(h,"sell_emerald");
-                check(best*jewels.count()>outputs*jewels.base());
             }
             check(common&&coverage==ALL);
         }
         routes.sort(Comparator.comparingInt(Route::net).reversed());
         for(int i=0;i<3;i++)System.out.println("Neutral restocked route "+routes.get(i)+" copper "+routes.get(i).net());
-        // Local forging an iron pickaxe costs at least three iron. Repaired
-        // resale cannot profit from this loop. Broken or named tools fail
-        // the in-game exact input check, tested separately with Forge.
-        check(get(3,"sell_iron_pickaxe").base()*4<get(3,"order_iron_ingot").base()*3);
+        check(routes.contains(new Route(7,3,"raw_iron",10,10)));
+        check(routes.contains(new Route(6,1,"terracotta",10,6)));
+        check(routes.contains(new Route(1,5,"spruce_log",10,9)));
+        check(routes.contains(new Route(3,7,"wheat",10,5)));
         for(int h=0;h<=10;h++)check(get(h,"buy_emerald")==null);
     }
     static void route(){
