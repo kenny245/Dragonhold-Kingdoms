@@ -10,6 +10,8 @@ import net.minecraft.network.chat.TranslatableComponent;
 import net.minecraft.world.*;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.GameRules;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.event.TickEvent;
@@ -69,7 +71,8 @@ public final class Tour {
  static LampRun lamp;
  static ReadAtlas atlas;
  static Ride ride;
- static BlockPos sod;
+ static BlockPos ledge;
+ static Block surface;
  static SurvivalWalk travel;
  static final List<Long> frameTimes=new ArrayList<>();
  static final java.util.concurrent.ConcurrentLinkedQueue<Long> ticks=new java.util.concurrent.ConcurrentLinkedQueue<>();
@@ -174,7 +177,7 @@ public final class Tour {
     if(morning||cmd[0].equals("trade")||cmd[0].equals("serve")||cmd[0].equals("reach"))mark("start");
     log("begin "+String.join(" ",cmd));
     site=site(n(2),n(3));
-    if(campaign()&&!Set.of("start","kelp","harvest","travel","reach","trade","guide","sod","lamp","foot","hop").contains(cmd[0]))
+    if(campaign()&&!Set.of("start","kelp","harvest","travel","reach","trade","guide","sod","rock","lamp","foot","hop").contains(cmd[0]))
         throw new IllegalStateException("No staging in campaign "+cmd[0]);
     switch(cmd[0]){
         case "start" -> {
@@ -212,15 +215,17 @@ public final class Tour {
             travel.start(name,target,0,1);
             log("reach "+cmd[4]+" "+target);next(8);
         }
-        case "sod" -> {
-            // One grass block at a natural cave exit. This is never an
-            // option for a city route, a marked site or a player's world.
-            sod=new BlockPos(n(4),n(5),n(6));
-            expect(campaign()&&mc.gameMode.getPlayerMode()==GameType.SURVIVAL&&mc.level.getBlockState(sod).is(net.minecraft.world.level.block.Blocks.GRASS_BLOCK),"natural bank");
-            for(var point:Gazette.client.chart())expect(Math.abs(point.x()-sod.getX())>point.envelope()||
-                Math.abs(point.z()-sod.getZ())>point.envelope(),"outside every settlement");
+        case "sod", "rock" -> {
+            // Aim and hold the normal survival key at one named natural
+            // obstruction outside settlements, only in a disposable trip.
+            ledge=new BlockPos(n(4),n(5),n(6));
+            surface=mc.level.getBlockState(ledge).getBlock();
+            boolean bank=cmd[0].equals("sod")?surface==Blocks.GRASS_BLOCK:surface==Blocks.STONE||surface==Blocks.DIORITE;
+            expect(campaign()&&mc.gameMode.getPlayerMode()==GameType.SURVIVAL&&bank,"natural bank");
+            for(var point:Gazette.client.chart())expect(Math.abs(point.x()-ledge.getX())>point.envelope()||
+                Math.abs(point.z()-ledge.getZ())>point.envelope(),"outside every settlement");
             expect(Chronicle.current!=null&&Chronicle.current.towns.stream().noneMatch(t->
-                Math.abs(t.x-sod.getX())<=72&&Math.abs(t.z-sod.getZ())<=72),"outside every town");
+                Math.abs(t.x-ledge.getX())<=72&&Math.abs(t.z-ledge.getZ())<=72),"outside every town");
             Shopping.freeHand(mc);
             expect(mc.player.getMainHandItem().isEmpty(),"empty hand");
             next(38);
@@ -463,15 +468,17 @@ public final class Tour {
             }else if(age>160)halt("dry landing");
         }
         case 38 -> {
-            if(!mc.level.getBlockState(sod).is(net.minecraft.world.level.block.Blocks.GRASS_BLOCK)){
+            var found=mc.level.getBlockState(ledge);
+            if(!found.is(surface)){
                 mc.options.keyAttack.setDown(false);
-                if(!mc.level.getBlockState(sod).isAir()){halt("unexpected bank");return;}
-                log("dug one grass block at "+sod+" using empty hand");
+                if(!found.isAir()){halt("unexpected bank");return;}
+                log("dug one "+surface+" at "+ledge+" using empty hand");
                 shot(name);next(4);
-            }else if(age>160||!Shopping.aim(mc,sod,.45)){
+            }else if(age>240||!mc.player.getMainHandItem().isEmpty()||!Shopping.aim(mc,ledge,.45)){
                 mc.options.keyAttack.setDown(false);halt("bank not in reach");
-            }else if(age>4&&mc.hitResult instanceof net.minecraft.world.phys.BlockHitResult hit&&hit.getBlockPos().equals(sod)){
-                mc.options.keyAttack.setDown(true);
+            }else{
+                mc.options.keyAttack.setDown(age>4&&mc.hitResult instanceof net.minecraft.world.phys.BlockHitResult hit&&
+                    hit.getBlockPos().equals(ledge));
             }
         }
         case 41 -> {

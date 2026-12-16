@@ -1,0 +1,28 @@
+# Only for the logged return trip in seed 42, starting on the shelf at (-1371,44,840).
+# Follow the south wall around the shaft. Only a bare hand is used to cut the six natural steps.
+start new_cavern_route 0 0
+hop stone_rim 0 0 -1370 45 841
+foot hollow_east 0 0 -1353 41 866 2 1
+foot tunnel_turn 0 0 -1353 41 881 2 1
+foot south_edge 0 0 -1375 46 896 1 2
+foot dry_floor 0 0 -1394 45 899 1 1
+foot around_drop 0 0 -1408 44 896 2 3
+foot below_shaft 0 0 -1428 45 881 0 0
+rock lower_step 0 0 -1429 46 881
+foot lower_rise 0 0 -1429 47 882 0 0
+rock lower_shelf 0 0 -1429 48 883
+foot lower_run 0 0 -1429 50 885 0 0
+rock overhang 0 0 -1429 52 886
+foot lower_corner 0 0 -1429 51 886 0 0
+rock inner_step 0 0 -1430 52 886
+foot inner_turn 0 0 -1430 52 886 0 0
+rock inner_shelf 0 0 -1430 53 887
+foot middle_pass 0 0 -1429 53 888 0 0
+foot white_stone 0 0 -1428 57 893 0 0
+rock upper_step 0 0 -1428 58 894
+foot stone_sill 0 0 -1427 61 894 0 0
+hop span 0 0 -1429 61 894
+foot opening 0 0 -1431 60 892 0 0
+foot back_to_sky 0 0 -1438 64 893 1 1
+foot high_ground 0 0 -1444 76 869 5 8
+foot fir_tops 0 0 -1400 82 820 7 12
