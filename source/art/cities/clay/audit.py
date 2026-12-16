@@ -107,6 +107,8 @@ def traffic(p,stretch,radius,height):
 
 
 def lanes(p):
+    for _,x,y,z,X,Z in p.posts:
+        traffic(p,(x,z,X,Z,0),0,2)
     if p.kind:
         n=37 if p.kind==1 else 29
         traffic(p,(0,-n,0,n,2),2,5)
@@ -115,8 +117,6 @@ def lanes(p):
         traffic(p,a,2,5)
     for a in LANES:
         traffic(p,a,1,3)
-    for r,x,y,z,X,Z in p.posts:
-        traffic(p,(x,z,X,Z,0),0,2)
     for dx in (-1,0,1):
         # Continuous, three-wide roof route. No jumping onto the parapets.
         for x,z,X,Z in ((-40,84+dx,-23,84+dx),(-23+dx,84,-23+dx,88),
@@ -204,10 +204,18 @@ def controls(p,seen):
             assert sum(p.get(x+a,y-1,z+b) not in ('air','sand','gravel','grass_block','stone','dirt')
                        for a,b in ((0,0),*STEP.values()))>=3
         if m.kind=='door':
-            assert any((x+a,y,z+b) in seen and (x-a,y,z-b) in seen for a,b in STEP.values()),(
+            def two_steps(dx,dz):
+                q=m.stand
+                for _ in range(2):
+                    q=next((t for t in moves(p.cells,q)
+                            if t[0]==q[0]+dx and t[2]==q[2]+dz),None)
+                    if q is None:
+                        return False
+                return True
+            assert any(two_steps(a,b) and two_steps(-a,-b) for a,b in ((0,1),(1,0))),(
                 'sealed threshold',m)
         if m.kind=='home':
-            assert 'part=head' in p.get(*m.at),m
+            assert 'part=head' in p.get(*m.at) and p.get(*m.stand)=='air',m
     assert {q for q,s in p.cells.items() if block(s)=='chest'}=={
         m.at for m in p.markers.values() if m.kind=='loot'}
     for job,x,y,z,bx,bz,jx,jz in p.beds:
@@ -378,6 +386,35 @@ def seams(cells,anchor):
     return counts
 
 
+def views(p,seen):
+    """Static camera feet and five unobstructed lines. No simulation of draw distance."""
+    if p.kind:
+        return
+    from math import floor as rounded_down
+    palace=grade(p.variant,-225)
+    middle=grade(p.variant,-125)
+    low=grade(p.variant,-57)
+    cameras=((-32,1,278),(-31,1,254),(-31,1,245),(-14,1,182),(-31,1,93),
+             (278,1,-5),(253,1,-5),(239,1,-5),(205,1,-5),(-128,1,-7),
+             (-117,1,-7),(-49,1,89),(-10,1,84),(-31,1,98),(-221,1,122),
+             (14,8,110),(23,palace+1,-218),(13,palace+8,-225),
+             (23,palace+15,-219),(-4,palace+36,-220),(-36,middle-7,-127),
+             (67,low+29,-53),(23,grade(p.variant,-178)+1,-178))
+    assert not set(cameras)-seen,('bad camera',set(cameras)-seen)
+    sun=(23,palace+30,-224)
+    for source,target in ((cameras[0],sun),(cameras[2],sun),
+                          (cameras[3],(-14,8,100)),(cameras[3],(-10,11,99)),
+                          (cameras[7],(74,low+32,-57))):
+        x,y,z=source
+        eye=(x+.5,y+1.62,z+.5)
+        finish=tuple(v+.5 for v in target)
+        distance=int(5*max(abs(a-b) for a,b in zip(eye,finish)))
+        assert p.get(*target)!='air',('missing landmark',target)
+        for i in range(distance):
+            at=tuple(rounded_down(a+(b-a)*i/distance) for a,b in zip(eye,finish))
+            assert at==target or transparent(p.get(*at)),('sight line',source,target,at,p.get(*at))
+
+
 def country(kind,variant,tiles=False,output=None):
     p=make(6,kind,variant)
     counts=check(p)
@@ -387,6 +424,7 @@ def country(kind,variant,tiles=False,output=None):
     columns=supports(p.cells)
     before=reachable(p.cells,p.markers['south'].stand)
     places=controls(p,before)
+    views(p,before)
     places.update(journeys(p))
     print('  columns',columns,'reachable',len(before),'water',Counter(p.cells.values())['water'])
     del before

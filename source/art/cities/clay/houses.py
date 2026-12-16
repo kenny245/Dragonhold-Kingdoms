@@ -31,7 +31,7 @@ def living(p, key, district, job, w, d, goods, shape, loot=None):
     jamb(p,shift,d,0)
     p.mark('door',key+'_door',(shift,1,d),shape+'_home',district=district)
     chamber(p,-2,-d+6,0,key,district,job)
-    sitting(p,-3,d-3,0)
+    sitting(p,-4 if shape=='textile' else -3,d-3,0)
     bench(p,4,-d+1,0,1,goods)
     pendant(p,2,-d+3,5,4)
     pendant(p,shift,d-2,5,4)
@@ -47,8 +47,9 @@ def living(p, key, district, job, w, d, goods, shape, loot=None):
         p.post(w-1,0,2,8,'bricks')
         p.set(w-1,9,0,slab('brick'))
         for z in (-1,d-2):
-            p.post(2,z,1,5,POST)
-            p.line(2,5,z,w-1,z,BEAM)
+            support=4 if shape=='patio' else 2
+            p.post(support,z,1,5,POST)
+            p.line(support,5,z,w-1,z,BEAM)
         if shape=='patio':
             screen(p,-w+1,-1,7,d-1,RUST)
             p.fill(-w+1,1,d-1,-5,2,d-1,'bookshelf')
