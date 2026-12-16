@@ -52,3 +52,22 @@ Remove-Item Env:P4_REOPEN -ErrorAction SilentlyContinue
 - `banks` 是新街区收口回归镜头。用种子 42 重新开局，先跑 `dockrun`，再从该副本重开。记录两处蜂巢旧坐标、交易廊立柱、麦田和石路、原废弃传送门。无头服务器另用 `python -B tests/quiet.py reuse worldSurface` 在原麦田旁实际更新水流十次。`inland` 用种子 −5186373324478313344 复查内陆港的车道、封头和柜台。`tidefolios` 与 `firfolios` 分别针对 42 的碧潮港 A 和寒枝堡 B。
 - `P4_LANG` 设为 `zh_cn` 或 `en_us`。分辨率用 `P4_WIDTH`、`P4_HEIGHT`，界面比例用 `P4_SCALE`。`baseline` 取 1.2.3 市区热样本，`terrain` 分别以两版在相同的绝对坐标取样。`P4_LEGACY=true` 只用于在 `.build` 已有 1.2.3 原包时测试原版接口子集，不能让旧包打开新版写过的世界。
 - 新旧程序或资源切换后重新 `compile`，并按实际变体重导路线。渲染时长见 `frame.tsv`，整合服刻时长见 `server.tsv`，每行是步骤名与逐个微秒样本。不同试验的并发负载必须另记。
+
+## 核对旧路网和完工现场
+
+`python -B tests/visits/inventory.py --complete` 从成品中解出 29 套布局、全部地址和路线，分别叠加两处扩建及两处同时完工的实物。入口、营业点和原路线折点须继续可达。`.build/inventory` 包含工程清单和去色轮廓，其中有隐藏奖励坐标，不随模组发送给玩家。
+
+`python -B tests/visits/continuity.py $cp5 $jar` 比较已有 DKC1 地址、职业户位、原始路网、柜台、已发放扩建任务和八套旧边镇图纸。输入是两个已经构建的 JAR，只读比对，不进入存档。
+
+用工程试验保存的实际完工结果复查画面。先按本页说明编译客户端驱动，再从 `source` 运行以下命令。第一条准备工地的指令只生成无头游戏副本，成功后会输出针对该样本的环境和图形命令。重访只打开样本的另一个副本。一个国家的两处预留地各取两个视角。六期边镇从接入完整六期施工的 CP7 使用相应的 `border` 批次。进度和物资以各阶段无头日志为准。图像单独检验地形、门面和现场完成效果。
+
+```powershell
+$env:DK_TEST_SEED='42'
+python -B tests/quiet.py compile
+python -B tests/visits/growth.py yard 3
+if ($LASTEXITCODE) { throw 'Yard reconstruction failed' }
+$env:P4_SEED='42'
+$env:P4_REOPEN='yard3_base'
+python -B tests/visits/visit.py game yard3
+Remove-Item Env:P4_REOPEN -ErrorAction SilentlyContinue
+```

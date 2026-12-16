@@ -70,6 +70,26 @@ def walking_distances(plan):
     return distances
 
 
+def yards(plan,name):
+    """An obstruction on one plot must not make the other plot a dead end."""
+    from copy import copy
+    tasks=plan.additions[0]+plan.additions[1]
+    assert len(dict(tasks))==len(tasks) and not any(q in plan.cells for q,_ in tasks),name
+    for phases in ((1,), (2,), (1,2)):
+        expanded=copy(plan)
+        expanded.cells=plan.cells.copy()
+        for n in phases:expanded.cells.update(plan.additions[n-1])
+        reached=walking_distances(expanded)
+        for m in plan.markers.values():
+            if not m.phase or m.phase in phases or m.kind=='extension':
+                if m.stand not in reached:raise ValueError(('yard interrupts access',name,phases,m.id,m.stand))
+        for route,stops in plan.routes.items():
+            for q in stops:
+                if q not in reached:raise ValueError(('yard interrupts walk',name,phases,route,q))
+        yield (name,'+'.join(map(str,phases)),len(expanded.cells)-len(plan.cells),len(reached))
+        del reached,expanded
+
+
 def audit(path,directory,full):
     directory.mkdir(exist_ok=True,parents=True)
     with ZipFile(path) as z:
@@ -78,7 +98,7 @@ def audit(path,directory,full):
         names=z.read(PREFIX+'cities/index.txt').decode('ascii').splitlines()
         countries=json.loads(z.read(PREFIX+'crowns.json'))
         labels=[json.loads(z.read(f'assets/dragonkingdoms/lang/{lang}.json')) for lang in ('en_us','zh_cn')]
-    footprints=[];marks=[];jobs=[];runs=[];outlines=[];keys=set()
+    footprints=[];marks=[];jobs=[];runs=[];outlines=[];keys=set();growth=[]
     for name in names:
         a,b,v=name.split('-')
         h,t=int(a),int(b)
@@ -124,6 +144,7 @@ def audit(path,directory,full):
             assert {m.profile for m in p.markers.values()if m.kind=='shop'}==set(SERVICES)
             assert count['door']>=24 and 24<=len(homes)<=40 and len(p.routes)>=3
             assert all(0<n<=8192 for n in p.yards)
+            if full:growth.extend(yards(p,name))
             outlines.append((cityname+' '+v,silhouette(p.cells,0),silhouette(p.cells,2)))
         covered=sum(1 for x,y,z in p.cells if floor(p.cells[x,y,z]) and
             clear(p.cells.get((x,y+1,z),'air')) and clear(p.cells.get((x,y+2,z),'air')))
@@ -138,6 +159,7 @@ def audit(path,directory,full):
     csv_table(directory,'markers.csv','variant_id plan district id kind profile phase at stand steps_from_gate',marks)
     csv_table(directory,'addresses.csv','plan district id occupation stand bed work',jobs)
     csv_table(directory,'trails.csv','plan route from to steps ascent waypoints',runs)
+    if growth:csv_table(directory,'additions.csv','plan completed added_blocks reachable_positions',growth)
     outline(directory,outlines)
     sha=hashlib.sha256(path.read_bytes()).hexdigest()
     (directory/'package.sha256').write_text(sha+'  '+path.name+'\n',encoding='ascii')

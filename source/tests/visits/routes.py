@@ -214,10 +214,14 @@ def packed_plan(path, house, kind, variant):
     for _ in range(read('B')[0]):
         name=text()
         routes[name]=[read('3h') for _ in range(read('H')[0])]
-    counts=[]
-    for _ in range(3):  # structural anchors and two future additions
-        counts.append(read('H')[0])
-        stream.seek(8*counts[-1],1)
+    stream.seek(8*read('H')[0],1)  # current street anchors
+    additions=[]
+    for _ in range(2):
+        work=[]
+        for _ in range(read('H')[0]):
+            x,y,z,state=read('3hH')
+            work.append(((x,y,z),palette[state]))
+        additions.append(work)
     tiles = [read('bbIH') for _ in range(read('H')[0])]
     if stream.read(1):
         raise ValueError(('trailing point data',stem))
@@ -243,7 +247,7 @@ def packed_plan(path, house, kind, variant):
     print('packed',stem,len(cells),'cells',len(tiles),'tiles',
           'dki='+sha256(index).hexdigest()[:12], 'dks='+sha256(data).hexdigest()[:12])
     return SimpleNamespace(cells=cells,markers=markers,routes=routes,beds=beds,patrols=patrols,
-                           yards=counts[1:],panels=len(tiles))
+                           yards=list(map(len,additions)),additions=additions,panels=len(tiles))
 
 
 def main():

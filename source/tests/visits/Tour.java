@@ -216,6 +216,15 @@ public final class Tour {
             position(boat?site.at(7,1,292):ride.where,ride.yaw,0,n(8),false);
             next(36);
         }
+        case "yard" -> {
+            mc.options.hideGui=true;
+            var mark=CityPlan.of(site).points.stream().filter(m->m.kind().equals("extension")&&
+                m.profile().equals(cmd[4])).findFirst().orElseThrow();
+            int dx=site.dx(n(5),n(6)),dz=site.dz(n(5),n(6));
+            var camera=mark.feet(site).offset(dx,14,dz);
+            position(camera,(float)Math.toDegrees(Math.atan2(dx,-dz)),26,n(7),true);
+            next(5);
+        }
         case "camera" -> {
             mc.options.hideGui=true;
             position(new BlockPos(n(4),n(5),n(6)),n(7),n(8),n(9),true);
