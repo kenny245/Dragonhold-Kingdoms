@@ -3,7 +3,6 @@ package realm.kingdoms;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.*;
-import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.ai.memory.WalkTarget;
@@ -165,9 +164,6 @@ public final class Counters {
             var counter=townStall(w,t,site,plan,shop,desk);
             if(counter==null||!(counter.merchant() instanceof Villager seller))continue;
             var home=plan.homes.get(shop.slot()).home();
-            var job=seller.getBrain().getMemory(MemoryModuleType.JOB_SITE).orElse(null);
-            if(job==null||job.dimension()!=w.world.dimension()||
-                !job.pos().equals(site.at(home.jobX(),home.floor()+1,home.jobZ())))continue;
             var target=site.at(home.x(),home.floor()+1,home.z());
             if(!Watch.loaded(w.world,target,2)||!Watch.clear(w.world,target)||
                w.court.response.unsafe(target)||w.court.response.unsafe(seller.blockPosition()))continue;
@@ -197,8 +193,13 @@ public final class Counters {
     }
     /** A public stall and its household desk share one inventory through vacancies and changes of flag. */
     private static Counter local(Watch w,Expanse.Town t,Site site,Blueprint.Bed home,int slot,int services,boolean ready){
-        LivingEntity keeper=ready&&Landmarks.house(w.world,site,home)&&!w.court.stopped(t)?
+        Villager keeper=ready&&Landmarks.house(w.world,site,home)&&!w.court.stopped(t)?
                 villager(w,w.book.household(t.id,slot)):null;
+        if(keeper!=null&&t.layout!=0){
+            var job=keeper.getBrain().getMemory(MemoryModuleType.JOB_SITE).orElse(null);
+            if(job==null||job.dimension()!=w.world.dimension()||
+                !job.pos().equals(site.at(home.jobX(),home.floor()+1,home.jobZ())))keeper=null;
+        }
         return new Counter(Justice.FRONTIER+t.id,slot,t.builder,t.occupier,services,keeper,null,null,t.seal);
     }
 
