@@ -1,5 +1,6 @@
 """Street fronts, working rooms and upper rooms of the medina."""
 from marches import bark, front, lamp, slab, stair
+from .fittings import fitting
 from .courts import EARTH, RUST, SEAL, LIME, TILE, PAVE, CUT, rim, jamb
 from .fabric import (BEAM, POST, LIT, ACCENT, RED, CREAM, bed, chamber, light,
                      pendant, patio_floor, screen, vault, stair_run, canopy,
@@ -31,7 +32,8 @@ def living(p, key, district, job, w, d, goods, shape, loot=None):
     jamb(p,shift,d,0)
     p.mark('door',key+'_door',(shift,1,d),shape+'_home',district=district)
     chamber(p,-2,-d+6,0,key,district,job)
-    sitting(p,-4 if shape=='textile' else -3,d-3,0)
+    with p.here(-4 if shape=='textile' else -3,0,d-4):
+        fitting(p,key,goods)
     bench(p,4,-d+1,0,1,goods)
     pendant(p,2,-d+3,5,4)
     pendant(p,shift,d-2,5,4)
@@ -272,8 +274,14 @@ def house(p, key, district, job, w, d, goods, profile='', loft='shed', loot=None
             p.seat(x,1,d-2,'south')
             p.set(x,2,4,lamp(False))
             p.line(x,6,4,x,d-3,bark('acacia','z'))
-    else:
+    elif profile=='inn':
         sitting(p,-5,d-4)
+    else:
+        with p.here(-5,0,d-4):
+            fitting(p,key,goods)
+        # The narrow runner is the edge of the original carpet on the public walk.
+        p.line(-3,1,d-5,-3,d-3,'yellow_carpet')
+        p.set(-3,1,d-4,'cyan_carpet' if goods=='glass' else 'red_carpet')
     if loft:
         # Open well to the sky. It does not overlap the chimney or the guest bay.
         if profile not in ('inn','stable','smith') and goods!='glass':

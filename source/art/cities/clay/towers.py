@@ -6,6 +6,7 @@ from .fabric import (WATER, SUN, POST, BEAM, RED, LIT, ACCENT, CREAM,
                      light, pendant, sitting, chest, bench, canopy, palm, portico)
 from .streets import grade
 from .houses import house
+from .fittings import tower_hall
 
 
 def tower(p,key,district,levels,goods,*,loot=None,clock=False):
@@ -37,7 +38,7 @@ def tower(p,key,district,levels,goods,*,loot=None,clock=False):
                     pendant(p,a,b,6,4)
             if n==0:
                 bench(p,-r+1,-1,3,3,goods)
-                p.line(-2,1,3,1,5,'orange_carpet')
+                tower_hall(p,district,goods)
             elif n%2:
                 bench(p,0,1-r,0,2,'books' if clock else goods)
                 p.line(-1,1,3,1,4,'yellow_carpet')
