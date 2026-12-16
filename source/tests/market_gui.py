@@ -56,7 +56,15 @@ def compile_visit():
  with tempfile.TemporaryDirectory(dir=H) as stage:
   p=Path(stage)/'classes'
   dev=CACHE/'main-dev.jar'
-  quiet.compile_to([TEST/'desktop/TradeVisit.java'],p,[dev]+setup())
+  # Add just the fixture location after the ordinary world and loaded-chunk
+  # checks. Keep the live desk API, including hints, duties and treaty policy.
+  counters=Path(stage)/'Counters.java'
+  source=(ROOT/'src/java/realm/kingdoms/Counters.java').read_text(encoding='utf8')
+  anchor='        if(court==null||!Watch.loaded(court.world,pos,0))return null;'
+  if source.count(anchor)!=1:raise RuntimeError('Review the market fixture insertion point in Counters.find')
+  lookup='        var fixture=TradeVisit.stall(p,pos);if(fixture!=null)return fixture;'
+  counters.write_text(source.replace(anchor,anchor+'\n'+lookup),encoding='utf8')
+  quiet.compile_to([TEST/'desktop/TradeVisit.java',counters],p,[dev]+setup())
   quiet.pack(p,H/'visit-dev.jar')
   remap(H/'visit-dev.jar',H/'visit.jar','named','srg',CACHE/'official.jar',CACHE/'forge.jar',dev)
 def game(run,width,height,lang,scale):
@@ -77,9 +85,10 @@ def game(run,width,height,lang,scale):
   (world/'data/dragonhold.guard').write_bytes(bytes(672*672//8))
  (H/run).write_text(str(root),encoding='utf8')
  f=root/'mods'/jar
- # The fixture supplies one synthetic stall. Production code and the
- # real desk interaction run unchanged in the temporary client.
+ # Only the temporary client receives the extra stall.
  with zipfile.ZipFile(CACHE/jar) as source,zipfile.ZipFile(f,'w') as dest,zipfile.ZipFile(H/'visit.jar') as z:
+  if set(source.namelist()).intersection(z.namelist())!={'realm/kingdoms/Counters.class'}:
+   raise RuntimeError('Unexpected market fixture classes')
   for member in source.infolist():
    if member.filename!='realm/kingdoms/Counters.class':
     dest.writestr(member,source.read(member))
