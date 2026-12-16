@@ -71,7 +71,7 @@ final class Ledger extends SavedData {
         BookIO.require(n,Tag.TAG_BYTE_ARRAY,"History");
         BookIO.require(n,Tag.TAG_LONG_ARRAY,"FirstGrowth","Private");
         var raw=BookIO.json(n.getByteArray("History"),Expanse.FIRST_EDITION,Expanse.EDITION,
-            "turn","remainder","charter","realms","towns","wars","journeys","log","rejected","nextWar");
+            "turn","clock","remainder","charter","realms","towns","wars","journeys","log","rejected","nextWar");
         for(var r:raw.getAsJsonArray("realms"))BookIO.object(r,"id","grain","wood","stone","men","home","launches","treasury");
         // The two older releases predate precise edits and per-member rosters.
         // A partial *new* record cannot safely use their migration defaults.
@@ -122,7 +122,7 @@ final class Ledger extends SavedData {
         int index=0;
         for(var entry:raw.getAsJsonArray("towns")){
             var t=BookIO.object(entry,"id","builder","occupier","x","y","z","stage","residents",
-                "order","biome","azimuth","name","made","base","surveyed","preserve");
+                "order","biome","azimuth","name","made","base","surveyed","preserve","hold","frozen","reroutes");
             if(edition>=19)BookIO.object(t,"layout");
             if(roster)BookIO.object(t,"escortLosses");
             if(edition>=6)BookIO.object(t,"lord");

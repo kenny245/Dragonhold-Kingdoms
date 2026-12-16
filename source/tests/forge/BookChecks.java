@@ -280,7 +280,53 @@ final class BookChecks {
         var kept=Ledger.read(nbt(travelling())).sim.town(1);
         check(kept.escortLosses==1&&kept.residents==4,"valid escort mask retained");
         say("CP2-fix1 exact field checks PASS "+count);
-        cargoFields();marchFields();royalFields();waybillFields();promiseFields();
+        cargoFields();marchFields();royalFields();waybillFields();promiseFields();openWaybills();
+    }
+    private void openWaybills()throws Exception{
+        for(boolean levy:new boolean[]{true,false}){
+            var ledger=sample();var m=ledger.sim;var source=m.town(1);
+            int units=levy?50:20;
+            var action=levy?Decree.Action.DEMAND:Decree.Action.SUPPORT;
+            String key=levy?"tax":"aid";
+            check(Manors.appoint(m,1,source,17),"supplier");
+            source.local.grain=150;
+            check(Decree.request(m,source,action,levy?0:2,units).apply(m,1).isEmpty(),"issue "+key);
+            m.turn++;source.writ.step(m,source);
+            check(source.writ.state==Writ.State.ROAD&&source.local.grain==150-units,"dispatch "+key);
+            Function<JsonObject,JsonObject> account=o->o.getAsJsonArray("towns").get(levy?0:1)
+                .getAsJsonObject().getAsJsonObject("accounts");
+            invalidFrontier("roadMissing"+key,change(ledger,"History",o->account.apply(o).remove(key)));
+            invalidFrontier("roadAmount"+key,change(ledger,"History",o->
+                account.apply(o).getAsJsonObject(key).addProperty("amount",units-1)));
+            check(Manors.appoint(m,1,source,25),"governor changed after dispatch");
+            if(levy)m.realms[1].grain=343;
+            m=Ledger.read(nbt(ledger)).sim;
+            m.turn+=2;
+            var target=m.town(levy?1:2);
+            target.accounts.step(m,target);
+            if(levy){
+                check(m.town(1).writ.completed==7&&target.accounts.tax.remaining()==43,"partial receipt");
+                ledger.sim=m;
+                invalidFrontier("roadWrongReceipt",change(ledger,"History",o->first(o).getAsJsonObject("writ")
+                    .addProperty("completed",0)));
+                m=Ledger.read(nbt(ledger)).sim;
+                m.realms[1].grain-=50;target=m.town(1);
+            }
+            target.accounts.step(m,target);target.accounts.step(m,target);
+            check(m.town(1).writ.completed==units&&!m.town(1).writ.open()&&
+                (levy?m.realms[1].grain==343:target.relief==1),"one settlement "+key);
+        }
+        var book=sample();var t=book.sim.town(1);
+        t.stage=3;t.made=2;t.cursor=2;t.hold=Expanse.OBSTRUCTED;
+        check(Ledger.read(nbt(book)).sim.town(1).expansionPaused(),"blocked town kept its stop");
+        invalidFrontier("roadMissingHold",change(book,"History",o->first(o).remove("hold")));
+        invalidFrontier("roadNullHold",change(book,"History",o->first(o).add("hold",JsonNull.INSTANCE)));
+        t.stage=1;t.made=t.cursor=0;t.hold=Expanse.OPEN;t.surveyed=false;t.frozen=true;t.reroutes=1;
+        check(Ledger.read(nbt(book)).sim.town(1).awaitingSite(),"intact site request");
+        for(String name:List.of("reroutes","frozen"))
+            invalidFrontier("roadMissing"+name,change(book,"History",o->first(o).remove(name)));
+        invalidFrontier("roadNoClock",change(book,"History",o->o.remove("clock")));
+        say("MIG-02 active mandates, held work, unsited camp and frontier clock");
     }
     private void promiseFields()throws Exception{
         var book=sample();var m=book.sim;var town=m.town(1);

@@ -170,6 +170,14 @@ public final class Writ {
         if(action==null||state==null||t.fallen()||issued<0||issued>m.turn||reason==null||result==null||completed<0||
             proposed<completed||proposed>amount||state!=State.SENT&&state!=State.CLOSED&&reply==null)return false;
         if(deciding()&&(action==DEMAND||action==SUPPORT)&&t.lord==0)return false;
+        // A dispatched order can only close on its own still-moving waybill.
+        // The governor may have changed since dispatch.
+        if(state==State.ROAD){
+            var target=action==SUPPORT?m.town(choice):null;
+            var load=action==DEMAND?t.accounts.tax:target==null?null:target.accounts.aid;
+            if(load==null||!load.moving()||load.house!=t.occupier||load.from!=t.id||
+                load.sent<issued||load.amount!=proposed||load.received!=completed)return false;
+        }
         return switch(action){
             case DEMAND->amount==50;
             case SUPPORT->amount==20&&m.town(choice)!=null&&choice!=t.id;
