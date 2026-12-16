@@ -93,3 +93,18 @@ Remove-Item Env:P4_REOPEN -ErrorAction SilentlyContinue
 ```
 
 赤土货道仍为 2,104 步，碧潮港仍为 1,412 步。原地的柱墙应能在复查视角中看到，移动过程不拆墙或关停施工。原失败点在赫日城局部 (226, 1, 55)，本次世界坐标为 (−4342, 66, 5567)。
+
+### 林环堡工坊的邻区块回归
+
+种子 42 先用 `python -B tests/quiet.py reuse worldWoodland` 对照地基、主体木构与附近熔岩。再用 `python -B tests/quiet.py reuse woodlandOrders` 分别先请求北侧或南侧区块，退出后才补齐另一侧。启用冰火组合时加 `ice`。场景参数保持原名，测试目录分开。
+
+图形长测沿用本页的种子、画质和隔离设置。先生成 4 B 的逐门机位和步迹，再串联 `stagfolios.txt`、`rooms4B.txt`、`walk4B.txt` 和 `forestreturn.txt`。第一次在城外就位，完整走完环市、枝桥、林料道、誓环与村哨。最后返回王室工坊，以单独预算成交一次。比较退出后的测试世界，不能只看取景时的外墙或商人是否在岗。
+
+```powershell
+python -B tests/visits/rooms.py $jar 4 B
+python -B tests/visits/walks.py $jar 4 B
+Get-Content tests/visits/stagfolios.txt,.build/visits/rooms4B.txt,.build/visits/walk4B.txt,tests/visits/forestreturn.txt | Set-Content .build/visits/forestproof.txt -Encoding ascii
+Remove-Item Env:P4_REOPEN -ErrorAction SilentlyContinue
+$env:P4_SEED='42'
+python -B tests/visits/visit.py game forestproof
+```
