@@ -6,6 +6,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiComponent;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.TextComponent;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
@@ -31,9 +32,13 @@ public final class CounterHint {
             mc.options.keyShift.getTranslatedKeyMessage().getString());
         var g=event.getMatrixStack();
         int x=mc.getWindow().getGuiScaledWidth()/2,y=mc.getWindow().getGuiScaledHeight()/2+24;
-        String label=mc.font.plainSubstrByWidth(message,x*2-16);
-        int width=mc.font.width(label)/2+6;
-        GuiComponent.fill(g,x-width,y-3,x+width,y+12,0xcf172029);
-        GuiComponent.drawCenteredString(g,mc.font,label,x,y,0xfff3d49b);
+        var lines=mc.font.split(new TextComponent(message),Math.max(1,x*2-16));
+        int width=0;
+        for(var line:lines)width=Math.max(width,mc.font.width(line)/2+6);
+        GuiComponent.fill(g,x-width,y-3,x+width,y+1+11*lines.size(),0xcf172029);
+        for(var line:lines){
+            mc.font.drawShadow(g,line,x-mc.font.width(line)/2,y,0xfff3d49b);
+            y+=11;
+        }
     }
 }
