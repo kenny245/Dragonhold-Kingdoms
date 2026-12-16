@@ -165,6 +165,7 @@ if __name__=='__main__':
   'supplyStops':[(f'worldSupply{h}',f'worldSupplyBack{h}') for h in range(1,11)],
   'circuit':[(f'worldCircuit{h}',f'worldCircuitBack{h}') for h in range(1,8)],
   'horseReturn':[('worldServices7','worldServicesMount7')],
+  'horseNether':[('worldServicesNether','worldServicesNetherBack','worldServicesNetherAgain')],
   'horseJournal':[('crownTradeHorseFile','crownTradeHorseFileBack','crownTradeHorseFileAgain')],
   'serviceCuts':[(f'crownTrade{name}',f'crownTrade{name}Back',f'crownTrade{name}Again') for name in ('Horse','Room')],
   'serviceLoss':[('worldServices7','worldServicesLost','worldServicesLostAgain')],
