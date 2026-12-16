@@ -53,7 +53,7 @@ final class CityChecks {
                 say("City assets "+key+" all turns, four floor divisions");
             }
         }
-        if(n<36||CityPlan.cached()>384)throw new AssertionError("missing designs or unbounded cache");
+        if(n!=29*4||CityPlan.cached()>384)throw new AssertionError("missing designs or unbounded cache");
         say("BLD-01 city assets PASS plans="+n+" points="+markers+" cached="+CityPlan.cached());
     }
 

@@ -15,7 +15,7 @@ from frontier import POST_PHASES
 from livery import DATA
 from marches import rotate, step
 
-DEFAULT_HOUSES = (3, 7)  # Use range(1, 8) once all country modules provide border().
+DEFAULT_HOUSES = range(1, 8)
 CROPS = {'wheat', 'carrots', 'potatoes', 'beetroots'}
 
 

@@ -6,7 +6,7 @@ look sun_arcade 3 0 43 1 12 210 -9 5800
 look sun_workshop 3 0 -40 -2 133 145 -11 6000
 look sun_smith 3 0 -49 1 27 73 -4 6800
 look sun_assembly 3 0 13 4 -108 67 -12 5200
-look sun_court 3 0 0 4 -110 177 -8 6100
+look sun_court 3 0 -5 4 -103 195 -7 6100
 look sun_spire 3 0 0 44 -125 343 18 3500
 look sun_night 3 0 -28 1 -42 311 -7 16500
 look sun_canal 3 0 0 9 -227 327 1 7000

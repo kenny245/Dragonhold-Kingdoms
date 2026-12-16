@@ -7,7 +7,7 @@ LIB=Path(os.environ.get("MC_HOME",ROOT.parent/'.minecraft')).resolve()/'librarie
 MC=LIB.parent
 ID=os.environ.get('DK_INSTANCE','1.18.2-Forge-Dragonhold')
 INST=MC/'versions'/ID
-VERSION='1.2.3-p4-cp6d'
+VERSION='1.2.3-p4-cp6e'
 JAR='DragonholdKingdoms-'+VERSION+'-forge-1.18.2.jar'
 JDK=Path(os.environ['JAVA_HOME'])/'bin' if os.environ.get('JAVA_HOME') else Path()
 MCP='1.18.2-20220404.173914'
@@ -132,10 +132,17 @@ def assemble():
         (d/'dest.jar').replace(dest)
     print(dest.name,len(files),'sources',dest.stat().st_size,hashlib.sha256(dest.read_bytes()).hexdigest(),flush=True)
 
-def districts(z,files):
+def districts(z,files,complete=True):
     """Verify each registered city has exactly one matching asset bundle."""
     base='realm/kingdoms/cities/'
     names=z.read(base+'index.txt').decode('ascii').splitlines()
+    expected_plans=[f'{h}-{t}-{v}' for h in range(1,8) for t in range(3)
+                    for v in ('A' if t else 'ABC' if h==7 else 'AB')]
+    if (complete and names!=expected_plans) or set(names)-set(expected_plans):
+        raise ValueError('Unexpected district set '+str(sorted(set(names)^set(expected_plans))))
+    for h in {int(name[0]) for name in names}:
+        if z.read(f'realm/kingdoms/border/{h}-1.dkf')[:4]!=b'DKF3':
+            raise ValueError(f'Invalid charter {h}')
     listed=[]
     for f in sorted(files):
         if not f.startswith(base) or not f.endswith('.json'):continue

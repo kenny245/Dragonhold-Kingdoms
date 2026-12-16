@@ -23,7 +23,7 @@ look fir_weaver 1 0 -106 1 10 176 4 6500
 look fir_window 1 0 -95 6 -34 271 6 7600
 look fir_smoke 1 0 112 6 -52 181 3 7000
 look fir_keep 1 0 44 5 -96 180 -18 6100
-look fir_audience 1 0 44 5 -135 179 -7 6300
+look fir_audience 1 0 40 5 -128 198 -3 6300
 look fir_court 1 0 55 10 -138 58 13 4300
 look fir_north_split 1 0 -87 5 -98 271 -5 14200
 look fir_attic 1 0 -72 10 -116 2 4 5300

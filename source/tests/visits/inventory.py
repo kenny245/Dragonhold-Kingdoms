@@ -74,17 +74,10 @@ def audit(path,directory,full):
     directory.mkdir(exist_ok=True,parents=True)
     with ZipFile(path) as z:
         files=set(z.namelist())
-        districts(z,files)
+        districts(z,files,complete=full)
         names=z.read(PREFIX+'cities/index.txt').decode('ascii').splitlines()
         countries=json.loads(z.read(PREFIX+'crowns.json'))
         labels=[json.loads(z.read(f'assets/dragonkingdoms/lang/{lang}.json')) for lang in ('en_us','zh_cn')]
-        desired=[f'{h}-{t}-{v}' for h in range(1,8) for t in range(3)
-                 for v in ('A' if t else 'ABC' if h==7 else 'AB')]
-        if full:
-            assert names==desired,(set(desired)-set(names),set(names)-set(desired))
-        assert all(n in desired for n in names)
-        for h in {int(n[0])for n in names}:
-            assert z.read(PREFIX+f'border/{h}-1.dkf')[:4]==b'DKF3',h
     footprints=[];marks=[];jobs=[];runs=[];outlines=[];keys=set()
     for name in names:
         a,b,v=name.split('-')
@@ -123,6 +116,7 @@ def audit(path,directory,full):
                 assert table in files and block(p.cells[m.at])=='chest',(name,m.id)
             steps=distances.get(m.stand)
             if steps is None and (not m.phase or m.kind=='extension'):
+                if full:raise ValueError(('unreachable without jumping',name,m.kind,m.id,m.stand))
                 print('Review pedestrian access',name,m.kind,m.id,m.stand)
             marks.append((uid,name,m.district,m.id,m.kind,m.profile,m.phase,m.at,m.stand,steps))
         cityname=countries[h]['places'][t]
