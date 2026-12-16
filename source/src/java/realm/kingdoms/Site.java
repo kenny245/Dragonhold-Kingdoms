@@ -27,15 +27,15 @@ public record Site(int house,int type,int x,int y,int z,int turn,int variant,boo
         int r=envelope();
         return box.intersects(x-r,z-r,x+r,z+r);
     }
-    /** Inspect only a proposed village piece. A footprint can contain large
-     * stretches of untouched terrain, particularly at the mountain passes. */
-    public boolean usesGround(BoundingBox box){
+    /** Surface structures claim whole columns. A buried feature must
+     * actually reach the planned floor, which can vary even in one tile. */
+    public boolean usesGround(BoundingBox box,boolean surface){
         if(!intersects(box))return false;
         var plan=Blueprint.forSite(this);
         int r=envelope();
         for(int a=Math.max(-r,box.minX()-x);a<=Math.min(r,box.maxX()-x);a++)
             for(int b=Math.max(-r,box.minZ()-z);b<=Math.min(r,box.maxZ()-z);b++)
-                if(plan.column(dx(a,-b),-dz(a,-b))!=null)return true;
+                if(reaches(plan.column(dx(a,-b),-dz(a,-b)),box.maxY(),surface))return true;
         return false;
     }
     /** The sloping apron also cuts down trunks. A crown started there can
@@ -44,7 +44,10 @@ public record Site(int house,int type,int x,int y,int z,int turn,int variant,boo
         if(!districts)return false;
         int a=at.getX()-x,b=at.getZ()-z;
         var col=Blueprint.forSite(this).column(dx(a,-b),-dz(a,-b));
-        return col!=null&&(onSurface||at.getY()>=y+col.heights[0]);
+        return reaches(col,at.getY(),onSurface);
+    }
+    private boolean reaches(Blueprint.Column col,int top,boolean surface){
+        return col!=null&&(surface||top>=y+col.heights[0]);
     }
     public int approach(){return house==0?0:house>7?34:type==0?47:type==1?30:21;}
     public BlockPos waypoint(){return districts?CityPlan.of(this).entrance.feet(this):at(0,1,approach());}
