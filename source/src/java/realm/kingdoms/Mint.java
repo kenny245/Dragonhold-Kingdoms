@@ -29,6 +29,8 @@ final class Mint {
         }
         @Override public void appendHoverText(ItemStack item,Level world,List<Component> lines,TooltipFlag flag){
             lines.add(new TranslatableComponent("dragonkingdoms.chart.legend").withStyle(ChatFormatting.GRAY));
+            lines.add(new TranslatableComponent("dragonkingdoms.chart.post").withStyle(ChatFormatting.GOLD));
+            lines.add(new TranslatableComponent("dragonkingdoms.chart.trade").withStyle(ChatFormatting.GRAY));
         }
     });
     private static final List<RegistryObject<Item>> COINS=List.of(COPPER,SILVER,GOLD);

@@ -79,7 +79,7 @@ final class YardBook extends AtlasCanvas {
         int h=houses.get(row);
         text(g,capital(h),189,18,126,IVORY);
         right(g,tr("trade.turn",m.turn),396,18,80,IVORY);
-        button(g,410,13,90,tr("trade.back"),"",false,this::onClose);
+        button(g,410,13,90,tr("yard.back"),"",false,this::onClose);
         for(int i=0;i<houses.size();i++){
             int id=houses.get(i),y=39+i*29,j=i,count=0;
             for(var p:m.outworks.plans)if(p.house==id&&p.open())count++;

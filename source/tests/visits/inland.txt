@@ -1,0 +1,9 @@
+fund start 0 0
+look inland_far 5 0 0 13 245 181 8 4100
+look inland_gate 5 0 0 1 213 181 -6 4600
+look inland_freight 5 0 0 1 132 181 -3 5400
+look inland_turn 5 0 0 1 96 102 -5 6400
+look inland_basin 5 0 0 1 82 180 -3 7100
+look inland_shed 5 0 50 1 79 235 -6 5500
+look inland_night 5 0 0 7 40 359 -4 14200
+serve inland_trade 5 0 market buy_bread 1

@@ -1,0 +1,16 @@
+start resume_after_buy 0 0
+guide grain_chart 3 0 WAIT WAIT J CAPTURE M CAPTURE C CAPTURE J
+travel relay 9 0
+guide relay_atlas 9 0 J CAPTURE G CAPTURE ESCAPE J
+foot ridge_approach 0 0 -2941 111 2035 3 12
+foot rim 0 0 -2949 119 2052 2 2
+foot high_pass 0 0 -2950 124 2105 7 75
+travel ironroad 7 0
+guide iron_chart 7 0 WAIT J CAPTURE M CAPTURE C CAPTURE J
+reach exchange 7 0 guild
+trade delivery1 7 0 guild order_wheat 6
+trade delivery2 7 0 guild order_wheat 4
+reach workshop 7 0 royal
+trade chandelier 7 0 royal sample 1
+travel return 0 0 0 0 0 3 255
+lamp home_light 0 0

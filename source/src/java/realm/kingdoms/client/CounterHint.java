@@ -25,10 +25,14 @@ public final class CounterHint {
         if(mc.level==null||mc.player==null||mc.screen!=null||mc.options.hideGui||mc.options.renderDebug||
            mc.level.dimension()!=Level.OVERWORLD||mc.player.isSpectator()||
            !(mc.hitResult instanceof BlockHitResult hit)||hit.getType()!=HitResult.Type.BLOCK)return;
-        int service=Counters.identify(Gazette.client,Chronicle.current,hit.getBlockPos());
-        if(service==0)return;
+        BlockPos pos=hit.getBlockPos();
+        var chunk=mc.level.getChunkSource().getChunkNow(pos.getX()>>4,pos.getZ()>>4);
+        if(chunk==null)return;
+        int service=Counters.identify(Gazette.client,Chronicle.current,pos,chunk.getBlockState(pos));
+        if(service==0&&!HomeCounter.marked(mc.level,Gazette.client.find(0),pos))return;
         String message=I18n.get("dragonkingdoms.market.desk",
-            I18n.get("dragonkingdoms.market.service"+service),mc.options.keyUse.getTranslatedKeyMessage().getString(),
+            I18n.get(service==0?"dragonkingdoms.market.home":"dragonkingdoms.market.service"+service),
+            mc.options.keyUse.getTranslatedKeyMessage().getString(),
             mc.options.keyShift.getTranslatedKeyMessage().getString());
         var g=event.getMatrixStack();
         int x=mc.getWindow().getGuiScaledWidth()/2,y=mc.getWindow().getGuiScaledHeight()/2+24;

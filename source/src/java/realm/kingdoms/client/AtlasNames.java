@@ -44,7 +44,7 @@ public final class AtlasNames {
             return tr("counter",district(at),tr("direction."+side));
         }
         return switch(at.kind()){
-            case "gate"->gate(s,at.feet());
+            case "gate"->I18n.exists(PREFIX+"gate."+at.id())?tr("gate."+at.id()):gate(s,at.feet());
             case "dock"->optional("dock."+at.profile(),"dock");
             case "extension"->tr("yard."+at.profile());
             case "shop"->optional("service."+at.profile(),"shop");

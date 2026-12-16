@@ -1,0 +1,12 @@
+fund controlled 0 0
+look from_sea 5 0 1 8 314 180 -5 4100
+boat by_boat 5 0 0 0 307 4 5100
+travel north_steps 5 0 0 1 -7 1 0
+look under_bridge 5 0 0 0 220 180 -8 11000
+look fish_quay 5 0 0 4 96 90 8 6000
+splash overboard 5 0 0 1 96 90 6100
+travel ashore 5 0 -11 1 96 1 0
+travel fish_street 5 0 -66 1 96 1 0
+travel fish_floor 5 0 -66 1 104 1 0
+reach fish_stall 5 0 market
+trade fish_receipt 5 0 market buy_bread 1

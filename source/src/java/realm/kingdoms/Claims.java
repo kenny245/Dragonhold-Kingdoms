@@ -140,15 +140,18 @@ final class Claims {
         }
         if(!observed)retryAt=w.getGameTime()+20;
     }
-    boolean obstructs(ServerLevel w,BlockPos p,int lower,int upper){
-        if(uncertain(p))return true;
-        if(!tiles.containsKey(tile(p)))return false;
+    BlockPos obstruction(ServerLevel w,BlockPos p,int lower,int upper){
+        if(uncertain(p))return p;
+        if(!tiles.containsKey(tile(p)))return null;
         for(int y=lower;y<=upper;y++){
             var at=p.atY(y);var old=original(at);if(old==null)continue;
-            if(!Watch.loaded(w,p,0)||!back(old,w.getBlockState(at)))return true;
+            if(!Watch.loaded(w,p,0)||!back(old,w.getBlockState(at)))return at;
             release(at,old);
         }
-        return false;
+        return null;
+    }
+    boolean obstructs(ServerLevel w,BlockPos p,int lower,int upper){
+        return obstruction(w,p,lower,upper)!=null;
     }
     boolean at(ServerLevel w,BlockPos p){return obstructs(w,p,p.getY(),p.getY());}
     private static int stateId(BlockState state,Map<BlockState,Integer> ids,ListTag palette){

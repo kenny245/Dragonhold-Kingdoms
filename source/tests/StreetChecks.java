@@ -117,6 +117,7 @@ public final class StreetChecks {
             previous=total;
             var tour=StreetGuide.circuit(map.stops);
             check(tour.size()>=3&&tour.get(0).equals(tour.get(tour.size()-1)),key+" walk");
+            check(tour.stream().anyMatch(StreetGuide.Stop::counter),key+" visit an actual counter");
             try{
                 new StreetMap(site,map.stops,key,new DataInputStream(new ByteArrayInputStream(new byte[4])));
                 throw new AssertionError("accepted bad graph");

@@ -107,6 +107,27 @@ final class BookChecks {
         return root.getAsJsonObject("people").getAsJsonObject(OWNER.toString())
             .getAsJsonObject("houses").getAsJsonObject("0");
     }
+    private void reliefClock()throws Exception{
+        var court=new CourtBook();
+        var seat=new Justice.Place(0,0,0,0,"龙冠堡");
+        var act=new Justice.Testimony(OWNER,seat,0,0,"居民",30000)
+            .add(true,true,false,true).add(true,true,false,true);
+        act.tell(new UUID(71,2),true);
+        court.law.report(act,seat,true,List.of(seat),e->{});
+        check(court.law.pay(OWNER,0,36000,e->{})&&court.law.peek(OWNER,0).debt==1,"one instalment left");
+        for(int edition:new int[]{1,2}){
+            // No runners or letters. Both formats write the time of the last instalment.
+            court.law.edition=edition;
+            var law=CourtBook.load(nbt(court)).law;
+            var file=law.peek(OWNER,0);
+            check(file.debt==1&&file.quoteStamp()==36000&&file.readyAt()==37200&&
+                law.relief(OWNER,0,37199)==Justice.Relief.COOLDOWN&&!law.pay(OWNER,0,37199,e->{})&&
+                law.pay(OWNER,0,37200,e->{})&&file.debt==0,"restored relief clock v"+edition);
+            invalidCourt("missingPaidAt"+edition,change(court,"Cases",o->crown(o).remove("paidAt")));
+            invalidCourt("nullPaidAt"+edition,change(court,"Cases",o->crown(o).add("paidAt",JsonNull.INSTANCE)));
+        }
+        say("ECO-06 MIG-02 court v1/v2 paid 36000, blocked 37199, ready 37200, missing/null originals intact");
+    }
     private static CompoundTag edited(SavedData source,String field,Consumer<JsonObject> edit){
         var tag=nbt(source);
         var tree=JsonParser.parseString(new String(tag.getByteArray(field),StandardCharsets.UTF_8)).getAsJsonObject();
@@ -122,8 +143,12 @@ final class BookChecks {
         return l;
     }
     private static JsonObject first(JsonObject root){return root.getAsJsonArray("towns").get(0).getAsJsonObject();}
-    private static void preGovernment(JsonObject root){
+    static void preGovernment(JsonObject root){
         root.remove("annals");root.remove("diplomacy");
+        for(var entry:root.getAsJsonArray("towns")){
+            var a=entry.getAsJsonObject().getAsJsonObject("accounts");
+            for(String key:List.of("tax","aid"))if(a.has(key))a.getAsJsonObject(key).remove("promisedTo");
+        }
         for(var r:root.getAsJsonArray("realms")){
             var peers=r.getAsJsonObject().getAsJsonObject("peers");
             if(peers==null)continue;
@@ -251,10 +276,67 @@ final class BookChecks {
         invalidFrontier("stringFlag",change(sample(),"History",o->o.addProperty("charter","true")));
         invalidFrontier("overflowClock",change(sample(),"History",o->o.add("clock",JsonParser.parseString("18446744073709551616"))));
         invalidCourt("stringLoyalty",change(sovereign(false),"Cases",o->crown(o).addProperty("loyalty","36")));
+        reliefClock();
         var kept=Ledger.read(nbt(travelling())).sim.town(1);
         check(kept.escortLosses==1&&kept.residents==4,"valid escort mask retained");
         say("CP2-fix1 exact field checks PASS "+count);
-        cargoFields();marchFields();royalFields();
+        cargoFields();marchFields();royalFields();waybillFields();promiseFields();
+    }
+    private void promiseFields()throws Exception{
+        var book=sample();var m=book.sim;var town=m.town(1);
+        check(Manors.appoint(m,1,town,17),"original governor at dispatch");
+        town.accounts.supply(m,town,1,20);
+        check(Manors.appoint(m,1,town,25),"new governor before first save");
+        for(boolean legacy:new boolean[]{true,false}){
+            var raw=legacy?edited(book,"History",o->{preGovernment(o);o.addProperty("edition",19);}):nbt(book);
+            var restored=Ledger.read(nbt(Ledger.read(raw)));
+            var sim=restored.sim;var t=sim.town(1);
+            sim.turn=88;
+            check(Decree.request(sim,t,Decree.Action.RECALL,0,0).apply(sim,1).isEmpty()&&t.accounts.aid.returned==20,
+                "voluntary recall after migration");
+            var replay=Ledger.read(nbt(restored)).sim;var site=replay.town(1);
+            replay.turn=89;site.accounts.step(replay,site);site.accounts.step(replay,site);
+            var peers=replay.realms[1].peers;
+            check(peers.find(17).trust==(legacy?42:16)&&peers.find(25).trust==(legacy?26:52),
+                "legacy current governor or original recipient, legacy="+legacy);
+        }
+        invalidFrontier("missingPromisedTo",change(book,"History",o->
+            first(o).getAsJsonObject("accounts").getAsJsonObject("aid").remove("promisedTo")));
+        for(String bad:List.of("null","-2","18","9001"))
+            invalidFrontier("badPromisedTo"+bad,change(book,"History",o->
+                first(o).getAsJsonObject("accounts").getAsJsonObject("aid").add("promisedTo",JsonParser.parseString(bad))));
+        say("GOV-01 MIG-02 voluntary recall after a change of governor, old and new waybills PASS");
+    }
+    private void waybillFields()throws Exception{
+        var book=sample();var m=book.sim;var town=m.town(1);
+        check(Manors.appoint(m,1,town,17),"waybill recipient");
+        town.accounts.owed=10;town.accounts.levy(m,town,10);
+        town.accounts.supply(m,town,1,20);
+        for(int edition:new int[]{9,10,11,Expanse.EDITION}){
+            Consumer<JsonObject> format=o->{
+                if(edition<Expanse.GOVERNMENT_EDITION)oldAccounts(o,edition);
+                var accounts=first(o).getAsJsonObject("accounts");
+                // v9 had no donor. v10 wrote zero for royal aid and tax.
+                if(edition==9)for(String key:List.of("aid","tax"))accounts.getAsJsonObject(key).remove("donor");
+                if(edition==10)accounts.getAsJsonObject("aid").addProperty("donor",0);
+            };
+            var restored=Ledger.read(nbt(Ledger.read(edited(book,"History",format)))).sim;
+            var t=restored.town(1);var a=t.accounts;var lord=restored.realms[1].peers.find(17);
+            int donor=edition>=11?9:0;
+            check(a.tax.donor==0&&a.aid.donor==donor&&a.aid.remaining()==20&&a.tax.remaining()==10,
+                "original consignments v"+edition);
+            restored.turn=89;a.step(restored,t);a.step(restored,t);
+            check(a.aid.received==20&&a.tax.received==10&&t.local.grain==40&&restored.realms[1].grain==54&&
+                lord.memories.size()==1&&lord.memories.get(0).peer==donor&&lord.trust==(donor==9?64:52),
+                "one delivery and correct trust v"+edition);
+            if(edition>=10)for(String key:List.of("aid","tax")){
+                invalidFrontier("missingDonor"+edition+key,change(book,"History",format.andThen(o->
+                    first(o).getAsJsonObject("accounts").getAsJsonObject(key).remove("donor"))));
+                invalidFrontier("nullDonor"+edition+key,change(book,"History",format.andThen(o->
+                    first(o).getAsJsonObject("accounts").getAsJsonObject(key).add("donor",JsonNull.INSTANCE))));
+            }
+        }
+        say("GOV-01 MIG-02 waybills v9/v10/v11/current, explicit zero, named donor and original files intact");
     }
     private static JsonObject pair(JsonObject root){
         return root.getAsJsonObject("diplomacy").getAsJsonArray("pairs").get(0).getAsJsonObject();

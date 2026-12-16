@@ -10,7 +10,7 @@ from io import BytesIO
 import struct
 import zlib
 
-from citycheck import STEP, block, clear, floor
+from citycheck import STEP, block, building_clearance, clear, floor
 from livery import ART, DATA
 
 PUBLIC = {'gate', 'court', 'shop', 'landmark', 'relief', 'delivery', 'dock', 'extension'}
@@ -62,8 +62,12 @@ class Sheet:
             source.text()
             nodes = [source.get('hhh') for _ in range(source.size())]
             self.walks.append([v for v in nodes if v not in restricted])
-        for _ in range(3):
-            source.read(8*source.size())  # anchors and the two future extensions
+        source.read(8*source.size())  # anchors
+        # A single map must work before, during and after both building jobs.
+        # Keep the original ground. Future stairs cannot support a traveller yet.
+        for _ in range(2):
+            work = (source.get('hhhH') for _ in range(source.size()))
+            restricted.update(building_clearance(((x,y,z),palette[i]) for x,y,z,i in work))
         archive = (CITIES/(key+'.dks')).read_bytes()
         self.cells = cells = {}
         for _ in range(source.size()):
@@ -178,7 +182,7 @@ def network(sheet):
     """Preserve the public circuit and useful shortcuts, never private tour nodes."""
     sites = sorted({stop[-1] for stop in sheet.stops.values()})
     if not sheet.restricted.isdisjoint(sites):
-        raise ValueError((sheet.key, 'public destination at private marker'))
+        raise ValueError((sheet.key, 'public destination obstructed or private'))
     links = {tuple(sorted((sheet.gate, v))) for v in sites if v != sheet.gate}
     for a in sites:
         for b in sorted(sites, key=lambda v: distance(a, v))[1:4]:

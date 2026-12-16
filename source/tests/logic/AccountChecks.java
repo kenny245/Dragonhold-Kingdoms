@@ -30,6 +30,44 @@ final class AccountChecks {
         var t=m.town(1);
         t.accounts.step(m,t);t.accounts.step(m,t);
     }
+    private static void recallAcrossOffices(){
+        for(int successor:new int[]{24,0}){
+            var m=pair(0);var t=m.town(1);
+            ok(Decree.request(m,t,AID,1,10).apply(m,0).isEmpty(),"promise to lord 8");
+            ok(Manors.appoint(m,0,t,successor),"change office before recall");
+            m=copy(m);t=m.town(1);m.turn=1;
+            int balance=m.realms[0].grain;
+            var recall=Decree.request(m,t,RECALL,0,0);
+            ok(recall.apply(m,0).isEmpty()&&!recall.apply(m,0).isEmpty()&&t.accounts.aid.returned==10&&
+                m.realms[0].grain==balance+10,"original dispatch recalled once");
+            news(m,1);ok(m.realms[0].peers.find(8).trust==42,"only the dismissal is known");
+            m=copy(m);news(m,2);
+            var peers=m.realms[0].peers;
+            ok(peers.find(8).trust==16&&peers.find(24).trust==52,"recall follows the promised lord "+successor);
+        }
+        var m=pair(0);var t=m.town(1);
+        ok(Manors.appoint(m,0,t,0)&&Decree.request(m,t,AID,1,10).apply(m,0).isEmpty(),"royal district at departure");
+        m=copy(m);t=m.town(1);
+        ok(Manors.appoint(m,0,t,24)&&Decree.request(m,t,RECALL,0,0).apply(m,0).isEmpty(),"now a fief");
+        news(m,2);
+        ok(m.realms[0].peers.find(24).trust==52,"no inherited promise to a newly appointed lord");
+
+        m=pair(0);t=m.town(1);
+        ok(Decree.request(m,t,AID,1,10).apply(m,0).isEmpty()&&Manors.appoint(m,0,t,24),"handover before receipt");
+        news(m,2);
+        ok(t.local.grain==40&&m.realms[0].peers.find(24).trust==64&&m.realms[0].peers.find(8).trust==42,
+            "actual delivery still helps the receiving lord");
+
+        m=pair(1);t=m.town(1);
+        ok(Decree.request(m,t,AID,1,10).apply(m,1).isEmpty()&&Decree.designate(m,1,41).apply(m,1).isEmpty(),
+            "former sovereign sponsored the shipment");
+        Succession.deaths(m,java.util.List.of(m.realms[1].peers.find(9)));
+        int trust=m.realms[1].peers.find(17).trust;
+        ok(Decree.request(m,t,RECALL,0,0).apply(m,1).isEmpty()&&t.accounts.aid.donor==9,"successor orders the return");
+        m=copy(m);news(m,2);
+        var lord=m.realms[1].peers.find(17);
+        ok(lord.trust==trust-26&&lord.recall().contains(Peerage.nameOf(41)),"only the act of recall belongs to the successor");
+    }
     private static void recalls(){
         var m=pair(0);
         withdraw(m);withdraw(m);
@@ -96,6 +134,7 @@ final class AccountChecks {
     static void audit(){
         deferrals();
         recalls();
+        recallAcrossOffices();
         for(int first:new int[]{1,2})for(int job=1;job<=4;job++){
             var m=pair(0);var r=m.realms[0];
             r.receive(job,20-r.amount(job));

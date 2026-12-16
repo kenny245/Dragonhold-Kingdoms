@@ -125,7 +125,15 @@ def supports(cells):
                 'lamp', (x,y,z), support)
         if name == 'flowering_azalea':
             assert cells.get((x,y-1,z)) in ('moss_block','grass_block','podzol','dirt'), (x,y,z)
-        if name in ('chest','cake','flower_pot','potted_fern') or name.endswith(('_bed','_carpet')):
+        if name.endswith('_button'):
+            # A reversed pin can still touch the rack sideways but drops on a block update.
+            props = dict(pair.split('=') for pair in state.split()[1:])
+            face = props.get('face', 'wall')
+            dx, dz = STEP[props['facing']] if face == 'wall' else (0, 0)
+            dy = {'floor': -1, 'wall': 0, 'ceiling': 1}[face]
+            support = cells.get((x-dx, y+dy, z-dz), 'air')
+            assert floor(support), ('unbacked pin', (x,y,z), state, support)
+        if name in ('chest','cake','flower_pot') or name.startswith('potted_') or name.endswith(('_bed','_carpet')):
             assert not clear(cells.get((x,y-1,z), 'air')), ('missing support', (x,y,z), name)
         assert name not in ('lava','fire','soul_fire','campfire','magma_block'), ('hot floor', name)
     stack = [(x,y,z) for (x,z),y in bases.items()]

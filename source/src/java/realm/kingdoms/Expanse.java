@@ -157,6 +157,14 @@ public final class Expanse {
         }
     }
     public static final class Town {
+        /** Fixed when the charter leaves home. Later surveys and banners do not reissue it. */
+        public final int layout;
+        public Town(){this(0,false);} // Gson and old ledgers always start with DKF2.
+        Town(int builder,boolean continent){
+            this.builder=occupier=builder;
+            layout=continent?latest(builder):0;
+        }
+        static int latest(int builder){return builder>=1&&builder<=7?1:0;}
         public int lord; // 0 = administered by the Crown. Never a flag.
         public int seal;
         public Stores local=new Stores();
@@ -495,7 +503,7 @@ public final class Expanse {
             r.next=world.scouting?turn+1:turn+8;
         if(next.status!=Launch.READY)return next.status;
         var d=next.location;
-        Town t=new Town();t.id=towns.size()+1;t.builder=t.occupier=r.id;
+        Town t=new Town(r.id,continent);t.id=towns.size()+1;
         assign(world,t,d,r.id);
         towns.add(t);r.launches++;
         r.next=turn+12+4*r.launches+dice(world,483+r.id,8)+(r.id==0?(loyalty>=85?-4:loyalty<55?8:0):0);
@@ -1048,6 +1056,8 @@ public final class Expanse {
         }
         unique.clear();
         for(Town t:towns){
+            if(t.layout<0||t.layout>(edition>=19&&continent?Town.latest(t.builder):0))
+                throw new IllegalStateException("Unknown border layout "+t.id+"/"+t.layout);
             if(t!=town(t.id)||!unique.add(t.tile())||!(continent?LandGrid.inside(t.x,t.z):Survey.inRange(t.x,t.z))||t.occupier>7||t.occupier< -1||
                t.builder<0||t.builder>7||t.stage< -1||t.stage>6||t.made<0||t.made>6||t.made>Math.max(0,t.stage)||
                t.name==null||t.censusNote==null||t.reason==null||t.biome<0||t.biome>=CLIMATES.length||

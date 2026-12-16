@@ -7,11 +7,32 @@ import static realm.kingdoms.ForgeCheck.say;
 /** Real continental plans, height probes and land reservations. The long run
  * advances the two strategic ledgers without visiting any of the towns. */
 final class ContinentalCampaigns {
-    static void run(WorldChecks x){
+    private static void sample(WorldChecks x)throws java.io.IOException{
+        var f=x.f;
+        var tag=f.ledger.save(new CompoundTag());
+        var archive=new java.io.ByteArrayOutputStream();
+        net.minecraft.nbt.NbtIo.writeCompressed(tag,archive);
+        var encoded=Chronicle.view(f.sim);
+        var restored=Chronicle.decode(encoded);
+        var market=Commerce.market(x.w);
+        var wire=new net.minecraft.network.FriendlyByteBuf(io.netty.buffer.Unpooled.buffer());
+        try{
+            var chart=market.chart(x.host).view();
+            chart.write(wire);
+            int bytes=wire.readableBytes();
+            x.verify(encoded.length<140000&&restored.towns.size()==f.sim.towns.size()&&
+                restored.outworks.plans.size()==f.sim.outworks.plans.size()&&restored.convoys.lanes.size()==7,"map capacity");
+            x.verify(chart.equals(TradeView.read(wire))&&chart.routes().size()==7&&bytes<=TradeView.MAX_BYTES,"seven offers");
+            say("UI-01 turn="+f.sim.turn+" towns="+f.sim.towns.size()+" history="+tag.getByteArray("History").length+
+                " archive="+archive.size()+" pages="+tag.getList("FirstPages",10).size()+" atlas="+encoded.length+
+                " work="+restored.outworks.plans.size()+" offers="+bytes+" marketFile="+java.nio.file.Files.size(market.book.file));
+        }finally{wire.release();}
+    }
+    static void run(WorldChecks x)throws Exception{
         var f=x.f;
         x.verify(f!=null&&f.sim.continent&&f.geo.continent&&f.allowed(x.host),"new continental government");
         int loaded=x.w.getChunkSource().getLoadedChunksCount();
-        x.sample(100000);
+        sample(x);x.sample(100000);
         x.verify(!f.geo.scouting&&!f.geo.cells.isEmpty(),"real survey completed");
         x.settle(16);
         x.verify(f.sim.towns.stream().map(t->t.builder).distinct().count()==7,"seven departures before signature");
@@ -28,6 +49,9 @@ final class ContinentalCampaigns {
                     b.defender!=0&&b.attacker!=0&&t.builder!=0&&f.sim.foes(b.defender,b.attacker),"eligible continental campaign");
                 if(distance>1470)far++;
                 longest=Math.max(longest,distance);
+            }
+            switch(f.sim.turn){
+                case 100,1000,5000,10000,20000->sample(x);
             }
             if(f.sim.turn%500==0){
                 data=Ledger.read(data.save(new CompoundTag()));reads++;

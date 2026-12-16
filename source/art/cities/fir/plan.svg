@@ -1,0 +1,166 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1440 1240" width="1440" height="1240" lang="zh-CN" fill="#1b3050" font-family="Microsoft YaHei,Noto Sans CJK SC,sans-serif">
+<title>寒枝堡　冬道、分木庭与重檐长厅</title>
+<desc>局部坐标总图，北在上。东为正 X，南为正 Z。南门进冬道，沿西侧带顶市廊到长厅。上层向东看分木庭，经熏房和北侧石堡门庭回到市场。图中标高为坡地 B 版，地形及用地均是设计意图。</desc>
+<defs>
+  <g id="stand" fill="#789782">
+    <path d="M-14-9L-18-1H-10ZM-2-3L-6 5H2ZM8-13L4-5H12ZM17 1L13 9H21ZM-12 3L-16 11H-8ZM2 7L-2 15H6Z"/>
+  </g>
+  <marker id="view" viewBox="0 0 10 10" markerWidth="5" markerHeight="5" refX="9" refY="5" orient="auto">
+    <path d="M0 0L10 5L0 10Z" fill="#233652"/>
+  </marker>
+  <g id="house">
+    <path d="M-7-13H7V13H-7Z" fill="#ab7a57" stroke="#775a47" stroke-width=".9"/>
+    <path d="M0-13V13" stroke="#f8d8a2" stroke-width="1.1"/>
+  </g>
+  <g id="hewn" stroke="#855d38" stroke-width="2.2">
+    <path d="M-11-4H10M-9-1H12M-11 2H11M-8 5H10"/>
+  </g>
+  <path id="contour" d="M-181 2Q-150-8-113 0T-42 0H85Q125-5 155 1T187-4"/>
+  <path id="post" d="M-5-5H5V5H-5Z" fill="#39537a" stroke="#1b3050" stroke-width="1"/>
+</defs>
+<rect width="1440" height="1240" fill="#f8f6ef"/>
+<g font-size="17">
+  <text x="52" y="66" font-weight="700" font-size="39" letter-spacing="4">寒枝堡</text>
+  <text x="232" y="61" font-size="24">冬道、分木庭与重檐长厅</text>
+  <text x="1387" y="59" text-anchor="end">霜杉王国　01　/　P4　施工前总图　·　局部方块坐标</text>
+</g>
+<path d="M52 94H1388M852 121V1190" stroke="#a1b0b6" stroke-width="1.5"/>
+<g transform="translate(446 653) scale(1.875)" stroke-linejoin="round" stroke-linecap="round" text-anchor="middle" font-size="8.4">
+  <rect x="-201" y="-282" width="402" height="564" fill="#e3ecdd" rx="3"/>
+  <path d="M-100-255L-112-226-117-196-137-137-160-88-158-7-177 40-134 72-117 134-63 179-83 223-73 263 12 272 86 242 113 172 114 105 155 62 156-26 144-77 87-163 59-200 25-206-13-270Z" fill="#e4dcc8"/>
+  <path d="M-142-115L-155-203-130-275-77-278-110-211-111-165ZM42-260L164-206 128-111 80-184ZM-192 78L-157 95-148 161-91 183-108 231-181 205ZM140 113L179 83 177 211 109 254 127 194ZM68 239L77 274 16 279 24 264ZM-45 260L-19 274-105 278-124 252Z" fill="#c2d6be"/>
+  <use xlink:href="#stand" x="-128" y="-205"/><use xlink:href="#stand" x="-109" y="-257"/>
+  <use xlink:href="#stand" x="105" y="-205"/><use xlink:href="#stand" x="131" y="-171"/>
+  <use xlink:href="#stand" x="-168" y="134"/><use xlink:href="#stand" x="-135" y="195"/>
+  <use xlink:href="#stand" x="157" y="122"/><use xlink:href="#stand" x="148" y="201"/>
+  <path d="M-153 10L-139-72-132-134-82-161 59-159 134-83 147 36 93 57 90 145 17 174-65 148-79 81-134 62Z" fill="#ede6d4"/>
+  <!-- The narrow blue edge is a drained ditch. It ends in the southern settling bed. -->
+  <path d="M134-58Q149-41 150-10T139 57L116 147 97 182 97 222" fill="none" stroke="#8ab3c1" stroke-width="3"/>
+  <path d="M91 215Q115 207 104 235L90 239Q81 229 91 215" fill="#8ab3c1"/>
+  <g fill="none" stroke="#749087" stroke-width=".72" stroke-dasharray="2.7 2.4">
+    <use xlink:href="#contour" y="-222"/><use xlink:href="#contour" y="-170"/><use xlink:href="#contour" y="-77"/>
+    <use xlink:href="#contour" y="49"/><use xlink:href="#contour" y="148"/><use xlink:href="#contour" y="214"/>
+  </g>
+  <g fill="#45675b" font-size="8.2" font-weight="700">
+    <text x="-183" y="-242">+12</text><text x="-183" y="-189">+8</text><text x="-183" y="-112">+4</text>
+    <text x="-183" y="-8">0</text><text x="-183" y="83">−3</text><text x="-183" y="177">−6</text><text x="-183" y="237">−9</text>
+  </g>
+  <g fill="none" stroke="#fffdf6">
+    <path d="M0 277V42H-176M0 42H133M-32 42V-274M32 42V-58H-132M-32-90H126M44-90V-119M80 42V-90" stroke-width="8"/>
+    <path d="M-122 42V-140H-32M-87 42V-236H-32M-52 42V-138M-122-18H-32M-112-98H-32M-106-183H37M-87-210H-32M-130 42V64H-20M-20 42V137H88V42M-58 137V57M-58 101H88M-65 165H87V230H0M0 230H-61V261H0M0 196H-56M32-4H133M-32-58H-32" stroke-width="5"/>
+    <path d="M0 42V34M0 42V137M-20 62H88M-20 137H0M-34 137V83H-20M88 137V165M-65 165V196M68 230V234M-87-246V-236M-32-183H-10V-211M-48-183V-191M-32-114H4" stroke-width="5"/>
+  </g>
+  <!-- Buildings are envelope reservations. Pale paired lines indicate ridges. -->
+  <g fill="#aa7958" stroke="#77563c" stroke-width=".8">
+    <path d="M-104-262H-62V-246H-104ZM-78-208H-61V-191H-78ZM-23-253H-8V-222H-23ZM-14-166H19V-156H-14Z"/>
+    <path d="M-43 238H-20V269H-43ZM18 245H53V259H18ZM-52 182H-13V191H-52ZM54 174H71V205H54Z"/>
+    <path d="M-79 73H-63V92H-79ZM-73 107H-61V132H-73ZM-53 112H-36V130H-53ZM-53 72H-36V96H-53Z"/>
+    <path d="M10 107H40V129H10ZM50 107H78V132H50ZM10 69H30V91H10ZM39 68H54V94H39ZM61 68H79V92H61Z"/>
+    <path d="M-32 62H-8V130H-32Z" fill="#497690" stroke="#29577a"/>
+    <path d="M49-72H72V-45H49ZM92-70H127V-46H92ZM107-36H127V-12H107ZM104 5H130V32H104Z"/>
+    <path d="M-79-132H-58V-105H-79ZM-77-95H-61V-82H-77ZM-117-128H-95V-110H-117ZM-115-95H-95V-82H-115Z"/>
+  </g>
+  <g stroke="#f8d8a2" stroke-width="1.1">
+    <path d="M-103-254H-63M-15-251V-223M-31 239V268M19 252H52M25 108V128M51 119H77M-20 63V129M-52 121H-37M-52 84H-37M20 70V90M46 69V93M70 69V91M93-61H126M60-71V-46M-69-131V-106"/>
+  </g>
+  <use xlink:href="#house" transform="translate(-106 -39) scale(1.35 1.24)"/>
+  <use xlink:href="#house" transform="translate(-70 -38) scale(.93 1.1)"/>
+  <use xlink:href="#house" transform="translate(-107 12) scale(1.14 1.6)"/>
+  <use xlink:href="#house" transform="translate(-71 12) scale(1.5 1.35)"/>
+  <use xlink:href="#house" transform="translate(-138 -36) scale(1 1.5)"/>
+  <use xlink:href="#house" transform="translate(-138 13) scale(1.2 1.1)"/>
+  <use xlink:href="#house" transform="translate(-63 -154) rotate(90) scale(.92 1.42)"/>
+  <g>
+    <use xlink:href="#hewn" x="54" y="-28"/><use xlink:href="#hewn" x="56" y="-14"/>
+    <use xlink:href="#hewn" x="58" y="8"/><use xlink:href="#hewn" x="60" y="23"/>
+    <use xlink:href="#hewn" x="22" y="189"/><use xlink:href="#hewn" x="26" y="203"/>
+    <use xlink:href="#hewn" x="37" y="223"/><use xlink:href="#hewn" x="-32" y="207"/>
+    <use xlink:href="#hewn" x="-15" y="-205"/><use xlink:href="#hewn" x="-12" y="-194"/>
+  </g>
+  <g fill="#426488" stroke="#1b3050" stroke-width="1">
+    <path d="M9-150H77V-102H56V-134H32V-102H9Z" fill="#768aa5"/>
+    <rect x="26" y="-147" width="36" height="21"/>
+    <path d="M-22-34H22V34H-22Z" fill="#658da1"/>
+    <path d="M-18-31H18V31H-18Z" fill="#4b6a87"/>
+    <path d="M-11-28H11V28H-11Z" fill="#243d5d"/>
+    <path d="M0-28V28M44-146V-127M-20 63V129" stroke="#c4e1e9" stroke-width="1.4"/>
+    <path d="M-25 159H-6V171H-25ZM6 159H25V171H6ZM-166 24H-154V36H-166ZM-166 48H-154V60H-166Z"/>
+  </g>
+  <use xlink:href="#post" x="10" y="-147"/><use xlink:href="#post" x="76" y="-147"/>
+  <use xlink:href="#post" x="13" y="-103"/><use xlink:href="#post" x="75" y="-103"/>
+  <g fill="#f9dfbb" stroke="#a25230" stroke-width="1.3">
+    <rect x="60" y="235" width="16" height="16"/><rect x="-56" y="-207" width="16" height="16"/>
+  </g>
+  <g fill="none" stroke-width="2.1">
+    <path stroke="#a14727" d="M0 268V137H-20V62H88V137H0M-20 137H-34V83H-20M88 137V165H87V230H0M0 230H-61V261H0"/>
+    <path stroke="#0b6f7a" d="M-18 62V42H0V8H-11V-5H11V8H32V-4H80V-60H92M80-60V-90H44V-100M44-90H-30V42H-18"/>
+    <path stroke="#7a5388" d="M-160 42H-87V-236H-32V-98H-68V-105M-68-98H-52V42H-87"/>
+  </g>
+  <g fill="none" stroke="#233652" stroke-width="1.55" stroke-dasharray="3.5 3.5" marker-end="url(#view)">
+    <path d="M4 157V12"/><path d="M14-7H66"/><path d="M-152 42L-6 31"/><path d="M78-82L46-129"/>
+  </g>
+  <g stroke="#f8f6ef" stroke-width="2.6"><g id="labels" font-size="8.7" font-weight="bold" fill="#182f45">
+    <text x="0" y="-262">北栈</text><text x="-92" y="-242">松脂窖</text>
+    <text x="36" y="-178">贮柴坪</text><text x="43" y="-155">蓝顶石堡</text>
+    <text x="43" y="-110">门庭</text><text x="-68" y="-114">旧仓阁</text>
+    <text x="109" y="-58">熏房</text><text x="-103" y="-6">双列长屋</text>
+    <text x="60" y="-35">分木庭</text><text x="115" y="22">木作院</text>
+    <text x="-176" y="18">西门</text><text x="0" y="-14">长厅</text><text x="-19" y="83">市廊</text>
+    <text x="45" y="83">工坊街</text><text x="25" y="120">旅馆</text><text x="64" y="121">马厩</text>
+    <text x="-43" y="125">商会</text><text x="-41" y="168">南门</text>
+    <text x="22" y="181">伐木场</text><text x="117" y="233">沉泥塘</text>
+    <text x="-34" y="254">锯木棚</text><text x="2" y="262">冬道</text>
+    <text x="68" y="246" fill="#a14727">Ⅰ</text><text x="-48" y="-196" fill="#a14727">Ⅱ</text>
+  </g></g>
+  <use xlink:href="#labels"/>
+  <g transform="translate(169 -245)">
+    <path d="M0-12L-6 7 0 3 6 7Z"/><text y="-17" font-weight="bold">北</text>
+  </g>
+  <g transform="translate(84 262)" font-size="7.3">
+    <path d="M0 0H100M0-2V2M50-2V2M100-2V2" fill="none" stroke="#1b3050" stroke-width="1.2"/>
+    <text y="11">0</text><text x="50" y="11">50</text><text x="100" y="11">100 格</text>
+  </g>
+</g>
+<g transform="translate(895 143)" font-size="18">
+  <text font-weight="bold" font-size="24">一条冬道，两侧长屋</text>
+  <text y="45">纵向运木，短巷横接。南门能看见长厅高脊，</text>
+  <text y="76">带顶市廊退到西侧，留出七格车行净宽。</text>
+  <g transform="translate(0 117)">
+    <path d="M0 0H45" stroke="#233652" stroke-width="2.8" stroke-dasharray="7 6" marker-end="url(#view)"/>
+    <text x="63" y="6">地标视线</text>
+    <path d="M212 0H262" stroke="#749087" stroke-width="2.2" stroke-dasharray="6 5"/>
+    <text x="279" y="6">坡地等高线</text>
+    <path d="M0 39H45" stroke="#aa7958" stroke-width="15"/>
+    <text x="63" y="45">建筑用地</text>
+    <path d="M212 39H262" stroke="#8ab3c1" stroke-width="6"/>
+    <text x="279" y="45">明沟与沉泥塘</text>
+  </g>
+  <path d="M0 195H493M0 567H493M0 805H493" stroke="#a1b0b6"/>
+  <text y="239" font-weight="bold" font-size="24">三条步行回路</text>
+  <g fill="none" stroke-width="5">
+    <path d="M0 281H43" stroke="#a14727"/><path d="M0 377H43" stroke="#0b6f7a"/><path d="M0 474H43" stroke="#7a5388"/>
+  </g>
+  <g font-weight="bold" font-size="19">
+    <text x="62" y="288">市廊　·　看货与补给</text>
+    <text x="62" y="384">长厅　·　梁上看分木</text>
+    <text x="62" y="481">北栈　·　寻行商旧箱</text>
+  </g>
+  <text y="322">伐木场入南门，走带顶市廊到工坊街，</text>
+  <text y="351">沿马厩、旅馆和东侧运木道回城外。</text>
+  <text y="418">西阶登梁，东阶下到分木庭。经熏房和</text>
+  <text y="447">蓝顶石堡门庭，走西侧长巷回到市廊。</text>
+  <text y="515">西门穿长屋，北上松脂窖。沿木料刻记</text>
+  <text y="544">找旧仓阁，从贮柴巷回西门。</text>
+  <text y="614" font-weight="bold" font-size="24">初建保留的两块地</text>
+  <text y="658" font-weight="bold" fill="#9a4728">Ⅰ　干燥棚　　(68, 243)</text>
+  <text y="692">南郊锯材出棚，经干燥、分级再入城。</text>
+  <text y="738" font-weight="bold" fill="#9a4728">Ⅱ　换驮驿　　(−48, −199)</text>
+  <text y="772">北栈预留换驮与歇脚处，连通松脂窖。</text>
+  <text y="851" font-weight="bold" font-size="24">从南到北的路面标高</text>
+  <text y="895">A　缓地全线取 0。B　沿坡分七段抬升。</text>
+  <text y="931" font-weight="bold" font-size="19">−9 / −6 / −3 / 0 / +4 / +8 / +12</text>
+  <text y="970">坐标按 (x, z) 计，东为 +x，南为 +z。</text>
+  <text y="1003">原点在长厅炉边。街区间留天然林地，</text>
+  <text y="1036">少雪时仍用陡坡屋、长廊和石脚识别。</text>
+</g>
+</svg>

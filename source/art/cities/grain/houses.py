@@ -41,6 +41,85 @@ def trough(p, x, z, n):
         p.set(x+i, 2, z, lamp(False))
 
 
+def work_corner(p, job, lane):
+    """Inside the west wall, four blocks of frontage. Nothing here acquires a job site."""
+    if job == 'shepherd':
+        for x in (0, 3):
+            p.post(x, 0, 1, 4, POST)
+        p.line(0, 4, 0, 3, 0, BEAM)
+        for i, color in enumerate(('white','yellow','red')):
+            p.set(1, i+1, 0, color+'_wool')
+            p.set(2, 3-i, 0, color+'_wool')
+        p.line(1, 1, 2, 2, 2, slab('oak', True))
+        p.set(2, 2, 2, 'white_carpet')
+    elif job == 'farmer':
+        p.line(0, 1, 0, 3, 0, stair('spruce','north'))
+        for x in (0, 1, 2):
+            p.set(x, 2, 0, 'melon' if x==1 else 'pumpkin')
+        p.line(0, 1, 1, 0, 2, bark('spruce','z'))
+        flour(p, 0, 2, 2)
+        p.set(2, 1, 2, 'hay_block')
+    elif job == 'fletcher':
+        p.line(0, 1, 0, 0, 2, LIGHT)
+        for z in (0, 2):
+            p.post(0, z, 2, 3, FENCE)
+        p.set(0, 2, 1, 'target')
+        p.line(0, 4, 0, 0, 2, TIE)
+        p.line(2, 1, 0, 3, 0, bark('birch','x'))
+        p.line(2, 2, 0, 3, 0, slab('birch'))
+    elif job == 'cartographer':
+        # A relief map with the windmill and an inlaid mill stream.
+        p.fill(0, 1, 0, 3, 1, 1, DARK)
+        for x in range(4):
+            p.set(x, 2, 0, 'light_blue_carpet' if x==2 else 'lime_carpet')
+            p.set(x, 2, 1, 'light_blue_carpet' if x==1 else 'white_carpet')
+        p.set(3, 2, 0, 'potted_oak_sapling')
+        p.line(0, 1, 2, 0, 3, 'bookshelf')
+        p.set(0, 2, 2, 'bookshelf')
+    elif job == 'leatherworker':
+        for x in (0, 3):
+            p.post(x, 0, 1, 4, bark('spruce'))
+        p.line(0, 4, 0, 3, 0, BEAM)
+        p.fill(1, 2, 0, 2, 3, 0, 'brown_wool')
+        p.set(1, 1, 0, 'orange_wool')
+        p.line(0, 1, 1, 0, 2, stair('spruce','west'))
+        p.line(2, 1, 2, 3, 2, slab('dark_oak',True))
+        p.set(3, 2, 2, 'brown_carpet')
+    elif job == 'mason':
+        p.line(0, 1, 0, 2, 0, 'stone_bricks')
+        p.line(0, 2, 0, 1, 0, 'chiseled_stone_bricks')
+        p.set(0, 3, 0, 'stone_brick_wall')
+        p.line(0, 1, 2, 3, 2, slab('polished_andesite',True))
+        p.set(1, 2, 2, 'flower_pot')
+        p.set(2, 2, 2, stair('sandstone','east'))
+    elif job == 'librarian':
+        p.fill(0, 1, 0, 0, 4, 2, 'bookshelf')
+        p.fill(1, 1, 0, 2, 2, 0, 'bookshelf')
+        p.line(1, 1, 2, 3, 2, DARK)
+        p.set(1, 2, 2, lamp(False))
+        p.set(2, 2, 2, 'white_carpet')
+        p.set(3, 2, 2, 'flower_pot')
+    elif job == 'toolsmith':
+        p.fill(0, 1, 0, 2, 1, 1, STONE)
+        p.post(0, 0, 2, 4, 'bricks')
+        p.set(1, 2, 0, 'shroomlight')
+        p.line(0, 3, 0, 2, 0, stair('brick','north',True))
+        p.post(2, 0, 2, 4, 'bricks')
+        p.line(0, 1, 3, 2, 3, bark('spruce','x'))
+        p.set(1, 2, 3, 'polished_blackstone_slab')
+    # The two streets have different household fittings. The route
+    # from the entrance to the rear sleeping alcove stays on the east.
+    if lane == 'roses':
+        p.line(0, 5, 0, 3, 0, BEAM)
+        if p.get(3,3,0)=='air':
+            pendant(p, 3, 3, 0, 2)
+    else:
+        p.line(0, 5, 0, 0, 3, TIE)
+        for z in (1,2):
+            if p.get(0,4,z)=='air':p.set(0,4,z,'yellow_wool')
+        p.set(0, 4, 3, 'white_wool')
+
+
 def cottage(p, name, district, job, i, *, w=8, d=8, shop=None, loot=None):
     """Left-hand sleeping alcove, occupied work room and a sunny street entrance."""
     upper = i % 4 != 0 and d >= 7 and w >= 6
@@ -85,6 +164,23 @@ def cottage(p, name, district, job, i, *, w=8, d=8, shop=None, loot=None):
         p.line(w-1, 1, -2, w-1, d-3, STONE)
         p.line(w-1, 2, -2, w-1, 0, 'hay_block' if job == 'farmer' else OAK)
         p.line(0, 6, -d, 0, d, TIE)
+    if district in ('roses','weavers'):
+        with p.here(bx,0,-1):
+            work_corner(p,job,district)
+        # A window bench, a cold pantry or a glazed dresser.
+        if i % 3 == 0:
+            p.line(3,1,d-1,w-2,d-1,stair('dark_oak','south'))
+            p.set(w-2,1,d-1,POST)
+            p.set(w-2,2,d-1,'potted_poppy')
+        elif i % 3 == 1:
+            p.fill(3,1,d-1,w-2,2,d-1,'stripped_oak_wood')
+            p.line(3,3,d-1,w-2,d-1,slab('dark_oak'))
+            p.set(3,1,d-2,'cut_sandstone')
+        else:
+            p.line(3,1,d-1,w-2,d-1,LIGHT)
+            p.line(3,2,d-1,w-2,d-1,'yellow_stained_glass')
+            p.line(3,3,d-1,w-2,d-1,slab('dark_oak'))
+            p.set(4,2,d-1,'potted_dandelion')
     if shop:
         counter(p, name, shop, district, -3, 1)
     else:

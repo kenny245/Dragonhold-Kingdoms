@@ -8,6 +8,52 @@ import static realm.kingdoms.FrontierWorld.*;
 
 final class TownChecks extends BlockedTown {
     TownChecks(Scenario a)throws Exception{super(a);}
+    private void facings()throws Exception{
+        // The first alternative misses a slab in the original footprint.
+        // The flat fixture uses the real charter, inspection and Forge edits.
+        for(String mode:java.util.List.of("legacy","private","during","turn")){
+            x.base();x.terrain();
+            var t=x.town;
+            x.m.continent=!mode.equals("legacy");
+            t.surveyed=false;t.base=-999;
+            x.f.ledger.occupied.set(0,LandGrid.TILES);x.f.ledger.occupied.clear(t.tile());
+            var plan=Charter.plan(t);
+            var edge=plan.surfaces.stream().filter(p->!plan.includes(p.z(),-p.x())).findFirst().orElseThrow();
+            var slab=x.at(edge.x(),0,edge.z());
+            var corner=x.at(30,0,30);
+            x.w.setBlock(slab,Blocks.STONE_SLAB.defaultBlockState(),Masonry.FLAGS);
+            if(mode.equals("private"))x.place(corner,Blocks.CHEST.defaultBlockState());
+            x.f.works.delay=1; // observe the approval before the first write
+            int loaded=x.w.getChunkSource().getLoadedChunksCount();
+            if(mode.equals("during")){
+                for(int i=0;i<=plan.surfaces.indexOf(edge);i+=Masonry.INSPECTION_COLUMNS)
+                    x.f.works.advance(t,plan);
+                x.expect(t.virgin()&&t.reroutes==0&&t.azimuth==0&&x.visible().town(1).azimuth==0,"only a trial facing");
+                x.place(corner,Blocks.CHEST.defaultBlockState());
+            }
+            for(int i=0;i<160&&t.virgin()&&t.reroutes==0;i++)x.f.works.advance(t,plan);
+            x.expect(x.w.getBlockState(slab).is(Blocks.STONE_SLAB)&&t.cursor==0&&t.made==0&&
+                x.w.getChunkSource().getLoadedChunksCount()==loaded,"no writes or loads during inspection");
+            if(mode.equals("turn")){
+                x.expect(t.surveyed&&t.azimuth==1&&t.reroutes==0&&x.visible().town(1).azimuth==1,"approve the first clear facing");
+                var job=Charter.plan(t).phases.get(1).get(0);
+                var at=Charter.base(t).at(job.x(),job.y(),job.z());
+                x.place(at,Blocks.CHEST.defaultBlockState());
+                x.f.works.advance(t,Charter.plan(t));
+                x.expect(t.frozen&&t.azimuth==1&&t.cursor==0&&x.w.getBlockState(at).is(Blocks.CHEST),"later edit freezes the approved plan");
+                x.take(at);
+            }else{
+                x.expect(t.virgin()&&t.azimuth==0&&t.reroutes==1,"no turning on old or reserved land");
+                if(!mode.equals("legacy")){
+                    x.expect(x.w.getBlockState(corner).is(Blocks.CHEST)&&x.f.ledger.claims.at(x.w,corner),"private corner intact");
+                    x.take(corner);
+                }
+            }
+            x.w.setBlock(slab,Blocks.AIR.defaultBlockState(),Masonry.FLAGS);
+            x.m.continent=false;
+        }
+        say("GEO-05 facings: legacy, early and late private edits, locked first write and no new chunks PASS");
+    }
     private void facilities()throws Exception{
         protectedSite();
         int grain=x.m.realms[1].grain;
@@ -89,7 +135,7 @@ final class TownChecks extends BlockedTown {
     }
     static void run(Scenario a,String phase)throws Exception{
         var q=new TownChecks(a);var x=q.x;
-        if(phase.startsWith("towns")){q.simulate();return;}
+        if(phase.startsWith("towns")){q.facings();q.simulate();return;}
         if(phase.equals("obstruct")){
             q.build();q.block();
             for(int i=0;i<3;i++)x.m.advance(x.f.geo,k->false,false);

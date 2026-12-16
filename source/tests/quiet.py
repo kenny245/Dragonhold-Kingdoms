@@ -67,7 +67,7 @@ def launch(ice=False,phase='full',saved=None):
       mix=json.loads(content)
       assert mix['package']=='realm.kingdoms.mixin' and 'FixtureHost' not in mix['mixins']
       mix['mixins'].append('FixtureHost')
-      if phase=='crownTradeBag':mix['mixins'].append('TradeCut')
+      if phase in ('crownTradeBag','crownTradeHorse','crownTradeRoom'):mix['mixins'].append('TradeCut')
       content=json.dumps(mix).encode()
      copy.writestr(member,content)
   else:shutil.copyfile(source,f)
@@ -118,7 +118,7 @@ def launch(ice=False,phase='full',saved=None):
  print('Exit',status,'time',round(time.monotonic()-t))
  checks=[x for x in rows if 'CHECK 'in x]
  print('\n'.join(checks if profile else checks[-13:]))
- if phase in ('crownTradePrep','crownTradeBag','crownTradeReceipt'):
+ if phase in ('crownTradePrep','crownTradeBag','crownTradeReceipt','crownTradeHorse','crownTradeRoom','crownTradeHorseFile'):
   if status!=86 or not any('CHECK EXPECTED CUT '+phase in x for x in rows):
    print('\n'.join(rows[-24:]))
    raise SystemExit('Did not reach intended transaction cut')
@@ -136,16 +136,26 @@ def starter(arena):
 if __name__=='__main__':
  # All scenarios run against the current build. Reject unknown names before launching Forge.
  batches={
+  **{f'border{h}':[tuple(f'worldBorder{h}Step{i}' for i in range(1,9))] for h in range(1,8)},
+  'homeTradeRestart':[('homeTrade','homeTradeBack')],
   'marketRestart':[('crownTradePrep','crownTradePrepBack'),('crownTradeBag','crownTradeBagBack','crownTradeBagAgain'),
                    ('crownTradeReceipt','crownTradeReceiptBack','crownTradeReceiptAgain')],
-  'supplyStops':[(f'worldSupply{h}',f'worldSupplyBack{h}') for h in (3,7,8,9,10)],
+  'supplyStops':[(f'worldSupply{h}',f'worldSupplyBack{h}') for h in range(1,11)],
+  'circuit':[(f'worldCircuit{h}',f'worldCircuitBack{h}') for h in range(1,8)],
+  'horseReturn':[('worldServices7','worldServicesMount7')],
+  'horseJournal':[('crownTradeHorseFile','crownTradeHorseFileBack','crownTradeHorseFileAgain')],
+  'serviceCuts':[(f'crownTrade{name}',f'crownTrade{name}Back',f'crownTrade{name}Again') for name in ('Horse','Room')],
   'serviceLoss':[('worldServices7','worldServicesLost','worldServicesLostAgain')],
-  'cityServices':[(f'worldServices{h}',) for h in (3,7)],
-  'capitalYards':[(f'worldYardStart{h}',f'worldYardResume{h}',f'worldYardBack{h}') for h in (3,7)],
-  'treatyRoad':[('worldGrain','worldIron','worldLamp','worldTreaty','worldTreatyReturn','worldTreatyEnd')],
+  'cityServices':[(f'worldServices{h}',) for h in range(1,8)],
+  'capitalYards':[(f'worldYardStart{h}',f'worldYardResume{h}',f'worldYardBack{h}') for h in range(1,8)],
+  'shelfReturn':[('worldGrain','worldIron','worldLamp','worldRevisit','worldRevisitAgain')],
+  'treatyRoad':[('worldGrain','worldIron','worldLamp','worldTreaty','worldTreatyReturn','worldTreatyEnd','worldTreatyFlag','worldTreatyFlagBack')],
   'grainRoad':[('worldGrain','worldIron','worldLamp')],
   'convoys':[('worldRoute','worldRouteDue','worldRouteReturn')],
   'markets':[('worldCity','worldCityReopen')],
+  'marketShifts':[(f'worldDuty{h}',) for h in range(1,8)],
+  'pilotGates':[('worldMapPilot',)],
+  'sevenGates':[('worldMapGates',)],
   'continental':[('worldMap','worldMapReopen')],
   'diplomacy':[('crownPact','crownTruce','crownPeace')],
   'throne':[('crownVacancy','crownDeputy','crownAccession','crownReopen')],
@@ -169,9 +179,9 @@ if __name__=='__main__':
   'books':[('guard0','guard1','guard2'),('all0',),('noBackup0',)],
   'sites':[('sites0','sites1','sites2')]
  }
- single={'crownDesk','worldCampaigns','crownTrade','crownTradeWalk','cityAssets','worldGrid','worldBaseline','worldSlope','worldProfile','worldTerrain','full','scale','atlas','yielding','royals','crownLand','crownTax','crownWrits','crownService','regicide','crownPlayer',
+ single={'crownDesk','worldCampaigns','crownTrade','crownTradeWalk','cityAssets','discoveries','worldSpacing','worldSurface','worldCitySky','worldGrid','worldBaseline','worldSlope','worldProfile','worldTerrain','full','scale','atlas','yielding','royals','crownLand','crownTax','crownWrits','crownService','regicide','crownPlayer',
          'crownReview','capitalFresh','capitalBeds','capitalTravel','towns','claims','notices','ownerOrders',
-         'netherBorder','auditSites','walls','routes','crew','cargo','types','loss','border','compile'}
+         'netherBorder','auditSites','walls','routes','crew','cargo','types','loss','border','homeTrade','compile'}
  args=[arg for arg in sys.argv[1:] if arg not in ('ice','reuse')] or ['full']
  ice='ice' in sys.argv
  if not (all(arg in batches for arg in args) or len(args)==1 and args[0] in single):

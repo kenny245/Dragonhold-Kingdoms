@@ -64,6 +64,9 @@ public final class StreetGuide {
     public static List<Stop> circuit(List<Stop> stops){
         var result=new ArrayList<Stop>();
         for(var s:stops)if(s.order()<=4)result.add(s);
+        // In small settlements the local bookshop or smithy can also
+        // provide staple goods. Include that counter if it is the only one.
+        if(result.size()==1)stops.stream().filter(Stop::counter).findFirst().ifPresent(result::add);
         if(result.size()>=2)result.add(result.get(0));
         return List.copyOf(result);
     }

@@ -15,7 +15,35 @@ public final class ConvoyChecks {
         for(int i=1;i<=7;i++)m.convoys.connect(i,posts);
         return m;
     }
+    private static void dispute(){
+        var m=sample();
+        for(int i=0;i<6;i++)tick(m);
+        var lane=m.convoys.route(3);
+        test(lane.moving()&&lane.to==7&&m.official(3,7));
+        long original=lane.id();
+        var claim=new Expanse.Town();claim.builder=3;claim.occupier=7;
+        m.diplomacy.resettled(m,claim);
+        m.convoys.step(m);m.convoys.step(m);
+        test(m.foes(3,7)&&!lane.moving()&&lane.halted==1&&lane.revoked==1&&!m.convoys.lost(3,original));
+        var survey=new Survey(42,Survey.northwind(),List.of());
+        m.realms[3].grain=m.realms[7].grain=12;
+        test(m.diplomacy.initiative(m,survey,3,7,Diplomacy.Action.TRUCE));
+        m.turn++;m.diplomacy.step(m,survey);m.convoys.step(m);
+        test(!m.foes(3,7)&&m.permitted(3,7,true)&&!m.official(3,7));
+        m=JSON.fromJson(JSON.toJson(m),Expanse.class);m.validate();
+        lane=m.convoys.route(3);
+        int due=m.turn+Diplomacy.TRUCE;
+        while(m.turn<due){
+            test(!lane.moving()&&lane.departures==1&&lane.revoked==1&&lane.received==0);
+            m.turn++;m.diplomacy.expire(m);m.convoys.step(m);
+        }
+        test(m.official(3,7)&&lane.halted==0);
+        for(int i=0;i<20&&!lane.moving();i++)tick(m);
+        test(lane.moving()&&lane.id()!=original&&lane.departures==2&&lane.allowance==0);
+        System.out.println("GOV-02 official route PASS one recall, one truce, new dispatch after expiry");
+    }
     public static void main(String[] args){
+        dispute();
         var a=sample();var b=sample();
         String finances=JSON.toJson(a.realms);
         int saves=0;

@@ -3,7 +3,7 @@ identity, null audio and a separate hidden desktop. No player save or installed
 mod is opened for writing. Outputs stay inside .build/market-ui.
 """
 from pathlib import Path
-import sys,os,subprocess as sp,ctypes as ct,ctypes.wintypes as wt,msvcrt,shutil,zipfile,json,tempfile,time,uuid
+import sys,os,shutil,zipfile,json,tempfile
 TEST=Path(__file__).resolve().parent
 H=TEST.parent/'.build'/'market-ui'
 H.mkdir(parents=True,exist_ok=True)
@@ -11,52 +11,20 @@ sys.path.insert(0,str(TEST))
 import quiet
 quiet.QA=H
 from build import *
-USER=ct.WinDLL("user32",use_last_error=True)
-K=ct.WinDLL("kernel32",use_last_error=True)
-class Startup(ct.Structure):
- _fields_=[('cb',wt.DWORD),('lpReserved',wt.LPWSTR),('lpDesktop',wt.LPWSTR),('lpTitle',wt.LPWSTR),
- ('dwX',wt.DWORD),('dwY',wt.DWORD),('dwXSize',wt.DWORD),('dwYSize',wt.DWORD),
- ('dwXCountChars',wt.DWORD),('dwYCountChars',wt.DWORD),('dwFillAttribute',wt.DWORD),('dwFlags',wt.DWORD),
- ('wShowWindow',wt.WORD),('cbReserved2',wt.WORD),('lpReserved2',ct.c_void_p),
- ('hStdInput',wt.HANDLE),('hStdOutput',wt.HANDLE),('hStdError',wt.HANDLE)]
-class Process(ct.Structure):
- _fields_=[('hProcess',wt.HANDLE),('hThread',wt.HANDLE),('pid',wt.DWORD),('tid',wt.DWORD)]
-USER.CreateDesktopW.restype=wt.HANDLE
-USER.CreateDesktopW.argtypes=[wt.LPCWSTR,wt.LPCWSTR,ct.c_void_p,wt.DWORD,wt.DWORD,ct.c_void_p]
-USER.CloseDesktop.argtypes=[wt.HANDLE]
-K.CreateProcessW.argtypes=[wt.LPCWSTR,wt.LPWSTR,ct.c_void_p,ct.c_void_p,wt.BOOL,wt.DWORD,ct.c_void_p,wt.LPCWSTR,ct.POINTER(Startup),ct.POINTER(Process)]
-K.WaitForSingleObject.argtypes=[wt.HANDLE,wt.DWORD]
-K.GetExitCodeProcess.argtypes=[wt.HANDLE,ct.POINTER(wt.DWORD)]
-K.CloseHandle.argtypes=[wt.HANDLE]
-K.TerminateProcess.argtypes=[wt.HANDLE,wt.UINT]
-def isolated(exe,args,cwd):
- name='DragonholdChecks'+uuid.uuid4().hex
- desk=USER.CreateDesktopW(name,None,None,0,0x00ff,None)
- if not desk:raise ct.WinError(ct.get_last_error())
- try:
-  with (cwd/'client.log').open('wb') as out,open(os.devnull,'rb') as inp:
-   h,l=msvcrt.get_osfhandle(out.fileno()),msvcrt.get_osfhandle(inp.fileno())
-   os.set_handle_inheritable(h,True);os.set_handle_inheritable(l,True)
-   si=Startup(cb=ct.sizeof(Startup),lpDesktop=name,dwFlags=0x101,wShowWindow=0,hStdInput=l,hStdOutput=h,hStdError=h)
-   result=Process()
-   command=ct.create_unicode_buffer(sp.list2cmdline([str(exe)]+args))
-   if not K.CreateProcessW(str(exe),command,None,None,True,sp.CREATE_NO_WINDOW|sp.BELOW_NORMAL_PRIORITY_CLASS,None,str(cwd),ct.byref(si),ct.byref(result)):raise ct.WinError(ct.get_last_error())
-   print('Detached desktop',result.pid,cwd,flush=True)
-   K.CloseHandle(result.hThread)
-   try:
-    if K.WaitForSingleObject(result.hProcess,720000)!=0:
-     K.TerminateProcess(result.hProcess,100)
-     raise TimeoutError()
-    status=wt.DWORD()
-    if not K.GetExitCodeProcess(result.hProcess,ct.byref(status)):raise ct.WinError(ct.get_last_error())
-    return status.value
-   finally:K.CloseHandle(result.hProcess)
- finally:USER.CloseDesktop(desk)
+from windows_client import isolated
 def compile_visit():
  with tempfile.TemporaryDirectory(dir=H) as stage:
   p=Path(stage)/'classes'
   dev=CACHE/'main-dev.jar'
-  quiet.compile_to([TEST/'desktop/TradeVisit.java'],p,[dev]+setup())
+  # Add just the fixture location after the ordinary world and loaded-chunk
+  # checks. Keep the live desk API, including hints, duties and treaty policy.
+  counters=Path(stage)/'Counters.java'
+  source=(ROOT/'src/java/realm/kingdoms/Counters.java').read_text(encoding='utf8')
+  anchor='        if(court==null||!Watch.loaded(court.world,pos,0))return null;'
+  if source.count(anchor)!=1:raise RuntimeError('Review the market fixture insertion point in Counters.find')
+  lookup='        var fixture=TradeVisit.stall(p,pos);if(fixture!=null)return fixture;'
+  counters.write_text(source.replace(anchor,anchor+'\n'+lookup),encoding='utf8')
+  quiet.compile_to([TEST/'desktop/TradeVisit.java',counters],p,[dev]+setup())
   quiet.pack(p,H/'visit-dev.jar')
   remap(H/'visit-dev.jar',H/'visit.jar','named','srg',CACHE/'official.jar',CACHE/'forge.jar',dev)
 def game(run,width,height,lang,scale):
@@ -77,9 +45,10 @@ def game(run,width,height,lang,scale):
   (world/'data/dragonhold.guard').write_bytes(bytes(672*672//8))
  (H/run).write_text(str(root),encoding='utf8')
  f=root/'mods'/jar
- # The fixture supplies one synthetic stall. Production code and the
- # real desk interaction run unchanged in the temporary client.
+ # Only the temporary client receives the extra stall.
  with zipfile.ZipFile(CACHE/jar) as source,zipfile.ZipFile(f,'w') as dest,zipfile.ZipFile(H/'visit.jar') as z:
+  if set(source.namelist()).intersection(z.namelist())!={'realm/kingdoms/Counters.class'}:
+   raise RuntimeError('Unexpected market fixture classes')
   for member in source.infolist():
    if member.filename!='realm/kingdoms/Counters.class':
     dest.writestr(member,source.read(member))
@@ -106,6 +75,9 @@ def game(run,width,height,lang,scale):
   raise SystemExit(1)
 if __name__=='__main__':
  profiles={'zh':(1100,680,'zh_cn',2),'reload':(1100,680,'zh_cn',2),'en':(1920,1080,'en_us',3),'large':(1920,1080,'zh_cn',4)}
+ if sys.argv[1:]==['compile']:
+  compile_visit()
+  raise SystemExit(0)
  selected=sys.argv[1:] or list(profiles)
  if not all(arg in profiles for arg in selected):raise SystemExit('Choose zh, en or large')
  compile_visit()

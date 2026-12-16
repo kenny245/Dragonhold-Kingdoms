@@ -1,0 +1,260 @@
+site	phase	district	kind	id	profile	look	at_A	stand_A	desk_A	at_B	stand_B	desk_B	block_A
+capital	0	ring	door	door_market	market	north	(-23, 1, 146)	(-23, 1, 146)	—	(-23, 1, 146)	(-23, 1, 146)	—	air
+capital	0	ring	home	house_market	farmer	—	(-24, 1, 128)	(-26, 1, 135)	(-27, 1, 135)	(-24, 1, 128)	(-26, 1, 135)	(-27, 1, 135)	green_bed
+capital	0	ring	shop	desk_market	market	west	(-25, 1, 137)	(-24, 1, 137)	—	(-25, 1, 137)	(-24, 1, 137)	—	stripped_birch_wood
+capital	0	ring	delivery	forest_bales	forest_bales	—	(-23, 1, 141)	(-23, 1, 141)	—	(-23, 1, 141)	(-23, 1, 141)	—	air
+capital	0	ring	loot	stash_market	local	east	(-22, 1, 133)	(-23, 1, 133)	—	(-22, 1, 133)	(-23, 1, 133)	—	chest
+capital	0	ring	door	door_guild	guild	east	(-50, 1, 111)	(-50, 1, 111)	—	(-50, 1, 111)	(-50, 1, 111)	—	spruce_door
+capital	0	ring	home	house_guild	scribe	—	(-34, 1, 112)	(-40, 1, 108)	(-40, 1, 107)	(-34, 1, 112)	(-40, 1, 108)	(-40, 1, 107)	white_bed
+capital	0	ring	shop	desk_guild	guild	north	(-43, 1, 109)	(-43, 1, 110)	—	(-43, 1, 109)	(-43, 1, 110)	—	chiseled_stone_bricks
+capital	0	ring	relief	almoner	oak_alms	—	(-44, 1, 111)	(-44, 1, 111)	—	(-44, 1, 111)	(-44, 1, 111)	—	air
+capital	0	ring	sight	loft_guild	guild_loft	—	(-39, 6, 114)	(-39, 6, 114)	—	(-39, 6, 114)	(-39, 6, 114)	—	air
+capital	0	ring	loot	stash_guild	explore	north	(-39, 6, 107)	(-39, 6, 108)	—	(-39, 6, 107)	(-39, 6, 108)	—	chest
+capital	0	ring	door	door_exchange	exchange	east	(-48, 1, 80)	(-48, 1, 80)	—	(-48, 1, 80)	(-48, 1, 80)	—	spruce_door
+capital	0	ring	home	house_exchange	librarian	—	(-36, 1, 81)	(-40, 1, 77)	(-40, 1, 76)	(-36, 1, 81)	(-40, 1, 77)	(-40, 1, 76)	green_bed
+capital	0	ring	shop	desk_exchange	exchange	north	(-43, 1, 78)	(-43, 1, 79)	—	(-43, 1, 78)	(-43, 1, 79)	—	waxed_cut_copper
+capital	0	ring	door	door_smith	smith	west	(-72, 1, 86)	(-72, 1, 86)	—	(-72, 1, 86)	(-72, 1, 86)	—	oak_door
+capital	0	ring	home	house_smith	toolsmith	—	(-89, 1, 85)	(-83, 1, 89)	(-83, 1, 90)	(-89, 1, 85)	(-83, 1, 89)	(-83, 1, 90)	green_bed
+capital	0	ring	shop	desk_smith	smith	south	(-80, 1, 88)	(-80, 1, 87)	—	(-80, 1, 88)	(-80, 1, 87)	—	polished_andesite
+capital	0	ring	sight	loft_smith	smith_loft	—	(-84, 6, 83)	(-84, 6, 83)	—	(-84, 6, 83)	(-84, 6, 83)	—	air
+capital	0	ring	door	door_stable	stable	west	(-74, 1, 135)	(-74, 1, 135)	—	(-74, 1, 135)	(-74, 1, 135)	—	air
+capital	0	ring	home	house_stable	leatherworker	—	(-93, 1, 134)	(-87, 1, 138)	(-87, 1, 139)	(-93, 1, 134)	(-87, 1, 138)	(-87, 1, 139)	green_bed
+capital	0	ring	shop	desk_stable	stable	south	(-84, 1, 137)	(-84, 1, 136)	—	(-84, 1, 137)	(-84, 1, 136)	—	stripped_oak_wood
+capital	0	ring	paddock	antler_paddock	antler_paddock	—	(-79, 1, 135)	(-79, 1, 135)	—	(-79, 1, 135)	(-79, 1, 135)	—	air
+capital	0	ring	loot	stash_stable	supply	north	(-88, 1, 134)	(-88, 1, 135)	—	(-88, 1, 134)	(-88, 1, 135)	—	chest
+capital	0	ring	door	door_inn	inn	south	(45, 1, 169)	(45, 1, 169)	—	(45, 1, 169)	(45, 1, 169)	—	spruce_door
+capital	0	ring	home	house_inn	butcher	—	(46, 1, 186)	(48, 1, 179)	(49, 1, 179)	(46, 1, 186)	(48, 1, 179)	(49, 1, 179)	green_bed
+capital	0	ring	shop	desk_inn	inn	east	(47, 1, 177)	(46, 1, 177)	—	(47, 1, 177)	(46, 1, 177)	—	stripped_spruce_wood
+capital	0	ring	guest	fern_room	fern_room	east	(44, 1, 183)	(43, 1, 183)	—	(44, 1, 183)	(43, 1, 183)	—	yellow_bed
+capital	0	ring	sight	loft_inn	inn_loft	—	(42, 6, 181)	(42, 6, 181)	—	(42, 6, 181)	(42, 6, 181)	—	air
+capital	0	ring	door	door_royal	royal	north	(0, 1, 38)	(0, 1, 38)	—	(0, 1, 38)	(0, 1, 38)	—	spruce_door
+capital	0	ring	home	house_royal	shepherd	—	(2, 1, 19)	(-3, 1, 25)	(-4, 1, 25)	(2, 1, 19)	(-3, 1, 25)	(-4, 1, 25)	lime_bed
+capital	0	ring	shop	desk_royal	royal	west	(-2, 1, 28)	(-1, 1, 28)	—	(-2, 1, 28)	(-1, 1, 28)	—	honeycomb_block
+capital	0	ring	sight	loft_royal	royal_loft	—	(3, 6, 24)	(3, 6, 24)	—	(3, 6, 24)	(3, 6, 24)	—	air
+capital	0	ring	loot	stash_royal	local	west	(-4, 6, 24)	(-3, 6, 24)	—	(-4, 6, 24)	(-3, 6, 24)	—	chest
+capital	0	ring	door	door_gems	gems	west	(48, 1, 105)	(48, 1, 105)	—	(48, 1, 105)	(48, 1, 105)	—	oak_door
+capital	0	ring	home	house_gems	mason	—	(36, 1, 106)	(41, 1, 108)	(41, 1, 109)	(36, 1, 106)	(41, 1, 108)	(41, 1, 109)	green_bed
+capital	0	ring	shop	desk_gems	gems	south	(43, 1, 107)	(43, 1, 106)	—	(43, 1, 107)	(43, 1, 106)	—	calcite
+capital	0	ring	door	door_acorn	acorn_court	north	(1, 1, 107)	(1, 1, 107)	—	(1, 1, 107)	(1, 1, 107)	—	air
+capital	0	ring	landmark	acorn_arcade	acorn_arcade	—	(1, 1, 95)	(1, 1, 95)	—	(1, 1, 95)	(1, 1, 95)	—	air
+capital	0	herbs	door	herbarium	map_room	north	(137, 1, -25)	(137, 1, -25)	—	(137, 1, -25)	(137, 1, -25)	—	oak_door
+capital	0	herbs	home	leaf_mapper	cartographer	—	(136, 1, -37)	(133, 1, -33)	(132, 1, -33)	(136, 1, -37)	(133, 1, -33)	(132, 1, -33)	green_bed
+capital	0	herbs	shop	books	books	west	(134, 1, -31)	(135, 1, -31)	—	(134, 1, -31)	(135, 1, -31)	—	stripped_oak_wood
+capital	0	herbs	door	door_honey	honey	east	(129, 1, 16)	(129, 1, 16)	—	(129, 1, 16)	(129, 1, 16)	—	oak_door
+capital	0	herbs	home	house_honey	farmer	—	(141, 1, 15)	(136, 1, 13)	(136, 1, 12)	(141, 1, 15)	(136, 1, 13)	(136, 1, 12)	green_bed
+capital	0	herbs	loot	stash_honey	local	south	(138, 1, 17)	(138, 1, 16)	—	(138, 1, 17)	(138, 1, 16)	—	chest
+capital	0	herbs	delivery	honey_batches	honey_batches	—	(134, 1, 16)	(134, 1, 16)	—	(134, 1, 16)	(134, 1, 16)	—	air
+capital	0	herbs	door	door_drying	drying	east	(72, 1, 21)	(72, 1, 21)	—	(72, 1, 21)	(72, 1, 21)	—	oak_door
+capital	0	herbs	home	house_drying	cleric	—	(82, 1, 20)	(78, 1, 18)	(78, 1, 17)	(82, 1, 20)	(78, 1, 18)	(78, 1, 17)	white_bed
+capital	0	herbs	door	door_infirmary	infirmary	north	(125, 1, 56)	(125, 1, 56)	—	(125, 1, 56)	(125, 1, 56)	—	spruce_door
+capital	0	herbs	home	house_infirmary	cleric	—	(124, 1, 42)	(122, 1, 48)	(121, 1, 48)	(124, 1, 42)	(122, 1, 48)	(121, 1, 48)	white_bed
+capital	0	herbs	sight	loft_infirmary	infirmary_loft	—	(128, 6, 46)	(128, 6, 46)	—	(128, 6, 46)	(128, 6, 46)	—	air
+capital	0	herbs	relief	balm	herb_balm	—	(125, 1, 51)	(125, 1, 51)	—	(125, 1, 51)	(125, 1, 51)	—	air
+capital	0	herbs	door	door_honey_press	wax_press	south	(122, 5, -145)	(122, 5, -145)	—	(122, 3, -145)	(122, 3, -145)	—	air
+capital	0	herbs	home	house_honey_press	farmer	—	(120, 5, -130)	(123, 5, -130)	(124, 5, -130)	(120, 3, -130)	(123, 3, -130)	(124, 3, -130)	lime_bed
+capital	0	herbs	sight	wax_press	wax_press	—	(122, 5, -141)	(122, 5, -141)	—	(122, 3, -141)	(122, 3, -141)	—	air
+capital	0	herbs	door	door_cooper	cask_yard	west	(164, 5, -105)	(164, 5, -105)	—	(164, 3, -105)	(164, 3, -105)	—	air
+capital	0	herbs	sight	cask_yard	cask_yard	—	(159, 5, -105)	(159, 5, -105)	—	(159, 3, -105)	(159, 3, -105)	—	air
+capital	0	boughs	sight	screen_gallery	screen_gallery	—	(70, 19, -22)	(70, 19, -22)	—	(70, 19, -22)	(70, 19, -22)	—	air
+capital	0	boughs	loot	crown_coffer	rare	west	(73, 25, -30)	(74, 25, -30)	—	(73, 25, -30)	(74, 25, -30)	—	chest
+capital	0	boughs	sight	root_cellar	honey_store	—	(61, -5, -37)	(61, -5, -37)	—	(61, -5, -37)	(61, -5, -37)	—	air
+capital	0	boughs	door	door_oak_hall	oak_hall	north	(70, 1, -12)	(70, 1, -12)	—	(70, 1, -12)	(70, 1, -12)	—	air
+capital	0	boughs	court	antler_audience	antler_audience	—	(70, 1, -25)	(70, 1, -25)	—	(70, 1, -25)	(70, 1, -25)	—	air
+capital	0	boughs	landmark	antler_hall	antler_hall	—	(70, 1, -16)	(70, 1, -16)	—	(70, 1, -16)	(70, 1, -16)	—	air
+capital	0	boughs	sight	annals	annals	—	(77, 7, -35)	(77, 7, -35)	—	(77, 7, -35)	(77, 7, -35)	—	air
+capital	0	boughs	sight	lantern_crown	lantern_crown	—	(70, 25, -24)	(70, 25, -24)	—	(70, 25, -24)	(70, 25, -24)	—	air
+capital	0	boughs	door	door_archive	archive	north	(5, 1, -41)	(5, 1, -41)	—	(5, 1, -41)	(5, 1, -41)	—	spruce_door
+capital	0	boughs	home	house_archive	librarian	—	(6, 1, -55)	(2, 1, -50)	(1, 1, -50)	(6, 1, -55)	(2, 1, -50)	(1, 1, -50)	green_bed
+capital	0	boughs	sight	loft_archive	archive_loft	—	(8, 6, -51)	(8, 6, -51)	—	(8, 6, -51)	(8, 6, -51)	—	air
+capital	0	boughs	loot	stash_archive	explore	west	(1, 6, -51)	(2, 6, -51)	—	(1, 6, -51)	(2, 6, -51)	—	chest
+capital	0	boughs	door	door_council	council	north	(74, 5, -96)	(74, 5, -96)	—	(74, 3, -96)	(74, 3, -96)	—	oak_door
+capital	0	boughs	home	house_council	scribe	—	(75, 5, -112)	(71, 5, -106)	(70, 5, -106)	(75, 3, -112)	(71, 3, -106)	(70, 3, -106)	white_bed
+capital	0	boughs	sight	loft_council	council_loft	—	(77, 10, -107)	(77, 10, -107)	—	(77, 8, -107)	(77, 8, -107)	—	air
+capital	0	gates	door	door_traveller	traveller	west	(-20, -1, 238)	(-20, -1, 238)	—	(-20, 1, 238)	(-20, 1, 238)	—	oak_door
+capital	0	gates	home	house_traveller	fletcher	—	(-34, -1, 240)	(-28, -1, 241)	(-28, -1, 242)	(-34, 1, 240)	(-28, 1, 241)	(-28, 1, 242)	lime_bed
+capital	0	gates	loot	stash_traveller	supply	north	(-30, -1, 237)	(-30, -1, 238)	—	(-30, 1, 237)	(-30, 1, 238)	—	chest
+capital	0	gates	door	door_wayhouse	wayhouse	north	(229, 5, -98)	(229, 5, -98)	—	(229, 3, -98)	(229, 3, -98)	—	spruce_door
+capital	0	gates	home	house_wayhouse	cartographer	—	(227, 5, -116)	(226, 5, -108)	(225, 5, -108)	(227, 3, -116)	(226, 3, -108)	(225, 3, -108)	lime_bed
+capital	0	gates	sight	loft_wayhouse	wayhouse_loft	—	(232, 10, -110)	(232, 10, -110)	—	(232, 8, -110)	(232, 8, -110)	—	air
+capital	0	gates	door	door_waystore	waystore	south	(221, 1, -41)	(221, 1, -41)	—	(221, 1, -41)	(221, 1, -41)	—	oak_door
+capital	0	gates	home	house_waystore	fisherman	—	(222, 1, -29)	(224, 1, -34)	(225, 1, -34)	(222, 1, -29)	(224, 1, -34)	(225, 1, -34)	green_bed
+capital	0	gates	loot	stash_waystore	supply	west	(220, 1, -32)	(221, 1, -32)	—	(220, 1, -32)	(221, 1, -32)	—	chest
+capital	0	grove	door	door_reed	reed	south	(-144, 1, -12)	(-144, 1, -12)	—	(-144, 1, -12)	(-144, 1, -12)	—	spruce_door
+capital	0	grove	home	house_reed	fletcher	—	(-142, 1, 0)	(-141, 1, -5)	(-140, 1, -5)	(-142, 1, 0)	(-141, 1, -5)	(-140, 1, -5)	lime_bed
+capital	0	grove	door	door_basket	basket	north	(-120, 1, -38)	(-120, 1, -38)	—	(-120, 1, -38)	(-120, 1, -38)	—	oak_door
+capital	0	grove	home	house_basket	shepherd	—	(-118, 1, -56)	(-123, 1, -49)	(-124, 1, -49)	(-118, 1, -56)	(-123, 1, -49)	(-124, 1, -49)	lime_bed
+capital	0	grove	sight	loft_basket	basket_loft	—	(-117, 6, -50)	(-117, 6, -50)	—	(-117, 6, -50)	(-117, 6, -50)	—	air
+capital	0	grove	loot	stash_basket	local	west	(-124, 6, -50)	(-123, 6, -50)	—	(-124, 6, -50)	(-123, 6, -50)	—	chest
+capital	0	grove	door	door_clay	clay	east	(-155, 1, -66)	(-155, 1, -66)	—	(-155, 1, -66)	(-155, 1, -66)	—	oak_door
+capital	0	grove	home	house_clay	mason	—	(-145, 1, -67)	(-149, 1, -69)	(-149, 1, -70)	(-145, 1, -67)	(-149, 1, -69)	(-149, 1, -70)	green_bed
+capital	0	grove	door	door_weaver	weaver	north	(-85, 1, -31)	(-85, 1, -31)	—	(-85, 1, -31)	(-85, 1, -31)	—	spruce_door
+capital	0	grove	home	house_weaver	shepherd	—	(-83, 1, -43)	(-88, 1, -39)	(-89, 1, -39)	(-83, 1, -43)	(-88, 1, -39)	(-89, 1, -39)	lime_bed
+capital	0	grove	door	door_hide	hide	west	(-192, 1, -22)	(-192, 1, -22)	—	(-192, 1, -22)	(-192, 1, -22)	—	oak_door
+capital	0	grove	home	house_hide	leatherworker	—	(-206, 1, -23)	(-201, 1, -19)	(-201, 1, -18)	(-206, 1, -23)	(-201, 1, -19)	(-201, 1, -18)	green_bed
+capital	0	grove	loot	stash_hide	local	north	(-202, 1, -23)	(-202, 1, -22)	—	(-202, 1, -23)	(-202, 1, -22)	—	chest
+capital	0	songs	landmark	oath_ring	oath_ring	—	(-42, 5, -126)	(-42, 5, -126)	—	(-42, 3, -126)	(-42, 3, -126)	—	air
+capital	0	songs	door	door_oath	choir_circle	north	(-42, 5, -109)	(-42, 5, -109)	—	(-42, 3, -109)	(-42, 3, -109)	—	air
+capital	0	songs	door	door_choir	choir	west	(14, 5, -139)	(14, 5, -139)	—	(14, 3, -139)	(14, 3, -139)	—	oak_door
+capital	0	songs	home	house_choir	librarian	—	(-2, 5, -140)	(4, 5, -136)	(4, 5, -135)	(-2, 3, -140)	(4, 3, -136)	(4, 3, -135)	green_bed
+capital	0	songs	sight	loft_choir	choir_loft	—	(3, 10, -142)	(3, 10, -142)	—	(3, 8, -142)	(3, 8, -142)	—	air
+capital	0	songs	door	door_scribe	scribe	north	(-17, 9, -203)	(-17, 9, -203)	—	(-17, 4, -203)	(-17, 4, -203)	—	spruce_door
+capital	0	songs	home	house_scribe	scribe	—	(-16, 9, -215)	(-20, 9, -211)	(-21, 9, -211)	(-16, 4, -215)	(-20, 4, -211)	(-21, 4, -211)	white_bed
+capital	0	songs	door	door_pipes	reed_pipes	west	(-107, 5, -144)	(-107, 5, -144)	—	(-107, 3, -144)	(-107, 3, -144)	—	oak_door
+capital	0	songs	home	house_pipes	fletcher	—	(-120, 5, -142)	(-120, 5, -145)	(-120, 5, -146)	(-120, 3, -142)	(-120, 3, -145)	(-120, 3, -146)	green_bed
+capital	0	songs	door	door_mews	forest_roost	east	(57, 5, -133)	(57, 5, -133)	—	(57, 3, -133)	(57, 3, -133)	—	spruce_door
+capital	0	songs	home	house_mews	cartographer	—	(70, 5, -135)	(70, 5, -132)	(70, 5, -131)	(70, 3, -135)	(70, 3, -132)	(70, 3, -131)	green_bed
+capital	0	craft	door	door_splitter	splitter	west	(-128, 1, 69)	(-128, 1, 69)	—	(-128, 1, 69)	(-128, 1, 69)	—	oak_door
+capital	0	craft	home	house_splitter	toolsmith	—	(-142, 1, 68)	(-137, 1, 72)	(-137, 1, 73)	(-142, 1, 68)	(-137, 1, 72)	(-137, 1, 73)	green_bed
+capital	0	craft	delivery	splitter_batches	splitter_batches	—	(-134, 1, 69)	(-134, 1, 69)	—	(-134, 1, 69)	(-134, 1, 69)	—	air
+capital	0	craft	door	door_resin	resin	north	(-155, 1, 107)	(-155, 1, 107)	—	(-155, 1, 107)	(-155, 1, 107)	—	spruce_door
+capital	0	craft	home	house_resin	shepherd	—	(-153, 1, 87)	(-158, 1, 95)	(-159, 1, 95)	(-153, 1, 87)	(-158, 1, 95)	(-159, 1, 95)	lime_bed
+capital	0	craft	sight	loft_resin	resin_loft	—	(-152, 6, 94)	(-152, 6, 94)	—	(-152, 6, 94)	(-152, 6, 94)	—	air
+capital	0	craft	loot	stash_resin	explore	west	(-159, 6, 94)	(-158, 6, 94)	—	(-159, 6, 94)	(-158, 6, 94)	—	chest
+capital	0	craft	delivery	resin_batches	resin_batches	—	(-155, 1, 98)	(-155, 1, 98)	—	(-155, 1, 98)	(-155, 1, 98)	—	air
+capital	0	craft	door	door_binder	binder	north	(-194, 1, 97)	(-194, 1, 97)	—	(-194, 1, 97)	(-194, 1, 97)	—	oak_door
+capital	0	craft	home	house_binder	fletcher	—	(-196, 1, 87)	(-197, 1, 91)	(-198, 1, 91)	(-196, 1, 87)	(-197, 1, 91)	(-198, 1, 91)	lime_bed
+capital	0	craft	door	door_joiner	joiner	north	(-133, 1, 28)	(-133, 1, 28)	—	(-133, 1, 28)	(-133, 1, 28)	—	spruce_door
+capital	0	craft	home	house_joiner	fletcher	—	(-135, 1, 16)	(-136, 1, 21)	(-137, 1, 21)	(-135, 1, 16)	(-136, 1, 21)	(-137, 1, 21)	lime_bed
+capital	0	coppice	door	door_stool	stool	north	(-250, 1, 45)	(-250, 1, 45)	—	(-250, 1, 45)	(-250, 1, 45)	—	oak_door
+capital	0	coppice	home	house_stool	farmer	—	(-251, 1, 29)	(-253, 1, 36)	(-254, 1, 36)	(-251, 1, 29)	(-253, 1, 36)	(-254, 1, 36)	green_bed
+capital	0	coppice	delivery	stool_batches	stool_batches	—	(-250, 1, 38)	(-250, 1, 38)	—	(-250, 1, 38)	(-250, 1, 38)	—	air
+capital	0	coppice	door	door_racks	racks	south	(-250, 1, 77)	(-250, 1, 77)	—	(-250, 1, 77)	(-250, 1, 77)	—	air
+capital	0	coppice	loot	stash_racks	local	west	(-251, 1, 89)	(-250, 1, 89)	—	(-251, 1, 89)	(-250, 1, 89)	—	chest
+capital	0	coppice	door	door_charcoal	charcoal	west	(-105, 9, -250)	(-105, 9, -250)	—	(-105, 4, -250)	(-105, 4, -250)	—	spruce_door
+capital	0	coppice	home	house_charcoal	armorer	—	(-123, 9, -249)	(-115, 9, -247)	(-115, 9, -246)	(-123, 4, -249)	(-115, 4, -247)	(-115, 4, -246)	green_bed
+capital	0	nursery	door	door_seed	seed	west	(261, 1, -6)	(261, 1, -6)	—	(261, 1, -6)	(261, 1, -6)	—	oak_door
+capital	0	nursery	home	house_seed	farmer	—	(247, 1, -5)	(253, 1, -3)	(253, 1, -2)	(247, 1, -5)	(253, 1, -3)	(253, 1, -2)	green_bed
+capital	0	nursery	sight	loft_seed	seed_loft	—	(251, 6, -9)	(251, 6, -9)	—	(251, 6, -9)	(251, 6, -9)	—	air
+capital	0	nursery	door	door_graft	graft	north	(199, 1, 92)	(199, 1, 92)	—	(199, 1, 92)	(199, 1, 92)	—	spruce_door
+capital	0	nursery	home	house_graft	farmer	—	(198, 1, 80)	(196, 1, 85)	(195, 1, 85)	(198, 1, 80)	(196, 1, 85)	(195, 1, 85)	green_bed
+capital	0	nursery	loot	stash_graft	local	east	(200, 1, 83)	(199, 1, 83)	—	(200, 1, 83)	(199, 1, 83)	—	chest
+capital	0	nursery	delivery	graft_batches	graft_batches	—	(199, 1, 87)	(199, 1, 87)	—	(199, 1, 87)	(199, 1, 87)	—	air
+capital	0	nursery	door	door_basket_shed	basket_shed	east	(255, 1, 137)	(255, 1, 137)	—	(255, 1, 137)	(255, 1, 137)	—	air
+capital	0	nursery	door	door_potter	potter	south	(195, 1, 135)	(195, 1, 135)	—	(195, 1, 135)	(195, 1, 135)	—	oak_door
+capital	0	nursery	home	house_potter	mason	—	(196, 1, 153)	(198, 1, 145)	(199, 1, 145)	(196, 1, 153)	(198, 1, 145)	(199, 1, 145)	green_bed
+capital	0	nursery	sight	loft_potter	potter_loft	—	(192, 6, 147)	(192, 6, 147)	—	(192, 6, 147)	(192, 6, 147)	—	air
+capital	0	nursery	door	door_cuttings	growing_room	south	(151, 1, 88)	(151, 1, 88)	—	(151, 1, 88)	(151, 1, 88)	—	oak_door
+capital	0	nursery	home	house_cuttings	farmer	—	(153, 1, 103)	(150, 1, 103)	(149, 1, 103)	(153, 1, 103)	(150, 1, 103)	(149, 1, 103)	green_bed
+capital	0	nursery	sight	growing_room	growing_room	—	(151, 1, 92)	(151, 1, 92)	—	(151, 1, 92)	(151, 1, 92)	—	air
+capital	0	nursery	door	door_medlar	fruit_press	north	(107, 1, 141)	(107, 1, 141)	—	(107, 1, 141)	(107, 1, 141)	—	air
+capital	0	nursery	home	house_medlar	butcher	—	(109, 1, 124)	(106, 1, 124)	(105, 1, 124)	(109, 1, 124)	(106, 1, 124)	(105, 1, 124)	lime_bed
+capital	0	nursery	sight	fruit_press	fruit_press	—	(107, 1, 136)	(107, 1, 136)	—	(107, 1, 136)	(107, 1, 136)	—	air
+capital	0	nursery	door	door_slips	glaze_kitchen	east	(206, 1, 4)	(206, 1, 4)	—	(206, 1, 4)	(206, 1, 4)	—	oak_door
+capital	0	nursery	home	house_slips	mason	—	(223, 1, 6)	(223, 1, 3)	(223, 1, 2)	(223, 1, 6)	(223, 1, 3)	(223, 1, 2)	lime_bed
+capital	0	boughs	loot	bough_store	explore	east	(117, 13, -29)	(116, 13, -29)	—	(117, 13, -29)	(116, 13, -29)	—	chest
+capital	0	boughs	sight	tree_deck	tree_deck	—	(108, 13, -28)	(108, 13, -28)	—	(108, 13, -28)	(108, 13, -28)	—	air
+capital	0	boughs	sight	hall_landing	hall_landing	—	(92, 13, -28)	(92, 13, -28)	—	(92, 13, -28)	(92, 13, -28)	—	air
+capital	0	herbs	road	cart_underpass	cart	—	(99, 1, -28)	(99, 1, -28)	—	(99, 1, -28)	(99, 1, -28)	—	air
+capital	0	herbs	landmark	hive_lookout	hive_lookout	—	(108, 1, -23)	(108, 1, -23)	—	(108, 1, -23)	(108, 1, -23)	—	air
+capital	0	gates	landmark	welcome_oak	welcome_oak	—	(0, 1, 208)	(0, 1, 208)	—	(0, 1, 208)	(0, 1, 208)	—	air
+capital	0	gates	gate	south	stag_cart	—	(0, -1, 232)	(0, -1, 232)	—	(0, 1, 232)	(0, 1, 232)	—	air
+capital	0	gates	gate	east	stag_cart	—	(250, 1, -56)	(250, 1, -56)	—	(250, 1, -56)	(250, 1, -56)	—	air
+capital	0	coppice	extension	branch_drier	industry	—	(-222, 1, 83)	(-222, 1, 83)	—	(-222, 1, 83)	(-222, 1, 83)	—	air
+capital	0	nursery	extension	relay_bower	service	—	(204, 1, 33)	(204, 1, 33)	—	(204, 1, 33)	(204, 1, 33)	—	air
+capital	0	gates	road	pilgrim_way	cart	—	(0, -1, 275)	(0, -1, 275)	—	(0, 1, 275)	(0, 1, 275)	—	air
+capital	0	nursery	road	seed_road	cart	—	(276, 1, -56)	(276, 1, -56)	—	(276, 1, -56)	(276, 1, -56)	—	air
+capital	0	coppice	road	log_road	cart	—	(-274, 1, 64)	(-274, 1, 64)	—	(-274, 1, 64)	(-274, 1, 64)	—	air
+capital	0	coppice	road	charcoal_way	cart	—	(-94, 9, -266)	(-94, 9, -266)	—	(-94, 4, -266)	(-94, 4, -266)	—	air
+capital	0	ring	road	market_fork	cart	—	(0, 1, 157)	(0, 1, 157)	—	(0, 1, 157)	(0, 1, 157)	—	air
+capital	0	herbs	road	salve_way	cart	—	(84, 1, 49)	(84, 1, 49)	—	(84, 1, 49)	(84, 1, 49)	—	air
+capital	0	boughs	road	burn_bridge	cart	—	(-38, 1, -20)	(-38, 1, -20)	—	(-38, 1, -20)	(-38, 1, -20)	—	air
+capital	0	songs	road	choir_path	cart	—	(34, 5, -139)	(34, 5, -139)	—	(34, 3, -139)	(34, 3, -139)	—	air
+capital	0	gates	guard	south_watch	0	—	(2, -1, 226)	(2, -1, 246)	—	(2, 1, 226)	(2, 1, 246)	—	air
+capital	0	gates	guard	south_riders	1	—	(-2, -1, 226)	(-2, -1, 246)	—	(-2, 1, 226)	(-2, 1, 246)	—	air
+capital	0	gates	guard	east_riders	1	—	(237, 1, -55)	(264, 1, -55)	—	(237, 1, -55)	(264, 1, -55)	—	air
+capital	0	boughs	guard	court_watch	0	—	(68, 1, -6)	(68, 1, 1)	—	(68, 1, -6)	(68, 1, 1)	—	air
+capital	0	ring	guard	guild_watch	2	—	(-62, 1, 119)	(-62, 1, 87)	—	(-62, 1, 119)	(-62, 1, 87)	—	air
+capital	0	herbs	guard	branch_watch	2	—	(186, 1, -56)	(164, 1, -56)	—	(186, 1, -56)	(164, 1, -56)	—	air
+capital	0	coppice	guard	grove_watch	1	—	(-234, 1, 64)	(-207, 1, 64)	—	(-234, 1, 64)	(-207, 1, 64)	—	air
+capital	0	nursery	guard	pot_watch	2	—	(245, 1, 114)	(245, 1, 139)	—	(245, 1, 114)	(245, 1, 139)	—	air
+village	0	leaf_green	door	door_graft	graft	west	(-15, 1, -23)	(-15, 1, -23)	—	(-15, 1, -23)	(-15, 1, -23)	—	spruce_door
+village	0	leaf_green	home	house_graft	farmer	—	(-27, 1, -22)	(-22, 1, -20)	(-22, 1, -19)	(-27, 1, -22)	(-22, 1, -20)	(-22, 1, -19)	green_bed
+village	0	leaf_green	loot	stash_graft	local	north	(-24, 1, -24)	(-24, 1, -23)	—	(-24, 1, -24)	(-24, 1, -23)	—	chest
+village	0	leaf_green	delivery	graft_batches	graft_batches	—	(-20, 1, -23)	(-20, 1, -23)	—	(-20, 1, -23)	(-20, 1, -23)	—	air
+village	0	leaf_green	door	door_basket	basket	west	(-16, 1, 0)	(-16, 1, 0)	—	(-16, 1, 0)	(-16, 1, 0)	—	oak_door
+village	0	leaf_green	home	house_basket	shepherd	—	(-32, 1, -2)	(-26, 1, 3)	(-26, 1, 4)	(-32, 1, -2)	(-26, 1, 3)	(-26, 1, 4)	lime_bed
+village	0	leaf_green	sight	loft_basket	basket_loft	—	(-27, 6, -3)	(-27, 6, -3)	—	(-27, 6, -3)	(-27, 6, -3)	—	air
+village	0	leaf_green	loot	stash_basket	local	south	(-27, 6, 4)	(-27, 6, 3)	—	(-27, 6, 4)	(-27, 6, 3)	—	chest
+village	0	leaf_green	door	door_weaver	weaver	west	(-15, 1, 23)	(-15, 1, 23)	—	(-15, 1, 23)	(-15, 1, 23)	—	spruce_door
+village	0	leaf_green	home	house_weaver	shepherd	—	(-25, 1, 21)	(-22, 1, 26)	(-22, 1, 27)	(-25, 1, 21)	(-22, 1, 26)	(-22, 1, 27)	lime_bed
+village	0	leaf_green	door	door_potter	potter	east	(15, 1, -23)	(15, 1, -23)	—	(15, 1, -23)	(15, 1, -23)	—	oak_door
+village	0	leaf_green	home	house_potter	mason	—	(29, 1, -24)	(23, 1, -26)	(23, 1, -27)	(29, 1, -24)	(23, 1, -26)	(23, 1, -27)	green_bed
+village	0	leaf_green	sight	loft_potter	potter_loft	—	(25, 6, -20)	(25, 6, -20)	—	(25, 6, -20)	(25, 6, -20)	—	air
+village	0	leaf_green	door	door_leaf_market	leaf_market	east	(17, 1, 0)	(17, 1, 0)	—	(17, 1, 0)	(17, 1, 0)	—	oak_door
+village	0	leaf_green	home	house_leaf_market	farmer	—	(31, 1, -1)	(25, 1, -3)	(25, 1, -4)	(31, 1, -1)	(25, 1, -3)	(25, 1, -4)	green_bed
+village	0	leaf_green	shop	desk_leaf_market	market	north	(23, 1, -2)	(23, 1, -1)	—	(23, 1, -2)	(23, 1, -1)	—	stripped_birch_wood
+village	0	leaf_green	delivery	forest_bales	forest_bales	—	(19, 1, 0)	(19, 1, 0)	—	(19, 1, 0)	(19, 1, 0)	—	air
+village	0	leaf_green	loot	stash_leaf_market	local	south	(27, 1, 1)	(27, 1, 0)	—	(27, 1, 1)	(27, 1, 0)	—	chest
+village	0	leaf_green	door	door_waystore	waystore	east	(16, 1, 23)	(16, 1, 23)	—	(16, 1, 23)	(16, 1, 23)	—	oak_door
+village	0	leaf_green	home	house_waystore	fisherman	—	(28, 1, 22)	(23, 1, 20)	(23, 1, 19)	(28, 1, 22)	(23, 1, 20)	(23, 1, 19)	green_bed
+village	0	leaf_green	loot	stash_waystore	supply	south	(25, 1, 24)	(25, 1, 23)	—	(25, 1, 24)	(25, 1, 23)	—	chest
+village	0	leaf_green	gate	south	leaf_lane	—	(0, 1, 33)	(0, 1, 33)	—	(0, 1, 33)	(0, 1, 33)	—	air
+village	0	leaf_green	gate	north	leaf_lane	—	(0, 1, -33)	(0, 1, -33)	—	(0, 1, -33)	(0, 1, -33)	—	air
+village	0	leaf_green	landmark	leaf_oak	leaf_oak	—	(0, 1, 10)	(0, 1, 10)	—	(0, 1, 10)	(0, 1, 10)	—	air
+village	0	leaf_green	delivery	herb_bundles	herb_bundles	—	(0, 1, 19)	(0, 1, 19)	—	(0, 1, 19)	(0, 1, 19)	—	air
+village	0	leaf_green	guard	gate_watch_0	0	—	(-1, 1, 31)	(-1, 1, 21)	—	(-1, 1, 31)	(-1, 1, 21)	—	air
+village	0	leaf_green	guard	leaf_watch_0	1	—	(-1, 1, -30)	(-1, 1, -15)	—	(-1, 1, -30)	(-1, 1, -15)	—	air
+village	0	leaf_green	guard	gate_watch_1	0	—	(1, 1, 31)	(1, 1, 21)	—	(1, 1, 31)	(1, 1, 21)	—	air
+village	0	leaf_green	guard	leaf_watch_1	1	—	(1, 1, -30)	(1, 1, -15)	—	(1, 1, -30)	(1, 1, -15)	—	air
+keep	0	thorn_gate	door	door_wayhouse	wayhouse	west	(-6, 1, -13)	(-6, 1, -13)	—	(-6, 1, -13)	(-6, 1, -13)	—	spruce_door
+keep	0	thorn_gate	home	house_wayhouse	cartographer	—	(-20, 1, -11)	(-14, 1, -10)	(-14, 1, -9)	(-20, 1, -11)	(-14, 1, -10)	(-14, 1, -9)	lime_bed
+keep	0	thorn_gate	sight	loft_wayhouse	wayhouse_loft	—	(-16, 6, -16)	(-16, 6, -16)	—	(-16, 6, -16)	(-16, 6, -16)	—	air
+keep	0	thorn_gate	door	door_waystore	waystore	west	(-9, 1, 7)	(-9, 1, 7)	—	(-9, 1, 7)	(-9, 1, 7)	—	oak_door
+keep	0	thorn_gate	home	house_waystore	fisherman	—	(-21, 1, 8)	(-16, 1, 10)	(-16, 1, 11)	(-21, 1, 8)	(-16, 1, 10)	(-16, 1, 11)	green_bed
+keep	0	thorn_gate	shop	desk_waystore	market	south	(-14, 1, 9)	(-14, 1, 8)	—	(-14, 1, 9)	(-14, 1, 8)	—	stripped_birch_wood
+keep	0	thorn_gate	delivery	forest_bales	forest_bales	—	(-10, 1, 7)	(-10, 1, 7)	—	(-10, 1, 7)	(-10, 1, 7)	—	air
+keep	0	thorn_gate	loot	stash_waystore	supply	north	(-18, 1, 6)	(-18, 1, 7)	—	(-18, 1, 6)	(-18, 1, 7)	—	chest
+keep	0	thorn_gate	door	door_reed	reed	east	(9, 1, 8)	(9, 1, 8)	—	(9, 1, 8)	(9, 1, 8)	—	spruce_door
+keep	0	thorn_gate	home	house_reed	fletcher	—	(21, 1, 6)	(16, 1, 5)	(16, 1, 4)	(21, 1, 6)	(16, 1, 5)	(16, 1, 4)	lime_bed
+keep	0	thorn_gate	gate	south	stag_cart	—	(0, 1, 21)	(0, 1, 21)	—	(0, 1, 21)	(0, 1, 21)	—	air
+keep	0	thorn_gate	loot	bough_store	explore	east	(14, 13, -10)	(13, 13, -10)	—	(14, 13, -10)	(13, 13, -10)	—	chest
+keep	0	thorn_gate	sight	tree_deck	tree_deck	—	(5, 13, -9)	(5, 13, -9)	—	(5, 13, -9)	(5, 13, -9)	—	air
+keep	0	thorn_gate	gate	north	rider_pass	—	(0, 1, -25)	(0, 1, -25)	—	(0, 1, -25)	(0, 1, -25)	—	air
+keep	0	thorn_gate	road	rider_post	rider_post	—	(0, 1, 5)	(0, 1, 5)	—	(0, 1, 5)	(0, 1, 5)	—	air
+keep	0	thorn_gate	landmark	thorn_deck	thorn_deck	—	(5, 1, -5)	(5, 1, -5)	—	(5, 1, -5)	(5, 1, -5)	—	air
+keep	0	thorn_gate	guard	thorn_watch_0	1	—	(-1, 1, 25)	(-1, 1, 8)	—	(-1, 1, 25)	(-1, 1, 8)	—	air
+keep	0	thorn_gate	guard	leaf_scout_0	2	—	(-1, 1, -20)	(-1, 1, -7)	—	(-1, 1, -20)	(-1, 1, -7)	—	air
+keep	0	thorn_gate	guard	thorn_watch_1	1	—	(1, 1, 25)	(1, 1, 8)	—	(1, 1, 25)	(1, 1, 8)	—	air
+keep	0	thorn_gate	guard	leaf_scout_1	2	—	(1, 1, -20)	(1, 1, -7)	—	(1, 1, -20)	(1, 1, -7)	—	air
+border	1	twig_camp	loot	track_bundle	supply	west	(-8, 1, 0)	(-7, 1, 0)	—	—	—	—	chest
+border	4	leaf_fair	shop	leaf_fair	market	north	(-7, 1, 3)	(-7, 1, 4)	—	—	—	—	spruce_planks
+border	4	leaf_fair	shop	loom_fair	royal	north	(7, 1, 3)	(7, 1, 4)	—	—	—	—	spruce_planks
+border	4	leaf_fair	loot	weavers_roll	local	south	(-6, 1, 5)	(-6, 1, 4)	—	—	—	—	chest
+border	6	leaf_fair	loot	bough_keepsake	explore	east	(2, 7, 3)	(1, 7, 3)	—	—	—	—	chest
+border	2	work	work	work_crop_m5_1_7	crop	west	(-5, 1, 7)	(-2, 1, 7)	—	—	—	—	wheat
+border	2	work	work	work_crop_m5_1_8	crop	west	(-5, 1, 8)	(-2, 1, 8)	—	—	—	—	wheat
+border	2	work	work	work_crop_m5_1_9	crop	west	(-5, 1, 9)	(-2, 1, 9)	—	—	—	—	wheat
+border	2	work	work	work_crop_m5_1_10	crop	west	(-5, 1, 10)	(-2, 1, 10)	—	—	—	—	wheat
+border	2	work	work	work_crop_m5_1_11	crop	west	(-5, 1, 11)	(-2, 1, 11)	—	—	—	—	wheat
+border	2	work	work	work_crop_m5_1_12	crop	west	(-5, 1, 12)	(-2, 1, 12)	—	—	—	—	wheat
+border	2	work	work	work_crop_m5_1_13	crop	west	(-5, 1, 13)	(-2, 1, 13)	—	—	—	—	wheat
+border	2	work	work	work_crop_m5_1_14	crop	west	(-5, 1, 14)	(-2, 1, 14)	—	—	—	—	wheat
+border	2	work	work	work_crop_m5_1_15	crop	west	(-5, 1, 15)	(-2, 1, 15)	—	—	—	—	wheat
+border	2	work	work	work_crop_m3_1_7	crop	west	(-3, 1, 7)	(-2, 1, 7)	—	—	—	—	wheat
+border	2	work	work	work_crop_m3_1_8	crop	west	(-3, 1, 8)	(-2, 1, 8)	—	—	—	—	wheat
+border	2	work	work	work_crop_m3_1_9	crop	west	(-3, 1, 9)	(-2, 1, 9)	—	—	—	—	wheat
+border	2	work	work	work_crop_m3_1_10	crop	west	(-3, 1, 10)	(-2, 1, 10)	—	—	—	—	wheat
+border	2	work	work	work_crop_m3_1_11	crop	west	(-3, 1, 11)	(-2, 1, 11)	—	—	—	—	wheat
+border	2	work	work	work_crop_m3_1_12	crop	west	(-3, 1, 12)	(-2, 1, 12)	—	—	—	—	wheat
+border	2	work	work	work_crop_m3_1_13	crop	west	(-3, 1, 13)	(-2, 1, 13)	—	—	—	—	wheat
+border	2	work	work	work_crop_m3_1_14	crop	west	(-3, 1, 14)	(-2, 1, 14)	—	—	—	—	wheat
+border	2	work	work	work_crop_m3_1_15	crop	west	(-3, 1, 15)	(-2, 1, 15)	—	—	—	—	wheat
+border	3	work	work	work_log_5_3_7	log	east	(5, 3, 7)	(4, 1, 7)	—	—	—	—	spruce_log
+border	3	work	work	work_log_5_3_10	log	east	(5, 3, 10)	(4, 1, 10)	—	—	—	—	spruce_log
+border	3	work	work	work_log_5_3_13	log	east	(5, 3, 13)	(4, 1, 13)	—	—	—	—	spruce_log
+border	3	work	work	work_log_5_3_16	log	east	(5, 3, 16)	(4, 1, 16)	—	—	—	—	spruce_log
+border	3	work	work	work_quarry_12_1_17	quarry	north	(12, 1, 17)	(12, 1, 18)	—	—	—	—	cobblestone
+border	3	work	work	work_quarry_13_1_17	quarry	north	(13, 1, 17)	(13, 1, 18)	—	—	—	—	cobblestone
+border	3	work	work	work_quarry_14_1_17	quarry	north	(14, 1, 17)	(14, 1, 18)	—	—	—	—	cobblestone
+border	3	work	work	work_quarry_15_1_17	quarry	north	(15, 1, 17)	(15, 1, 18)	—	—	—	—	cobblestone
+border	2	charter	home	charter_home_0	farmer	—	(-14, 1, 14)	(-13, 1, 11)	(-14, 1, 8)	—	—	—	green_bed
+border	3	charter	home	charter_home_1	toolsmith	—	(14, 1, 8)	(13, 1, 11)	(14, 1, 14)	—	—	—	green_bed
+border	4	charter	home	charter_home_2	mason	—	(-17, 1, -2)	(-16, 1, -5)	(-17, 1, -8)	—	—	—	green_bed
+border	4	charter	home	charter_home_3	cartographer	—	(-17, 1, -12)	(-16, 1, -15)	(-17, 1, -18)	—	—	—	green_bed
+border	4	charter	home	charter_home_4	shepherd	—	(17, 1, -8)	(16, 1, -5)	(17, 1, -2)	—	—	—	green_bed
+border	4	charter	home	charter_home_5	leatherworker	—	(17, 1, -18)	(16, 1, -15)	(17, 1, -12)	—	—	—	green_bed
+border	1	charter	guard	charter_guard_0	0	—	(1, 1, 1)	(1, 1, 5)	—	—	—	—	air
+border	4	charter	guard	charter_guard_1	1	—	(0, 1, 10)	(0, 1, 17)	—	—	—	—	air
+border	4	charter	guard	charter_guard_2	2	—	(11, 1, 1)	(8, 1, -5)	—	—	—	—	air
+border	5	charter	guard	charter_guard_3	1	—	(-1, 1, 24)	(-1, 1, 18)	—	—	—	—	air
+border	5	charter	guard	charter_guard_4	2	—	(1, 1, 24)	(1, 1, 18)	—	—	—	—	air
