@@ -169,7 +169,16 @@ public final class Tour {
             shot(name);next(4);
         }
         case "lamp" -> {lamp=new LampRun(mc,name,site);next(23);}
-        case "guide" -> {atlas=new ReadAtlas(mc,cmd);next(24);}
+        case "guide","desk" -> {atlas=new ReadAtlas(mc,cmd);next(24);}
+        case "stage_ui" -> {
+            // Only disposable non-campaign profiles may stage a position.
+            // Discovery and the actual shop menu still go through game events.
+            expect(mc.screen==null&&site.districts(),"expected a built district");
+            mc.options.hideGui=false;
+            BlockPos at=cmd.length==4?site.waypoint():service(site,cmd[4],false);
+            position(at,180+90*site.turn(),10,5150,false);
+            next(40);
+        }
         case "trade" -> {buying=new Shopping(mc,cmd,site);next(20);}
         case "kelp" -> {kelp=new KelpRun(mc,dir,name,n(4));next(22);}
         case "harvest" -> {
@@ -344,6 +353,11 @@ public final class Tour {
             }
         }
         case 24 -> {if(atlas.tick()){atlas=null;next(4);}}
+        case 40 -> {
+            if(!settled()||Gazette.client==null||!Gazette.client.known(site))return;
+            log("staged visit discovered "+site.label()+" at "+mc.player.blockPosition());
+            shot(name);next(4);
+        }
         case 22 -> {
             if(kelp.tick()){
                 if(!kelp.success){halt(kelp.reason);return;}
@@ -374,7 +388,12 @@ public final class Tour {
         case 33 -> {
             if(mc.getSingleplayerServer()!=null||!(mc.screen instanceof TitleScreen))return;
             expect(Gazette.client==null&&Chronicle.current==null,"stale world chart");
-            if(!Observations.legacy())expect(CityPlan.cached()==0,"old district columns after title");
+            if(!Observations.legacy()){
+                expect(CityPlan.cached()==0,"old district columns after title");
+                ReadAtlas.checkCleared();
+                // Allow queued report callbacks to run before joining another world.
+                if(++steady<20)return;
+            }
             log("cleared chart, new seed="+secondSeed);
             openingAnother=true;mc.setScreen(CreateWorldScreen.createFresh(mc.screen));next(1);
         }
