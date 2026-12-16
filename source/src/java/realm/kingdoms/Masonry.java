@@ -243,6 +243,15 @@ final class Masonry {
         var next=flag(t,task.state());
         var old=w.getBlockState(at);
         if(old==next&&!task.ground())return 0;
+        // A solid cap blocks vanilla access to either half of a chest. Use
+        // the same check for the initial job and its non-writing retry.
+        if(!task.ground()&&next.isRedstoneConductor(w,at)){
+            var below=at.below();
+            var box=w.getBlockState(below);
+            if(box.getBlock() instanceof ChestBlock||box.is(ENDER_CHEST)){
+                freeze(t,below,"箱盖上方需留空");return STOP;
+            }
+        }
         if(task.ground()){
             int top=top(at.getX(),at.getZ());
             if(!withinReach(at,top,t.y)){freeze(t,at,"地形变化");return STOP;}
