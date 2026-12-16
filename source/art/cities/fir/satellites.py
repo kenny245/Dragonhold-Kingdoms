@@ -85,6 +85,10 @@ def village(p):
         p.set(x,0,z,ASHLAR)
         p.set(x,1,z,KNOT)
         p.set(x,2,z,lamp(False))
+    for s in SIDES:
+        for t in SIDES:
+            for a,b in ((34,6),(34,20),(34,30),(19,30),(2,11),(2,26)):
+                p.set(a*s,0,b*t,'sea_lantern')
     for key,x,z,a,b in (('pitch_in',2,21,2,34),('pitch_out',-2,-32,-2,-17),
                         ('log_street',-31,0,-7,0),('east_lean',7,0,31,0)):
         p.guard(key,0,(x,1,z),(a,1,b),'pine_pitch' if z>=0 else 'pitch_lodges')

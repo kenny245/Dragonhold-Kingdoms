@@ -1,6 +1,6 @@
 """Follow the timber. Sawing in the south, grading by the hall, dry stocks uphill."""
-from marches import bark, lamp, slab, stair
-from .frames import (ASHLAR, CHALK, KNOT, OAK, STONE, SUN, WHITE, bedroom, chest, entry,
+from marches import bark, lamp, stair
+from .frames import (ASHLAR, CHALK, OAK, STONE, SUN, WHITE, bedroom, chest, entry,
                      frame, furnace, loft, logstack, pendulum, pier, sideboard, site)
 from .homes import dwelling
 from .timber import BLUE, BOARD, FACING, RAIL, SIDES, SILL, STAVE, TIE, roof

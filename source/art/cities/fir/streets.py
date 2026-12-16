@@ -1,6 +1,6 @@
 """The winter road, lifted gate walk, west porch and the dry eastern drain."""
-from marches import bark, lamp, slab, stair
-from .frames import ASHLAR, CHALK, KNOT, OAK, STONE, SUN, pendulum, pier, site
+from marches import bark, lamp, stair
+from .frames import ASHLAR, KNOT, STONE, pendulum, pier, site
 from .timber import BLUE, BOARD, FACING, RAIL, SIDES, SILL, STAVE, TIE, level, roof, winter_road
 
 # x, north, south, half-width. A one-block verge lies outside the clear passage.
@@ -121,6 +121,7 @@ def south_gate(p, district='winter_relay'):
                 p.line(-4,1,z,3,z,stair('dark_oak','south' if z>0 else 'north'))
             p.line(4*s,9,-5,6*s,-5,TIE)
             p.set(5*s,10,-5,lamp(False))
+        pendulum(p,s*6,0,6)
         p.fill(8*s,8,0,15*s,8,2,None)
         for k in range(8):
             x=s*(8+k)
