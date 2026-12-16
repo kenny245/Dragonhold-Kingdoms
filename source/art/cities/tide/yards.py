@@ -1,6 +1,7 @@
 """The two working ends of the city. The intervening lanes carry raw and finished goods."""
 from marches import bark, lamp, slab, stair
 from .houses import house
+from . import interiors as decor
 from .joinery import (BEAM, BRONZE, COPPER, IVORY, SILL, TEAL, VERDIGRIS, bollard,
                       bureau, crates, hip, rack, salon, sling)
 
@@ -14,12 +15,14 @@ def salt_pans(p):
             p.line(4,1,z,9,z,'white_terracotta')
             p.line(5,2,z,7,z,'calcite')
         sling(p,5,-5)
+        decor.salt(p)
     with p.here(-228,0,46):
         house(p,'basket_shop','salt',8,12,'farmer',award='local',public=True)
         crates(p,-6,3,True)
         crates(p,3,6,True)
         bureau(p,4,-6)
         p.line(2,1,-2,5,-2,'stripped_jungle_wood')
+        decor.packing(p)
     # Shallow reflection trays and salt crust under glass. No running-water updates.
     for x in (-264,-246,-228):
         for z in (-3,17):
@@ -50,6 +53,7 @@ def timber_basin(p):
         for x in (-7,-5,-3,4,6):
             p.line(x,1,-1,x,6,bark('oak','z'))
             p.line(x,2,0,x,4,bark('jungle','z'))
+        decor.lumber(p)
     with p.here(254,0,44,2):
         house(p,'yardstick','timber',10,11,'cartographer',public=True)
         bureau(p,4,-7)
@@ -59,6 +63,7 @@ def timber_basin(p):
         for x in (-7,-5,-3,3,5,7):
             p.set(x,2,4,'light_weighted_pressure_plate')
         salon(p,-5,7)
+        decor.measure(p)
     for x in (235,248,261):
         for z in (-23,-11):
             with p.here(x,0,z):
