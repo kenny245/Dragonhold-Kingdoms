@@ -21,7 +21,7 @@ import sys
 
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parents[1] / 'art'))
-from citycheck import block, clear, floor, STEP
+from citycheck import block, building_clearance, clear, floor, STEP
 from cityplan import make
 
 
@@ -92,7 +92,7 @@ def moves(cells, pos, allow_jump):
                 yield (a,y-1,b), 'DROP', 20
 
 
-def leg(cells, start, end, allow_jump):
+def leg(cells, start, end, allow_jump, reserved):
     # Tie-break toward the goal, then the heading, to avoid sawtooth routes in plazas.
     order = count()
     queue = [(0, 0, next(order), 0, start)]
@@ -112,6 +112,8 @@ def leg(cells, start, end, allow_jump):
             return result[::-1]
         prev = previous[pos]
         for q, how, effort in moves(cells, pos, allow_jump):
+            if q in reserved:
+                continue
             x, y, z = q
             if prev and (prev[0]+x != 2*pos[0] or prev[2]+z != 2*pos[2]):
                 effort += 2
@@ -131,15 +133,17 @@ def describe(cells, pos):
 
 def trace(plan, name, no_jumps):
     points = plan.routes[name]
+    plots = plan.additions if hasattr(plan,'additions') else (e.items() for e in plan.extensions.values())
+    reserved = building_clearance(task for plot in plots for task in plot)
     labels = defaultdict(list)
     for m in plan.markers.values():
         if m.phase == 0:
             labels[m.stand].append(m.id)
     result = [(points[0], 'START', 0)]
     for i, (a,b) in enumerate(zip(points,points[1:]), 1):
-        part = leg(plan.cells, a, b, False)
+        part = leg(plan.cells, a, b, False, reserved)
         if part is None and not no_jumps:
-            part = leg(plan.cells, a, b, True)
+            part = leg(plan.cells, a, b, True, reserved)
         if part is None:
             raise ValueError((name,'unroutable leg',i,a,b,describe(plan.cells,a),describe(plan.cells,b)))
         if not part:

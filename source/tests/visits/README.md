@@ -55,7 +55,7 @@ Remove-Item Env:P4_REOPEN -ErrorAction SilentlyContinue
 
 ## 核对旧路网和完工现场
 
-`python -B tests/visits/inventory.py --complete` 从成品中解出 29 套布局、全部地址和路线，分别叠加两处扩建及两处同时完工的实物。入口、营业点和原路线折点须继续可达。`.build/inventory` 包含工程清单和去色轮廓，其中有隐藏奖励坐标，不随模组发送给玩家。
+`python -B tests/visits/inventory.py --complete` 从成品中解出 29 套布局、全部地址和路线，分别叠加两处扩建及两处同时完工的实物。入口、营业点和原路线折点须继续可达。另按包内 DKR1 的每个公开脚位检查头顶和脚部空间，按导出的无跳步迹逐步复核每次转向和上下阶。生成路网时同时避开两处工地未来会出现的实体方块，立足面只取初建地面。`.build/inventory` 包含工程清单和去色轮廓，其中有隐藏奖励坐标，不随模组发送给玩家。
 
 `python -B tests/visits/continuity.py $cp5 $jar` 比较已有 DKC1 地址、职业户位、原始路网、柜台、已发放扩建任务和八套旧边镇图纸。输入是两个已经构建的 JAR，只读比对，不进入存档。
 
@@ -71,3 +71,25 @@ $env:P4_REOPEN='yard3_base'
 python -B tests/visits/visit.py game yard3
 Remove-Item Env:P4_REOPEN -ErrorAction SilentlyContinue
 ```
+
+### 在完工现场复走货道
+
+初版的赤土货道通过陶架柱脚，碧潮港的货运步迹会被扩建墙面挡头。寒枝堡和赫日城还各有一段公开指引穿过未来的柱或墙。复查时选种子 42，让两处工程完成，保留所有建筑和居民，再按同一串目的地走。可将以下命令接在上面的编译步骤之后。
+
+```powershell
+$env:DK_TEST_SEED='42'
+$env:P4_SEED='42'
+foreach ($r in @('6 B ochre_cart kilnreturn','5 A freight tidereturn')) {
+    $h,$form,$route,$test=$r.Split(' ')
+    python -B tests/visits/growth.py yard $h
+    if ($LASTEXITCODE) { throw 'Yard reconstruction failed' }
+    python -B tests/visits/routes.py $h capital $form $route --packed $jar --no-jumps
+    if ($LASTEXITCODE) { throw 'Trace failed' }
+    $env:P4_REOPEN="yard$($h)_base"
+    python -B tests/visits/visit.py game $test
+    if ($LASTEXITCODE) { throw 'Revisit failed' }
+}
+Remove-Item Env:P4_REOPEN -ErrorAction SilentlyContinue
+```
+
+赤土货道仍为 2,104 步，碧潮港仍为 1,412 步。原地的柱墙应能在复查视角中看到，移动过程不拆墙或关停施工。原失败点在赫日城局部 (226, 1, 55)，本次世界坐标为 (−4342, 66, 5567)。
