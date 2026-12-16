@@ -141,8 +141,12 @@ final class Ledger extends SavedData {
                     int ruler=edition>=11?JSON.fromJson(accounts.get("brokenBy"),int.class):0;
                     if(due!=0)accounts.add("brokenPromises",JSON.toJsonTree(List.of(new Accounts.BrokenPromise(lord,ruler,due))));
                 }
-                for(String key:List.of("tax","aid"))if(accounts.has(key))BookIO.object(accounts.get(key),
-                    "house","from","to","job","amount","sent","due","received","returned","lost");
+                for(String key:List.of("tax","aid"))if(accounts.has(key)){
+                    var shipment=BookIO.object(accounts.get(key),
+                        "house","from","to","job","amount","sent","due","received","returned","lost");
+                    // v10 introduced the donor. Zero is a valid recorded value.
+                    if(edition>=10)BookIO.object(shipment,"donor");
+                }
             }
             if(edition>=10){
                 BookIO.object(t,"defiantUntil","reviewAfter","progressLocal","focus","project","lastJob");
