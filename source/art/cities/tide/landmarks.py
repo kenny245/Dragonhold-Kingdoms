@@ -287,4 +287,3 @@ def north_court(p):
             for z in (-85,-89):
                 p.line(side*a,7,z,side*(a+8),z,SILL)
                 p.line(side*(a+1),8,z,side*(a+7),z,p.leaves)
-

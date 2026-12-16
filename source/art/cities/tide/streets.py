@@ -157,4 +157,3 @@ def streetscape(p):
         if p.get(x,y,z) == 'air':
             patch(p,x-1,z-1,x+1,z+1)
         bollard(p,x,z,y)
-

@@ -64,4 +64,3 @@ def capital(p):
     yards(p)
     patrols(p)
     walks(p)
-

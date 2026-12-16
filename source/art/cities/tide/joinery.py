@@ -269,4 +269,3 @@ def shell(p, key, purpose, district, w, d, *, loft=True, style='hip', loggia=Fal
             p.slabbox(-1, -1, 1, 1, h+1, 'light_blue_stained_glass')
             p.line(-2, h+2, 0, 2, 0, BRONZE)
     p.mark('door', key, (0,1,d-1), purpose, district=district)
-

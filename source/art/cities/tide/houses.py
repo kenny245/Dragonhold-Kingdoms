@@ -41,7 +41,7 @@ def loft(p, w, d, use, *, occupied=False):
         p.post(0, 0, 7, 11, bark(BEAM))
         p.set(0, 9, 0, COPPER)
         p.line(2, 7, 2-d, 2, -1, 'cyan_wool')
-        p.line(3, 7, 1-d, 3, -3, 'white_wool')
+        p.line(3, 7, 3-d, 3, -2, 'white_wool')
     else:
         if not occupied:
             bureau(p, -w+3, 1-d, 7)
@@ -444,7 +444,7 @@ def shipyard(p):
             p.set(x,6,79,lamp())
         p.mark('sight','launch_cradle',(50,1,79),'keel',district='slip')
     else:
-        p.slabbox(17,66,92,88,0,SILL)
+        p.slabbox(16,66,92,89,0,SILL)
         for z in (71,86):
             for x in (30,53,76):
                 with p.here(x,0,z):
@@ -457,4 +457,3 @@ def shipyard(p):
                     p.slabbox(-5,-2,5,2,2,p.plank)
                     sling(p,0,0)
         p.mark('sight','wheel_shop',(50,1,79),'cart',district='slip')
-

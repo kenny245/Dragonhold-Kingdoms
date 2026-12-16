@@ -216,4 +216,3 @@ def harbour(p):
         for a in (-7,7):
             bollard(p, a, z)
     p.mark('sight', 'pier_head', (0,1,-3), 'basin', district='basin')
-
