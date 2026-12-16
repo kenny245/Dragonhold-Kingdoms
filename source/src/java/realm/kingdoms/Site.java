@@ -38,6 +38,13 @@ public record Site(int house,int type,int x,int y,int z,int turn,int variant,boo
                 if(plan.column(dx(a,-b),-dz(a,-b))!=null)return true;
         return false;
     }
+    /** Only a new, fixed construction column reserves its surface. */
+    public boolean pavedAt(BlockPos at){
+        if(!districts)return false;
+        int a=at.getX()-x,b=at.getZ()-z;
+        var col=Blueprint.forSite(this).column(dx(a,-b),-dz(a,-b));
+        return col!=null&&col.margin==0&&at.getY()>=y+col.heights[0]-1;
+    }
     public int approach(){return house==0?0:house>7?34:type==0?47:type==1?30:21;}
     public BlockPos waypoint(){return districts?CityPlan.of(this).entrance.feet(this):at(0,1,approach());}
     public static final class Atlas {

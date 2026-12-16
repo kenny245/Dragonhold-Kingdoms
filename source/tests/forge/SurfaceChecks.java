@@ -1,0 +1,45 @@
+package realm.kingdoms;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.block.*;
+import net.minecraft.world.level.material.Fluids;
+import static realm.kingdoms.ForgeCheck.say;
+
+/** Seed 42. Inspect the same columns as the saved field, port and high pass
+ * from the graphical inspection, then actually tick the water beside the crop. */
+final class SurfaceChecks {
+    static void run(WorldChecks x,boolean old){
+        x.verify(x.w.getSeed()==42&&x.watch.chart.continent,"continental regression seed");
+        int damage=0,protectedColumns=0;
+        for(var at:new BlockPos[]{new BlockPos(6285,72,3914),new BlockPos(6333,75,3942),new BlockPos(-3455,79,2084)}){
+            var site=x.watch.chart.atChunk(at.getX()>>4,at.getZ()>>4);
+            x.verify(site.districts()&&(site.house()==5||site.house()==7),"actual test city "+site);
+            CityChecks.load(x,at,1);
+            var model=Blueprint.forSite(site);
+            int a=at.getX()-site.x(),b=at.getZ()-site.z();
+            var col=model.column(site.dx(a,-b),-site.dz(a,-b));
+            x.verify(col!=null&&col.margin==0,"planned column "+at);
+            if(x.w.getBlockEntity(at)!=null)protectedColumns++;
+            for(int i=0;i<col.heights.length;i++){
+                var pos=at.atY(site.y()+col.heights[i]);
+                var expected=model.palette[col.states[i]];
+                if(!x.w.getBlockState(pos).is(expected.getBlock()))damage++;
+            }
+            say("BLD-01 "+site.label()+" top="+at+" actual="+x.w.getBlockState(at)+" mismatches so far="+damage);
+        }
+        CityChecks.load(x,new BlockPos(705,62,-3685),2);
+        for(int n=0;n<10;n++)for(int x0=692;x0<=720;x0++)for(int z=-3694;z<=-3674;z++)for(int y=62;y>=61;y--){
+            var pos=new BlockPos(x0,y,z);
+            var water=x.w.getFluidState(pos);
+            if(water.is(Fluids.WATER)||water.is(Fluids.FLOWING_WATER))water.tick(x.w,pos);
+        }
+        int lost=0,wet=0;
+        for(int z=-3688;z<=-3684;z++)for(int i=0;i<3;i++){
+            if(!x.w.getBlockState(new BlockPos(711+i,61,z)).is(Blocks.WHEAT))lost++;
+            if(!x.w.getFluidState(new BlockPos(700-i,61,z)).isEmpty())wet++;
+        }
+        say("BLD-01 original solids lost="+damage+" occupied="+protectedColumns+" missing wheat="+lost+" wet paving="+wet);
+        if(!old)x.verify(damage==0&&protectedColumns==0&&lost==0&&wet==0,"no roof intrusions or flooded road/crops");
+        say("BLD-01 "+(old?"observation only":"surface PASS")+" checks="+x.checked);
+    }
+}

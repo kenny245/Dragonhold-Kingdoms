@@ -158,6 +158,11 @@ public final class TownFeature extends Feature<NoneFeatureConfiguration> {
         double factor=col.margin*.01;
         int baseY=p.y()+col.heights[0];
         int y=baseY+(int)Math.round((surface-baseY)*factor);
+        // The blend can sit below a neighbouring river. Three rows of the
+        // eight-percent apron form the low bank before natural water resumes.
+        if(p.districts()&&col.margin>0&&col.margin<=24){
+            y=Math.max(y,Math.min(level.getSeaLevel()-1,baseY+col.margin/8));
+        }
         int datum=y-col.heights[0];
         int begin=Math.min(surface,y);
         int roof=datum+col.heights[col.heights.length-1];
