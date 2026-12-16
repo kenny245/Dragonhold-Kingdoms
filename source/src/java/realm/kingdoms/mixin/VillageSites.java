@@ -30,7 +30,7 @@ public abstract class VillageSites {
             if(!site.districts()&&!(site.house()>7&&site.variant()!=0))continue;
             if(!site.intersects(proposed.getBoundingBox()))continue;
             if(portal&&(!site.districts()||proposed.getBoundingBox().maxY()<site.y()-32))continue;
-            for(var piece:proposed.getPieces())if(site.usesGround(piece.getBoundingBox())){
+            for(var piece:proposed.getPieces())if(site.usesGround(piece.getBoundingBox(),true)){
                 ci.cancel();return;
             }
         }
