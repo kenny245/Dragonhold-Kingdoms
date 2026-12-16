@@ -5,6 +5,7 @@ import java.util.*;
 import java.nio.file.*;
 import net.minecraft.nbt.*;
 import net.minecraft.world.level.LevelHeightAccessor;
+import net.minecraft.world.level.biome.Biomes;
 import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.server.level.ServerLevel;
@@ -24,10 +25,14 @@ final class Continent {
                 return g.getBaseHeight(a,b,Heightmap.Types.OCEAN_FLOOR_WG,height)-1;
             }
             public boolean water(int a,int b,int surface){
+                // Frozen oceans can grow packed ice above a warm base column
+                // when the surface is built. Keep that ice out of the inlet.
+                var biome=g.getNoiseBiome(a>>2,surface>>2,b>>2);
+                if(biome.is(Biomes.FROZEN_OCEAN)||biome.is(Biomes.DEEP_FROZEN_OCEAN))return false;
                 var column=g.getBaseColumn(a,b,height);
                 return column.getBlock(surface).is(net.minecraft.world.level.block.Blocks.WATER)&&
                     column.getBlock(surface+1).isAir()&&column.getBlock(surface+2).isAir()&&
-                    !g.getNoiseBiome(a>>2,surface>>2,b>>2).value().coldEnoughToSnow(new net.minecraft.core.BlockPos(a,surface,b));
+                    !biome.value().coldEnoughToSnow(new net.minecraft.core.BlockPos(a,surface,b));
             }
         };
         int sx=x,sz=z,y=north?86:sampler.height(x,z),sea=g.getSeaLevel();
