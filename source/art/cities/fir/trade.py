@@ -1,5 +1,6 @@
 """Covered winter exchange. Customers queue off the cart lanes, never behind the goods."""
 from marches import lamp, slab, stair
+from . import household, wares
 from .frames import (ASHLAR, CHALK, OAK, STONE, SUN, WHITE, bed, bedroom, chest, door, entry,
                      frame, furnace, loft, logstack, pendulum, pier, sideboard, site)
 from .timber import BLUE, BOARD, FACING, RAIL, SIDES, SILL, STAVE, TIE, bent, roof, trading_bays
@@ -64,6 +65,7 @@ def arcade(p):
                         p.set(s*7,2,z,'flower_pot')
                         p.set(s*9,2,z,'melon')
                     p.set(s*6,2,z,lamp(False))
+        wares.winter_market(p)
         p.mark('door','market_hall',(0,1,32),'market',district='winter_arcade')
         p.mark('landmark','tally_bell',(0,1,34),'tally_bell',district='winter_arcade')
         p.mark('delivery','market_load',(8,1,14),'arcade_supplies',district='winter_arcade')
@@ -119,6 +121,7 @@ def money_houses(p):
         p.line(-8,1,5,-8,8,'hay_block')
         p.line(-9,10,0,9,0,TIE)
         pendulum(p,0,0,10)
+        wares.guild(p)
     with site(p,-47,84,3):
         frame(p,7,9,stone=True,skin=STONE,steep=True)
         entry(p,'assay','winter_arcade','exchange',7,9)
@@ -132,6 +135,7 @@ def money_houses(p):
         sideboard(p,5,2,5)
         p.line(-5,1,6,-3,6,stair('dark_oak','south'))
         p.mark('sight','counting_room',(3,1,0),'bullion',district='winter_arcade')
+        wares.exchange(p)
     with site(p,-73,83,3):
         frame(p,8,10,upper=True,steep=True,ridge='spruce')
         entry(p,'map_house','winter_arcade','books',8,10)
@@ -144,6 +148,7 @@ def money_houses(p):
         p.set(-5,2,6,'flower_pot')
         p.line(-8,10,1,8,1,TIE)
         pendulum(p,0,1,10)
+        wares.bookshop(p)
 
 
 def workshops(p):
@@ -159,6 +164,7 @@ def workshops(p):
         p.line(3,1,2,6,2,stair('dark_oak','north'))
         sideboard(p,-6,5,4,'flower_pot')
         p.mark('sight','forge',(4,1,-5),'tools',district='fir_joiners')
+        wares.smithy(p)
     with site(p,46,81,2):
         frame(p,6,12,skin=WHITE,ridge='dark_prismarine',open_back=True)
         entry(p,'amber_cut','fir_joiners','gems',6,12)
@@ -173,6 +179,7 @@ def workshops(p):
             p.set(3,2,z,'light_blue_stained_glass')
             p.set(4,2,z,lamp(False))
         sideboard(p,-4,6,4)
+        wares.amber(p)
     with site(p,71,81,2):
         frame(p,9,12,upper=True,skin=FACING,open_back=True)
         entry(p,'beamwright','fir_joiners','royal',9,12)
@@ -195,6 +202,7 @@ def workshops(p):
             p.set(-6,3,z,stair('spruce','west',True))
             p.set(-7,4,z,TIE)
         p.mark('sight','carving_bench',(1,1,-6),'joinery',district='fir_joiners')
+        wares.carving(p)
     with site(p,44,101):
         p.mark('delivery','tool_street',(0,1,-1),'workshop',district='fir_joiners')
         p.guard('plane_guard',1,(-20,1,0),(29,1,0),'fir_joiners')
@@ -232,6 +240,7 @@ def relay(p):
             p.set(x+1,7,-9,lamp(False))
             p.line(x+2,6,-9,x+2,-6,'white_wool')
         p.mark('sight','sleeping_bay',(6,6,-7),'bunks',district='winter_relay')
+        wares.inn(p)
     with site(p,65,119,2):
         frame(p,11,10,ridge='spruce',skin=FACING,open_back=True)
         entry(p,'post_stable','winter_relay','stable',11,10)
@@ -254,6 +263,7 @@ def relay(p):
             pendulum(p,9,z)
         p.line(-8,1,6,-4,6,slab('spruce',True))
         chest(p,'tack_box','winter_relay','local',-8,8,'east')
+        wares.stable(p)
     with site(p,-34,185):
         frame(p,6,13,side_entry=True,skin=FACING)
         entry(p,'relay_lodge','winter_relay','courier',6,13,True)
@@ -266,4 +276,5 @@ def relay(p):
         p.line(-6,5,0,6,0,TIE)
         pendulum(p,0,0)
         chest(p,'relay_pack','winter_relay','supply',-4,10,'east')
+        household.courier(p)
         p.mark('sight','message_table',(0,1,5),'courier',district='winter_relay')

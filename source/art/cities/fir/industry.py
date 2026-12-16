@@ -1,5 +1,6 @@
 """Follow the timber. Sawing in the south, grading by the hall, dry stocks uphill."""
 from marches import bark, lamp, stair
+from . import stores
 from .frames import (ASHLAR, CHALK, OAK, STONE, SUN, WHITE, bedroom, chest, entry,
                      frame, furnace, loft, logstack, pendulum, pier, sideboard, site)
 from .homes import dwelling
@@ -46,6 +47,7 @@ def yard(p):
         p.line(-6,1,5,-2,5,BOARD)
         p.set(-4,2,5,'flower_pot')
         p.mark('sight','wood_lots',(-3,1,4),'grading',district='timber_yard')
+        stores.measure(p)
     with site(p,110,-59,1):
         # Ground curing benches, a separate fuel bay, and hanging rails upstairs.
         frame(p,10,14,upper=True,skin=STONE,steep=True)
@@ -63,17 +65,17 @@ def yard(p):
         p.fill(2,1,-13,2,4,-10,FACING)
         logstack(p,6,-12,7,courses=2,axis='z')
         furnace(p,9,-6,5)
-        p.line(-7,1,5,-4,10,BOARD)
-        p.line(-6,2,6,-6,9,'red_terracotta')
         p.line(3,1,7,8,7,ASHLAR)
         p.set(4,2,7,'flower_pot')
         p.set(7,2,7,lamp(False))
         p.mark('sight','curing_table',(-3,1,8),'smoking',district='timber_yard')
+        stores.smoke(p)
     with site(p,117,-24,2):
         dwelling(p,'drawknife','timber_yard',8,10,'toolsmith',side=True,skin=WHITE)
         logstack(p,4,-8,6,courses=2,axis='z',peeled=True)
         p.line(-6,1,4,-3,4,SILL)
         chest(p,'plane_sample','timber_yard','local',-6,8,'east')
+        stores.drawknife(p)
     with site(p,117,18,1):
         dwelling(p,'wheelwright','timber_yard',10,12,'fletcher',steep=True,shingles='spruce')
         # A pair of upright, four-spoke wooden wheel blanks under the side window.
@@ -85,6 +87,7 @@ def yard(p):
                         p.set(x,h,z,SILL if radius==0 else BOARD if radius<=1 else STAVE)
         p.line(-8,1,4,-3,4,'stripped_spruce_log axis=x')
         p.set(-3,2,4,lamp(False))
+        stores.wheels(p)
 
 
 def sawmill(p):
@@ -126,6 +129,7 @@ def sawmill(p):
     p.mark('door','saw_shed',(0,1,14),'sawmill',district='fir_logging')
     p.mark('sight','cutting_line',(4,1,4),'saws',district='fir_logging')
     chest(p,'saw_supper','fir_logging','local',-9,12,'east')
+    stores.mill(p)
 
 
 def logging(p):
@@ -135,6 +139,7 @@ def logging(p):
         dwelling(p,'forester','fir_logging',7,12,'fletcher',steep=True,skin=FACING)
         logstack(p,4,-9,5,courses=2,axis='z')
         chest(p,'winter_bread','fir_logging','supply',-5,8,'east')
+        stores.forester(p)
     with site(p,29,194):
         p.line(-18,0,-16,18,15,'coarse_dirt')
         for z in (-12,12):
@@ -194,6 +199,7 @@ def resin_vault(p):
     p.mark('sight','resin_stair',(5,1,4),'cellar',district='resin_depot')
     p.mark('sight','amber_shelves',(1,-5,0),'cellar',district='resin_depot')
     chest(p,'resin_sample','resin_depot','explore',-8,0,'east',-5)
+    stores.resin(p)
 
 
 def depot(p):
@@ -201,11 +207,11 @@ def depot(p):
         resin_vault(p)
     with site(p,-14,-244,2):
         dwelling(p,'packhouse','resin_depot',6,15,'shepherd',side=True,steep=True)
-        p.line(2,1,-11,4,-7,'hay_block')
-        p.line(2,1,8,4,12,'light_blue_wool')
+        stores.packs(p)
     with site(p,-69,-200):
         dwelling(p,'fuel','resin_depot',7,9,'fletcher',upper='woodpile',reward='local')
         logstack(p,0,-7,4,courses=2)
+        stores.fuel(p)
     with site(p,-15,-198):
         p.line(-8,0,-14,11,15,'coarse_dirt')
         for z in (-11,-3,5,12):
