@@ -8,7 +8,10 @@ import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.item.*;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.ChestBlock;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.properties.ChestType;
 import net.minecraft.world.level.entity.PersistentEntitySectionManager;
 import net.minecraft.world.level.entity.Visibility;
 import static realm.kingdoms.ForgeCheck.say;
@@ -91,6 +94,59 @@ final class BorderChecks {
     private ChestBlockEntity chest(BlockPos pos){
         if(x.w.getBlockEntity(pos) instanceof ChestBlockEntity box)return box;
         throw new AssertionError("Missing real chest "+pos);
+    }
+    private void putBox(BlockPos pos,BlockState state,int gems){
+        x.verify(x.w.isEmptyBlock(pos),"free space for a private chest "+pos);
+        Frontier.touched(x.w,pos,x.w.getBlockState(pos),false);
+        x.verify(x.w.setBlock(pos,state,Masonry.FLAGS),"placed chest "+pos);
+        chest(pos).setItem(0,new ItemStack(Items.EMERALD,gems));chest(pos).setChanged();
+        x.f.ledger.claims.finish(x.w);
+    }
+    private void verifyBox(BlockPos pos,int slots,int gems){
+        var state=x.w.getBlockState(pos);
+        var menu=ChestBlock.getContainer((ChestBlock)state.getBlock(),state,x.w,pos,false);
+        x.verify(x.f.ledger.claims.at(x.w,pos)&&menu!=null&&menu.getContainerSize()==slots&&
+            menu.countItem(Items.EMERALD)==gems,"private chest remains openable at "+pos);
+    }
+    private void removeBox(BlockPos pos){
+        Frontier.touched(x.w,pos,x.w.getBlockState(pos),true);
+        chest(pos).clearContent();x.w.removeBlock(pos,false);x.f.ledger.claims.finish(x.w);
+        x.verify(!x.f.ledger.claims.at(x.w,pos),"released chest site "+pos);
+    }
+    /** In the Stag charter, phase six supports a stair one block above a
+     * private chest. A top slab on the same route still permits opening. */
+    private void lids(boolean resume){
+        var pos=site.at(-8,1,-3);var underSlab=site.at(-6,1,-20);
+        var tasks=plan.phases.get(6);
+        var beam=tasks.stream().filter(a->at(a).equals(pos.above())&&a.state().is(Blocks.OAK_LOG)).findFirst().orElseThrow();
+        int cursor=tasks.indexOf(beam);
+        if(!resume){
+            x.verify(t.made==5&&t.cursor==0,"sixth stage has not started");
+            putBox(pos,Blocks.CHEST.defaultBlockState().rotate(site.rotation()),13);
+            putBox(underSlab,Blocks.TRAPPED_CHEST.defaultBlockState(),4);
+            for(int i=0;i<3200&&!t.frozen&&t.made==5&&t.cursor<=cursor;i++)tick();
+        }
+        x.verify(t.frozen&&t.hold==Expanse.PRIVATE&&t.made==5&&t.cursor==cursor&&x.w.isEmptyBlock(pos.above()),
+            "hold at stair support "+pos.above()+" actual="+t.cursor+" expected="+cursor);
+        x.verify(x.w.getBlockState(underSlab.above()).is(Blocks.STONE_BRICK_SLAB),"nonblocking slab built");
+        verifyBox(underSlab,27,4);verifyBox(pos,27,13);
+        if(!resume)return;
+        int spent=t.spent;
+        var other=site.at(-9,1,-3);
+        var single=x.w.getBlockState(pos);
+        x.w.setBlock(pos,single.setValue(ChestBlock.TYPE,ChestType.RIGHT),Masonry.FLAGS);
+        putBox(other,single.setValue(ChestBlock.TYPE,ChestType.LEFT),5);
+        for(int i=0;i<45;i++)tick();
+        x.verify(t.frozen&&t.cursor==cursor&&t.spent==spent,"retry left the double chest alone");
+        verifyBox(other,54,18);verifyBox(pos,54,18);
+        removeBox(other);removeBox(pos);
+        putBox(pos,Blocks.TRAPPED_CHEST.defaultBlockState(),13);
+        for(int i=0;i<45;i++)tick();
+        x.verify(t.frozen&&t.cursor==cursor&&t.spent==spent,"retry left the trapped chest alone");
+        verifyBox(pos,27,13);removeBox(pos);removeBox(underSlab);
+        for(int i=0;i<120&&t.cursor==cursor;i++)tick();
+        x.verify(!t.frozen&&t.cursor>cursor&&x.w.getBlockState(pos.above())==beam.state(),"same stair support resumed");
+        say("Border Stag chest clearance and restart PASS at "+pos+" cursor="+cursor);
     }
     private void obstruction(boolean resume){
         var next=plan.phases.get(5).get(t.cursor);
@@ -309,6 +365,7 @@ final class BorderChecks {
         rewards(false);
         services();
         if(step==6){visibility();obstruction(true);}
+        if(step==7&&t.builder==4)lids(true);
         if(step>1&&step<=7){
             int finished=step-1;
             x.verify(t.made==finished-1&&t.cursor>0,"reopened during phase "+finished);
@@ -320,7 +377,8 @@ final class BorderChecks {
             if(t.made>=4)market(t.made==4,t.made==6);
         }
         if(step<=6){
-            build(step,true);
+            if(step==6&&t.builder==4)lids(false);
+            else build(step,true);
             if(step==1)CharterChecks.run(x);
             if(step==5)obstruction(false);
             services();
