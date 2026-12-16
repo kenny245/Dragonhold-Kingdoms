@@ -60,7 +60,7 @@ At Dragonhold, use a local adult cartographer's claimed table within 303 blocks 
 | WORKSHOP | 128 | 王室工坊、限定商品 |
 | EXCHANGE | 256 | 免费换币 |
 
-一个柜台可以按位或合并功能。`Counters.policy(ServerPlayer, owner)` 返回 `Commerce.Policy(tariffBasisPoints, goods, official, luxury, revision)`。关税范围 0 至 10,000 基点。goods 控制日常贸易与服务，official 控制官方订单，luxury 控制珠宝及王室、声望商品。换币不受关税和货类禁运影响，仍须通过现场营业及个人司法检查。商人须在柜台 12 格内，玩家在 6 格内，且两者都在主世界存活。
+一个柜台可以按位或合并功能。`Counters.policy(ServerPlayer, owner)` 返回 `Commerce.Policy(tariffBasisPoints, goods, official, trade, revision)`。关税范围 0 至 10,000 基点。`goods` 控制日常贸易与服务，`official` 同时控制官方订单与珠宝、王室和声望商品。第四项 `trade` 只在两国通商时开启，零加价或已有折扣的零售报价再减 6 个百分点，总减幅上限 20%。司法加价不参与优惠。换币不受关税和货类禁运影响，仍须通过现场营业及个人司法检查。商人须在柜台 12 格内，玩家在 6 格内，且两者都在主世界存活。
 
 ## 核账与恢复
 
