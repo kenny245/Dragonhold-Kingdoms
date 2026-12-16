@@ -1,0 +1,9 @@
+# Seed 42 only. Resume the hollow near 196,67,-1070 with 80 copper, before buying any grain.
+start river_return 0 0
+foot ridge_step 0 0 208 71 -1075 0 0
+hop shoulder 0 0 209 72 -1076
+foot hillside 0 0 217 75 -1077 4 10
+foot upper_bank 0 0 331 70 -1196 5 8
+travel daymarket 3 0
+reach grain_stall 3 0 market
+trade grain 3 0 market buy_wheat 10

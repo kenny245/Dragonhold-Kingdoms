@@ -174,7 +174,7 @@ public final class Tour {
     if(morning||cmd[0].equals("trade")||cmd[0].equals("serve")||cmd[0].equals("reach"))mark("start");
     log("begin "+String.join(" ",cmd));
     site=site(n(2),n(3));
-    if(campaign()&&!Set.of("start","kelp","harvest","travel","reach","trade","guide","sod","lamp","foot").contains(cmd[0]))
+    if(campaign()&&!Set.of("start","kelp","harvest","travel","reach","trade","guide","sod","lamp","foot","hop").contains(cmd[0]))
         throw new IllegalStateException("No staging in campaign "+cmd[0]);
     switch(cmd[0]){
         case "start" -> {
@@ -224,6 +224,13 @@ public final class Tour {
             Shopping.freeHand(mc);
             expect(mc.player.getMainHandItem().isEmpty(),"empty hand");
             next(38);
+        }
+        case "hop" -> {
+            // A single player-directed jump, e.g. around a raised corner.
+            // The rolling search deliberately rejects diagonal ascents.
+            goal=Vec3.atBottomCenterOf(new BlockPos(n(4),n(5),n(6)));
+            expect(campaign()&&mc.gameMode.getPlayerMode()==GameType.SURVIVAL,"on-foot trip");
+            next(41);
         }
         case "foot" -> {
             travel=new SurvivalWalk(dir.resolve(name+".csv"));
@@ -466,6 +473,19 @@ public final class Tour {
             }else if(age>4&&mc.hitResult instanceof net.minecraft.world.phys.BlockHitResult hit&&hit.getBlockPos().equals(sod)){
                 mc.options.keyAttack.setDown(true);
             }
+        }
+        case 41 -> {
+            var p=mc.player;
+            var delta=goal.subtract(p.position());
+            boolean end=age>24||age>4&&p.isOnGround();
+            log("hop "+age+" "+p.position()+" landed="+p.isOnGround());
+            mc.options.keyUp.setDown(!end&&delta.horizontalDistance()>.33);
+            mc.options.keySprint.setDown(!end);
+            mc.options.keyJump.setDown(age==2||age==3);
+            if(end){
+                if(p.isOnGround()&&delta.y<=.1&&delta.lengthSqr()<2.25){shot(name);next(4);}
+                else halt("missed ledge");
+            }else p.setYRot((float)Math.toDegrees(Math.atan2(-delta.x,delta.z)));
         }
         case 90 -> {mc.options.hideGui=false;mc.setScreen(null);mc.level.disconnect();mc.clearLevel(new TitleScreen());next(91);}
         case 91 -> {if(mc.getSingleplayerServer()!=null)return;step=100;log((failed?"STOPPED ":"PASS ")+mode);mc.stop();}
