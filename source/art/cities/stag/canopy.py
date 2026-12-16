@@ -52,7 +52,7 @@ def trellis(p):
         p.set(x, 1, z, 'potted_oak_sapling')
 
 
-def spiral(p):
+def spiral(p, district='boughs'):
     # Four 3-rise flights: east, north, west, south. The outer railing steps
     # up with each tread. The last landing sits directly above the first.
     for turn in range(4):
@@ -93,8 +93,8 @@ def spiral(p):
     for x, z in ((2, 6), (-5, 6)):
         antler(p, x, 13, z)
     p.set(5, 13, 3, front('chest', 'west', 'type=single'))
-    p.mark('loot', 'bough_store', (5, 13, 3), 'explore', (4, 13, 3), 'boughs')
-    p.mark('sight', 'tree_deck', (-4, 13, 4), 'tree_deck', district='boughs')
+    p.mark('loot', 'bough_store', (5, 13, 3), 'explore', (4, 13, 3), district)
+    p.mark('sight', 'tree_deck', (-4, 13, 4), 'tree_deck', district=district)
 
 
 def antler(p, x, y, z):
