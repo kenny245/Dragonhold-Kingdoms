@@ -48,7 +48,8 @@ final class CounterMarket {
         if(c==null||c.merchant()==null)return CLOSED;
         var seller=c.merchant();
         if(seller.level!=world||seller.isRemoved()||!seller.isAlive()||
-            pos.distToCenterSqr(seller.position())>144||world.getEntity(seller.getUUID())!=seller)return CLOSED;
+            pos.distToCenterSqr(seller.position())>Counter.MERCHANT_RANGE*Counter.MERCHANT_RANGE||
+            world.getEntity(seller.getUUID())!=seller)return CLOSED;
         if(seller.isSleeping())return RESTING;
         if(seller.isBaby())return ADULT;
         var place=court.map.sites.get(c.site());

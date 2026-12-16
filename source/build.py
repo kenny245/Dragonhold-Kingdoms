@@ -7,7 +7,7 @@ LIB=Path(os.environ.get("MC_HOME",ROOT.parent/'.minecraft')).resolve()/'librarie
 MC=LIB.parent
 ID=os.environ.get('DK_INSTANCE','1.18.2-Forge-Dragonhold')
 INST=MC/'versions'/ID
-VERSION='1.2.3-p4-cp5'
+VERSION='1.2.3-p4-cp6a'
 JAR='DragonholdKingdoms-'+VERSION+'-forge-1.18.2.jar'
 JDK=Path(os.environ['JAVA_HOME'])/'bin' if os.environ.get('JAVA_HOME') else Path()
 MCP='1.18.2-20220404.173914'
@@ -132,6 +132,35 @@ def assemble():
         (d/'dest.jar').replace(dest)
     print(dest.name,len(files),'sources',dest.stat().st_size,hashlib.sha256(dest.read_bytes()).hexdigest(),flush=True)
 
+def districts(z,files):
+    """Verify each registered city has exactly one matching asset bundle."""
+    base='realm/kingdoms/cities/'
+    names=z.read(base+'index.txt').decode('ascii').splitlines()
+    listed=[]
+    for f in sorted(files):
+        if not f.startswith(base) or not f.endswith('.json'):continue
+        h=int(Path(f).stem)
+        for record in json.loads(z.read(f)):
+            slot=('capital','village','keep').index(record['site'])
+            key=f"{h}-{slot}-{record['variant']}"
+            listed.append(key)
+            expected={key+'.dki',key+'.dks'}
+            if h!=record['house'] or set(record['files'])!=expected:
+                raise ValueError('Mismatched metadata '+key)
+            for resource,sha in record['files'].items():
+                if hashlib.sha256(z.read(base+resource)).hexdigest()!=sha:
+                    raise ValueError('Stale city data '+resource)
+            if f'realm/kingdoms/streets/{key}.dkr' not in files or \
+                    f'assets/dragonkingdoms/textures/gui/streets/{key.lower()}.png' not in files:
+                raise ValueError('Missing navigation '+key)
+    if not listed or sorted(listed)!=names or len(set(names))!=len(names):
+        raise ValueError('Mismatched city index')
+    for ext in ('.dki','.dks'):
+        if {p for p in files if p.startswith(base) and p.endswith(ext)}!={base+k+ext for k in names}:
+            raise ValueError('Orphan district asset '+ext)
+    return len(names)
+
+
 def validate(jar):
     """Check the closed production archive and cross-check the survey, roster and heraldry."""
     with zipfile.ZipFile(jar) as z:
@@ -172,8 +201,10 @@ def validate(jar):
             plan=z.read(f'realm/kingdoms/border/{i}.dkf')
             if plan[:4]!=b'DKF2' or plan[4]!=5 or plan[40]!=6:
                 raise ValueError('Missing town occupants '+str(i))
+        print('Verified',districts(z,files),'city, village and keep bundles')
         fixtures={x.stem for x in (ROOT/'tests'/'forge').glob('*.java')}|{'TestTarget','ForgeCheck','Scenario','FrontierWorld','BeforeFrontier','ColdFrontier'}
-        fixtures.update(x.stem for x in (ROOT/'tests'/'legacy').glob('*.java'))
+        for group in ('legacy','visits','desktop'):
+            fixtures.update(x.stem for x in (ROOT/'tests'/group).glob('*.java'))
         if any(n.startswith('realm/kingdoms/tests/') or n.rsplit('/',1)[-1].split('$')[0].split('.')[0] in fixtures for n in files if n.endswith('.class')):
             raise ValueError('Test entry in mod')
         mixins=json.loads(z.read('dragonkingdoms.mixins.json'))

@@ -32,6 +32,14 @@ final class GeographyChecks {
                 check(g.sites.stream().anyMatch(s->s.house()==5&&s.type()==0&&s.variant()==2),"tide dry");
             }
         }
+        for(int turn=0;turn<4;turn++){
+            int dx=new int[]{0,-1,0,1}[turn],dz=new int[]{1,0,-1,0}[turn];
+            int x=-4552,z=3688;
+            Geography.Ground water=(a,b)->60;
+            Geography.Ground bar=(a,b)->a==x+305*dx+2*dz&&b==z+305*dz-2*dx?63:60;
+            check(new Geography(42,home,63,water).channel(x,z,turn),"five lanes");
+            check(!new Geography(42,home,63,bar).channel(x,z,turn),"blocked at 305");
+        }
         var rng=new SplittableRandom(0x4d41494e4c414e44L);
         for(int i=0;i<100;i++){
             long seed=rng.nextLong();

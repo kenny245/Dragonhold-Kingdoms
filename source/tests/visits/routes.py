@@ -205,19 +205,19 @@ def packed_plan(path, house, kind, variant):
     markers = {}
     for _ in range(read('H')[0]):
         m, key, profile, district = text(),text(),text(),text()
+        if key in markers:raise ValueError(('duplicate marker',stem,key))
         values = read('6hB')
         markers[key] = SimpleNamespace(kind=m, id=key, at=values[:3], profile=profile, district=district, stand=values[3:6], phase=values[6])
-    for _ in range(read('B')[0]):
-        text()
-        read('7h')
-    for _ in range(read('B')[0]):
-        read('B5h')
+    beds=[(text(),*read('7h')) for _ in range(read('B')[0])]
+    patrols=[read('B5h') for _ in range(read('B')[0])]
     routes = {}
     for _ in range(read('B')[0]):
         name=text()
         routes[name]=[read('3h') for _ in range(read('H')[0])]
+    counts=[]
     for _ in range(3):  # structural anchors and two future additions
-        stream.seek(8*read('H')[0],1)
+        counts.append(read('H')[0])
+        stream.seek(8*counts[-1],1)
     tiles = [read('bbIH') for _ in range(read('H')[0])]
     if stream.read(1):
         raise ValueError(('trailing point data',stem))
@@ -242,7 +242,8 @@ def packed_plan(path, house, kind, variant):
             raise ValueError(('misaligned split',stem,cx,cz))
     print('packed',stem,len(cells),'cells',len(tiles),'tiles',
           'dki='+sha256(index).hexdigest()[:12], 'dks='+sha256(data).hexdigest()[:12])
-    return SimpleNamespace(cells=cells,markers=markers,routes=routes)
+    return SimpleNamespace(cells=cells,markers=markers,routes=routes,beds=beds,patrols=patrols,
+                           yards=counts[1:],panels=len(tiles))
 
 
 def main():

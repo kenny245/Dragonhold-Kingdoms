@@ -1,0 +1,132 @@
+"""Audit registered city data in the packaged JAR and export review tables.
+The coordinates in the tables are development evidence, not a public atlas feed.
+"""
+import argparse, csv, hashlib, json, sys
+from collections import Counter
+from pathlib import Path
+from zipfile import ZipFile
+from routes import packed_plan, trace
+from citycheck import block, clear, floor
+from cityplan import KINDS, SERVICES
+
+ROOT=Path(__file__).resolve().parents[2]
+PREFIX='realm/kingdoms/'
+sys.path.insert(0,str(ROOT))
+from build import CACHE, JAR, districts
+
+
+def csv_table(directory,name,fields,rows):
+    with (directory/name).open('w',encoding='utf-8-sig',newline='') as out:
+        table=csv.writer(out)
+        table.writerow(fields.split())
+        table.writerows(rows)
+
+
+def silhouette(cells,axis):
+    top={}
+    for p in cells:
+        u=p[axis]
+        top[u]=max(top.get(u,-32),p[1])
+    points=['M'+str(min(top))+',32']
+    last=-32
+    for u in range(min(top),max(top)+1):
+        y=top.get(u,-32)
+        if y!=last:
+            points.extend((f'H{u}',f'V{-y}'))
+            last=y
+    return ''.join(points)+f'H{max(top)+1}V32Z'
+
+
+def outline(directory,rows):
+    h=105+len(rows)*181
+    out=[f'<svg xmlns="http://www.w3.org/2000/svg" width="1480" height="{h}" viewBox="0 0 1480 {h}">',
+         '<title>王都对照 · 两向最高实物列</title>',
+         '<rect width="100%" height="100%" fill="#fbf7ed"/>',
+         '<g font-family="Microsoft YaHei,sans-serif" font-size="17" fill="#263438">',
+         '<text x="30" y="43" font-size="25">王都轮廓　/　同一比例</text>',
+         '<text x="30" y="76">从已打包的固定列投影，含树木。浅线标出本地基准面。横向、纵向一像素均为一格，不含天然山体和施工后的新增房屋。</text>',
+         '<text x="546" y="43">正面 · 横轴 X</text><text x="1190" y="43">侧面 · 横轴 Z</text>']
+    for i,(label,front,side) in enumerate(rows):
+        y=225+i*181
+        out.append(f'<text x="30" y="{y-35}">{label}</text>')
+        for x,path in [(484,front),(1148,side)]:
+            out.append(f'<path d="{path}" transform="translate({x} {y})" fill="#344247"/>')
+            out.append(f'<path d="M{x-304} {y}h608" stroke="#bfa46d" stroke-width="1"/>')
+    out.append('</g></svg>')
+    (directory/'skyline.svg').write_text('\n'.join(out),encoding='utf8')
+
+
+def audit(path,directory,full):
+    directory.mkdir(exist_ok=True,parents=True)
+    with ZipFile(path) as z:
+        files=set(z.namelist())
+        districts(z,files)
+        names=z.read(PREFIX+'cities/index.txt').decode('ascii').splitlines()
+        countries=json.loads(z.read(PREFIX+'crowns.json'))
+        desired=[f'{h}-{t}-{v}' for h in range(1,8) for t in range(3)
+                 for v in ('A' if t else 'ABC' if h==7 else 'AB')]
+        if full:
+            assert names==desired,(set(desired)-set(names),set(names)-set(desired))
+        assert all(n in desired for n in names)
+        for h in {int(n[0])for n in names}:
+            assert z.read(PREFIX+f'border/{h}-1.dkf')[:4]==b'DKF3',h
+    footprints=[];marks=[];jobs=[];runs=[];outlines=[];keys=set()
+    for name in names:
+        a,b,v=name.split('-')
+        h,t=int(a),int(b)
+        p=packed_plan(path,h,KINDS[t],v)
+        count=Counter(point.kind for point in p.markers.values())
+        digits=[(min(pos[k] for pos in p.cells),max(pos[k] for pos in p.cells)) for k in range(3)]
+        spans=[hi-lo+1 for lo,hi in digits]
+        homes=[m for m in p.markers.values() if m.kind=='home']
+        assert len(homes)==len(p.beds) and count['guard']==len(p.patrols),name
+        for m,bed in zip(homes,p.beds):
+            role,x,y,z,bx,bz,dx,dz=bed
+            assert m.stand==(x,y+1,z) and m.at==(bx,y+1,bz) and m.profile==role,(name,m.id)
+            jobs.append((name,m.district,m.id,role,m.stand,m.at,(dx,y+1,dz)))
+        stalls=set()
+        for m in p.markers.values():
+            uid=f'1/{3*h+t}/{v}/{m.district}/{m.id}'
+            if uid in keys:raise ValueError(('Duplicate point',uid))
+            keys.add(uid)
+            if m.kind=='shop':
+                text=m.district+'/'+m.id
+                n=0
+                for c in text:n=(31*n+ord(c)) & 0x7fffffff
+                if n in stalls:raise ValueError(('Duplicate shop key',uid))
+                stalls.add(n)
+            if m.kind=='loot':
+                table=f'data/dragonkingdoms/loot_tables/discovery/{h}/{m.profile}.json'
+                assert table in files and block(p.cells[m.at])=='chest',(name,m.id)
+            marks.append((uid,name,m.district,m.id,m.kind,m.profile,m.phase,m.at,m.stand))
+        cityname=countries[h]['places'][t]
+        if t==0:
+            assert {m.profile for m in p.markers.values()if m.kind=='shop'}==set(SERVICES)
+            assert count['door']>=24 and 24<=len(homes)<=40 and len(p.routes)>=3
+            assert all(0<n<=8192 for n in p.yards)
+            outlines.append((cityname+' '+v,silhouette(p.cells,0),silhouette(p.cells,2)))
+        covered=sum(1 for x,y,z in p.cells if floor(p.cells[x,y,z]) and
+            clear(p.cells.get((x,y+1,z),'air')) and clear(p.cells.get((x,y+2,z),'air')))
+        footprints.append((name,cityname,*spans,len(p.cells),p.panels,count['door'],len(homes),
+            count['guard'],count['shop'],count['loot'],*p.yards,covered))
+        for k in sorted(p.routes):
+            trail=trace(p,k,True)
+            rise=sum(max(0,b[1]-a[1]) for a,b in zip(trail,trail[1:]))
+            runs.append((name,k,trail[0][:3],trail[-1][:3],len(trail)-1,rise,len(p.routes[k])))
+        del p
+    csv_table(directory,'buildings.csv','plan place span_x span_y span_z fixed_blocks slices doors homes guards shops loot works_1 works_2 surfaces',footprints)
+    csv_table(directory,'markers.csv','variant_id plan district id kind profile phase at stand',marks)
+    csv_table(directory,'addresses.csv','plan district id occupation stand bed work',jobs)
+    csv_table(directory,'trails.csv','plan route from to steps ascent waypoints',runs)
+    outline(directory,outlines)
+    sha=hashlib.sha256(path.read_bytes()).hexdigest()
+    (directory/'package.sha256').write_text(sha+'  '+path.name+'\n',encoding='ascii')
+    print('Verified',len(names),'plans',len(keys),'points',len(jobs),'addresses',len(runs),'walks',sha)
+
+if __name__=='__main__':
+    args=argparse.ArgumentParser(description=__doc__)
+    args.add_argument('--jar',type=Path,default=CACHE/JAR)
+    args.add_argument('--output',type=Path,default=CACHE/'inventory')
+    args.add_argument('--complete',action='store_true')
+    options=args.parse_args()
+    audit(options.jar,options.output,options.complete)
