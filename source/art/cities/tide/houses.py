@@ -1,6 +1,7 @@
 """Homes, commercial interiors and the work sequences behind the public counters."""
 from marches import bark, front, lamp, slab, stair
 from .arches import merchant_house
+from . import interiors as decor
 from .joinery import (BEAM, BRONZE, COPPER, IVORY, SILL, TEAL, VERDIGRIS,
                       bureau, cargo_number, chest, counter, crates, door, lantern,
                       rack, resident, salon, shell, sling, stairwell)
@@ -80,6 +81,7 @@ def gate_quarter(p):
         p.line(-5,1,2,-2,2,p.plank)
         p.set(-5,2,2,lamp(False))
         salon(p,3,3)
+        decor.post(p)
     with p.here(-108,0,148,3):
         house(p,'horse_court','gate',12,10,'leatherworker',service='stable',
               style='ridge',freight=True)
@@ -96,6 +98,7 @@ def gate_quarter(p):
         p.line(7,1,6,10,6,'hay_block')
         p.line(7,2,6,9,6,'hay_block')
         p.line(-6,1,6,-4,6,slab(BEAM,True))
+        decor.stable(p)
     with p.here(-67,0,149,1):
         house(p,'pilot_inn','gate',11,10,'butcher',loft_use='salon',
               service='inn',loggia=True,award='local',public=True)
@@ -116,6 +119,7 @@ def gate_quarter(p):
             salon(p,x,5)
         p.line(-9,2,3,-9,4,'light_weighted_pressure_plate')
         p.line(6,1,9,9,9,stair('jungle','south'))
+        decor.inn(p)
 
 
 def fish_market(p):
@@ -143,6 +147,7 @@ def fish_market(p):
         p.set(-8,2,5,'pumpkin')
         p.set(-6,2,5,'melon')
         p.mark('delivery','fish_scale',(0,1,4),'fish',district='fish')
+        decor.fish(p)
     with p.here(-112,0,111,3):
         house(p,'ice_house','fish',10,10,'butcher',public=True)
         p.line(-7,1,3,-3,3,'packed_ice')
@@ -163,12 +168,14 @@ def fish_market(p):
             for z in (-5,4):
                 lantern(p,x,z,0)
         p.mark('sight','ice_cellar',(4,-5,-4),'cellar',district='fish')
+        decor.ice(p)
     with p.here(-66,0,84):
         house(p,'brining_house','fish',10,6,'fisherman',style='ridge',public=True)
         rack(p,4,-3,True)
         p.line(2,1,2,8,2,'stripped_jungle_wood')
         p.line(3,2,2,6,2,slab('quartz'))
         crates(p,-8,2)
+        decor.brining(p)
     with p.here(-36,0,114,2):
         house(p,'net_house','fish',9,8,'shepherd',loft_use='cloth',
               style='terrace',award='local')
@@ -178,6 +185,7 @@ def fish_market(p):
         salon(p,-4,3)
         p.line(2,1,-6,4,-6,slab(BEAM,True))
         p.set(3,2,-6,lamp(False))
+        decor.net_loft(p)
     for x,z in ((-107,89),(-123,89),(-34,89),(-23,89)):
         with p.here(x,0,z):
             p.slabbox(-4,-3,4,3,0,IVORY)
@@ -209,6 +217,7 @@ def accounts(p):
         p.fill(-16,1,-10,-16,3,-7,'bookshelf')
         p.slabbox(-19,-12,-13,2,0,IVORY)
         lantern(p,-16,-5)
+        decor.guild(p)
     with p.here(-70,0,55,3):
         house(p,'exchange_house','scales',9,10,'librarian',service='exchange',
               style='terrace',public=True,loggia=True)
@@ -219,6 +228,7 @@ def accounts(p):
         p.set(3,2,0,'light_weighted_pressure_plate')
         p.set(5,2,0,'heavy_weighted_pressure_plate')
         p.line(-6,1,5,-3,5,stair('jungle','south'))
+        decor.exchange(p)
     with p.here(-26,0,64):
         p.slabbox(-12,-10,13,10,0,IVORY)
         merchant_house(p)
@@ -232,6 +242,7 @@ def accounts(p):
         rack(p,-5,-3,True,6)
         salon(p,-4,0,7)
         p.set(0,11,0,'sea_lantern')
+        decor.warehouse(p)
     with p.here(-115,0,52,3):
         house(p,'corner_store','scales',11,9,'fisherman',loft_use='salon',
               loggia=True,freight=True,style='ridge')
@@ -242,6 +253,7 @@ def accounts(p):
         p.fill(11,1,-7,11,5,-3,None)
         p.line(3,0,-5,11,-5,TEAL)
         p.mark('delivery','corner_loading',(7,1,-5),'cart',district='scales')
+        decor.corner(p)
     with p.here(-114,0,18):
         house(p,'sealed_store','scales',11,8,None,freight=True)
         for x in (-8,-5,3,7):
@@ -251,6 +263,7 @@ def accounts(p):
         for z in (-3,0,3):
             cargo_number(p,0,0,z)
         sling(p,5,0)
+        decor.bonded(p)
     for x in (-157,-147,-137):
         cargo_number(p,x,0,72)
     for z in (71,64,60):
@@ -276,6 +289,7 @@ def well_court(p):
         bureau(p,3,4)
         for i in range(7):
             p.set(-2+i%3,0,i+1,VERDIGRIS)
+        decor.jeweller(p)
     with p.here(-92,2,-28,1):
         house(p,'weavers','garden',11,8,'shepherd',style='terrace',award='local')
         rack(p,4,-4,False)
@@ -283,6 +297,7 @@ def well_court(p):
         p.line(-8,1,1,-5,1,'blue_wool')
         p.line(-7,2,1,-6,1,'white_wool')
         p.line(-4,1,4,-2,4,stair('jungle','south'))
+        decor.weaving(p)
     with p.here(-122,3,-72):
         house(p,'well_house','garden',11,8,'librarian',loft_use='salon',
               award='explore',loggia=True)
@@ -294,6 +309,7 @@ def well_court(p):
         p.line(1,1,-6,8,-6,'bricks')
         p.line(2,2,-6,4,-6,slab('brick'))
         p.set(7,2,-6,lamp(False))
+        decor.parlour(p)
     with p.here(-87,3,-72):
         house(p,'sun_house','garden',10,9,'shepherd',loft_use='salon',
               style='terrace')
@@ -313,6 +329,7 @@ def well_court(p):
         p.set(8,13,-7,IVORY)
         p.set(8,14,-7,lamp(False))
         p.mark('sight','drying_terrace',(4,13,-4),'rooftop',district='garden')
+        decor.sun_house(p)
     # Rain well and its brick-lined cone. No open shaft can swallow a passer-by.
     with p.here(-107,2,-34):
         p.slabbox(-4,-4,4,4,0,IVORY)
@@ -339,6 +356,7 @@ def book_street(p):
         p.line(-9,1,5,-4,5,'bookshelf')
         p.line(-9,2,5,-7,5,'bookshelf')
         p.mark('sight','chart_loggia',(0,7,12),'balcony',district='basin')
+        decor.chart_room(p)
     with p.here(76,0,-26,1):
         house(p,'copyists','basin',10,8,'librarian',style='hip')
         for x in (2,6):
@@ -346,6 +364,7 @@ def book_street(p):
                 bureau(p,x,z)
         p.fill(-9,1,2,-9,3,6,'bookshelf')
         salon(p,-4,4)
+        decor.copyists(p)
     with p.here(119,0,-24):
         house(p,'tidal_clock','basin',11,10,'cartographer',loft_use='salon',
               award='explore',style='terrace',public=True)
@@ -359,6 +378,7 @@ def book_street(p):
             p.set(-3,2,z,lamp(False))
         p.line(0,0,-8,0,8,TEAL)
         p.line(-7,1,6,-4,6,stair('jungle','south'))
+        decor.clock(p)
     with p.here(122,3,-76,1):
         house(p,'tide_school','basin',10,12,'librarian',loggia=True,
               style='ridge',public=True)
@@ -369,6 +389,7 @@ def book_street(p):
                 p.set(x+2,2,z,lamp(False))
         p.fill(2,1,-8,8,3,-8,'bookshelf')
         bureau(p,5,-5)
+        decor.school(p)
     for x,z in ((69,-6),(87,-6),(109,-5),(129,-5)):
         with p.here(x,0,z-4):
             p.slabbox(-4,-1,4,1,0,IVORY)
@@ -391,6 +412,7 @@ def shipyard(p):
         p.line(4,1,-5,7,-5,'stripped_oak_wood')
         p.line(5,2,-5,6,-5,'light_weighted_pressure_plate')
         p.mark('delivery','spare_ribs',(0,1,4),'timber',district='slip')
+        decor.frames(p)
     with p.here(69,0,99,2):
         house(p,'nail_house','slip',11,9,'toolsmith',loft_use='salon',
               service='smith',style='ridge',public=True)
@@ -405,6 +427,7 @@ def shipyard(p):
         crates(p,-8,5,True)
         p.fill(8,1,-8,9,20,-7,'bricks')
         p.slabbox(8,-8,9,-7,21,BRONZE)
+        decor.smith(p)
     with p.here(118,0,64,1):
         house(p,'winch_house','slip',12,9,'mason',freight=True,
               style='hip',award='local')
@@ -414,6 +437,7 @@ def shipyard(p):
         p.line(2,2,-6,5,-6,'chain axis=x')
         p.line(5,1,-2,8,-2,slab('jungle',True))
         p.set(6,2,-2,lamp(False))
+        decor.winch(p)
     with p.here(118,0,104,1):
         house(p,'oarmaker','slip',10,9,'fletcher',loft_use='salon',
               style='terrace',loggia=True)
@@ -423,6 +447,7 @@ def shipyard(p):
             p.line(x,2,2,x,4,slab('oak'))
         bureau(p,3,-6)
         salon(p,3,4)
+        decor.oars(p)
     if sea:
         p.slabbox(50,72,86,86,0,SILL)
         # Curved ribs on keel blocks. Scaffold is open on both long sides.

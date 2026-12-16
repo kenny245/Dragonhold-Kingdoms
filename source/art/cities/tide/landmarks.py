@@ -1,6 +1,7 @@
 """The copper lantern and the north court. Their galleries are reached by stairs."""
 from marches import bark, lamp, slab, stair
 from .houses import house
+from . import interiors as decor
 from .joinery import (BEAM, BRONZE, COPPER, IVORY, SILL, TEAL, VERDIGRIS, bollard,
                       bureau, chest, crates, hip, lantern, panel, salon, stairwell, vault)
 
@@ -120,6 +121,7 @@ def lighthouse_jetty(p):
                 p.set(x,2,z,COPPER)
                 p.set(x,3,z,lamp(False))
         salon(p,-4,4)
+        decor.lenses(p)
     with p.here(-41,0,149,2):
         house(p,'watch_lodge','sound',9,8,'cartographer',style='ridge',
               award='supply')
@@ -128,6 +130,7 @@ def lighthouse_jetty(p):
         p.line(2,1,1,6,1,slab(p.wood,True))
         p.line(2,1,2,6,2,stair(p.wood,'south'))
         p.set(6,2,1,lamp(False))
+        decor.signals(p)
     p.slabbox(-45,133,-37,139,0,IVORY)
     p.mark('relief','petition',(-41,1,136),'watch',district='sound')
     p.mark('sight','lantern_foot',(39,1,150),'beacon',district='sound')
@@ -268,6 +271,7 @@ def north_court(p):
         p.line(-8,1,1,-3,1,SILL)
         p.set(-5,2,1,'light_weighted_pressure_plate')
         p.line(-8,1,4,-4,4,stair('jungle','south'))
+        decor.seal(p)
     with p.here(34,3,-65):
         house(p,'copper_studio','court',10,7,'mason',service='royal',
               loft_use='salon',award='explore',public=True,copper=True)
@@ -283,6 +287,7 @@ def north_court(p):
         p.line(-8,1,4,-3,4,slab('jungle',True))
         p.set(-6,2,4,'heavy_weighted_pressure_plate')
         p.set(-8,2,4,lamp(False))
+        decor.copper(p)
     for side in (-1,1):
         for z,y in ((-51,3),(-73,3),(-83,6),(-90,6),(-96,9)):
             for x in (8,16):
