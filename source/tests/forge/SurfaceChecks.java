@@ -11,9 +11,10 @@ final class SurfaceChecks {
     static void run(WorldChecks x,boolean old){
         x.verify(x.w.getSeed()==42&&x.watch.chart.continent,"continental regression seed");
         int damage=0,protectedColumns=0;
-        for(var at:new BlockPos[]{new BlockPos(6285,72,3914),new BlockPos(6333,75,3942),new BlockPos(-3455,79,2084)}){
+        for(var at:new BlockPos[]{new BlockPos(6285,72,3914),new BlockPos(6333,75,3942),new BlockPos(-3455,79,2084),
+                new BlockPos(-4642,78,-3303),new BlockPos(-4642,78,-3301)}){
             var site=x.watch.chart.atChunk(at.getX()>>4,at.getZ()>>4);
-            x.verify(site.districts()&&(site.house()==5||site.house()==7),"actual test city "+site);
+            x.verify(site.districts()&&(site.house()==5||site.house()==7||site.house()==1),"actual test city "+site);
             CityChecks.load(x,at,1);
             var model=Blueprint.forSite(site);
             int a=at.getX()-site.x(),b=at.getZ()-site.z();
@@ -27,6 +28,10 @@ final class SurfaceChecks {
             }
             say("BLD-01 "+site.label()+" top="+at+" actual="+x.w.getBlockState(at)+" mismatches so far="+damage);
         }
+        var gallery=new BlockPos(-3530,69,2270);
+        CityChecks.load(x,gallery,2);
+        for(int i=0;i<4;i++)if(x.w.getBlockState(gallery.above(i)).is(Blocks.POINTED_DRIPSTONE))damage++;
+        if(!x.w.getBlockState(new BlockPos(-3521,70,2279)).is(Blocks.TUFF))damage++;
         CityChecks.load(x,new BlockPos(705,62,-3685),2);
         for(int n=0;n<10;n++)for(int x0=692;x0<=720;x0++)for(int z=-3694;z<=-3674;z++)for(int y=62;y>=61;y--){
             var pos=new BlockPos(x0,y,z);

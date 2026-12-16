@@ -40,11 +40,11 @@ public record Site(int house,int type,int x,int y,int z,int turn,int variant,boo
     }
     /** The sloping apron also cuts down trunks. A crown started there can
      * otherwise hang over the next, ungraded parcel after decoration. */
-    public boolean gradedAt(BlockPos at){
+    public boolean gradedAt(BlockPos at,boolean onSurface){
         if(!districts)return false;
         int a=at.getX()-x,b=at.getZ()-z;
         var col=Blueprint.forSite(this).column(dx(a,-b),-dz(a,-b));
-        return col!=null&&at.getY()>=y+col.heights[0]-1;
+        return col!=null&&(onSurface||at.getY()>=y+col.heights[0]);
     }
     public int approach(){return house==0?0:house>7?34:type==0?47:type==1?30:21;}
     public BlockPos waypoint(){return districts?CityPlan.of(this).entrance.feet(this):at(0,1,approach());}

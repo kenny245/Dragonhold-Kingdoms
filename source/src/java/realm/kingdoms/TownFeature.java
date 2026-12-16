@@ -99,12 +99,14 @@ public final class TownFeature extends Feature<NoneFeatureConfiguration> {
                     chunk instanceof ImposterProtoChunk)continue;
             var built=builtColumns.get(chunk);
             if(built==null)continue;
-            // Wide jungle crowns can cross a seam by more than five cells.
-            int width=p.districts()?8:5;
+            // Ore disks can reach the far half of a neighbouring chunk.
+            // Visit only columns previously written by this same plan.
+            int width=p.districts()?16:5;
             int minX=16*cx+(i<0?16-width:0),maxX=16*cx+(i>0?width-1:15);
             int minZ=16*cz+(j<0?16-width:0),maxZ=16*cz+(j>0?width-1:15);
-            for(int x=minX;x<=maxX;x++)for(int z=minZ;z<=maxZ;z++){
-                if(!built.get((z&15)*16+(x&15)))continue;
+            for(int index=built.nextSetBit(0);index>=0;index=built.nextSetBit(index+1)){
+                int x=16*cx+(index&15),z=16*cz+(index>>4);
+                if(x<minX||x>maxX||z<minZ||z>maxZ)continue;
                 var col=plan.column(p.dx(x-p.x(),p.z()-z),-p.dz(x-p.x(),p.z()-z));
                 if(col==null||col.margin!=0)continue;
                 int top=Math.min(p.districts()?120:24,chunk.getHeight(Heightmap.Types.WORLD_SURFACE,x,z)-p.y());
@@ -123,7 +125,7 @@ public final class TownFeature extends Feature<NoneFeatureConfiguration> {
                     if((s.getBlock() instanceof LeavesBlock&&!s.getValue(LeavesBlock.PERSISTENT)||
                        s.is(Blocks.GRASS)||s.is(Blocks.TALL_GRASS)||s.is(Blocks.FERN)||s.is(Blocks.LARGE_FERN)||
                        s.is(Blocks.SWEET_BERRY_BUSH)||s.is(BlockTags.LOGS)||s.is(Blocks.VINE)||
-                       p.districts()&&s.is(MOSSY_COBBLESTONE))&&
+                       p.districts()&&(s.is(MOSSY_COBBLESTONE)||s.is(POINTED_DRIPSTONE)))&&
                        (Registry.BLOCK.getKey(s.getBlock()).getNamespace().equals("minecraft")||GroundCover.growth(s))&&!s.hasBlockEntity()
                        &&gen.ensureCanWrite(pos))gen.setBlock(pos.immutable(),AIR.defaultBlockState(),FLAGS);
                 }
