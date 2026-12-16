@@ -1,12 +1,18 @@
 package realm.kingdoms;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.*;
 import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.TextComponent;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.animal.horse.Horse;
 import net.minecraft.world.item.*;
 import net.minecraft.world.item.enchantment.Enchantments;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.AABB;
 import static realm.kingdoms.ForgeCheck.say;
 import static realm.kingdoms.TradeStatus.*;
@@ -14,7 +20,62 @@ import static realm.kingdoms.TradeStatus.*;
 /** Actual generated counters, designated residents, physical guest bed and
  * horse pen. Money and raw inputs here are a controlled service budget. */
 final class ServiceChecks {
+    /** The returning buyer has not ticked in the overworld yet. Load the paid
+     * horse in the Nether, then let it die before a first visit to its stall.
+     * The final lookup cannot rely on finding a still-loaded horse by UUID. */
+    private static void nether(WorldChecks x,String phase)throws Exception{
+        var p=x.host;
+        var nether=x.server.getLevel(Level.NETHER);
+        var at=new BlockPos(8,136,8);
+        var identity=Path.of(System.getProperty("check.sandbox"),"horse-id.txt");
+        x.w.setDayTime(6000);x.w.updateSkyBrightness();
+        if(phase.equals("worldServicesNether")){
+            var t=new TownTrade(x);
+            p.getInventory().clearContent();
+            p.getInventory().items.set(0,new ItemStack(Mint.GOLD.get()));
+            t.select(7,"stable");t.act("horse",1,DELIVERED);
+            var mounts=x.w.getEntitiesOfClass(Horse.class,new AABB(t.counter.paddock()).inflate(3));
+            x.verify(mounts.size()==1&&p.getUUID().equals(mounts.get(0).getOwnerUUID()),"paid mount");
+            var horse=mounts.get(0);
+            var id=horse.getUUID();
+            nether.getChunk(0,0);CityChecks.restore(x,nether,at,null);
+            for(int a=-1;a<=1;a++)for(int b=-1;b<=1;b++)
+                nether.setBlock(at.offset(a,-1,b),Blocks.NETHERRACK.defaultBlockState(),3);
+            var visitor=EntityType.HORSE.create(nether);
+            visitor.load(horse.saveWithoutId(new CompoundTag()));horse.discard();
+            visitor.moveTo(at,0,0);
+            x.verify(nether.addFreshEntity(visitor)&&nether.getEntity(id)==visitor&&x.w.getEntity(id)==null&&
+                t.market.book.mounts.containsKey(id),"a dimension transfer alone is not a disk witness");
+            Files.writeString(identity,id.toString());
+            t.save();
+            say("ECO-04 "+phase+" PASS paid="+id+" in Nether, awaiting disk evidence");
+            return;
+        }
+        var id=UUID.fromString(Files.readString(identity));
+        if(phase.equals("worldServicesNetherBack")){
+            nether.getChunk(0,0);CityChecks.restore(x,nether,at,id);
+            var horse=(Horse)nether.getEntity(id);
+            x.verify(horse!=null&&horse.isAlive()&&p.getUUID().equals(horse.getOwnerUUID()),"original owner and UUID");
+            x.finishDecoration();
+            var disk=new TradeBook(x.w);
+            say("ECO-04 "+phase+" seen before first overworld purchase="+!disk.mounts.containsKey(id));
+            horse.kill();horse.discard();
+            x.verify(nether.getEntity(id)==null,"original horse gone before market recovery");
+            x.verify(!disk.failed&&!disk.mounts.containsKey(id),"Nether load must settle a paid mount before death");
+        }
+        var t=new TownTrade(x);
+        t.restore();t.select(7,"stable");
+        var page=t.market.open(p,t.pos,t.counter).view();
+        var row=page.rows().stream().filter(r->r.id().equals("horse")).findFirst().orElseThrow();
+        var book=t.market.book;
+        x.verify(!book.mounts.containsKey(id)&&row.reason()==OK&&row.left()==1&&book.sequence==1&&
+            book.recent.size()==1&&page.wallet()==Wallet.value(Wallet.GOLD)-book.recent.getLast().debit(),
+            "stable available, original receipt, no refund or replacement "+row);
+        t.save();
+        say("ECO-04 "+phase+" PASS receipts=1 wallet="+page.wallet()+" left="+row.left()+" status="+row.reason());
+    }
     static void run(WorldChecks x,String phase)throws Exception{
+        if(phase.startsWith("worldServicesNether")){nether(x,phase);return;}
         if(phase.startsWith("worldServicesLost")){
             // Simulate a missing player file after external delivery. Inventing
             // a new balance or another horse here would be unsafe.
