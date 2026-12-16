@@ -1,10 +1,10 @@
 [
   {
-    "blocks": 225999,
+    "blocks": 226027,
     "columns": 129229,
     "files": {
-      "1-0-A.dki": "63f37773646a97ac8d1545c9e4c0612a19fd48fb2f1ddac613f353acf30b46e5",
-      "1-0-A.dks": "98a07aef121672de3e38f310eb296078122b18e62deae79d807146ba555f1842"
+      "1-0-A.dki": "5385aec3aeafa64f87ba6b09010cea16c2e97166ca57eddb9d9f2d0b7c9ca51f",
+      "1-0-A.dks": "2924801c3e0882eeaba03bb01b5bce31598c08fc0033465d719ac89cebc34732"
     },
     "house": 1,
     "markers": {
@@ -30,11 +30,11 @@
     "variant": "A"
   },
   {
-    "blocks": 227107,
+    "blocks": 227135,
     "columns": 129229,
     "files": {
-      "1-0-B.dki": "2980476ca3c8b5caafefdd135d360ca49556b45081aa131b27fa1c3c9d969d18",
-      "1-0-B.dks": "2f5ec66a14286f298ef5ff744f3b3eeaee7d494476aaa65ab39b3d698d23ddf8"
+      "1-0-B.dki": "0535e7523e1a3a77f4854bf79df70f2b0311ae23b2ce3e2c70f27d4bd9b0a99d",
+      "1-0-B.dks": "34f7b0cc49c295e4393dc4e1373854e483b498da0bb560ad139af0435ac1a209"
     },
     "house": 1,
     "markers": {
@@ -63,8 +63,8 @@
     "blocks": 14569,
     "columns": 4476,
     "files": {
-      "1-1-A.dki": "d741d5b23c18398d778d3c718cf300d2c31ede108ca26a31c9c8c1da386b417b",
-      "1-1-A.dks": "f0cb08564845177a9eb9e9dbb54e11c7841958eb8b5934e7454c034f15450f86"
+      "1-1-A.dki": "c4b20c9f94b39cd9148f87dff62eb299dbfb82a766613bfbc210e39031700a89",
+      "1-1-A.dks": "71e362b8b8e98bcfad80116486fedb68f653261cfdeab1698ca3fd556d39fcb0"
     },
     "house": 1,
     "markers": {
@@ -78,16 +78,16 @@
       "sight": 5
     },
     "site": "village",
-    "states": 77,
+    "states": 78,
     "tiles": 34,
     "variant": "A"
   },
   {
-    "blocks": 11483,
+    "blocks": 11485,
     "columns": 2595,
     "files": {
-      "1-2-A.dki": "e40f79abf430b34235d6e04b8278f741706ceb838b684f798a40ecf04c3a0713",
-      "1-2-A.dks": "fc3f949a7154f3372fcd0531c636a536e76de753e0964b5d32a43e88c6668acf"
+      "1-2-A.dki": "5cd7d4772530adb3907801d63e270a2f85e0c5ec0ad34f2825cc48728f4718c6",
+      "1-2-A.dks": "0d1ca9f6cee397af2378ad7652318249811f6d348ed00fde8e98d38691b854c6"
     },
     "house": 1,
     "markers": {
