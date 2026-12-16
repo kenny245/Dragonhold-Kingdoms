@@ -159,6 +159,7 @@ if __name__=='__main__':
   'convoys':[('worldRoute','worldRouteDue','worldRouteReturn')],
   'markets':[('worldCity','worldCityReopen')],
   'marketShifts':[(f'worldDuty{h}',) for h in range(1,8)],
+  'woodlandOrders':[('worldWoodlandNorth','worldWoodland'),('worldWoodlandSouth','worldWoodland')],
   'pilotGates':[('worldMapPilot',)],
   'sevenGates':[('worldMapGates',)],
   'continental':[('worldMap','worldMapReopen')],
