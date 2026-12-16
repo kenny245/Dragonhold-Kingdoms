@@ -19,7 +19,7 @@ import static realm.kingdoms.TradeStatus.*;
  * without a durable receipt, nor an auto-retry of an external service.
  */
 final class TradeBook {
-    static final int EDITION=1,RECEIPTS=64,TAIL=128,ACCOUNTS=256;
+    static final int EDITION=2,RECEIPTS=64,TAIL=128,ACCOUNTS=256;
     static final String NAME="dragonkingdoms_market.dat";
     private static final String MARK="DragonholdTrade";
     private static final org.slf4j.Logger LOG=com.mojang.logging.LogUtils.getLogger();
@@ -72,6 +72,9 @@ final class TradeBook {
     // Last transaction known to exist in the saved player, by account.
     final Map<UUID,Long> checkpoint=new LinkedHashMap<>();
     final Set<UUID> frozen=new LinkedHashSet<>();
+    // An unverified delivery is evidence, never an acknowledged receipt.
+    // Keep the disputed lot unavailable without stopping unrelated sales.
+    final Map<UUID,Ticket> disputed=new LinkedHashMap<>();
     final Path file;
     UUID identity=UUID.randomUUID();
     long sequence,clock,offset;
@@ -115,8 +118,19 @@ final class TradeBook {
             exists=true;written=stock.revision();return true;
         }catch(Exception problem){disable(problem);return false;}
     }
+    boolean held(Stockroom.Shelf shelf){
+        if(shelf==null||!shelf.line().limited())return false;
+        for(var t:disputed.values())if(t.shelf!=null&&t.shelf.key().equals(shelf.key()))return true;
+        return false;
+    }
     private TradeStatus quarantine(UUID player,String cause){
-        if(frozen.size()<ACCOUNTS)frozen.add(player);
+        if(frozen.size()<ACCOUNTS){
+            frozen.add(player);
+            if(prepared!=null&&prepared.player.equals(player)){
+                disputed.put(player,prepared);
+                prepared=null;
+            }
+        }
         else failed=true;
         LOG.error("Ambiguous trade in {} edition {} turn {} transaction {}. {}. Keep the entire world backup.",
             file,EDITION,clock,sequence,cause);
@@ -259,6 +273,7 @@ final class TradeBook {
         if(ready!=OK)return ready;
         if(!t.player.equals(p.getUUID())||t.previous!=head(t.player)||t.id()!=next()||
             prepared!=null||!tray.matches(p)||!tray.changes().equals(t.edits))return INVENTORY;
+        if(held(t.shelf))return FROZEN;
         if(!TradeArchive.fits(t))return UNSUPPORTED;
         if(pending.size()>=TAIL)saved(p,court);
         if(pending.size()>=TAIL||!checkpoint.containsKey(t.player)&&checkpoint.size()>=ACCOUNTS)return CHECKPOINT;

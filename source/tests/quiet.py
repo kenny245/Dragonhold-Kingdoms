@@ -67,7 +67,7 @@ def launch(ice=False,phase='full',saved=None):
       mix=json.loads(content)
       assert mix['package']=='realm.kingdoms.mixin' and 'FixtureHost' not in mix['mixins']
       mix['mixins'].append('FixtureHost')
-      if phase=='crownTradeBag':mix['mixins'].append('TradeCut')
+      if phase in ('crownTradeBag','crownTradeHorse','crownTradeRoom'):mix['mixins'].append('TradeCut')
       content=json.dumps(mix).encode()
      copy.writestr(member,content)
   else:shutil.copyfile(source,f)
@@ -118,7 +118,7 @@ def launch(ice=False,phase='full',saved=None):
  print('Exit',status,'time',round(time.monotonic()-t))
  checks=[x for x in rows if 'CHECK 'in x]
  print('\n'.join(checks if profile else checks[-13:]))
- if phase in ('crownTradePrep','crownTradeBag','crownTradeReceipt'):
+ if phase in ('crownTradePrep','crownTradeBag','crownTradeReceipt','crownTradeHorse','crownTradeRoom'):
   if status!=86 or not any('CHECK EXPECTED CUT '+phase in x for x in rows):
    print('\n'.join(rows[-24:]))
    raise SystemExit('Did not reach intended transaction cut')
@@ -139,6 +139,7 @@ if __name__=='__main__':
   'homeTradeRestart':[('homeTrade','homeTradeBack')],
   'marketRestart':[('crownTradePrep','crownTradePrepBack'),('crownTradeBag','crownTradeBagBack','crownTradeBagAgain'),
                    ('crownTradeReceipt','crownTradeReceiptBack','crownTradeReceiptAgain')],
+  'serviceCuts':[(f'crownTrade{name}',f'crownTrade{name}Back',f'crownTrade{name}Again') for name in ('Horse','Room')],
   'supplyStops':[(f'worldSupply{h}',f'worldSupplyBack{h}') for h in (3,7,8,9,10)],
   'serviceLoss':[('worldServices7','worldServicesLost','worldServicesLostAgain')],
   'cityServices':[(f'worldServices{h}',) for h in (3,7)],

@@ -166,16 +166,20 @@ final class CounterChecks {
         ok(balance()==200&&count(Items.BREAD)==0,"all denied operations left assets alone");
         say("ECO-03 stale menus, merchant swap/death/distance, buyer death, occupation, danger, reputation, expiry and bag change PASS");
     }
-    private void race(){
-        clear();
-        put(0,new ItemStack(Items.BRICK,64));put(1,new ItemStack(Items.BRICK,16));
-        var hall=counter(1,GUILD);
-        var first=act(open(hall),hall,"order_brick",9,SOLD);
+    private net.minecraft.server.level.ServerPlayer anotherGuest(){
         var second=new net.minecraftforge.common.util.FakePlayer(s.w,new com.mojang.authlib.GameProfile(new UUID(45,782),"LotBuyer")){
             @Override public Vec3 position(){return new Vec3(getX(),getY(),getZ());}
             @Override public BlockPos blockPosition(){return new BlockPos(getX(),getY(),getZ());}
         };
         second.moveTo(2.5,Scenario.Y,1.5,0,0);s.w.addNewPlayer(second);
+        return second;
+    }
+    private void race(){
+        clear();
+        put(0,new ItemStack(Items.BRICK,64));put(1,new ItemStack(Items.BRICK,16));
+        var hall=counter(1,GUILD);
+        var first=act(open(hall),hall,"order_brick",9,SOLD);
+        var second=anotherGuest();
         second.getInventory().items.set(0,new ItemStack(Items.BRICK,8));
         var competing=shop.open(second,desk,hall).view();
         ok(competing!=null&&competing.rows().get(index(competing,"order_brick")).left()==1,"last lot visible twice");
@@ -319,6 +323,53 @@ final class CounterChecks {
         ok(p.isSleeping()&&p.getSleepingPos().orElseThrow().equals(bed)&&
             Objects.equals(spawn,p.getRespawnPosition())&&dimension==p.getRespawnDimension()&&balance()==funds-8,"real guest stay, unchanged spawn");
         say("ECO-03 actual guest bed; day, occupancy and danger refuse without charge. "+s.checks+" checks");
+    }
+    // Stop after the external action and the debit in memory. The test
+    // writes only the player to disk, never the matching creature or bed.
+    void serviceCut(String phase)throws Exception{
+        boolean horse=phase.startsWith("crownTradeHorse");
+        var counter=horse?counter(6,STABLE):counter(4,INN);
+        String product=horse?"horse":"guest_room";
+        if(!phase.endsWith("Back")&&!phase.endsWith("Again")){
+            clear();put(0,new ItemStack(Mint.GOLD.get()));
+            if(!horse){
+                var state=Blocks.RED_BED.defaultBlockState().setValue(BedBlock.FACING,Direction.NORTH);
+                s.w.setBlock(bed.south(),state.setValue(BedBlock.PART,BedPart.FOOT),2);
+                s.w.setBlock(bed,state.setValue(BedBlock.PART,BedPart.HEAD),2);
+                s.w.setDayTime(16000);s.w.updateSkyBrightness();
+            }
+            act(open(counter),counter,product,1,horse?DELIVERED:RESTED);
+            throw new AssertionError("external delivery cut was not reached");
+        }
+        var input=java.nio.file.Path.of(System.getProperty("check.sandbox"),"customer.nbt");
+        p.load(net.minecraft.nbt.NbtIo.readCompressed(input.toFile()));
+        if(p.isSleeping())p.stopSleeping();
+        long before=balance();
+        var book=shop.book;
+        ok(before<10000&&!book.failed&&book.sequence>=1,"interrupted debit");
+        ok(book.recover(p,s.c)==FROZEN&&book.recover(p,s.c)==FROZEN&&book.frozen.contains(p.getUUID())&&
+            !book.failed&&balance()==before&&book.recent.stream().noneMatch(r->r.product().equals(product)),
+            "no second debit or invented service receipt");
+        var hold=book.disputed.get(p.getUUID());
+        ok(hold!=null&&hold.id()==1&&hold.receipt().product().equals(product)&&book.held(hold.shelf())&&
+            book.prepared==null,"ambiguous service evidence retained outside the payment slot");
+        var other=anotherGuest();
+        var guest=input.resolveSibling("guest.nbt");
+        if(phase.endsWith("Again"))other.load(net.minecraft.nbt.NbtIo.readCompressed(guest.toFile()));
+        else other.getInventory().items.set(0,new ItemStack(Mint.SILVER.get()));
+        int loaves=new Tray(other).amount(new ItemStack(Items.BREAD));
+        var food=counter(3,FARM);
+        var access=shop.open(other,desk,food);
+        say("ECO-04 "+phase+" original frozen with "+balance()+" unrelated guest="+access.status());
+        ok(access.status()==OK,"a second guest should be able to buy food");
+        var reply=shop.act(other,request(access.view(),"buy_bread",1),food);
+        ok(reply.status()==BOUGHT&&new Tray(other).amount(new ItemStack(Items.BREAD))==loaves+3,"separate sale");
+        net.minecraft.nbt.NbtIo.writeCompressed(other.saveWithoutId(new net.minecraft.nbt.CompoundTag()),guest.toFile());
+        var locked=shop.open(other,desk,counter);
+        ok(locked.status()==OK&&locked.view().rows().get(index(locked.view(),product)).reason()==FROZEN,
+            "hold only the unverified service");
+        ok(book.recover(p,s.c)==FROZEN&&balance()==before,"a new receipt cannot unfreeze the first guest");
+        say("ECO-04 "+phase+" PASS unrelated purchase and preserved original evidence");
     }
     static void run(Scenario a)throws Exception{
         var test=new CounterChecks(a);

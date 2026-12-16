@@ -10,7 +10,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.*;
 import static realm.kingdoms.TradeBook.*;
 
-/** Explicit v1 framing. A short read, trailing bytes, unknown edition,
+/** The v2 suffix retains unverified deliveries outside the live journal. A short read, trailing bytes, unknown edition,
  * duplicate key or failed checksum can never be mistaken for a new town. */
 final class TradeArchive {
     private static final int MAGIC=0x444b4d54,MAX_BYTES=8*1024*1024;
@@ -92,7 +92,9 @@ final class TradeArchive {
         if(raw.length<32||raw.length>MAX_BYTES)throw new IOException("Invalid archive envelope");
         var checksum=new CRC32();checksum.update(raw,0,raw.length-4);
         var in=new DataInputStream(new ByteArrayInputStream(raw));
-        if(in.readInt()!=MAGIC||in.readInt()!=EDITION)throw new IOException("Unknown market archive");
+        if(in.readInt()!=MAGIC)throw new IOException("Unknown market archive");
+        int version=in.readInt();
+        if(version!=1&&version!=EDITION)throw new IOException("Unknown market edition "+version);
         if(ByteBuffer.wrap(raw).getInt(raw.length-4)!=(int)checksum.getValue())throw new IOException("Bad market checksum");
         b.identity=uuid(in);b.sequence=in.readLong();b.clock=in.readLong();b.offset=in.readLong();b.externalClock=bool(in);
         if(b.sequence<0||b.sequence==Long.MAX_VALUE||b.clock<0||b.clock>=Long.MAX_VALUE/2||b.offset<0||b.offset>b.clock)
@@ -127,7 +129,21 @@ final class TradeArchive {
             var t=ticket(in);
             if(t.id()!=b.sequence||t.id()<=last||t.receipt().turn()>b.clock||history.containsKey(t.id())||
                 !Objects.equals(chain.get(t.player()),t.previous()))throw new IOException("Invalid preparation");
-            b.prepared=t;
+            // v1 left a failed delivery in the only writable slot, blocking
+            // even a different customer at an unrelated shop after restart.
+            if(version==1&&b.frozen.contains(t.player()))b.disputed.put(t.player(),t);
+            else b.prepared=t;
+        }
+        if(version==2){
+            var used=new HashSet<>(history.keySet());
+            for(var t:b.pending)used.add(t.id());
+            if(b.prepared!=null)used.add(b.prepared.id());
+            for(int i=count(in,ACCOUNTS);i>0;i--){
+                var t=ticket(in);
+                if(!b.frozen.contains(t.player())||t.id()>b.sequence||t.receipt().turn()>b.clock||
+                    !Objects.equals(chain.get(t.player()),t.previous())||!used.add(t.id())||
+                    b.held(t.shelf())||b.disputed.put(t.player(),t)!=null)throw new IOException("Invalid disputed ticket");
+            }
         }
         if(in.readInt()!=(int)checksum.getValue()||in.available()!=0)throw new IOException("Trailing market data");
     }
@@ -157,6 +173,7 @@ final class TradeArchive {
         out.writeInt(b.recent.size());for(var r:b.recent)receipt(out,r);
         out.writeInt(b.pending.size());for(var t:b.pending)ticket(out,t);
         out.writeBoolean(b.prepared!=null);if(b.prepared!=null)ticket(out,b.prepared);
+        out.writeInt(b.disputed.size());for(var t:b.disputed.values())ticket(out,t);
         if(data.size()+4>MAX_BYTES)throw new IOException("Market archive full");
         var sum=new CRC32();sum.update(data.toByteArray());out.writeInt((int)sum.getValue());
         Files.createDirectories(b.file.getParent());
