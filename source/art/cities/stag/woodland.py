@@ -106,8 +106,13 @@ def forest(p):
                 continue
             if any((a,b) in taken for a in seq(x-side,x+side) for b in seq(z-side,z+side)):
                 continue
-            with p.here(x,grade(p.variant,z),z):
-                bole(p,size,rng.randrange(36),p.variant)
+            style=rng.randrange(36)
             taken.update((a,b) for a in seq(x-side,x+side) for b in seq(z-side,z+side))
+            # Reserve a view of the hall from the ring bend. Consume the same
+            # placement slot so a changed view cannot reseed distant groves.
+            if abs(x-64)<=side+3 and 30<=z<=76:
+                continue
+            with p.here(x,grade(p.variant,z),z):
+                bole(p,size,style,p.variant)
             accepted+=1
     return accepted

@@ -1,191 +1,312 @@
-"""Redraw the planning map and the neutral elevations from this package only."""
+"""Project the current geometry into review diagrams. Does not render a game scene."""
+from collections import defaultdict
 from pathlib import Path
-from .layout import BROOK, EXTENSIONS, GATES, OAK, PLOTS, ROADS
-from .sample import RING, section
+from xml.etree import ElementTree
+from cityplan import make
+from citycheck import block
+from .canopy import RING
+from .layout import BROOK, EXTENSIONS, GATES, OAK, PLOTS, YARDS
+from .streets import grade, paths
+from .walk import path
 
-INK = '#183b34'
-GOLD = '#e8d490'
-PAPER = '#faf7ed'
+INK='#183b34'
+GOLD='#e8d490'
+PAPER='#faf7ed'
+MUTED='#47665a'
+NAMES={
+    'ring':('环市','农贸 商会 兑换 铁匠 马厩 旅馆 王室工坊 珠宝 橡实廊','#945125'),
+    'herbs':('药草庭','书图铺 蜂房 晒草房 医舍 压蜜坊 箍桶所','#43724c'),
+    'boughs':('鹿冠庭','鹿冠圆厅 档房 议事屋','#6a4051'),
+    'gates':('两门驿院','行客舍 东驿舍 辎重屋','#3d6076'),
+    'grove':('编篱里','苇屋 编筐户 陶匠家 织工家 革匠家','#82603a'),
+    'songs':('誓歌庭','誓歌石环 合唱室 抄写室 管乐工房 守林屋','#526b7b'),
+    'craft':('树脂院','剖木场 制灯坊 扎篱屋 制屏坊','#8a4b33'),
+    'coppice':('萌芽林','剪枝场 晒枝库 炭棚','#45693c'),
+    'nursery':('接穗圃','种库 接穗房 筐棚 陶盆坊 育苗房 榨果坊 调釉坊','#396d61'),
+}
+COLOURS={'ring_market':'#bd5122','antler_bridge':'#156882','timber':'#506929','oath_walk':'#87435d'}
 
 
-def label(x, y, title, size=16, color=INK, align='start', weight='400'):
+def label(x,y,title,size=16,color=INK,align='start',bold=False):
     return (f'<text x="{x}" y="{y}" font-size="{size}" fill="{color}" text-anchor="{align}" '
-            f'font-weight="{weight}">{title}</text>')
+            f'font-weight="{700 if bold else 400}">{title}</text>')
 
 
-def line(points, color, width, dash=''):
-    coords = ' '.join(f'{x},{z}' for x, z in points)
-    stroke = f' stroke-dasharray="{dash}"' if dash else ''
+def line(points,color,width,dash=''):
+    coords=' '.join(f'{x},{z}' for x,z in points)
+    stroke=f' stroke-dasharray="{dash}"' if dash else ''
     return (f'<polyline fill="none" stroke="{color}" stroke-width="{width}" '
             f'points="{coords}"{stroke}/>')
 
 
-def save(name, title, size, content):
-    w, h = size
-    contents = [f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}">',
-                f'<title>{title}</title>', f'<rect width="{w}" height="{h}" fill="{PAPER}"/>',
-                '<g font-family="Microsoft YaHei, DengXian, sans-serif" stroke-linejoin="round" stroke-linecap="round">',
-                *content, '</g></svg>']
-    Path(__file__).with_name(name).write_bytes(('\n'.join(contents)+'\n').encode())
+def rect(x,y,w,h,colour):
+    return f'<rect x="{x}" y="{y}" width="{w}" height="{h}" fill="{colour}"/>'
 
 
-def atlas():
-    out = [f'<rect width="1500" height="92" fill="{INK}"/>',
-           label(42, 58, '林环堡', 39, PAPER, weight='700'),
-           label(201, 55, '苍鹿王国　 /　东部林界　 ·　街区、坡线与桥口', 21, GOLD),
-           label(1455, 55, '04　　P4　 ·　施工前总图', 18, PAPER, 'end'),
-           '<g transform="translate(500 580) scale(1.5)">',
-           '<rect x="-292" y="-292" width="584" height="584" fill="#e8e8d1" stroke="#89a18a"/>',
-           '<path fill="#d8e1c4" d="M-292 -292H292V-83Q214 -53 131 -99T-50 -74T-292 -31Z"/>',
-           '<path fill="#c7d8ba" d="M-292 -292H292V-177Q232 -122 157 -181T-65 -177T-292 -149Z"/>',
-           '<path fill="#d5dfbf" d="M-292 127Q-106 196 -13 163T157 197T292 148V292H-292Z"/>',
-           '<path fill="#f4ebcb" d="M-93 71L-18 1L68 65L77 135L26 201L-104 152Z"/>',
-           '<path fill="#e1dab7" d="M-269 20L-175 36L-109 5L-95 102L-177 131L-277 110Z"/>',
-           '<path fill="#d1dfbd" d="M140 3L260 -31L275 164L128 154L169 88Z"/>']
-    for a in range(-200, 201, 100):
-        out += [line([(a,-292),(a,292)], '#acb79e', .4, '2 4'),
-                line([(-292,a),(292,a)], '#acb79e', .4, '2 4'),
-                label(a, -298, str(a), 9, '#556e59', 'middle'),
-                label(-297, a+3, str(a), 9, '#556e59', 'end')]
-    for d in (0, 8):
-        out += [f'<path transform="translate(0 {d})" d="M-292 -149Q-175 -189 -65 -177T157 -181T292 -177" fill="none" stroke="#92a687" stroke-width=".75"/>',
-                f'<path transform="translate(0 {d})" d="M-292 -31Q-150 -49 -50 -74T131 -99T292 -83" fill="none" stroke="#92a687" stroke-width=".75"/>',
-                f'<path transform="translate(0 {d})" d="M-292 127Q-106 196 -13 163T157 197T292 148" fill="none" stroke="#92a687" stroke-width=".75"/>']
-    for x, z in ((-216,-201), (-249,-123), (-219,-113), (-240,-65), (-223,-17),
-                 (-123,-161), (-133,-128), (-35,-254), (94,-223), (73,-250), (180,-210),
-                 (192,-166), (239,-139), (235,10), (179,74), (213,164), (255,202),
-                 (110,211), (150,233), (-122,181), (-168,223), (-206,205), (-234,162)):
-        out.append(f'<path transform="translate({x} {z})" fill="#9cb88c" d="M0 3a10 10 0 1 1 3-16a7 7 0 1 1 6 13a6 6 0 1 1-9 3Z"/>')
-    out += [line(BROOK, '#aec6ae', 13), line(BROOK, '#578783', 5),
-            line(BROOK, '#b2d4c6', 2.5), '<ellipse cx="-12" cy="73" rx="9" ry="7" fill="#578783"/>']
-    for color, width in (('#9b8258', 6), ('#fff1bf', 4.5)):
-        for name, points in ROADS.items():
-            out.append(line(points, color, width if name not in ('resin','wattle','seed','graft') else width-2))
-        out.append(line([(OAK[0]+x, OAK[2]+z) for x,z in RING], color, width))
-        out.append(line([(112,-8),(112,-19),(137,-19),(137,-25)], color, width-2))
-    for x, z in ((0,195), (112,-32)):
-        radius = 13 if not x else 6
-        out += [f'<circle cx="{x}" cy="{z}" r="{radius}" fill="#467b48" stroke="{INK}" stroke-width="1.4"/>',
-                f'<circle cx="{x}" cy="{z}" r="{radius/2}" fill="#8eaa5a"/>']
-    for k, (x, z) in GATES.items():
-        out.append(f'<path transform="translate({x} {z}) rotate({90 if k=="east" else 0})" stroke="{INK}" stroke-width="3" fill="none" d="M-10 4L-5 0H5L10 4M-5 0V-4M5 0V-4"/>')
-    for k, (x, z) in EXTENSIONS.items():
-        out.append(f'<rect x="{x-8}" y="{z-8}" width="16" height="16" fill="#f6decb" stroke="#ab5622" stroke-width="1.7" stroke-dasharray="3 2"/>')
-        out.append(label(x, z+4, 'I' if k=='industry' else 'II', 11, '#954125', 'middle', '700'))
-    shops = ('market','guild','exchange','smith','stable','inn','royal','gems','books')
-    for lots in PLOTS.values():
-        for name, x, z, r in lots:
-            color = INK if name in shops else '#ac642e' if name=='court' else '#6d684b'
-            out.append(f'<circle cx="{x}" cy="{z}" r="{r}" fill="{color}" stroke="#f6edcc" stroke-width="1.1"/>')
-            out.append(f'<circle cx="{x}" cy="{z}" r="{r-3}" stroke="{GOLD}" fill="none" stroke-width=".6"/>')
-            if name in shops:
-                out.append(label(x, z+3.6, str(1+shops.index(name)), 10, PAPER, 'middle', '700'))
-            else:
-                out.append(f'<circle cx="{x}" cy="{z}" r="2" fill="{GOLD}"/>')
-    out += [line([(0,232),(0,195)], '#a24d22', 1.7, '4 3'),
-            line([(250,-56),(110,-38)], '#a24d22', 1.7, '4 3'),
-            line([(62,75),(70,-28)], '#a24d22', 1.7, '4 3'),
-            '<rect x="88" y="-48" width="61" height="43" fill="none" stroke="#b74428" stroke-width="1.4" stroke-dasharray="3 2"/>',
-            line([(90,-28),(108,-28)], '#b74428', 2.7),
-            line([(146,-48),(155,-68)], '#b74428', 1),
-            label(158, -69, '样段', 10, '#a53b24', 'middle', '700')]
-    for x, z, name in ((-154,-243,'炭棚'),(-44,-156,'誓歌庭'),(126,-202,'北脊林道'),
-                       (-124,-77,'编篱里'),(-229,9,'萌芽林'),(-154,144,'树脂院'),
-                       (8,92,'环市'),(110,6,'药草庭'),(62,-53,'鹿冠圆厅'),
-                       (158,183,'接穗圃'),(-56,201,'迎客栎'),(250,-104,'东门'),(40,239,'南门')):
-        out.append(label(x, z, name, 10.5, INK, 'middle', '700'))
-    for x, z, title in ((-262,-246,'+8 / +3'), (-266,-80,'+4 / +2'), (-267,-7,'0 / 0'),
-                        (-269,230,'−2 / 0'),(-21,-5,'−3 / −1')):
-        out.append(label(x, z, title, 9, '#4f6d55'))
-    out += [f'<path d="M256 -230L264 -262L272 -230L264 -236Z" fill="{INK}"/>',
-            label(264, -268, '北', 10, INK, 'middle'),
-            line([(-264,264),(-164,264)], INK, 2), line([(-214,264),(-164,264)], PAPER, 1.2),
-            label(-264, 279, '0', 9), label(-214, 279, '50', 9, align='middle'),
-            label(-164, 279, '100 格', 9, align='middle'), '</g>']
-    for y, title in ((163, '01    三次转向'), (427, '02    九处柜台'), (664, '03    两种地势'), (873, '04    预留接口')):
-        out += [label(990, y, title, 24, weight='700'), line([(990,y+17),(1450,y+17)], '#adb79f', 1)]
-    for y, note in ((213, '南门先见迎客栎，左右两条弧路都通环市。'),
-                    (247, '从药草庭北上，过蜂房和书图铺，再登树台。'),
-                    (281, '桥西进圆厅上层。下到溪边，沿水回到市集。'),
-                    (342, '红虚线标出预留视线，红框内为局部样段。'),
-                    (373, '圆斑含屋檐和滴水线，浅黄线为地面街道。'),
-                    (612, '围树货道穿过桥底，居民在地面通勤。'),
-                    (714, '坡线标高按 A 林地 / B 疏林排列，单位为格。'),
-                    (747, '北脊逐级抬升，溪线从北侧浅谷流入市池。'),
-                    (780, '两版桥面均为 +12，桥下道路保持 ±0。'),
-                    (813, '疏林用独立木架和育苗圃，保留通行接口。'),
-                    (926, 'Ⅰ　晒枝棚　　西林原材经树脂院转入市集。'),
-                    (961, 'Ⅱ　接驳亭　　东门客商在圃外卸货、歇脚。'),
-                    (1008, '两块场地各 16 × 16，首建只铺地和接路。')):
-        out.append(label(990, y, note, 18 if y not in (342,373,612) else 17))
-    for i, title in enumerate(('农贸','商会','兑换','铁匠','马厩','旅馆','王室工坊','珠宝','书图')):
-        x, y = 1004 + (i%3)*155, 480 + (i//3)*39
-        out += [f'<circle cx="{x}" cy="{y-5}" r="13" fill="{INK}"/>',
-                label(x, y, str(i+1), 14, PAPER, 'middle'), label(x+23, y+1, title, 18)]
-    out += [line([(42,1041),(1450,1041)], '#adb79f', 1),
-            label(43, 1072, '本地坐标　 ·　右为 +X，下为 +Z　　/　　37 处建筑用地　　9 个区　　2 个入口', 17),
-            label(1450, 1072, '规划示意　 ·　尚未落入世界', 17, '#7a512e', 'end')]
-    save('plan.svg', '林环堡街区、坡线与桥口', (1500,1100), out)
+def disk(x,y,r,colour,edge='none',stroke=0):
+    return (f'<circle cx="{x}" cy="{y}" r="{r}" fill="{colour}" '
+            f'stroke="{edge}" stroke-width="{stroke}"/>')
 
 
-def silhouette(p):
-    """South elevation, preserving the openings between steps, beams and floor."""
-    projected = {(x-OAK[0], -y-1) for x, y, z in p.cells}
-    runs = []
-    for y in range(-31, 1):
-        x = -23
-        while x <= 36:
-            if (x, y) not in projected:
-                x += 1
-                continue
-            a = x
-            while (x, y) in projected:
-                x += 1
-            runs.append(f'M{a} {y}h{x-a}v1h{a-x}Z')
-    return f'<path fill="#303735" d="{"".join(runs)}"/>'
+def save(name,title,size,content):
+    w,h=size
+    contents=[f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}">',
+              f'<title>{title}</title>',rect(0,0,w,h,PAPER),
+              '<g font-family="Microsoft YaHei, DengXian, sans-serif" stroke-linejoin="round" stroke-linecap="round">',
+              *content,'</g></svg>']
+    xml='\n'.join(contents)+'\n'
+    ElementTree.fromstring(xml)
+    Path(__file__).with_name(name).write_bytes(xml.encode('utf8'))
+
+
+def groups(cells):
+    """Horizontal runs of actual occupied blocks, in half-open SVG rectangles."""
+    rows=defaultdict(set)
+    for x,y in cells:
+        rows[y].add(x)
+    result=[]
+    for y,xs in sorted(rows.items()):
+        last=left=None
+        for x in sorted(xs):
+            if last is None or x!=last+1:
+                if last is not None:
+                    result.append(f'M{left} {y}H{last+1}v1H{left}Z')
+                left=x
+            last=x
+        result.append(f'M{left} {y}H{last+1}v1H{left}Z')
+    return ''.join(result)
+
+
+def shape(cells,colour):
+    return f'<path fill="{colour}" d="{groups(cells)}"/>'
+
+
+def bends(trail):
+    result=[trail[0]]
+    for a,b,c in zip(trail,trail[1:],trail[2:]):
+        if a[0]+c[0]!=2*b[0] or a[2]+c[2]!=2*b[2]:
+            result.append(b)
+    result.append(trail[-1])
+    return [(x,z) for x,_,z in result]
+
+
+def key(out,lengths):
+    out.extend([label(1210,167,'沿街查找',29,INK,bold=True),
+                label(1210,203,'编号对应屋檐及门庭包络，浅色小院为露天作业区。',18,MUTED)])
+    n=1
+    y=254
+    for district,lots in PLOTS.items():
+        title,words,colour=NAMES[district]
+        names=words.split()
+        assert len(lots)==len(names)
+        out.extend([disk(1218,y-7,6,colour),label(1236,y,title,21,colour,bold=True)])
+        for row in (names[:5],names[5:]):
+            if row:
+                y+=31
+                out.append(label(1210,y,'　'.join(f'{n+i:02} {name}' for i,name in enumerate(row)),18))
+                n+=len(row)
+        y+=40
+    out.extend([line([(1210,y-15),(1748,y-15)],'#adbfad',1),label(1210,y+21,'步行回路',23,bold=True)])
+    for i,route in enumerate(COLOURS):
+        title=('九柜','树冠','林材','誓歌')[i]+f'　{lengths[route]:,} 步'
+        x=1210+i%2*260
+        v=y+63+i//2*37
+        out.extend([line([(x,v-7),(x+28,v-7)],list(COLOURS.values())[i],5),label(x+42,v,title,18)])
+    out.extend([label(1210,y+154,'Ⅰ　西林晒枝棚　　Ⅱ　东圃接驳亭',18,INK,bold=True),
+                label(1210,y+186,'红虚线指进城视线。里程为相邻格步数。',17,MUTED)])
+
+
+def atlas(p):
+    out=[rect(0,0,1800,96,INK),label(54,63,'林环堡',39,PAPER,bold=True),
+         label(237,61,'苍鹿王国　 /　林地版 A 的街巷、屋院与步行回路',23,GOLD),
+         label(1746,60,'04　　P4　·　成品总图',18,PAPER,'end'),
+         '<g transform="translate(608 685) scale(1.8)">',
+         rect(-292,-292,584,584,'#e8ebd9'),rect(-292,-292,584,104,'#cedfc5'),
+         rect(-292,-188,584,103,'#dae5cb'),rect(-292,216,584,76,'#f2e7cc')]
+    for a in range(-250,251,50):
+        out += [line([(a,-292),(a,292)],'#a8baa8',.4,'2 5'),
+                line([(-292,a),(292,a)],'#a8baa8',.4,'2 5'),
+                label(a,-299,str(a),9,MUTED,'middle'),
+                label(-298,a+3,str(a),9,MUTED,'end')]
+    for z,delta in ((-193,4),(-89,4),(215,2)):
+        for b in (z,z+delta):
+            out.append(line([(-292,b),(292,b)],'#98a88d',.65))
+    # Project the silhouette of the actual canopies. Do not fill the unused ground.
+    crowns={(x,z) for (x,y,z),state in p.cells.items() if block(state).endswith('_leaves')
+            and y>=grade('A',z)+4}
+    out.append(shape(crowns,'#9db784'))
+    out.extend([line(BROOK,'#9cb5a4',11),line(BROOK,'#539394',5),
+                disk(-12,73,8,'#72a7a4')])
+    for _,_,x,z,_,_ in YARDS:
+        out.append(disk(x,z,8,'#d4c28d','#b5a471',.7))
+    for level,tone in ((1.6,'#c7aa71'),(0,'#fff5d3')):
+        for _,points,w in paths():
+            out.append(line(points,tone,w*2+1+level))
+        out.append(line([(OAK[0]+x,OAK[2]+z) for x,z in RING],tone,5+level))
+    lengths={}
+    for name,points in p.routes.items():
+        trail=[points[0]]
+        for a,b in zip(points,points[1:]):
+            trail.extend(path(p.cells,a,b)[1:])
+        lengths[name]=len(trail)-1
+        out.append(line(bends(trail),COLOURS[name],1.7))
+    out.extend([line([(0,275),(0,195)],'#ac3425',1.6,'4 3'),
+                line([(279,-58),(112,-32)],'#ac3425',1.6,'4 3'),
+                line([(62,75),(70,-28)],'#ac3425',1.3,'4 3'),
+                line([(86,-28),(108,-28)],INK,4),line([(86,-28),(108,-28)],'#ebcf81',2)])
+    n=0
+    for district,lots in PLOTS.items():
+        for key_id,x,z,r in lots:
+            n+=1
+            colour=NAMES[district][2]
+            out.extend([disk(x,z,r,colour,PAPER,.7),
+                        disk(x,z,r-2,'none',GOLD,.42),label(x,z+3.1,f'{n:02}',9,PAPER,'middle',True)])
+    for name,(x,z) in GATES.items():
+        out.append(f'<path transform="translate({x} {z}) rotate({90 if name=="east" else 0})" '
+                   f'stroke="{INK}" stroke-width="3.5" fill="none" d="M-12 4L-5 0H5L12 4M-5 0V-4M5 0V-4"/>')
+    for name,(x,z) in EXTENSIONS.items():
+        out.extend([f'<rect x="{x-8}" y="{z-8}" width="16" height="16" fill="#fae3bf" '
+                    'stroke="#924d2c" stroke-width="1.4" stroke-dasharray="2 2"/>',
+                    label(x,z+3.5,'I' if name=='industry' else 'II',10,'#853817','middle',True)])
+    for x,z,title in ((0,195,'栎'),(112,-32,'台')):
+        out.extend([disk(x,z,8,'#29533e',PAPER,1),label(x,z+3.5,title,9,PAPER,'middle',True)])
+    for x,z,title in ((-277,-254,'+8 / +3'),(-277,-144,'+4 / +2'),(-277,-56,'0 / 0'),(-277,249,'−2 / 0')):
+        out.append(label(x,z,title,10,MUTED,bold=True))
+    out.extend([f'<path d="M254 -234L262 -265L270 -234L262 -240Z" fill="{INK}"/>',
+                label(262,-273,'北',10,INK,'middle',True),
+                line([(-273,269),(-173,269)],INK,2),line([(-223,269),(-173,269)],PAPER,1.1),
+                label(-273,284,'0',9),label(-223,284,'50',9,align='middle'),
+                label(-173,284,'100 格',9,align='middle'),'</g>'])
+    key(out,lengths)
+    out.extend([line([(54,1245),(1746,1245)],'#acbdab',1),
+                label(54,1280,'+X 向东　·　+Z 向南　 /　左侧标高为 A 林地与 B 疏林的地面层　 /　45 处入口　·　32 个作业院　·　39 户',18),
+                label(1746,1280,'蓝图投影　·　未作实机取景',17,MUTED,'end')])
+    save('plan.svg','林环堡成品总图与步行回路',(1800,1310),out)
+
+
+def frame(dx,dy,size,points,colour):
+    return (f'<g transform="translate({dx} {dy}) scale({size})">'
+            f'{shape(points,colour)}</g>')
+
+
+def silhouette(p,x0,x1,z0,z1):
+    return {(x-x0,-y-1) for x,y,z in p.cells if x0<=x<=x1 and z0<=z<=z1}
 
 
 def elevations():
-    out = [label(38, 55, '从桥下看林环堡', 32, weight='700'),
-           label(1230, 53, '围树货道　 /　南向去色投影　 ·　每格 9 像素', 18, align='end')]
-    for i, variant in enumerate('AB'):
-        dx = 42 + 620*i
-        p = section(variant)
-        out += [label(dx, 107, ('A　老栎树台', 'B　苗圃木架')[i], 21, weight='700'),
-                f'<g transform="translate({dx+207} 390) scale(9)">',
-                line([(-23,-13),(36,-13)], '#b1b3aa', .12, '.75 .65'),
-                line([(-23,0),(36,0)], '#9ca49a', .16), silhouette(p), '</g>',
-                label(dx, 424, '圆厅桥头', 15), label(dx+177, 424, '回转梯', 15),
-                label(dx+425, 424, '药草圆屋', 15, align='middle')]
-    out += [line([(38,459),(1230,459)], '#b5b4a8', 1),
-            label(38, 505, '从街面到藏箱', 24, weight='700'),
-            label(38, 541, '剖切在 Z −28，向北看。浅灰色标出截面后两格的支柱和横撑。', 17)]
-    p = section('A')
-    out.append('<g transform="translate(508 911) scale(20)">')
-    for x, y, z in sorted(p.cells):
-        if z == -30 and 1 <= y <= 11 and 89 <= x <= 118:
-            out.append(f'<rect x="{x-112}" y="{-y-1}" width="1" height="1" fill="#d4d1c6"/>')
-    for x, y, z in sorted(p.cells):
-        if z != -28 or y > 15 or x > 118:
-            continue
-        color = '#678366' if y <= 0 else '#927353' if y < 12 else '#61472d'
-        out.append(f'<rect x="{x-112}" y="{-y-1}" width="1" height="1" fill="{color}"/>')
-    out += [line([(-22,-13.2),(4,-13.2)], '#bf5525', .2),
-            line([(-15,-1.2),(-11,-1.2)], '#315b75', .2),
-            '</g>', label(42, 620, '上层 +13', 16, '#953c23'),
-            label(236, 876, '地面 +1', 16, '#315b75', 'middle'),
-            label(745, 600, '上层回环　　130 步，累计上升 12 格', 20, weight='700'),
-            label(745, 643, '每次转向前都有平台。到顶先向东看鹿角，', 18),
-            label(745, 678, '再向西过桥，顺圆厅外侧楼梯回到街面。', 18),
-            label(745, 745, '地面回环　　192 步，全程同高', 20, weight='700'),
-            label(745, 788, '货道净宽五格，通往书图铺的支路净宽三格。', 18),
-            label(745, 823, '桥中段断开，仍可从地面到达床边与工位。', 18),
-            label(745, 889, '两版使用相同的路口、楼梯、柜台和床位。', 18),
-            line([(38,946),(1230,946)], '#b5b4a8', 1),
-            label(38, 982, '方块几何投影　 ·　只含已试作的样段，左端是圆厅接口　 /　步数按相邻格计算，未测游戏内耗时。', 17)]
-    save('section.svg', '树台短桥与药草圆屋的南向投影和桥下剖面', (1270,1010), out)
+    slate='#303735'
+    out=[rect(0,0,1800,96,INK),label(54,63,'从街面到树梢',38,PAPER,bold=True),
+         label(399,60,'林环堡　 /　南向正投影与桥头剖面',23,GOLD),
+         label(1746,60,'04　　P4　·　方块轮廓',18,PAPER,'end'),
+         label(54,153,'01　林环堡 A　 /　南面全景',25,bold=True),
+         label(1746,151,'横纵同尺度　·　不含自然地形与过渡带',17,MUTED,'end')]
+    for i,v in enumerate('AB'):
+        p=make(4,'capital',v)
+        if not i:
+            out.extend([frame(54,315,2.9,silhouette(p,-292,292,-292,292),slate),
+                        line([(54,315),(1746,315)],'#acbdab',.9)])
+            atlas(p)
+        x=54+i*870
+        title='02　A　 /　老栎承冠' if not i else '03　B　 /　苗圃木架'
+        out.extend([label(x,383,title,24,bold=True),
+                    frame(x,780,8,silhouette(p,50,149,-47,-9),slate),
+                    line([(x,780),(x+800,780)],'#acbdab',1),
+                    label(x+158,865,'鹿冠圆厅',18,INK,'middle',True),
+                    label(x+355,865,'树冠短桥',17,MUTED,'middle'),
+                    label(x+498,865,'回转梯',17,MUTED,'middle'),
+                    label(x+696,865,'书图铺',18,INK,'middle',True)])
+        if not i:
+            out.extend([line([(54,902),(1746,902)],'#acbdab',1),
+                        label(54,950,'04　桥面、厅内楼梯与地窖',24,bold=True),
+                        label(54,983,'地上剖至 Z −28，浅灰为后两格内的构件。地下剖至 Z −36。',17,MUTED)])
+            for z,colour in ((-30,'#c8cdc0'),(-29,'#c8cdc0'),(-28,'#5a4c3b')):
+                cut={(x-50,-y-1) for x,y,b in p.cells if b==z and 50<=x<=120 and 0<=y<=17}
+                out.append(frame(54,1264,13,cut,colour))
+            basement={(x-50,-y-1) for x,y,b in p.cells if b==-36 and y<0 and 50<=x<=91}
+            out.append(frame(54,1264,13,basement,'#5a4c3b'))
+            out.extend([line([(54,1264),(977,1264)],MUTED,1),
+                        line([(54+13*30,1264-13*13),(54+13*64,1264-13*13)],'#b9502c',2),
+                        line([(54+13*47,1264-13),(54+13*52,1264-13)],'#2c7290',3),
+                        label(1016,1045,'桥面 +12　 /　脚位 +13',22,'#a44d28',bold=True),
+                        label(1016,1085,'由东向西进入圆厅。栏杆之间净宽三格，',18),
+                        label(1016,1116,'树台和厅内各有楼梯，桥外另设一条落地梯。',18),
+                        label(1016,1188,'货道 ±0　 /　脚位 +1',22,'#24647e',bold=True),
+                        label(1016,1229,'蓝线标明桥下货道。五格宽的中心路面',18),
+                        label(1016,1260,'保留五格净高，过桥的访客与居民在此分流。',18),
+                        label(1016,1320,'西侧地窖地面 −6，主厅最高灯室地面 +24。',18,MUTED)])
+        del p
+    out.append(line([(54,1382),(1746,1382)],'#acbdab',1))
+    for kind,x,y,s,r,title in (
+        ('village',54,1595,7,38,'05　栎叶村　 /　老树与晒药坪'),
+        ('keep',671,1595,6,29,'06　青枝寨　 /　转折木栅'),
+        ('border',1230,1595,5,28,'07　边镇　 /　六期合成'),
+    ):
+        p=make(4,kind)
+        out.extend([frame(x,y,s,silhouette(p,-r,r,-r,r),slate),
+                    label(x,1644,title,20,INK,bold=True)])
+        del p
+    out.extend([line([(54,1684),(1746,1684)],'#acbdab',1),
+                label(54,1720,'02 与 03 使用同一比例。最下排按各据点单独缩放。',17,MUTED),
+                label(1746,1720,'蓝图投影　·　未作实机取景',17,MUTED,'end')])
+    save('section.svg','林环堡实物轮廓、桥头剖面和腹地立面',(1800,1750),out)
 
 
-if __name__ == '__main__':
-    atlas()
+def inventory(p,site):
+    from citycheck import STEP
+    from cityplan import BorderPlan, Mark
+    from charters import production
+    from frontier import POST_PHASES
+    from marches import DIR
+    from .layout import PORCHES
+    rows={}
+    points=list(p.markers.values())
+    if site=='border':
+        points.extend(production(BorderPlan(4),p))
+        for i,(rank,bed) in enumerate(zip(p.cabin,p.beds)):
+            job,x,y,z,bx,bz,a,b=bed
+            points.append(Mark('home',f'charter_home_{i}',(bx,y+1,bz),job,(x,y+1,z),'charter',rank))
+        for i,(rank,post) in enumerate(zip(POST_PHASES,p.posts)):
+            role,x,y,z,a,b=post
+            points.append(Mark('guard',f'charter_guard_{i}',(x,y+1,z),str(role),(a,y+1,b),'charter',rank))
+    work=iter(p.beds)
+    for m in points:
+        station='—'
+        direction='—'
+        stand=m.stand
+        x,y,z=m.at
+        if m.kind=='home':
+            _,_,b,_,_,_,a,c=next(work)
+            station=(a,b+1,c)
+        if m.kind=='work':
+            stand={'crop':(-2,1,z),'quarry':(x,1,18),'log':(4,1,z)}[m.profile]
+        if m.kind in ('shop','loot','guest','work'):
+            dx,dz=x-stand[0],z-stand[2]
+            direction=next(k for k,(i,j) in STEP.items() if i*dx+j*dz>0)
+        elif m.kind=='door':
+            if site=='capital':
+                key_id={'door_oak_hall':'court','door_acorn':'acorn_court','herbarium':'books'}.get(
+                    m.id,m.id.removeprefix('door_'))
+                direction=DIR[(PORCHES[key_id][0]+2)%4]
+            else:
+                direction=next(f.split('=')[1] for f in p.get(*m.at).split() if f.startswith('facing='))
+        rows[m.id]=((site,m.phase,m.district,m.kind,m.id,m.profile,direction),
+                    (m.at,stand,station),block(p.get(*m.at)))
+    return rows
+
+
+def locations():
+    lines=['site\tphase\tdistrict\tkind\tid\tprofile\tlook\tat_A\tstand_A\tdesk_A\tat_B\tstand_B\tdesk_B\tblock_A']
+    for site in ('capital','village','keep','border'):
+        first=inventory(make(4,site),site)
+        second=inventory(make(4,site,'B'),site) if site!='border' else {}
+        for k,(fields,positions,material) in first.items():
+            if second:
+                assert second[k][0]==fields
+            other=second[k][1] if second else ('—','—','—')
+            lines.append('\t'.join(map(str,(*fields,*positions,*other,material))))
+    Path(__file__).with_name('locations.tsv').write_bytes(('\n'.join(lines)+'\n').encode('utf8'))
+
+
+if __name__=='__main__':
     elevations()
+    locations()

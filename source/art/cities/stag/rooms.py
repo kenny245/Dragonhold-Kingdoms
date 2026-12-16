@@ -46,6 +46,15 @@ ROOMS = {
 def occupation(p,name,job,w,district):
     """A floor-height walk round the end of a screen connects the two work faces."""
     z=-w+2
+    if name in ('market','smith','stable','inn','royal'):
+        # The larger shops leave a narrow row of storage behind the bed.
+        # Keep the bed head, duty position and work block near the same counter.
+        z=-7
+        stores={'market':'hay_block','smith':'polished_andesite','stable':'brown_wool',
+                'inn':'white_wool','royal':'stripped_birch_wood'}
+        p.line(-2,1,-w+1,2,-w+1,stores[name])
+        for x in (-2,2):
+            p.set(x,2,-w+1,'oak_planks')
     alcove=job in ('scribe','librarian','toolsmith','leatherworker','shepherd')
     side=1 if alcove else -1
     if job in ('fletcher','shepherd','cartographer'):

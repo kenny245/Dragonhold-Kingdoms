@@ -2,6 +2,7 @@
 import argparse
 from collections import Counter
 from hashlib import sha256
+from math import floor as lower
 
 from charters import compile_house, production
 from citycheck import block, check, clear, floor
@@ -11,7 +12,7 @@ from marches import seq, step
 from .layout import EXTENSIONS, PLOTS
 from .seams import binary, tiles
 from .streets import grade
-from .survey import LampMap, cartways, journeys, premises, sides, space, support
+from .survey import LampMap, adj, cartways, journeys, premises, sides, space, support, transparent
 from .walk import path, traverse
 
 
@@ -20,7 +21,7 @@ from .walk import path, traverse
 CAMERAS=(
     (0,-1,275),(0,-1,250),(0,-1,232),(0,-1,225),(0,-1,244),
     (0,1,208),(-22,1,194),(0,1,157),(1,1,108),(1,1,95),(-23,1,150),(-23,1,141),
-    (279,1,-56),(264,1,-56),(250,1,-56),(188,1,-56),(112,1,-56),
+    (279,1,-58),(264,1,-56),(250,1,-56),(188,1,-56),(112,1,-56),
     (-120,1,-30),(-120,1,-42),(-155,1,104),(-155,1,98),(-158,6,94),
     (62,1,75),(84,1,49),(134,1,16),(112,1,-8),(99,1,-28),
     (108,1,-28),(116,4,-28),(108,13,-28),(92,13,-28),(92,1,-13),
@@ -28,6 +29,25 @@ CAMERAS=(
     (-274,1,64),(245,1,164),(-222,1,83),(204,1,33),
     (122,5,-141),(159,5,-105),(107,1,136),(151,1,92),(-42,5,-126),
 )
+
+
+def sightlines(p):
+    """Sample from eye height to the first opaque cell on each desired view.
+    Natural terrain, render distance and actual visibility still need the client.
+    """
+    shots=(((0,275),(0,6,195),4),((279,-58),(112,19,-32),6),
+           ((264,-56),(73,44,-28),2),((62,75),(70,31,-28),7),((62,75),(67,44,-28),1))
+    for (x,z),target,tolerance in shots:
+        eye=x+.5,grade(p.variant,z)+2.62,z+.5
+        delta=[end+.5-start for start,end in zip(eye,target)]
+        steps=round(max(abs(d) for d in delta)*10)
+        for i in range(1,steps+1):
+            q=tuple(lower(a+d*i/steps) for a,d in zip(eye,delta))
+            if not transparent(p.get(*q)):
+                assert all(abs(b-a)<=tolerance for a,b in zip(q,target)), ('blocked view',eye,q)
+                break
+        else:
+            raise AssertionError(('missing landmark',target))
 
 
 def compare_access(p,seen,stops):
@@ -131,6 +151,7 @@ def fixed(kind,variant,full):
         assert sum(m.id.startswith('loft_') for m in p.markers.values())>=8
         cartways(p)
         compare_access(p,seen,stops)
+        sightlines(p)
         for x,y,z in CAMERAS:
             if variant=='B':
                 y+=grade('B',z)-grade('A',z)
@@ -166,6 +187,14 @@ def charter():
         for x,_,z in tuple(cells):
             base=p.get(x,0,z)
             cells.setdefault((x,0,z),base if base not in ('air','water') else 'stone_bricks')
+        ground=[q for q in cells if q[1]==0]
+        left=set(cells).difference(ground)
+        while ground:
+            for neighbour in adj(ground.pop()):
+                if neighbour in left:
+                    left.remove(neighbour)
+                    ground.append(neighbour)
+        assert not left, ('floating charter blocks',n,sorted(left)[:10])
         origin=(0,1,1)
         seen=traverse(cells,origin)
         lamps=LampMap(cells)

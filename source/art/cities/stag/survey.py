@@ -164,6 +164,9 @@ def premises(p,seen):
                 distance,index=min((sum((a-b)**2 for a,b in zip(m.at,h.stand)),i)
                                    for i,h in enumerate(homes))
                 assert distance<=100 and index not in claims and homes[index].district==m.district,m
+                _,_,h,_,bx,bz,jx,jz=p.beds[index]
+                for target in ((bx,h+1,bz),(jx,h+1,jz)):
+                    assert sum((a-b)**2 for a,b in zip(m.at,target))<=100, ('far duty room',m.id,target)
                 claims.add(index)
             if m.kind=='loot':
                 assert 'type=single' in p.get(*m.at)
