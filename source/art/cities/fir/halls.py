@@ -1,5 +1,6 @@
 """Three eaves above a common room, and a separate stone court above the yard."""
 from marches import lamp, slab, stair
+from . import household
 from .frames import (ASHLAR, CHALK, KNOT, OAK, STONE, WHITE, bed, bedroom, chest, door, entry,
                      frame, furnace, loft, pendulum, pier, sideboard, site)
 from .timber import (BLUE, BOARD, FACING, RAIL, SIDES, SILL, STAVE, TIE, gallery, hall_frame,
@@ -111,6 +112,7 @@ def assembly(p):
             p.line(s*4,6,z,s*8,z,TIE)
             p.line(s*8,6,z,s*8,10 if z>0 else -10,SILL)
             pendulum(p,s*5,z,6,2)
+    household.feast(p)
     p.fill(-14,1,-21,-10,5,-21,BOARD)
     door(p,-11,-21)
     bed(p,-13,-25)
@@ -212,6 +214,7 @@ def audience(p):
     p.line(0,10,-10,0,10,SILL)
     for x in (-2,0,2):
         pendulum(p,x,0,10,4)
+    household.audience(p)
     p.mark('court','pine_seat',(0,1,2),'audience',district='blue_keep')
     p.mark('door','stone_council',(0,1,13),'audience',district='blue_keep')
     p.mark('sight','royal_gallery',(11,6,-1),'balcony',district='blue_keep')
@@ -273,6 +276,7 @@ def court(p):
                 else:
                     furnace(p,7,-7,5)
                     p.line(2,1,-9,2,-5,ASHLAR)
+                household.palace_wing(p,s>0)
                 p.line(-8,10,0,8,0,TIE)
                 pendulum(p,0,0)
                 pendulum(p,0,0,10)
