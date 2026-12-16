@@ -33,9 +33,14 @@ final class ServiceChecks {
             var t=new TownTrade(x);
             p.getInventory().clearContent();
             p.getInventory().items.set(0,new ItemStack(Mint.GOLD.get()));
-            t.select(7,"stable");t.act("horse",1,DELIVERED);
+            t.select(7,"stable");
+            // The pen can be in another chunk. Process its entity callbacks
+            // like the merchant's before querying the synchronous test world.
+            CityChecks.restore(x,t.counter.paddock(),null);
+            t.act("horse",1,DELIVERED);
             var mounts=x.w.getEntitiesOfClass(Horse.class,new AABB(t.counter.paddock()).inflate(3));
-            x.verify(mounts.size()==1&&p.getUUID().equals(mounts.get(0).getOwnerUUID()),"paid mount");
+            x.verify(mounts.size()==1&&p.getUUID().equals(mounts.get(0).getOwnerUUID()),
+                "paid mount at "+t.counter.paddock()+" found="+mounts+" expected="+t.market.book.mounts.keySet());
             var horse=mounts.get(0);
             var id=horse.getUUID();
             nether.getChunk(0,0);CityChecks.restore(x,nether,at,null);

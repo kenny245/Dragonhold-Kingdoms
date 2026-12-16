@@ -180,6 +180,10 @@ final class ReadAtlas {
         return switch(wanted){
             case "READY"->mc.screen==null&&Gazette.client!=null&&Chronicle.current!=null&&Chronicle.owner&&
                 Reputation.currentBook!=null&&Reputation.currentBook.rows().size()==11&&TradeView.incoming==null;
+            // In the 1.2.3 fixture a fourth party is one watch from camp.
+            // Observe its arrival before comparing the two office rosters.
+            case "SETTLED"->Chronicle.current!=null&&Chronicle.current.towns.stream()
+                .noneMatch(t->t.occupier==0&&t.stage==0);
             case "CLEAR"->Compass.target==-1&&field(Compass.class,"route")==null&&field(Compass.class,"streets")==null;
             case "HINT"->aimMarket()&&mc.hitResult instanceof BlockHitResult hit&&hit.getType()==HitResult.Type.BLOCK&&
                 hit.getBlockPos().equals(Tour.service(Tour.site,"market",true));
