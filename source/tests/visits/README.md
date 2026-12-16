@@ -109,10 +109,13 @@ foreach ($seed in '-5377699103830758403','42','0','8339241314562614225','-518637
     $env:P4_SEED=$seed
     $i++
     Copy-Item -LiteralPath .build/visits/morning.txt -Destination ".build/visits/morning$i.txt"
-    python -B tests/visits/visit.py game "morning$i"
+    python -B -u tests/visits/visit.py game "morning$i" 2>&1 |
+        Set-Content -LiteralPath ".build/visits/morning$i.log" -Encoding utf8
     if ($LASTEXITCODE) { throw "Visit failed $seed" }
 }
 ```
+
+`python -B tests/visits/timings.py morning1 morning2 morning3 morning4 morning5 morning6 --out .build/first-orders` 将首次可见入口、实际通过、到柜、开单与回执分开计时。详见 [进城与开单记录](TIMINGS.md#从入城到开单)。
 
 ### 复拍一座城的入口
 

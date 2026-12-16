@@ -1,5 +1,6 @@
 """Small offline checks. The timing values here test boundaries only."""
 from pathlib import Path
+from tempfile import TemporaryDirectory
 import unittest
 
 import timings
@@ -35,6 +36,32 @@ class TimingChecks(unittest.TestCase):
         self.assertTrue(pairs[0]['server_alert'] and not pairs[0]['frame_alert'])
         self.assertEqual(pairs[3]['change_pct'], 30)
         self.assertFalse(pairs[3]['server_alert'])
+
+    def test_gate_and_customer_clocks(self):
+        commands = [s.split() for s in (
+            'walk gate2 2 0 morning 4200', 'trade loaf2 2 0 market buy_bread 1',
+            'serve r1h5 5 0 market buy_bread 1')]
+        rows = [{}, dict(verified=True, use_attempts=1), dict(verified=True, use_attempts=2)]
+        with TemporaryDirectory() as d:
+            run = timings.Tour(Path(d), dict(run='check'), commands, rows, [])
+            self.assertEqual(timings.access_rows(run), [])  # Older observer.
+            lines = []
+            for cmd, actions in zip(commands, (
+                    'start clear steady outside gate inside counter',
+                    'start use open quote confirm receipt verified',
+                    'start counter steady use retry use open quote confirm receipt verified')):
+                for label in actions.split():
+                    lines.append(f'{cmd[1]}\t{label}\t{1000*len(lines)}\n')
+            path = run.folder/'access.tsv'
+            path.write_text(''.join(lines), encoding='ascii')
+            walk, serve = timings.access_rows(run)
+            self.assertEqual((walk['gate_ms'], walk['inside_ms'], walk['counter_ms']), (4, 5, 6))
+            self.assertEqual((walk['counter_to_open_ms'], walk['confirm_to_receipt_ms']), (3, 1))
+            self.assertEqual((serve['first_use_to_open_ms'], serve['last_use_to_open_ms']), (3, 1))
+            self.assertNotIn('gate_ms', serve)
+            self.assertEqual(serve['retries'], 1)
+            rows[2]['use_attempts'] = 1
+            self.assertRaises(ValueError, timings.access_rows, run)
 
     def test_reject_unmatched_conditions(self):
         old = repeat('perf_terrain', 'old', 20_000, 44_000)

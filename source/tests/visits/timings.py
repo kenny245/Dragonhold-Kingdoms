@@ -146,6 +146,72 @@ def read_run(root, tag):
     return Tour(folder, header, commands, rows, obs)
 
 
+def access_rows(tour):
+    """One clock from the approach to the client's first verified receipt."""
+    path = tour.folder/'access.tsv'
+    if not path.is_file():
+        return []  # Earlier observers did not record these events.
+    marks = {}
+    last = -1
+    for step, event, stamp in csv.reader(path.read_text('ascii').splitlines(), delimiter='\t'):
+        now = int(stamp)
+        if now < last:
+            raise ValueError(f'{path} non-monotonic clock at {step}')
+        last = now
+        marks.setdefault(step, {}).setdefault(event, []).append(now)
+
+    rows = []
+    for i, cmd in enumerate(tour.commands):
+        action, name, h, kind = cmd[:4]
+        if action not in ('trade', 'serve'):
+            continue
+        first, mode = name, action
+        # Only associate the directly preceding approach to the same counter.
+        # Other sales (e.g. from a saved position) have no known arrival time.
+        if action == 'trade' and i:
+            prev = tour.commands[i-1]
+            if prev[2:4] == [h, kind]:
+                if prev[0] == 'reach' and prev[4] == cmd[4]:
+                    first, mode = prev[1], 'reach'
+                elif prev[0] == 'walk' and prev[4] == 'morning' and cmd[4] == 'market':
+                    first, mode = prev[1], 'morning'
+        arrival, sale = marks[first], marks[name]
+        order = tour.rows[i]
+        clicks = sale['use']
+        retries = len(sale.get('retry', []))
+        if not order['verified'] or len(clicks) != order['use_attempts'] or retries != len(clicks)-1:
+            raise ValueError(f'Checkout observations do not match the sale log for {name}')
+
+        start = arrival['start'][0]
+        events = {key: values[0] for key, values in (arrival | sale).items()}
+        events.update(trade=sale['start'][0], first_use=clicks[0], last_use=clicks[-1])
+        required = ['first_use', 'last_use', 'open', 'quote', 'confirm', 'receipt', 'verified']
+        if mode == 'morning':
+            required = ['steady', 'outside', 'gate', 'inside', 'counter', 'trade'] + required
+        elif mode == 'reach':
+            required = ['counter', 'trade'] + required
+        elif mode == 'serve':
+            required = ['steady'] + required
+        times = [events[k] for k in required]
+        if times != sorted(times):
+            raise ValueError(f'Unexpected access event order for {name}')
+
+        row = dict(run=tour.meta['run'], house=h, kind=kind, mode=mode, start_step=first,
+                   step=name, counter=cmd[4], product=cmd[5], uses=len(clicks), retries=retries,
+                   aim_lost=len(sale.get('aim_lost', [])))
+        # Offsets include any screen capture, settling and scripted waits.
+        for key in ('clear', 'steady', 'outside', 'gate', 'inside', 'counter', 'trade',
+                    'first_use', 'last_use', 'open', 'quote', 'confirm', 'receipt', 'verified'):
+            if key in events:
+                row[key+'_ms'] = (events[key]-start)/1000
+        for begin, end in [('counter', 'open'), ('first_use', 'open'), ('last_use', 'open'),
+                           ('confirm', 'receipt'), ('counter', 'receipt')]:
+            if begin in events:
+                row[begin+'_to_'+end+'_ms'] = (events[end]-events[begin])/1000
+        rows.append(row)
+    return rows
+
+
 def compare(baseline, current):
     if len(baseline) != len(current) or len(current) < 3:
         raise ValueError('Use at least three distinct matched runs on each side')
@@ -214,17 +280,21 @@ def main():
         raise ValueError('A tour cannot be counted more than once')
     n = len(options.baseline)
     comparison = compare(tours[:n], tours[n:]) if n else []
+    access = [item for tour in tours for item in access_rows(tour)]
     output = options.out
     output.mkdir(parents=True, exist_ok=True)
     csv_file(output/'runs.csv', [item.meta for item in tours])
     csv_file(output/'steps.csv', [row for run in tours for row in run.rows])
     csv_file(output/'observations.csv', [row for run in tours for row in run.observations])
     csv_file(output/'comparison.csv', comparison)
+    csv_file(output/'access.csv', access)
     with ZipFile(output/'samples.zip', 'w', ZIP_DEFLATED) as bundle:
         for run in tours:
             tag = run.meta['run']
             for name in RAW:
                 bundle.write(run.folder/name, tag+'/'+name)
+            if (run.folder/'access.tsv').is_file():
+                bundle.write(run.folder/'access.tsv', tag+'/access.tsv')
             print(tag, run.meta['sha256'] or 'missing PROBE', len(run.rows), 'steps',
                   len(run.observations), 'snapshots')
     for row in comparison:
