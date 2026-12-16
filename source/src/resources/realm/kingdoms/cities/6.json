@@ -1,10 +1,10 @@
 [
   {
-    "blocks": 273553,
+    "blocks": 273564,
     "columns": 195739,
     "files": {
-      "6-0-A.dki": "320f6a09552663f99e59e6b43d981ace3ef8f4759c40cc6d6acb515bc8cdaf56",
-      "6-0-A.dks": "eb4cb00935b3767ececcb40b83d3fae6cbb846968025dc519e73abbe08b676f2"
+      "6-0-A.dki": "bce3674630303b646a861d2e2841d358f7f460c0c8396db8cb47d4eaa165c9cf",
+      "6-0-A.dks": "d4c7b316e667a1ed2c656e57c2749a4b3eb4d6b7d35b06aa0d2cd57fe8a441c4"
     },
     "house": 6,
     "markers": {
@@ -30,11 +30,11 @@
     "variant": "A"
   },
   {
-    "blocks": 264912,
+    "blocks": 264921,
     "columns": 185824,
     "files": {
-      "6-0-B.dki": "e8e99c83309e1a59ec5a742a033c7597be19e22fa737a5deac130ac7d228906e",
-      "6-0-B.dks": "15dd4ef04d221c77c182fc1ad03fe63578e6d5164013c59a5a9fdb7aa0885629"
+      "6-0-B.dki": "f923165d5c09c8edb025202a17020a7390e57305f94f73ee9ce6027b220991e7",
+      "6-0-B.dks": "09ca3c567d322b85fdd7626169f89368213fc23f4b1f4867495191b53802b671"
     },
     "house": 6,
     "markers": {
@@ -63,8 +63,8 @@
     "blocks": 13588,
     "columns": 4953,
     "files": {
-      "6-1-A.dki": "9c8a681c3c52724c55ae81627bcdfbb952a9cad5e0f4409be6be6748560d82ed",
-      "6-1-A.dks": "2a355283fd5becaba6ad349e3800325912de092bffa4922447a07d578bf7264a"
+      "6-1-A.dki": "79aee7a50d18a05e7a28a4d3df6566c22393519849e46eb62177150d8a81b0c6",
+      "6-1-A.dks": "dfdc1106a02c3d71ebcdd27a5c996fbb165a4a22858259ed336304b995ea7b80"
     },
     "house": 6,
     "markers": {
@@ -85,11 +85,11 @@
     "variant": "A"
   },
   {
-    "blocks": 10039,
-    "columns": 3005,
+    "blocks": 10061,
+    "columns": 3027,
     "files": {
-      "6-2-A.dki": "9aea8ad6975df04b4919620d694d5869d6ae5be77062ccea78f1405ddef6dcf3",
-      "6-2-A.dks": "6e010c518385fd19013f9a06e2f279e07176a32837132638d9b018842aee7f30"
+      "6-2-A.dki": "246b5c0c50b88ec84e88b15102899c6cb54da6cd0dc80202152f3cd97d0c49fa",
+      "6-2-A.dks": "a67b2c13b65c4d95e67b88ead4277910895d13e095d246698e34b738240b3433"
     },
     "house": 6,
     "markers": {
