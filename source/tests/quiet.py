@@ -149,7 +149,7 @@ if __name__=='__main__':
   'cityServices':[(f'worldServices{h}',) for h in range(1,8)],
   'capitalYards':[(f'worldYardStart{h}',f'worldYardResume{h}',f'worldYardBack{h}') for h in range(1,8)],
   'shelfReturn':[('worldGrain','worldIron','worldLamp','worldRevisit','worldRevisitAgain')],
-  'treatyRoad':[('worldGrain','worldIron','worldLamp','worldTreaty','worldTreatyReturn','worldTreatyEnd')],
+  'treatyRoad':[('worldGrain','worldIron','worldLamp','worldTreaty','worldTreatyReturn','worldTreatyEnd','worldTreatyFlag','worldTreatyFlagBack')],
   'grainRoad':[('worldGrain','worldIron','worldLamp')],
   'convoys':[('worldRoute','worldRouteDue','worldRouteReturn')],
   'markets':[('worldCity','worldCityReopen')],

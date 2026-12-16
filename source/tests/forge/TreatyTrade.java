@@ -84,10 +84,43 @@ final class TreatyTrade {
         shop.act("buy_iron_shovel",1,BOUGHT);
         x.verify(wallet()==35&&shop.market.book.sequence==6,"one civilian purchase");
     }
+    // Continue the same player's save. The change of flag is a controlled
+    // verdict on an actually dispatched town, not another city or a new game.
+    private void changeFlag(boolean reopen)throws Exception{
+        var file=shop.inventory.resolveSibling("handover.txt");
+        if(!reopen){
+            if(x.f.geo.scouting)x.sample(100000);
+            Expanse.Town held=null;
+            for(int n=0;n<80;n++){
+                held=sim.towns.stream().filter(t->t.builder==7&&t.occupier==7&&t.stage>=1&&
+                        sim.contest(t.id)==null).findFirst().orElse(null);
+                if(held!=null)break;
+                x.settle(1);
+            }
+            x.verify(held!=null,"Ironridge issued a charter");
+            sim.occupy(held,3);x.f.muster.recall();x.f.workers.recall();x.watch.court.map.refresh();
+            java.nio.file.Files.writeString(file,held.id+" "+held.layout+" "+held.tile()+" "+sim.turn+" "+
+                sim.realms[7].peers.ruler+" "+sim.revision(0,7));
+        }
+        var proof=java.nio.file.Files.readString(file);
+        var t=sim.town(Integer.parseInt(proof.split(" ")[0]));
+        x.verify(t.builder==7&&t.occupier==3&&proof.equals(t.id+" "+t.layout+" "+t.tile()+" "+sim.turn+" "+
+            sim.realms[7].peers.ruler+" "+sim.revision(0,7)),"same charter, succession and diplomatic revision");
+        x.verify(sim.annals[7].events.stream().filter(e->e.at==sim.turn&&e.site==t.id&&
+            e.kind==Annals.Kind.LOST&&e.other==3).count()==1&&
+            sim.annals[3].events.stream().filter(e->e.at==sim.turn&&e.site==t.id&&
+            e.kind==Annals.Kind.WON&&e.other==7).count()==1,"both histories retained the transfer once");
+        x.verify(wallet()==35&&shop.market.book.sequence==6&&
+            new Tray(x.host).amount(new net.minecraft.world.item.ItemStack(Mint.decoration(7,0)))==2,
+            "flag and succession cannot replay the grain settlement");
+        say("GOV-02 ECO-03 flag 7 to 3 town/layout/tile/turn/ruler/revision="+proof+
+            " coins="+wallet()+" receipts="+shop.market.book.sequence);
+    }
     void run(String phase)throws Exception{
         shop.restore();
         switch(phase){
             case "worldTreaty"->treaty();
+            case "worldTreatyFlag","worldTreatyFlagBack"->changeFlag(phase.endsWith("Back"));
             case "worldTreatyReturn"->truce();
             case "worldTreatyEnd"->{
                 state(Relation.TRUCE);

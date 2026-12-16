@@ -75,6 +75,9 @@ def game(run,width,height,lang,scale):
   raise SystemExit(1)
 if __name__=='__main__':
  profiles={'zh':(1100,680,'zh_cn',2),'reload':(1100,680,'zh_cn',2),'en':(1920,1080,'en_us',3),'large':(1920,1080,'zh_cn',4)}
+ if sys.argv[1:]==['compile']:
+  compile_visit()
+  raise SystemExit(0)
  selected=sys.argv[1:] or list(profiles)
  if not all(arg in profiles for arg in selected):raise SystemExit('Choose zh, en or large')
  compile_visit()
