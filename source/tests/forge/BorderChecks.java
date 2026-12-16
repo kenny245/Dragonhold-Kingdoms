@@ -3,6 +3,8 @@ package realm.kingdoms;
 import java.nio.file.*;
 import java.util.*;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.GlobalPos;
+import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.item.*;
@@ -277,6 +279,19 @@ final class BorderChecks {
             var view=market.open(x.host,pos,trade.counter).view();
             int n=0;while(!view.rows().get(n).id().equals(line.id()))n++;
             var stale=new TradeView.Request(view.session(),view.token(),n,1);
+            var seller=(Villager)trade.counter.merchant();
+            var brain=seller.getBrain();
+            var job=brain.getMemory(MemoryModuleType.JOB_SITE).orElseThrow();
+            var wallet=new Tray(x.host);
+            brain.setMemory(MemoryModuleType.JOB_SITE,GlobalPos.of(job.dimension(),job.pos().east()));
+            x.verify(market.act(x.host,stale,Counters.find(x.host,pos)).status()==CLOSED&&
+                Counters.find(x.host,job.pos()).merchant()==null&&market.book.sequence==1&&wallet.matches(x.host),
+                "a new workstation closes the old stall and rejects the previous quote");
+            brain.setMemory(MemoryModuleType.JOB_SITE,job);
+            trade.counter=Counters.find(x.host,pos);
+            x.verify(trade.counter.merchant()==seller,"original seller resumes at the original desk");
+            view=market.open(x.host,pos,trade.counter).view();
+            stale=new TradeView.Request(view.session(),view.token(),n,1);
             x.f.sim.occupy(t,t.builder==3?7:3);x.watch.court.map.refresh();
             x.f.works.recolor(t,plan);
             x.verify(Charter.plan(t)==plan&&market.act(x.host,stale,Counters.find(x.host,pos)).status()==CHANGED&&
