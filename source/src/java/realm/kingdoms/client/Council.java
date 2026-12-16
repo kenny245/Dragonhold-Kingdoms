@@ -21,7 +21,9 @@ final class Council extends Screen {
     private int focus=-1;
     private boolean enterHeld;
     private DeskText ink;
-    private Decree pending;
+    private record Review(Decree request,String action,String terms){}
+    private Review pending;
+    private String confirmation="";
     private int units=20,recipient;
     private float scale;
     private String tip="";
@@ -132,7 +134,6 @@ final class Council extends Screen {
             int section=i;
             button(g,208+53*i,62,49,ui("court.tab."+i),tab==i,()->{tab=section;pending=null;});
         }
-        line(g,ui("court.keys"),208,248,260,MUTED);
     }
     private void lands(PoseStack g,Expanse m,Expanse.Realm r){
         var list=m.towns.stream().filter(t->t.occupier==house&&t.stage>=1).toList();
@@ -212,16 +213,46 @@ final class Council extends Screen {
         line(g,ui(house==0?"court.player":"court.fallback"),208,217,260,PALE);
         line(g,ui("court.keep"),208,232,260,MUTED);
     }
+    private String terms(Expanse m,Expanse.Town t,int who){
+        return t.lord==0?ui("court.endow",Manors.endowment(t,1),Manors.endowment(t,2),Manors.endowment(t,3)):
+            label(Manors.terms(m,t,who));
+    }
+    private Review review(Expanse m,Decree request,String caption){
+        var t=m.town(request.town());
+        String place=t==null?AtlasNames.badge(house):t.name;
+        String cost="";
+        switch(request.action()){
+            case APPOINT,NOMINATE->{
+                if(request.choice()!=0)caption+=" · "+m.realms[house].peers.find(request.choice()).name();
+                if(t!=null)cost=terms(m,t,request.choice());
+            }
+            case AID->caption=ui("court.dispatch",caption);
+            case SUPPORT->caption+=" → "+m.town(request.choice()).name;
+            case RECALL->{
+                var aid=t.accounts.aid;
+                caption+=" · "+ui("goods."+aid.job)+" "+aid.remaining();
+            }
+            case WAIVE->caption+=" · "+ui("goods.1")+" "+t.accounts.owed;
+            default->{}
+        }
+        return new Review(request,ui("court.verify",place,caption),cost);
+    }
     private void command(PoseStack g,int x,int y,int w,String label,Decree request,String reason){
         if(!reason.isEmpty()){
             button(g,x,y,w,label,false,null);
             if(in(mx,my,x,y,w,16))tip=label+" · "+label(reason);
             return;
         }
-        boolean second=request.equals(pending);
-        button(g,x,y,w,second?ui("court.confirm")+(w<82?"":" "+label):label,second,()->{
-            if(second&&request.equals(pending)&&allowed()){Chronicle.issue(request);pending=null;}
-            else{pending=request;confirm=80;}
+        var report=Chronicle.current;
+        var quote=review(report,request,label);
+        boolean second=quote.equals(pending);
+        // Narrow controls keep the amount visible. The full action and
+        // destination replace the keyboard legend until confirmed.
+        if(second)confirmation=quote.action;
+        button(g,x,y,w,second&&w>=82?ui("court.confirm")+" "+label:label,second,()->{
+            if(report!=Chronicle.current){pending=null;return;}
+            if(second&&quote.equals(pending)&&allowed()){Chronicle.issue(request);pending=null;}
+            else{pending=quote;confirm=80;}
         });
     }
     private void order(PoseStack g,int x,int y,int w,String label,Expanse m,Expanse.Town t,Decree.Action act,int choice,int amount){
@@ -245,10 +276,8 @@ final class Council extends Screen {
         }
         var candidate=m.candidate(house,person)?m.realms[house].peers.find(person):null;
         line(g,candidate==null?ui("court.choose"):candidate.name()+" · "+attitude(candidate),208,190,260,IVORY);
-        int who=pending!=null?pending.choice():candidate==null?0:person;
-        String terms=Manors.terms(m,t,who);
-        line(g,t.lord==0?RoyalText.words(terms,"Grant · grain, wood, stone · "+terms):label(terms),
-            208,206,260,Manors.popular(m,t)?TERRA:PALE);
+        int who=pending!=null&&pending.request.town()==t.id?pending.request.choice():candidate==null?0:person;
+        line(g,terms(m,t,who),208,206,260,Manors.popular(m,t)?TERRA:PALE);
         command(g,208,228,126,ui(t.lord==0?"court.grant":"court.replace"),Decree.request(m,t,APPOINT,person,0),
                 candidate==null?ui("court.select"):Manors.refusal(m,house,t,person));
         if(t.lord!=0)order(g,342,228,126,ui("court.reclaim"),m,t,APPOINT,0,0);
@@ -361,7 +390,7 @@ final class Council extends Screen {
         var old=focused();
         mx=old==null?(int)((x-ox)/scale):old.x+old.w/2;
         my=old==null?(int)((y-oy)/scale):old.y+old.h/2;
-        ink=new DeskText(font,mx,my);buttons.clear();tip="";
+        ink=new DeskText(font,mx,my);buttons.clear();tip=confirmation="";
         renderBackground(g);
         g.pushPose();g.translate(ox,oy,0);g.scale(scale,scale,1);
         box(g,0,0,W,H,EDGE,0xff69472a);box(g,2,2,W-4,H-4,GOLD,INK);box(g,5,5,W-10,H-10,TAUPE,NAVY);
@@ -372,6 +401,8 @@ final class Council extends Screen {
         else if(tab==1)manor(g,m,m.town(town));
         else if(tab==2)accounts(g,m,m.town(town));
         else orders(g,m,m.town(town));
+        if(confirmation.isEmpty())pending=null;
+        line(g,pending==null?ui("court.keys"):confirmation,208,248,260,pending==null?MUTED:GOLD);
         var next=focused();
         if(old!=null&&next!=null&&old.x==next.x&&old.y==next.y){
             // The marker distinguishes keyboard focus from selected or disabled buttons.
@@ -384,6 +415,7 @@ final class Council extends Screen {
     private void back(){realm=house;place=town;minecraft.setScreen(back);}
     private void press(Button b){
         if(b!=null&&b.click!=null){turn();b.click.run();}
+        else pending=null;
     }
     @Override public void mouseMoved(double x,double y){focus=-1;}
     @Override public boolean mouseClicked(double xx,double yy,int button){
@@ -392,6 +424,7 @@ final class Council extends Screen {
         focus=-1;
         int x=(int)((xx-ox)/scale),y=(int)((yy-oy)/scale);
         for(var b:buttons)if(in(x,y,b.x,b.y,b.w,b.h)){press(b);return true;}
+        pending=null;
         return false;
     }
     @Override public boolean keyReleased(int code,int scan,int mods){

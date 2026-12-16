@@ -5,7 +5,7 @@ import net.minecraft.network.FriendlyByteBuf;
 import realm.kingdoms.Reputation.Advice;
 import realm.kingdoms.Reputation.Recovery;
 
-/** Read only the nested advice codec, without starting a server or loading a world. */
+/** Check the public desk values without starting a server or loading a world. */
 final class DeskChecks {
     static void check(boolean ok){if(!ok)throw new AssertionError();}
     static void reject(FriendlyByteBuf wire){
@@ -13,6 +13,10 @@ final class DeskChecks {
         catch(IllegalArgumentException|IndexOutOfBoundsException expected){wire.clear();}
     }
     public static void main(String[] args){
+        var town=new Expanse.Town();
+        check(Manors.endowment(town,1)==30&&Manors.endowment(town,2)==40&&Manors.endowment(town,3)==19);
+        town.local.grain=12;town.local.wood=40;town.local.stone=25;
+        check(Manors.endowment(town,1)==18&&Manors.endowment(town,2)==0&&Manors.endowment(town,3)==0);
         check(Recovery.seconds(100,101)==0&&Recovery.seconds(100,100)==0);
         check(Recovery.seconds(101,100)==1&&Recovery.seconds(120,100)==1&&Recovery.seconds(121,100)==2);
         var wire=new FriendlyByteBuf(Unpooled.buffer());
