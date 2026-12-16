@@ -4,6 +4,7 @@
     "minecraft:moss_carpet",
     "minecraft:glow_lichen",
     { "id": "biomesoplenty:dead_branch", "required": false },
+    { "id": "biomesoplenty:huge_clover_petal", "required": false },
     { "id": "#regions_unexplored:branches", "required": false }
   ]
 }
