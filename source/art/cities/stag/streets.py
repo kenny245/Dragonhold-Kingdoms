@@ -88,6 +88,8 @@ def millrace(p):
             p.post(x,z,lo-1,lo,'mossy_cobblestone' if k<6 else 'andesite')
             if d==6:
                 p.set(x,y,z,'grass_block')
+            elif d==4 and (x+z)%8==3:
+                p.set(x,lo,z,'shroomlight')
     return ditch
 
 
@@ -117,6 +119,7 @@ def streets(p):
         y = grade(p.variant,z)
         p.line(x-3,y,z-3,x+3,z+3,'polished_andesite')
         p.line(x-1,y,z-1,x+1,z+1,'chiseled_stone_bricks')
+    p.set(245,0,164,'shroomlight')  # Last cart turn at the outer nursery.
     return bed
 
 

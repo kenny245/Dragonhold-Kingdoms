@@ -22,6 +22,7 @@ def yard_ground(p, kind, style):
         p.set(x,1,7,p.wall)
         p.post(x,7,2,3,bark('oak'))
         p.set(x,4,7,lamp(False))
+        p.set(7 if x>0 else -7,0,0,'shroomlight')
     if style%2==0:
         p.line(-3,3,7,3,7,bark('dark_oak','x'))
         p.line(-2,4,7,2,7,'spruce_slab')

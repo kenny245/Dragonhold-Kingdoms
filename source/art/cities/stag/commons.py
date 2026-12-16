@@ -154,7 +154,7 @@ def commissions(p):
             p.line(-2,0,-7,2,7,'stone_bricks')
             for side in (-1,1):
                 for end in (-6,6):
-                    p.set(side*6,0,end,'polished_andesite')
+                    p.set(side*6,0,end,'shroomlight')
                 p.set(side*2,0,6,'shroomlight')
             p.mark('extension',name,(0,1,6),profile,district=yard)
             with p.extension(rank):

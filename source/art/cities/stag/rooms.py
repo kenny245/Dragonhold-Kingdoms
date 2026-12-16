@@ -68,7 +68,7 @@ def occupation(p,name,job,w,district):
     # Closed wood cabinets take the place of ubiquitous loot chests.
     p.set(-4,1,2,'oak_planks')
     p.set(-4,2,2,'potted_azure_bluet')
-    if w>=8:
+    if w>=8 and name not in ('resin','splitter'):
         p.fill(-w+2,1,-1,-w+2,2,1,'bookshelf' if job in ('scribe','librarian') else p.plank)
         p.set(-w+2,3,-1,lamp(False))
         p.set(-w+2,3,1,'potted_oak_sapling')
