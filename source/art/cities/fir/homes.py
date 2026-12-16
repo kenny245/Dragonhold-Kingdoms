@@ -1,8 +1,8 @@
 """The west street. Long ridge pairs leave narrow yards for different winter trades."""
 from marches import bark, lamp, slab, stair
-from .frames import (ASHLAR, CHALK, OAK, STONE, WHITE, bedroom, chest, door, entry, frame,
-                     furnace, loft, logstack, pendulum, pier, sideboard, site, timber_marks)
-from .timber import BLUE, BOARD, FACING, RAIL, SIDES, SILL, STAVE, TIE
+from .frames import (CHALK, WHITE, bedroom, chest, entry, frame, furnace, loft, logstack,
+                     pendulum, sideboard, site, timber_marks)
+from .timber import BLUE, BOARD, FACING, RAIL, SILL, TIE
 
 
 def dwelling(p, key, district, w, d, job, *, upper=None, side=False, steep=False,

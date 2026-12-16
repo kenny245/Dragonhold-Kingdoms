@@ -1,6 +1,6 @@
 """Covered winter exchange. Customers queue off the cart lanes, never behind the goods."""
-from marches import bark, lamp, slab, stair
-from .frames import (ASHLAR, CHALK, KNOT, OAK, STONE, SUN, WHITE, bed, bedroom, chest, door, entry,
+from marches import lamp, slab, stair
+from .frames import (ASHLAR, CHALK, OAK, STONE, SUN, WHITE, bed, bedroom, chest, door, entry,
                      frame, furnace, loft, logstack, pendulum, pier, sideboard, site)
 from .timber import BLUE, BOARD, FACING, RAIL, SIDES, SILL, STAVE, TIE, bent, roof, trading_bays
 
@@ -25,6 +25,14 @@ def arcade(p):
         with p.here(0,0,21):
             trading_bays(p,sample=False)
         roof(p,12,0,5,34)
+        # The same open basket as the village stall, read from the central aisle.
+        for k,row in enumerate(SIGNS['market']):
+            for j,bit in enumerate(row):
+                p.set(-6,7-k,21+j,CHALK if bit=='#' else BLUE)
+        p.line(-6,7,20,-6,26,SILL)
+        p.set(-6,7,23,CHALK)
+        p.line(-6,7,21,-5,21,TIE)
+        p.line(-6,7,25,-5,25,TIE)
         # A raised bell frame turns the low arcade into a visible wayfinding point.
         for s in SIDES:
             p.post(s*5,32,9,20,STAVE)
@@ -63,7 +71,7 @@ def arcade(p):
 
 
 # A small trade emblem on the projecting gable, visible from the other side of the street.
-# Strokes read as planks, longship, ring, open book, anvil, jewel, truss, bed and horseshoe.
+# Planks, longship, ring, open book, anvil, jewel, truss, bed and horseshoe.
 SIGNS = {
     'market':   ('..#..', '.#.#.', '#.#.#', '#####'),
     'guild':    ('..#..', '.###.', '..#..', '#####'),

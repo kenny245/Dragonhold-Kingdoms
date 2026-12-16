@@ -1,9 +1,9 @@
 """Small work courts at the ends of the longhouses, below the roof ridges."""
 from marches import bark, lamp, slab, stair
-from .frames import (ASHLAR, CHALK, KNOT, OAK, STONE, SUN, logstack, pendulum, pier,
+from .frames import (ASHLAR, CHALK, KNOT, OAK, STONE, logstack, pendulum, pier,
                      sideboard, site)
 from .streets import spruce, walk
-from .timber import BLUE, BOARD, FACING, RAIL, SIDES, SILL, STAVE, TIE, level, roof
+from .timber import BLUE, BOARD, FACING, SIDES, SILL, STAVE, TIE, level, roof
 
 
 def infill(p, west, north, east, south, *, stone=False):
@@ -203,7 +203,7 @@ def merchant_courts(p):
         chimney(p,10,-7,5,22)
     with site(p,110,-59,1):
         chimney(p,9,-6,5,23)
-        chimney(p,9,-9,3,20)
+        chimney(p,9,-9,1,20)
         p.line(9,3,-9,9,-6,STONE)
     # Raised plank roof between the hostelry and the horse court. Clear through-route.
     with site(p,44,117):
