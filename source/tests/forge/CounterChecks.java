@@ -268,6 +268,12 @@ final class CounterChecks {
         ok(shop.act(p,repeat,stable).status()==EXPIRED,"horse duplication rejected");
         var horses=s.w.getEntitiesOfClass(Horse.class,new AABB(pen).inflate(3));
         ok(horses.size()==1&&horses.get(0).isTamed()&&p.getUUID().equals(horses.get(0).getOwnerUUID()),"single owned horse");
+        var horse=horses.get(0);
+        ok(shop.book.mounts.containsKey(horse.getUUID()),"payment still needs independent delivery proof");
+        var charged=balance();var issued=shop.book.sequence;
+        horse.kill();
+        ok(!horse.isAlive()&&!shop.book.mounts.containsKey(horse.getUUID())&&balance()==charged&&issued==shop.book.sequence,
+            "observed death cannot lead to compensation or duplicate");
         clear();put(0,new ItemStack(Mint.SILVER.get()));var exchange=counter(9,EXCHANGE);
         var page=act(open(exchange),exchange,"split_silver",1,EXCHANGED);
         ok(count(Mint.COPPER.get())==100,"registered change");
@@ -326,7 +332,49 @@ final class CounterChecks {
     }
     // Stop after the external action and the debit in memory. The test
     // writes only the player to disk, never the matching creature or bed.
+    void paidHorseCut(String phase)throws Exception{
+        var stable=counter(6,STABLE);
+        var dir=java.nio.file.Path.of(System.getProperty("check.sandbox"));
+        var input=dir.resolve("customer.nbt").toFile();
+        var animal=dir.resolve("separate-horse.nbt").toFile();
+        if(phase.equals("crownTradeHorseFile")){
+            clear();put(0,new ItemStack(Mint.GOLD.get()));
+            act(open(stable),stable,"horse",1,DELIVERED);
+            var horses=s.w.getEntitiesOfClass(Horse.class,new AABB(pen).inflate(3));
+            ok(horses.size()==1&&balance()==9720&&shop.book.recent.size()==1,"real horse, receipt and payment");
+            net.minecraft.nbt.NbtIo.writeCompressed(p.saveWithoutId(new net.minecraft.nbt.CompoundTag()),input);
+            // Kept outside the world to model the original mount appearing later.
+            net.minecraft.nbt.NbtIo.writeCompressed(horses.get(0).saveWithoutId(new net.minecraft.nbt.CompoundTag()),animal);
+            say("EXPECTED CUT "+phase);System.out.flush();Runtime.getRuntime().halt(86);
+        }
+        p.load(net.minecraft.nbt.NbtIo.readCompressed(input));
+        ok(shop.book.recover(p,s.c)==OK&&balance()==9720&&shop.book.recent.size()==1,"paid once");
+        var held=open(stable);
+        var row=held.rows().get(index(held,"horse"));
+        say("ECO-04 "+phase+" paid balance="+balance()+" receipts="+shop.book.recent.size()+
+            " pending="+shop.book.pending.size()+" horse="+row.reason());
+        ok(row.reason()==FROZEN,"unconfirmed horse still needs evidence");
+        ok(open(counter(3,FARM)).wallet()==9720,"other shop unaffected");
+        var guest=anotherGuest();
+        guest.getInventory().items.set(0,new ItemStack(Mint.GOLD.get()));
+        var shared=shop.open(guest,desk,stable).view();
+        ok(shared.rows().get(index(shared,"horse")).reason()==OK,"other buyer can use remaining stock");
+        s.w.removePlayerImmediately(guest,Entity.RemovalReason.DISCARDED);
+        if(phase.endsWith("Again")){
+            var horse=EntityType.HORSE.create(s.w);
+            horse.load(net.minecraft.nbt.NbtIo.readCompressed(animal));
+            ok(s.w.addFreshEntity(horse),"returning unloaded original mount");
+            net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(
+                new net.minecraftforge.event.entity.EntityJoinWorldEvent(horse,s.w,true));
+            var screen=open(stable);
+            var restored=screen.rows().get(index(screen,"horse"));
+            ok(restored.reason()==HORSE_SPACE&&restored.left()==1&&shop.book.recent.size()==1&&balance()==9720,
+               "resolved original, occupied pen, no refund or new sale");
+        }
+        say("ECO-04 "+phase+" PASS");
+    }
     void serviceCut(String phase)throws Exception{
+        if(phase.startsWith("crownTradeHorseFile")){paidHorseCut(phase);return;}
         boolean horse=phase.startsWith("crownTradeHorse");
         var counter=horse?counter(6,STABLE):counter(4,INN);
         String product=horse?"horse":"guest_room";

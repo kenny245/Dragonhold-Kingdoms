@@ -101,7 +101,7 @@ final class CounterMarket {
     }
     private TradeView.Row row(ServerPlayer p,Counter counter,Policy policy,Profile profile,Tray tray,Stockroom.Shelf shelf,long funds){
         var line=shelf.line();var bin=shelf.bin();
-        var status=book.held(shelf)?FROZEN:policy.permission(line);
+        var status=book.held(shelf)||book.awaitingHorse(p.getUUID(),shelf)?FROZEN:policy.permission(line);
         if(status==OK&&line.standing()>profile.score&&line.standing()>0)status=LEVEL;
         if(status==OK&&bin.left()==0)status=STOCK;
         var repair=line.kind()==Goods.Kind.REPAIR?tray.repair():new Tray.Repair(OK,0,0,0,0);

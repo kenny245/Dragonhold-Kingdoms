@@ -118,7 +118,7 @@ def launch(ice=False,phase='full',saved=None):
  print('Exit',status,'time',round(time.monotonic()-t))
  checks=[x for x in rows if 'CHECK 'in x]
  print('\n'.join(checks if profile else checks[-13:]))
- if phase in ('crownTradePrep','crownTradeBag','crownTradeReceipt','crownTradeHorse','crownTradeRoom'):
+ if phase in ('crownTradePrep','crownTradeBag','crownTradeReceipt','crownTradeHorse','crownTradeRoom','crownTradeHorseFile'):
   if status!=86 or not any('CHECK EXPECTED CUT '+phase in x for x in rows):
    print('\n'.join(rows[-24:]))
    raise SystemExit('Did not reach intended transaction cut')
@@ -141,6 +141,8 @@ if __name__=='__main__':
                    ('crownTradeReceipt','crownTradeReceiptBack','crownTradeReceiptAgain')],
   'supplyStops':[(f'worldSupply{h}',f'worldSupplyBack{h}') for h in range(1,11)],
   'circuit':[(f'worldCircuit{h}',f'worldCircuitBack{h}') for h in range(1,8)],
+  'horseReturn':[('worldServices7','worldServicesMount7')],
+  'horseJournal':[('crownTradeHorseFile','crownTradeHorseFileBack','crownTradeHorseFileAgain')],
   'serviceCuts':[(f'crownTrade{name}',f'crownTrade{name}Back',f'crownTrade{name}Again') for name in ('Horse','Room')],
   'serviceLoss':[('worldServices7','worldServicesLost','worldServicesLostAgain')],
   'cityServices':[(f'worldServices{h}',) for h in range(1,8)],

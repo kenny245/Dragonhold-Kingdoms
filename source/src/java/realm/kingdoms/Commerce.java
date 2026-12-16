@@ -5,6 +5,9 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.*;
 import net.minecraft.world.*;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.animal.horse.Horse;
+import net.minecraftforge.event.entity.EntityJoinWorldEvent;
+import net.minecraftforge.event.entity.living.LivingDeathEvent;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
@@ -62,7 +65,20 @@ final class Commerce {
         bus.addListener(EventPriority.NORMAL,false,WorldEvent.Save.class,e->{
             if(current!=null&&current.world==e.getWorld())current.saved=true;
         });
+        bus.addListener(EventPriority.LOWEST,false,EntityJoinWorldEvent.class,e->{
+            if(e.loadedFromDisk()&&e.getEntity() instanceof Horse horse)witness(horse);
+        });
+        bus.addListener(EventPriority.LOWEST,false,LivingDeathEvent.class,e->{
+            if(e.getEntity() instanceof Horse horse)witness(horse);
+        });
         bus.addListener(EventPriority.NORMAL,false,ServerStoppedEvent.class,e->current=null);
+    }
+    private static void witness(Horse horse){
+        var service=current;
+        if(service==null||horse.getServer()!=service.world.getServer())return;
+        service.world.getServer().execute(()->{
+            if(current==service)service.book.witnessed(horse);
+        });
     }
     private static void close(PlayerEvent event){
         if(current!=null&&event.getPlayer() instanceof ServerPlayer p)current.close(p.getUUID());

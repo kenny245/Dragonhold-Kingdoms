@@ -19,7 +19,7 @@ import static realm.kingdoms.TradeStatus.*;
  * without a durable receipt, nor an auto-retry of an external service.
  */
 final class TradeBook {
-    static final int EDITION=2,RECEIPTS=64,TAIL=128,ACCOUNTS=256;
+    static final int EDITION=3,RECEIPTS=64,TAIL=128,ACCOUNTS=256;
     static final String NAME="dragonkingdoms_market.dat";
     private static final String MARK="DragonholdTrade";
     private static final org.slf4j.Logger LOG=com.mojang.logging.LogUtils.getLogger();
@@ -75,6 +75,11 @@ final class TradeBook {
     // An unverified delivery is evidence, never an acknowledged receipt.
     // Keep the disputed lot unavailable without stopping unrelated sales.
     final Map<UUID,Ticket> disputed=new LinkedHashMap<>();
+    // A paid receipt proves the debit, not that the entity region made it
+    // to disk. Keep that one delivery independently of the inventory tail.
+    record Handover(UUID buyer,Receipt receipt){}
+    final Map<UUID,Handover> mounts=new LinkedHashMap<>();
+    private long onOpening;
     final Path file;
     UUID identity=UUID.randomUUID();
     long sequence,clock,offset;
@@ -90,7 +95,7 @@ final class TradeBook {
         file=path;
         if(Files.notExists(file,LinkOption.NOFOLLOW_LINKS))return;
         exists=true;
-        try{TradeArchive.load(this);written=stock.revision();}
+        try{TradeArchive.load(this);written=stock.revision();onOpening=sequence;}
         catch(Exception bad){disable(bad);}
     }
     private void disable(Exception problem){
@@ -117,6 +122,40 @@ final class TradeBook {
             TradeArchive.save(this,exists);
             exists=true;written=stock.revision();return true;
         }catch(Exception problem){disable(problem);return false;}
+    }
+    boolean unresolved(Stockroom.Key key,long turn){
+        if(prepared!=null&&prepared.shelf!=null&&prepared.shelf.key().equals(key)&&turn<prepared.shelf.bin().due())return true;
+        for(var t:disputed.values())if(t.shelf!=null&&t.shelf.key().equals(key)&&turn<t.shelf.bin().due())return true;
+        return false;
+    }
+    boolean awaitingHorse(UUID buyer,Stockroom.Shelf shelf){
+        if(shelf==null||shelf.line().kind()!=Goods.Kind.HORSE)return false;
+        if(mounts.size()>=TAIL)return true;
+        for(var handover:mounts.values()){
+            var r=handover.receipt;
+            if(r.id<=onOpening&&buyer.equals(handover.buyer)&&r.site==shelf.key().site()&&r.stall==shelf.key().stall())
+                return true;
+        }
+        return false;
+    }
+    // Seeing a saved horse, or witnessing its death, settles the identity
+    // without touching stock or issuing a replacement. Unloading is neither.
+    void witnessed(Horse animal){
+        var item=mounts.get(animal.getUUID());
+        if(item==null||!item.buyer.equals(animal.getOwnerUUID())||failed)return;
+        mounts.remove(animal.getUUID());
+        flush();
+    }
+    private boolean observed(ServerPlayer player){
+        return mounts.entrySet().removeIf(entry->{
+            var sale=entry.getValue();
+            if(sale.receipt.id>onOpening||!sale.buyer.equals(player.getUUID()))return false;
+            // Other dimensions may already have loaded this mount before
+            // the first player tick. A UUID lookup never requests a chunk.
+            for(var level:player.getServer().getAllLevels())
+                if(level.getEntity(entry.getKey()) instanceof Horse horse&&sale.buyer.equals(horse.getOwnerUUID()))return true;
+            return false;
+        });
     }
     boolean held(Stockroom.Shelf shelf){
         if(shelf==null||!shelf.line().limited())return false;
@@ -225,6 +264,7 @@ final class TradeBook {
         if(saved>checkpoint.getOrDefault(id,0L)&&courtActions.isEmpty()){
             acknowledge(id,saved);changed=true;
         }
+        if(observed(player))changed=true;
         if(changed&&!flush())return FROZEN;
         checked.add(id);return OK;
     }
@@ -261,6 +301,7 @@ final class TradeBook {
     private void promote(Ticket t){
         if(t.shelf!=null&&t.shelf.line().limited())stock.store(t.shelf.take(t.receipt.lots));
         if(recent.size()>=RECEIPTS)recent.removeFirst();
+        if(t.horse!=null)mounts.put(t.horse,new Handover(t.player,t.receipt));
         recent.addLast(t.receipt);pending.add(t);prepared=null;
     }
     Ticket ticket(ServerPlayer p,Tray tray,Receipt receipt,Stockroom.Shelf shelf,Case relief,UUID horse,BlockPos bed){
@@ -273,7 +314,7 @@ final class TradeBook {
         if(ready!=OK)return ready;
         if(!t.player.equals(p.getUUID())||t.previous!=head(t.player)||t.id()!=next()||
             prepared!=null||!tray.matches(p)||!tray.changes().equals(t.edits))return INVENTORY;
-        if(held(t.shelf))return FROZEN;
+        if(held(t.shelf)||awaitingHorse(t.player,t.shelf))return FROZEN;
         if(!TradeArchive.fits(t))return UNSUPPORTED;
         if(pending.size()>=TAIL)saved(p,court);
         if(pending.size()>=TAIL||!checkpoint.containsKey(t.player)&&checkpoint.size()>=ACCOUNTS)return CHECKPOINT;
