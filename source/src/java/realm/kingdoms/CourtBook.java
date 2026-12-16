@@ -47,7 +47,7 @@ final class CourtBook extends SavedData {
         for(var account:raw.getAsJsonObject("people").entrySet()){
             var houses=BookIO.object(account.getValue(),"houses").getAsJsonObject("houses");
             for(var row:houses.entrySet()){
-                var file=BookIO.object(row.getValue(),"loyalty","revolt","debt","loss","last","serial","seals","history","helped");
+                var file=BookIO.object(row.getValue(),"loyalty","revolt","debt","loss","last","paidAt","serial","seals","history","helped");
                 for(var seal:file.getAsJsonObject("seals").entrySet())
                     BookIO.object(seal.getValue(),"points","since","writ","hot");
             }

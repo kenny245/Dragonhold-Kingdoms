@@ -25,7 +25,9 @@ public final class CounterHint {
            mc.level.dimension()!=Level.OVERWORLD||mc.player.isSpectator()||
            !(mc.hitResult instanceof BlockHitResult hit)||hit.getType()!=HitResult.Type.BLOCK)return;
         BlockPos pos=hit.getBlockPos();
-        int service=Counters.identify(Gazette.client,Chronicle.current,pos);
+        var chunk=mc.level.getChunkSource().getChunkNow(pos.getX()>>4,pos.getZ()>>4);
+        if(chunk==null)return;
+        int service=Counters.identify(Gazette.client,Chronicle.current,pos,chunk.getBlockState(pos));
         if(service==0&&!HomeCounter.marked(mc.level,Gazette.client.find(0),pos))return;
         String message=I18n.get("dragonkingdoms.market.desk",
             I18n.get(service==0?"dragonkingdoms.market.home":"dragonkingdoms.market.service"+service),

@@ -87,6 +87,10 @@ final class HomeTrade {
         var chest=(ChestBlockEntity)w.getBlockEntity(at);
         chest.setItem(2,new ItemStack(Items.EMERALD,13));chest.setChanged();
     }
+    static int hint(Watch watch,BlockPos at){
+        var atlas=new Gazette(false,watch.chart.sites,0,0,0,"","",false);
+        return Counters.identify(atlas,watch.frontier==null?null:watch.frontier.sim,at,watch.world.getBlockState(at));
+    }
     static boolean opensChest(ServerPlayer p,BlockPos at){
         p.setShiftKeyDown(false);
         if(click(p,at)||!(p.containerMenu instanceof ChestMenu menu))return false;
@@ -102,10 +106,11 @@ final class HomeTrade {
         s.pos(at.getX(),at.getZ()+1);
         w.setBlock(at,station.defaultBlockState(),Masonry.FLAGS);
         var counter=Counters.find(p,at);
-        s.ok(counter!=null&&counter.merchant()==null&&market.open(p,at,counter).status()==CLOSED&&click(p,at),
+        s.ok(hint(s.watch,at)==Goods.FARM&&counter!=null&&counter.merchant()==null&&
+            market.open(p,at,counter).status()==CLOSED&&click(p,at),
             "original unstaffed desk stays closed "+at);
         privateChest(w,at);
-        s.ok(opensChest(p,at)&&market.session(p)==null,"private chest takes ordinary click "+at);
+        s.ok(opensChest(p,at)&&market.session(p)==null&&hint(s.watch,at)==0,"private chest takes ordinary click "+at);
     }
     private void legacyDesks()throws Exception{
         // Index just the two occupied fixture chunks, without generating either settlement.
@@ -119,10 +124,11 @@ final class HomeTrade {
         long a=ChunkPos.asLong(librarian.jobX()>>4,librarian.jobZ()>>4);
         long b=ChunkPos.asLong(cartographer.jobX()>>4,cartographer.jobZ()>>4);
         s.ok(a!=b&&!index.containsKey(a)&&!index.containsKey(b),"unused fixture chunks");
+        var saved=atlas.sites;atlas.sites=List.of(fort,port);
         index.put(a,fort);index.put(b,port);
         unstaffed(fort,librarian,Blocks.LECTERN);
         unstaffed(port,cartographer,Blocks.CARTOGRAPHY_TABLE);
-        index.remove(a);index.remove(b);
+        index.remove(a);index.remove(b);atlas.sites=saved;
         var town=new Expanse.Town();
         town.id=1;town.builder=town.occupier=1;town.base=Scenario.Y-1;town.surveyed=true;town.stage=town.made=2;
         var prior=s.watch.frontier;boolean recording=atlas.recording;
