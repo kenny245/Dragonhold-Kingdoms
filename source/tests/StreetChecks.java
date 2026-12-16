@@ -160,6 +160,7 @@ public final class StreetChecks {
         SharedConstants.tryDetectVersion();
         Bootstrap.bootStrap();
         projection();legacy();relay();
+        for(int h=8;h<=10;h++)for(int t=1;t<=2;t++)plans(h+"-"+t+"-L");
         try(var reader=new BufferedReader(new InputStreamReader(Site.class.getResourceAsStream("cities/index.txt")))){
             for(String name;(name=reader.readLine())!=null;)plans(name);
         }

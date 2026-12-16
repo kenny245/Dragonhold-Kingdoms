@@ -7,7 +7,7 @@ LIB=Path(os.environ.get("MC_HOME",ROOT.parent/'.minecraft')).resolve()/'librarie
 MC=LIB.parent
 ID=os.environ.get('DK_INSTANCE','1.18.2-Forge-Dragonhold')
 INST=MC/'versions'/ID
-VERSION='1.2.3-p4-cp10'
+VERSION='1.2.3-p4.5'
 JAR='DragonholdKingdoms-'+VERSION+'-forge-1.18.2.jar'
 JDK=Path(os.environ['JAVA_HOME'])/'bin' if os.environ.get('JAVA_HOME') else Path()
 MCP='1.18.2-20220404.173914'
@@ -181,7 +181,9 @@ def validate(jar):
         reader=lambda n:z.read('realm/kingdoms/'+n).decode('utf8')
         entries=json.loads(reader('crowns.json'))
         sites=[list(map(int,l.split())) for l in reader('northwind.tsv').splitlines() if l.strip() and not l.startswith('#')]
-        if len(entries)!=11 or len(sites)!=25 or {(h,t) for h,t,*_ in sites}!={(i,k) for i,c in enumerate(entries) for k in range(len(c['places']))}:
+        original={(i,k) for i in range(11) for k in range(3 if 1<=i<=7 else 1)}
+        if [len(c['places']) for c in entries]!=[1]+[3]*10:raise ValueError('Invalid site catalogue')
+        if len(entries)!=11 or len(sites)!=len(original) or {(h,t) for h,t,*_ in sites}!=original:
             raise ValueError('Incomplete chart')
         people=[s.split(' ',2) for s in reader('people.txt').splitlines()]
         if len(people)!=84 or len({s[0] for s in people})!=84 or any(not 0<=int(v[1])<12 for v in people):
@@ -193,6 +195,12 @@ def validate(jar):
                 if f==i or i not in entries[f]['enemies']:raise ValueError('Non-reciprocal relation')
         if len([f for f in files if '/textures/folk/' in f and f.endswith('.png')])!=348:
             raise ValueError('Missing wardrobe')
+        for h in (8,9,10):
+            for t in (1,2):
+                if z.read(f'realm/kingdoms/plans/{h}_{t}.dk')[:4]!=b'DHK1' or \
+                   z.read(f'realm/kingdoms/streets/{h}-{t}-L.dkr')[:4]!=b'DKR1' or \
+                   f'assets/dragonkingdoms/textures/gui/streets/{h}-{t}-l.png' not in files:
+                    raise ValueError('Missing wayside plan')
         for h,t,x,y,south,r in sites:
             if h==0:continue
             plan=z.read(f'realm/kingdoms/plans/{h}_{t}.dk')

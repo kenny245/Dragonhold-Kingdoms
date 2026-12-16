@@ -40,20 +40,26 @@ final class AtlasRoutes {
     // on a long walk. This promises neither a built road nor open shops.
     static boolean hasRelay(Convoys.Lane lane){return lane!=null&&lane.relay&&lane.halted==0;}
     static Site supply(Gazette issue,Site destination,BlockPos player,Convoys.Lane lane){
-        if(hasRelay(lane))return issue.find(3*Crown.MARKET);
         BlockPos end=destination.waypoint();
         double direct=distance(player,end),best=direct*1.16;
-        if(direct<300){
-            var market=issue.find(3*Crown.MARKET);
-            return destination.house()==Crown.HOME&&market!=null&&grade(market)<Justice.REFUSE&&
-                !hostile(Crown.HOME,Crown.MARKET)?market:null;
-        }
-        Site candidate=null;
+        var market=issue.find(3*Crown.MARKET);
+        boolean relay=hasRelay(lane);
+        if(!relay&&direct<300)return destination.house()==Crown.HOME&&market!=null&&
+            grade(market)<Justice.REFUSE&&!hostile(Crown.HOME,Crown.MARKET)?market:null;
+        // Windsalt is still the courier relay. A traveller may find a
+        // nearer counter along the same leg of the grain route.
+        Site candidate=relay?market:null;
+        double nearest=relay?distance(player,market.waypoint()):direct;
+        if(nearest<80||nearest>=direct)nearest=direct;
         for(var s:issue.chart()){
-            if(s.key()==destination.key()||s.type()!=Site.VILLAGE&&s.house()!=Crown.MARKET||
-                grade(s)>=Justice.REFUSE||hostile(Crown.HOME,s.house()))continue;
+            boolean independent=s.house()==Crown.CHAPEL||s.house()==Crown.MARKET;
+            if(s.key()==destination.key()||s.house()==Crown.WOLVES||
+               (relay? !independent||s.type()==0 : !independent&&s.type()!=Site.VILLAGE)||
+               grade(s)>=Justice.REFUSE||hostile(Crown.HOME,s.house()))continue;
             double a=distance(player,s.waypoint()),b=distance(s.waypoint(),end);
-            if(a>80&&b>80&&a<direct&&b<direct&&a+b<best){candidate=s;best=a+b;}
+            if(a<=80||b<=80||a>=nearest||b>=direct||a+b>=best)continue;
+            candidate=s;
+            if(relay)nearest=a;else best=a+b;
         }
         return candidate;
     }

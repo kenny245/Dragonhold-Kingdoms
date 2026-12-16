@@ -8,7 +8,37 @@ import net.minecraft.world.level.LevelHeightAccessor;
 import static realm.kingdoms.ForgeCheck.say;
 
 final class MapChecks {
+    // Keep the old 25 mandatory locations distinct from optional wayside stops.
+    static boolean complete(List<Site> sites){
+        return sites.stream().filter(s->s.house()<8||s.type()==0).count()==25;
+    }
+    private static void spacing(WorldChecks x,Geography plan,long seed){
+        int nearest=Integer.MAX_VALUE;
+        for(var a:plan.sites)for(var b:plan.sites)if(a.key()<b.key()){
+            x.verify(!Geography.overlap(a,b),"overlapping reservations "+seed);
+            if(a.type()==0&&a.house()<=7&&b.type()==0&&b.house()<=7)
+                nearest=Math.min(nearest,Geography.distance(a.x(),a.z(),b.x(),b.z()));
+        }
+        x.verify(nearest>=5000,"close capitals "+seed+" "+nearest);
+        say("Nearest "+seed+" gap="+nearest+" sites="+plan.sites.size());
+    }
+
     static void run(WorldChecks x,String phase)throws Exception{
+        if(phase.equals("worldMapRidgeNew")){
+            ArrivalChecks.run(x,false);
+            ArrivalChecks.ridge(x);
+            return;
+        }
+        if(phase.equals("worldMapRidge")||phase.equals("worldMapRidgeBack")){
+            if(phase.endsWith("Back")){
+                x.verify(x.watch.chart.sites.size()==25,"keep the old charter map");
+                SupplyChecks.run(x,"worldSupplyBack9");
+            }else{
+                ArrivalChecks.ridge(x);
+                SupplyChecks.run(x,"worldSupply9");
+            }
+            return;
+        }
         if(phase.equals("worldMapGates")||phase.equals("worldMapPilot")){
             ArrivalChecks.run(x,phase.endsWith("Pilot"));return;
         }
@@ -48,8 +78,11 @@ final class MapChecks {
         if(phase.equals("worldGrid")){
             var range=LevelHeightAccessor.create(world.getMinBuildHeight(),world.getHeight());
             var generator=source.getGenerator();
-            int[] successes=new int[31];
-            int complete=0;
+            int[] successes=new int[33];
+            int complete=0,measured=0;
+            // A failed seed can be repeated without changing the random stream.
+            String only=System.getenv("DK_GRID_ONLY");
+            var selected=only==null||only.isBlank()?Set.of():Set.of(only.split(","));
             var rng=new SplittableRandom(0x4d41494e4c414e44L);
             for(int i=0;i<100;i++){
                 long seed=switch(i){
@@ -60,19 +93,23 @@ final class MapChecks {
                     case 4 -> 3856929709908450773L;
                     default ->rng.nextLong();
                 };
+                if(!selected.isEmpty()&&!selected.contains(String.valueOf(i)))continue;
+                measured++;
                 long start=System.nanoTime();
                 var plan=Continent.plan(seed,seed==Crown.NORTHWIND,generator.withSeed(seed),range);
+                long ms=(System.nanoTime()-start)/1000000;
                 for(var p:plan.sites)successes[p.key()]++;
-                if(plan.sites.size()==25)complete++;
-                say("GEO sample "+i+" seed="+seed+" probes="+plan.probes+" ms="+(System.nanoTime()-start)/1000000+
+                if(plan.sites.stream().filter(p->p.house()<8||p.type()==0).count()==25)complete++;
+                spacing(x,plan,seed);
+                say("GEO sample "+i+" seed="+seed+" probes="+plan.probes+" ms="+ms+
                     " sites="+plan.sites+" scores="+plan.decisions);
             }
-            say("GEO-03 all sites "+complete+"/100 successes="+Arrays.toString(successes));
+            say("GEO-03 required "+complete+"/"+measured+" chunks="+count+" -> "+source.getLoadedChunksCount()+" successes="+Arrays.toString(successes));
             x.verify(count==source.getLoadedChunksCount(),"planner never requests chunks");
-            x.verify(complete==100,"all advertised sites on the fixed seed panel");
+            x.verify(complete==measured&&measured==(selected.isEmpty()?100:selected.size()),"all required sites on the selected worlds");
             return;
         }
-        x.verify(atlas.sites.size()==25,"25 reserved sites");
+        x.verify(complete(atlas.sites),"all original reservations");
         var set=new HashSet<Long>();
         for(var p:atlas.sites){
             say("Location "+p);

@@ -93,7 +93,8 @@ final class Continent {
         BookIO.require(tag,Tag.TAG_INT,"Version");
         BookIO.require(tag,Tag.TAG_STRING,"Generator");
         BookIO.require(tag,Tag.TAG_INT_ARRAY,"Sites");
-        if(tag.getInt("Version")!=Geography.VERSION||w.getSeed()!=tag.getLong("Seed")||
+        int version=tag.getInt("Version");
+        if(version<1||version>Geography.VERSION||w.getSeed()!=tag.getLong("Seed")||
                 !generator(g).equals(tag.getString("Generator")))throw new IOException("different generator, seed or layout");
         if(tag.contains("Format")||tag.contains("Districts")){
             BookIO.require(tag,Tag.TAG_INT,"Format");
@@ -102,7 +103,7 @@ final class Continent {
         }
         long districts=tag.getLong("Districts");
         int[] rows=tag.getIntArray("Sites");
-        if(rows.length==0||rows.length>175||rows.length%7!=0)throw new IOException("invalid map size");
+        if(rows.length==0||rows.length>7*(version==1?25:Geography.MAX_SITES)||rows.length%7!=0)throw new IOException("invalid map size");
         List<Site> result=new ArrayList<>();
         int last=-1;
         for(int i=0;i<rows.length;i+=7){
@@ -112,10 +113,13 @@ final class Continent {
             districts&=~(1L<<site.key());
             int h=site.house();
             if(h<0||h>=Crown.ALL.length||site.type()<0||site.type()>=Crown.of(h).places().length||
-               site.key()<=last||i==0&&h!=0||site.variant()<(i==0?0:1)||site.variant()>(i==0?0:h==7?3:2)||
+               version==1&&h>=8&&site.type()!=0||site.key()<=last||i==0&&h!=0||site.variant()<(i==0?0:1)||site.variant()>(i==0?0:h==7?3:2)||
                !LandGrid.inside(site.x(),site.z())||site.turn()<0||site.turn()>3||site.y()< -64||site.y()>319)
                 throw new IOException("invalid site "+site);
             for(var other:result){
+                if(version>=2&&site.type()==0&&h<=7&&other.type()==0&&other.house()<=7&&
+                    Geography.distance(site.x(),site.z(),other.x(),other.z())<Geography.MIN_CAPITAL_GAP)
+                    throw new IOException("overlapping capital hinterlands");
                 int clearance=site.envelope()+other.envelope()+32;
                 if(Math.abs(site.x()-other.x())<=clearance&&Math.abs(site.z()-other.z())<=clearance)
                     throw new IOException("two sites share a reservation");

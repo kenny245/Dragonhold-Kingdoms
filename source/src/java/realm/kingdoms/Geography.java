@@ -4,11 +4,12 @@ import java.util.*;
 
 /** Pure siting rules. One deterministic stream per permanent site. No chunk access. */
 final class Geography {
-    static final int VERSION=1, REACH=12000;
+    static final int VERSION=2, REACH=12000, MIN_CAPITAL_GAP=5000, MAX_SITES=31;
     // Relative to the player's reserved seat. Irregular distances preserve the old compass.
     private static final int[][] CENTRES={
-        {0,0},{-4740,-3990},{-840,-7850},{2250,-2770},{7160,-2080},
-        {5280,4580},{-3470,6190},{-3920,830},{-1530,-640},{460,740},{2060,1730}};
+        {0,0},{-5680,-4528},{0,-7200},{5632,-4480},{7024,1600},
+        {3104,6496},{-3104,6496},{-7024,1600},{-1530,-640},{460,740},{2060,1730}};
+    private static final int[] RIDGE_WIDTH={0,-32,32,-64,64};
     private static final int[] TURNS={0,3,0,0,1,1,2,3,3,2,1};
     private static final int[] PRIORITY={5,7,3,1,4,2,6,9,8,10};
     private static final int[][] RIM={{0,1},{-1,0},{0,-1},{1,0},{-1,-1},{1,-1},{1,1},{-1,1}};
@@ -45,14 +46,62 @@ final class Geography {
         sites.add(home);
         for(int h:PRIORITY)choose(h,0,home);
         for(int h=1;h<=7;h++){
-            int key=h*3;
-            var capital=sites.stream().filter(p->p.key()==key).findFirst().orElse(null);
+            var capital=centre(h);
             if(capital!=null){
                 choose(h,1,capital);
                 choose(h,2,capital);
             }
         }
+        // Two waypoints on each leg of the grain route. The two wolf camps
+        // are off the safe route on the western and eastern outer passes.
+        waystop(8,1,9,3,1,3);
+        waystop(9,1,9,3,2,3);
+        waystop(9,2,9,7,1,3);
+        waystop(8,2,9,7,2,3);
+        waystop(10,1,1,7,1,2);
+        waystop(10,2,4,5,1,2);
         sites.sort(Comparator.comparingInt(Plot::key));
+    }
+
+    private Plot centre(int h){
+        for(var p:sites)if(p.house==h&&p.type==0)return p;
+        return null;
+    }
+
+    private void waystop(int h,int type,int from,int to,int part,int parts){
+        var a=centre(from);var b=centre(to);
+        if(a==null||b==null)return;
+        int x=a.x+(b.x-a.x)*part/parts,z=a.z+(b.z-a.z)*part/parts;
+        var random=new Random(seed^0xf7620ceab61a44dfL*(3*h+type));
+        Option best=null;
+        for(int i=0;i<48;i++){
+            double angle=i*2.39996323+random.nextDouble()*.4;
+            int u=Math.floorDiv(x+(int)(i*18*Math.cos(angle)),16)*16+8;
+            int v=Math.floorDiv(z+(int)(i*18*Math.sin(angle)),16)*16+8;
+            if(sites.stream().anyMatch(p->distance(u,v,p.x,p.z)<(p.house<=7&&p.type==0?1600:680)))continue;
+            var choice=rate(h,type,u,v,false);
+            if(choice==null)continue;
+            // Prefer dry, level ground close to the line. A water-side
+            // warehouse and a hill camp have different siting priorities.
+            int bonus=h==9&&type==1&&choice.wet>0?550:h==10&&type==2?choice.relief*14:0;
+            int score=choice.score+bonus-i*30;
+            if(best==null||score>best.score)best=new Option(choice.plot,score,choice.relief,choice.wet);
+            if(i>=8)break;
+        }
+        if(best!=null)sites.add(best.plot);
+    }
+
+    // Until a realm is placed, leave room around its preferred centre.
+    // The final search can give up a compass bearing, never a real neighbour's gap.
+    private int nearestCapital(int h,int x,int z,boolean reserve){
+        int nearest=distance(x,z,home.x,home.z);
+        for(int other=1;other<=7;other++)if(other!=h){
+            var built=centre(other);
+            if(built!=null)nearest=Math.min(nearest,distance(x,z,built.x,built.z));
+            else if(reserve)nearest=Math.min(nearest,distance(x,z,
+                home.x+CENTRES[other][0],home.z+CENTRES[other][1]));
+        }
+        return nearest;
     }
 
     private void choose(int h,int type,Plot seat){
@@ -64,8 +113,8 @@ final class Geography {
         var pass=new ArrayList<Option>();
         // First try the regional centre, then a local ring, then a wider fallback.
         // The winner depends only on sampling in this site's canonical order.
-        for(int i=0;i<(city?128:h==9?96:48);i++){
-            if(city&&i==48&&!pass.isEmpty())break;
+        for(int i=0;i<(city?1024:h==9?96:48);i++){
+            if(city&&(i==48||i==160||i>=384)&&!pass.isEmpty())break;
             double angle=(i*2.39996323+rng.nextDouble()*.36)+TURNS[h]*Math.PI*.5;
             int reach=type==1?610+rng.nextInt(420):type==2?995+rng.nextInt(401):
                 h==9?(i==0?0:i<16?224:920):i==0?0:i<12?256+rng.nextInt(520):816+rng.nextInt(1728);
@@ -75,19 +124,25 @@ final class Geography {
             if(local)reach=618+rng.nextInt(560);
             if(city&&i>=48){
                 local=true;
-                reach=3100+rng.nextInt(5650);
-                angle=Math.atan2(az-home.z,ax-home.x)+(rng.nextDouble()-.5)*1.65;
+                // Only when the outer search is exhausted, try gaps on
+                // the inner side of the ring. Accept the first safe site.
+                reach=i<384?7600+rng.nextInt(2600):MIN_CAPITAL_GAP+rng.nextInt(10200-MIN_CAPITAL_GAP);
+                if(i<160)angle=Math.atan2(az-home.z,ax-home.x)+(rng.nextDouble()-.5)*.86;
             }
             int x=Math.floorDiv((local?home.x:ax)+(int)(reach*Math.cos(angle)),16)*16+8;
             int z=Math.floorDiv((local?home.z:az)+(int)(reach*Math.sin(angle)),16)*16+8;
             int d=distance(x,z,home.x,home.z);
-            if(d>REACH-400||city&&(d<3000||d>9000)||h==9&&(d<600||d>1200))continue;
+            if(d>REACH-400||city&&d>10200||h==9&&(d<600||d>1200))continue;
             var check=new Plot(h,type,x,0,z,0,0);
-            if(sites.stream().anyMatch(p->overlap(check,p))){conflicts++;continue;}
+            int gap=city?nearestCapital(h,x,z,i<160):Integer.MAX_VALUE;
+            if(gap<MIN_CAPITAL_GAP||sites.stream().anyMatch(p->overlap(check,p))){conflicts++;continue;}
             var candidate=rate(h,type,x,z,city);
             if(candidate==null){unsafe++;continue;}
+            if(gap<6000)candidate=new Option(candidate.plot,candidate.score-(6000-gap)/3,candidate.relief,candidate.wet);
             pass.add(candidate);
-            if(pass.size()>= (city?8:3) && (h!=5||!city||pass.stream().anyMatch(v->v.plot.variant==1)))break;
+            if(pass.size()<(city?8:3))continue;
+            if(city&&(h==5||h==7&&i<19)&&pass.stream().noneMatch(v->v.plot.variant==1))continue;
+            break;
         }
         pass.sort(Comparator.comparingInt(Option::score).reversed().thenComparingInt(o->o.plot.x).thenComparingInt(o->o.plot.z));
         if(!pass.isEmpty())sites.add(pass.get(0).plot);
@@ -107,10 +162,26 @@ final class Geography {
         return true;
     }
 
+    // Check a 128-block frontage across the inhabited ledge. The upper
+    // shelf must continue behind the break, including between the stairs.
+    boolean cliff(int x,int z,int forward,int centre){
+        int dx=RIM[forward][0],dz=RIM[forward][1];
+        for(int offset:RIDGE_WIDTH){
+            int u=x+offset*dz,v=z-offset*dx;
+            int middle=sample(u-112*dx,v-112*dz);
+            if(middle<centre+5||sample(u-160*dx,v-160*dz)<centre+10)return false;
+            if(offset==0){
+                int lower=sample(u-48*dx,v-48*dz);
+                if(lower-centre<10&&middle-lower<12)return false;
+            }
+        }
+        return true;
+    }
+
     private Option rate(int h,int type,int x,int z,boolean city){
         int center=sample(x,z);
         if(center<sea-1||center>175)return null;
-        int reach=city?204:type==1?28:21;
+        int reach=city?204:h>=8&&type!=0?34:type==1?28:21;
         int count=city?8:4;
         int low=center,high=center,wet=0,total=center;
         int[] edge=new int[count];
@@ -122,6 +193,7 @@ final class Geography {
             total+=y;
         }
         int relief=high-low;
+        if(h>=8&&type!=0&&(low<sea-9||relief>22||wet>1))return null;
         if(low<sea-30||high>195||wet>(h==5&&city?4:city?2:1)||relief>(city?88:33))return null;
         if(city&&h!=7&&relief>(h==3?40:56))return null;
         int forward=TURNS[h],drop=-1000;
@@ -133,7 +205,7 @@ final class Geography {
         int form=1;
         if(city&&h==7){
             int face=edge[forward],rear=edge[(forward+2)%4];
-            boolean backed=drop>=32&&rear-center>=11&&sample(x-RIM[forward][0]*112,z-RIM[forward][1]*112)>=center+5;
+            boolean backed=drop>=32&&rear-center>=11&&cliff(x,z,forward,center);
             form=backed?1:drop>=11?2:3;
             y=Math.max(sea,Math.min(center,Math.max(face,center-(form==1?18:form==2?13:5))));
         }else if(city&&h==5){

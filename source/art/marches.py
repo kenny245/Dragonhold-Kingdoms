@@ -724,8 +724,85 @@ class Plan:
         self.posts=[(0,0,0,13,0,6),(1,4,0,9,4,16),(2,-4,0,9,-4,16)]
         if self.h==9:self.posts[0]=(0,0,0,22,0,12)
         if self.h==10:self.posts+=[(1,0,0,20,0,28),(2,-6,0,-3,6,-3)]
+    def waystation(self):
+        # South gate, crossroads and four workhouses. Keep the last stretch
+        # clear for Discovery.rest and the market board in the game.
+        jobs={
+            (8,1):('farmer','cleric','shepherd','librarian'),
+            (8,2):('cleric','scribe','librarian','farmer'),
+            (9,1):('fisherman','cartographer','butcher','toolsmith'),
+            (9,2):('leatherworker','shepherd','butcher','cartographer'),
+            (10,1):('fletcher','butcher','leatherworker','shepherd'),
+            (10,2):('weaponsmith','mason','armorer','toolsmith')
+        }[self.h,self.kind]
+        self.ground(-25,-3,25,3)
+        self.ground(-3,-27,3,35)
+        for side in (-1,1):
+            for n,z in enumerate((-11,11)):
+                self.house(side*21,z,1 if side>0 else 3,jobs[2*n+(side>0)],n+1)
+                self.ground(side*4,z-1,side*15,z+1)
+            self.ironlamp(side*4,17)
+            self.ironlamp(side*4,-6)
+        self.sign(-3,1,29)
+        self.blockflag(4,7,28)
+        self.posts=[(0,0,0,25,0,8),(1,13,0,0,-13,0),(2,-7,0,11,7,11)]
+        if self.h==8 and self.kind==1:
+            self.windmill(0,-21)
+            for x in (-27,14):
+                self.plot(x,20,13,10)
+                self.plants(x,-28,x+12,-20)
+            for x in (-10,10):self.stall(x,5,0,2)
+        elif self.h==8:
+            with self.here(0,0,-19):self.hall(7,10,10,True)
+            for side in (-1,1):
+                for z in range(-26,11,6):self.arch(side*11,1,z,2)
+                self.line(side*11,5,-26,side*11,10,bark(self.beam,'z'))
+                self.plants(side*7,16,side*14,24)
+            self.fountain(0,5,2)
+        elif self.h==9 and self.kind==1:
+            self.belfry(0,-22,14,light=True)
+            for side in (-1,1):
+                for z in (-6,5,16):self.stall(side*10,z,0,1+z%4)
+                for x in (14,18,22):
+                    self.slabbox(side*x,-27,side*(x+2),-20,0,self.plank)
+                    self.line(side*x,1,-26,side*x,-22,'barrel')
+                    self.post(side*(x+1),-23,1,2,'hay_block')
+            self.arch(0,1,23,3)
+        elif self.h==9:
+            # The drovers' paddock opens toward the auction stalls.
+            for side in (-1,1):
+                self.stall(side*10,5,0,4)
+                self.stall(side*10,-6,0,5)
+                self.post(side*17,22,1,3,'hay_block')
+                self.line(side*12,1,-26,side*12,-15,self.fence)
+            self.line(-12,1,-26,12,-26,self.fence)
+            self.line(-12,1,-15,-2,-15,self.fence)
+            self.line(2,1,-15,12,-15,self.fence)
+            self.slabbox(-4,-24,4,-23,1,'hay_block')
+            self.fountain(0,17,2)
+        elif self.kind==1:
+            for x in (-21,-8,8,21):
+                for a in range(-4,5):
+                    self.line(x+a,5-abs(a),-27,x+a,-19,'red_wool' if x>0 else 'brown_wool')
+                    self.post(x+a,-27,1,5-abs(a),self.plank)
+                self.set(x,1,-24,lamp(False))
+            self.slabbox(-3,3,3,7,0,'cobblestone')
+            self.set(0,1,5,'campfire')
+            for x in (-2,2):self.line(x,1,4,x,6,bark('spruce','z'))
+        else:
+            self.curtain(30,5)
+            self.turret(0,-19,5,15,False,True)
+            for side in (-1,1):
+                self.turret(side*15,21,3,8,True)
+                for z in (-8,5):
+                    self.line(side*9,1,z,side*12,z,'iron_ore')
+                    self.line(side*10,2,z,side*11,z,'raw_iron_block')
+        x,z={8:(-5,25),9:(10,19),10:(8,23)}[self.h]
+        assert self.get(x,1,z)=='air' and self.get(x,2,z)=='air'
+
     def export(self):
-        if self.h>7:self.independent()
+        if self.h>7 and self.kind:self.waystation()
+        elif self.h>7:self.independent()
         elif self.kind==0:self.capital()
         elif self.kind==1:self.hamlet()
         else:self.guardhouse()
@@ -774,4 +851,4 @@ class Plan:
         print(CROWNS[self.h][-1][self.kind],len(self.cells),'blocks',len(palette),'states',len(self.beds),'beds',len(self.posts),'posts')
 if __name__=='__main__':
     for h in range(1,11):
-        for t in range(3 if h<8 else 1):Plan(h,t).export()
+        for t in range(3):Plan(h,t).export()

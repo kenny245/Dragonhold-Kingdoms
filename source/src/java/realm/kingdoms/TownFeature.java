@@ -220,7 +220,7 @@ public final class TownFeature extends Feature<NoneFeatureConfiguration> {
         }else if(entity instanceof ChestBlockEntity chest){
             if(p.districts()){Discovery.city(chest,p,level.getSeed());return;}
             if(p.variant()!=0&&p.house()==Crown.CHAPEL){
-                Discovery.assign(chest,level.getSeed(),p.house(),"1/24/abbey/"+at.asLong(),"local");return;
+                Discovery.assign(chest,level.getSeed(),p.house(),"1/"+p.key()+"/abbey/"+at.asLong(),"local");return;
             }
             var loot=p.type()==2?BuiltInLootTables.VILLAGE_ARMORER:p.house()==8?BuiltInLootTables.VILLAGE_TEMPLE:
                 p.house()==5?BuiltInLootTables.VILLAGE_FISHER:BuiltInLootTables.VILLAGE_PLAINS_HOUSE;

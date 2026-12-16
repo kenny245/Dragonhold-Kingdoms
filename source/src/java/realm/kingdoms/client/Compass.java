@@ -27,7 +27,7 @@ import static realm.kingdoms.client.AtlasNames.*;
 @Mod.EventBusSubscriber(value=Dist.CLIENT,modid=Kingdoms.ID)
 public final class Compass {
     static KeyMapping key;
-    // 0..31 are Gazette sites, 64..95 are client-only district bearings.
+    // 0..32 are Gazette sites, 64..96 are client-only district bearings.
     // FrontierBook and Standing keep their original 128 + town id convention.
     private static final int DISTRICT=64;
     public static int target=-1;

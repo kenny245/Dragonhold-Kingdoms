@@ -39,7 +39,23 @@ final class GeographyChecks {
         check(realm.launches==1&&realm.home==home&&realm.grain==grain&&realm.wood==wood&&realm.stone==stone&&
             town.residents==4&&town.stage==1,"same charter, payment and migrants");
     }
+    private static int mound(int x,int z,int back,int height){
+        return Math.max(0,height-(int)Math.hypot(x+3912,z-(824-back)));
+    }
+    private static void ridge(){
+        // Exercise the original footprint even though new capitals start farther out.
+        var seat=new Geography.Plot(0,0,0,75,0,0,0);
+        var ramp=new Geography(20261217L,seat,63,(x,z)->90+Math.max(-20,Math.min(20,(824-z)/10)));
+        var knob=new Geography(20261217L,seat,63,(x,z)->80+Math.max(mound(x,z,112,9),mound(x,z,204,36)));
+        check(!ramp.cliff(-3912,824,0,90)&&!knob.cliff(-3912,824,0,80),"ramp or isolated knob");
+        for(int k=0;k<4;k++){
+            int dx=new int[]{0,-1,0,1}[k],dz=new int[]{1,0,-1,0}[k];
+            var wall=new Geography(20261217L,seat,63,(x,z)->x*dx+z*dz< -40?120:80);
+            check(wall.cliff(0,0,k,80),"continuous shelf "+k);
+        }
+    }
     public static void main(String[] args){
+        ridge();
         var keys=new BitSet();
         for(int x=-16352;x<16384;x+=64)for(int z=-16352;z<16384;z+=64){
             int key=LandGrid.tile(x,z);
@@ -59,7 +75,7 @@ final class GeographyChecks {
         var home=new Geography.Plot(0,0,0,65,-56,0,0);
         for(var height:List.of(8,65,222)){
             var g=new Geography(42,home,63,(x,z)->height);
-            check(g.sites.size()==(height==65?25:1),"extreme "+height);
+            check(g.sites.size()==(height==65?31:1),"extreme "+height);
             if(height==65){
                 check(g.sites.stream().anyMatch(s->s.house()==7&&s.type()==0&&s.variant()==3),"iron plain");
                 check(g.sites.stream().anyMatch(s->s.house()==5&&s.type()==0&&s.variant()==2),"tide dry");
@@ -88,7 +104,11 @@ final class GeographyChecks {
             var a=new Geography(seed,home,63,terrain);
             var b=new Geography(seed,home,63,terrain);
             check(a.sites.equals(b.sites)&&a.sites.stream().filter(s->s.type()==0).count()==11,"determinism "+seed);
-            for(var p:a.sites)for(var q:a.sites)if(p.key()!=q.key())check(!Geography.overlap(p,q),"overlap");
+            for(var p:a.sites)for(var q:a.sites)if(p.key()<q.key()){
+                check(!Geography.overlap(p,q),"overlap");
+                if(p.type()==0&&q.type()==0&&q.house()<=7)
+                    check(Math.hypot(p.x()-q.x(),p.z()-q.z())>=5000,"capital spacing "+seed);
+            }
         }
         System.out.println("GEO-05 repeated rejection, protected sites, dry fallback and supply limits PASS 100 seeds in both orders");
         System.out.println("GEO-01/02/04 synthetic PASS 100 maps, "+keys.cardinality()+" parcels, "+chunks.cardinality()+" chunks");

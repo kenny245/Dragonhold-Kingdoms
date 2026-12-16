@@ -12,7 +12,7 @@ import net.minecraftforge.network.simple.SimpleChannel;
 public record Gazette(boolean north,List<Site> chart,long known,int battles,long tick,String headline,String restriction,boolean canJoin) {
     @SuppressWarnings("removal")
     private static final SimpleChannel CHANNEL=NetworkRegistry.newSimpleChannel(
-        new ResourceLocation(Kingdoms.ID,"atlas"),()->"5","5"::equals,"5"::equals);
+        new ResourceLocation(Kingdoms.ID,"atlas"),()->"6","6"::equals,"6"::equals);
     public static volatile Gazette client;
     private record Accept(){}
     public void confirm(){
@@ -45,7 +45,7 @@ public record Gazette(boolean north,List<Site> chart,long known,int battles,long
     }
     private static Gazette decode(FriendlyByteBuf in){
         boolean useMap=in.readBoolean();int n=in.readUnsignedByte();
-        if(n>25)throw new IllegalArgumentException("Bad chart length");
+        if(n>Geography.MAX_SITES)throw new IllegalArgumentException("Bad chart length");
         ArrayList<Site> cols=new ArrayList<>(n);
         for(int j=0;j<n;j++){
             var s=new Site(in.readUnsignedByte(),in.readUnsignedByte(),in.readInt(),in.readShort(),in.readInt(),in.readUnsignedByte(),in.readUnsignedByte(),in.readBoolean());

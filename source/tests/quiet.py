@@ -185,6 +185,8 @@ if __name__=='__main__':
   'woodlandOrders':[('worldWoodlandNorth','worldWoodland'),('worldWoodlandSouth','worldWoodland')],
   'pilotGates':[('worldMapPilot',)],
   'sevenGates':[('worldMapGates',)],
+  'waystops':[('worldSupplyStops','worldSupplyBackStops')],
+  'ridgeSite':[('worldMapRidgeNew',)],
   'continental':[('worldMap','worldMapReopen')],
   'missingPlan':[('worldMap',)],
   'diplomacy':[('crownPact','crownTruce','crownPeace')],

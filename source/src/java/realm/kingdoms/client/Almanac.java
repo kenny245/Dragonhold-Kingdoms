@@ -464,7 +464,9 @@ public final class Almanac extends AtlasCanvas {
     }
 
     private void mainland(PoseStack g,int hover){
-        for(int i=0;i<Crown.of(house).places().length;i++){
+        int count=Crown.of(house).places().length;
+        if(house>7&&issue.find(house*3+1)==null&&issue.find(house*3+2)==null)count=1;
+        for(int i=0;i<count;i++){
             Site s=issue.find(house*3+i);
             int y=74+i*20;
             if(s==null){
@@ -476,7 +478,7 @@ public final class Almanac extends AtlasCanvas {
             row(g,y,18,""+(i+1),place(s),bearing(p),issue.known(s),s.equals(site)||hover==s.key(),
                 target==s.key(),detail,()->navigate(s));
         }
-        if(Crown.of(house).places().length==1){
+        if(count==1){
             var lines=font.split(new TextComponent(tr("lore."+house)),PW-10);
             for(int i=0;i<Math.min(3,lines.size());i++)font.draw(g,lines.get(i),PANEL+4,97+11*i,IVORY);
         }
@@ -492,7 +494,7 @@ public final class Almanac extends AtlasCanvas {
             boolean near=distance(p)<300;
             String via;
             if(supply==null)via=tr("no.supply");
-            else if(AtlasRoutes.hasRelay(lane))via=tr("trade.via",place(supply),bearing(supply.waypoint()));
+            else if(AtlasRoutes.hasRelay(lane)&&supply.type()==0)via=tr("trade.via",place(supply),bearing(supply.waypoint()));
             else if(near&&site.house()==0)via=tr("start.supply",place(supply),bearing(supply.waypoint()));
             else via=tr("supply",place(supply));
             text(g,via,PANEL+3,174,PW-6,supply==null?MUTE:MINT);

@@ -79,6 +79,49 @@ final class ArrivalChecks {
         protects(x,"signature",o->o.getAsJsonObject("outworks").getAsJsonArray("plans").get(0).getAsJsonObject().remove("signature"));
         say("MIG-02 five truncated registers rejected twice, original files preserved");
     }
+    /** Check real blocks after decoration, including both independent flights. */
+    static void ridge(WorldChecks x)throws Exception{
+        Site fort=x.watch.chart.sites.stream().filter(p->p.house()==7&&p.type()==0).findFirst().orElseThrow();
+        x.verify(fort.variant()==1,"expected cliff site "+fort);
+        int hits=0;
+        var g=x.w.getChunkSource().getGenerator();
+        for(int side=-192;side<=192;side+=32){
+            int[] heights=new int[4];int i=0;
+            for(int depth:new int[]{204,0,-112,-204}){
+                var pos=fort.at(side,0,depth);
+                heights[i++]=g.getBaseHeight(pos.getX(),pos.getZ(),net.minecraft.world.level.levelgen.Heightmap.Types.OCEAN_FLOOR_WG,x.w)-1;
+            }
+            if(heights[3]-heights[0]>=32&&heights[3]-heights[1]>=11&&heights[2]-heights[1]>=5)hits++;
+        }
+        say("Ridge terrain "+fort+" original profile hits="+hits+"/13");
+        CityChecks.load(x,fort.at(0,19,-39),4);
+        for(int side:new int[]{-37,37})for(int d=0;d<=77;d++){
+            int h=d<=19?(d*18+9)/19:d<=39?18:18+((d-39)*20+10)/38;
+            passage(x,fort.at(side,h+1,-d));
+        }
+        for(int a=-64;a<=64;a++)passage(x,fort.at(a,19,-23));
+        var shop=new TownTrade(x);
+        shop.select(fort,"royal");
+        var entry=fort.at(0,1,160);
+        CityChecks.load(x,entry,1);
+        passage(x,entry);
+        var levels=new ArrayList<Integer>();
+        for(int d=160;d<=174;d++){
+            var p=fort.at(0,0,d);
+            levels.add(x.w.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
+                p.getX(),p.getZ()));
+        }
+        say("Ridge "+fort+" flights=2x78 gallery=129 workshop="+shop.pos+" south edge="+levels);
+    }
+    private static void passage(WorldChecks x,BlockPos feet){
+        var level=x.w;
+        x.verify(!level.getBlockState(feet.below()).getCollisionShape(level,feet.below()).isEmpty(),"support "+feet);
+        for(int n=0;n<2;n++){
+            var p=feet.above(n);
+            x.verify(level.getBlockState(p).getCollisionShape(level,p).isEmpty()&&level.getFluidState(p).isEmpty(),
+                "dry clearance "+p+" "+level.getBlockState(p));
+        }
+    }
     static void run(WorldChecks x,boolean pilot)throws Exception{
         if(pilot)records(x);
         var cities=x.watch.chart.sites.stream().filter(p->p.type()==0&&p.house()>0&&p.house()<=7&&

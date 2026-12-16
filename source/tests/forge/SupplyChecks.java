@@ -45,18 +45,23 @@ final class SupplyChecks {
         say("LOOT-01 "+p.label()+" supply="+box+" private="+back);
     }
     static void run(WorldChecks x,String phase)throws Exception{
-        int h=Integer.parseInt(phase.replace("worldSupply","").replace("Back",""));
         boolean back=phase.startsWith("worldSupplyBack");
+        boolean wayside=phase.endsWith("Stops");
+        int house=wayside?-1:Integer.parseInt(phase.replace("worldSupply","").replace("Back",""));
         var trader=new TownTrade(x);
         if(Files.isRegularFile(trader.inventory))trader.restore();
         var who=x.host.getInventory();
+        var sites=x.watch.chart.sites.stream().filter(p->wayside?p.house()>=8&&p.type()!=0:
+            p.house()==house&&(house>=8?p.type()==0:p.type()!=0)).toList();
+        x.verify(sites.size()==(wayside?6:house>=8?1:2),"outlying sites");
         if(!back){
             who.clearContent();
-            who.items.set(0,new ItemStack(h==9?Items.KELP:Items.COBBLESTONE,h==9?8:32));
+            int kelp=(int)sites.stream().filter(s->s.house()==9).count();
+            who.items.set(0,new ItemStack(Items.COBBLESTONE,(sites.size()-kelp)*16));
+            who.items.set(1,new ItemStack(Items.KELP,kelp*8));
         }
-        var sites=x.watch.chart.sites.stream().filter(p->p.house()==h&&(h>=8||p.type()!=0)).toList();
-        x.verify(sites.size()==(h>=8?1:2),"outlying sites");
         for(var p:sites){
+            int h=p.house();
             if(h>=8)stop(x,trader,p,back);
             else{
                 YardChecks.explore(x,p,back);
@@ -72,6 +77,7 @@ final class SupplyChecks {
             if(!back)trader.act(key,1,SOLD);
             else x.verify(report.wallet()>0,"kept money");
         }
+        x.verify(trader.market.book.sequence==sites.size(),"one payment per stand");
         trader.save();
         say("BLD-02 LOOT-01 "+phase+" PASS "+x.checked+" receipts="+trader.market.book.sequence+" wallet="+new Tray(x.host).total());
     }

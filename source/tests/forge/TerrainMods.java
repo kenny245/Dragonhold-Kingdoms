@@ -169,7 +169,7 @@ final class TerrainMods {
         say("Mod "+profile+" loaded="+ModList.get().isLoaded(profile)+" biomes="+variants+
             " generator="+g.getClass().getSimpleName()+" reference="+watch.chart.reference()+" status="+watch.opening);
         test.verify(ModList.get().isLoaded(profile)&&variants>0&&w.getSeed()==Long.getLong("check.seed",42L),"mod, biomes and seed");
-        test.verify(f!=null&&watch.chart.continent&&!watch.chart.reference()&&watch.chart.sites.size()==25&&f.ledger.terrain!=null,"local survey");
+        test.verify(f!=null&&watch.chart.continent&&!watch.chart.reference()&&MapChecks.complete(watch.chart.sites)&&f.ledger.terrain!=null,"local survey");
         materials();
         var m=f.sim;
         if(phase.equals("worldModTour")){

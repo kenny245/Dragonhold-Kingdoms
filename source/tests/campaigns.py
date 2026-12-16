@@ -7,7 +7,7 @@ from build import CACHE,JAR
 args=argparse.ArgumentParser()
 args.add_argument('--maps',type=int,default=100,choices=range(1,101),metavar='1..100')
 args.add_argument('--watches',type=int,default=2000)
-args.add_argument('--contours',type=Path,help='Use a CP3 contours-100.csv in place of CP2 centres.')
+args.add_argument('--contours',type=Path,help='Use the recorded capital centres of a newer survey.')
 options=args.parse_args()
 if options.watches<500:
     raise SystemExit('Use at least 500 watches for the settlement sample.')
@@ -47,7 +47,7 @@ compile_to([src/'CampaignChecks.java'],out,[jar,gson])
 data=run([J17,'-Dfile.encoding=UTF-8','-Djava.awt.headless=true','-XX:ActiveProcessorCount=2','-Xmx420M',
           '-cp',os.pathsep.join(map(str,[out,jar,gson])),'realm.kingdoms.CampaignChecks',
           layouts,str(options.maps),str(options.watches)]).stdout
-name='campaigns-cp3' if options.contours else 'campaigns'
+name='campaigns-'+options.contours.stem if options.contours else 'campaigns'
 file=QA/f'{name}-{options.maps}-{options.watches}.csv'
 file.write_bytes(data)
 rows=list(csv.DictReader(data.decode('utf-8').splitlines()))
@@ -55,3 +55,9 @@ assert len(rows)==options.maps
 for key in ('fought','taken','abandoned','recovered','withdrawn','max_blocks','max_watches','departures_over_1470'):
     values=[int(r[key]) for r in rows]
     print(key,'worlds',sum(v>0 for v in values),'sum',sum(values),'range',min(values),statistics.median(values),max(values))
+
+print('starts by period (1000, 5000, 10000, 15000, later)',
+      [sum(int(row[key]) for row in rows) for key in ('first1000','next4000','next5000','next5000b','last5000')])
+for n in (5000,10000):
+    if options.watches>=n:
+        print('no expedition over final',n,sum(int(r['last_campaign'])<=options.watches-n for r in rows))

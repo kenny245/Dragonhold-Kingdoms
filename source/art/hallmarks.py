@@ -140,5 +140,5 @@ def detail(self):
                             for k in range(-r,r+1):
                                 if abs(x)+abs(k)<=r+1 and (i>=6 or x or k):p(xx+x,i,z+k,self.leaves)
     if self.h<=7 and self.kind==0:precinct()
-    if h==8:
+    if h==8 and self.kind==0:
         medallion(0,18,1,4,'star')

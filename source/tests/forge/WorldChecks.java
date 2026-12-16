@@ -421,7 +421,7 @@ final class WorldChecks {
         verify(f!=null&&f.allowed(host)&&f.ledger.terrain!=null,"frontier for default noise "+watch.opening);
         var atlas=watch.chart;
         var seat=f.ledger.terrain.seat;
-        verify(!atlas.home&&!watch.marked&&atlas.sites.size()==25&&atlas.sites.get(0).equals(seat),"orange and all fixed sites");
+        verify(!atlas.home&&!watch.marked&&MapChecks.complete(atlas.sites)&&atlas.sites.get(0).equals(seat),"orange and all fixed sites");
         say("Seat "+seat+" initial spawn="+w.getSharedSpawnPos());
         var m=f.sim;var orange=m.realms[0];
         if(phase.equals("worldTerrain")){candidates();capital();}
@@ -511,7 +511,7 @@ final class WorldChecks {
         }
         if(phase.startsWith("worldExisting")){new ExistingWorld(this).run(phase);return;}
         if(w.getSeed()!=Crown.NORTHWIND){random(phase);return;}
-        verify(w.getSeed()==Crown.NORTHWIND&&watch.chart.sites.size()==25,"seed and atlas preserved");
+        verify(w.getSeed()==Crown.NORTHWIND&&MapChecks.complete(watch.chart.sites),"seed and atlas preserved");
         boolean legacy=phase.startsWith("worldLegacy");
         verify(watch.marked==legacy&&Files.exists(BookIO.directory(w).resolve("dragonhold.guard"))==legacy,"legacy marker");
         verify(f!=null&&f.allowed(host),"enabled for host");
