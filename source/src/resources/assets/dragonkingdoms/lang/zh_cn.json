@@ -116,6 +116,7 @@
  "dragonkingdoms.atlas.desk.law.help": "律法 H",
  "dragonkingdoms.atlas.desk.law.back": "返回 R",
  "dragonkingdoms.atlas.desk.law.case": "案由   %s",
+ "dragonkingdoms.atlas.desk.law.testimony": "有人正在报信 · 最快 %s 秒后抵达",
  "dragonkingdoms.atlas.desk.law.morale": "民心 %s / 100  ·  %s",
  "dragonkingdoms.atlas.desk.law.deeds": "功绩   %s",
  "dragonkingdoms.atlas.desk.law.notices": "各地通报",

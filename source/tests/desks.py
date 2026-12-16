@@ -60,4 +60,4 @@ for line in result.stdout.decode('utf8').splitlines():
         assert en[key].count('%s')==int(arity),key
         keys.remove(key)
 assert not keys,keys
-print('Verified',len(en),'bilingual desk and relief labels, timer rounding and malformed advice rejection')
+print('Verified',len(en),'bilingual labels, first grants, public timers, town notices and malformed advice rejection')

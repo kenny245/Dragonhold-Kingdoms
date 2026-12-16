@@ -65,20 +65,20 @@ public final class Standing extends Screen {
         });
     }
     private static String notice(Reputation.Entry p){
-        String en=switch(p.detail()){
-            case "叛军据守 · 禁止靠近"->"Rebel stronghold · Keep away";
-            case "已接通缉令 · 见面追捕"->"Warrant served · Pursuit on sight";
-            case "卫兵观察 · 报价提高"->"Under watch · Higher prices";
-            case "可通行 · 优待价"->"Open · Discount";
-            case "可通行 · 正常交易"->"Open · Normal trade";
-            case "调查中 · 身份未明"->"Investigating · Unidentified";
-            default->switch(p.grade()){
-                case Justice.WANTED->"Wanted";case Justice.EXPEL->"Exiled";
-                case Justice.REFUSE->"Trade refused";case Justice.OBSERVE->"Alert";
-                default->"Local report";
-            }+" · "+p.detail();
+        String en=switch(p.notice()){
+            case REBELS->"Rebel stronghold · Keep away";
+            case WARRANT->"Warrant served · Pursuit on sight";
+            case EXILE->"Exiled · Return in "+p.seconds()+" s · Trade in "+p.tradeSeconds()+" s";
+            case REFUSAL->"Return allowed · Trade in "+p.seconds()+" s";
+            case WATCH->"Under watch · Higher prices";
+            case DISCOUNT->"Open · Discount";
+            case OPEN->"Open · Normal trade";
+            case MESSENGER->"Warrant due in about "+p.seconds()+" s";
+            case ALARM->"Town alarm · Trade suspended for "+p.seconds()+" s";
+            case IDENTIFIED->"Identified · Alert for "+p.seconds()+" s";
+            case INVESTIGATION->"Investigating · Unidentified";
         };
-        return RoyalText.words(p.detail(),en);
+        return RoyalText.words(p.detail(),en+(p.letter()?" · Warrant en route":"")+(p.sealed()?" · Lockdown":""));
     }
     private static String reason(Reputation.Row r,boolean copper){
         if(copper?r.coins():r.pay())return I18n.get("dragonkingdoms.relief.hint");
@@ -124,7 +124,8 @@ public final class Standing extends Screen {
         ink.mid(g,ui("law.back"),428,17,59,IVORY);
         int accent=r.debt()>0||r.revolt()?RED:GOLD;
         fillBox(g,153,52,309,1,LINE);
-        ink.left(g,ui("law.case",status(r.recent())),155,61,304,accent);
+        String recent=r.timers().testimony()<0?status(r.recent()):ui("law.testimony",r.timers().testimony());
+        ink.left(g,ui("law.case",recent),155,61,304,accent);
         if(flag==0){
             String rule=status(Justice.rule(r.loyalty(),r.revolt()));
             ink.left(g,ui("law.morale",r.loyalty(),rule),155,77,191,r.loyalty()<55?RED:TEAL);
@@ -154,14 +155,16 @@ public final class Standing extends Screen {
             fillBox(g,152,yy,310,15,hot?0xff3a5054:here?0xff634729:i%2==0?0xff17292f:0xff1b3036);
             if(cursor==k)fillBox(g,152,yy,2,15,GOLD);
             ink.left(g,(target==point.key()?"→ ":here?"◆ ":"")+name,156,yy+3,84,here?GOLD:WHITE);
-            ink.left(g,state,244,yy+3,215,point.grade()>=Justice.REFUSE?RED:point.grade()==Justice.OBSERVE||point.detail().contains("在途")?GOLD:TEAL);
+            ink.left(g,state,244,yy+3,215,point.grade()>=Justice.REFUSE?RED:
+                point.grade()==Justice.OBSERVE||point.notice()==Reputation.Notice.MESSENGER?GOLD:TEAL);
             if(hot)detail=name+" · "+state+"\n"+ui("law.track");
         }
         if(count(r)==0)ink.mid(g,ui(past?"law.empty":flag==Crown.WOLVES?"law.wolves":"law.none"),307,136,298,SUB);
         fillBox(g,153,181,309,1,LINE);
         ink.left(g,r.recovery().message().getString(),155,190,304,r.debt()>0||r.revolt()?GOLD:WHITE);
         boolean urgent=flag==0&&r.loyalty()<=12&&!r.revolt();
-        String deeds=urgent?r.thanks():flag==0?ui("law.deeds",status(r.thanks())):ui("law.debt");
+        String deeds=urgent&&r.timers().riot()>=0?I18n.get("dragonkingdoms.relief.advice.riot",r.timers().riot()):
+            flag==0?ui("law.deeds",status(r.thanks())):ui("law.debt");
         boolean paying=r.pay()||r.coins();
         String hint=confirm>0?ui("law.enter"):paying&&!urgent?ui("law.choose"):deeds;
         ink.left(g,hint,155,205,302,confirm>0?GOLD:urgent?RED:SUB);

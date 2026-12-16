@@ -13,6 +13,8 @@ import static realm.kingdoms.Justice.*;
  * No witness identifiers, player list, town-assignment data or pursuit targets are sent. */
 public record Reputation(int current,int seat,String news,List<Row> rows){
     public static final int COIN_COST=800;
+    static final int MAX_BYTES=24_000;
+    private static final long MAX_SECONDS=Long.MAX_VALUE/20+1;
     /** Public decisions only. The client neither parses court prose nor advances its own timer. */
     public enum Advice {
         HELP, INACTIVE, REBELLION, RIOT, CALM, THRIVING, WOLVES, COMPENSATE, DONATE,
@@ -21,7 +23,7 @@ public record Reputation(int current,int seat,String news,List<Row> rows){
     public record Recovery(Advice kind,long value){
         Recovery(Advice kind){this(kind,0);}
         public Recovery{
-            if(value<0||value>Long.MAX_VALUE/20+1)throw new IllegalArgumentException("Bad relief value");
+            if(value<0||value>MAX_SECONDS)throw new IllegalArgumentException("Bad relief value");
         }
         static long seconds(long when,long now){
             long ticks=Math.max(0,when-now);
@@ -44,9 +46,54 @@ public record Reputation(int current,int seat,String news,List<Row> rows){
             };
         }
     }
+    /** A missing timer is distinct from a message due this second. */
+    public record Timers(long testimony,long riot){
+        public Timers{
+            if(testimony< -1||testimony>MAX_SECONDS||riot< -1||riot>MAX_SECONDS)
+                throw new IllegalArgumentException("Bad notice timer");
+        }
+        void write(FriendlyByteBuf b){b.writeVarLong(testimony+1);b.writeVarLong(riot+1);}
+        static Timers read(FriendlyByteBuf b){return new Timers(b.readVarLong()-1,b.readVarLong()-1);}
+    }
     public record Row(int score,int debt,int loyalty,int deaths,boolean revolt,long stamp,
-                      String rank,String recent,String thanks,Recovery recovery,boolean pay,boolean coins,TradeStatus coinStatus,List<Entry> towns,List<String> history){}
-    public record Entry(int key,int grade,String site,String detail){}
+                      String rank,String recent,String thanks,Timers timers,Recovery recovery,boolean pay,boolean coins,TradeStatus coinStatus,List<Entry> towns,List<String> history){}
+    public enum Notice { REBELS, WARRANT, EXILE, REFUSAL, WATCH, DISCOUNT, OPEN, MESSENGER, ALARM, IDENTIFIED, INVESTIGATION }
+    public record Entry(int key,int grade,String site,Notice notice,long seconds,long tradeSeconds,boolean letter,boolean sealed){
+        public Entry{
+            if(key<0||key>255||grade<CLEAR||grade>WANTED||seconds<0||seconds>MAX_SECONDS||
+                tradeSeconds<0||tradeSeconds>MAX_SECONDS||notice!=Notice.EXILE&&tradeSeconds!=0||
+                (letter||sealed)&&grade<REFUSE)throw new IllegalArgumentException("Bad station notice");
+        }
+        void write(FriendlyByteBuf b){
+            b.writeByte(key);b.writeByte(grade);b.writeUtf(site,40);
+            b.writeByte(notice.ordinal());b.writeVarLong(seconds);b.writeVarLong(tradeSeconds);
+            b.writeByte((letter?1:0)|(sealed?2:0));
+        }
+        static Entry read(FriendlyByteBuf b){
+            int key=b.readUnsignedByte(),grade=b.readUnsignedByte();String site=b.readUtf(40);
+            int code=b.readUnsignedByte();long seconds=b.readVarLong(),trade=b.readVarLong();
+            int flags=b.readUnsignedByte();
+            if(code>=Notice.values().length||flags>3)throw new IllegalArgumentException("Bad station code");
+            return new Entry(key,grade,site,Notice.values()[code],seconds,trade,(flags&1)!=0,(flags&2)!=0);
+        }
+        // Keep the original report available for the court and older diagnostics.
+        public String detail(){
+            String text=switch(notice){
+                case REBELS->"叛军据守 · 禁止靠近";
+                case WARRANT->"已接通缉令 · 见面追捕";
+                case EXILE->"驱逐 · "+seconds+" 秒后可返回 · "+tradeSeconds+" 秒后可交易";
+                case REFUSAL->"可返回 · 拒市还剩 "+seconds+" 秒";
+                case WATCH->"卫兵观察 · 报价提高";
+                case DISCOUNT->"可通行 · 优待价";
+                case OPEN->"可通行 · 正常交易";
+                case MESSENGER->"通缉文书在途 · 约 "+seconds+" 秒";
+                case ALARM->"全镇警报 · 暂停交易 "+seconds+" 秒";
+                case IDENTIFIED->"警戒中 · 已认出你 "+seconds+" 秒";
+                case INVESTIGATION->"调查中 · 身份未明";
+            };
+            return text+(letter?" · 文书在途":"")+(sealed?" · 封街":"");
+        }
+    }
     private record Offer(int flag,int due,long stamp,boolean coin){
         static Offer read(FriendlyByteBuf b){
             if(b.readableBytes()!=11)throw new IllegalArgumentException("Invalid relief request");
@@ -56,7 +103,7 @@ public record Reputation(int current,int seat,String news,List<Row> rows){
         }
     }
     private static final SimpleChannel BUS=NetworkRegistry.newSimpleChannel(
-            ResourceLocation.tryParse(Kingdoms.ID+":accord"),()->"3","3"::equals,"3"::equals);
+            ResourceLocation.tryParse(Kingdoms.ID+":accord"),()->"4","4"::equals,"4"::equals);
     public static volatile Reputation currentBook;
     static void register(){
         BUS.registerMessage(0,Reputation.class,Reputation::write,Reputation::read,(report,ctx)->{
@@ -79,28 +126,30 @@ public record Reputation(int current,int seat,String news,List<Row> rows){
         if((coin?row.coins:row.pay)&&realm(h))BUS.sendToServer(new Offer(h,row.debt,row.stamp,coin));
     }
     void write(FriendlyByteBuf b){
+        int start=b.writerIndex();
         b.writeByte(current);b.writeShort(seat);b.writeUtf(news,96);
         for(var r:rows){
             b.writeByte(r.score);b.writeByte(r.debt);b.writeByte(r.loyalty);
             b.writeVarInt(r.deaths);b.writeBoolean(r.revolt);b.writeLong(r.stamp);
             b.writeUtf(r.rank,32);b.writeUtf(r.recent,96);b.writeUtf(r.thanks,96);
-            r.recovery.write(b);
+            r.timers.write(b);r.recovery.write(b);
             b.writeBoolean(r.pay);b.writeBoolean(r.coins);b.writeByte(r.coinStatus.ordinal());b.writeByte(r.history.size());
             for(String line:r.history)b.writeUtf(line,96);
             b.writeByte(r.towns.size());
-            for(var t:r.towns){
-                b.writeByte(t.key);b.writeByte(t.grade);b.writeUtf(t.site,40);b.writeUtf(t.detail,96);
-            }
+            for(var t:r.towns)t.write(b);
         }
+        if(b.writerIndex()-start>MAX_BYTES)throw new IllegalArgumentException("Personal report too large");
     }
     static Reputation read(FriendlyByteBuf b){
+        if(b.readableBytes()>MAX_BYTES)throw new IllegalArgumentException("Personal report too large");
         int h=b.readByte(),here=b.readShort();String news=b.readUtf(96);
+        if(h< -1||h>10||here< -1||here>255)throw new IllegalArgumentException("Bad report location");
         List<Row> rows=new ArrayList<>();
         for(int i=0;i<11;i++){
             int score=b.readByte(),debt=b.readUnsignedByte(),loyalty=b.readByte(),dead=b.readVarInt();
             boolean rebellion=b.readBoolean();long last=b.readLong();
             String rank=b.readUtf(32),recent=b.readUtf(96),thanks=b.readUtf(96);
-            var recovery=Recovery.read(b);
+            var timers=Timers.read(b);var recovery=Recovery.read(b);
             boolean ok=b.readBoolean(),coins=b.readBoolean();
             int reason=b.readUnsignedByte();
             if(reason>=TradeStatus.values().length)throw new IllegalArgumentException("Bad relief status");
@@ -111,12 +160,12 @@ public record Reputation(int current,int seat,String news,List<Row> rows){
             int count=b.readUnsignedByte();
             if(count>36)throw new IllegalArgumentException("Bad station count");
             var local=new ArrayList<Entry>();
-            for(int k=0;k<count;k++)local.add(new Entry(b.readUnsignedByte(),b.readUnsignedByte(),b.readUtf(40),b.readUtf(96)));
-            rows.add(new Row(score,debt,loyalty,dead,rebellion,last,rank,recent,thanks,recovery,ok,coins,TradeStatus.values()[reason],List.copyOf(local),List.copyOf(history)));
+            for(int k=0;k<count;k++)local.add(Entry.read(b));
+            rows.add(new Row(score,debt,loyalty,dead,rebellion,last,rank,recent,thanks,timers,recovery,ok,coins,TradeStatus.values()[reason],List.copyOf(local),List.copyOf(history)));
         }
+        if(b.isReadable())throw new IllegalArgumentException("Trailing personal report data");
         return new Reputation(h,here,news,List.copyOf(rows));
     }
-    static String left(long when,long now){return Recovery.seconds(when,now)+" 秒";}
     private static Entry notice(Court c,Place site,UUID id,File f,long now){
         int key=site.key();
         int grade=f==null?CLEAR:f.grade(key,now);
@@ -126,27 +175,31 @@ public record Reputation(int current,int seat,String news,List<Row> rows){
         long trade=m==null?sealed:Math.max(m.tradeAt(),sealed);
         if(grade==EXPEL)c.refreshAt(m.returnAt());
         if(grade==REFUSE||grade==EXPEL)c.refreshAt(trade);
-        String info=switch(grade){
-            case WANTED->f.revolt?"叛军据守 · 禁止靠近":"已接通缉令 · 见面追捕";
-            case EXPEL->"驱逐 · "+left(m.returnAt(),now)+"后可返回 · "+left(trade,now)+"后可交易";
-            case REFUSE->"可返回 · 拒市还剩 "+left(trade,now);
-            case OBSERVE->"卫兵观察 · 报价提高";
-            default->f!=null&&f.trade(key,now)<0?"可通行 · 优待价":"可通行 · 正常交易";
+        Notice info=switch(grade){
+            case WANTED->f.revolt?Notice.REBELS:Notice.WARRANT;
+            case EXPEL->Notice.EXILE;
+            case REFUSE->Notice.REFUSAL;
+            case OBSERVE->Notice.WATCH;
+            default->f!=null&&f.trade(key,now)<0?Notice.DISCOUNT:Notice.OPEN;
         };
-        if(arriving!=Long.MAX_VALUE&&grade!=WANTED)
-            info=grade>=REFUSE?info+" · 文书在途":"通缉文书在途 · 约 "+left(arriving,now);
+        boolean letter=arriving!=Long.MAX_VALUE&&grade>=REFUSE&&grade!=WANTED;
+        boolean closed=sealed>now&&grade>=REFUSE;
+        long seconds=grade==EXPEL?Recovery.seconds(m.returnAt(),now):grade==REFUSE?Recovery.seconds(trade,now):0;
+        long tradeSeconds=grade==EXPEL?Recovery.seconds(trade,now):0;
         if(sealed>now){
             c.refreshAt(sealed);
-            if(grade<REFUSE)info="全镇警报 · 暂停交易 "+left(sealed,now);
-            else info+=" · 封街";
+            if(grade<REFUSE){info=Notice.ALARM;seconds=Recovery.seconds(sealed,now);}
             grade=Math.max(grade,OBSERVE);
-        }else if(grade<REFUSE&&arriving==Long.MAX_VALUE){
+        }else if(grade<REFUSE&&arriving!=Long.MAX_VALUE){
+            info=Notice.MESSENGER;seconds=Recovery.seconds(arriving,now);
+        }else if(grade<REFUSE){
             for(var s:c.response.alarms)if(s.local&&s.gate==key&&s.ends>now){
-                info=s.proven&&id.equals(s.culprit)?"警戒中 · 已认出你 "+left(s.ends,now):"调查中 · 身份未明";
+                info=s.proven&&id.equals(s.culprit)?Notice.IDENTIFIED:Notice.INVESTIGATION;
+                if(info==Notice.IDENTIFIED)seconds=Recovery.seconds(s.ends,now);
                 grade=Math.max(grade,OBSERVE);break;
             }
         }
-        return new Entry(key,grade,site.label(),info);
+        return new Entry(key,grade,site.label(),info,seconds,tradeSeconds,letter,closed);
     }
     static Reputation make(Court c,ServerPlayer player){
         UUID who=player.getUUID();long now=c.time();
@@ -179,12 +232,10 @@ public record Reputation(int current,int seat,String news,List<Row> rows){
                 else if(loyalty<72)recovery=new Recovery(Advice.CALM);
                 else if(loyalty>=85)recovery=new Recovery(Advice.THRIVING);
             }
-            if(h==0&&f!=null&&f.riotAt>now)thanks="距叛乱 "+left(f.riotAt,now)+"，民心必须回升到 13";
             long runner=c.law.firstReport(who,h);
-            if(runner!=Long.MAX_VALUE){
-                recent="有人正在报信 · 最快 "+left(runner,now)+" 后抵达";
-                if(debt==0)rank="待报";
-            }
+            var timers=new Timers(runner==Long.MAX_VALUE?-1:Recovery.seconds(runner,now),
+                h==0&&f!=null&&f.riotAt>now?Recovery.seconds(f.riotAt,now):-1);
+            if(timers.testimony>=0&&debt==0)rank="待报";
             if(f!=null&&f.needsRelief(h,now)){
                 var decision=owner?c.payment(player,h):Court.Payment.denied(Advice.HOST);
                 payment=decision.allowed();coins=decision.coins();coinStatus=decision.coinStatus();
@@ -196,7 +247,7 @@ public record Reputation(int current,int seat,String news,List<Row> rows){
                 recovery=new Recovery(Advice.WOLVES);
             }
             rows.add(new Row(score,debt,loyalty,f==null?0:f.dead,rebel,f==null?0:f.quoteStamp(),
-                    rank,recent,thanks,recovery,payment,coins,coinStatus,List.copyOf(towns),f==null?List.of():List.copyOf(f.history)));
+                    rank,recent,thanks,timers,recovery,payment,coins,coinStatus,List.copyOf(towns),f==null?List.of():List.copyOf(f.history)));
         }
         return new Reputation(here==null?-1:here.house(),here==null?-1:here.key(),news,List.copyOf(rows));
     }

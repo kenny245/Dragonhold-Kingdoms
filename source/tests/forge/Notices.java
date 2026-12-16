@@ -14,26 +14,50 @@ import static realm.kingdoms.Justice.*;
 final class Notices extends NoticeCase {
     Notices(Scenario a)throws Exception{super(a);}
     private void ok(boolean v,String what){a.ok(v,what);}
+    private void rejected(FriendlyByteBuf packet,String what){
+        try{Reputation.read(packet);throw new AssertionError("Accepted "+what);}
+        catch(IllegalArgumentException expected){ok(true,what);}
+    }
+    private void invalidReports(){
+        var packet=new FriendlyByteBuf(Unpooled.buffer());
+        try{
+            Reputation.make(a.c,a.hero).write(packet);
+            packet.writeByte(0);
+            rejected(packet,"trailing court data");
+            packet.clear();Reputation.make(a.c,a.hero).write(packet);
+            packet.setByte(0,11);
+            rejected(packet,"unknown current banner");
+            packet.clear();packet.writeZero(Reputation.MAX_BYTES+1);
+            rejected(packet,"oversized court packet");
+        }finally{packet.release();}
+    }
     private Reputation.Entry entry(int tick,int expected){
         var current=at(tick);
         var packet=new FriendlyByteBuf(Unpooled.buffer());
         try{
             Reputation.make(a.c,a.hero).write(packet);
+            ok(packet.readableBytes()<=Reputation.MAX_BYTES,"bounded court packet");
             var row=Reputation.read(packet).rows().get(1);
-            ok(row.towns().contains(current),"court packet");
+            ok(row.towns().contains(current)&&!packet.isReadable(),"court packet");
         }finally{packet.release();}
         ok(current.grade()==expected&&file.grade(3,a.c.time())==expected,"real grade "+tick+" "+current.detail());
         return current;
     }
     private void clock(){
+        invalidReports();
         var shop=a.add(EntityType.VILLAGER,2,0);var offer=a.deal(shop);
-        String first=entry(0,EXPEL).detail();
+        var firstEntry=entry(0,EXPEL);
+        ok(firstEntry.notice()==Reputation.Notice.EXILE&&firstEntry.seconds()==210&&firstEntry.tradeSeconds()==630,
+            "localized exile and trade deadlines");
+        String first=firstEntry.detail();
         ok(first.contains("210 秒后可返回")&&first.contains("630 秒后可交易"),"two deadlines "+first);
         ok(entry(4199,EXPEL).detail().contains("1 秒后可返回"),"ceiling near return");
         ok(a.interact(shop).isCanceled(),"trade still barred in exile");
         a.c.lastDelivery.put(id,start+4199);a.tableTime(start+4200);a.c.step();
         ok(a.c.lastDelivery.get(id)==start+4200,"exile deadline bypassed normal refresh delay");
-        String middle=entry(4200,REFUSE).detail();
+        var refused=entry(4200,REFUSE);
+        ok(refused.notice()==Reputation.Notice.REFUSAL&&refused.seconds()==420,"localized refusal deadline");
+        String middle=refused.detail();
         ok(middle.contains("可返回")&&middle.contains("420 秒"),"remaining refusal");
         ok(entry(12599,REFUSE).detail().contains("1 秒"),"ceiling near reopening");
         ok(a.interact(shop).isCanceled(),"last refused tick");
