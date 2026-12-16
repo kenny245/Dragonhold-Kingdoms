@@ -88,6 +88,7 @@
  "dragonkingdoms.market.status.occupied": "床位已占用，请稍后再来。",
  "dragonkingdoms.market.status.horse_space": "马厩交接处需要安全的三格见方空地。",
  "dragonkingdoms.market.status.unavailable": "商品尚未登记，请检查版本。",
+ "dragonkingdoms.market.horse.pending": "交马待核。请到原马匹所在处再查看。仍未恢复时保留世界和日志。",
  "dragonkingdoms.market.status.frozen": "交易待核查。请保留完整世界与日志，按商铺恢复说明核对备份，切勿单独删除账本。",
  "dragonkingdoms.market.status.checkpoint": "正在等待存档确认。请保存并重进世界后再试。",
  "dragonkingdoms.market.status.retry": "请稍后再试。",

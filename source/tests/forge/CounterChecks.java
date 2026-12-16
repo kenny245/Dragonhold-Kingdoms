@@ -176,20 +176,20 @@ final class CounterChecks {
     }
     private void race(){
         clear();
-        put(0,new ItemStack(Items.BRICK,64));put(1,new ItemStack(Items.BRICK,16));
+        put(0,new ItemStack(Items.TERRACOTTA,64));put(1,new ItemStack(Items.TERRACOTTA,16));
         var hall=counter(1,GUILD);
-        var first=act(open(hall),hall,"order_brick",9,SOLD);
+        var first=act(open(hall),hall,"order_terracotta",9,SOLD);
         var second=anotherGuest();
-        second.getInventory().items.set(0,new ItemStack(Items.BRICK,8));
+        second.getInventory().items.set(0,new ItemStack(Items.TERRACOTTA,8));
         var competing=shop.open(second,desk,hall).view();
-        ok(competing!=null&&competing.rows().get(index(competing,"order_brick")).left()==1,"last lot visible twice");
-        var other=request(competing,"order_brick",1);
-        var finalLot=request(first,"order_brick",1);
+        ok(competing!=null&&competing.rows().get(index(competing,"order_terracotta")).left()==1,"last lot visible twice");
+        var other=request(competing,"order_terracotta",1);
+        var finalLot=request(first,"order_terracotta",1);
         ok(shop.act(second,finalLot,hall).status()==MENU,"player binding");
         int receipts=shop.book.recent.size();
         ok(shop.act(p,finalLot,hall).status()==SOLD,"first to commit gets final lot");
         ok(shop.act(second,other,hall).status()==STOCK&&shop.book.recent.size()==receipts+1,"no second payout");
-        ok(new Tray(second).total()==0&&new Tray(second).amount(new ItemStack(Items.BRICK))==8,"second cargo intact");
+        ok(new Tray(second).total()==0&&new Tray(second).amount(new ItemStack(Items.TERRACOTTA))==8,"second cargo intact");
         shop.close(second.getUUID());s.w.removePlayerImmediately(second,Entity.RemovalReason.DISCARDED);
         var view=open(hall);var old=request(view,"sell_cobblestone",1);
         net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(

@@ -311,7 +311,7 @@ public final class TradeScreen extends Screen {
                 row.reason()==TradeStatus.LEVEL?tr("closed"):
                 line.kind()==Goods.Kind.CHANGE?"1 ↔ 100":money(row.unit());
             right(g,(enabled?"":"× ")+price,212,y+7,55,enabled?line.bid()?TEAL:PALE:RED);
-            if(hot)tip=name+"   "+(enabled?tr("service"+Integer.lowestOneBit(line.services()&report.services())):row.reason().message().getString());
+            if(hot)tip=name+"   "+(enabled?tr("service"+Integer.lowestOneBit(line.services()&report.services())):refusal(row));
         }
         int pages=Math.max(1,(count()+PAGE-1)/PAGE);
         if(pages>1){text(g,"◀",22,218,18,first>0?GOLD:SUB);right(g,"▶",210,218,18,first+PAGE<count()?GOLD:SUB);}
@@ -355,7 +355,11 @@ public final class TradeScreen extends Screen {
         button(g,322,202,37,21,tr("max"),lots<max(),false);
         String action=tr(waiting>0?"await":confirm>0?"confirm":exchange?"swap":line.bid()?"sell":tab==2?"take":"buy");
         button(g,364,202,131,21,(enabled?"":"× ")+action,enabled,confirm>0);
-        if(hit(364,202,131,21))tip=enabled?tr("verify"):r.reason().message().getString();
+        if(hit(364,202,131,21))tip=enabled?tr("verify"):refusal(r);
+    }
+    private static String refusal(TradeView.Row row){
+        if(row.reason()==TradeStatus.FROZEN&&row.id().equals("horse"))return tr("horse.pending");
+        return row.reason().message().getString();
     }
     private String hint(){
         if(waiting>0)return tr("await");
@@ -365,7 +369,7 @@ public final class TradeScreen extends Screen {
         if(result!=TradeStatus.OK)return result.message().getString();
         if(tab==3)return tr("route_hint");
         if(count()==0)return "";
-        if(row().reason()!=TradeStatus.OK)return row().reason().message().getString();
+        if(row().reason()!=TradeStatus.OK)return refusal(row());
         var line=line();
         return switch(line.kind()){
             case HORSE->tr("horse_info");

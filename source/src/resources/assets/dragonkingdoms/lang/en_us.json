@@ -88,6 +88,7 @@
  "dragonkingdoms.market.status.occupied": "This bed is occupied. Try later.",
  "dragonkingdoms.market.status.horse_space": "Clear a safe three by three space in the paddock.",
  "dragonkingdoms.market.status.unavailable": "Goods unavailable. Check the installed version.",
+ "dragonkingdoms.market.horse.pending": "Delivery pending. Visit the horse. If unresolved, keep the save and logs.",
  "dragonkingdoms.market.status.frozen": "Trade held for review. Keep the whole world and logs. Follow the recovery guide. Keep the ledger intact.",
  "dragonkingdoms.market.status.checkpoint": "Waiting for saved receipts. Save and reopen this world.",
  "dragonkingdoms.market.status.retry": "Try again shortly.",
