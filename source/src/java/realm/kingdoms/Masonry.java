@@ -25,8 +25,10 @@ final class Masonry {
     final ServerLevel w;
     final Map<Integer,Check> checks=new HashMap<>();
     int delay;
+    static final int INSPECTION_COLUMNS=93;
+    private static final int[] TURNS={0,1,3,2};
     private static class Check {
-        int index,wet;
+        int orientation,index,wet;
         int min=400,max=-100;
     }
     Masonry(Frontier f){front=f;w=f.world;}
@@ -85,6 +87,19 @@ final class Masonry {
         front.reserve();front.watch.court.map.refresh();front.changed();
         front.announce(t.awaitingSite()?message:"原址遇到"+cause+"，"+message);
     }
+    private boolean canTurn(Expanse.Town t){
+        return front.sim.continent&&t.virgin()&&!t.fallen()&&t.preserve.length==0&&!front.ledger.reserved(t.tile());
+    }
+    // Each facing gets a fresh, sliced inspection of the very same charter.
+    // The town's saved direction changes only after every column has passed.
+    private boolean blocked(Expanse.Town t,Check check,String cause){
+        if(check.orientation+1<TURNS.length&&canTurn(t)){
+            var next=new Check();
+            next.orientation=check.orientation+1;
+            checks.put(t.id,next);
+        }else fail(t,cause);
+        return false;
+    }
     private boolean inspect(Expanse.Town t,Charter plan){
         if(!front.ledger.newPlot(t)){
             // The server may still be draining this visit's decoration events.
@@ -92,28 +107,30 @@ final class Masonry {
             return false;
         }
         var check=checks.computeIfAbsent(t.id,k->new Check());
-        var origin=Charter.base(t);
-        int stop=Math.min(plan.surfaces.size(),check.index+93);
+        if(check.orientation!=0&&!canTurn(t)){
+            checks.remove(t.id);return false;
+        }
+        var origin=new Site(t.builder,0,t.x,t.base,t.z,(t.azimuth+TURNS[check.orientation])&3);
+        int stop=Math.min(plan.surfaces.size(),check.index+INSPECTION_COLUMNS);
         for(;check.index<stop;check.index++){
             Charter.Task job=plan.surfaces.get(check.index);
             int x=t.x+origin.dx(job.x(),job.z()),z=t.z+origin.dz(job.x(),job.z());
             var pos=new BlockPos(x,t.y,z);
             int height=top(x,z);
-            if(!withinReach(pos,height,t.y)){fail(t,"高差过大");return false;}
+            if(!withinReach(pos,height,t.y))return blocked(t,check,"高差过大");
             int ground=soil(pos,height,t.y);
             if(ground<t.y-10||ground>t.y+10){
-                fail(t,ground!=-1000?"陡坡":w.getBlockState(pos.atY(height)).is(WATER)?"深水":"旧址或巢穴");
-                return false;
+                return blocked(t,check,ground!=-1000?"陡坡":w.getBlockState(pos.atY(height)).is(WATER)?"深水":"旧址或巢穴");
             }
             check.min=Math.min(check.min,ground);check.max=Math.max(check.max,ground);
             if(w.getBlockState(pos.atY(height)).is(WATER))check.wet++;
-            if(check.wet>plan.surfaces.size()*3/10){fail(t,"水面过宽");return false;}
+            if(check.wet>plan.surfaces.size()*3/10)return blocked(t,check,"水面过宽");
         }
         if(check.index<plan.surfaces.size())return false;
         // Raise the floor a little. This reduces excavation, and keeps riverbanks dry.
         int base=Math.max(64,Math.max(t.y+1,check.max-3));
-        if(base-check.min>13){fail(t,"地基过高");return false;}
-        t.surveyed=true;t.base=base;
+        if(base-check.min>13)return blocked(t,check,"地基过高");
+        t.azimuth=origin.turn();t.surveyed=true;t.base=base;
         t.firstRound=t.fallen()?0:front.sim.turn;
         if(t.fallen())t.advanceTo=t.stage;
         checks.remove(t.id);
@@ -287,7 +304,10 @@ final class Masonry {
     }
     void advance(Expanse.Town t,Charter plan){
         if(!ready(t)||t.frozen||t.stage<=t.made||t.stage<=0||!t.fallen()&&!front.sim.active(t.occupier)||!safeCell(t))return;
-        if(!t.surveyed&&!inspect(t,plan))return;
+        if(!t.surveyed){
+            if(!inspect(t,plan))return;
+            plan=Charter.plan(t);
+        }
         if(t.base<0||t.made>=6)return;
         Site site=Charter.base(t);
         if(delay>0){delay--;return;}
