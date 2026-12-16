@@ -10,6 +10,7 @@ import net.minecraft.server.level.*;
 import net.minecraft.server.packs.repository.PackRepository;
 import net.minecraft.util.Unit;
 import net.minecraft.world.level.*;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.storage.*;
 import net.minecraftforge.common.util.FakePlayer;
 import static realm.kingdoms.ForgeCheck.say;
@@ -82,10 +83,11 @@ final class WorldChecks {
         });
         verify(ready.getAsBoolean(),actor+" did not become visible");
     }
+    static final int TOWN_RADIUS=3;
     void visit(Expanse.Town town){
         var cp=new ChunkPos(new BlockPos(town.x,town.y,town.z));
-        w.getChunkSource().addRegionTicket(TicketType.START,cp,4,Unit.INSTANCE);
-        for(int x=-3;x<=3;x++)for(int z=-3;z<=3;z++)w.getChunk(cp.x+x,cp.z+z);
+        w.getChunkSource().addRegionTicket(TicketType.START,cp,TOWN_RADIUS+1,Unit.INSTANCE);
+        for(int x=-TOWN_RADIUS;x<=TOWN_RADIUS;x++)for(int z=-TOWN_RADIUS;z<=TOWN_RADIUS;z++)w.getChunk(cp.x+x,cp.z+z);
         host.moveTo(town.x+33.5,town.y+12,town.z+.5,0,0);
         Integer id;while((id=watch.chart.growing.poll())!=null)f.ledger.growth(id);
         verify(f.works.safeCell(town),"loaded footprint");
@@ -100,7 +102,8 @@ final class WorldChecks {
         server.managedBlock(()->done.get()||System.nanoTime()>until);
         verify(done.get(),"queued decoration callbacks");
     }
-    private void surfaceEvidence(Expanse.Town t){
+    private Map<BlockPos,BlockState> surfaceEvidence(Expanse.Town t){
+        var marked=new HashMap<BlockPos,BlockState>();
         int min=512,max=-128,wet=0,far=0,tall=0;
         var unfamiliar=new TreeMap<String,Integer>();
         var base=Charter.base(t);
@@ -113,12 +116,16 @@ final class WorldChecks {
             while(surface>=t.y-11){
                 var state=w.getBlockState(new BlockPos(x,surface,z));
                 if(Masonry.cover(state)){surface--;continue;}
-                if(!Masonry.filler(state))unfamiliar.merge(state.getBlock().toString(),1,Integer::sum);
+                if(!Masonry.filler(state)){
+                    unfamiliar.merge(state.getBlock().toString(),1,Integer::sum);
+                    marked.put(new BlockPos(x,surface,z),state);
+                }
                 break;
             }
             min=Math.min(min,surface);max=Math.max(max,surface);
         }
         say("Ground "+min+".."+max+" wet="+wet+" cliffs="+far+" tall="+tall+" non-soil="+unfamiliar);
+        return marked;
     }
     private void moveWorkers(Expanse.Town t){
         var area=new net.minecraft.world.phys.AABB(new BlockPos(t.x,t.y,t.z)).inflate(38);
@@ -141,10 +148,27 @@ final class WorldChecks {
         for(int attempt=0;attempt<6;attempt++){
             visit(t);
             int key=t.tile();boolean sawCrew=false;
-            if(!t.surveyed)surfaceEvidence(t);
+            var realm=f.sim.realms[t.builder];
+            int stage=t.stage,people=t.residents,launches=realm.launches,home=realm.home;
+            int grain=realm.grain,wood=realm.wood,stone=realm.stone;
+            int facing=t.azimuth,locked=t.surveyed?facing:-1,loaded=w.getChunkSource().getLoadedChunksCount();
+            Map<BlockPos,BlockState> marked=Map.of();
+            if(!t.surveyed){
+                var biome=w.getBiome(new BlockPos(t.x,t.y,t.z)).unwrapKey().orElseThrow().location();
+                say("Inspection "+(attempt+1)+" "+biome+" slope="+t.slope+" water="+t.water+" score="+t.score);
+                marked=surfaceEvidence(t);
+            }
             for(int tick=0;tick<3500&&t.tile()==key&&t.made<t.stage&&!t.frozen;tick++){
                 clock(1);
                 f.buildNext(w.getGameTime());
+                if(t.tile()==key){
+                    if(locked>=0)verify(t.azimuth==locked,"cannot turn after the first approval");
+                    else if(!t.surveyed)verify(t.azimuth==facing&&t.virgin(),"no early turn or partial earthwork");
+                    else{
+                        locked=t.azimuth;
+                        verify(loaded==w.getChunkSource().getLoadedChunksCount(),"inspection never loads other chunks");
+                    }
+                }
                 if(t.made==0&&t.cursor>0&&!sawCrew){
                     var builders=new ArrayList<String>();
                     for(var body:w.getAllEntities())if(body instanceof Pioneer p&&p.project==t.id&&p.peer==0)
@@ -160,8 +184,15 @@ final class WorldChecks {
                 }
             }
             say("Work "+t.name+" stage="+t.stage+" made="+t.made+" cursor="+t.cursor+" hold="+t.hold+" reason="+t.reason);
-            if(t.tile()!=key&&!host.messages.isEmpty())say("Reroute "+host.messages.get(host.messages.size()-1));
-            if(t.tile()==key){
+            for(var block:marked.entrySet())
+                verify(w.getBlockState(block.getKey())==block.getValue(),"protected column changed at "+block.getKey());
+            if(locked>=0&&locked!=facing)say("Turned "+facing+" -> "+locked+" retained blocks="+marked.size());
+            verify(t.stage==stage&&t.residents==people&&realm.launches==launches&&realm.home==home&&
+                realm.grain==grain&&realm.wood==wood&&realm.stone==stone,"same paid charter and supplies");
+            if(t.tile()!=key){
+                verify(t.virgin()&&f.sim.rejected.contains(key),"relocate only before the first write");
+                if(!host.messages.isEmpty())say("Reroute "+host.messages.get(host.messages.size()-1));
+            }else{
                 if(t.made<t.stage){
                     var task=Charter.plan(t).phases.get(t.made+1).get(t.cursor);
                     var at=Charter.base(t).at(task.x(),task.y(),task.z());
@@ -192,16 +223,26 @@ final class WorldChecks {
         }
         int receipts=t.hauls;
         var last=t.loads[0].state;
+        Pioneer farmer=null;
+        Expanse.LocalLoad carried=null;
         for(int tick=0;tick<3200&&r.grain==80;tick++){
             clock(1);moveWorkers(t);
             if(tick%20==0){f.workers.clear();f.workers.collect(t,plan);f.causeway.build(t);}
             if(tick==0)awaitEntity("farmer",()->farmers(t).stream().anyMatch(p->w.isPositionEntityTicking(p.blockPosition())));
+            if(tick%20==0&&t.loads[0].pending()){
+                var hands=farmers(t).stream().filter(p->p.assignment==t.loads[0]).toList();
+                verify(hands.size()==1&&(farmer==null||farmer==hands.get(0))&&(carried==null||carried==t.loads[0]),
+                    "one farmer carrying the original grain lot");
+                farmer=hands.get(0);carried=t.loads[0];
+            }
             if(tick==0||last!=t.loads[0].state||tick==3199)farmReport(t,tick);
             last=t.loads[0].state;
         }
         var grain=t.loads[0];
         say("Registered "+t.households+" households, grain 80 -> "+r.grain+" road="+t.lane+
             " grain receipt="+grain.state+" total receipts="+t.hauls);
+        verify(farmer!=null&&farmer.assignment==null&&farmers(t).contains(farmer)&&carried==grain,
+            "same farmer unloaded the original grain lot");
         verify(r.grain==82&&t.hauls>receipts&&grain.state==Expanse.LocalLoad.State.RECEIVED&&
             grain.amount==2&&grain.owner==t.occupier&&!f.sim.deposit(t,grain,t.occupier),"physical grain receipt only once");
         host.moveTo(.5,86,-56.5,0,0);
