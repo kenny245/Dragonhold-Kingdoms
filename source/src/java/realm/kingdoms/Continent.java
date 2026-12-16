@@ -5,6 +5,7 @@ import java.util.*;
 import java.nio.file.*;
 import net.minecraft.nbt.*;
 import net.minecraft.world.level.LevelHeightAccessor;
+import net.minecraft.world.level.biome.BiomeManager;
 import net.minecraft.world.level.biome.Biomes;
 import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.levelgen.Heightmap;
@@ -20,19 +21,22 @@ final class Continent {
         var initial=north?new net.minecraft.core.BlockPos(0,86,-56):g.climateSampler().findSpawnPosition();
         int x=initial.getX(),z=initial.getZ();
         if(Math.abs(x)>2048||Math.abs(z)>2048)x=z=0;
+        var biomes=new BiomeManager(g,BiomeManager.obfuscateSeed(seed));
         var sampler=new Geography.Ground(){
             public int height(int a,int b){
                 return g.getBaseHeight(a,b,Heightmap.Types.OCEAN_FLOOR_WG,height)-1;
             }
             public boolean water(int a,int b,int surface){
-                // Frozen oceans can grow packed ice above a warm base column
-                // when the surface is built. Keep that ice out of the inlet.
-                var biome=g.getNoiseBiome(a>>2,surface>>2,b>>2);
-                if(biome.is(Biomes.FROZEN_OCEAN)||biome.is(Biomes.DEEP_FROZEN_OCEAN))return false;
                 var column=g.getBaseColumn(a,b,height);
                 return column.getBlock(surface).is(net.minecraft.world.level.block.Blocks.WATER)&&
-                    column.getBlock(surface+1).isAir()&&column.getBlock(surface+2).isAir()&&
-                    !biome.value().coldEnoughToSnow(new net.minecraft.core.BlockPos(a,surface,b));
+                    column.getBlock(surface+1).isAir()&&column.getBlock(surface+2).isAir();
+            }
+            public boolean freezes(int a,int b,int surface){
+                // Frozen oceans can grow packed ice even in warm patches.
+                var pos=new net.minecraft.core.BlockPos(a,surface,b);
+                var biome=biomes.getBiome(pos);
+                return biome.is(Biomes.FROZEN_OCEAN)||biome.is(Biomes.DEEP_FROZEN_OCEAN)||
+                    biome.value().coldEnoughToSnow(pos);
             }
         };
         int sx=x,sz=z,y=north?86:sampler.height(x,z),sea=g.getSeaLevel();

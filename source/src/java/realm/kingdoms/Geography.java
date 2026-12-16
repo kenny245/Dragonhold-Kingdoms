@@ -15,6 +15,7 @@ final class Geography {
     interface Ground {
         int height(int x,int z);
         default boolean water(int x,int z,int surface){return height(x,z)<surface;}
+        default boolean freezes(int x,int z,int surface){return false;}
     }
     record Plot(int house,int type,int x,int y,int z,int turn,int variant){
         int key(){return 3*house+type;}
@@ -93,13 +94,15 @@ final class Geography {
         decisions.add(new Review(key,List.copyOf(pass.subList(0,Math.min(pass.size(),3))),conflicts,unsafe));
     }
 
-    // Five adjacent lanes must meet the natural shore, including the
-    // intervening cells. A wet endpoint alone can conceal a sand bar.
+    // Check the five lanes from the natural shore back to the inner dock.
+    // The harbour supplies its own water up to 303, but not its own climate.
     boolean channel(int x,int z,int direction){
         int dx=RIM[direction][0],dz=RIM[direction][1];
-        for(int a=304;a<=308;a++)for(int b=-2;b<=2;b++){
+        for(int a=308;a>=2;a--)for(int b=-2;b<=2;b++){
+            int u=x+a*dx+b*dz,v=z+a*dz-b*dx;
             probes++;
-            if(!ground.water(x+a*dx+b*dz,z+a*dz-b*dx,sea-1))return false;
+            if(a>303&&!ground.water(u,v,sea-1))return false;
+            if(ground.freezes(u,v,sea-1))return false;
         }
         return true;
     }

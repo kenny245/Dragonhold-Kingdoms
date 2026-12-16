@@ -29,8 +29,10 @@ final class ArrivalChecks {
         var shoulder=site.at(7,1,292);
         CityChecks.load(x,shoulder,2);
         x.verify(Watch.clear(x.w,shoulder),"clear quay");
-        for(int z=292;z<=308;z++){
-            int span=z<=303?6:2;
+        // The last water gate failure was inside the city, 120 blocks
+        // beyond a passable centre line at the mouth. Check the full route.
+        for(int z=2;z<=308;z++){
+            int span=z>=292&&z<=303?6:2;
             for(int i=-span;i<=span;i++){
                 var pos=site.at(i,-1,z);
                 x.verify(x.w.getFluidState(pos).is(FluidTags.WATER),"wet entrance "+pos+" found "+x.w.getBlockState(pos));
@@ -41,7 +43,7 @@ final class ArrivalChecks {
             }
         }
         var mouth=site.at(0,-1,308);
-        say("GEO-04 physical shore 156 authored source columns and 25 natural cells, two clear above at "+
+        say("GEO-04 physical shore 1606 authored columns and 25 natural cells, two clear above at "+
             mouth+" biome="+x.w.getBiome(mouth).unwrapKey().map(k->k.location().toString()).orElse("?"));
         return true;
     }
