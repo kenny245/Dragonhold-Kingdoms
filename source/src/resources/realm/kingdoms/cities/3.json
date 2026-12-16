@@ -1,10 +1,10 @@
 [
   {
-    "blocks": 458459,
+    "blocks": 458464,
     "columns": 231110,
     "files": {
-      "3-0-A.dki": "8d1852df3caa64c3c327e0974255669977f555c871cef5c0d060328d03060bce",
-      "3-0-A.dks": "c961a679acebce022e594fcc7c9ef7c6ba4847c3feb2814dedd112bff0438c52"
+      "3-0-A.dki": "7d8f4e9974362a97ca719f6f2a83291aae103958e511901c6598af469d0170dc",
+      "3-0-A.dks": "d5a57b3578802d8d3eb3a08d411d8b10def1f09e64ae1a5732d56da6898012ec"
     },
     "house": 3,
     "markers": {
@@ -30,11 +30,11 @@
     "variant": "A"
   },
   {
-    "blocks": 459956,
+    "blocks": 459961,
     "columns": 231110,
     "files": {
-      "3-0-B.dki": "0d075f80ab8ef84157012ffb6d323e7d3fed030730ff5471130fc9cbdaba07c8",
-      "3-0-B.dks": "20e79a4d23fa81c3f0a0f2dd5ac780a913708b47ba745b581185df03152fbdd3"
+      "3-0-B.dki": "65c299f4f84a62a21839bb19ef767b5eb2b4642d0388a3777fbbd6b19fec3998",
+      "3-0-B.dks": "f929ed67dc75c2e052a735f8f72d1e16aef06dfc19e3d3e1d97eaf108073d6a3"
     },
     "house": 3,
     "markers": {

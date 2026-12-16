@@ -239,12 +239,10 @@ def shop(p, service, job, i):
         flour(p, -8, 2, 2)
     else:
         counter(p, service, service, 'corners', -6, 2)
-    if service in ('inn','bread','books'):
-        p.line(-8, 1, 5, -4, 5, stair('oak', 'south'))
-    else:
-        # Two short benches leave a direct approach to the counter.
-        for x in (-9,-4):
-            p.line(x,1,6,x+1,6,stair('dark_oak','south'))
+    # Keep the existing bench footprint so the same street map also
+    # works in quarters that were built before the interior pass.
+    seat='oak' if service in ('inn','bread','books') else 'dark_oak'
+    p.line(-8, 1, 5, -4, 5, stair(seat,'south'))
     p.line(-9, 1, 8, -4, 8, slab('oak', True))
     p.set(-9, 1, 8, OAK)
     p.set(-9, 2, 8, lamp(False))
