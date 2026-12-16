@@ -14,6 +14,20 @@ final class MapChecks {
         }
         var world=x.w;
         var atlas=x.watch.chart;
+        if(phase.startsWith("worldMapMissing")){
+            // The entire subdirectory was omitted from this copy. Never expose
+            // a legacy chunk owner to TownFeature, even before a player tick.
+            var folder=BookIO.directory(world).resolve(Continent.NAME);
+            x.verify(Opening.recorded(world)&&java.nio.file.Files.notExists(folder),"incomplete continental backup");
+            var duplicate=atlas.sites.stream().filter(s->s.house()==3&&s.type()==0).findFirst().orElse(null);
+            x.verify(atlas.broken&&atlas.sites.isEmpty()&&atlas.atChunk(56,-102)==null,
+                "lost mainland plan published a second capital: "+duplicate);
+            Watch.accept(x.host);
+            x.verify(x.watch.opening==Opening.DAMAGED&&x.watch.frontier==null&&x.watch.court==null&&
+                !atlas.recording&&java.nio.file.Files.notExists(folder),"no new planning or admission on a missing map");
+            say("MIG-02 "+phase+" PASS missing mainland directory, no replacement sites");
+            return;
+        }
         if(phase.equals("worldMapOld")){
             var expected=java.nio.file.Path.of(System.getProperty("check.sandbox"),"legacy.txt");
             x.verify(!atlas.continent&&x.f!=null&&!x.f.sim.continent,"do not migrate original layout");
