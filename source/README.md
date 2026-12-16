@@ -1,6 +1,6 @@
 # 龙冠诸国 P4 · 从源码复建 / Rebuilding the P4 candidate
 
-[第一次远行](P4-PLAY.md) · [检查点](P4.md) · [迁移和回退](P4-MIGRATION.md) · [七国与腹地](P4-CITIES.md) · [交易和恢复](P4-MARKET.md) · [边镇](P4-BORDER.md) · [王廷](DYNASTIES.md) · [图形试验](tests/visits/README.md) · [MIT](LICENSE)
+[候选版验收](P4-ACCEPTANCE.md) · [第一次远行](P4-PLAY.md) · [检查点](P4.md) · [迁移和回退](P4-MIGRATION.md) · [七国与腹地](P4-CITIES.md) · [交易和恢复](P4-MARKET.md) · [边镇](P4-BORDER.md) · [王廷](DYNASTIES.md) · [图形试验](tests/visits/README.md) · [MIT](LICENSE)
 
 本工作分支的版本为 `1.2.3-p4-cp10`。为候选包单列[校验文件](P4.sha256)。[正式版 1.2.3](https://github.com/kenny245/Dragonhold-Kingdoms/releases/tag/v1.2.3) 与仓库根目录的 `SHA256SUMS` 保留作基线。要重建较早的检查点，请使用该次提交中的说明与版本号。
 
