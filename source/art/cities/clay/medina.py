@@ -51,7 +51,7 @@ def shade(p):
         living(p,'water_carrier',SHADE,'leatherworker',9,8,'jars','patio')
     with p.here(-31,0,201):
         well(p)
-    for x,z,h in ((-42,190,10),(-25,211,9),(-4,211,8),(8,217,7),(-61,183,7)):
+    for x,z,h in ((-42,190,10),(-21,211,9),(-4,211,8),(8,217,7),(-61,183,7)):
         palm(p,x,z,h)
         light(p,x-3,z+3)
     # The folded lane, bounded on the left by a perforated earth wall, frames

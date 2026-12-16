@@ -221,7 +221,7 @@ def channels(p):
             reach(p,end-begin,tuple((z-begin,w) for z,w in bridges),
                   tuple(z-begin for z in exits))
     for x,start,end,cross in ((-249,-249,-43,(-221,-181,-141,-125,-69)),
-                              (-163,-163,-43,(-141,-69))):
+                              (-163,-163,-43,(-141,-125,-69))):
         z = 122 if start==-249 else 5
         with p.here(x,0,z,3):
             reach(p,end-start,tuple((a-x,3) for a in cross),

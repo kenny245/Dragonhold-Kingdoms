@@ -87,6 +87,7 @@ def village(p):
 def keep(p):
     p.line(-27,0,-27,27,26,'sandstone' if p.variant=='A' else 'stone_bricks')
     p.line(-3,0,-29,3,29,PAVE)
+    p.line(-18,0,26,-8,28,CUT)
     p.line(-26,0,3,26,7,CUT)
     for x in (-3,3):
         p.line(x,0,-29,x,29,TILE)
