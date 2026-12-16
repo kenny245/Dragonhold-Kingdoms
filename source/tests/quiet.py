@@ -71,6 +71,7 @@ def launch(ice=False,phase='full',saved=None):
       mix=json.loads(content)
       assert mix['package']=='realm.kingdoms.mixin' and 'FixtureHost' not in mix['mixins']
       mix['mixins'].append('FixtureHost')
+      if phase=='worldSlices':mix['mixins'].extend(['PageTimer','FeatureTimer'])
       if phase in ('crownTradeBag','crownTradeHorse','crownTradeRoom'):mix['mixins'].append('TradeCut')
       content=json.dumps(mix).encode()
      copy.writestr(member,content)
@@ -185,7 +186,7 @@ if __name__=='__main__':
   'books':[('guard0','guard1','guard2'),('all0',),('noBackup0',)],
   'sites':[('sites0','sites1','sites2')]
  }
- single={'crownDesk','worldCampaigns','crownTrade','crownTradeWalk','cityAssets','discoveries','worldSpacing','worldWoodland','worldSurface','worldCitySky','worldGrid','worldBaseline','worldSlope','worldProfile','worldTerrain','full','scale','atlas','yielding','royals','crownLand','crownTax','crownWrits','crownService','regicide','crownPlayer',
+ single={'crownDesk','worldCampaigns','crownTrade','crownTradeWalk','cityAssets','discoveries','worldSpacing','worldWoodland','worldSurface','worldCitySky','worldGrid','worldBaseline','worldSlope','worldProfile','worldSlices','worldTerrain','full','scale','atlas','yielding','royals','crownLand','crownTax','crownWrits','crownService','regicide','crownPlayer',
          'crownReview','capitalFresh','capitalBeds','capitalTravel','towns','claims','notices','ownerOrders',
          'netherBorder','auditSites','walls','routes','crew','cargo','types','loss','border','homeTrade','compile'}
  args=[arg for arg in sys.argv[1:] if arg not in ('ice','reuse')] or ['full']

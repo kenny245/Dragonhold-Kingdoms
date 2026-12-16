@@ -504,6 +504,7 @@ final class WorldChecks {
         if(phase.equals("worldBaseline")){BaselineAtlas.visit(this);return;}
         if(phase.startsWith("worldBranch")){BranchWorld.run(this,phase);return;}
         if(phase.equals("worldSlope")){slope();return;}
+        if(phase.equals("worldSlices")){SliceChecks.run(this);return;}
         if(phase.equals("worldProfile")){new ProfileCheck(this).run();return;}
         if(phase.startsWith("worldMod")||Set.of("worldFlat","worldNoStructures","worldLarge","worldSingle").contains(phase)){
             new TerrainMods(this).run(phase);return;
