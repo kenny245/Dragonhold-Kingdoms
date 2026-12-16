@@ -1,6 +1,6 @@
 """Courtyard houses and working lodgings, also used in the village and pass."""
 from marches import bark, front, lamp, slab, stair
-from .masonry import (COPPER, GOLD, GRILLE, INDIGO, LAMP, LIME, PINE, SIDES, STONE, VIOLET, WHITE,
+from .masonry import (COPPER, GOLD, GRILLE, INDIGO, KEEP, LAMP, POST, LIME, PINE, SIDES, STONE, VIOLET, WHITE,
                       WOOD, arch, cache, desk, door, flight, pendant, resident, screen, shell,
                       star)
 
@@ -38,6 +38,88 @@ def specimen(p, job, x, z, y=1):
     p.set(x+2, y+3, z, lamp(False))
 
 
+def work_bay(p, job, district):
+    """Keep the west bed and the path from the door to the stairs clear."""
+    if job == 'cartographer':
+        # A survey table. Coastal charts in the capital, a river at the pass.
+        p.line(-4, 1, -2, -2, 2, PINE)
+        for i, shore in enumerate((1, 2, 2, 3, 2)):
+            z = i-2
+            for x in range(3):
+                water = x == shore%3 if district == KEEP else x >= shore
+                p.set(x-4, 2, z, ('light_blue' if water else 'white')+'_carpet')
+        p.set(-4, 2, -2, lamp(False))
+        p.set(-3, 2, 1, 'yellow_carpet')
+        p.line(-4, 1, 3, -3, 3, stair('spruce', 'south'))
+    elif job == 'librarian':
+        # A private reader's carrel, flanked by the books in current use.
+        p.fill(-3, 1, -2, -3, 3, 2, 'bookshelf')
+        p.line(-3, 4, -2, -3, 2, slab('spruce'))
+        p.line(-2, 1, -1, -2, 1, slab('dark_oak', True))
+        p.set(-2, 2, -1, lamp(False))
+        p.set(-2, 2, 1, 'white_carpet')
+        p.set(-1, 1, 0, stair('spruce', 'east'))
+    elif job == 'scribe':
+        # Press, paper stack and the next unbound volume.
+        for z in (-2, 2):
+            p.post(-3, z, 1, 4, bark('spruce'))
+        p.line(-3, 4, -1, -3, 1, bark('spruce', 'z'))
+        p.line(-3, 1, -1, -3, 1, WOOD)
+        p.set(-3, 3, 0, 'dark_oak_fence')
+        p.set(-3, 2, 0, slab('spruce', True))
+        p.set(-3, 2, -1, 'white_wool')
+        p.set(-3, 2, 1, 'red_carpet')
+    elif job in ('shepherd', 'leatherworker'):
+        # Low rolling frame. Hides have a different cut from lengths of cloth.
+        cloth = job == 'shepherd'
+        for z in (-2, 2):
+            p.post(-3, z, 1, 4, bark('dark_oak'))
+        for y in (1, 4):
+            p.line(-3, y, -1, -3, 1, bark('birch', 'z'))
+        for z in (-1, 0, 1):
+            hue = ('cyan', 'white', 'purple')[z+1] if cloth else 'brown'
+            p.post(-3, z, 2 if cloth or not z else 3, 3, hue+'_wool')
+        p.line(-2, 1, -1, -2, 1, slab('spruce'))
+    elif job == 'cleric':
+        # An ink maker dries the flowers under the hanging shelf.
+        p.line(-3, 1, -2, -3, 2, WOOD)
+        p.line(-3, 4, -2, -3, 2, bark('spruce', 'z'))
+        for z, sample in enumerate(('potted_allium', 'potted_poppy', 'flower_pot',
+                                    'amethyst_block', 'potted_cornflower'), -2):
+            p.set(-3, 2, z, sample)
+        for z in (-2, 2):
+            p.set(-3, 5, z, 'chain')
+        p.set(-3, 3, 0, lamp())
+    elif job in ('mason', 'toolsmith'):
+        # A cut-glass panel under test, or a set of copper height standards.
+        p.line(-4, 1, -2, -3, 2, STONE)
+        for z in range(-2, 3):
+            if job == 'mason':
+                p.post(-4, z, 2, 4, 'light_blue_stained_glass')
+                p.set(-4, 3, z, LAMP if not z else 'magenta_stained_glass')
+                p.set(-3, 2, z, slab('quartz'))
+            else:
+                p.post(-4, z, 2, 4-abs(z), COPPER)
+                p.set(-3, 2, z, 'lightning_rod' if z%2 else slab('waxed_cut_copper'))
+    elif job == 'fletcher':
+        for z in (-2, 2):
+            p.post(-3, z, 1, 3, bark('spruce'))
+        p.line(-3, 3, -1, -3, 1, bark('dark_oak', 'z'))
+        p.line(-3, 1, -1, -3, 1, PINE)
+        if district == POST:
+            p.line(-3, 2, -1, -3, 1, 'white_wool')
+            p.set(-3, 2, 0, 'brown_wool')
+        else:
+            p.line(-3, 2, -1, -3, 1, 'stripped_birch_log axis=z')
+            p.line(-2, 1, -1, -2, 1, slab('dark_oak'))
+    else:
+        # Produce sorting. No additional containers or job sites.
+        p.line(-3, 1, -2, -3, 2, PINE)
+        for z in (-2, -1, 1):
+            p.set(-3, 2, z, 'pumpkin' if z%2 else 'melon')
+        p.set(-3, 2, 2, lamp(False))
+
+
 def dwelling(p, key, district, job, w=7, d=6, form='flat', upper=False,
              partner=None, find=None, porch=0, public=False):
     """A screened sleeping cell, work niche, communal food table and optional upper room."""
@@ -58,7 +140,19 @@ def dwelling(p, key, district, job, w=7, d=6, form='flat', upper=False,
     screen(p, 1-w, 3-d, 3 if w < 7 else 4)
     p.set(1-w, 1, d-1, WOOD)
     p.set(1-w, 2, d-1, lamp(False))
-    p.line(-1, 1, -1, 1, 1, 'purple_carpet' if form == 'vault' else 'cyan_carpet')
+    work_bay(p, job, district)
+    if job in ('mason', 'toolsmith', 'fletcher'):
+        p.line(0, 0, 2-d, 0, d-3, STONE)
+        for z in (-2, 2):
+            p.set(0, 0, z, COPPER)
+    elif job in ('scribe', 'librarian', 'cartographer'):
+        star(p, 0, 0, size=2)
+        pendant(p, 0, 6, 0, 2)
+    else:
+        for x in (-1, 0, 1):
+            p.line(x, 1, -2, x, 2, 'purple_carpet' if form == 'vault' else 'cyan_carpet')
+            for z in (-2, 2):
+                p.set(x, 1, z, 'yellow_carpet' if not x else 'white_carpet')
     kitchen(p, -1, 1-d)
     specimen(p, job, 2-w, d-1)
     p.set(2, 1, 2, stair('dark_oak', 'east'))
