@@ -270,6 +270,9 @@ final class CounterChecks {
         ok(horses.size()==1&&horses.get(0).isTamed()&&p.getUUID().equals(horses.get(0).getOwnerUUID()),"single owned horse");
         var horse=horses.get(0);
         ok(shop.book.mounts.containsKey(horse.getUUID()),"payment still needs independent delivery proof");
+        shop.book.witnessed(horse.getUUID(),vendor.getUUID());
+        shop.book.witnessed(vendor.getUUID(),p.getUUID());
+        ok(shop.book.mounts.containsKey(horse.getUUID()),"wrong owner or different horse cannot settle delivery");
         var charged=balance();var issued=shop.book.sequence;
         horse.kill();
         ok(!horse.isAlive()&&!shop.book.mounts.containsKey(horse.getUUID())&&balance()==charged&&issued==shop.book.sequence,
