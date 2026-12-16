@@ -73,6 +73,9 @@ def assembly(p):
         with p.here(0,0,0,turn):
             portal(p)
     gallery(p)
+    for s in SIDES:
+        p.line(s*13,14,-10,s*13,-7,SILL)
+        pendulum(p,s*13,-7,14)
     hearth(p,sample=False)
     p.mark('door','winter_hall',(0,1,28),'assembly',district='hall')
     p.mark('sight','snow_rack',(-10,1,21),'vestibule',district='hall')
