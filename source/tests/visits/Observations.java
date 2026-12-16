@@ -32,7 +32,7 @@ final class Observations {
                 var f=Watch.border(w);
                 int n=0,cursor=0;
                 if(f!=null)for(var t:f.sim.towns)if(t.made<t.stage){n++;cursor+=t.cursor;}
-                String extra=f==null?"inactive":legacy()?"legacy":extra(f);
+                String extra=f==null?"inactive":legacy()?"legacy":extra(f,cp);
                 var jvm=Runtime.getRuntime();
                 long initial=jvm.totalMemory()-jvm.freeMemory();
                 if(collect)System.gc();
@@ -49,11 +49,25 @@ final class Observations {
             }catch(Throwable e){Tour.error=e.toString();e.printStackTrace();}
         });
     }
-    static String extra(Frontier f){
+    static String extra(Frontier f,net.minecraft.world.level.ChunkPos cp){
+        var site=f.watch.chart.atChunk(cp.x,cp.z);
+        String district="";
+        if(site!=null&&site.districts()){
+            int lots=CityPlan.of(site).homes.size(),known=0,visible=0;
+            for(int slot=0;slot<lots;slot++){
+                var id=f.watch.book.tenant(site,slot);
+                if(id==null)continue;
+                known++;
+                if(f.world.getEntity(id) instanceof Villager v&&v.isAlive())visible++;
+            }
+            var realm=f.sim.realms[site.house()];
+            district=" site="+site.key()+" designed="+lots+" leased="+known+" present="+visible+
+                " homeland="+realm.home+" population="+f.sim.people(site.house());
+        }
         int todo=0;
         for(var y:f.sim.outworks.plans)if(y.paid>=0&&!y.open())todo++;
         return "cached="+CityPlan.cached()+" notices="+f.watch.chart.growing.size()+" yards="+todo+
-            " reports="+Chronicle.view(f.sim).length+" lanes="+f.sim.convoys.lanes.stream().filter(p->p.moving()).count();
+            " reports="+Chronicle.view(f.sim).length+" lanes="+f.sim.convoys.lanes.stream().filter(p->p.moving()).count()+district;
     }
     static void fund(Minecraft mc){
         if(Tour.campaign())throw new AssertionError("campaign contains no budget");

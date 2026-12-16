@@ -18,6 +18,6 @@ public abstract class StreetCover {
         if(!(context.level() instanceof WorldGenRegion region)||region.getLevel().dimension()!=Level.OVERWORLD)return;
         var at=context.origin();
         var site=Site.chart(region.getLevel()).atChunk(at.getX()>>4,at.getZ()>>4);
-        if(site!=null&&site.pavedAt(at))result.setReturnValue(false);
+        if(site!=null&&site.gradedAt(at))result.setReturnValue(false);
     }
 }
