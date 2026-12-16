@@ -3,7 +3,6 @@ package realm.kingdoms;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.*;
-import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.ai.memory.WalkTarget;
@@ -30,8 +29,10 @@ public final class Counters {
         }
         if(m!=null)for(var t:m.towns){
             if(!t.surveyed||t.made<2||t.fallen()||Math.abs(t.x-at.getX())>30||Math.abs(t.z-at.getZ())>30)continue;
-            var place=Charter.base(t);
-            for(var entry:Charter.plan(t).homes)if(entry.rank()<=t.made){
+            var place=Charter.base(t);var plan=Charter.plan(t);
+            var shop=plan.shop(place,at,t.made);
+            if(shop!=null)return state.is(shop.state().getBlock())?service(shop.point().profile()):0;
+            for(var entry:plan.homes)if(entry.rank()<=t.made){
                 var home=entry.home();
                 if(place.at(home.jobX(),home.floor()+1,home.jobZ()).equals(at))
                     return Landmarks.workstation(home,state)?FARM:0;
@@ -139,31 +140,67 @@ public final class Counters {
             BlockPos desk=mark.block(site);
             if(!w.nearby(desk,60)||!Watch.loaded(w.world,desk,1))continue;
             var seller=staff(w,site,plan,mark);
-            if(seller==null||seller.isBaby()||w.court.response.unsafe(desk)||w.court.response.sealed(site.key()))continue;
-            var brain=seller.getBrain();
-            if(mark.profile().equals("inn")&&brain.getSchedule()!=NIGHT){
-                brain.setSchedule(NIGHT);
-                brain.updateActivityFromSchedule(w.world.getDayTime(),w.world.getGameTime());
-            }
-            if(seller.isSleeping()||brain.isActive(Activity.REST)||brain.isActive(Activity.PANIC)||brain.isActive(Activity.RAID))continue;
-            var target=plan.lots.get(plan.trader(mark)).feet(site);
-            double d=desk.distToCenterSqr(seller.position());
-            if(d>9*9&&d<52*52&&Watch.loaded(w.world,target,2))
-                brain.setMemory(MemoryModuleType.WALK_TARGET,new WalkTarget(target,.6f,1));
+            if(seller!=null)attend(w,site.key(),desk,plan.lots.get(plan.trader(mark)).feet(site),seller,mark.profile().equals("inn"));
         }
+    }
+    private static void attend(Watch w,int key,BlockPos desk,BlockPos target,Villager seller,boolean inn){
+        if(seller.isBaby()||w.court.response.unsafe(desk)||w.court.response.sealed(key))return;
+        var brain=seller.getBrain();
+        if(inn&&brain.getSchedule()!=NIGHT){
+            brain.setSchedule(NIGHT);
+            brain.updateActivityFromSchedule(w.world.getDayTime(),w.world.getGameTime());
+        }
+        if(seller.isSleeping()||brain.isActive(Activity.REST)||brain.isActive(Activity.PANIC)||brain.isActive(Activity.RAID))return;
+        double d=desk.distToCenterSqr(seller.position());
+        if(d>9*9&&d<52*52&&Watch.loaded(w.world,target,2))
+            brain.setMemory(MemoryModuleType.WALK_TARGET,new WalkTarget(target,.6f,1));
+    }
+    /** Only the assigned resident can open a completed stall. Its original
+     * household's standing point is reachable from both the job and the shop. */
+    static void duty(Watch w,Expanse.Town t,Site site,Charter plan){
+        for(var shop:plan.shops){
+            var point=shop.point();var desk=point.block(site);
+            if(point.phase()>t.made||!w.nearby(desk,60)||!Watch.loaded(w.world,desk,1))continue;
+            var counter=townStall(w,t,site,plan,shop,desk);
+            if(counter==null||!(counter.merchant() instanceof Villager seller))continue;
+            var home=plan.homes.get(shop.slot()).home();
+            var target=site.at(home.x(),home.floor()+1,home.z());
+            if(!Watch.loaded(w.world,target,2)||!Watch.clear(w.world,target)||
+               w.court.response.unsafe(target)||w.court.response.unsafe(seller.blockPosition()))continue;
+            if(seller.getBrain().isActive(Activity.WORK)&&!seller.blockPosition().equals(target))
+                attend(w,counter.site(),desk,target,seller,false);
+        }
+    }
+    private static Counter townStall(Watch w,Expanse.Town t,Site site,Charter plan,Charter.Shop shop,BlockPos pos){
+        if(!w.world.getBlockState(pos).is(shop.state().getBlock()))return null;
+        var point=shop.point();var stand=point.feet(site);
+        boolean ready=Watch.loaded(w.world,stand,0)&&Watch.clear(w.world,stand);
+        int services=service(point.profile())|(t.made>=6?WORKSHOP:0);
+        return local(w,t,site,plan.homes.get(shop.slot()).home(),shop.slot(),services,ready);
     }
     private static Counter township(Watch w,Expanse.Town t,BlockPos pos){
         var site=Charter.base(t);var plan=Charter.plan(t);
+        var shop=plan.shop(site,pos,t.made);
+        if(shop!=null)return townStall(w,t,site,plan,shop,pos);
         for(int i=0;i<plan.homes.size();i++){
             var entry=plan.homes.get(i);var b=entry.home();
             if(entry.rank()>t.made||!site.at(b.jobX(),b.floor()+1,b.jobZ()).equals(pos))continue;
             if(!Landmarks.workstation(b,w.world.getBlockState(pos)))return null;
-            LivingEntity keeper=Landmarks.house(w.world,site,b)&&!w.court.stopped(t)?
-                    villager(w,w.book.household(t.id,i)):null;
             int services=FARM|(t.made>=3?SMITH:0)|(t.made>=4?EXCHANGE|GUILD|BOOKS:0)|(t.made>=6?WORKSHOP:0);
-            return new Counter(Justice.FRONTIER+t.id,i,t.builder,t.occupier,services,keeper,null,null,t.seal);
+            return local(w,t,site,b,i,services,true);
         }
         return null;
+    }
+    /** A public stall and its household desk share one inventory through vacancies and changes of flag. */
+    private static Counter local(Watch w,Expanse.Town t,Site site,Blueprint.Bed home,int slot,int services,boolean ready){
+        Villager keeper=ready&&Landmarks.house(w.world,site,home)&&!w.court.stopped(t)?
+                villager(w,w.book.household(t.id,slot)):null;
+        if(keeper!=null&&t.layout!=0){
+            var job=keeper.getBrain().getMemory(MemoryModuleType.JOB_SITE).orElse(null);
+            if(job==null||job.dimension()!=w.world.dimension()||
+                !job.pos().equals(site.at(home.jobX(),home.floor()+1,home.jobZ())))keeper=null;
+        }
+        return new Counter(Justice.FRONTIER+t.id,slot,t.builder,t.occupier,services,keeper,null,null,t.seal);
     }
 
     static Policy policy(ServerPlayer player,int owner){

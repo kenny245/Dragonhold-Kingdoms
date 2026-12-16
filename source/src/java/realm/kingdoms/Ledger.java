@@ -79,6 +79,7 @@ final class Ledger extends SavedData {
         for(var entry:raw.getAsJsonArray("towns")){
             var t=BookIO.object(entry,"id","builder","occupier","x","y","z","stage","residents",
                 "order","biome","azimuth","name","made","base","surveyed","preserve");
+            if(edition>=19)BookIO.object(t,"layout");
             if(roster)BookIO.object(t,"escortLosses");
             if(edition>=6)BookIO.object(t,"lord");
             if(edition>=8){
