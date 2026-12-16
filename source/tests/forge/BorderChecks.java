@@ -252,6 +252,59 @@ final class BorderChecks {
         x.verify(stores.grain>80&&stores.wood>80&&stores.stone>80&&units==2*(t.hauls-receipts),
             "physical delivery of all three goods, once per receipt");
     }
+    /** The eastern counter is beyond trading range from three walkable sides
+     * of the original workstation. Set only the starting position. From there
+     * the real villager brain and the ordinary town pulse must take over. */
+    private void commute()throws Exception{
+        if(t.builder!=2&&t.builder!=4&&t.builder!=5)return;
+        var shop=plan.shops.stream().filter(s->s.slot()==1).findFirst().orElseThrow();
+        var home=plan.homes.get(shop.slot()).home();
+        var mark=shop.point();var desk=mark.block(site);var feet=mark.feet(site);
+        var id=x.watch.book.household(t.id,shop.slot());
+        var seller=(Villager)x.w.getEntity(id);
+        var market=trade.market;
+        var key=mark.profile().equals("royal")?"sample":"buy_bread";
+        var item=new ItemStack(key.equals("sample")?Mint.decoration(t.builder,0):Items.BREAD);
+        x.host.moveTo(feet.getX()+.5,feet.getY(),feet.getZ()+.5,0,0);
+        x.w.setDayTime(3000);x.w.updateSkyBrightness();
+        for(var side:new int[][]{{-1,0},{0,-1},{1,0}}){
+            var start=site.at(home.jobX()+side[0],home.floor()+1,home.jobZ()+side[1]);
+            x.verify(Watch.clear(x.w,start),"open side of workstation "+start);
+            seller.moveTo(start.getX()+.5,start.getY(),start.getZ()+.5,0,0);
+            CityChecks.restore(x,start,id);
+            var before=new Tray(x.host);long sequence=market.book.sequence;
+            var initial=Counters.find(x.host,desk);
+            double distance=desk.distToCenterSqr(seller.position());
+            x.verify(initial!=null&&initial.merchant()==seller&&distance>144&&
+                market.open(x.host,desk,initial).status()==CLOSED,"no remote sale at "+start+" distance²="+distance);
+            int stable=0,steps=0;
+            while(stable<20&&steps<240){
+                x.clock(1);x.w.setDayTime(x.w.getDayTime()+1);
+                var prior=seller.position();
+                if(steps++%20==0)x.f.pulse();
+                x.w.tickNonPassenger(seller);
+                x.verify(prior.distanceToSqr(seller.position())<2.25,"merchant must walk to the shop");
+                stable=desk.distToCenterSqr(seller.position())<=144?stable+1:0;
+            }
+            var counter=Counters.find(x.host,desk);
+            x.verify(stable==20&&x.w.getEntity(id)==seller&&counter!=null&&counter.merchant()==seller&&
+                counter.owner()==t.occupier&&counter.stall()==shop.slot()&&before.matches(x.host)&&market.book.sequence==sequence,
+                "waiting for original merchant "+mark.id()+" start="+start+" now="+seller.position()+" desk="+desk);
+            var opened=market.open(x.host,desk,counter);
+            x.verify(opened.status()==OK&&opened.view()!=null,"reopened after real commute "+mark.id());
+            var view=opened.view();
+            var row=view.rows().stream().filter(r->r.id().equals(key)).findFirst().orElseThrow();
+            var request=new TradeView.Request(view.session(),view.token(),view.rows().indexOf(row),1);
+            var reply=market.act(x.host,request,Counters.find(x.host,desk));
+            var after=new Tray(x.host);
+            var stock=market.book.stock.entries().get(new Stockroom.Key(Justice.FRONTIER+t.id,shop.slot(),key));
+            x.verify(reply.status()==BOUGHT&&market.book.sequence==sequence+1&&stock!=null&&stock.left()==row.left()-1&&
+                before.total()-after.total()==row.unit()&&after.amount(item)-before.amount(item)==Goods.get(t.builder,key).count(),
+                "one actual sale after return to "+mark.id()+" "+reply.status());
+            say("Border workday "+mark.id()+" start="+start+" seller="+id+" arrival="+steps+" price="+row.unit());
+        }
+        trade.save();
+    }
     private void advance(int step)throws Exception{
         rewards(false);
         services();
@@ -273,7 +326,7 @@ final class BorderChecks {
             services();
         }else if(step==8){
             x.verify(t.made==6&&t.cursor==0&&t.households==6,"completed town reopened");
-            market(false,false);production();
+            market(false,false);production();commute();
         }
         String before=snapshot();
         x.host.moveTo(.5,96,.5,0,0);
