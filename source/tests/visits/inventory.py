@@ -4,6 +4,7 @@ The coordinates in the tables are development evidence, not a public atlas feed.
 import argparse, csv, hashlib, json, sys
 from collections import Counter, deque
 from pathlib import Path
+from struct import iter_unpack, unpack_from
 from zipfile import ZipFile
 from routes import packed_plan, trace, moves
 from citycheck import block, clear, floor
@@ -70,7 +71,23 @@ def walking_distances(plan):
     return distances
 
 
-def yards(plan,name):
+def check_paths(name, cells, streets, walks):
+    # Reaching the next stop via a detour is insufficient. The arrows and
+    # the recorded walks must still work during construction, step by step.
+    if streets[:4]!=b'DKR1':raise ValueError(('street format',name))
+    count=unpack_from('>H',streets,7)[0]
+    for x,y,z in iter_unpack('>hhh',streets[11:11+6*count]):
+        for b in (y,y+1):
+            pos=x,b,z
+            if not clear(cells.get(pos,'air')):
+                raise ValueError(('blocked public street',name,pos,cells[pos]))
+    for route,rows in walks.items():
+        for at,step in zip(rows,rows[1:]):
+            if not any(q==step[:3] and move==step[3] for q,move,_ in moves(cells,at[:3],False)):
+                raise ValueError(('blocked walking step',name,route,at[:3],step[:3]))
+
+
+def yards(plan,name,streets,walks):
     """An obstruction on one plot must not make the other plot a dead end."""
     from copy import copy
     tasks=plan.additions[0]+plan.additions[1]
@@ -79,6 +96,7 @@ def yards(plan,name):
         expanded=copy(plan)
         expanded.cells=plan.cells.copy()
         for n in phases:expanded.cells.update(plan.additions[n-1])
+        check_paths((name,phases),expanded.cells,streets,walks)
         reached=walking_distances(expanded)
         for m in plan.markers.values():
             if not m.phase or m.phase in phases or m.kind=='extension':
@@ -96,6 +114,7 @@ def audit(path,directory,full):
         files=set(z.namelist())
         districts(z,files,complete=full)
         names=z.read(PREFIX+'cities/index.txt').decode('ascii').splitlines()
+        streets={k:z.read(PREFIX+'streets/'+k+'.dkr') for k in names if '-0-' in k}
         countries=json.loads(z.read(PREFIX+'crowns.json'))
         labels=[json.loads(z.read(f'assets/dragonkingdoms/lang/{lang}.json')) for lang in ('en_us','zh_cn')]
     footprints=[];marks=[];jobs=[];runs=[];outlines=[];keys=set();growth=[]
@@ -140,18 +159,20 @@ def audit(path,directory,full):
                 print('Review pedestrian access',name,m.kind,m.id,m.stand)
             marks.append((uid,name,m.district,m.id,m.kind,m.profile,m.phase,m.at,m.stand,steps))
         cityname=countries[h]['places'][t]
+        walks={k:trace(p,k,True) for k in sorted(p.routes)}
         if t==0:
             assert {m.profile for m in p.markers.values()if m.kind=='shop'}==set(SERVICES)
             assert count['door']>=24 and 24<=len(homes)<=40 and len(p.routes)>=3
             assert all(0<n<=8192 for n in p.yards)
-            if full:growth.extend(yards(p,name))
+            if full:
+                check_paths(name,p.cells,streets[name],walks)
+                growth.extend(yards(p,name,streets[name],walks))
             outlines.append((cityname+' '+v,silhouette(p.cells,0),silhouette(p.cells,2)))
         covered=sum(1 for x,y,z in p.cells if floor(p.cells[x,y,z]) and
             clear(p.cells.get((x,y+1,z),'air')) and clear(p.cells.get((x,y+2,z),'air')))
         footprints.append((name,cityname,*spans,len(p.cells),p.panels,count['door'],len(homes),
             count['guard'],count['shop'],count['loot'],*p.yards,covered))
-        for k in sorted(p.routes):
-            trail=trace(p,k,True)
+        for k,trail in walks.items():
             rise=sum(max(0,b[1]-a[1]) for a,b in zip(trail,trail[1:]))
             runs.append((name,k,trail[0][:3],trail[-1][:3],len(trail)-1,rise,len(p.routes[k])))
         del p
