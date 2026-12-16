@@ -488,9 +488,10 @@ final class FrontierWorld {
     void garrison()throws Exception{
         // Carry forward the completed physical town and six residents from the recovery case.
         expect(town.made==6,"need furnished site");m.wars.clear();m.journeys.clear();
-        town.occupier=1;town.frozen=false;m.turn=50;
+        // Recovery has advanced the calendar and may have written treaty history.
+        town.occupier=1;town.frozen=false;
         hero.moveTo(X-23,Y+1,Z+19,0,0);
-        var b=war();b.start=47;b.arrival=50;b.local=8;b.finish=55;cRefresh();
+        var b=war();b.start=m.turn-3;b.arrival=m.turn;b.local=8;b.finish=m.turn+5;cRefresh();
         for(int n=0;n<7;n++){pass(20);dispatch();f.checkMarches();}
         int first=2000+town.id*8;
         int fixed=0;
@@ -508,7 +509,7 @@ final class FrontierWorld {
         expect(unit(1).size()==3&&b.remaining(1)==7,"reserve has not doubled a post");
         m.standDown("停战");f.muster.recall();saveCensus();
         expect(m.realms[1].loss==1&&watch.book.depleted(first,w.getGameTime()),"no repeat loss or fresh garrison at withdrawal");
-        say("garrison: five posts and three field ranks, one death, relief, identity and withdrawal pass");
+        say("garrison: five posts and three field ranks, one death, relief, identity and withdrawal pass at turn "+m.turn);
     }
     void templates()throws Exception{
         int tested=0,least=16;
