@@ -38,23 +38,23 @@ def yard(p):
         p.set(71,2,z+2,CHALK)
     with site(p,57,0):
         gantry(p,11,16,12,6)
-        p.mark('delivery','grade_timber',(0,1,-4),'logs',district='yard')
-        p.guard('lumber_patrol',0,(-17,1,-4),(15,1,-4),'yard')
+        p.mark('delivery','grade_timber',(0,1,-4),'logs',district='timber_yard')
+        p.guard('lumber_patrol',0,(-17,1,-4),(15,1,-4),'timber_yard')
     with site(p,60,-59):
-        dwelling(p,'measuring','yard',9,11,'cartographer',upper='register')
+        dwelling(p,'measuring','timber_yard',9,11,'cartographer',upper='register')
         logstack(p,4,-8,5,peeled=True)
         p.line(-6,1,5,-2,5,BOARD)
         p.set(-4,2,5,'flower_pot')
-        p.mark('sight','wood_lots',(-3,1,4),'grading',district='yard')
+        p.mark('sight','wood_lots',(-3,1,4),'grading',district='timber_yard')
     with site(p,110,-59,1):
         # Ground curing benches, a separate fuel bay, and hanging rails upstairs.
         frame(p,10,14,upper=True,skin=STONE,steep=True)
-        entry(p,'smokehouse','yard','smoking',10,14)
-        bedroom(p,10,14,'smokehouse','butcher','yard')
+        entry(p,'smokehouse','timber_yard','smoking',10,14)
+        bedroom(p,10,14,'smokehouse','butcher','timber_yard')
         for y in (5,10):
             p.line(-10,y,0,10,0,TIE)
             pendulum(p,0,0,y)
-        loft(p,'smokehouse','yard',10,14,'drying',loot='explore')
+        loft(p,'smokehouse','timber_yard',10,14,'drying',loot='explore')
         p.line(-9,10,-7,-3,-7,TIE)
         p.line(-9,10,1,-3,1,TIE)
         pendulum(p,-4,-7,10)
@@ -68,14 +68,14 @@ def yard(p):
         p.line(3,1,7,8,7,ASHLAR)
         p.set(4,2,7,'flower_pot')
         p.set(7,2,7,lamp(False))
-        p.mark('sight','curing_table',(-3,1,8),'smoking',district='yard')
+        p.mark('sight','curing_table',(-3,1,8),'smoking',district='timber_yard')
     with site(p,117,-24,2):
-        dwelling(p,'drawknife','yard',8,10,'toolsmith',side=True,skin=WHITE)
+        dwelling(p,'drawknife','timber_yard',8,10,'toolsmith',side=True,skin=WHITE)
         logstack(p,4,-8,6,courses=2,axis='z',peeled=True)
         p.line(-6,1,4,-3,4,SILL)
-        chest(p,'plane_sample','yard','local',-6,8,'east')
+        chest(p,'plane_sample','timber_yard','local',-6,8,'east')
     with site(p,117,18,1):
-        dwelling(p,'wheelwright','yard',10,12,'fletcher',steep=True,shingles='spruce')
+        dwelling(p,'wheelwright','timber_yard',10,12,'fletcher',steep=True,shingles='spruce')
         # A pair of upright, four-spoke wooden wheel blanks under the side window.
         for z in (-5,6):
             for x in range(3,8):
@@ -112,7 +112,7 @@ def sawmill(p):
     roof(p,13,0,9,16)
     p.fill(-10,1,-13,-5,5,-13,BOARD)
     p.fill(-10,1,-12,-10,5,0,FACING)
-    bedroom(p,10,12,'sawyer','toolsmith','logging')
+    bedroom(p,10,12,'sawyer','toolsmith','fir_logging')
     sideboard(p,-9,3,6,'flower_pot')
     logstack(p,8,-11,12,courses=2,axis='z')
     # Split timbers and the channel of the saw table.
@@ -122,18 +122,18 @@ def sawmill(p):
     p.post(7,7,2,7,'iron_bars')
     p.line(5,8,7,10,7,TIE)
     p.line(4,1,6,4,8,RAIL)
-    p.mark('door','saw_shed',(0,1,14),'sawmill',district='logging')
-    p.mark('sight','cutting_line',(4,1,4),'saws',district='logging')
-    chest(p,'saw_supper','logging','local',-9,12,'east')
+    p.mark('door','saw_shed',(0,1,14),'sawmill',district='fir_logging')
+    p.mark('sight','cutting_line',(4,1,4),'saws',district='fir_logging')
+    chest(p,'saw_supper','fir_logging','local',-9,12,'east')
 
 
 def logging(p):
     with site(p,-32,253,2):
         sawmill(p)
     with site(p,35,253,1):
-        dwelling(p,'forester','logging',7,12,'fletcher',steep=True,skin=FACING)
+        dwelling(p,'forester','fir_logging',7,12,'fletcher',steep=True,skin=FACING)
         logstack(p,4,-9,5,courses=2,axis='z')
-        chest(p,'winter_bread','logging','supply',-5,8,'east')
+        chest(p,'winter_bread','fir_logging','supply',-5,8,'east')
     with site(p,29,194):
         p.line(-18,0,-16,18,15,'coarse_dirt')
         for z in (-12,12):
@@ -141,7 +141,7 @@ def logging(p):
             logstack(p,-13,z,23)
         gantry(p,14,0,19,7)
         p.line(-14,0,-2,14,2,STONE)
-        p.mark('landmark','high_tackle',(0,1,0),'crane',district='logging')
+        p.mark('landmark','high_tackle',(0,1,0),'fir_hoist',district='fir_logging')
     with site(p,34,224):
         p.line(-20,0,-5,20,4,'coarse_dirt')
         logstack(p,-18,0,15)
@@ -151,15 +151,15 @@ def logging(p):
         logstack(p,-17,0,13,courses=2)
         logstack(p,3,0,14,courses=3)
     with site(p,0,230):
-        p.guard('south_loaders',1,(-51,1,0),(-8,1,0),'logging')
-        p.mark('delivery','sawn_lengths',(-32,1,0),'planks',district='logging')
+        p.guard('south_loaders',1,(-51,1,0),(-8,1,0),'fir_logging')
+        p.mark('delivery','sawn_lengths',(-32,1,0),'planks',district='fir_logging')
 
 
 def resin_vault(p):
     """A lined underground room below the resin shed. A single broad stair turns south."""
     frame(p,13,10,skin=FACING,stone=True)
-    entry(p,'resin_house','depot','resin',13,10)
-    bedroom(p,13,10,'resin_house','leatherworker','depot')
+    entry(p,'resin_house','resin_depot','resin',13,10)
+    bedroom(p,13,10,'resin_house','leatherworker','resin_depot')
     p.line(-13,5,0,13,0,TIE)
     for x in (-7,0,5,10):
         pendulum(p,x,0)
@@ -190,20 +190,20 @@ def resin_vault(p):
             p.set(x,1,z,RAIL)
             p.set(x,0,z,SILL)
     p.line(3,1,-3,7,-3,RAIL)
-    p.mark('sight','resin_stair',(5,1,4),'cellar',district='depot')
-    p.mark('sight','amber_shelves',(1,-5,0),'cellar',district='depot')
-    chest(p,'resin_sample','depot','explore',-8,0,'east',-5)
+    p.mark('sight','resin_stair',(5,1,4),'cellar',district='resin_depot')
+    p.mark('sight','amber_shelves',(1,-5,0),'cellar',district='resin_depot')
+    chest(p,'resin_sample','resin_depot','explore',-8,0,'east',-5)
 
 
 def depot(p):
     with site(p,-87,-254):
         resin_vault(p)
     with site(p,-14,-244,2):
-        dwelling(p,'packhouse','depot',6,15,'shepherd',side=True,steep=True)
+        dwelling(p,'packhouse','resin_depot',6,15,'shepherd',side=True,steep=True)
         p.line(2,1,-11,4,-7,'hay_block')
         p.line(2,1,8,4,12,'light_blue_wool')
     with site(p,-69,-200):
-        dwelling(p,'fuel','depot',7,9,'fletcher',upper='woodpile',reward='local')
+        dwelling(p,'fuel','resin_depot',7,9,'fletcher',upper='woodpile',reward='local')
         logstack(p,0,-7,4,courses=2)
     with site(p,-15,-198):
         p.line(-8,0,-14,11,15,'coarse_dirt')
@@ -218,8 +218,8 @@ def depot(p):
 def additions(p):
     # Each initial plot is fully paved. No wall, pile or roof enters the initial cells.
     for n,x,z,turn,key,use,district in (
-            (1,68,243,2,'kiln_shelter','industry','logging'),
-            (2,-48,-199,0,'pack_relay','service','depot')):
+            (1,68,243,2,'kiln_shelter','industry','fir_logging'),
+            (2,-48,-199,0,'pack_relay','service','resin_depot')):
         with site(p,x,z):
             p.line(-8,0,-8,7,7,STONE)
             p.line(-5,0,-6,5,6,BOARD)

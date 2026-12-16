@@ -156,8 +156,8 @@ def gallery(p):
                 for k in range(1+(n-2)//3):
                     p.set(s*9, n-k, z, bark('birch', 'x'))
     p.set(-13, 11, -5, front('chest', 'east', 'type=single'))
-    p.mark('loot', 'beam_box', (-13, 11, -5), 'explore', (-12, 11, -5), 'hall')
-    p.mark('sight', 'east_slot', (14, 11, -5), 'timber', district='hall')
+    p.mark('loot', 'beam_box', (-13, 11, -5), 'explore', (-12, 11, -5), 'winter_hall')
+    p.mark('sight', 'east_slot', (14, 11, -5), 'timber', district='winter_hall')
 
 
 def hearth(p, *, sample=True):
@@ -179,8 +179,8 @@ def hearth(p, *, sample=True):
     for x in (-3, 0, 3):
         p.set(x, 8, 0, lamp())
     if sample:
-        p.mark('door', 'hall_cut', (0, 1, 10), 'assembly', district='hall')
-    p.mark('landmark', 'high_roof', (0, 1, 8), 'assembly', district='hall')
+        p.mark('door', 'hall_cut', (0, 1, 10), 'assembly', district='winter_hall')
+    p.mark('landmark', 'high_roof', (0, 1, 8), 'winter_hall', district='winter_hall')
 
 
 def trading_bays(p, *, sample=True):
@@ -220,10 +220,10 @@ def trading_bays(p, *, sample=True):
     p.line(-5, 1, 1, -5, 4, TIE)
     p.set(-5, 1, 2, 'polished_andesite')
     p.set(-5, 2, 4, lamp(False))
-    p.home('market_home', 'farmer', (-7, 1, 2), (-9, 1, -4), (-9, 1, 3), 'arcade')
-    p.mark('shop', 'provisions', (-5, 1, 2), 'market', (-4, 1, 2), 'arcade')
+    p.home('market_home', 'farmer', (-7, 1, 2), (-9, 1, -4), (-9, 1, 3), 'winter_arcade')
+    p.mark('shop', 'provisions', (-5, 1, 2), 'market', (-4, 1, 2), 'winter_arcade')
     if sample:
-        p.mark('door', 'merchant_room', (-7, 1, -1), 'quarters', district='arcade')
+        p.mark('door', 'merchant_room', (-7, 1, -1), 'quarters', district='winter_arcade')
     for z in (-4, -3, -2, 2, 3, 4):
         p.line(9, 1, z, 10, z, bark('spruce', 'x'))
         if abs(z) == 3:

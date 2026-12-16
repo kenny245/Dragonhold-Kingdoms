@@ -52,7 +52,7 @@ def border(p):
     for x in (-9,9):
         p.line(x,6,4,x,5,SILL)
         pendulum(p,x,5,6,2)
-    p.mark('shop','winter_trade',(-7,1,3),'market',(-7,1,4),'arcade')
+    p.mark('shop','winter_trade',(-7,1,3),'market',(-7,1,4),'winter_arcade')
 
     p.rank=5
     # A wooden outer gate at the end of the old stone vault.

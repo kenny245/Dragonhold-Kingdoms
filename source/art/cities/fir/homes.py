@@ -50,14 +50,14 @@ def house_rows(p):
     # South group. The netmaker's side door, steep weaver's roof and tanner's
     # upper gallery are deliberately different in a flagless silhouette.
     with site(p,-138,11):
-        dwelling(p,'netter','homes',6,12,'fisherman',side=True,shingles='spruce',reward='supply')
+        dwelling(p,'netter','longhouses',6,12,'fisherman',side=True,shingles='spruce',reward='supply')
         p.line(3,5,-10,3,-2,SILL)
         for z in (-9,-6,-3):
             p.post(3,z,2,4,RAIL)
             p.set(3,1,z,'light_gray_wool')
         p.line(-1,1,10,2,10,'blue_wool')
     with site(p,-106,10):
-        dwelling(p,'weaver','homes',7,16,'shepherd',steep=True,skin=WHITE)
+        dwelling(p,'weaver','longhouses',7,16,'shepherd',steep=True,skin=WHITE)
         p.line(2,1,-12,5,-12,'light_blue_wool')
         for z in (-11,-9,-7):
             p.line(3,4,z,7,z,TIE)
@@ -66,7 +66,7 @@ def house_rows(p):
         p.line(-5,1,5,-2,7,'blue_carpet')
         sideboard(p,6,3,5,'flower_pot')
     with site(p,-70,12):
-        dwelling(p,'tanner','homes',9,14,'leatherworker',upper='drying')
+        dwelling(p,'tanner','longhouses',9,14,'leatherworker',upper='drying')
         p.line(3,1,-11,6,-11,'brown_wool')
         p.line(6,1,-9,6,-6,slab('spruce',True))
         p.line(-6,1,5,-4,7,'brown_carpet')
@@ -75,35 +75,35 @@ def house_rows(p):
 
     # North row turns its entrances to two different lanes.
     with site(p,-138,-38):
-        dwelling(p,'pitchman','homes',5,14,'fletcher',side=True,steep=True)
+        dwelling(p,'pitchman','longhouses',5,14,'fletcher',side=True,steep=True)
         logstack(p,3,-11,8,courses=2,axis='z')
         p.line(2,1,7,3,8,'black_terracotta')
     with site(p,-106,-39,2):
-        dwelling(p,'copyist','homes',9,13,'librarian',upper='writing',skin=WHITE,reward='local')
+        dwelling(p,'copyist','longhouses',9,13,'librarian',upper='writing',skin=WHITE,reward='local')
         for x in (2,6):
             p.fill(x,1,-11,x,3,-7,'bookshelf')
         p.line(-7,1,5,-4,6,'white_carpet')
         p.set(-3,1,6,stair('spruce','south'))
     with site(p,-70,-38,2):
-        dwelling(p,'cooper','homes',6,12,'toolsmith',shingles='spruce')
+        dwelling(p,'cooper','longhouses',6,12,'toolsmith',shingles='spruce')
         p.line(2,1,-10,4,-9,bark('stripped_spruce','x'))
         p.line(2,1,2,2,5,SILL)
         p.set(2,2,4,'flower_pot')
     # At the old wood yard a north-south ridge gives way to two crosswise stores.
     with site(p,-106,-119,3):
-        dwelling(p,'sled_runner','homes',8,11,'fletcher',upper='woodpile',steep=True)
+        dwelling(p,'sled_runner','longhouses',8,11,'fletcher',upper='woodpile',steep=True)
         logstack(p,4,-8,6,courses=2,peeled=True)
         p.line(-6,1,5,-3,5,stair('dark_oak','south'))
     with site(p,-106,-89,3):
-        dwelling(p,'glazier','homes',5,10,'mason',skin=WHITE)
+        dwelling(p,'glazier','longhouses',5,10,'mason',skin=WHITE)
         p.fill(2,1,-8,4,2,-7,'light_blue_stained_glass')
         p.line(3,1,1,3,4,slab('spruce',True))
     with site(p,-69,-154,1):
-        dwelling(p,'old_cart','homes',6,12,'cartographer',steep=True,skin='stripped_birch_wood')
+        dwelling(p,'old_cart','longhouses',6,12,'cartographer',steep=True,skin='stripped_birch_wood')
         p.line(3,1,-9,3,-6,'bookshelf')
         p.line(4,1,1,4,6,slab('spruce',True))
     with site(p,-73,121,3):
-        dwelling(p,'cobbler','homes',7,10,'leatherworker',side=True,skin=WHITE)
+        dwelling(p,'cobbler','longhouses',7,10,'leatherworker',side=True,skin=WHITE)
         logstack(p,4,-8,6,courses=2,axis='z',peeled=True)
         sideboard(p,4,6,3,'flower_pot')
 
@@ -112,7 +112,7 @@ def old_store(p):
     # At the second mark the merchant turns into the old winter store. A real stair,
     # a screened upper aisle and the third mark lead round the west stockpile.
     with site(p,-68,-118):
-        dwelling(p,'old_store','homes',9,12,'fisherman',upper='trader',reward='rare')
+        dwelling(p,'old_store','longhouses',9,12,'fisherman',upper='trader',reward='rare')
         p.line(-7,1,4,-3,4,'hay_block')
         logstack(p,4,-9,5,peeled=True)
         p.fill(-3,6,-4,-3,9,7,FACING)
@@ -126,9 +126,9 @@ def old_store(p):
         for z in (4,5,6):
             p.set(-3,7,z,CHALK)
             p.set(-3,8,z,BLUE)
-        p.mark('sight','upper_screen',(-4,6,2),'birch_ends',district='homes')
+        p.mark('sight','upper_screen',(-4,6,2),'birch_ends',district='longhouses')
     with site(p,-47,-102):
         timber_marks(p,0,0,1)
     with site(p,-68,-102):
         timber_marks(p,-5,0,2)
-    p.guard('west_patrol',0,(-120,1,40),(-56,1,40),'homes')
+    p.guard('west_patrol',0,(-120,1,40),(-56,1,40),'longhouses')

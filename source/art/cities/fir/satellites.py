@@ -42,25 +42,25 @@ def village(p):
     for x,z in ((-20,14),(-20,-16),(20,-14),(20,15)):
         walk(p,0,z,x,z,2)
     winter_road(p,37,-37)
-    lintel(p,32,'south','pitch')
-    lintel(p,-32,'north','timber')
+    lintel(p,32,'south','pine_pitch')
+    lintel(p,-32,'north','pitch_lodges')
     with p.here(-20,0,14,3):
-        provisioner(p,'resin_market','pitch',7,10,'butcher')
-        chest(p,'ration_box','pitch','supply',4,-3,'west')
+        provisioner(p,'resin_market','pine_pitch',7,10,'butcher')
+        chest(p,'ration_box','pine_pitch','supply',4,-3,'west')
     with p.here(-20,0,-16,3):
-        dwelling(p,'tapper','timber',7,10,'fletcher',upper='woodpile',reward='local')
+        dwelling(p,'tapper','pitch_lodges',7,10,'fletcher',upper='woodpile',reward='local')
         logstack(p,4,-8,5,courses=2,axis='z')
     with p.here(20,0,-14,1):
-        dwelling(p,'village_curer','timber',7,10,'leatherworker',upper='drying',
+        dwelling(p,'village_curer','pitch_lodges',7,10,'leatherworker',upper='drying',
                  skin=WHITE,reward='explore')
         p.line(3,1,-8,5,-8,'brown_wool')
         p.line(-6,10,1,-2,1,TIE)
         p.line(-6,10,-7,-2,-7,TIE)
     with p.here(20,0,15,1):
-        dwelling(p,'woodlands','pitch',7,9,'shepherd',steep=True,shingles='spruce')
+        dwelling(p,'woodlands','pine_pitch',7,9,'shepherd',steep=True,shingles='spruce')
         p.line(3,1,-6,5,-6,'blue_wool')
         p.line(2,1,1,5,1,'white_wool')
-        chest(p,'loom_box','pitch','local',-4,6,'east')
+        chest(p,'loom_box','pine_pitch','local',-4,6,'east')
     with p.here(20,0,0,1):
         p.line(-4,0,-11,4,11,BOARD)
         for s in SIDES:
@@ -73,7 +73,7 @@ def village(p):
                 p.set(s*3,1,z,SUN)
                 p.set(s*3,2,z,'orange_stained_glass')
         roof(p,4,0,6,11)
-        p.mark('delivery','pitch_sale',(0,1,0),'resin',district='pitch')
+        p.mark('delivery','pitch_sale',(0,1,0),'resin',district='pine_pitch')
     for x,z in ((-19,30),(-21,-30),(21,30),(21,-30)):
         p.line(x-8,0,z-3,x+8,z+3,'coarse_dirt')
         sign=1 if z>0 else -1
@@ -87,7 +87,7 @@ def village(p):
         p.set(x,2,z,lamp(False))
     for key,x,z,a,b in (('pitch_in',2,21,2,34),('pitch_out',-2,-32,-2,-17),
                         ('log_street',-31,0,-7,0),('east_lean',7,0,31,0)):
-        p.guard(key,0,(x,1,z),(a,1,b),'pitch' if z>=0 else 'timber')
+        p.guard(key,0,(x,1,z),(a,1,b),'pine_pitch' if z>=0 else 'pitch_lodges')
     p.route('pitch',(0,1,32),(0,1,14),(-17,1,14),(-17,1,17),(-17,1,14),
             (0,1,14),(0,1,0),(20,1,0),(34,1,0),(34,1,30),
             (12,1,30),(0,1,30),(0,1,32))
@@ -101,13 +101,13 @@ def keep(p):
     for x in (-25,25):
         walk(p,x,-21,x,5,1)
     with p.here(0,0,15):
-        south_gate(p)
-    lintel(p,-25,'ridge','watch')
+        south_gate(p,'snow_pass')
+    lintel(p,-25,'ridge','snow_watch')
     with p.here(-17,0,-7,3):
-        provisioner(p,'supply','relay',7,9,'fletcher')
-        chest(p,'gate_pack','relay','supply',-4,5,'east')
+        provisioner(p,'supply','snow_pass',7,9,'fletcher')
+        chest(p,'gate_pack','snow_pass','supply',-4,5,'east')
     with p.here(17,0,-7,1):
-        dwelling(p,'snow_gear','watch',8,9,'leatherworker',upper='stores',reward='explore')
+        dwelling(p,'snow_gear','snow_watch',8,9,'leatherworker',upper='stores',reward='explore')
         p.line(4,1,-7,6,-7,'light_gray_wool')
         p.line(-5,1,5,-3,5,stair('dark_oak','south'))
     for x,z in ((-5,-9),(5,-8),(-5,3),(5,3),(-6,-20),(6,-20)):
@@ -115,10 +115,10 @@ def keep(p):
         p.set(x,1,z,KNOT)
         p.post(x,z,2,3,SILL)
         p.set(x,4,z,lamp(False))
-    p.mark('road','pass',(0,1,-25),'cart',district='watch')
-    p.guard('north_scout',1,(-2,1,-25),(-2,1,-3),'watch')
-    p.guard('sled_watch',0,(-15,1,4),(14,1,4),'relay')
-    p.guard('ridge_patrol',2,(3,1,-21),(21,1,-21),'watch')
+    p.mark('road','pass',(0,1,-25),'cart',district='snow_watch')
+    p.guard('north_scout',1,(-2,1,-25),(-2,1,-3),'snow_watch')
+    p.guard('sled_watch',0,(-15,1,4),(14,1,4),'snow_pass')
+    p.guard('ridge_patrol',2,(3,1,-21),(21,1,-21),'snow_watch')
     p.route('ridge',(0,1,15),(-7,1,15),(-17,9,15),(-17,9,13),(0,9,13),
             (17,9,13),(17,9,15),(7,1,15),(0,1,15),(0,1,-7),
             (-14,1,-7),(-14,1,-4),(-14,1,-7),(0,1,-7),(0,1,15))

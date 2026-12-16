@@ -77,8 +77,8 @@ def assembly(p):
         p.line(s*13,14,-10,s*13,-7,SILL)
         pendulum(p,s*13,-7,14)
     hearth(p,sample=False)
-    p.mark('door','winter_hall',(0,1,28),'assembly',district='hall')
-    p.mark('sight','snow_rack',(-10,1,21),'vestibule',district='hall')
+    p.mark('door','winter_hall',(0,1,28),'assembly',district='winter_hall')
+    p.mark('sight','snow_rack',(-10,1,21),'vestibule',district='winter_hall')
     # A low equipment vestibule on either side of the front door.
     for s in SIDES:
         p.line(s*9, 6, 15, s*14, 27, BOARD)
@@ -115,14 +115,14 @@ def assembly(p):
     door(p,-11,-21)
     bed(p,-13,-25)
     p.set(-13,1,-19,'lectern')
-    p.home('caller','librarian',(-12,1,-19),(-13,1,-25),(-13,1,-19),'hall')
+    p.home('caller','librarian',(-12,1,-19),(-13,1,-25),(-13,1,-19),'winter_hall')
     sideboard(p,-14,-17,4,'potted_fern')
     furnace(p,14,-24,6)
     sideboard(p,14,-20,6,'pumpkin')
-    p.mark('sight','hall_kitchen',(11,1,-20),'kitchen',district='hall')
+    p.mark('sight','hall_kitchen',(11,1,-20),'kitchen',district='winter_hall')
     # A second exit to the yard for cooks, opening onto the outer covered walk.
     p.fill(15,1,-18,15,3,-16,None)
-    p.mark('delivery','kitchen_side',(18,1,-17),'food',district='hall')
+    p.mark('delivery','kitchen_side',(18,1,-17),'hall_kitchen',district='winter_hall')
     for sx in SIDES:
         for z in (-8,8):
             p.line(sx*11,9,z,sx*15,z,TIE)
@@ -212,10 +212,10 @@ def audience(p):
     p.line(0,10,-10,0,10,SILL)
     for x in (-2,0,2):
         pendulum(p,x,0,10,4)
-    p.mark('court','pine_seat',(0,1,2),'audience',district='crown')
-    p.mark('door','stone_council',(0,1,13),'audience',district='crown')
-    p.mark('sight','royal_gallery',(11,6,-1),'balcony',district='crown')
-    chest(p,'gallery_seal','crown','explore',-11,-11,'south',6)
+    p.mark('court','pine_seat',(0,1,2),'audience',district='blue_keep')
+    p.mark('door','stone_council',(0,1,13),'audience',district='blue_keep')
+    p.mark('sight','royal_gallery',(11,6,-1),'balcony',district='blue_keep')
+    chest(p,'gallery_seal','blue_keep','explore',-11,-11,'south',6)
 
 def court(p):
     with site(p,44,-128):
@@ -261,9 +261,9 @@ def court(p):
                                         (1,'chancery','librarian','library')):
             with p.here(s*27,0,5):
                 frame(p,8,14,upper=True,skin=WHITE,ridge='dark_prismarine')
-                entry(p,key,'crown',use,8,14)
-                bedroom(p,8,14,key,profession,'crown')
-                loft(p,key,'crown',8,14,use)
+                entry(p,key,'blue_keep',use,8,14)
+                bedroom(p,8,14,key,profession,'blue_keep')
+                loft(p,key,'blue_keep',8,14,use)
                 sideboard(p,-6,4,6,'potted_fern')
                 p.line(2,1,-12,6,-12,'bookshelf' if s>0 else 'iron_bars')
                 p.line(2,1,8,6,8,stair('spruce','north'))
@@ -278,10 +278,10 @@ def court(p):
                 pendulum(p,0,0,10)
         with p.here(0,0,-9):
             audience(p)
-        p.mark('landmark','blue_keep',(0,1,20),'fort',district='crown')
-        p.mark('relief','winter_alms',(-9,1,17),'shelter',district='crown')
-        p.mark('gate','north',(0,1,27),'council',district='crown')
-        p.guard('crown_patrol',2,(-5,1,23),(12,1,23),'crown')
+        p.mark('landmark','blue_keep',(0,1,20),'blue_keep',district='blue_keep')
+        p.mark('relief','winter_alms',(-9,1,17),'shelter',district='blue_keep')
+        p.mark('gate','north',(0,1,27),'council',district='blue_keep')
+        p.guard('crown_patrol',2,(-5,1,23),(12,1,23),'blue_keep')
         p.line(-11,1,16,-8,16,BOARD)
         p.set(-10,2,16,lamp(False))
         for x in (-6,6):

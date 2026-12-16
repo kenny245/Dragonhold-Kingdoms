@@ -72,14 +72,14 @@ def streets(p):
                     (73,-64,95,-51),(-40,-275,-25,-265),(-24,-215,-7,-183)):
         for k in range(z,b+1):
             walk(p,x,k,a,k,0)
-    for key,x,z,area in (('south_road',0,277,'logging'),('fork',0,137,'arcade'),
-                         ('west_road',-178,42,'homes'),('north_road',-32,-274,'depot'),
-                         ('yard_turn',32,8,'yard'),('hall_turn',0,42,'hall'),
-                         ('pine_lane',-87,-98,'homes')):
+    for key,x,z,area in (('south_road',0,277,'fir_logging'),('fork',0,137,'winter_arcade'),
+                         ('west_road',-178,42,'longhouses'),('north_road',-32,-274,'resin_depot'),
+                         ('yard_turn',32,8,'timber_yard'),('hall_turn',0,42,'winter_hall'),
+                         ('pine_lane',-87,-98,'longhouses')):
         p.mark('road',key,(x,level(p.variant,z)+1,z),'cart',district=area)
 
 
-def south_gate(p):
+def south_gate(p, district='winter_relay'):
     """Two stair houses support a continuous lookout across a freight entrance."""
     p.line(-25,0,-8,25,8,STONE)
     p.line(-4,0,-8,4,8,ASHLAR)
@@ -146,9 +146,9 @@ def south_gate(p):
         pendulum(p,0,z,8,2)
     p.line(-6,13,0,6,0,TIE)
     pendulum(p,0,0,13,2)
-    p.mark('gate','south',(0,1,0),'winter_road',district='relay')
-    p.mark('sight','gate_walk',(0,9,-2),'lookout',district='relay')
-    p.guard('gate_patrol',1,(2,1,-9),(2,1,9),'relay')
+    p.mark('gate','south',(0,1,0),'winter_road',district=district)
+    p.mark('sight','gate_walk',(0,9,-2),'lookout',district=district)
+    p.guard('gate_patrol',1,(2,1,-9),(2,1,9),district)
 
 
 def west_gate(p):
@@ -178,8 +178,8 @@ def west_gate(p):
         pendulum(p,0,0,7,3)
         p.line(-2,1,-2,2,-2,TIE)
         p.set(0,2,-2,lamp(False))
-    p.mark('gate','west',(0,1,0),'woodroad',district='homes')
-    p.guard('west_watch',2,(-1,1,-4),(-1,1,6),'homes')
+    p.mark('gate','west',(0,1,0),'woodroad',district='longhouses')
+    p.guard('west_watch',2,(-1,1,-4),(-1,1,6),'longhouses')
 
 def drain(p):
     """A dry, shallow, stone-lined drain. No free-flowing water can enter the road."""
@@ -212,7 +212,7 @@ def drain(p):
             p.line(-13,0,z,-6,z,TIE)
             p.line(-12,1,z,-6,z,RAIL)
             p.set(-6,2,z,lamp(False))
-        p.mark('sight','settling_bed',(-7,1,4),'drain',district='logging')
+        p.mark('sight','settling_bed',(-7,1,4),'drain',district='fir_logging')
 
 
 def lights(p):
