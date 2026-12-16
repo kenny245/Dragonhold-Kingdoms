@@ -103,7 +103,7 @@ def turning_table(p):
         for z in (-8, -5, 1):
             p.line(s*5, 1, z, s*6, z+1, COPPER if s > 0 else 'white_wool')
             p.set(s*6, 2, z, STONE)
-    p.mark('delivery', 'inlay_freight', (0, 1, 0), 'metal', district=INLAY)
+    p.mark('delivery', 'inlay_freight', (0, 1, 0), 'inlay_freight', district=INLAY)
 
 
 def inlay(p):

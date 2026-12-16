@@ -141,4 +141,4 @@ def portal(p):
     for r in (0, 2):
         with p.here(0, 0, 0, r):
             reading_bay(p, r == 2)
-    p.mark('landmark', 'star_iwan', (0, 1, 5), district='bell_dial')
+    p.mark('landmark', 'star_iwan', (0, 1, 5), 'star_iwan', district='bell_dial')

@@ -191,7 +191,7 @@ def observatory(p):
         p.set(-8, 2, -11, lamp(False))
         p.set(-3, 2, -11, WHITE)
         cache(p, 'first_light', SKY, 'rare', -5, 1, -11)
-        p.mark('landmark', 'meridian_arc', (-5, 1, 0), district=SKY)
+        p.mark('landmark', 'meridian_arc', (-5, 1, 0), 'meridian_arc', district=SKY)
         p.mark('sight', 'east_stair', (7, 1, 6), district=SKY)
 
 

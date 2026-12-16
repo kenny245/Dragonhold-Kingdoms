@@ -86,7 +86,7 @@ def library(p):
     p.fill(-15, 1, 8, -9, 3, 9, 'bookshelf')
     p.fill(8, 1, 9, 15, 3, 9, 'bookshelf')
     vault(p)
-    p.mark('landmark', 'codex_gallery', (0, 7, -7), district=DIAL)
+    p.mark('landmark', 'codex_gallery', (0, 7, -7), 'codex_gallery', district=DIAL)
     p.mark('sight', 'library_tables', (0, 1, 0), district=DIAL)
     p.mark('sight', 'lower_stacks', (-14, 1, -4), district=DIAL)
     p.mark('sight', 'book_stair', (14, 1, 5), district=DIAL)

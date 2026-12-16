@@ -235,7 +235,7 @@ def belfry(p):
     p.set(0, 66, 0, 'lightning_rod')
     # The downhill sightline grazes the edge of the deck below the railing.
     p.line(-1, DECK, 13, 1, 13, 'light_blue_stained_glass')
-    p.mark('landmark', 'star_belfry', (0, DECK+1, 12), district='bell_dial')
+    p.mark('landmark', 'star_belfry', (0, DECK+1, 12), 'star_belfry', district='bell_dial')
 
 
 def tower(p):

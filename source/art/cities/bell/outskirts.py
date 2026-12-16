@@ -119,7 +119,7 @@ def paper(p):
         # Paper is counted against the back wall and dried in sunlit open frames.
         p.line(-267, 0, 58, -263, 60, QUARTZ)
         cache(p, 'first_quire', PAPER, 'local', -266, 1, 59, 'east')
-        p.mark('delivery', 'paper_bales', (-225, 1, 51), 'paper', district=PAPER)
+        p.mark('delivery', 'paper_bales', (-225, 1, 51), 'paper_bales', district=PAPER)
         p.mark('sight', 'drying_line', (-260, 1, 54), district=PAPER)
         pallet(p, 1, -205, 66)
 
@@ -182,5 +182,5 @@ def caravan(p):
                 p.line(x, 6, z, x+5, z, bark('spruce', 'x'))
                 p.post(x+4, z, 4, 5, 'chain')
                 p.set(x+4, 3, z, LAMP)
-        p.mark('delivery', 'pack_exchange', (231, 1, 57), 'parcels', district=CARAVAN)
+        p.mark('delivery', 'pack_exchange', (231, 1, 57), 'pack_exchange', district=CARAVAN)
         pallet(p, 2, 211, 76)

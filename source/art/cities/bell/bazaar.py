@@ -220,7 +220,7 @@ def service(p, role, district, w, d, form, upper=False):
         for z in (-2, 2):
             desk(p, 2, z, 1, 4)
         p.fill(1-w, 1, 4, 1-w, 4, d-2, 'bookshelf')
-        p.mark('delivery', 'folio_dispatch', (-3, 1, 5), 'paper', district=district)
+        p.mark('delivery', 'folio_dispatch', (-3, 1, 5), 'folio_dispatch', district=district)
     elif role in ('exchange', 'gems'):
         weigh_beam(p, 3, -4)
         p.line(3, 1, 0, 3, 4, PINE)
