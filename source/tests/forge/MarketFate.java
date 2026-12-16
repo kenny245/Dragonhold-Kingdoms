@@ -64,9 +64,16 @@ final class MarketFate {
         var old=shop.pos;
         if(damaged){
             var offer=view(shop);
+            var wheat=find(offer,"buy_wheat");
+            x.verify(wheat.reason()==OK&&wheat.left()>0&&offer.wallet()>=wheat.unit(),"affordable in-stock purchase");
+            var request=new TradeView.Request(offer.session(),offer.token(),offer.rows().indexOf(wheat),1);
+            var stock=Map.copyOf(account.stock.entries());
             x.verify(x.w.destroyBlock(old,true),"removed counter");
-            x.verify(shop.market.act(x.host,new TradeView.Request(offer.session(),offer.token(),0,1),
-                Counters.find(x.host,old)).status()==CLOSED,"lost counter rejects a stale quote");
+            HomeTrade.privateChest(x.w,old);
+            x.verify(shop.market.act(x.host,request,Counters.find(x.host,old)).status()==CLOSED&&
+                shop.market.act(x.host,request,Counters.find(x.host,old)).status()==MENU,"reject and consume stale quote");
+            x.verify(bag.matches(x.host)&&stock.equals(account.stock.entries())&&account.sequence==1,"no stale transfer");
+            x.verify(HomeTrade.opensChest(x.host,old)&&shop.market.session(x.host)==null,"ordinary click opens private chest");
             x.verify(x.w.getEntitiesOfClass(ItemEntity.class,new AABB(old).inflate(2)).stream()
                 .noneMatch(it->Mint.standard(it.getItem())||it.getItem().is(Items.BREAD)),"no merchant funds or inventory drops");
         }else{
@@ -80,6 +87,7 @@ final class MarketFate {
         if(damaged){
             x.verify(shop.market.open(x.host,old,Counters.find(x.host,old)).status()==CLOSED&&
                 person.isAlive()&&x.w.getEntity(person.getUUID())==person,"damaged shop closed, household retained");
+            x.verify(HomeTrade.opensChest(x.host,old),"private chest still holds 13 emeralds after two refills");
             x.verify(bag.matches(x.host)&&account.sequence==1,"no debit or retaliation");
             shop.select(3,"guild");
             x.verify(view(shop).wallet()==bag.total(),"guild still trading");

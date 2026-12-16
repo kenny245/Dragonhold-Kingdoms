@@ -5,7 +5,7 @@ import java.util.*;
 import net.minecraft.core.*;
 import net.minecraft.nbt.*;
 import net.minecraft.network.chat.TextComponent;
-import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.*;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
@@ -16,6 +16,7 @@ import net.minecraft.world.inventory.*;
 import net.minecraft.world.item.*;
 import net.minecraft.world.level.*;
 import net.minecraft.world.level.block.*;
+import net.minecraft.world.level.block.entity.ChestBlockEntity;
 import net.minecraft.world.level.block.state.properties.BedPart;
 import net.minecraft.world.level.entity.*;
 import net.minecraft.world.phys.*;
@@ -64,18 +65,72 @@ final class HomeTrade {
         s.ok(frame.survives()&&w.addFreshEntity(frame),"vanilla frame placement at "+pos);
         return frame;
     }
-    private boolean click(BlockPos at,boolean sneak){
-        p.setShiftKeyDown(sneak);
+    private static boolean click(ServerPlayer p,BlockPos at){
         var hit=new BlockHitResult(Vec3.atCenterOf(at),Direction.UP,at,false);
         var event=new PlayerInteractEvent.RightClickBlock(p,InteractionHand.MAIN_HAND,at,hit);
         MinecraftForge.EVENT_BUS.post(event);
-        if(!event.isCanceled()){
-            w.getBlockState(at).use(w,p,InteractionHand.MAIN_HAND,hit);
+        if(!event.isCanceled())p.getLevel().getBlockState(at).use(p.getLevel(),p,InteractionHand.MAIN_HAND,hit);
+        return event.isCanceled();
+    }
+    private boolean click(BlockPos at,boolean sneak){
+        p.setShiftKeyDown(sneak);
+        boolean handled=click(p,at);
+        if(!handled){
             s.ok(p.containerMenu instanceof CartographyTableMenu,"vanilla table menu");
             p.closeContainer();
         }
         p.setShiftKeyDown(false);
-        return event.isCanceled();
+        return handled;
+    }
+    static void privateChest(ServerLevel w,BlockPos at){
+        w.setBlock(at,Blocks.CHEST.defaultBlockState(),Masonry.FLAGS);
+        var chest=(ChestBlockEntity)w.getBlockEntity(at);
+        chest.setItem(2,new ItemStack(Items.EMERALD,13));chest.setChanged();
+    }
+    static boolean opensChest(ServerPlayer p,BlockPos at){
+        p.setShiftKeyDown(false);
+        if(click(p,at)||!(p.containerMenu instanceof ChestMenu menu))return false;
+        var stack=menu.getSlot(2).getItem();
+        p.closeContainer();
+        var chest=(ChestBlockEntity)p.getLevel().getBlockEntity(at);
+        return stack.is(Items.EMERALD)&&stack.getCount()==13&&chest.countItem(Items.EMERALD)==13&&
+            !chest.getTileData().contains("DragonholdDiscovery")&&Counters.find(p,at)==null;
+    }
+    private void unstaffed(Site site,Blueprint.Bed bed,Block station){
+        var at=site.at(bed.jobX(),bed.floor()+1,bed.jobZ());
+        s.ok(Watch.loaded(w,at,1),"fixture desk in arena");
+        s.pos(at.getX(),at.getZ()+1);
+        w.setBlock(at,station.defaultBlockState(),Masonry.FLAGS);
+        var counter=Counters.find(p,at);
+        s.ok(counter!=null&&counter.merchant()==null&&market.open(p,at,counter).status()==CLOSED&&click(p,at),
+            "original unstaffed desk stays closed "+at);
+        privateChest(w,at);
+        s.ok(opensChest(p,at)&&market.session(p)==null,"private chest takes ordinary click "+at);
+    }
+    private void legacyDesks()throws Exception{
+        // Index just the two occupied fixture chunks, without generating either settlement.
+        var fort=new Site(1,0,0,Scenario.Y-1,0,0);
+        var port=new Site(9,0,0,Scenario.Y-1,0,0);
+        var librarian=Blueprint.forSite(fort).beds.get(0);
+        var cartographer=Blueprint.forSite(port).beds.get(0);
+        var atlas=s.watch.chart;
+        var field=Site.Atlas.class.getDeclaredField("byChunk");field.setAccessible(true);
+        @SuppressWarnings("unchecked") var index=(Map<Long,Site>)field.get(atlas);
+        long a=ChunkPos.asLong(librarian.jobX()>>4,librarian.jobZ()>>4);
+        long b=ChunkPos.asLong(cartographer.jobX()>>4,cartographer.jobZ()>>4);
+        s.ok(a!=b&&!index.containsKey(a)&&!index.containsKey(b),"unused fixture chunks");
+        index.put(a,fort);index.put(b,port);
+        unstaffed(fort,librarian,Blocks.LECTERN);
+        unstaffed(port,cartographer,Blocks.CARTOGRAPHY_TABLE);
+        index.remove(a);index.remove(b);
+        var town=new Expanse.Town();
+        town.id=1;town.builder=town.occupier=1;town.base=Scenario.Y-1;town.surveyed=true;town.stage=town.made=2;
+        var prior=s.watch.frontier;boolean recording=atlas.recording;
+        s.watch.frontier=new Frontier(s.watch,w,new Ledger());
+        s.watch.frontier.sim.towns.add(town);
+        unstaffed(Charter.base(town),Charter.plan(town).homes.get(0).home(),Blocks.COMPOSTER);
+        s.watch.frontier=prior;atlas.recording=recording;s.pos(1,0);
+        say("HOME legacy capital, independent site and border household: CLOSED desk, vanilla chest with 13 emeralds");
     }
     private void plain(BlockPos at){
         s.ok(!HomeCounter.marked(w,SEAT,at)&&Counters.find(p,at)==null&&!click(at,false),"unmarked table "+at);
@@ -115,6 +170,7 @@ final class HomeTrade {
             v.getPersistentData().isEmpty(),"unchanged villager records and memories");
     }
     private void visit()throws Exception{
+        legacyDesks();
         BlockPos outside=SECOND.south();
         for(var pos:List.of(FIRST,SECOND,outside))w.setBlock(pos,Blocks.CARTOGRAPHY_TABLE.defaultBlockState(),3);
         plain(FIRST);
