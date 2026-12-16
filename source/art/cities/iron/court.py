@@ -1,5 +1,6 @@
 """The weigh gate, western pass and the walkable Blackstone keep."""
 from marches import bark, lamp, slab, stair
+from .fittings import customs
 from .stone import (BRICK, CUT, RIB, BOOT, CAP, WARM, BRASS, BLUE, ASH, TIMBER,
                     LIGHT, arch, drop, crest, loot, bunk, room, stairs, facade)
 from .rooms import dining, loft
@@ -14,11 +15,11 @@ def gatehouse(p, name):
             room(p,id,district,'customs',7,7,'flat' if name=='south' else 'ridge',True)
             loft(p,7,7,'barracks')
             dining(p,-5,1,1,3)
-            p.fill(-6,1,-6,-2,2,-6,'bookshelf')
             p.line(-5,1,4,-2,4,TIMBER)
             p.set(-5,2,4,lamp(False))
             p.line(1,1,-6,4,-6,BRICK)
             p.set(3,2,-6,BRASS)
+            customs(p,name,s)
             if s<0:
                 loot(p,name+'_rations','supply',district,2,1,3)
             if name=='south':
