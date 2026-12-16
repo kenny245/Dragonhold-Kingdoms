@@ -391,6 +391,7 @@ public final class RoyalBook extends Screen {
         g.popPose();
     }
     @Override public boolean mouseClicked(double xx,double yy,int button){
+        if(button>1&&key.matchesMouse(button)){onClose();return true;}
         if(button!=0)return false;
         int x=(int)((xx-ox)/scale),y=(int)((yy-oy)/scale);
         for(var hit:hits)if(in(x,y,hit.x,hit.y,hit.w,hit.h)){turn();hit.click.run();return true;}

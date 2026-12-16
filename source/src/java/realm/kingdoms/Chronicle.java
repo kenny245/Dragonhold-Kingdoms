@@ -59,6 +59,7 @@ public final class Chronicle {
         BUS.registerMessage(0,Report.class,Report::write,Report::read,(p,ctx)->{
                  var net=ctx.get();
                  net.enqueueWork(()->{
+                     if(!net.getNetworkManager().isConnected())return;
                      Expanse exp=decode(p.data);
                      if(exp.realms.length!=8||exp.towns.size()>Expanse.LIMIT||exp.log.size()>100||exp.wars.size()>2)return;
                      owner=p.grant;launch=p.launch;current=exp;

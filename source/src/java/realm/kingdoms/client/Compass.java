@@ -59,7 +59,7 @@ public final class Compass {
     }
     private static void reset(){
         clear();last=-1;local=null;gates=List.of();entered=null;
-        Gazette.client=null;Reputation.currentBook=null;Chronicle.current=null;
+        Gazette.client=null;Reputation.currentBook=null;Chronicle.current=null;TradeView.incoming=null;
         Chronicle.owner=false;Chronicle.launch=Expanse.Launch.UNSIGNED;FrontierBook.reset();
     }
     @SubscribeEvent public static void leave(ClientPlayerNetworkEvent.LoggedOutEvent event){reset();}
@@ -101,7 +101,7 @@ public final class Compass {
         boolean overworld=mc.level.dimension()==Level.OVERWORLD;
         var issue=Gazette.client;
         if(!overworld){
-            if(issue!=null||target>=0)reset();
+            if(issue!=null||target>=0||Reputation.currentBook!=null||Chronicle.current!=null)reset();
             if(mc.screen instanceof Almanac||mc.screen instanceof FrontierBook||mc.screen instanceof Council||
                mc.screen instanceof Standing||mc.screen instanceof TradeRoads||mc.screen instanceof YardBook)mc.setScreen(null);
         }else if(issue!=null)arrivalGate(issue,mc.player.blockPosition());

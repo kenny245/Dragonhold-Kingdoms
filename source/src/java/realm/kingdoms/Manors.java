@@ -8,7 +8,8 @@ public final class Manors {
     private Manors(){}
     private static final int[] ENDOWMENT={0,30,40,19};
 
-    private static int endowment(Town t,int job){return Math.max(0,ENDOWMENT[job]-t.local.amount(job));}
+    /** The first grant preview and settlement both credit existing local stores. */
+    public static int endowment(Town t,int job){return Math.max(0,ENDOWMENT[job]-t.local.amount(job));}
     public static boolean popular(Expanse m,Town t){
         if(t.lord==0||t.order<75)return false;
         var n=m.realms[t.occupier].peers.find(t.lord);

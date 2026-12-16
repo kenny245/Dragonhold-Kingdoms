@@ -4,6 +4,7 @@ import java.util.*;
 import net.minecraft.core.*;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.network.chat.TextComponent;
+import net.minecraft.network.chat.TranslatableComponent;
 import net.minecraft.server.level.*;
 import net.minecraft.world.*;
 import net.minecraft.world.damagesource.DamageSource;
@@ -18,6 +19,8 @@ import net.minecraftforge.event.entity.living.*;
 import net.minecraftforge.event.entity.player.*;
 import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.registries.ForgeRegistries;
+import realm.kingdoms.Reputation.Advice;
+import realm.kingdoms.Reputation.Recovery;
 import static realm.kingdoms.Justice.*;
 
 /** One coordinator per active overworld. The damage event captures evidence before
@@ -383,31 +386,34 @@ final class Court implements Justice.Sink {
         if(ready!=TradeStatus.OK){p.displayClientMessage(ready.message(),false);return;}
         var f=law.peek(p.getUUID(),h);
         if(f==null||!f.matches(quotedDebt,stamp)){
-            chat(p,"赈济条件已变化，请重新核对。未扣除物品。");update=true;return;
+            p.displayClientMessage(new TranslatableComponent("dragonkingdoms.relief.changed"),false);update=true;return;
         }
         relief(p,h,coin);
     }
-    record Payment(boolean allowed,boolean coins,String message,TradeStatus coinStatus){
-        static Payment denied(String reason){return new Payment(false,false,reason,TradeStatus.UNAVAILABLE);}
+    record Payment(boolean allowed,boolean coins,Recovery advice,TradeStatus coinStatus){
+        static Payment denied(Advice reason){return denied(reason,0);}
+        static Payment denied(Advice reason,long seconds){
+            return new Payment(false,false,new Recovery(reason,seconds),TradeStatus.UNAVAILABLE);
+        }
     }
     Payment payment(ServerPlayer p,int h){
-        if(!actual(p)||p.level!=world||!realm(h))return Payment.denied("需在主世界生存模式办理。");
+        if(!actual(p)||p.level!=world||!realm(h))return Payment.denied(Advice.SURVIVAL);
         if(!atPeace(p)){
             long end=calmAt(p);refreshAt(end);
-            return Payment.denied(end>time()?"避开追兵，脱战等待还剩 "+Reputation.left(end,time())+"。":"仍有追兵，先离开交战区。");
+            return end>time()?Payment.denied(Advice.COMBAT,Recovery.seconds(end,time())):Payment.denied(Advice.PURSUIT);
         }
         switch(law.relief(p.getUUID(),h,time())){
-            case NONE: return Payment.denied("当前无需赈济。");
-            case TESTIMONY: return Payment.denied("仍有证言在途中，请等候裁定。");
+            case NONE: return Payment.denied(Advice.CLEAR);
+            case TESTIMONY: return Payment.denied(Advice.TESTIMONY);
             case COOLDOWN:
                 long due=law.peek(p.getUUID(),h).readyAt();refreshAt(due);
-                return Payment.denied("可赈济前还需 "+Reputation.left(due,time())+"。重案须逐份赔偿。");
+                return Payment.denied(Advice.COOLDOWN,Recovery.seconds(due,time()));
             case READY: break;
         }
         var tray=new Tray(p);
         int count=tray.emeralds();
         var status=tray.pay(Reputation.COIN_COST);
-        String need=count<COST?"需 "+COST+" 颗普通绿宝石，背包现有 "+count+" 颗。":"";
+        var need=count<COST?new Recovery(Advice.EMERALDS,count):new Recovery(Advice.DONATE);
         return new Payment(count>=COST,status==TradeStatus.OK,need,status);
     }
     void relief(ServerPlayer p,int h){relief(p,h,false);}
@@ -415,7 +421,7 @@ final class Court implements Justice.Sink {
         var decision=payment(p,h);
         if(!(coin?decision.coins:decision.allowed)){
             if(coin&&decision.coinStatus!=TradeStatus.UNAVAILABLE)p.displayClientMessage(decision.coinStatus.message(),false);
-            else chat(p,decision.message+"未扣除物品。");
+            else p.displayClientMessage(new TranslatableComponent("dragonkingdoms.relief.denied",decision.advice.message()),false);
             update=true;return;
         }
         var result=Commerce.relief(this,p,h,coin);

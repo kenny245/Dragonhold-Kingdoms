@@ -13,6 +13,12 @@ final class StreetMap {
     final Site site;
     final List<Stop> stops;
     final String texture;
+    final BlockPos inlet,basin;
+    boolean waterway(){return inlet!=null&&basin!=null;}
+    private BlockPos dock(String role){
+        for(var p:stops)if(p.kind().equals("dock")&&p.profile().equals(role))return p.block();
+        return null;
+    }
     private final BlockPos[] feet;
     private final int[][] links;
 
@@ -31,6 +37,8 @@ final class StreetMap {
     StreetMap(Site site,List<Stop> stops,String name,DataInputStream in)throws IOException{
         this.site=site;
         this.stops=stops;
+        inlet=dock("inlet");
+        basin=dock("basin");
         texture="streets/"+name.toLowerCase(Locale.ROOT);
         if(in.readInt()!=0x444b5231||in.readUnsignedByte()!=site.house()||
            in.readUnsignedByte()!=site.type()||in.readUnsignedByte()!=(site.districts()?site.variant():0))

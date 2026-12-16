@@ -23,7 +23,7 @@ public final class AtlasNames {
     }
     static String terrain(Site site){
         if(site.house()==0)return tr("reserved");
-        if(site.type()!=0||site.house()>7||site.variant()==0)return tr("elevation",site.waypoint().getY());
+        if(site.type()!=0||site.house()>7||!site.districts())return tr("elevation",site.waypoint().getY());
         String family=switch(site.house()){
             case 7->"ridge";
             case 5->"port";

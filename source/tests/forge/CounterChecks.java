@@ -293,7 +293,8 @@ final class CounterChecks {
         ok(shop.open(p,desk,counter(5,JEWEL)).status()==REFUSAL,"trade ban");
         var witness=new Justice.Testimony(p.getUUID(),s.c.map.sites.get(15),0,0,"witness",s.c.time());
         s.law.runners.add(witness);
-        var blocked=quote(5);ok(!blocked.pay()&&!blocked.coins(),"testimony blocks both");
+        var blocked=quote(5);ok(!blocked.pay()&&!blocked.coins()&&
+            blocked.recovery().kind()==Reputation.Advice.TESTIMONY,"testimony blocks both");
         s.c.pay(p,5,blocked.debt(),blocked.stamp(),true);ok(balance()==10000,"pending witness no charge");
         s.law.runners.remove(witness);
         var q=quote(5);
@@ -301,7 +302,8 @@ final class CounterChecks {
         s.c.pay(p,5,q.debt(),q.stamp(),true);
         s.c.pay(p,5,q.debt(),q.stamp(),false);
         ok(record.debt==1&&balance()==9200&&count(Items.EMERALD)==16,"one copper relief, old emerald quote expired");
-        var cooldown=quote(5);ok(!cooldown.coins()&&!cooldown.pay(),"same cooldown");
+        var cooldown=quote(5);ok(!cooldown.coins()&&!cooldown.pay()&&
+            cooldown.recovery().equals(new Reputation.Recovery(Reputation.Advice.COOLDOWN,Justice.AFTER_PAYMENT/20)),"same cooldown");
         s.tableTime(s.c.time()+Justice.AFTER_PAYMENT);
         s.c.pay(p,5,q.debt(),q.stamp(),false);ok(count(Items.EMERALD)==16,"old quote after cooldown");
         var second=quote(5);s.c.pay(p,5,second.debt(),second.stamp(),false);
