@@ -42,8 +42,6 @@ public record Site(int house,int type,int x,int y,int z,int turn,int variant,boo
     public BlockPos waypoint(){return districts?CityPlan.of(this).entrance.feet(this):at(0,1,approach());}
     public static final class Atlas {
         private final Map<Long,Site> byChunk=new HashMap<>();
-        // Only buckets for the 24 plans can be entered. Never saved or used for retrogen.
-        final Set<Long> decorated=java.util.concurrent.ConcurrentHashMap.newKeySet();
         public volatile List<Site> sites;
         public final boolean home;
         private final boolean altered;

@@ -26,7 +26,7 @@ final class RevisitChecks {
         return (Villager)method.invoke(who,to,door);
     }
     private static TradeView.Row wheat(TownTrade t){
-        var page=t.market.open(t.x.host,t.pos,t.counter);
+        var page=t.market.open(t.x.host,t.pos,Counters.find(t.x.host,t.pos));
         t.x.verify(page.status()==OK,"same operating counter "+page.status());
         return page.view().rows().stream().filter(r->r.id().equals("buy_wheat")).findFirst().orElseThrow();
     }
@@ -41,11 +41,15 @@ final class RevisitChecks {
         var id=vendor.getUUID();
         if(phase.equals("worldRevisit")){
             x.verify(shop.market.book.sequence==4&&wheat(shop).left()==0,"first stock through second city");
-            var overhead=counter.feet(site).above();
-            var state=x.w.getBlockState(overhead);
-            x.verify(state.isAir()&&x.w.setBlock(overhead,Blocks.STONE.defaultBlockState(),2),"blocked standing space");
-            x.verify(shop.market.open(x.host,shop.pos,Counters.find(x.host,shop.pos)).status()==CLOSED,"obstructed stall");
-            x.w.setBlock(overhead,state,2);
+            var stand=counter.feet(site);
+            for(var changed:java.util.List.of(stand.above(),stand,stand.below())){
+                var state=x.w.getBlockState(changed);
+                var damage=changed.equals(stand.below())?Blocks.AIR:Blocks.STONE;
+                x.verify(x.w.setBlock(changed,damage.defaultBlockState(),2),"damaged counter approach");
+                x.verify(shop.market.open(x.host,shop.pos,Counters.find(x.host,shop.pos)).status()==CLOSED,"obstruction at "+changed);
+                x.w.setBlock(changed,state,2);
+                x.verify(wheat(shop).left()==0&&shop.market.book.sequence==4,"original stock after repair");
+            }
             var issued=shop.market.open(x.host,shop.pos,Counters.find(x.host,shop.pos)).view();
             var command=new TradeView.Request(issued.session(),issued.token(),0,1);
             var away=x.server.getLevel(Level.NETHER);
