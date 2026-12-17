@@ -1,0 +1,42 @@
+name: Publish Dragonhold Kingdoms 1.2.51
+on:
+  push:
+    branches:
+      - publish/v1.2.51
+permissions:
+  contents: write
+jobs:
+  publish:
+    if: github.repository == 'kenny245/Dragonhold-Kingdoms' && github.event.created
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    env:
+      RELEASE_COMMIT: f14043204ac73dbf81198d5cd32506afb851f38c
+      JAR: DragonholdKingdoms-1.2.51-forge-1.18.2.jar
+    steps:
+      - name: Retrieve the previous release and the verified binary delta
+        shell: bash
+        run: |
+          set -euo pipefail
+          base="https://raw.githubusercontent.com/$GITHUB_REPOSITORY"
+          curl -fsSL --retry 4 --retry-all-errors "$base/$GITHUB_SHA/publish/shopkeeper.patch" -o shopkeeper.patch
+          curl -fsSL --retry 4 --retry-all-errors "$base/$GITHUB_SHA/publish/RELEASE.md" -o RELEASE.md
+          curl -fsSL --retry 4 --retry-all-errors "$base/$RELEASE_COMMIT/SHA256SUMS" -o SHA256SUMS
+          curl -fsSL --retry 4 --retry-all-errors "https://github.com/$GITHUB_REPOSITORY/releases/download/v1.2.5/DragonholdKingdoms-1.2.5-forge-1.18.2.jar" -o "$JAR"
+          echo "8a1e360131dc080ad34b42338304a6c3917e8d0901fe75886d20be7c48e44b1e  $JAR" | sha256sum -c -
+          echo "9eda6a665132487e61843cd8f697de91aca2feed809bc32b74718a0cf7323d2d  shopkeeper.patch" | sha256sum -c -
+          echo "7ddf90cd47414d86a078a9deecc26a07462354ef95859725ade3b455799e3811  RELEASE.md" | sha256sum -c -
+          echo "bb17b9b677deeb539750408a460af7b571b5fc2a24e1e4b324ea2dada04c8a37  SHA256SUMS" | sha256sum -c -
+          git apply --check -p2 shopkeeper.patch
+          git apply -p2 shopkeeper.patch
+          sha256sum -c SHA256SUMS
+          echo "743717f1fe41bdb1eeaefdf17c289cf43babad81b868d9113176c1f21e547d87  $JAR" | sha256sum -c -
+          unzip -tq "$JAR"
+      - name: Publish the tested JAR and checksum on the exact source commit
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/release/1.2.51" --jq '.object.sha')" = "$RELEASE_COMMIT"
+          gh release create v1.2.51 --repo "$GITHUB_REPOSITORY" --target "$RELEASE_COMMIT" --latest --title '龙冠诸国 1.2.51 · 店主交易修正 | Dragonhold Kingdoms — Shopkeeper Trading' --notes-file RELEASE.md "$JAR" SHA256SUMS
