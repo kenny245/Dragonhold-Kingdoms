@@ -8,6 +8,8 @@
 
 Seven neighboring realms choose land based on terrain, water and supplies. A line of tents can grow into a walled town. Ride back through the same valley a few days later and you might find a new banner above the gate.
 
+> **Shopkeeper preview 1.2.5-merchant-fix1** — Right-click the keeper to trade or the counter to locate them. Registered residents in their own settlement no longer open vanilla trades. Ordinary villagers and wandering traders keep their usual interactions. The download above is the published 1.2.5 release. [Build the preview](source/README.md) to try this change.
+
 ## 1.2.5 · Seven Realms and Trade Routes
 
 Before hauling wheat from Sungrain to Ironridge, check how much the workshops will buy and what they will pay. Stop at Reed Quay or Windsalt Market to restock. At Ironridge, climb the rock gallery and spend your earnings on a forged lantern.
@@ -95,7 +97,7 @@ For the 1.1 trailer, we started a fresh playthrough using that release’s two f
 ## The frontier
 
 - **Six construction phases.** Camps become farmsteads, workshops, villages, fortified towns and keeps. Builders lay approach roads and timber crossings where terrain permits. A mature settlement has six households and five guard posts.
-- **Working town life.** Thirteen vanilla professions get distinctive clothing and accessories. Villagers retain their normal beds, jobs and trades. Children and wandering traders have their own looks.
+- **Working town life.** Thirteen vanilla professions get distinctive clothing and accessories. Villagers retain their normal beds and jobs. Children and wandering traders have their own looks.
 - **A changing map.** Seven realms with a capital, village and outpost each, plus three independent factions, can provide up to 30 permanent landmarks beyond Dragonhold. Up to 28 new settlements can be founded by neighboring realms, or 32 with the orange crown enabled.
 - **Border wars.** Food and manpower fund expeditions. Local casualties can change the outcome. Conquered towns change colors and garrisons. A deserted settlement can recover. Original capitals and the player's territories stay out of annexation.
 
@@ -107,7 +109,7 @@ For the 1.1 trailer, we started a fresh playthrough using that release’s two f
 
 | Control | Action |
 | --- | --- |
-| J → M → C | View a visited district and find a counter. |
+| J → M → C | Locate a counter in a visited district. Right-click its keeper to trade. |
 | J → G | Read market letters. Confirm the current price and quantity at the shop. |
 | J → Tab → 4 → D / V | Open diplomacy or dynasties and succession at court. |
 | J → R → H | Open the atlas, view reputation and warrants, then read the rules. R returns to the previous page. |

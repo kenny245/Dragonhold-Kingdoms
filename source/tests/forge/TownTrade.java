@@ -4,12 +4,20 @@ import java.nio.file.*;
 import java.util.*;
 import net.minecraft.core.*;
 import net.minecraft.nbt.*;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.item.*;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 import static realm.kingdoms.ForgeCheck.say;
 import static realm.kingdoms.TradeStatus.*;
 
@@ -118,6 +126,53 @@ final class TownTrade {
         say("ECO-03 new keeper "+counter.merchant().getUUID()+" same desk "+counter.stall()+" receipts="+sequence);
     }
 
+    private boolean click(LivingEntity target,InteractionHand hand){
+        var event=new PlayerInteractEvent.EntityInteract(x.host,hand,target);
+        return MinecraftForge.EVENT_BUS.post(event)&&event.getCancellationResult()==InteractionResult.SUCCESS;
+    }
+    /** Exercise the actual Forge interaction and packet handler before the
+     * normal grainRoad restart checks, without opening a shop via test helpers. */
+    private void buyFromKeeper(){
+        var p=x.host;var keeper=(Villager)counter.merchant();
+        var hand=InteractionHand.MAIN_HAND;
+        var hit=new BlockHitResult(Vec3.atCenterOf(pos),Direction.UP,pos,false);
+        var desk=new PlayerInteractEvent.RightClickBlock(p,hand,pos,hit);
+        x.verify(MinecraftForge.EVENT_BUS.post(desk)&&market.session(p)==null,"desk only locates keeper");
+        p.setShiftKeyDown(true);
+        x.verify(!MinecraftForge.EVENT_BUS.post(new PlayerInteractEvent.RightClickBlock(p,hand,pos,hit)),"sneak to use block");
+        var origin=p.position();var here=keeper.position();
+        p.moveTo(here.x+.25,here.y,here.z,0,0);
+        x.verify(click(keeper,hand)&&market.session(p)==null,"sneak cannot start emerald trade");
+        p.setShiftKeyDown(false);
+        x.verify(click(keeper,InteractionHand.OFF_HAND)&&market.session(p)==null,"no off-hand bypass");
+        var visitor=EntityType.VILLAGER.create(x.w);
+        visitor.moveTo(here.x,here.y,here.z,0,0);
+        x.verify(!MinecraftForge.EVENT_BUS.post(new PlayerInteractEvent.EntityInteract(p,hand,visitor)),"ordinary visitor in town");
+        visitor.getPersistentData().merge(keeper.getPersistentData());
+        x.verify(!MinecraftForge.EVENT_BUS.post(new PlayerInteractEvent.EntityInteract(p,hand,visitor)),"copied tags, different UUID");
+        var wandering=EntityType.WANDERING_TRADER.create(x.w);
+        wandering.moveTo(here.x,here.y,here.z,0,0);
+        x.verify(!MinecraftForge.EVENT_BUS.post(new PlayerInteractEvent.EntityInteract(p,hand,wandering)),"wandering trader in town");
+        x.verify(click(keeper,hand)&&market.session(p)!=null,"resident shop "+p.messages);
+        var first=market.session(p);
+        x.verify(first.direct()&&first.counter().equals(counter)&&first.pos().equals(pos),"original merchant and shelf");
+        var view=first.view();var choice=row(view,"buy_wheat");
+        var stale=new TradeView.Request(view.session(),view.token(),choice,10);
+        p.moveTo(here.x+8,here.y,here.z,0,0);
+        Commerce.handle(p,stale);
+        x.verify(market.session(p)==null&&coins()==100&&wheat()==0,"cannot buy after walking away");
+        p.moveTo(here.x+.25,here.y,here.z,0,0);
+        x.verify(click(keeper,hand)&&market.session(p)!=null,"keeper reopens");
+        view=market.session(p).view();
+        var buy=new TradeView.Request(view.session(),view.token(),row(view,"buy_wheat"),10);
+        Commerce.handle(p,buy);
+        x.verify(market.session(p)!=null&&market.session(p).view().status()==BOUGHT,"buy via keeper");
+        Commerce.handle(p,buy);
+        x.verify(market.book.sequence==1&&coins()==20&&wheat()==160,"single receipt");
+        market.close(p.getUUID());
+        p.moveTo(origin.x,origin.y,origin.z,0,0);
+        say("Resident shop PASS desk distance²="+pos.distToCenterSqr(here)+" seller="+keeper.getUUID());
+    }
     void run(String phase)throws Exception{
         var player=x.host;
         if(phase.equals("worldGrain")){
@@ -125,7 +180,7 @@ final class TownTrade {
             player.getInventory().clearContent();
             player.getInventory().items.set(0,new ItemStack(Mint.SILVER.get()));
             x.verify(coins()==100&&wheat()==0,"one silver");
-            act("buy_wheat",10,BOUGHT);
+            buyFromKeeper();
             x.verify(wheat()==160&&coins()==20,"grain purchase");
             var v=open();x.verify(v.rows().get(row(v,"buy_wheat")).left()==0,"last lot");
             save();

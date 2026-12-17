@@ -198,6 +198,27 @@ final class CounterChecks {
         ok(shop.act(p,old,hall).status()==MENU,"dimension transition closes quotes");
         say("ECO-03 distinct player sessions race for the last public lot; dimension change event invalidates old menu PASS");
     }
+    private void residentBoundary(){
+        var local=s.add(EntityType.VILLAGER,2,0);
+        var recipe=s.deal(local);var before=recipe.createTag();
+        local.setVillagerXp(18);
+        var data=local.getPersistentData();
+        data.putInt("DragonholdSite",3);
+        data.putInt("DragonholdHome",3*ResidentIndex.STRIDE+11);
+        ok(!s.interact(local).isCanceled(),"unconfirmed address has no authority");
+        s.watch.book.adopt(local);
+        ok(s.interact(local).isCanceled()&&shop.session(p)==null,"registered resident without a shop");
+        ok(recipe.createTag().equals(before)&&local.getVillagerXp()==18,"retain stored offers and XP");
+        local.moveTo(31.5,Scenario.Y,.5,0,0);s.pos(30,0);
+        ok(!s.interact(local).isCanceled(),"outside the registered settlement");
+        local.setTradingPlayer(p);local.openTradingScreen(p,local.getDisplayName(),1);
+        ok(p.containerMenu instanceof net.minecraft.world.inventory.MerchantMenu,"emerald menu outside");
+        local.moveTo(2.5,Scenario.Y,.5,0,0);s.pos(0,0);
+        s.c.market.clean();
+        ok(p.containerMenu==p.inventoryMenu&&local.getTradingPlayer()==null,"no emerald menu on return");
+        local.discard();
+        say("Resident boundary PASS enrollment, stored trades, exit and return");
+    }
     private void oldMenus(){
         clear();long id=shop.book.sequence;
         var counter=counter(1,FARM);
@@ -205,6 +226,7 @@ final class CounterChecks {
         var before=vendorOffer.createTag();
         open(counter);shop.close(p.getUUID());
         ok(vendorOffer.createTag().equals(before)&&vendor.getVillagerXp()==22,"opening a shop keeps villager trades and XP");
+        residentBoundary();
         var trader=s.add(EntityType.WANDERING_TRADER,3,2);
         var offer=new net.minecraft.world.item.trading.MerchantOffer(new ItemStack(Items.EMERALD,3),new ItemStack(Items.BREAD,2),8,1,.05f);
         trader.getOffers().clear();trader.getOffers().add(offer);

@@ -2,9 +2,9 @@
 
 [本轮变化与复核](P45.md) · [P4 验收记录](P4-ACCEPTANCE.md) · [第一次远行](P4-PLAY.md) · [检查点](P4.md) · [迁移和回退](P4-MIGRATION.md) · [七国与腹地](P4-CITIES.md) · [交易和恢复](P4-MARKET.md) · [边镇](P4-BORDER.md) · [王廷](DYNASTIES.md) · [图形试验](tests/visits/README.md) · [MIT](LICENSE)
 
-本目录对应[正式版 1.2.5](https://github.com/kenny245/Dragonhold-Kingdoms/releases/tag/v1.2.5)。正式包用仓库根目录的 [SHA256SUMS](../SHA256SUMS) 校验。复核原候选包请检出 [e6b4a4c](https://github.com/kenny245/Dragonhold-Kingdoms/commit/e6b4a4c528dcc6f47fb841fe5127ba1fa7d20ee8) 并使用 [P45.sha256](P45.sha256)。
+本分支构建店主交易测试包 `DragonholdKingdoms-1.2.5-merchant-fix1-forge-1.18.2.jar`，以当前分支运行下文的构建命令即可。下文的版本标签和校验值仅适用于[正式版 1.2.5](https://github.com/kenny245/Dragonhold-Kingdoms/releases/tag/v1.2.5)。正式包用仓库根目录的 [SHA256SUMS](../SHA256SUMS) 校验。复核原候选包请检出 [e6b4a4c](https://github.com/kenny245/Dragonhold-Kingdoms/commit/e6b4a4c528dcc6f47fb841fe5127ba1fa7d20ee8) 并使用 [P45.sha256](P45.sha256)。
 
-Use tag `v1.2.5` and [SHA256SUMS](../SHA256SUMS) for the published JAR. The P4 and P4.5 checksums refer to their historical candidates. See [release history](CHECKPOINTS.md) for the comparison.
+Build this branch to test `1.2.5-merchant-fix1`. Use tag `v1.2.5` and [SHA256SUMS](../SHA256SUMS) for the published JAR. The P4 and P4.5 checksums refer to their historical candidates. See [release history](CHECKPOINTS.md) for the comparison.
 
 ## 在干净环境中构建 / Clean build
 

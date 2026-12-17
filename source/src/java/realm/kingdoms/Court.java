@@ -107,7 +107,8 @@ final class Court implements Justice.Sink {
         });
         bus.addListener(EventPriority.HIGH,false,PlayerInteractEvent.EntityInteract.class,e->{
             if(!(e.getPlayer() instanceof ServerPlayer p)||!(e.getTarget() instanceof LivingEntity v)||!citizen(v))return;
-            var c=Watch.court(p.level);if(c!=null&&actual(p))c.interact(e,p,v);
+            var c=Watch.court(p.level);
+            if(c!=null&&!p.isSpectator()&&p.isAlive()&&!p.isRemoved())c.interact(e,p,v);
         });
         bus.addListener(EventPriority.LOWEST,false,PlayerContainerEvent.Open.class,e->{
             if(e.getPlayer() instanceof ServerPlayer p){
@@ -334,7 +335,11 @@ final class Court implements Justice.Sink {
     }
     private void interact(PlayerInteractEvent.EntityInteract ev,ServerPlayer p,LivingEntity target){
         var place=map.home(target);
-        if(place==null||!target.isAlive())return;
+        if(!target.isAlive())return;
+        if(place==null||!actual(p)){
+            if(target instanceof Villager v)Commerce.resident(this,ev,p,v);
+            return;
+        }
         if(ev.getHand()==InteractionHand.MAIN_HAND&&p.isShiftKeyDown()&&watch.frontier!=null&&place.house()==0){
             var f=watch.frontier;
             if(target instanceof Pioneer u&&u.peer!=0&&f.audience.donate(p,u)){
@@ -367,6 +372,7 @@ final class Court implements Justice.Sink {
             else hint(p,"§a已包扎伤员。照顾同一人暂不重复记功。",25);
             return;
         }
+        if(target instanceof Villager v&&Commerce.resident(this,ev,p,v))return;
         if(target instanceof AbstractVillager v)market.meet(ev,p,v,place);
     }
     private long calmAt(ServerPlayer p){return lastFought.getOrDefault(p.getUUID(),OLD)+PEACE_TICKS;}

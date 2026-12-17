@@ -23,6 +23,9 @@ def compile_visit():
   anchor='        if(court==null||!Watch.loaded(court.world,pos,0))return null;'
   if source.count(anchor)!=1:raise RuntimeError('Review the market fixture insertion point in Counters.find')
   lookup='        var fixture=TradeVisit.stall(p,pos);if(fixture!=null)return fixture;'
+  reverse='    static BlockPos assigned(Watch w,int key,Villager seller){'
+  if source.count(reverse)!=1:raise RuntimeError('Review the market fixture insertion point in Counters.assigned')
+  source=source.replace(reverse,reverse+'\n        if(seller==TradeVisit.vendor||seller==TradeVisit.iron)return TradeVisit.pos;')
   counters.write_text(source.replace(anchor,anchor+'\n'+lookup),encoding='utf8')
   quiet.compile_to([TEST/'desktop/TradeVisit.java',counters],p,[dev]+setup())
   quiet.pack(p,H/'visit-dev.jar')

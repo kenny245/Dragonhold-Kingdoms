@@ -21,7 +21,14 @@ final class CounterMarket {
     private final Map<UUID,Session> open=new HashMap<>();
     final Set<UUID> seen=new HashSet<>();
     boolean saved;
-    record Session(TradeView view,BlockPos pos,Counter counter,Policy policy,long until,Tray tray,List<Stockroom.Shelf> shelves){}
+    record Session(TradeView view,BlockPos pos,Counter counter,Policy policy,long until,Tray tray,List<Stockroom.Shelf> shelves,boolean direct){
+        boolean inReach(ServerPlayer p){return reachable(p,pos,counter,direct);}
+    }
+    private static boolean reachable(ServerPlayer p,BlockPos pos,Counter c,boolean direct){
+        if(!direct)return pos.distToCenterSqr(p.position())<=36;
+        var seller=c.merchant();
+        return seller!=null&&seller.level==p.level&&seller.isAlive()&&p.distanceToSqr(seller)<=36;
+    }
     record Result(TradeStatus status,TradeView view){}
     private record Profile(int score,int discount){}
     CounterMarket(ServerLevel world){this.world=world;book=new TradeBook(world);}
@@ -29,7 +36,7 @@ final class CounterMarket {
     void close(UUID player){open.remove(player);}
     void expire(ServerPlayer player){
         var session=session(player);
-        if(session!=null&&(session.pos.distToCenterSqr(player.position())>36||world.getGameTime()>=session.until+VALID_TICKS))
+        if(session!=null&&(!session.inReach(player)||world.getGameTime()>=session.until+VALID_TICKS))
             close(player.getUUID());
     }
     private static long token(){
@@ -43,12 +50,15 @@ final class CounterMarket {
         int personal=file==null?0:file.trade(counter.site(),court.time());
         return new Profile(standing,policy.adjustment(personal));
     }
-    private TradeStatus access(ServerPlayer p,BlockPos pos,Counter c,Court court){
+    private TradeStatus access(ServerPlayer p,BlockPos pos,Counter c,Court court,boolean direct){
         if(p.level!=world||court==null||court.player(p.getUUID())!=p||!Court.actual(p))return WORLD;
         if(p.containerMenu!=p.inventoryMenu||p.isSleeping())return MENU;
-        if(pos.distToCenterSqr(p.position())>36||!Watch.loaded(world,pos,0))return DISTANCE;
+        if(!Watch.loaded(world,pos,0))return DISTANCE;
         if(c==null||c.merchant()==null)return CLOSED;
         var seller=c.merchant();
+        if(!reachable(p,pos,c,direct)||direct&&!p.hasLineOfSight(seller))return DISTANCE;
+        if(direct&&(!(seller instanceof net.minecraft.world.entity.npc.Villager v)||
+            court.map.localResident(v)!=c.site()||!pos.equals(Counters.assigned(court.watch,c.site(),v))))return CHANGED;
         if(seller.level!=world||seller.isRemoved()||!seller.isAlive()||
             pos.distToCenterSqr(seller.position())>Counter.MERCHANT_RANGE*Counter.MERCHANT_RANGE||
             world.getEntity(seller.getUUID())!=seller)return CLOSED;
@@ -132,11 +142,14 @@ final class CounterMarket {
     }
     Result open(ServerPlayer player,BlockPos pos,Counter counter){
         close(player.getUUID());
-        return show(player,pos,counter,token(),true,OK,0);
+        return show(player,pos,counter,token(),true,OK,0,false);
     }
-    private Result show(ServerPlayer p,BlockPos pos,Counter counter,long session,boolean opening,TradeStatus message,int missing){
+    Result openResident(ServerPlayer player,BlockPos pos,Counter counter){
+        return show(player,pos,counter,token(),true,OK,0,true);
+    }
+    private Result show(ServerPlayer p,BlockPos pos,Counter counter,long session,boolean opening,TradeStatus message,int missing,boolean direct){
         var court=Watch.court(world);
-        var access=access(p,pos,counter,court);
+        var access=access(p,pos,counter,court,direct);
         if(access!=OK)return new Result(access,null);
         var ready=book.recover(p,court);
         if(ready!=OK)return new Result(ready,null);
@@ -158,7 +171,7 @@ final class CounterMarket {
         if(!book.saveOrders())return new Result(FROZEN,null);
         var report=new TradeView(session,token(),opening,site,label,counter.owner(),origin,services,turn,funds,tray.excluded(),
             profile.score,profile.discount,policy.tariffBasisPoints(),message,missing,rows,news);
-        open.put(p.getUUID(),new Session(report,pos.immutable(),counter,policy,court.time()+VALID_TICKS,tray,List.copyOf(shelves)));
+        open.put(p.getUUID(),new Session(report,pos.immutable(),counter,policy,court.time()+VALID_TICKS,tray,List.copyOf(shelves),direct));
         return new Result(message,report);
     }
 
@@ -170,11 +183,13 @@ final class CounterMarket {
         // Consume the token before any lookup capable of executing a service.
         close(p.getUUID());
         Court court=Watch.court(world);
-        var status=access(p,previous.pos,current,court);
+        if(!previous.inReach(p))return new Result(DISTANCE,null);
+        if(previous.direct&&current!=null&&current.merchant()!=previous.counter.merchant())return new Result(CHANGED,null);
+        var status=access(p,previous.pos,current,court,previous.direct);
         if(status!=OK)return new Result(status,null);
         if(action.choice()!=TradeView.REFRESH)status=settle(p,court,previous,current,action.choice(),action.lots());
         if(status==FROZEN||status==RESTED||status==CHECKPOINT)return new Result(status,null);
-        return show(p,previous.pos,current,action.session(),false,status,previous.tray.missing());
+        return show(p,previous.pos,current,action.session(),false,status,previous.tray.missing(),previous.direct);
     }
     private TradeStatus settle(ServerPlayer p,Court court,Session session,Counter current,int index,int lots){
         var view=session.view;

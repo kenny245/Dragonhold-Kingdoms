@@ -57,6 +57,39 @@ public final class Counters {
         };
     }
 
+    /** Reverse the existing household assignment. Never substitute a nearby villager.
+     * This only locates a desk. find() still verifies the building and its keeper. */
+    static BlockPos assigned(Watch w,int key,Villager seller){
+        if(key==0){
+            var job=seller.getBrain().getMemory(MemoryModuleType.JOB_SITE).orElse(null);
+            return job!=null&&job.dimension()==w.world.dimension()?job.pos():null;
+        }
+        if(key>=Justice.FRONTIER){
+            var t=w.frontier==null?null:w.frontier.sim.town(key-Justice.FRONTIER);
+            if(t==null||!t.surveyed||t.made<2||t.fallen())return null;
+            int slot=(ResidentIndex.slot(seller)-512)%8;
+            var site=Charter.base(t);var plan=Charter.plan(t);
+            if(slot<0||slot>=plan.homes.size()||plan.homes.get(slot).rank()>t.made)return null;
+            for(var shop:plan.shops)if(shop.slot()==slot&&shop.point().phase()<=t.made)
+                return shop.point().block(site);
+            return job(site,plan.homes.get(slot).home());
+        }
+        for(var site:w.chart.sites)if(site.key()==key){
+            var plan=Blueprint.forSite(site);
+            if(plan.city!=null){
+                for(var mark:plan.city.shops)if(mark.phase()==0){
+                    int i=plan.city.trader(mark);
+                    if(i>=0&&seller.getUUID().equals(w.book.tenant(site,i)))return mark.block(site);
+                }
+            }else for(int i=0;i<plan.beds.size();i++)
+                if(seller.getUUID().equals(w.book.tenant(site,i)))return job(site,plan.beds.get(i));
+            break;
+        }
+        return null;
+    }
+    private static BlockPos job(Site site,Blueprint.Bed bed){
+        return site.at(bed.jobX(),bed.floor()+1,bed.jobZ());
+    }
     static Counter find(ServerPlayer p,BlockPos pos){
         var court=Watch.court(p.level);
         if(court==null||!Watch.loaded(court.world,pos,0))return null;
@@ -74,11 +107,10 @@ public final class Counters {
     private static Counter fixed(Watch w,Site site,BlockPos pos){
         var plan=Blueprint.forSite(site);
         if(plan.city==null){
-            // Old occupational blocks are opt-in counters. Never change their
-            // contents, the building or the merchant's own right-click menu.
+            // Keep the original stall and stock key in pre-district worlds.
             for(int i=0;i<plan.beds.size();i++){
                 var bed=plan.beds.get(i);
-                if(!site.at(bed.jobX(),bed.floor()+1,bed.jobZ()).equals(pos))continue;
+                if(!job(site,bed).equals(pos))continue;
                 if(!Landmarks.workstation(bed,w.world.getBlockState(pos)))return null;
                 var member=Landmarks.house(w.world,site,bed)&&w.landmarks.status(site).valid()?
                     villager(w,w.book.tenant(site,i)):null;
@@ -184,7 +216,7 @@ public final class Counters {
         if(shop!=null)return townStall(w,t,site,plan,shop,pos);
         for(int i=0;i<plan.homes.size();i++){
             var entry=plan.homes.get(i);var b=entry.home();
-            if(entry.rank()>t.made||!site.at(b.jobX(),b.floor()+1,b.jobZ()).equals(pos))continue;
+            if(entry.rank()>t.made||!job(site,b).equals(pos))continue;
             if(!Landmarks.workstation(b,w.world.getBlockState(pos)))return null;
             int services=FARM|(t.made>=3?SMITH:0)|(t.made>=4?EXCHANGE|GUILD|BOOKS:0)|(t.made>=6?WORKSHOP:0);
             return local(w,t,site,b,i,services,true);

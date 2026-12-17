@@ -4,7 +4,7 @@
 
 ## 变更边界与存档约定
 
-商店收到柜台交互后，由服务端根据所在地、绑定商人、经营者、政策、司法及背包重新核价。客户端只能选已有报价、批数和一次性令牌。商品、额度、币值、服务统一结算。司法案件依然由 Justice 裁定。两种赈济方式使用同一案件戳和冷却。地域与外交只提供柜台和政策事实。检验以一银买十批小麦后分两次送货的路线为准。旧档中最容易误伤的是村民交易次数、经验和赈济冷却。
+玩家右击店主后，由服务端根据所在地、绑定商人、经营者、政策、司法及背包重新核价。客户端只能选已有报价、批数和一次性令牌。商品、额度、币值、服务统一结算。司法案件依然由 Justice 裁定。两种赈济方式使用同一案件戳和冷却。地域与外交只提供柜台和政策事实。检验以一银买十批小麦后分两次送货的路线为准。旧档中最容易误伤的是村民交易次数、经验和赈济冷却。
 
 | 原有世界 | 商业数据 | 进入 P4 时 |
 | --- | --- | --- |
@@ -21,7 +21,8 @@
 
 ## 游戏内操作
 
-- 正常右击指定柜台，主手拿着物品也能开店。潜行使用方块原本的交互。直接右击村民仍然走原版交易，空手会面、潜行请愿与持小麦援助仍走原有入口。
+- 主手右击店主即可开店，手上可以拿物品。右击柜台或职业方块查看店主姓名和位置，潜行保留方块原操作。空手会面、潜行请愿和救助不变。
+- 在所属城镇内，登记居民不再打开原版交易。没有商铺的居民会提示去柜台找店主。普通村民、外来访客和流浪商人仍沿用原有交互。居民离开所属城镇后可用原版交易，返回时未结的原版菜单关闭。
 - 空钱包可在有农贸柜台的据点交 16 个圆石，或交 8 根橡木原木、8 根胡萝卜。卖出的是普通、未改名、数据完全相符的实物。满额后可等下一期或换一个城镇。分店只各自保有零售库存，同一城镇的同一收购项目共用额度。
 - 铜币、银币、金币均可装箱、丢弃和拾取。100 铜兑 1 银，100 银兑 1 金。改名或带自定义数据的钱币不计入。主背包和快捷栏自动找零。商铺从不扣取副手、装备、光标或容器内容。兑换所逐级按面额拆合，换出的钱币必须全部放得下。
 - “商店卖给你”购买食品、工具、马具、地图与本地装饰。“商店向你收购”让你出售原料或分批交货。“服务与换币”可修理主手原版物品、住店、买已驯服的马和转换币种。“商路与行情”可选择七国公开订单，按回车将入口设为图志目的地。旅店、书店、商会及农贸柜台均提供行情。购买商路图后可手持右键重新查看。
@@ -30,19 +31,21 @@
 - 旅店夜间或雷暴时可住专用客床，不改变复活点。客床被占、居民认领、附近有敌或床铺受阻时不收费。马厩交接的是一匹归买家所有的成年驯马，马鞍与拴绳单独出售。交接点要有安全的 3×3 空地。铁匠按损耗修复主手原版物品，保留附魔、自定义名称和其他数据。
 - 司法赈济仍用图志键（默认 J）再按 R。G 选择 8 颗普通绿宝石，C 选择 800 铜，按回车确认，或点两次对应按钮。只办一份。证言、脱战、间隔、重案份数和民心条件由原案件负责，拒市不影响合法办理。
 
-In English, right-click a staffed counter. Use **Buy from shop**, **Sell to shop**, **Services & change** or **Routes & orders**. Choose with Tab and the arrow keys, press End for the largest lot count, then press Enter twice to review and confirm. F5 refreshes and H opens help. On the reputation page, G selects eight plain emeralds and C selects 800 copper. Press Enter to pay once.
+Right-click a shopkeeper to trade. Use the counter to find the keeper. Use **Buy from shop**, **Sell to shop**, **Services & change** or **Routes & orders**. Choose with Tab and the arrow keys, press End for the largest lot count, then press Enter twice to review and confirm. F5 refreshes and H opens help. On the reputation page, G selects eight plain emeralds and C selects 800 copper. Press Enter to pay once.
 
 ### 在龙冠堡开店
 
 1. 按图志键（默认 J）找龙冠堡会面点。在主世界，制图台的 X 和 Z 与会面点各相差至多 303 格。没有会面点的世界不会接管制图台。
 2. 在风盐集市或书店买一张商路图。找一位本地成年制图师认领的原版制图台，潜行将普通或发光物品展示框装在台上，再把图放进框里。挂在旁边墙上无效。
-3. 制图师清醒、在台边且没有和人交易时，右击露出的台面打开龙冠商铺。可出售常用物资、购买食品和书图、换币。右击村民仍可用绿宝石交易，潜行空手使用台面可制图。取下商路图即可关店。
+3. 普通制图师清醒、在台边且没有和人交易时，右击露出的台面打开龙冠商铺。可出售常用物资、购买食品和书图、换币。右击这位未入籍的制图师仍可用绿宝石交易，潜行空手使用台面可制图。若由城内已登记的制图师经营，右击本人交易。取下商路图即可关店。
 
 全城挂图柜台共用一份零售库存和收购额度。换人、换框、重摆制图台都不补货，重新挂图后须重新询价。柜台只读取现场，不建房、不派人、不占用床铺或工作点。原版保存框、图和工作点，商业记录仍用现有格式。若提示离岗，请检查制图师是否已认领这张台、是否在台边 12 格内。若他有床，床也要在会面点范围内。
 
 At Dragonhold, use a local adult cartographer's claimed table within 303 blocks of the meeting point on both X and Z. Buy a route chart at Windsalt Market or a bookshop. Sneak to attach a normal or glow item frame directly to the table, then place the chart in the frame. Use the exposed table to trade while the cartographer is on duty. Sneak with empty hands for cartography. Remove the chart to close. All such counters share stock and purchase limits.
 
 ## 地点接入
+
+本次修正沿用原账本和报文。服务端核对居民所属范围与在册 UUID，按街区、旧城或边镇户位找到原铺，再核验实际店主。边镇住户优先经营已建成的指定摊位。开店、刷新及付款时，玩家须在店主 6 格内且看得见对方，店主须在铺位 12 格内。自设制图台雇用普通制图师时仍以台面为交互点。
 
 公共入口为 `Mint.register(bus)` 与 `Commerce.register()`。世界侧的 `Counters.find(ServerPlayer, BlockPos)` 返回 `Commerce.Counter(site, stall, origin, owner, services, merchant, bed, paddock, revision)`。无法识别的方块返回 null，暂时离岗的商人字段为 null。地点取 Site.key() 或 Justice.FRONTIER 加边镇 ID。铺位取地点内稳定非负编号。原生国家 origin 决定商品，经营方 owner 决定司法、税费和政策。换旗及换人不改铺位号。bed 指客床床头，paddock 指马匹脚下空气方块，均可空。修订号仅在影响营业条件的事实改变时更新。
 

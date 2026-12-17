@@ -2,9 +2,11 @@ package realm.kingdoms;
 
 import java.util.*;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.TranslatableComponent;
 import net.minecraft.server.level.*;
 import net.minecraft.world.*;
 import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.entity.animal.horse.Horse;
 import net.minecraftforge.event.entity.EntityJoinWorldEvent;
 import net.minecraftforge.event.entity.living.LivingDeathEvent;
@@ -17,8 +19,8 @@ import net.minecraftforge.event.world.WorldEvent;
 import net.minecraftforge.eventbus.api.EventPriority;
 import static realm.kingdoms.TradeStatus.*;
 
-/** The only entry to the kingdom shop is a physical counter. Vanilla
- * entity interaction, audience gestures and the merchant menu stay separate. */
+/** Kingdom shops are opened by their registered keepers. The player's
+ * opt-in cartography desk can still employ a vanilla cartographer. */
 final class Commerce {
     static final int FARM=Goods.FARM,SMITH=Goods.SMITH,INN=Goods.INN,STABLE=Goods.STABLE,BOOKS=Goods.BOOKS,
         GUILD=Goods.GUILD,JEWEL=Goods.JEWEL,WORKSHOP=Goods.WORKSHOP,EXCHANGE=Goods.EXCHANGE;
@@ -117,21 +119,46 @@ final class Commerce {
         if(!Court.actual(p)||p.containerMenu!=p.inventoryMenu||p.isSleeping())m.close(id);
         else m.expire(p);
     }
+    static boolean resident(Court court,PlayerInteractEvent.EntityInteract event,ServerPlayer p,Villager seller){
+        int key=court.map.localResident(seller);
+        if(key<0)return false;
+        // Court has first refusal on petitions and aid. Consume both hands so
+        // a closed shop, sneaking or an off-hand retry cannot open MerchantMenu.
+        event.setCanceled(true);event.setCancellationResult(InteractionResult.SUCCESS);
+        if(event.getHand()!=InteractionHand.MAIN_HAND||p.isShiftKeyDown())return true;
+        if(!Court.actual(p)){p.displayClientMessage(WORLD.message(),true);return true;}
+        var market=market(p.getLevel());
+        market.close(p.getUUID());
+        var pos=Counters.assigned(court.watch,key,seller);
+        if(pos==null){
+            p.displayClientMessage(new TranslatableComponent("dragonkingdoms.market.no_shop"),true);
+            return true;
+        }
+        var counter=Counters.find(p,pos);
+        if(counter==null||counter.site()!=key||counter.merchant()!=seller){
+            p.displayClientMessage(CLOSED.message(),true);
+            return true;
+        }
+        deliver(p,market.openResident(p,pos,counter));
+        return true;
+    }
     private static void open(PlayerInteractEvent.RightClickBlock event){
         if(!(event.getPlayer() instanceof ServerPlayer p)||
             p.isShiftKeyDown()||p.level.dimension()!=net.minecraft.world.level.Level.OVERWORLD)return;
         BlockPos pos=event.getPos().immutable();
         if(pos.distToCenterSqr(p.position())>36||!Watch.loaded(p.getLevel(),pos,0))return;
-        if(event.getHand()!=InteractionHand.MAIN_HAND){
-            var session=current==null?null:current.session(p);
-            if(session!=null&&session.pos().equals(pos)){
-                event.setCanceled(true);event.setCancellationResult(InteractionResult.SUCCESS);
-            }
-            return;
-        }
         Counter counter=Counters.find(p,pos);
         if(counter==null)return;
         event.setCanceled(true);event.setCancellationResult(InteractionResult.SUCCESS);
+        if(event.getHand()!=InteractionHand.MAIN_HAND)return;
+        var seller=counter.merchant();
+        if(counter.site()!=0||seller instanceof Villager v&&Watch.court(p.level).map.localResident(v)==0){
+            if(seller==null||pos.distToCenterSqr(seller.position())>Counter.MERCHANT_RANGE*Counter.MERCHANT_RANGE)
+                p.displayClientMessage(CLOSED.message(),true);
+            else p.displayClientMessage(new TranslatableComponent("dragonkingdoms.market.keeper",
+                seller.getDisplayName(),seller.getBlockX(),seller.getBlockY(),seller.getBlockZ()),true);
+            return;
+        }
         var result=market(p.getLevel()).open(p,pos,counter);
         deliver(p,result);
     }
@@ -156,7 +183,7 @@ final class Commerce {
         if(action.token()!=session.view().token()){p.displayClientMessage(EXPIRED.message(),false);return;}
         var pos=session.pos();
         Counter active=null;
-        if(pos.distToCenterSqr(p.position())<=36&&Watch.loaded(market.world,pos,0))active=Counters.find(p,pos);
+        if(session.inReach(p)&&Watch.loaded(market.world,pos,0))active=Counters.find(p,pos);
         var result=market.act(p,action,active);
         if(result.view()==null)TradeView.end(action.session(),result.status()).send(p);
         else deliver(p,result);

@@ -8,6 +8,7 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.*;
 import net.minecraft.world.phys.*;
 import realm.kingdoms.client.TradeScreen;
+import realm.kingdoms.client.SurvivalWalk;
 import static org.lwjgl.glfw.GLFW.*;
 
 /** A customer drives a real counter and observes displayed reports. No server mutations. */
@@ -16,6 +17,7 @@ final class Shopping {
     final String product,label;
     final int batches;
     final BlockPos pos;
+    final Keeper keeper=new Keeper();
     int step,elapsed,frame,index,attempts;
     long start,expected;
     boolean success,opened,receipt;
@@ -66,11 +68,50 @@ final class Shopping {
             mc.player.getInventory().selected=i;return;
         }
     }
+    /** Read the same assignment as the desk hint. Move with ordinary player
+     * inputs and let the client send an entity interaction for that UUID. */
+    static final class Keeper {
+        private final SurvivalWalk walk=new SurvivalWalk(Tour.dir.resolve("shop-approach.csv"));
+        private volatile UUID id;
+        private int ticks;
+        private BlockPos goal;
+        void stop(Minecraft mc){walk.stop(mc);}
+        boolean use(Minecraft mc,BlockPos desk){
+            if(ticks++%20==0){
+                var server=mc.getSingleplayerServer();
+                var customer=mc.player.getUUID();
+                server.execute(()->{
+                    var player=server.getPlayerList().getPlayer(customer);
+                    var counter=player==null?null:Counters.find(player,desk);
+                    id=counter==null||counter.merchant()==null?null:counter.merchant().getUUID();
+                });
+            }
+            var expected=id;var player=mc.player;
+            for(var seller:mc.level.entitiesForRendering())if(seller.getUUID().equals(expected)){
+                if(player.distanceToSqr(seller)<=9&&player.hasLineOfSight(seller)){
+                    stop(mc);
+                    player.lookAt(net.minecraft.commands.arguments.EntityAnchorArgument.Anchor.EYES,seller.getEyePosition());
+                    mc.gameMode.interact(player,seller,InteractionHand.MAIN_HAND);
+                    player.swing(InteractionHand.MAIN_HAND);
+                    return true;
+                }
+                var at=seller.blockPosition();
+                if(!at.equals(goal)||walk.state()!=SurvivalWalk.State.WALKING){
+                    stop(mc);goal=at;walk.start("keeper",at,1,1);
+                }
+                walk.tick(mc);
+                return false;
+            }
+            stop(mc);
+            return false;
+        }
+    }
     void next(int n,String word){
         Tour.log("Sale "+label+" step="+step+" "+word+" "+bag(mc));
         status=word;step=n;elapsed=0;frame=Tour.frames;
     }
     boolean stop(String word)throws Exception{
+        keeper.stop(mc);
         next(99,"FAILED "+word);
         Tour.shot(label+"-failed");
         if(mc.screen!=null)mc.screen.onClose();
@@ -100,16 +141,13 @@ final class Shopping {
             case 0 -> {
                 freeHand(mc);
                 if(!aim(mc,pos,.6)&&!aim(mc,pos,.32)&&!aim(mc,pos,.85))return stop("not in sight "+pos.toShortString()+" at "+player.position());
+                if(attempts==0)Tour.shot(label+"-desk");
                 next(1,"aim "+pos.toShortString()+" "+mc.level.getBlockState(pos));
             }
             case 1 -> {
-                var hit=pointed(mc,pos);
-                if(hit==null){attempts++;Tour.mark("aim_lost");next(0,"lost aim");return false;}
-                if(attempts==0)Tour.shot(label+"-desk");
+                if(!keeper.use(mc,pos))return false;
                 attempts++;
                 Tour.mark("use");
-                mc.gameMode.useItemOn(player,mc.level,InteractionHand.MAIN_HAND,hit);
-                player.swing(InteractionHand.MAIN_HAND);
                 next(2,"use attempt "+attempts);
             }
             case 2 -> {
@@ -122,7 +160,7 @@ final class Shopping {
                             var person=staff==null?null:staff.merchant();
                             Tour.log("service wait at "+day+" "+pos+" "+(person==null?"vacant":person.blockPosition()+" resting="+person.isSleeping()));
                         });
-                        Tour.mark("retry");next(0,"await staff");
+                        Tour.mark("retry");next(1,"await staff");
                     }
                     return false;
                 }

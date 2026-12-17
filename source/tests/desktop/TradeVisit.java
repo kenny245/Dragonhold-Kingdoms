@@ -12,7 +12,6 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.item.*;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.phys.*;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
@@ -34,7 +33,7 @@ public final class TradeVisit {
     static volatile int mode;
     private static boolean resized;
     static volatile BlockPos pos;
-    static volatile Villager vendor;
+    static volatile Villager vendor,iron;
     static volatile long wallet=-1;
     static volatile int grain,lamps;
     static void log(String text){System.out.println("VISIT "+step+" "+text);System.out.flush();}
@@ -77,11 +76,27 @@ public final class TradeVisit {
         log("logical "+x+","+y+" actual GUI "+Math.round(ox+scale*x)+","+Math.round(oy+scale*y));
         check(screen.mouseClicked(ox+scale*x,oy+scale*y,0),"shop click");
     }
-    private static void visit(int house){
-        mode=house;
-        var hit=new BlockHitResult(Vec3.atCenterOf(pos),Direction.NORTH,pos,false);
-        mc.gameMode.useItemOn(mc.player,mc.level,InteractionHand.MAIN_HAND,hit);
-        log("physical desk "+pos+" profile "+mode);
+    private static boolean visit(int profile){
+        var clerk=profile==3?vendor:iron;
+        var target=mc.level.getEntity(clerk.getId());
+        if(!(target instanceof Villager)||!target.getUUID().equals(clerk.getUUID()))return false;
+        mode=profile;
+        mc.gameMode.interact(mc.player,target,InteractionHand.MAIN_HAND);
+        log("keeper "+target.getUUID()+" at "+pos+" profile "+mode);
+        return true;
+    }
+    private static Villager clerk(ServerLevel w,BlockPos feet,int house){
+        int key=house*3;
+        var court=Watch.court(w);
+        var clerk=EntityType.VILLAGER.create(w);
+        clerk.moveTo(feet,180,0);clerk.setNoAi(true);
+        clerk.getPersistentData().putInt("DragonholdSite",key);
+        clerk.getPersistentData().putInt("DragonholdHome",key*ResidentIndex.STRIDE);
+        check(w.addFreshEntity(clerk),"clerk");
+        court.watch.book.adopt(clerk);
+        court.map.sites.put(key,new Justice.Place(key,house,feet.getX(),feet.getZ(),Crown.of(house).places()[0]));
+        court.map.radii.put(key,8);
+        return clerk;
     }
     @SubscribeEvent public static void server(TickEvent.ServerTickEvent event){
         if(event.phase!=TickEvent.Phase.END||step<1||step>=90)return;
@@ -111,10 +126,9 @@ public final class TradeVisit {
             p.teleportTo(w,feet.getX()+.5,feet.getY(),feet.getZ()+.5,0,8);
             p.getInventory().clearContent();p.getInventory().items.set(1,new ItemStack(Mint.SILVER.get()));
             p.getInventory().selected=0;p.getInventory().setChanged();p.inventoryMenu.broadcastChanges();
-            var clerk=EntityType.VILLAGER.create(w);
-            clerk.moveTo(feet.offset(0,0,3),180,0);clerk.setNoAi(true);
-            check(w.addFreshEntity(clerk),"clerk");
-            vendor=clerk;log("survival fixture "+feet+" desk "+pos);
+            iron=clerk(w,feet.offset(1,0,3),7);
+            vendor=clerk(w,feet.offset(-1,0,3),3);
+            log("survival fixture "+feet+" desk "+pos);
         }
         var tray=new Tray(p);
         wallet=tray.total();grain=tray.amount(new ItemStack(Items.WHEAT));lamps=tray.amount(new ItemStack(Mint.decoration(7,0)));
@@ -157,7 +171,7 @@ public final class TradeVisit {
                         next("reopened saved wallet 105 lamp 1 wheat 0 and four receipts");step=90;return;
                     }
                     if(mc.player==null||mc.level==null||vendor==null||wallet!=100||mc.screen!=null||pos.distToCenterSqr(mc.player.position())>16)return;
-                    check(!mc.player.isCreative(),"survival");visit(3);next("farm");
+                    check(!mc.player.isCreative(),"survival");if(visit(3))next("farm");
                 }
                 case 2->{
                     if(!(mc.screen instanceof TradeScreen))return;
@@ -170,7 +184,7 @@ public final class TradeVisit {
                 }
                 case 5->{if(visibleTab!=3)return;shot("03-routes");key(GLFW.GLFW_KEY_H);next("help");}
                 case 6->{shot("04-help");key(GLFW.GLFW_KEY_H);key(GLFW.GLFW_KEY_ESCAPE);next("close farm");}
-                case 7->{visit(7);next("Ironridge guild");}
+                case 7->{if(visit(7))next("Ironridge guild");}
                 case 8->{
                     if(!(mc.screen instanceof TradeScreen))return;
                     key(GLFW.GLFW_KEY_DOWN);for(int i=0;i<5;i++)key(GLFW.GLFW_KEY_RIGHT);
@@ -182,7 +196,7 @@ public final class TradeVisit {
                     key(GLFW.GLFW_KEY_END);key(GLFW.GLFW_KEY_ENTER);key(GLFW.GLFW_KEY_ENTER);next("deliver 4");
                 }
                 case 11->{if(wallet!=150||grain!=0||visibleWallet!=150)return;shot("06-filled");key(GLFW.GLFW_KEY_ESCAPE);next("150 copper");}
-                case 12->{visit(8);next("workshop");}
+                case 12->{if(visit(8))next("workshop");}
                 case 13->{if(!(mc.screen instanceof TradeScreen))return;click(72,88);click(429,213);next("lamp confirmation");}
                 case 14->{shot("07-lamp");click(429,213);next("buy via mouse");}
                 case 15->{
@@ -199,7 +213,7 @@ public final class TradeVisit {
     }
     // Only this test's smooth-stone stand has a synthetic address.
     static Commerce.Counter stall(ServerPlayer p,BlockPos at){
-        var clerk=vendor;int visit=mode;
+        int visit=mode;var clerk=visit==3?vendor:iron;
         if(!at.equals(pos)||clerk==null||clerk.level!=p.level||!p.level.getBlockState(at).is(Blocks.SMOOTH_STONE))return null;
         guard();
         int house=visit==3?3:7;

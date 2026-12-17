@@ -1,7 +1,6 @@
 package realm.kingdoms;
 import net.minecraft.client.*;
 import net.minecraft.client.resources.language.I18n;
-import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.phys.BlockHitResult;
@@ -275,13 +274,13 @@ final class ReadAtlas {
         Shopping.freeHand(mc);
         return Shopping.aim(mc,pos,.6)||Shopping.aim(mc,pos,.32)||Shopping.aim(mc,pos,.85);
     }
+    private Shopping.Keeper keeper;
+    private int nextUse;
     private boolean openMarket(){
         if(mc.screen!=null)return screen().equals("TradeScreen");
-        if(!aimMarket())return false;
-        if(ticks%80==12){
-            var hit=Shopping.pointed(mc,Tour.service(Tour.site,"market",true));
-            if(hit!=null)mc.gameMode.useItemOn(mc.player,mc.level,InteractionHand.MAIN_HAND,hit);
-        }
+        if(keeper==null)keeper=new Shopping.Keeper();
+        Shopping.freeHand(mc);
+        if(ticks>=nextUse&&keeper.use(mc,Tour.service(Tour.site,"market",true)))nextUse=ticks+80;
         return false;
     }
     private int lastFrame=-1,visible=-1;

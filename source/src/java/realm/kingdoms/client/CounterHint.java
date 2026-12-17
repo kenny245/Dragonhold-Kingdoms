@@ -30,7 +30,7 @@ public final class CounterHint {
         if(chunk==null)return;
         int service=Counters.identify(Gazette.client,Chronicle.current,pos,chunk.getBlockState(pos));
         if(service==0&&!HomeCounter.marked(mc.level,Gazette.client.find(0),pos))return;
-        String message=I18n.get("dragonkingdoms.market.desk",
+        String message=I18n.get(service==0?"dragonkingdoms.market.home_desk":"dragonkingdoms.market.desk",
             I18n.get(service==0?"dragonkingdoms.market.home":"dragonkingdoms.market.service"+service),
             mc.options.keyUse.getTranslatedKeyMessage().getString(),
             mc.options.keyShift.getTranslatedKeyMessage().getString());

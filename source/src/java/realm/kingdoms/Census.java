@@ -50,6 +50,19 @@ final class Census extends SavedData {
         if(known>=0)data.putInt("DragonholdHome",known);
         return known;
     }
+    /** A tag locates the record. Only the current occupant's UUID proves membership. */
+    int residence(Villager v){
+        var data=v.getPersistentData();
+        if(data.contains("DragonholdLot")){
+            String lot=data.getString("DragonholdLot");
+            int key=ResidentIndex.site(data);
+            var lease=leases.get(lot);
+            return lease!=null&&v.getUUID().equals(lease.person)&&lot.startsWith("1/"+key+"/")?key:-1;
+        }
+        int slot=identify(v);
+        if(slot<0||!v.getUUID().equals(homes.get(slot)))return -1;
+        return slot>=512?Justice.FRONTIER+(slot-512)/8:slot/ResidentIndex.STRIDE;
+    }
     private boolean unknown(int k){
         return settled.get(k)&&!homes.containsKey(k)&&!empty.containsKey(k);
     }
