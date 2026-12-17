@@ -1,6 +1,6 @@
 # Dragonhold Kingdoms · 龙冠诸国
 
-[简体中文](README.md)　·　English　·　[Download the 1.2.5 JAR](https://github.com/kenny245/Dragonhold-Kingdoms/releases/download/v1.2.5/DragonholdKingdoms-1.2.5-forge-1.18.2.jar)　·　[Release notes](https://github.com/kenny245/Dragonhold-Kingdoms/releases/tag/v1.2.5)　·　[SHA-256](SHA256SUMS)　·　[Report an issue](https://github.com/kenny245/Dragonhold-Kingdoms/issues)
+[简体中文](README.md)　·　English　·　[Download the 1.2.51 JAR](https://github.com/kenny245/Dragonhold-Kingdoms/releases/download/v1.2.51/DragonholdKingdoms-1.2.51-forge-1.18.2.jar)　·　[Release notes](https://github.com/kenny245/Dragonhold-Kingdoms/releases/tag/v1.2.51)　·　[SHA-256](SHA256SUMS)　·　[Report an issue](https://github.com/kenny245/Dragonhold-Kingdoms/issues)
 
 **Minecraft Java 1.18.2 · Forge 40.3.12 · Java 17 · Singleplayer**
 
@@ -8,7 +8,11 @@
 
 Seven neighboring realms choose land based on terrain, water and supplies. A line of tents can grow into a walled town. Ride back through the same valley a few days later and you might find a new banner above the gate.
 
-> **Shopkeeper preview 1.2.5-merchant-fix1** — Right-click the keeper to trade or the counter to locate them. Registered residents in their own settlement no longer open vanilla trades. Ordinary villagers and wandering traders keep their usual interactions. The download above is the published 1.2.5 release. [Build the preview](source/README.md) to try this change.
+## 1.2.51 · Trade with the shopkeeper
+
+Right-click the shopkeeper to buy or sell. If you cannot find them, right-click the counter to see their name and coordinates. Sneak to use the block itself.
+
+Registered residents in their own settlement no longer open vanilla trades. Ordinary villagers, wandering traders and player-built shops run by unregistered cartographers keep their usual interactions. Existing worlds retain their residents, stock, orders and coins.
 
 ## 1.2.5 · Seven Realms and Trade Routes
 
@@ -30,7 +34,7 @@ A visit to a fief and a second request for more time. The isolated client tests 
 
 ## Start with one JAR
 
-1. Put [DragonholdKingdoms-1.2.5-forge-1.18.2.jar](https://github.com/kenny245/Dragonhold-Kingdoms/releases/download/v1.2.5/DragonholdKingdoms-1.2.5-forge-1.18.2.jar) in your instance's `mods` folder. Keep one copy of Dragonhold Kingdoms. No starter world or extra mods are required. GitHub's source archives are for developers.
+1. Put [DragonholdKingdoms-1.2.51-forge-1.18.2.jar](https://github.com/kenny245/Dragonhold-Kingdoms/releases/download/v1.2.51/DragonholdKingdoms-1.2.51-forge-1.18.2.jar) in your instance's `mods` folder. Keep one copy of Dragonhold Kingdoms. No starter world or extra mods are required. GitHub's source archives are for developers.
 2. In **Singleplayer → Create New World**, keep **Default** terrain and **Generate Structures** enabled. Leave the seed blank, enter your own or click **Northwind** in the upper right. Click again to restore your previous choice.
 3. The seven realms expand on their own. Press **J → Tab** for the frontier atlas. Select the leftmost orange crown, click **未签令 · 签发** and confirm. Select a party and press **Enter** to track it. Surveying and relocation take time. One charter is enough.
 4. Press **J → Tab → 4** for the court. View the roster (名册) and succession (继承) right away. Once a camp is established, appoint a governor or keep direct rule under 封地. Use 财赋 to supply a town and check receipts. Read replies and petitions marked **!** under 王令.
@@ -41,7 +45,7 @@ Northwind uses seed `-5377699103830758403` with the orange meeting point at X 0,
 
 ### Upgrade an existing world
 
-**Quit Minecraft and back up the whole world and its original mods.** Replace the previous JAR with 1.2.5 and keep your terrain settings. An active Northwind save resumes with its existing charter and progress.
+**Quit Minecraft and back up the whole world and its original mods.** Replace the previous JAR with 1.2.51 and keep your terrain settings. An active Northwind save resumes with its existing charter and progress.
 
 In a supported survival save, open **J → Tab** in the Overworld as the host. Choose **确认开启拓境** to start the seven realms, or **暂不接入** to decide later. The orange charter is a separate decision. New border towns and roads use chunks generated after you opt in. If nearby plots are already explored, the settlers look farther afield within supply range. If there is no suitable land left, start another world for expansion.
 
@@ -132,7 +136,7 @@ Ice and Fire 2.1.13 and Citadel 1.11.3 are optional. With them, scribes and thei
 
 **The mod source, tests, original textures, building plans, terrain inputs and generators are available under the [MIT license](LICENSE).** [Build from source](source/README.md) · [Checkpoint and test records](source/CHECKPOINTS.md)
 
-The maintained release is 1.2.5. Earlier source tags remain available for reference. Minecraft, Forge and third-party works retain their own licenses.
+The maintained release is 1.2.51. Earlier source tags remain available for reference. Minecraft, Forge and third-party works retain their own licenses.
 
 Issues and pull requests are welcome. Include the version, steps from a known starting state, expected result and actual result. Please leave out account information, private configuration and personal worlds.
 

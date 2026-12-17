@@ -1,5 +1,14 @@
 # Dragonhold Kingdoms · 正式版与源码记录 / Release and source history
 
+## 正式版 · [v1.2.51](https://github.com/kenny245/Dragonhold-Kingdoms/releases/tag/v1.2.51) · 店主交易修正 / Shopkeeper Trading
+
+- **交互**　在所属城镇内右击登记店主打开商铺，右击柜台查看店主姓名和位置。普通村民、流浪商人和雇用普通制图师的自设柜台沿用原有入口。
+- **结算**　开店、刷新及付款时复核店主身份和玩家距离。原铺位继续承担库存、订单与服务校验。店主换人时旧报价失效。请愿和救助继续优先处理。
+- **兼容**　从 1.2.5 升级不改变存档和通信格式。保留原有村民的职业、床位、交易记录及经验。
+- **复核**　基于 [098c525](https://github.com/kenny245/Dragonhold-Kingdoms/commit/098c5255f4a1a21d6da1f0032b84833aeade92cb)，核验 74 份构建输入。解压后逐项比较 994 个条目，只有 `META-INF/MANIFEST.MF` 与 `META-INF/mods.toml` 的版本号有变化。测试入口见[构建说明](README.md)与[交易说明](P4-MARKET.md)。
+
+`DragonholdKingdoms-1.2.51-forge-1.18.2.jar` · 33,210,417 bytes · SHA-256 `743717f1fe41bdb1eeaefdf17c289cf43babad81b868d9113176c1f21e547d87`
+
 ## 正式版 · [v1.2.5](https://github.com/kenny245/Dragonhold-Kingdoms/releases/tag/v1.2.5) · 七国与商路 / Seven Realms and Trade Routes
 
 [第一次远行](P4-PLAY.md) · [升级与回退](P4-MIGRATION.md) · [P4 验收](P4-ACCEPTANCE.md) · [P4.5 复核与样本](P45.md) · [复建步骤](README.md)

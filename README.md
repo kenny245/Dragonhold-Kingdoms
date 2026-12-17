@@ -1,6 +1,6 @@
 # 龙冠诸国 · Dragonhold Kingdoms
 
-简体中文　·　[English](README.en.md)　·　[下载 1.2.5 模组 JAR](https://github.com/kenny245/Dragonhold-Kingdoms/releases/download/v1.2.5/DragonholdKingdoms-1.2.5-forge-1.18.2.jar)　·　[更新说明](https://github.com/kenny245/Dragonhold-Kingdoms/releases/tag/v1.2.5)　·　[SHA-256](SHA256SUMS)　·　[反馈问题](https://github.com/kenny245/Dragonhold-Kingdoms/issues)
+简体中文　·　[English](README.en.md)　·　[下载 1.2.51 模组 JAR](https://github.com/kenny245/Dragonhold-Kingdoms/releases/download/v1.2.51/DragonholdKingdoms-1.2.51-forge-1.18.2.jar)　·　[更新说明](https://github.com/kenny245/Dragonhold-Kingdoms/releases/tag/v1.2.51)　·　[SHA-256](SHA256SUMS)　·　[反馈问题](https://github.com/kenny245/Dragonhold-Kingdoms/issues)
 
 **Minecraft Java 1.18.2 · Forge 40.3.12 · Java 17 · 单人游戏**
 
@@ -8,7 +8,11 @@
 
 七个邻国会自行派出斥候，按水源、坡度和物资需求挑选土地。第一次路过，你也许只见到几顶帐篷。再回来，木桥已经横跨山沟，城门上还可能挂着另一国的旗。
 
-> **店主交易测试版 1.2.5-merchant-fix1**　进城后右击店主买卖，右击柜台查看店主姓名和位置。登记居民在所属城镇内停用原版交易，普通村民和流浪商人照旧。顶部下载链接仍指向已发布的 1.2.5。测试版见[构建说明](source/README.md)。
+## 1.2.51 · 店主交易修正
+
+**右击店主本人就能买卖。** 找不到人时，右击柜台查看店主姓名和坐标。潜行时可以照常使用方块。
+
+登记居民在所属城镇内停用原版交易。普通村民和流浪商人照旧。由未登记制图师经营的自建商铺仍从制图台开店。旧档保留居民、库存、订单和钱币。
 
 ## 1.2.5 · 七国与商路
 
@@ -30,7 +34,7 @@
 
 ## 只装一份 JAR 就能开局
 
-1. 把 [DragonholdKingdoms-1.2.5-forge-1.18.2.jar](https://github.com/kenny245/Dragonhold-Kingdoms/releases/download/v1.2.5/DragonholdKingdoms-1.2.5-forge-1.18.2.jar) 放入该实例的 `mods` 文件夹。只保留一份龙冠诸国，无需启动模板或额外模组。GitHub 自动生成的源码压缩包供开发使用。
+1. 把 [DragonholdKingdoms-1.2.51-forge-1.18.2.jar](https://github.com/kenny245/Dragonhold-Kingdoms/releases/download/v1.2.51/DragonholdKingdoms-1.2.51-forge-1.18.2.jar) 放入该实例的 `mods` 文件夹。只保留一份龙冠诸国，无需启动模板或额外模组。GitHub 自动生成的源码压缩包供开发使用。
 2. 在「单人游戏 → 创建新的世界」保留**默认地形**，开启**生成结构**。种子可留空、自己填写，或点右上角「龙冠新境 · 推荐」。再点一次会恢复先前的选择。
 3. 七国自行发展。按 **J → Tab** 打开拓境志，选最左侧的橙冠，点「未签令 · 签发」并确认。选中队伍按 **Enter** 指路。勘测、改址都需要时间，签一次即可。
 4. 按 **J → Tab → 4** 进入王廷。先看「名册」和「继承」，首队落营后在「封地」任命领主或保留直辖。「财赋」可调拨物资、查收据。「王令」可查来信、处理带 **!** 的请愿。
@@ -41,7 +45,7 @@
 
 ### 已有世界怎样升级
 
-**退出游戏，备份整个世界文件夹和原版模组。** 用 1.2.5 替换旧 JAR，沿用原地形配置。已经在发展的新境直接继续，原来的签令和进度保留。
+**退出游戏，备份整个世界文件夹和原版模组。** 用 1.2.51 替换旧 JAR，沿用原地形配置。已经在发展的新境直接继续，原来的签令和进度保留。
 
 普通生存旧档由存档主人进入主世界，按 **J → Tab**，阅读提示后选「确认开启拓境」或「暂不接入」。接入后七国开始勘测，橙旗需要另行签令。边镇和道路只在接入后新生成的区块选址，已探索区域不补建。附近没有新地时，橙旗会在补给范围内继续找。若范围内已无可用土地，可另开世界体验拓境。
 
@@ -132,7 +136,7 @@
 
 **代码、测试、建筑蓝图、原创贴图、勘测输入及生成脚本均已按 [MIT 许可](LICENSE) 开放。** [源码与复建步骤](source/README.md) · [检查点与回归记录](source/CHECKPOINTS.md)
 
-当前维护版本为 1.2.5。历史标签保留用于源码追溯。Minecraft、Forge 与其他第三方作品仍按各自许可使用。
+当前维护版本为 1.2.51。历史标签保留用于源码追溯。Minecraft、Forge 与其他第三方作品仍按各自许可使用。
 
 欢迎通过 Issue 或 Pull Request 提交有相同起点的复现步骤，写明预期、实际结果和版本。请勿提交含账号、私密配置或个人世界的文件。
 
