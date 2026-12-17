@@ -73,7 +73,7 @@
  "dragonkingdoms.market.paid_receipt": "Purchase · Lots %s · Items %s · Paid %s copper",
  "dragonkingdoms.market.sold_receipt": "Delivery · Lots %s · Items %s · Received %s copper",
  "dragonkingdoms.market.status.resting": "The merchant is asleep. Try again when they wake. Most shops open by day. Inns also serve at night.",
- "dragonkingdoms.market.status.closed": "Merchant off duty. Return when the counter is staffed.",
+ "dragonkingdoms.market.status.closed": "Shop closed. Check that the merchant is in town and the counter and workstation are intact.",
  "dragonkingdoms.market.status.alarm": "Residents are sheltering. Return after the alarm.",
  "dragonkingdoms.market.status.refusal": "Trade refused. Open the atlas and press R for the case and relief.",
  "dragonkingdoms.market.status.distance": "Move within sight and reach of the keeper. At a home shop, approach the cartography table.",

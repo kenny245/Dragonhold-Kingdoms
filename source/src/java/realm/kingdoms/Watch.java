@@ -174,7 +174,7 @@ public final class Watch {
                 if(w.getChunkSource().getChunkNow(x,z)==null)return false;
         return true;
     }
-    static boolean clear(ServerLevel w,BlockPos p){
+    static boolean clear(BlockGetter w,BlockPos p){
         var b=w.getBlockState(p.below());
         if(b.is(BlockTags.LEAVES)||b.is(Blocks.MAGMA_BLOCK)||b.is(Blocks.CACTUS)||!b.isFaceSturdy(w,p.below(),Direction.UP))return false;
         for(int i=0;i<2;i++){

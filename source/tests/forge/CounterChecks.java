@@ -32,9 +32,10 @@ final class CounterChecks {
         vendor=s.add(EntityType.VILLAGER,2,0);
         s.w.setBlock(desk,Blocks.SMITHING_TABLE.defaultBlockState(),3);
         var sites=new ArrayList<Site>();
-        for(int h=1;h<=7;h++){
+        for(int h=1;h<=Crown.MARKET;h++){
             var site=new Site(h,0,h*1200,Scenario.Y,h*750,0);
             sites.add(site);s.c.map.sites.put(site.key(),new Justice.Place(site.key(),h,0,0,site.label()));
+            s.c.map.radii.put(site.key(),24);
         }
         s.watch.chart.sites=List.copyOf(sites);
         shop=market(s.w);
@@ -151,6 +152,7 @@ final class CounterChecks {
         var other=s.add(EntityType.VILLAGER,4,0);
         var alternate=new Counter(old.site(),0,3,3,FARM,other,bed,pen,2);
         act(open(old),alternate,"buy_bread",1,CHANGED);
+        vendor.moveTo(19.5,Scenario.Y,1.5,0,0);
         var invalid=open(old);vendor.moveTo(30.5,Scenario.Y,1.5,0,0);
         act(invalid,old,"buy_bread",1,CLOSED);vendor.moveTo(2.5,Scenario.Y,1.5,0,0);
         invalid=open(old);s.pos(10,0);act(invalid,old,"buy_bread",1,DISTANCE);s.pos(0,0);

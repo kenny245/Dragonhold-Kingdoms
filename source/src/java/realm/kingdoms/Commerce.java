@@ -27,7 +27,6 @@ final class Commerce {
     static final int RELIEF=Reputation.COIN_COST;
     record Counter(int site,int stall,int origin,int owner,int services,LivingEntity merchant,
                    BlockPos bed,BlockPos paddock,long revision,HomeCounter.Posting posting){
-        static final int MERCHANT_RANGE=12;
         Counter(int site,int stall,int origin,int owner,int services,LivingEntity merchant,
                 BlockPos bed,BlockPos paddock,long revision){
             this(site,stall,origin,owner,services,merchant,bed,paddock,revision,null);
@@ -64,6 +63,7 @@ final class Commerce {
     static void register(){
         TradeView.register();
         var bus=MinecraftForge.EVENT_BUS;
+        ShopSites.register(bus);
         bus.addListener(EventPriority.HIGH,false,PlayerInteractEvent.RightClickBlock.class,Commerce::open);
         bus.addListener(EventPriority.LOWEST,false,TickEvent.PlayerTickEvent.class,Commerce::tick);
         bus.addListener(EventPriority.NORMAL,false,PlayerEvent.PlayerLoggedOutEvent.class,Commerce::logout);
@@ -134,7 +134,7 @@ final class Commerce {
             p.displayClientMessage(new TranslatableComponent("dragonkingdoms.market.no_shop"),true);
             return true;
         }
-        var counter=Counters.find(p,pos);
+        var counter=Counters.findResident(p,pos);
         if(counter==null||counter.site()!=key||counter.merchant()!=seller){
             p.displayClientMessage(CLOSED.message(),true);
             return true;
@@ -153,7 +153,7 @@ final class Commerce {
         if(event.getHand()!=InteractionHand.MAIN_HAND)return;
         var seller=counter.merchant();
         if(counter.site()!=0||seller instanceof Villager v&&Watch.court(p.level).map.localResident(v)==0){
-            if(seller==null||pos.distToCenterSqr(seller.position())>Counter.MERCHANT_RANGE*Counter.MERCHANT_RANGE)
+            if(!Counters.inTown(Watch.court(p.level),counter))
                 p.displayClientMessage(CLOSED.message(),true);
             else p.displayClientMessage(new TranslatableComponent("dragonkingdoms.market.keeper",
                 seller.getDisplayName(),seller.getBlockX(),seller.getBlockY(),seller.getBlockZ()),true);
@@ -183,7 +183,7 @@ final class Commerce {
         if(action.token()!=session.view().token()){p.displayClientMessage(EXPIRED.message(),false);return;}
         var pos=session.pos();
         Counter active=null;
-        if(session.inReach(p)&&Watch.loaded(market.world,pos,0))active=Counters.find(p,pos);
+        if(session.inReach(p))active=session.direct()?Counters.findResident(p,pos):Counters.find(p,pos);
         var result=market.act(p,action,active);
         if(result.view()==null)TradeView.end(action.session(),result.status()).send(p);
         else deliver(p,result);

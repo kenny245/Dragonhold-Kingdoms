@@ -20,6 +20,7 @@ final class Census extends SavedData {
     private final Map<Integer,Long> empty=new HashMap<>();
     private final Map<Integer,Integer> generations=new HashMap<>();
     final ResidentIndex index=new ResidentIndex();
+    final ShopSites shops=new ShopSites();
     // A district address is independent of numeric legacy and migrant slots.
     private record Lease(UUID person,long lost){}
     private final Map<String,Lease> leases=new TreeMap<>();
@@ -238,6 +239,7 @@ final class Census extends SavedData {
         BookIO.require(tag,Tag.TAG_LONG,"When");
         BookIO.require(tag,Tag.TAG_STRING,"News");
         Census d=new Census();d.settled.or(BitSet.valueOf(tag.getLongArray("Beds")));
+        d.shops.read(tag.getCompound("ShopSites"));
         d.seen.or(BitSet.valueOf(tag.getLongArray("Roads")));
         d.clashes=tag.getInt("Battles");d.news=tag.getString("News");d.when=tag.getLong("When");
         if(d.settled.length()>776||d.seen.length()>64)throw new IllegalStateException("Unsupported census");
@@ -287,6 +289,7 @@ final class Census extends SavedData {
         });
         tag.putInt("DistrictEdition",1);
         tag.put("Lots",lots);
+        shops.write(tag);
         return tag;
     }
     long visited(){return seen.isEmpty()?0L:seen.toLongArray()[0];}
