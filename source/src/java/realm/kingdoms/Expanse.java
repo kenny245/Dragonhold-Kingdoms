@@ -458,7 +458,11 @@ public final class Expanse {
         String candidate;
         int tries=0;
         do{
-            candidate=PREFIX[t.builder]+STEM[(which+tries)%STEM.length]+END[t.biome][(c.key()+tries)%2];
+            String prefix=PREFIX[t.builder],stem=STEM[(which+tries)%STEM.length],end=END[t.biome][(c.key()+tries)%2];
+            candidate=prefix+stem+end;
+            boolean awkward=prefix.contains(stem)||stem.equals(end)||
+                (stem.equals("林")&&end.equals("森"))||(stem.equals("森")&&end.equals("林"));
+            if(awkward&&tries<24){tries++;continue;}
             boolean free=true;
             for(Town u:towns)if(u.id!=t.id&&candidate.equals(u.name)){free=false;break;}
             if(free)break;

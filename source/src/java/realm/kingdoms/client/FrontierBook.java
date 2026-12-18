@@ -336,7 +336,8 @@ public final class FrontierBook extends Screen {
             if(confirm>0&&(requested==m.charter||requested&&!m.accepts()))confirm=0;
             String label=confirm>0?(requested?"confirm.sign":"confirm.pause"):
                 m.charter?"pause":!m.accepts()?(m.rebelling()?"rebel":"low"):"issue";
-            button(g,ui(label),344,236,133,in(mx,my,344,236,133,15),confirm>0);
+            String caption=ui(label)+(confirm>0?" ("+((confirm+19)/20)+"s)":"");
+            button(g,caption,344,236,133,in(mx,my,344,236,133,15),confirm>0);
             if(in(mx,my,344,236,133,15)){
                 tip=ui("mandate."+m.mandate(),Mandate.MINIMUM)+" · "+ui(m.charter?"signed":"not.signed")+" · "+ui("launch."+Chronicle.launch);
                 tip+="\n"+(m.charter?ui("pause.tip"):ui("issue.tip",CAP));
@@ -348,7 +349,8 @@ public final class FrontierBook extends Screen {
         for(int i=0;i<10&&i+offset<n;i++){
             Line l=m.log.get(n-1-offset-i);int y=79+15*i;
             boolean here=l.a==realm||l.b==realm;
-            solid(g,LEFT,y,210,14,in(mx,my,LEFT,y,210,14)?0xff37595a:here?0xff353f3b:i%2==0?0xff20363d:INK);
+            solid(g,LEFT,y,210,14,in(mx,my,LEFT,y,210,14)?0xff37595a:here?0xff2b4442:i%2==0?0xff20363d:INK);
+            if(here)solid(g,LEFT+2,y,2,14,Crown.of(realm).rgb()|0xff000000);
             if(i==event)solid(g,LEFT,y,2,14,GOLD);
             // Older notices store prose. Label the recorded realm in the
             // current language without rewriting the original notice.
@@ -427,7 +429,7 @@ public final class FrontierBook extends Screen {
         if(accept&&confirm>0){
             if(requested!=m.charter)Chronicle.seal(requested);
             confirm=0;
-        }else{requested=!m.charter;confirm=85;}
+        }else{requested=!m.charter;confirm=240;}
         turn();
     }
     private void visit(Expanse m,int row){

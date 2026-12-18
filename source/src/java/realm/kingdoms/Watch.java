@@ -314,12 +314,24 @@ public final class Watch {
                 court.book.setDirty();
                 p.displayClientMessage(new TextComponent("§6◆ §e龙冠诸国  §7·  §f按 ").append(new KeybindComponent("key.dragonkingdoms.atlas")).append(" §f打开图志，按 §eR §f看声望与通缉，§eH §f查律法"),false);
             }
-            String state=frontier==null?"§e拓境未启用 · "+opening.message:
-                frontier.exhausted()?"§e拓境已启用 · "+Frontier.NO_LAND:
-                (frontier.geo.scouting&&frontier.sim.towns.isEmpty()?"§a拓境已启用 · 七国正在勘测，找到合适地点后逐轮出发。§f":
-                 "§a拓境已启用 · 七国自行发展。§f")+(frontier.sim.charter?"橙旗拓境令已签发。":
-                  frontier.allowed(p)?"打开图志按 Tab，选橙冠，点「签发」并确认。":"橙旗拓境令由单人世界主人签发。");
-            p.displayClientMessage(new TextComponent("§6龙冠诸国 · "+state),false);
+            if(frontier==null){
+                p.displayClientMessage(new TextComponent("§6龙冠诸国 · §e拓境未启用 · "+opening.message),false);
+            }else if(frontier.exhausted()){
+                p.displayClientMessage(new TextComponent("§6龙冠诸国 · §e拓境已启用 · "+Frontier.NO_LAND),false);
+            }else{
+                String lead=frontier.geo.scouting&&frontier.sim.towns.isEmpty()
+                    ?"§a拓境已启用 · 七国正在勘测，找到合适地点后逐轮出发。§f"
+                    :"§a拓境已启用 · 七国自行发展。§f";
+                if(frontier.sim.charter){
+                    p.displayClientMessage(new TextComponent("§6龙冠诸国 · "+lead+"橙旗拓境令已签发。"),false);
+                }else if(frontier.allowed(p)){
+                    p.displayClientMessage(new TextComponent("§6龙冠诸国 · "+lead+"按 ")
+                        .append(new KeybindComponent("key.dragonkingdoms.atlas"))
+                        .append(" 打开图志，按 Tab 切拓境，选橙冠点「签发」并确认。"),false);
+                }else{
+                    p.displayClientMessage(new TextComponent("§6龙冠诸国 · "+lead+"橙旗拓境令由单人世界主人签发。"),false);
+                }
+            }
             chartTo(p);
         }
         if(t.welcome==0&&opening==Opening.ASK&&t.offered!=Opening.owner(p,world))chartTo(p);

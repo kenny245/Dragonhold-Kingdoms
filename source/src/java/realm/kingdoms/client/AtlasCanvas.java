@@ -119,7 +119,7 @@ abstract class AtlasCanvas extends Screen {
             for(var row:lines)w=Math.max(w,font.width(row));
             int h=lines.size()*11+8;
             int ax=Mth.clamp(mx-w/2-5,8,W-w-18);
-            int ay=my-h>=9?my-h-5:Math.min(H-h-7,my+13);
+            int ay=my+13+h<=H-7?my+13:Math.max(9,my-h-5);
             box(g,ax,ay,w+10,h,EDGE,0xfa112127);
             for(int i=0;i<lines.size();i++)font.draw(g,lines.get(i),ax+5,ay+5+11*i,IVORY);
         }

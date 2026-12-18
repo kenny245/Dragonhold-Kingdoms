@@ -1,6 +1,7 @@
 package realm.kingdoms.client;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.TextComponent;
 import org.lwjgl.glfw.GLFW;
@@ -12,7 +13,7 @@ import static realm.kingdoms.client.FrontierBook.*;
 import static realm.kingdoms.Decree.Action.*;
 
 /** The royal desk uses the same live report and scale as the frontier atlas. */
-final class Council extends Screen {
+public final class Council extends Screen {
     private record Button(int x,int y,int w,int h,Runnable click){}
     private final List<Button> buttons=new ArrayList<>();
     private final FrontierBook back;
@@ -28,9 +29,22 @@ final class Council extends Screen {
     private float scale;
     private String tip="";
 
-    Council(FrontierBook back,int realm,int place){
+    Council(FrontierBook back,int realm,int place){this(back,realm,place,0,0);}
+    private Council(FrontierBook back,int realm,int place,int member,int initialTab){
         super(new TextComponent(ui("court.title")));
-        this.back=back;house=realm;town=place;
+        this.back=back;house=realm;town=place;person=member;tab=initialTab;
+    }
+    public static void openFor(int realm,UUID entityId){
+        var m=Chronicle.current;
+        if(m==null||realm<0||realm>=m.realms.length)return;
+        Peerage.Noble found=null;
+        for(var n:m.realms[realm].peers.members)if(n.identity().equals(entityId)){found=n;break;}
+        if(found==null)return;
+        var fief=m.fief(found.id);
+        int initialTab=fief!=null&&(fief.writ!=null&&fief.writ.state==Writ.State.PETITION||
+            Petition.current(m,fief)!=Petition.NONE)?3:0;
+        turn();
+        Minecraft.getInstance().setScreen(new Council(null,realm,fief==null?0:fief.id,found.id,initialTab));
     }
     @Override protected void init(){
         scale=Math.min(2.65f,Math.min((width-8)/(float)W,(height-8)/(float)H));
@@ -157,7 +171,10 @@ final class Council extends Screen {
             boolean waiting=t.writ!=null&&t.writ.state==Writ.State.PETITION||Petition.current(m,t)!=Petition.NONE;
             button(g,19,136+(j-first)*18,166,(waiting?"! ":"")+t.name+" · "+governor(m,t),t.id==town,()->select(t.id));
         }
-        if(town!=0)button(g,19,230,166,ui(target==128+town?"court.cancel":"court.track"),false,()->back.guide(town));
+        if(town!=0)button(g,19,230,166,ui(target==128+town?"court.cancel":"court.track"),false,()->{
+            if(back!=null)back.guide(town);
+            else{target=target==128+town?-1:128+town;turn();}
+        });
     }
     private void roster(PoseStack g,Expanse m,Peerage peers){
         var selected=peers.find(person);
@@ -252,7 +269,7 @@ final class Council extends Screen {
         button(g,x,y,w,second&&w>=82?ui("court.confirm")+" "+label:label,second,()->{
             if(report!=Chronicle.current){pending=null;return;}
             if(second&&quote.equals(pending)&&allowed()){Chronicle.issue(request);pending=null;}
-            else{pending=quote;confirm=80;}
+            else{pending=quote;confirm=240;}
         });
     }
     private void order(PoseStack g,int x,int y,int w,String label,Expanse m,Expanse.Town t,Decree.Action act,int choice,int amount){
@@ -402,7 +419,7 @@ final class Council extends Screen {
         else if(tab==2)accounts(g,m,m.town(town));
         else orders(g,m,m.town(town));
         if(confirmation.isEmpty())pending=null;
-        line(g,pending==null?ui("court.keys"):confirmation,208,248,260,pending==null?MUTED:GOLD);
+        line(g,pending==null?ui("court.keys"):confirmation+" ("+((confirm+19)/20)+"s)",208,248,260,pending==null?MUTED:GOLD);
         var next=focused();
         if(old!=null&&next!=null&&old.x==next.x&&old.y==next.y){
             // The marker distinguishes keyboard focus from selected or disabled buttons.
@@ -412,7 +429,10 @@ final class Council extends Screen {
         g.popPose();
     }
     private Button focused(){return focus<0||focus>=buttons.size()?null:buttons.get(focus);}
-    private void back(){realm=house;place=town;minecraft.setScreen(back);}
+    private void back(){
+        realm=house;place=town;
+        minecraft.setScreen(back!=null?back:new FrontierBook());
+    }
     private void press(Button b){
         if(b!=null&&b.click!=null){turn();b.click.run();}
         else pending=null;
@@ -434,7 +454,8 @@ final class Council extends Screen {
     @Override public boolean keyPressed(int code,int scan,int mods){
         if(key.matches(code,scan)){onClose();return true;}
         switch(code){
-            case GLFW.GLFW_KEY_TAB,GLFW.GLFW_KEY_ESCAPE,GLFW.GLFW_KEY_4->back();
+            case GLFW.GLFW_KEY_TAB->back();
+            case GLFW.GLFW_KEY_ESCAPE,GLFW.GLFW_KEY_4->{if(back!=null)back();else onClose();}
             case GLFW.GLFW_KEY_V->{RoyalBook.throne(this,house);return true;}
             case GLFW.GLFW_KEY_D->{RoyalBook.treaties(this,house);return true;}
             case GLFW.GLFW_KEY_LEFT->{choose(house-1);focus=-1;}

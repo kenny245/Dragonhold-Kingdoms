@@ -220,7 +220,7 @@ public record Reputation(int current,int seat,String news,List<Row> rows){
             int worst=0;
             for(var t:towns)worst=Math.max(worst,t.grade());
             String rank=rebel?"叛乱":debt>0?"通缉":worst>=EXPEL?"驱逐":worst>=REFUSE?"拒市":
-                    worst==OBSERVE?"警戒":score>=50?"英雄":score>=20?"恩人":score>=10?"友善":score<0?"戒备":"旅客";
+                    worst==OBSERVE?"警戒":score<0?"戒备":h==0&&owner?"君主":score>=50?"英雄":score>=20?"恩人":score>=10?"友善":"旅客";
             String recent=f==null||f.cause.isEmpty()?"没有已确认的过错":f.where+" · "+f.cause;
             if(debt>0&&!f.felony.isEmpty())recent=f.felony+" · 通缉中";
             String thanks=f==null||f.grace.isEmpty()?"尚无救护记录":f.grace+" · 累计 "+f.goodDeeds+" 次";

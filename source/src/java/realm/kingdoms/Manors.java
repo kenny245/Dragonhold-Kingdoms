@@ -36,6 +36,7 @@ public final class Manors {
         var former=r.peers.find(t.lord);
         if(former==null){
             t.accounts.grant(m.turn);
+            t.waiting=0;
             for(int job=1;job<=3;job++){
                 int units=endowment(t,job);
                 r.receive(job,-units);t.local.receive(job,units);

@@ -10,11 +10,11 @@ final class PeerageChecks {
     static void rule(){
         var m=FrontierChecks.heldSite(3,3);var t=m.town(1);
         var r=m.realms[2];var first=r.peers.members.get(1);var second=r.peers.members.get(2);
-        t.frozen=false;t.progress=39;t.soil=9;t.water=7;
+        t.frozen=false;t.progress=39;t.soil=9;t.water=7;t.waiting=2;
         r.grain=150;r.wood=r.stone=145;
         ok(!Manors.appoint(m,0,t,8)&&!Manors.appoint(m,2,t,r.peers.ruler),"country and throne protected");
         ok(Manors.appoint(m,2,t,first.id)&&!Manors.appoint(m,2,t,first.id),"once only");
-        ok(r.grain==120&&r.wood==105&&r.stone==126&&t.local.grain==30,"endowment");
+        ok(r.grain==120&&r.wood==105&&r.stone==126&&t.local.grain==30&&t.waiting==0&&Petition.current(m,t)==Petition.NONE,"endowment clears stale royal wait");
         t.local.stone=60;
         var held=copy(m);held.town(1).frozen=true;
         m.advance(FrontierChecks.geo,k->false,false);held.advance(FrontierChecks.geo,k->false,false);
@@ -42,6 +42,7 @@ final class PeerageChecks {
         world.validate();
         long count=world.towns.stream().filter(s->s.lord!=0).count();
         ok(count>0&&world.towns.stream().noneMatch(s->s.builder==0&&s.lord!=0),"only neighbours appoint automatically");
+        ok(world.towns.stream().noneMatch(s->s.name.contains("林森")||s.name.contains("森林")),"no redundant forest town names");
         System.out.println("P3 CP3 single local payment 14/36/24, estate overflow conserved; NPC estates after 1000="+count);
     }
     private static Reply ask(Noble n){return n.answer(50,100,80,60,0,false);}

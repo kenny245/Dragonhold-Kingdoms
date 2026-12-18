@@ -42,7 +42,7 @@ final class DeskText {
         float scale=Math.min(1f,(height-16f)/h);
         int visible=Math.round(h*scale);
         int x=Mth.clamp(mx-w/2,8,width-w-8);
-        int y=my>=visible+12?my-visible-4:Math.min(height-visible-8,my+13);
+        int y=my+13+visible<=height-8?my+13:Math.max(8,my-visible-4);
         g.pushPose();g.translate(x,y,0);g.scale(scale,scale,1);
         FrontierBook.box(g,0,0,w,h,FrontierBook.EDGE,FrontierBook.INK);
         for(int i=0;i<lines.size();i++)font.draw(g,lines.get(i),6,4+i*11,Compass.IVORY);
