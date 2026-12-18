@@ -48,13 +48,13 @@ public final class Standing extends Screen {
         RenderSystem.setShader(GameRenderer::getPositionTexShader);
         RenderSystem.setShaderTexture(0,SEALS[index]);blit(g,x,y,w,h,0,0,32,40,32,40);RenderSystem.disableBlend();
     }
-    private static int color(Reputation.Row r){return r.revolt()||r.debt()>0||r.score()<0?RED:r.score()>=10?TEAL:IVORY;}
+    private static int color(Reputation.Row r){return r.revolt()||r.debt()>0||r.score()<0?RED:r.score()>=10||"君主".equals(r.rank())?TEAL:IVORY;}
     // These are closed status labels from the original ledger. Keep deeds, names and case history verbatim.
     private static String status(String label){
         return RoyalText.words(label,switch(label){
             case "叛乱"->"Revolt";case "通缉"->"Wanted";case "驱逐"->"Exiled";case "拒市"->"Refused";
             case "警戒"->"Alert";case "英雄"->"Hero";case "恩人"->"Patron";case "友善"->"Friend";
-            case "戒备"->"Wary";case "旅客"->"Visitor";case "待报"->"Pending";case "敌对"->"Hostile";
+            case "戒备"->"Wary";case "旅客"->"Visitor";case "君主"->"Monarch";case "待报"->"Pending";case "敌对"->"Hostile";
             case "濒临叛乱"->"Near revolt";case "禁卫抗命"->"Guards defiant";case "拒绝出征"->"Teams halted";
             case "居民出走"->"Emigration";case "民心不安"->"Unrest";case "万众一心"->"United";case "安定"->"Stable";
             case "没有已确认的过错"->"No confirmed charge";
@@ -166,7 +166,7 @@ public final class Standing extends Screen {
         String deeds=urgent&&r.timers().riot()>=0?I18n.get("dragonkingdoms.relief.advice.riot",r.timers().riot()):
             flag==0?ui("law.deeds",status(r.thanks())):ui("law.debt");
         boolean paying=r.pay()||r.coins();
-        String hint=confirm>0?ui("law.enter"):paying&&!urgent?ui("law.choose"):deeds;
+        String hint=confirm>0?ui("law.enter")+" ("+((confirm+19)/20)+"s)":paying&&!urgent?ui("law.choose"):deeds;
         ink.left(g,hint,155,205,302,confirm>0?GOLD:urgent?RED:SUB);
         if(hit(x,y,155,202,302,15)&&!hint.equals(deeds))detail=deeds;
         String news=rep.news().equals("各国独立记案。按 R 返回图志。")?ui("law.news",key.getTranslatedKeyMessage().getString()):rep.news();
@@ -208,7 +208,7 @@ public final class Standing extends Screen {
         if(accept&&confirm>0&&coin==copper&&pendingStamp==r.stamp()&&pendingDebt==r.debt()){
             confirm=0;Reputation.request(flag,r,copper);
         }else{
-            coin=copper;confirm=80;pendingStamp=r.stamp();pendingDebt=r.debt();
+            coin=copper;confirm=240;pendingStamp=r.stamp();pendingDebt=r.debt();
         }
         turn();
     }

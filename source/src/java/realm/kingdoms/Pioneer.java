@@ -13,6 +13,8 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.*;
 import net.minecraft.world.level.*;
 import net.minecraft.world.level.pathfinder.*;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.fml.DistExecutor;
 import net.minecraftforge.network.NetworkHooks;
 
 /** Surveyors and work crews are short-range representations of a persistent expedition.
@@ -122,9 +124,15 @@ public final class Pioneer extends PathfinderMob {
     }
     @Override protected InteractionResult mobInteract(Player p,InteractionHand hand){
         if(hand!=InteractionHand.MAIN_HAND||!p.getMainHandItem().isEmpty())return InteractionResult.PASS;
-        if(peer!=0&&p instanceof ServerPlayer viewer){
-            Frontier f=Watch.border(viewer.getLevel());
-            if(f!=null)f.audience.speak(viewer,this);
+        if(role()==NOBLE||role()==KING){
+            if(level.isClientSide){
+                DistExecutor.unsafeRunWhenOn(Dist.CLIENT,()->()->realm.kingdoms.client.Council.openFor(house(),getUUID()));
+                return InteractionResult.SUCCESS;
+            }
+            if(peer!=0&&p instanceof ServerPlayer viewer){
+                Frontier f=Watch.border(viewer.getLevel());
+                if(f!=null)f.audience.speak(viewer,this);
+            }
             return InteractionResult.SUCCESS;
         }
         if(!level.isClientSide&&p instanceof ServerPlayer viewer&&journey!=0&&p.isShiftKeyDown()){

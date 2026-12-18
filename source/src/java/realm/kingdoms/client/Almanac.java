@@ -130,7 +130,7 @@ public final class Almanac extends AtlasCanvas {
         if(site.house()==0)return tr("home.tip");
         return tr("visit");
     }
-    private void note(String message){notice=message;remaining=65;}
+    private void note(String message){notice=message;remaining=font!=null&&font.width(message)>PW-6?120:65;}
     @Override public void tick(){
         if(remaining>0)remaining--;
         var latest=Gazette.client;
@@ -544,7 +544,15 @@ public final class Almanac extends AtlasCanvas {
         area(PANEL,198,PW,32,stopDetail(at)+"\n"+tr("walking.tip"),null);
     }
     private void footer(PoseStack g){
-        if(remaining>0)mid(g,notice,PANEL+PW/2,236,PW-4,RED);
+        if(remaining>0){
+            if(font.width(notice)<=PW-6)mid(g,notice,PANEL+PW/2,236,PW-4,RED);
+            else{
+                var lines=font.split(new TextComponent(notice),PW-10);
+                int h=lines.size()*10+6,y=248-h;
+                box(g,PANEL,y,PW,h,RED,0xf4112127);
+                for(int i=0;i<lines.size();i++)font.draw(g,lines.get(i),PANEL+5,y+4+i*10,IVORY);
+            }
+        }
         else if(target>=0){
             boolean hot=hit(PANEL,232,PW,15);
             box(g,PANEL,232,PW,15,hot?GOLD:EDGE,INK);

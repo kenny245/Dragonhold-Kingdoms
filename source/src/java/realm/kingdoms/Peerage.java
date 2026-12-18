@@ -82,7 +82,7 @@ public final class Peerage {
         Noble(int id){this.id=id;}
         public int house(){return houseOf(id);}
         public String name(){return nameOf(id);}
-        UUID identity(){
+        public UUID identity(){
             return UUID.nameUUIDFromBytes(("dragonkingdoms:peer/"+id).getBytes(StandardCharsets.UTF_8));
         }
         // No campaign RNG or turn counter. A recovered identity has the same disposition.

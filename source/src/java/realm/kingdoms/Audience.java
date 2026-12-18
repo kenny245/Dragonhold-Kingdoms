@@ -65,7 +65,7 @@ final class Audience {
         var n=f.sim.realms[u.house()].peers.find(u.peer);
         if(n==null)return;
         f.watch.court.chat(viewer,Crown.of(n.house()).name()+" · "+f.sim.office(n)+" "+n.name()+
-            "。"+Crown.of(n.house()).motto()+"  "+n.recall()+"。J → Tab → 4 查王廷。");
+            "。"+Crown.of(n.house()).motto()+"  "+n.recall()+"。");
         var t=f.sim.fief(n.id);
         if(t!=null&&t.occupier==0&&f.allowed(viewer))
             f.watch.court.chat(viewer,t.local.balance()+" · "+Petition.current(f.sim,t).text+
