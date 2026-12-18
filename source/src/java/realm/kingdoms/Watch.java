@@ -323,11 +323,11 @@ public final class Watch {
                     ?"§a七国已开始向四方拓疆！§f"
                     :"§a七国正在各自发展！§f";
                 if(frontier.sim.charter){
-                    p.displayClientMessage(new TextComponent("§6◆ §e龙冠传信 §7· "+lead+"你的龙冠开拓队正在向外建城。"),false);
+                    p.displayClientMessage(new TextComponent("§6◆ §e龙冠传信 §7· "+lead+"橙旗拓境令已签发。在世界地图里按 Tab 查看进度。"),false);
                 }else if(frontier.allowed(p)){
                     p.displayClientMessage(new TextComponent("§6◆ §e龙冠传信 §7· "+lead+"按 ")
                         .append(new KeybindComponent("key.dragonkingdoms.atlas"))
-                        .append(" 打开世界地图 → 点「领地」→ 点「派出开拓队」（免费）就能建立第一座新城！"),false);
+                        .append(" 打开世界地图，按 Tab 选橙冠，确认「派出开拓队」。物资由王库拨付。"),false);
                 }else{
                     p.displayClientMessage(new TextComponent("§6◆ §e龙冠传信 §7· "+lead+"龙冠开拓队由国王亲自派出。"),false);
                 }

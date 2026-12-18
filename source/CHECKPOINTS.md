@@ -1,5 +1,13 @@
 # Dragonhold Kingdoms · 正式版与源码记录 / Release and source history
 
+## 正式版 · [v1.2.52](https://github.com/kenny245/Dragonhold-Kingdoms/releases/tag/v1.2.52) · 王廷来信 / Letters from Court
+
+- [#9](https://github.com/kenny245/Dragonhold-Kingdoms/pull/9) 和 [#10](https://github.com/kenny245/Dragonhold-Kingdoms/pull/10) 带来新的界面、双语文案、贵族交互、确认倒计时和初封修正。
+- 合入 [店主营业修复](https://github.com/kenny245/Dragonhold-Kingdoms/commit/66a808919a5aab33a64c68516b8c0547ede443ec)。户籍可附带已核实的公共铺位，旧档无此记录可读取。升级和回退见[迁移说明](P4-MIGRATION.md)。
+- 发布复核覆盖 74 份构建输入、346 项中英文标签检查、贵族和分封断言、地图检查以及无头 Forge 交易场景。图形界面的实测范围见 [#10](https://github.com/kenny245/Dragonhold-Kingdoms/pull/10) 作者记录。发布构建未另做完整图形走查。
+
+`DragonholdKingdoms-1.2.52-forge-1.18.2.jar` · 33,241,945 bytes · SHA-256 `8fc2e0825ee230e5059c171114bd6cecf60771c9c4f59020c4c17f86d2191e86`
+
 ## 正式版 · [v1.2.51](https://github.com/kenny245/Dragonhold-Kingdoms/releases/tag/v1.2.51) · 店主交易修正 / Shopkeeper Trading
 
 - **交互**　在所属城镇内右击登记店主打开商铺，右击柜台查看店主姓名和位置。普通村民、流浪商人和雇用普通制图师的自设柜台沿用原有入口。

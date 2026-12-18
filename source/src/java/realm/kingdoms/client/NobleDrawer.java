@@ -17,7 +17,7 @@ import static realm.kingdoms.client.OakTheme.*;
 
 /** Lightweight non-blocking right-side parchment card opened when interacting with a noble in-world. */
 final class NobleDrawer extends Screen {
-    private static final int W=232,H=252;
+    private static final int W=232,H=262;
     private record Hit(int x,int y,int w,int h,Runnable click){}
     private final List<Hit> hits=new ArrayList<>();
     private final int house,memberId;
@@ -74,12 +74,12 @@ final class NobleDrawer extends Screen {
         String text=second?ui("court.confirm")+" · "+label:label;
         drawBtn(g,x,y,w,17,text,tone,second,()->{
             var cur=Chronicle.current;
-            if(cur==null||!allowed())return;
-            if(second){
+            if(cur==null||!allowed()||!req.refusal(cur,house).isEmpty())return;
+            if(second&&req.equals(pending)){
                 Chronicle.issue(req);
                 pending=null;pendingLabel="";confirm=0;
             }else{
-                pending=req;pendingLabel=label;confirm=220;
+                pending=req;pendingLabel=label;confirm=240;
             }
         });
     }
@@ -253,7 +253,9 @@ final class NobleDrawer extends Screen {
         if(key!=null&&key.matches(code,scan)){onClose();return true;}
         if(code==GLFW.GLFW_KEY_ESCAPE){onClose();return true;}
         if((code==GLFW.GLFW_KEY_ENTER||code==GLFW.GLFW_KEY_KP_ENTER)&&pending!=null&&allowed()){
-            Chronicle.issue(pending);pending=null;pendingLabel="";confirm=0;turn();return true;
+            var cur=Chronicle.current;
+            if(cur!=null&&pending.refusal(cur,house).isEmpty())Chronicle.issue(pending);
+            pending=null;pendingLabel="";confirm=0;turn();return true;
         }
         return super.keyPressed(code,scan,mods);
     }
