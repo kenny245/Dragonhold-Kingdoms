@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>《龙冠诸国》P5「众生」三套可选 UI 与文案红线总展台</title>
+<style>
+  :root {
+    --bg: #1b120c;
+    --oak-dark: #25170e;
+    --oak-mid: #432b1b;
+    --oak-hi: #6e4a30;
+    --copper: #d5793d;
+    --copper-hi: #f3ae6e;
+    --vellum: #f3ead5;
+    --card: #fffaf0;
+    --rule: #c5b28f;
+    --ink: #271a10;
+    --ink-soft: #594330;
+    --emerald: #1c6d3d;
+    --crimson: #a82820;
+    --gold: #964c0a;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0; height: 100%; overflow: hidden;
+    font-family: "Microsoft YaHei UI", "PingFang SC", "Noto Sans SC", system-ui, sans-serif;
+    background: var(--bg); color: var(--ink);
+  }
+
+  .hub {
+    display: grid; grid-template-rows: auto 1fr;
+    height: 100vh; width: 100vw;
+  }
+
+  .hub-bar {
+    background: linear-gradient(180deg, #3c2617 0%, #23150d 100%);
+    border-bottom: 3px solid var(--copper);
+    padding: 8px 14px; color: #fff4df;
+    display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.45);
+  }
+  .hub-brand { display: flex; align-items: center; gap: 10px; }
+  .hub-brand img { width: 32px; height: 32px; image-rendering: pixelated; border: 2px solid var(--copper); background: #1a1009; padding: 2px; }
+  .hub-title { font-size: 14px; font-weight: 900; color: #ffefc8; }
+  .hub-sub { font-size: 11px; color: #dec499; }
+
+  .hub-tabs { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .htab {
+    cursor: pointer; border: 2px solid #160e08; border-radius: 5px;
+    background: linear-gradient(180deg, #5b3d27 0%, #3b2516 100%);
+    color: #f3e2c2; padding: 6px 12px; font-size: 12px; font-weight: 800;
+    transition: all 0.12s ease;
+  }
+  .htab:hover { background: linear-gradient(180deg, #704c31 0%, #4b301c 100%); color: #fff; }
+  .htab.active {
+    background: linear-gradient(180deg, #f8e0a7 0%, #dfba6a 100%);
+    color: var(--ink); border-color: #8c4415;
+    box-shadow: inset 0 1px 0 #fff9e3;
+  }
+
+  .hub-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .popout-link {
+    text-decoration: none; font-size: 12px; font-weight: 800;
+    color: #fff3da; background: rgba(255,244,220,0.12);
+    border: 1.5px solid rgba(243,174,110,0.55); border-radius: 5px;
+    padding: 5px 10px;
+  }
+  .popout-link:hover { background: rgba(243,174,110,0.28); color: #fff; }
+
+  /* Main content viewport */
+  .hub-body { position: relative; min-height: 0; overflow: hidden; }
+  .proto-frame {
+    width: 100%; height: 100%; border: none; display: block; background: #1c241b;
+  }
+
+  /* Comparison & Copy Redline Guide View */
+  .guide-view {
+    display: none; height: 100%; overflow-y: auto;
+    background: var(--vellum); padding: 20px 24px 36px;
+  }
+  .guide-view.active { display: block; }
+  .guide-wrap { max-width: 1260px; margin: 0 auto; display: flex; flex-direction: column; gap: 18px; }
+
+  .hero-note {
+    background: var(--card); border: 2px solid var(--copper);
+    border-left: 6px solid var(--copper); padding: 14px 18px;
+    display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px;
+  }
+  .hero-note h1 { margin: 0 0 4px; font-size: 18px; font-weight: 900; }
+  .hero-note p { margin: 0; font-size: 13px; color: var(--ink-soft); line-height: 1.6; }
+
+  .opt-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+  .opt-card {
+    background: var(--card); border: 2px solid var(--rule);
+    padding: 14px 16px; display: flex; flex-direction: column; justify-content: space-between; gap: 10px;
+    box-shadow: 0 4px 12px rgba(45,30,16,0.08);
+  }
+  .opt-card.featured { border-color: var(--copper); box-shadow: 0 6px 18px rgba(180,95,35,0.16); }
+  .opt-badge {
+    display: inline-block; padding: 3px 8px; font-size: 11px; font-weight: 800;
+    background: #fbe7be; color: var(--gold); border: 1px solid #d1963c; border-radius: 4px;
+  }
+  .opt-card h3 { margin: 6px 0 4px; font-size: 16px; font-weight: 900; }
+  .opt-tag { font-size: 12.5px; color: var(--ink-soft); line-height: 1.55; }
+  .score-row { display: flex; justify-content: space-between; font-size: 12px; font-weight: 700; margin: 4px 0; }
+  .stars { color: #d5793d; letter-spacing: 1px; font-family: Consolas, monospace; }
+  .opt-ul { margin: 6px 0 0; padding-left: 18px; font-size: 12px; line-height: 1.65; color: var(--ink-soft); }
+  .open-opt-btn {
+    cursor: pointer; width: 100%; padding: 8px 12px; border-radius: 5px;
+    border: 2px solid #7c3c16; background: linear-gradient(180deg, #e28b44 0%, #bd6026 100%);
+    color: #fff; font-weight: 800; font-size: 12.5px;
+  }
+  .open-opt-btn:hover { filter: brightness(1.06); }
+
+  .mix-tip {
+    background: #eaf5e7; border: 2px solid #539562; padding: 12px 16px;
+    font-size: 13px; line-height: 1.65; color: #194528;
+  }
+
+  .redline-card { background: var(--card); border: 2px solid var(--rule); padding: 16px 18px; }
+  .redline-card h2 { margin: 0 0 6px; font-size: 16px; font-weight: 900; }
+  .redline-table { width: 100%; border-collapse: collapse; font-size: 12.5px; margin-top: 10px; }
+  .redline-table th, .redline-table td { padding: 8px 10px; border-bottom: 1px solid var(--rule); text-align: left; vertical-align: top; }
+  .redline-table th { background: #eadec4; font-weight: 900; }
+  .old-cell { color: var(--crimson); background: #fdf1ef; font-family: Consolas, "Microsoft YaHei UI", sans-serif; }
+  .human-cell { color: var(--emerald); background: #eff8ef; font-weight: 700; }
+
+  @media (max-width: 980px) {
+    .opt-grid { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="hub">
+  <header class="hub-bar">
+    <div class="hub-brand">
+      <img id="hubCrest" alt="龙冠徽记" />
+      <div>
+        <div class="hub-title">《龙冠诸国》P5「众生」UI 与文案准备包（Issue #8）</div>
+        <div class="hub-sub">龙翼之下，万家灯火 · 3 套可实操交互原型 + 229 条双语词条 + 12 条禁词红线</div>
+      </div>
+    </div>
+
+    <nav class="hub-tabs" aria-label="切换方案">
+      <button class="htab active" data-mode="option-1-oak-craft.html">方案 1 · 经典橡木版</button>
+      <button class="htab" data-mode="option-2-open-air.html">方案 2 · 无遮挡极简版</button>
+      <button class="htab" data-mode="option-3-war-desk.html">方案 3 · 统帅战桌版</button>
+      <button class="htab" data-mode="guide">📖 文案红线与选型对比</button>
+    </nav>
+
+    <div class="hub-actions">
+      <a class="popout-link" id="popoutLink" href="option-1-oak-craft.html" target="_blank" rel="noopener">↗ 新窗口独立打开</a>
+    </div>
+  </header>
+
+  <main class="hub-body">
+    <iframe id="protoFrame" class="proto-frame" src="option-1-oak-craft.html" title="P5 UI 交互原型预览"></iframe>
+
+    <section id="guideView" class="guide-view">
+      <div class="guide-wrap">
+        <div class="hero-note">
+          <div>
+            <h1>P5「众生」拍板指南：先试玩再定 UI，文案红线已锁死</h1>
+            <p>
+              三套方案均已实装 P5 全部四大核心交互（① 当面交谈与真实递面包 ② 王国 8 入口与东田选址 48/32→32/24→48/32 或 38/27 ③ 东门阵前 9 条军令 ④ 远征沙盘、独立宣战与 60/52/40/43 四分支战报），
+              且每一套右上角都能实时切换 <strong>「✨ 新版活人文案 ⇄ 🤖 旧式工程师腔」</strong>。
+            </p>
+          </div>
+          <div style="font-family:Consolas,monospace;font-size:12px;color:var(--gold);font-weight:800;">
+            预制双语词条：229 条 zh_cn / en_us<br/>
+            自动校验：python -B check_p5_kit.py
+          </div>
+        </div>
+
+        <div class="opt-grid" id="optGrid"></div>
+
+        <div class="mix-tip">
+          <strong>💡 也可以混搭拍板！</strong> 比如最受玩家喜爱的组合之一是：
+          <strong>「方案 1 的经典橡木主界面（零返工沿用 v1.2.52 OakTheme） + 方案 2 的 360° 准星环形军令轮盘 + 方案 3 的四环实存粮链脉搏条」</strong>。
+          你确定好主方案或混搭清单后，后续 Astra 开发 Issue #8 时直接照图接入即可，绝不再画黑绿工程师框！
+        </div>
+
+        <div class="redline-card">
+          <h2>🚫 12 条 P5 文案红线对照表（绝不允许再出现 AI 防御性免责声明）</h2>
+          <div style="font-size:12.5px;color:var(--ink-soft);">以下 12 项禁词均已写入 <code>check_p5_kit.py</code> 自动拦截规则与 <code>source/P5-COPY-BIBLE.md</code>：</div>
+          <table class="redline-table">
+            <thead>
+              <tr><th style="width:52px;">#</th><th style="width:110px;">场景</th><th style="width:42%;">❌ 禁止再写的旧式工程师 / 律师腔</th><th>✅ 改写后的活人表述</th></tr>
+            </thead>
+            <tbody id="redlineBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<script src="p5-data.js"></script>
+<script>
+(function () {
+  const D = window.P5_DATA;
+  document.getElementById("hubCrest").src = D.meta.crest;
+
+  const frame = document.getElementById("protoFrame");
+  const guide = document.getElementById("guideView");
+  const popout = document.getElementById("popoutLink");
+
+  function setMode(mode) {
+    document.querySelectorAll(".htab").forEach(b => b.classList.toggle("active", b.dataset.mode === mode));
+    if (mode === "guide") {
+      frame.style.display = "none";
+      guide.classList.add("active");
+      popout.style.display = "none";
+    } else {
+      guide.classList.remove("active");
+      frame.style.display = "block";
+      if (frame.getAttribute("src") !== mode) frame.setAttribute("src", mode);
+      popout.style.display = "inline-block";
+      popout.setAttribute("href", mode);
+    }
+  }
+
+  document.querySelectorAll(".htab").forEach(b => b.onclick = () => setMode(b.dataset.mode));
+
+  const stars = (n) => "★".repeat(n) + "☆".repeat(5 - n);
+  document.getElementById("optGrid").innerHTML = D.optionsMeta.map((opt, idx) => `
+    <div class="opt-card ${idx === 0 ? "featured" : ""}">
+      <div>
+        <span class="opt-badge">${opt.badge}</span>
+        <h3>${opt.name}</h3>
+        <div class="opt-tag">${opt.tagline}</div>
+        <div style="margin:10px 0 8px;padding:8px 10px;background:#f7efe0;border:1px solid var(--rule);border-radius:4px;">
+          <div class="score-row"><span>3D 视野沉浸感</span><span class="stars">${stars(opt.scores.immersion)}</span></div>
+          <div class="score-row"><span>治国信息密度</span><span class="stars">${stars(opt.scores.density)}</span></div>
+          <div class="score-row"><span>Forge 1.18.2 落地省力度</span><span class="stars">${stars(opt.scores.forgeEase)}</span></div>
+          <div class="score-row"><span>与 v1.2.52 橡木风格一致性</span><span class="stars">${stars(opt.scores.consistency)}</span></div>
+        </div>
+        <div style="font-size:12px;font-weight:800;color:var(--gold);">${opt.effort}</div>
+        <ul class="opt-ul">${opt.highlights.map(h => `<li>${h}</li>`).join("")}</ul>
+      </div>
+      <button class="open-opt-btn" data-open="${opt.file}">▶ 立即交互体验「${opt.name.split(" · ")[0]}」</button>
+    </div>
+  `).join("");
+
+  document.querySelectorAll("[data-open]").forEach(btn => {
+    btn.onclick = () => setMode(btn.dataset.open);
+  });
+
+  document.getElementById("redlineBody").innerHTML = D.copyPairs.map(p => `
+    <tr>
+      <td><strong>${p.id}</strong></td>
+      <td><strong>${p.tag}</strong></td>
+      <td class="old-cell">${p.old}</td>
+      <td class="human-cell">${p.human}</td>
+    </tr>
+  `).join("");
+})();
+</script>
+</body>
+</html>
