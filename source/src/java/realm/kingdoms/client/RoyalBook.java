@@ -147,63 +147,72 @@ public final class RoyalBook extends Screen {
         if(s<1&&in(mx,my,x,y,w,h))tip=text;
     }
     private void button(PoseStack g,int x,int y,int w,String label,boolean selected,Runnable click){
+        button(g,x,y,w,label,OakTheme.Tone.OAK,selected,click);
+    }
+    private void button(PoseStack g,int x,int y,int w,String label,OakTheme.Tone tone,boolean selected,Runnable click){
         boolean hot=in(mx,my,x,y,w,16);
-        int tone=click==null?MUTED:selected||hot?GOLD:IVORY;
-        box(g,x,y,w,16,selected||hot?GOLD:TAUPE,selected?0xff74452a:hot?0xff35545a:INK);
-        line(g,label,x+Math.max(4,(w-font.width(label))/2),y+4,w-8,tone);
+        int fg=OakTheme.bevelButton(g,x,y,w,16,tone,hot,selected,click!=null);
+        line(g,label,x+Math.max(4,(w-font.width(label))/2),y+4,w-8,fg);
         if(click!=null)hits.add(new Hit(x,y,w,16,click));
     }
     private void header(PoseStack g){
-        line(g,words("王廷 · ","Court · ")+realm(house),15,21,136,GOLD);
+        line(g,words("王朝与外交 · ","Court · ")+realm(house),15,21,136,OakTheme.crestInk(house));
         for(int i=0;i<8;i++){
             int h=i,x=154+i*26;
             boolean hot=in(mx,my,x,12,24,25);
-            box(g,x,12,24,25,h==house||hot?GOLD:TAUPE,h==house?0xff74452a:INK);
+            OakTheme.card(g,x,12,24,25,h==house?OakTheme.VELLUM_SEL:hot?OakTheme.VELLUM_HOVER:OakTheme.VELLUM_CARD,
+                h==house?OakTheme.COPPER_DARK:hot?OakTheme.COPPER:OakTheme.BORDER_WARM);
             art(g,FLAGS[h],x+4,14,16,20,32,40);
             if(hot)tip=realm(h);
             hits.add(new Hit(x,12,24,25,()->select(h,section)));
         }
-        button(g,394,16,79,words("返回  Esc","Back  Esc"),false,this::goBack);
+        button(g,394,16,79,words("返回  Esc","Back  Esc"),OakTheme.Tone.OAK,false,this::goBack);
         for(var tab:Section.values()){
-            int i=tab.ordinal();
-            button(g,14+92*i,43,89,(i+1)+"  "+section(tab),section==tab,()->select(house,tab));
+            int i=tab.ordinal(),tx=14+92*i;
+            boolean hot=in(mx,my,tx,43,89,17);
+            int fg=OakTheme.tab(g,tx,43,89,17,section==tab,hot);
+            String lbl=(i+1)+"  "+section(tab);
+            line(g,lbl,tx+Math.max(4,(89-font.width(lbl))/2),48,81,fg);
+            hits.add(new Hit(tx,43,89,17,()->select(house,tab)));
         }
     }
     private void throne(PoseStack g,Throne t){
         boolean regency=t.until()>0;
-        String holder=house==0?player():t.holder().isEmpty()?words("王室","Royal council"):t.holder();
-        box(g,14,67,219,168,TAUPE,INK);box(g,239,67,234,168,TAUPE,INK);
+        String holder=house==0?player():t.holder().isEmpty()?words("王廷议会","Royal council"):t.holder();
+        OakTheme.card(g,14,67,219,168,OakTheme.VELLUM_CARD,OakTheme.BORDER_WARM);
+        OakTheme.card(g,239,67,234,168,OakTheme.VELLUM_CARD,OakTheme.BORDER_WARM);
+        OakTheme.card(g,23,77,32,39,OakTheme.VELLUM_RECESS,OakTheme.BORDER_DARK);
         art(g,FLAGS[house],25,79,28,35,32,40);
-        line(g,dynasty(house,t.dynasty()),61,81,161,GOLD);
+        line(g,dynasty(house,t.dynasty()),61,81,161,OakTheme.crestInk(house));
         String ordinal=t.number()>0?words("本朝第 "+t.number()+" 任","Reign "+t.number()):unknown();
-        line(g,regency?words("摄政 · 不计一任","Regency · no new reign"):ordinal,61,101,161,IVORY);
-        line(g,(regency?words("摄政 · ","Regent · "):words("在位 · ","Ruler · "))+holder,24,123,198,PALE);
-        line(g,words("前任 · ","Predecessor · ")+(t.former().isEmpty()?
-            (t.legacy()?unknown():words("暂无","None")):t.former()),24,140,198,IVORY);
-        line(g,t.dynasty()==0?unknown():words("本朝始载 ","House recorded from ")+watch(t.began()),24,157,198,MUTED);
-        String report=(regency?words("前任 · ","Last ruler · "):"")+method(t.how(),t.number());
-        paragraph(g,report,24,175,198,27,GOLD);
+        line(g,regency?words("摄政过渡中","Regency in progress"):ordinal,61,101,161,OakTheme.INK);
+        line(g,(regency?words("摄政：","Regent: "):words("君主：","Ruler: "))+holder,24,123,198,OakTheme.INK_GOLD);
+        line(g,words("前任：","Predecessor: ")+(t.former().isEmpty()?
+            (t.legacy()?unknown():words("无","None")):t.former()),24,140,198,OakTheme.INK);
+        line(g,t.dynasty()==0?unknown():words("建朝于 ","Founded ")+watch(t.began()),24,157,198,OakTheme.INK_MUTE);
+        String report=(regency?words("前任：","Last ruler: "):"")+method(t.how(),t.number());
+        paragraph(g,report,24,175,198,27,OakTheme.INK_GOLD);
         line(g,t.how()==null?unknown():(t.legacy()&&t.how()==Annals.Accession.LEGACY?unknown():
-            words("本任始载 ","Reign recorded from ")+watch(t.start())),24,213,198,MUTED);
-        String seat=regency?words("摄政余 "+Math.max(0,t.until()-page.turn())+" 轮 · 暂缓签署",
-            "Regency · "+Math.max(0,t.until()-page.turn())+" watches left. No signing."):
-            words("可签署 · ","Signatory · ")+(house==0?words("存档主人","World owner"):holder);
-        line(g,seat,251,80,210,GOLD);
+            words("即位于 ","Crowned ")+watch(t.start())),24,213,198,OakTheme.INK_MUTE);
+        String seat=regency?words("摄政还剩 "+Math.max(0,t.until()-page.turn())+" 轮（期间暂停签约）",
+            "Regency · "+Math.max(0,t.until()-page.turn())+" watches left"):
+            words("签约人：","Signatory: ")+(house==0?words("龙冠国王（你）","Dragonhold King (You)"):holder);
+        line(g,seat,251,80,210,OakTheme.INK_GOLD);
         String heir=t.heir().isEmpty()?words("尚未指定","Undesignated"):t.heir();
-        line(g,words("继承人 · ","Heir · ")+heir,251,99,210,IVORY);
+        line(g,words("继承人：","Heir: ")+heir,251,99,210,OakTheme.INK);
         String fact;
-        if(house==0)fact=words("玩家重生或离线时保留王位。","The player keeps the throne on death and logout.");
-        else if(regency)fact=words("第 "+t.until()+" 轮复议，换摄政者不延期。","New ballot at watch "+t.until()+". A new regent keeps this date.");
-        else if(!t.heir().isEmpty())fact=words("指定优先。人选忠诚 "+t.loyalty()+"，低于 30 或抗命将撤销指定。",
-            "The heir takes priority. Loyalty "+t.loyalty()+". Defiance or loyalty below 30 voids the nomination.");
-        else if(t.voters()==0)fact=words("没有合资格封臣投票。若此时空位，摄政三轮。",
-            "No eligible voters. A vacancy now would trigger a three-watch regency.");
-        else fact=words("无指定时由合资格封臣推举，须过半。","With no heir, eligible lords vote by majority.");
-        paragraph(g,fact,251,119,210,38,PALE);
-        line(g,words("合资格 "+t.eligible()+" 人 · 其中封臣 "+t.voters()+" 人",
-            "Eligible "+t.eligible()+" · Landed voters "+t.voters()),251,161,210,GREEN);
-        paragraph(g,words("领土、账目、工程、条约与已承诺运单保留。私交与经历归本人。",
-            "Lands, stores, works, pacts and shipments carry over. Personal ties stay with their owner."),251,180,210,44,MUTED);
+        if(house==0)fact=words("龙冠王位永归你所有，战死重生也不会易主。","Your crown is yours forever, even after death.");
+        else if(regency)fact=words("第 "+t.until()+" 轮重选新君。","Next election at watch "+t.until()+".");
+        else if(!t.heir().isEmpty())fact=words("优先由指定继承人继位。当前忠诚 "+t.loyalty()+"（低于 30 或抗命则作废）。",
+            "Designated heir takes priority. Loyalty "+t.loyalty()+" (void if below 30 or defiant).");
+        else if(t.voters()==0)fact=words("目前没有合资格领主可投票，空位将由王廷暂代三轮。",
+            "No eligible voters. A vacancy triggers a 3-watch regency.");
+        else fact=words("未指定时，由合资格封臣过半数推举新王。","Without an heir, landed lords elect the next ruler.");
+        paragraph(g,fact,251,119,210,38,OakTheme.INK_SOFT);
+        line(g,words("有资格继承 "+t.eligible()+" 人 · 持封领主 "+t.voters()+" 人",
+            "Eligible "+t.eligible()+" · Landed voters "+t.voters()),251,161,210,OakTheme.INK_EMERALD);
+        paragraph(g,words("改朝换代后，疆土、国库和已签条约都会延续下来。",
+            "Lands, treasury and pacts endure across reigns."),251,180,210,44,OakTheme.INK_MUTE);
     }
     private Action[] options(Treaties t){
         if(!page.owner()||house!=0&&partner!=0)return new Action[0];
@@ -230,45 +239,46 @@ public final class RoyalBook extends Screen {
         RoyalWire.submit(page,confirm);clearConfirmation();
     }
     private void treaties(PoseStack g,Treaties t){
-        box(g,14,67,148,168,TAUPE,INK);
+        OakTheme.card(g,14,67,148,168,OakTheme.VELLUM_RECESS,OakTheme.BORDER_WARM);
         int y=74;
         for(var info:t.links()){
             int other=info.partner();
             String prefix=info.waiting()?info.incoming()?"! ":"→ ":"";
-            button(g,21,y,134,prefix+badge(other)+" · "+relation(info.relation()),partner==other,()->selectPartner(other));
+            button(g,21,y,134,prefix+badge(other)+" · "+relation(info.relation()),
+                info.waiting()&&info.incoming()?OakTheme.Tone.CRIMSON:OakTheme.Tone.CREAM,partner==other,()->selectPartner(other));
             if(in(mx,my,21,y,134,16))tip=realm(other)+" · "+effect(info.relation());
             y+=23;
         }
-        box(g,168,67,305,168,TAUPE,INK);
+        OakTheme.card(g,168,67,305,168,OakTheme.VELLUM_CARD,OakTheme.BORDER_WARM);
         var link=t.link(partner);
         boolean orange=house==0||partner==0;
         String state=relation(link.relation())+(link.until()==0?words(" · 自 "," · Since ")+watch(t.since()):
             words(" · 至 "," · Until ")+watch(link.until()));
-        line(g,realm(house)+" × "+realm(partner)+"   "+state,177,76,286,GOLD);
-        paragraph(g,effect(link.relation()),177,92,286,24,link.relation()==Relation.HOSTILE?TERRA:IVORY);
+        line(g,realm(house)+" × "+realm(partner)+"   "+state,177,76,286,OakTheme.INK_GOLD);
+        paragraph(g,effect(link.relation()),177,92,286,24,link.relation()==Relation.HOSTILE?OakTheme.INK_CRIMSON:OakTheme.INK);
         String who=!page.owner()?result(Result.READ_ONLY):orange?
-            words("以橙旗王印签署","Signing for Dragonhold"):words("只读 · 双方均为外邦","Read only · Two foreign realms");
+            words("可由龙冠王印直接签署","Signed under your Dragonhold seal"):words("只读（他国之间的外交）","Read only (foreign diplomacy)");
         if(t.letter()!=null){
             var letter=t.letter();
-            line(g,realm(letter.from())+" · "+action(letter.term())+words(" · 答复截止 "," · Reply by ")+
-                watch(link.until()==0?letter.expires():Math.min(link.until(),letter.expires())),177,120,286,GOLD);
+            line(g,realm(letter.from())+" · "+action(letter.term())+words(" · 截止 "," · Reply by ")+
+                watch(link.until()==0?letter.expires():Math.min(link.until(),letter.expires())),177,120,286,OakTheme.INK_GOLD);
             String terms=letter.motive()==Reason.NONE?reason(Reason.PENDING):reason(letter.motive());
-            line(g,terms+" · "+who,177,135,286,MUTED);
-            paragraph(g,effect(letter.term()),177,151,286,30,PALE);
+            line(g,terms+" · "+who,177,135,286,OakTheme.INK_MUTE);
+            paragraph(g,effect(letter.term()),177,151,286,30,OakTheme.INK_SOFT);
         }else{
             String detail=t.reason()==Reason.NONE?reason(t.reason()):watch(t.last())+" · "+reason(t.reason());
-            line(g,detail,177,120,286,PALE);
-            line(g,who,177,135,286,MUTED);
+            line(g,detail,177,120,286,OakTheme.INK_SOFT);
+            line(g,who,177,135,286,OakTheme.INK_MUTE);
             var foreign=Chronicle.current.realms[partner].peers;
             String name=partner==0?player():foreign.ruler==0?words("摄政中","Under regency"):foreign.sovereign(partner);
-            line(g,words("对方 · ","Partner · ")+name,177,150,286,IVORY);
-            if(t.actions().contains(Result.VACANCY))line(g,result(Result.VACANCY),177,165,286,TERRA);
+            line(g,words("对方君主：","Partner: ")+name,177,150,286,OakTheme.INK);
+            if(t.actions().contains(Result.VACANCY))line(g,result(Result.VACANCY),177,165,286,OakTheme.INK_CRIMSON);
         }
         var choices=options(t);
         if(choices.length==0){
             String hint=t.letter()!=null?reason(Reason.PENDING):link.relation()==Relation.TRUCE?
-                words("期满自动恢复常态","Normal relations resume on expiry."):words("本页无可签署条款","No terms to sign on this page.");
-            line(g,hint,177,188,286,MUTED);
+                words("停战期满后自动恢复正常往来","Normal relations resume once truce ends."):words("眼下没有可签的条约","No pacts to sign here.");
+            line(g,hint,177,188,286,OakTheme.INK_MUTE);
         }
         String blocked="";
         for(int i=0;i<choices.length;i++){
@@ -276,45 +286,48 @@ public final class RoyalBook extends Screen {
             int x=177+96*i;
             boolean allowed=t.actions().get(choice.ordinal())==Result.OK;
             String label=(char)('A'+i)+"  "+action(choice);
-            button(g,x,184,93,label,false,allowed?()->choose(choice):null);
+            OakTheme.Tone cTone=choice==Action.EMBARGO||choice==Action.DECLINE?OakTheme.Tone.CRIMSON:
+                choice==Action.ACCEPT||choice==Action.OPEN||choice==Action.RENEW?OakTheme.Tone.EMERALD:OakTheme.Tone.OAK;
+            button(g,x,184,93,label,cTone,false,allowed?()->choose(choice):null);
             if(!allowed&&blocked.isEmpty())blocked=restriction(t,choice);
             if(in(mx,my,x,184,93,16))tip=allowed?effect(choice==Action.ACCEPT?t.letter().term():choice):restriction(t,choice);
         }
-        line(g,blocked.isEmpty()?words("↑ ↓ 选国 · 先读条款，再确认","↑ ↓ choose realm · Review before signing"):blocked,
-            177,206,286,blocked.isEmpty()?MUTED:TERRA);
-        line(g,words("个人案卷与赈济仍在声望页办理。","For personal charges and relief, see Standing."),177,220,286,MUTED);
+        line(g,blocked.isEmpty()?words("↑ ↓ 选国 · 先看条款，点确认签约","↑ ↓ choose realm · Review before signing"):blocked,
+            177,206,286,blocked.isEmpty()?OakTheme.INK_MUTE:OakTheme.INK_CRIMSON);
+        line(g,words("个人声望、通缉与赔礼请到「各国关系」办理。","For personal standing & relief, open Relations."),177,220,286,OakTheme.INK_SOFT);
     }
     private void confirmation(PoseStack g,Treaties t){
         hits.clear();tip="";
-        fill(g,5,5,W-5,H-5,0xab080d0f);
+        fill(g,6,6,W-6,H-6,0xa0160e08);
         boolean breach=confirm==Action.EMBARGO;
         var choice=confirm==Action.ACCEPT?t.letter().term():confirm;
-        box(g,58,44,372,179,breach?TERRA:GOLD,INK);
+        OakTheme.card(g,58,44,372,179,breach?OakTheme.VELLUM_WARN:OakTheme.VELLUM_CARD,breach?OakTheme.INK_CRIMSON:OakTheme.BORDER_DARK);
         String title=action(confirm)+(confirm==Action.ACCEPT?" · "+action(choice):"");
-        line(g,realm(house)+" × "+realm(partner)+" · "+title,72,57,344,breach?TERRA:GOLD);
-        paragraph(g,effect(choice),72,79,344,49,IVORY);
+        line(g,realm(house)+" × "+realm(partner)+" · "+title,72,57,344,breach?OakTheme.INK_CRIMSON:OakTheme.INK_GOLD);
+        paragraph(g,effect(choice),72,79,344,49,OakTheme.INK);
         boolean instant=breach||confirm==Action.DECLINE||confirm==Action.ACCEPT;
-        String duration=instant?words("本次确认立即生效。","Confirmation takes effect immediately."):
-            words("提案有效 "+OFFER+" 轮。对方下一轮答复，签约后生效。","Offer valid for "+OFFER+" watches. The other ruler replies next watch.");
-        paragraph(g,duration,72,133,344,25,PALE);
-        paragraph(g,words("个人案件、赈济和已发出的税援不受影响。","Warrants, relief and tax shipments already sent remain unchanged."),
-            72,162,344,25,MUTED);
-        button(g,72,195,164,words("取消  Esc","Cancel  Esc"),false,this::clearConfirmation);
-        button(g,251,195,164,breach?words("确认违约  Enter","Break pact  Enter"):words("确认  Enter","Confirm  Enter"),true,this::sign);
+        String duration=instant?words("点击确认后立刻生效。","Takes effect immediately."):
+            words("国书将在下一轮送达对方，"+OFFER+" 轮内有效。","Delivered next watch; valid for "+OFFER+" watches.");
+        paragraph(g,duration,72,133,344,25,OakTheme.INK_SOFT);
+        paragraph(g,words("在路上的粮车和个人声望不受此次签约影响。","Shipments already en route and personal standing stay unaffected."),
+            72,162,344,25,OakTheme.INK_MUTE);
+        button(g,72,195,164,words("取消  Esc","Cancel  Esc"),OakTheme.Tone.CREAM,false,this::clearConfirmation);
+        button(g,251,195,164,breach?words("确认撕毁条约  Enter","Break pact  Enter"):words("确认签署  Enter","Confirm  Enter"),
+            breach?OakTheme.Tone.CRIMSON:OakTheme.Tone.EMERALD,true,this::sign);
     }
     private void history(PoseStack g,History h){
         button(g,14,66,156,"F  "+(dynasty==ALL?words("全部王朝","All dynasties"):dynasty(house,dynasty)),
-            dynasty!=ALL,this::filter);
-        line(g,h.legacy()?unknown():words("按新到旧 · 点记录指路","Newest first · Select a waypoint"),177,70,151,MUTED);
-        button(g,335,66,43,"◀",false,()->nextPage(-1));
-        line(g,(index+1)+" / "+h.pages(),390,70,38,GOLD);
-        button(g,430,66,43,"▶",false,()->nextPage(1));
+            OakTheme.Tone.CREAM,dynasty!=ALL,this::filter);
+        line(g,h.legacy()?unknown():words("最新在前 · 点击可导航前往","Newest first · Click to navigate"),177,70,151,OakTheme.INK_MUTE);
+        button(g,335,66,43,"◀",OakTheme.Tone.CREAM,false,()->nextPage(-1));
+        line(g,(index+1)+" / "+h.pages(),390,70,38,OakTheme.INK_GOLD);
+        button(g,430,66,43,"▶",OakTheme.Tone.CREAM,false,()->nextPage(1));
         int n=h.rulers().size()+h.events().size();
-        if(n==0)line(g,words("尚无对应的记录。","No entries for this selection."),28,122,426,MUTED);
+        if(n==0)line(g,words("还没有相关记录。","No entries yet."),28,122,426,OakTheme.INK_MUTE);
         for(int i=0;i<n;i++){
             int y=89+i*24;
             boolean hot=in(mx,my,14,y,459,22);
-            box(g,14,y,459,22,row==i?GOLD:TAUPE,hot?0xff35545a:INK);
+            OakTheme.row(g,14,y,459,22,row==i,hot,i%2==1,OakTheme.crestInk(house));
             String first,detail;int site;
             if(section==Section.REIGNS){
                 var r=h.rulers().get(i);
@@ -330,26 +343,26 @@ public final class RoyalBook extends Screen {
                 String place=town==null?"":town.name+" · ";
                 detail=place+event(e);
             }
-            line(g,first,20,y+2,447,PALE);line(g,detail,20,y+12,447,IVORY);
-            if(hot)tip=first+"\n"+detail+"\n"+words("点击设置或取消指引","Click to set or clear waypoint");
+            line(g,first,20,y+2,447,OakTheme.INK_SOFT);line(g,detail,20,y+12,447,OakTheme.INK);
+            if(hot)tip=first+"\n"+detail+"\n"+words("点击设为罗盘导航目标","Click to set or clear waypoint");
             int selected=i;
             hits.add(new Hit(14,y,459,22,()->{row=selected;mark(site);}));
         }
     }
     private void digest(PoseStack g,Digest data){
-        box(g,14,67,459,168,TAUPE,INK);
-        line(g,words("每国保存最近 12 任与 24 项大事。其余按 400 轮分段汇总。",
-            "Each realm keeps 12 reigns and 24 milestones. Older records are grouped by 400 watches."),25,80,435,GOLD);
+        OakTheme.card(g,14,67,459,168,OakTheme.VELLUM_CARD,OakTheme.BORDER_WARM);
+        line(g,words("各国详记近 12 任君主与 24 项大事，更早的归入总览。",
+            "Recent 12 reigns and 24 milestones are kept in full; older history is summarized."),25,80,435,OakTheme.INK_GOLD);
         int y=105;
         for(int i=data.periods().size()-1;i>=0;i--){
             var p=data.periods().get(i);
             String dates=watch(p.first())+" – "+Math.min(page.turn(),p.first()+399L);
-            line(g,dates,25,y,192,PALE);line(g,totals(p.reigns(),p.events()),225,y,234,IVORY);
+            line(g,dates,25,y,192,OakTheme.INK_SOFT);line(g,totals(p.reigns(),p.events()),225,y,234,OakTheme.INK);
             y+=19;
         }
-        line(g,words("更早记录","Earlier records"),25,190,192,MUTED);
-        line(g,totals(data.olderReigns(),data.olderEvents()),225,190,233,MUTED);
-        line(g,data.legacy()?unknown():words("本卷只记已发生的交接与里程碑。","Only recorded changes appear in this summary."),25,214,433,MUTED);
+        line(g,words("更早年代","Earlier eras"),25,190,192,OakTheme.INK_MUTE);
+        line(g,totals(data.olderReigns(),data.olderEvents()),225,190,233,OakTheme.INK_MUTE);
+        line(g,data.legacy()?unknown():words("此处收录各国真正发生过的王位更迭与大事件。","Summarizes recorded successions and milestones."),25,214,433,OakTheme.INK_MUTE);
     }
     private String totals(long rulers,long events){
         return words(rulers+" 任君主 · "+events+" 项大事",rulers+" reigns · "+events+" milestones");
@@ -368,26 +381,19 @@ public final class RoyalBook extends Screen {
         mx=(int)((x-ox)/scale);my=(int)((y-oy)/scale);hits.clear();tip="";
         renderBackground(g);
         g.pushPose();g.translate(ox,oy,0);g.scale(scale,scale,1);
-        box(g,0,0,W,H,EDGE,0xff69472a);box(g,2,2,W-4,H-4,GOLD,INK);box(g,5,5,W-10,H-10,TAUPE,NAVY);
+        OakTheme.window(g,W,H);
         header(g);
         if(page==null||sending){
-            String status=sending?words("正在核对签署资格…","Checking the signature…"):words("调阅中…","Fetching records…");
-            line(g,status,172,126,240,MUTED);
+            String status=sending?words("正在送出王印文书…","Sending sealed reply…"):words("正在翻阅典籍…","Loading records…");
+            line(g,status,172,126,240,OakTheme.INK_MUTE);
         }else if(page.content() instanceof Throne t)throne(g,t);
         else if(page.content() instanceof Treaties t)treaties(g,t);
         else if(page.content() instanceof History h)history(g,h);
         else if(page.content() instanceof Digest d)digest(g,d);
-        line(g,help(),15,245,353,noticeTicks>0?GOLD:MUTED);
-        if(page!=null)line(g,watch(page.turn()),376,245,96,PALE);
+        line(g,help(),15,245,353,noticeTicks>0?OakTheme.INK_GOLD:OakTheme.INK_MUTE);
+        if(page!=null)line(g,watch(page.turn()),376,245,96,OakTheme.INK_SOFT);
         if(confirm!=null&&page!=null&&page.content() instanceof Treaties t)confirmation(g,t);
-        if(!tip.isBlank()){
-            int w=Math.min(410,Math.max(80,font.width(tip)+12));
-            var lines=font.split(new TextComponent(tip),w-12);
-            int h=8+lines.size()*12;
-            int a=Math.max(8,Math.min(W-w-8,mx-w/2)),b=my>h+12?my-h-4:Math.min(H-h-8,my+15);
-            box(g,a,b,w,h,EDGE,INK);
-            for(int i=0;i<lines.size();i++)font.draw(g,lines.get(i),a+6,b+5+12*i,IVORY);
-        }
+        OakTheme.tooltip(g,font,mx,my,W,H,tip);
         g.popPose();
     }
     @Override public boolean mouseClicked(double xx,double yy,int button){

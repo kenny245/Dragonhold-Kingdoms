@@ -312,24 +312,24 @@ public final class Watch {
                 if(chart.sites.stream().anyMatch(s->s.house()==Crown.MARKET))
                     p.displayClientMessage(new TranslatableComponent("dragonkingdoms.market.welcome"),false);
                 court.book.setDirty();
-                p.displayClientMessage(new TextComponent("§6◆ §e龙冠诸国  §7·  §f按 ").append(new KeybindComponent("key.dragonkingdoms.atlas")).append(" §f打开图志，按 §eR §f看声望与通缉，§eH §f查律法"),false);
+                p.displayClientMessage(new TextComponent("§6◆ §e龙冠诸国  §7·  §f龙翼之下，万家灯火！按 ").append(new KeybindComponent("key.dragonkingdoms.atlas")).append(" §f打开世界地图，§eTab §f管领地，§eR §f看各国关系。"),false);
             }
             if(frontier==null){
-                p.displayClientMessage(new TextComponent("§6龙冠诸国 · §e拓境未启用 · "+opening.message),false);
+                p.displayClientMessage(new TextComponent("§6◆ §e龙冠诸国 §7· §e"+opening.message),false);
             }else if(frontier.exhausted()){
-                p.displayClientMessage(new TextComponent("§6龙冠诸国 · §e拓境已启用 · "+Frontier.NO_LAND),false);
+                p.displayClientMessage(new TextComponent("§6◆ §e龙冠传信 §7· §e"+Frontier.NO_LAND),false);
             }else{
                 String lead=frontier.geo.scouting&&frontier.sim.towns.isEmpty()
-                    ?"§a拓境已启用 · 七国正在勘测，找到合适地点后逐轮出发。§f"
-                    :"§a拓境已启用 · 七国自行发展。§f";
+                    ?"§a七国已开始向四方拓疆！§f"
+                    :"§a七国正在各自发展！§f";
                 if(frontier.sim.charter){
-                    p.displayClientMessage(new TextComponent("§6龙冠诸国 · "+lead+"橙旗拓境令已签发。"),false);
+                    p.displayClientMessage(new TextComponent("§6◆ §e龙冠传信 §7· "+lead+"你的龙冠开拓队正在向外建城。"),false);
                 }else if(frontier.allowed(p)){
-                    p.displayClientMessage(new TextComponent("§6龙冠诸国 · "+lead+"按 ")
+                    p.displayClientMessage(new TextComponent("§6◆ §e龙冠传信 §7· "+lead+"按 ")
                         .append(new KeybindComponent("key.dragonkingdoms.atlas"))
-                        .append(" 打开图志，按 Tab 切拓境，选橙冠点「签发」并确认。"),false);
+                        .append(" 打开世界地图 → 点「领地」→ 点「派出开拓队」（免费）就能建立第一座新城！"),false);
                 }else{
-                    p.displayClientMessage(new TextComponent("§6龙冠诸国 · "+lead+"橙旗拓境令由单人世界主人签发。"),false);
+                    p.displayClientMessage(new TextComponent("§6◆ §e龙冠传信 §7· "+lead+"龙冠开拓队由国王亲自派出。"),false);
                 }
             }
             chartTo(p);

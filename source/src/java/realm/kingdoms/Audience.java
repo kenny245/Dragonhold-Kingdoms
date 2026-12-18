@@ -41,7 +41,7 @@ final class Audience {
         boolean need=request||Petition.current(f.sim,t)!=Petition.NONE;
         if(request)reserve+=t.writ.amount;
         int units=Math.min(wheat.getCount(),Math.min(t.local.room(1),reserve-t.local.grain));
-        if(units<=0){f.watch.court.chat(p,"口粮已足，未收小麦。");return true;}
+        if(units<=0){f.watch.court.chat(p,"「谢陛下美意！城里口粮眼下够吃，小麦您先收着吧。」");return true;}
         wheat.shrink(units);t.local.grain+=units;t.seal++;
         t.grainDebt=Math.max(0,t.grainDebt-units/5);
         if(need&&t.local.grain>=reserve){
@@ -64,12 +64,17 @@ final class Audience {
         if(!current(u)||!u.isAlive())return;
         var n=f.sim.realms[u.house()].peers.find(u.peer);
         if(n==null)return;
-        f.watch.court.chat(viewer,Crown.of(n.house()).name()+" · "+f.sim.office(n)+" "+n.name()+
-            "。"+Crown.of(n.house()).motto()+"  "+n.recall()+"。");
+        String memo=n.memories.isEmpty()?"":"（"+n.recall()+"）";
+        f.watch.court.chat(viewer,Crown.of(n.house()).name()+"王廷 · "+f.sim.office(n)+" "+n.name()+
+            "：「"+Crown.of(n.house()).motto()+"」"+memo);
         var t=f.sim.fief(n.id);
-        if(t!=null&&t.occupier==0&&f.allowed(viewer))
-            f.watch.court.chat(viewer,t.local.balance()+" · "+Petition.current(f.sim,t).text+
-                "。潜行持普通小麦右击，按缺口收取手中小麦。");
+        if(t!=null&&t.occupier==0&&f.allowed(viewer)){
+            var plea=Petition.current(f.sim,t);
+            String extra=plea==Petition.NONE
+                ? "城里眼下存粮 "+t.local.grain+"（保底 "+t.provision()+"），一切安稳。"
+                : "眼下"+plea.text+"，正盼陛下定夺！";
+            f.watch.court.chat(viewer,t.name+" · "+extra+"（按住 Shift 拿小麦右键可直接送粮）");
+        }
     }
     void pulse(){
         for(var it=present.values().iterator();it.hasNext();){

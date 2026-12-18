@@ -32,20 +32,6 @@ final class DeskText {
     void tooltip(PoseStack g,int width,int height,String detail){
         String value=detail;
         if(!enlarged.isBlank()&&!detail.contains(enlarged))value=enlarged+(detail.isBlank()?"":"\n"+detail);
-        if(value.isBlank())return;
-        var text=new TextComponent(value);
-        var lines=font.split(text,276);
-        if(lines.size()*11+24>height)lines=font.split(text,width-32);
-        int w=12;
-        for(var row:lines)w=Math.max(w,font.width(row)+12);
-        int h=lines.size()*11+7;
-        float scale=Math.min(1f,(height-16f)/h);
-        int visible=Math.round(h*scale);
-        int x=Mth.clamp(mx-w/2,8,width-w-8);
-        int y=my+13+visible<=height-8?my+13:Math.max(8,my-visible-4);
-        g.pushPose();g.translate(x,y,0);g.scale(scale,scale,1);
-        FrontierBook.box(g,0,0,w,h,FrontierBook.EDGE,FrontierBook.INK);
-        for(int i=0;i<lines.size();i++)font.draw(g,lines.get(i),6,4+i*11,Compass.IVORY);
-        g.popPose();
+        OakTheme.tooltip(g,font,mx,my,width,height,value);
     }
 }

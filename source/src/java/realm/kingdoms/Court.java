@@ -348,7 +348,7 @@ final class Court implements Justice.Sink {
             if(target instanceof Villager&&p.getMainHandItem().isEmpty()&&f.allowed(p)&&!response.frightened(target,place)){
                 var t=f.sim.town(place.key()-FRONTIER);
                 if(t!=null&&Petition.current(f.sim,t)==Petition.APPEAL){
-                    chat(p,t.name+"居民申诉：征粮妨碍生计。J → Tab → 4 → 王令 可裁定。");
+                    chat(p,"「陛下，"+t.name+"征粮太重，百姓快吃不上饭了！」（右键领主或按 J → 领地扩张 → 内政 处理）");
                     ev.setCanceled(true);ev.setCancellationResult(InteractionResult.SUCCESS);return;
                 }
             }
@@ -358,7 +358,7 @@ final class Court implements Justice.Sink {
             ev.setCanceled(true);ev.setCancellationResult(InteractionResult.SUCCESS);
             if(wounded.getOrDefault(target.getUUID(),OLD)>time()||target.getPersistentData().getLong("DragonholdHurtUntil")>time()||
                     time()-lastFought.getOrDefault(p.getUUID(),OLD)<80){
-                hint(p,"§7先停手，别让伤员再受惊。",25);return;
+                hint(p,"§7刚动过手，伤员还在发抖，稍等片刻再递面包吧。",25);return;
             }
             float old=target.getHealth();target.heal(6);
             if(target.getHealth()<=old)return;
@@ -369,7 +369,7 @@ final class Court implements Justice.Sink {
                 if(target instanceof Pioneer u&&u.peer!=0&&u.house()==Crown.HOME&&
                     watch.frontier!=null&&watch.frontier.allowed(p))watch.frontier.audience.aided(u);
             }
-            else hint(p,"§a已包扎伤员。照顾同一人暂不重复记功。",25);
+            else hint(p,"§a递上了面包，伤员缓过气来了！",25);
             return;
         }
         if(target instanceof Villager v&&Commerce.resident(this,ev,p,v))return;

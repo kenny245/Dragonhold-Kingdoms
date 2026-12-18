@@ -27,8 +27,9 @@ import realm.kingdoms.*;
 @Mod.EventBusSubscriber(value=Dist.CLIENT,modid=Kingdoms.ID)
 public final class TradeScreen extends Screen {
     private static final int W=514,H=294,PAGE=6;
-    private static final int INK=0xff112126,PANEL=0xff20353b,ROW=0xff1a3036,BORDER=0xff987747,
-        GOLD=0xffffd381,PALE=0xfff5ebd6,SUB=0xffacc5c2,TEAL=0xff8fe4bb,RED=0xffffa687,HOT=0xff3b5559,ON=0xff75462c;
+    private static final int INK=OakTheme.VELLUM_CARD,PANEL=OakTheme.VELLUM,ROW=OakTheme.VELLUM_ALT,BORDER=OakTheme.BORDER_WARM,
+        GOLD=OakTheme.INK_GOLD,PALE=OakTheme.INK,SUB=OakTheme.INK_SOFT,TEAL=OakTheme.INK_EMERALD,RED=OakTheme.INK_CRIMSON,
+        HOT=OakTheme.VELLUM_HOVER,ON=OakTheme.VELLUM_SEL;
     private final List<Integer> choices=new ArrayList<>();
     private TradeView report;
     private int tab,selected,lots=1,confirm,waiting,ox,oy,mx,my;
@@ -240,9 +241,11 @@ public final class TradeScreen extends Screen {
         g.popPose();
     }
     private void button(PoseStack g,int x,int y,int w,int h,String value,boolean enabled,boolean active){
-        int bg=active?ON:enabled&&hit(x,y,w,h)?HOT:INK;
-        frame(g,x,y,w,h,active?GOLD:enabled?BORDER:ROW,bg);
-        center(g,value,x+w/2,y+(h-8)/2,w-6,enabled?active?GOLD:PALE:SUB);
+        button(g,x,y,w,h,value,OakTheme.Tone.OAK,enabled,active);
+    }
+    private void button(PoseStack g,int x,int y,int w,int h,String value,OakTheme.Tone tone,boolean enabled,boolean active){
+        int fg=OakTheme.bevelButton(g,x,y,w,h,tone,enabled&&hit(x,y,w,h),active,enabled);
+        center(g,value,x+w/2,y+(h-8)/2,w-6,fg);
     }
     private void icon(PoseStack g,ItemStack stack,int x,int y){
         var matrix=RenderSystem.getModelViewStack();
@@ -287,24 +290,27 @@ public final class TradeScreen extends Screen {
             text(g,"!",272,13,7,RED);
             if(hit(267,9,180,30))tip=tr("ignored",report.excluded());
         }
-        button(g,453,12,22,22,"?",true,help);button(g,480,12,22,22,"×",true,false);
+        button(g,453,12,22,22,"?",OakTheme.Tone.CREAM,true,help);button(g,480,12,22,22,"×",OakTheme.Tone.OAK,true,false);
         if(hit(453,12,22,22))tip=tr("help")+" · H";
         if(hit(480,12,22,22))tip=tr("close")+" · Esc";
         for(int i=0;i<4;i++){
-            boolean enabled=has(i);
-            button(g,12+124*i,48,118,19,(enabled?"":"– ")+tr("tab"+i),enabled,i==tab&&!help);
+            boolean enabled=has(i),active=i==tab&&!help;
+            int tx=12+124*i;
+            int fg=enabled?OakTheme.tab(g,tx,48,118,19,active,hit(tx,48,118,19))
+                :OakTheme.bevelButton(g,tx,48,118,19,OakTheme.Tone.CREAM,false,false,false);
+            center(g,(enabled?"":"– ")+tr("tab"+i),tx+59,53,112,fg);
         }
     }
     private void list(PoseStack g){
         int first=selected/PAGE*PAGE;
-        frame(g,12,73,209,160,BORDER,INK);
+        OakTheme.card(g,12,73,209,160,OakTheme.VELLUM_CARD,OakTheme.BORDER_DARK);
         for(int i=0;i<PAGE&&first+i<count();i++){
             int y=77+i*23;
             var row=report.rows().get(choices.get(first+i));
             var line=Goods.get(report.origin(),row.id());
             boolean on=selected==first+i,hot=hit(15,y,203,22),enabled=row.reason()==TradeStatus.OK;
             box(g,15,y,203,22,on?ON:hot?HOT:i%2==0?ROW:INK);
-            if(on)box(g,15,y,2,22,GOLD);
+            if(on)box(g,15,y,2,22,OakTheme.COPPER);
             var stack=icon(line,row);
             icon(g,stack,20,y+3);
             String name=label(line,stack)+(line.count()>1?" ×"+line.count():"");
@@ -324,7 +330,7 @@ public final class TradeScreen extends Screen {
         var r=row();var line=line();var item=icon(line,r);
         boolean exchange=line.kind()==Goods.Kind.CHANGE;
         boolean order=line.kind()==Goods.Kind.ORDER;
-        frame(g,228,73,274,160,BORDER,INK);
+        OakTheme.card(g,228,73,274,160,OakTheme.VELLUM_CARD,OakTheme.BORDER_DARK);
         icon(g,item,238,82);text(g,label(line,item),261,81,229,GOLD);
         String service=tr("service"+Integer.lowestOneBit(line.services()&report.services()));
         String role=line.bid()?tr("recipient",town(),service):service+(line.standing()>0?"  ·  "+tr("rank",line.standing()):"");
@@ -351,12 +357,13 @@ public final class TradeScreen extends Screen {
             right(g,tr("tax",r.tax()*lots),492,184,112,SUB);
         }
         boolean enabled=r.reason()==TradeStatus.OK&&waiting==0;
-        button(g,237,202,21,21,"−",lots>1,false);
-        center(g,Integer.toString(lots),277,208,32,PALE);
-        button(g,297,202,21,21,"+",lots<max(),false);
-        button(g,322,202,37,21,tr("max"),lots<max(),false);
+        button(g,237,202,21,21,"−",OakTheme.Tone.CREAM,lots>1,false);
+        OakTheme.slot(g,261,202,33,21);
+        center(g,Integer.toString(lots),277,208,30,PALE);
+        button(g,297,202,21,21,"+",OakTheme.Tone.CREAM,lots<max(),false);
+        button(g,322,202,37,21,tr("max"),OakTheme.Tone.CREAM,lots<max(),false);
         String action=tr(waiting>0?"await":confirm>0?"confirm":exchange?"swap":line.bid()?"sell":tab==2?"take":"buy");
-        button(g,364,202,131,21,(enabled?"":"× ")+action,enabled,confirm>0);
+        button(g,364,202,131,21,(enabled?"":"× ")+action,confirm>0?OakTheme.Tone.COPPER:OakTheme.Tone.EMERALD,enabled,confirm>0);
         if(hit(364,202,131,21))tip=enabled?tr("verify"):refusal(r);
     }
     private static String refusal(TradeView.Row row){
@@ -398,7 +405,7 @@ public final class TradeScreen extends Screen {
                 r.reason()==TradeStatus.OK?TEAL:RED);
         }
         var r=report.routes().get(selected);var goods=Goods.get(r.house(),r.id());
-        frame(g,228,73,274,160,BORDER,INK);
+        OakTheme.card(g,228,73,274,160,OakTheme.VELLUM_CARD,OakTheme.BORDER_DARK);
         map(g,r);
         text(g,tr("order_source",AtlasNames.capital(r.house())),364,82,129,GOLD);
         text(g,item(goods.item()).getHoverName().getString()+" ×"+goods.count()+"  ·  "+money(r.price()),364,98,129,PALE);
@@ -409,7 +416,7 @@ public final class TradeScreen extends Screen {
         double dx=r.x()-minecraft.player.getX(),dz=r.z()-minecraft.player.getZ();
         int dir=Math.floorMod((int)Math.round(Math.atan2(dz,dx)*4/Math.PI),8);
         text(g,tr("distance",tr("dir"+dir),Math.round(Math.hypot(dx,dz))),364,180,129,PALE);
-        button(g,363,202,132,21,tr("navigate"),true,Compass.target==r.house()*3);
+        button(g,363,202,132,21,tr("navigate"),Compass.target==r.house()*3?OakTheme.Tone.COPPER:OakTheme.Tone.SKY,true,Compass.target==r.house()*3);
         if(hit(363,79,132,116))tip=r.reason()==TradeStatus.OK?tr("window",r.opened(),r.due()):r.reason().message().getString();
     }
     private void map(PoseStack g,TradeView.Route destination){
@@ -419,30 +426,30 @@ public final class TradeScreen extends Screen {
         }
         double ratio=99.0/Math.max(1,Math.max(maxX-minX,maxZ-minZ));
         int left=295-(int)Math.round((maxX+minX)*.5*ratio),top=145-(int)Math.round((maxZ+minZ)*.5*ratio);
-        frame(g,236,81,119,128,BORDER,ROW);
-        for(int n=0;n<5;n++){box(g,245+n*25,83,1,124,0xff274249);box(g,238,94+n*25,115,1,0xff274249);}
+        frame(g,236,81,119,128,OakTheme.BORDER_DARK,OakTheme.VELLUM_RECESS);
+        for(int n=0;n<5;n++){box(g,245+n*25,83,1,124,OakTheme.SHADOW_CREAM);box(g,238,94+n*25,115,1,OakTheme.SHADOW_CREAM);}
         center(g,tr("north")+" ↑",296,84,58,SUB);
         int x0=left+(int)Math.round(px*ratio),y0=top+(int)Math.round(pz*ratio);
         int x1=left+(int)Math.round(destination.x()*ratio),y1=top+(int)Math.round(destination.z()*ratio);
-        for(int k=0;k<=18;k++)box(g,x0+(x1-x0)*k/18,y0+(y1-y0)*k/18,1,1,GOLD);
+        for(int k=0;k<=18;k++)box(g,x0+(x1-x0)*k/18,y0+(y1-y0)*k/18,1,1,OakTheme.COPPER_DARK);
         for(var n:report.routes()){
             int x=left+(int)Math.round(n.x()*ratio),y=top+(int)Math.round(n.z()*ratio);
-            if(n==destination)frame(g,x-6,y-6,13,13,GOLD,ON);
-            frame(g,x-3,y-3,7,7,PALE,0xff000000|Crown.of(n.house()).rgb());
+            if(n==destination)frame(g,x-6,y-6,13,13,OakTheme.COPPER_DARK,OakTheme.VELLUM_SEL);
+            frame(g,x-3,y-3,7,7,OakTheme.OAK_OUTLINE,0xff000000|Crown.of(n.house()).rgb());
             if(hit(x-5,y-5,11,11))tip=AtlasNames.capital(n.house());
         }
-        frame(g,x0-2,y0-2,5,5,INK,TEAL);
+        frame(g,x0-2,y0-2,5,5,OakTheme.OAK_OUTLINE,OakTheme.BAR_GREEN);
         center(g,"◆ "+tr("you"),295,215,112,TEAL);
     }
     private void guide(PoseStack g){
-        frame(g,12,73,490,189,BORDER,INK);
+        OakTheme.card(g,12,73,490,189,OakTheme.VELLUM_CARD,OakTheme.BORDER_DARK);
         text(g,tr("help"),23,83,450,GOLD);
         for(int i=1;i<=5;i++)wrapped(g,i+".  "+tr("help"+i),23,103+(i-1)*30,469,26,i%2==0?SUB:PALE);
     }
     @Override public void render(PoseStack g,int mouseX,int mouseY,float partial){
         point(mouseX,mouseY);tip="";renderBackground(g);
         g.pushPose();g.translate(ox,oy,0);g.scale(scale,scale,1);
-        frame(g,0,0,W,H,BORDER,INK);frame(g,3,3,W-6,H-6,GOLD,PANEL);
+        OakTheme.window(g,W,H);
         header(g);
         if(help)guide(g);
         else{
@@ -453,14 +460,8 @@ public final class TradeScreen extends Screen {
         }
         String keys=help?"help_keys":report.chart()?"chart_keys":tab==3?"routes_keys":"keys";
         text(g,tr(keys),16,272,414,SUB);
-        if(!help)button(g,437,266,65,18,tr(report.chart()?"map":"refresh"),waiting==0,false);
-        if(!tip.isEmpty()){
-            int w=Math.min(292,font.width(tip)+14);
-            int h=10+12*font.split(new TextComponent(tip),w-12).size();
-            int x=Math.max(5,Math.min(W-w-5,mx+6)),y=my-h-6>=6?my-h-6:my+9;
-            g.pushPose();g.translate(0,0,350);
-            frame(g,x,y,w,h,GOLD,INK);wrapped(g,tip,x+6,y+6,w-12,h-9,PALE);g.popPose();
-        }
+        if(!help)button(g,437,266,65,18,tr(report.chart()?"map":"refresh"),OakTheme.Tone.OAK,waiting==0,false);
+        OakTheme.tooltip(g,font,mx,my,W,H,tip);
         g.popPose();
     }
 }

@@ -252,11 +252,11 @@ public final class Almanac extends AtlasCanvas {
             occupied.add(test);
             tags.add(new Tag(test,id));
             if(d>gap){
-                if(i<8)rect(g,x,i%2==0?y+gap:ay+13,1,d-gap,0xff80572f);
-                else rect(g,i%2==0?x+gap:ax+w,y,d-gap,1,0xff80572f);
+                if(i<8)rect(g,x,i%2==0?y+gap:ay+13,1,d-gap,OakTheme.BORDER_DARK);
+                else rect(g,i%2==0?x+gap:ax+w,y,d-gap,1,OakTheme.BORDER_DARK);
             }
-            box(g,ax,ay,w,13,focus?GOLD:0xff80572f,focus?INK:0xeef5dfaf);
-            mid(g,name,ax+w/2,ay+3,w-5,focus?GOLD:0xff452e20);
+            box(g,ax,ay,w,13,focus?OakTheme.OAK_OUTLINE:OakTheme.BORDER_DARK,focus?OakTheme.COPPER:OakTheme.VELLUM_CARD);
+            mid(g,name,ax+w/2,ay+3,w-5,focus?OakTheme.BTN_TEXT:OakTheme.INK);
             return;
         }
     }
@@ -271,20 +271,20 @@ public final class Almanac extends AtlasCanvas {
         if(s.type()==0){
             int w=focus?15:s.house()==0?13:11,h=w+3;
             if(focus){
-                box(g,x-9,y-10,19,21,INK,GOLD);
-                rect(g,x-7,y-8,15,17,INK);
+                box(g,x-9,y-10,19,21,OakTheme.COPPER_DARK,OakTheme.VELLUM_SEL);
+                rect(g,x-7,y-8,15,17,OakTheme.VELLUM_CARD);
             }
             image(g,ARMS[s.house()],x-w/2,y-h/2,w,h,32,40);
         }else{
             int r=focus||house==s.house()?4:3;
             if(s.type()==1){
-                gem(g,x,y,r,focus?IVORY:INK);gem(g,x,y,r-1,color);
-            }else box(g,x-r,y-r,2*r+1,2*r+1,focus?IVORY:INK,color);
-            if(issue.known(s))rect(g,x,y,1,1,IVORY);
+                gem(g,x,y,r,focus?OakTheme.HI_CREAM:OakTheme.OAK_OUTLINE);gem(g,x,y,r-1,color);
+            }else box(g,x-r,y-r,2*r+1,2*r+1,focus?OakTheme.HI_CREAM:OakTheme.OAK_OUTLINE,color);
+            if(issue.known(s))rect(g,x,y,1,1,OakTheme.HI_CREAM);
         }
         if(target==s.key()||active(s)!=null){
-            rect(g,x-4,y+radius+2,9,3,INK);
-            rect(g,x-3,y+radius+3,7,1,GOLD);
+            rect(g,x-4,y+radius+2,9,3,OakTheme.OAK_OUTLINE);
+            rect(g,x-3,y+radius+3,7,1,OakTheme.COPPER_HI);
         }
     }
     private void streetPin(PoseStack g,int i,int hover){
@@ -299,11 +299,11 @@ public final class Almanac extends AtlasCanvas {
         occupied.add(new Box(x-radius,y-radius,2*radius+1,2*radius+1));
         int color=s.entrance()?0xff275651:s.kind().equals("shop")?0xff894526:0xff413955;
         if(numbered){
-            box(g,x-5,y-5,11,11,focus?GOLD:IVORY,focus?INK:color);
-            mid(g,i/ROWS==page()?""+(i%ROWS+1):"+",x,y-3,8,focus?GOLD:IVORY);
-        }else if(s.entrance())box(g,x-3,y-3,7,7,IVORY,color);
-        else{gem(g,x,y,3,IVORY);gem(g,x,y,2,color);}
-        if(tracked)rect(g,x-4,y+6,9,2,GOLD);
+            box(g,x-5,y-5,11,11,focus?OakTheme.COPPER_HI:OakTheme.HI_CREAM,focus?OakTheme.COPPER_DARK:color);
+            mid(g,i/ROWS==page()?""+(i%ROWS+1):"+",x,y-3,8,OakTheme.BTN_TEXT);
+        }else if(s.entrance())box(g,x-3,y-3,7,7,OakTheme.HI_CREAM,color);
+        else{gem(g,x,y,3,OakTheme.HI_CREAM);gem(g,x,y,2,color);}
+        if(tracked)rect(g,x-4,y+6,9,2,OakTheme.COPPER_HI);
     }
     private void playerPin(PoseStack g){
         var p=minecraft.player;
@@ -391,75 +391,77 @@ public final class Almanac extends AtlasCanvas {
             for(int i=0;i<4;i++){
                 int x=LEFT+i*63;
                 var line=AtlasInk.Line.values()[i];
-                box(g,x,269,17,10,EDGE,0xffebcf93);
+                box(g,x,269,17,10,OakTheme.BORDER_DARK,OakTheme.VELLUM_CARD);
                 int dash=i==0?13:i==1?5:i==2?1:3;
                 for(int k=0;k<13;k+=dash+3)rect(g,x+2+k,273,Math.min(dash,13-k),2,line.color);
-                text(g,tr("legend."+i),x+20,270,39,IVORY);
+                text(g,tr("legend."+i),x+20,270,39,OakTheme.INK_SOFT);
             }
             area(LEFT,265,SIDE,17,tr("legend.tip"),this::help);
         }else{
-            mid(g,tr(streets.waterway()?"water.legend":"walking.legend"),CENTER,270,SIDE,IVORY);
+            mid(g,tr(streets.waterway()?"water.legend":"walking.legend"),CENTER,270,SIDE,OakTheme.INK_SOFT);
             area(LEFT,265,SIDE,17,tr("walking.tip")+(streets.waterway()?"\n"+tr("water.tip"):""),this::help);
         }
     }
     private void map(PoseStack g,int hover){
-        box(g,10,10,254,254,EDGE,INK);
+        box(g,10,10,254,254,OakTheme.BORDER_DARK,OakTheme.OAK_DARK);
         clipMap();
         try{base(g);routes(g);pins(g,hover);}
         finally{RenderSystem.disableScissor();}
         String heading=tr(streets==null?"main":"local")+"  "+(1<<view.level())+"×";
         int w=Math.min(77,font.width(heading)+12);
-        box(g,16,16,w,15,EDGE,INK);
-        mid(g,heading,16+w/2,20,w-6,GOLD);
+        box(g,16,16,w,15,OakTheme.OAK_OUTLINE,OakTheme.OAK_MID);
+        mid(g,heading,16+w/2,20,w-6,OakTheme.BTN_GOLD);
         area(16,16,w,15,tr("zoom.tip"),this::help);
-        box(g,CENTER-7,16,15,13,EDGE,0xfff4dbab);
-        mid(g,tr("direction.4"),CENTER,19,11,0xff59381f);
-        button(g,199,16,18,"-",tr("zoom.out"),false,view.canZoom(-1)?()->zoom(-1):null);
-        button(g,219,16,18,"+",tr("zoom.in"),false,view.canZoom(1)?()->zoom(1):null);
-        button(g,239,16,18,"1×",tr("zoom.fit"),false,view::reset);
+        box(g,CENTER-7,16,15,13,OakTheme.BORDER_DARK,OakTheme.VELLUM_CARD);
+        mid(g,tr("direction.4"),CENTER,19,11,OakTheme.INK_GOLD);
+        button(g,199,16,18,"-",tr("zoom.out"),OakTheme.Tone.CREAM,false,view.canZoom(-1)?()->zoom(-1):null);
+        button(g,219,16,18,"+",tr("zoom.in"),OakTheme.Tone.CREAM,false,view.canZoom(1)?()->zoom(1):null);
+        button(g,239,16,18,"1×",tr("zoom.fit"),OakTheme.Tone.CREAM,false,view::reset);
         int units=view.ruler(),delta=(int)Math.round(units*view.scale());
         String meter=tr("blocks",units);
         int n=Math.min(46,font.width(meter));
-        box(g,16,243,delta+n+14,15,EDGE,0xeef4dcac);
-        rect(g,21,251,delta,1,INK);
-        rect(g,21,248,1,4,INK);rect(g,20+delta,248,1,4,INK);
-        text(g,meter,delta+25,247,n,INK);
+        box(g,16,243,delta+n+14,15,OakTheme.BORDER_DARK,OakTheme.VELLUM_CARD);
+        rect(g,21,251,delta,1,OakTheme.INK);
+        rect(g,21,248,1,4,OakTheme.INK);rect(g,20+delta,248,1,4,OakTheme.INK);
+        text(g,meter,delta+25,247,n,OakTheme.INK);
         legend(g);
     }
     private void top(PoseStack g){
         boolean can=streets!=null||available();
         button(g,PANEL,12,72,tr(streets==null?"local":"main")+"  M",can?tr("toggle.tip"):lockReason(),
-            streets!=null,can?this::switchMap:null);
-        button(g,350,12,70,tr("frontier"),tr("frontier.tip"),false,this::frontier);
-        button(g,424,12,60,tr("reputation"),tr("reputation.tip"),false,this::court);
-        button(g,488,12,18,"×",tr("close",key.getTranslatedKeyMessage().getString()),false,this::onClose);
+            OakTheme.Tone.OAK,streets!=null,can?this::switchMap:null);
+        int urgent=OakTheme.urgentCount(Chronicle.current);
+        button(g,350,12,70,tr("frontier"),tr("frontier.tip"),
+            urgent>0?OakTheme.Tone.COPPER:OakTheme.Tone.OAK,false,this::frontier);
+        if(urgent>0)OakTheme.alertBadge(g,font,412,9,urgent);
+        button(g,424,12,60,tr("reputation"),tr("reputation.tip"),OakTheme.Tone.OAK,false,this::court);
+        button(g,488,12,18,"×",tr("close",key.getTranslatedKeyMessage().getString()),OakTheme.Tone.OAK,false,this::onClose);
         rule(g,34);
-        image(g,ARMS[house],PANEL,39,25,31,32,40);
+        OakTheme.card(g,PANEL,38,27,33,OakTheme.VELLUM_CARD,OakTheme.BORDER_DARK);
+        image(g,ARMS[house],PANEL+1,39,25,31,32,40);
         String title=streets==null?realm(house):place(site);
-        heading(g,title,305,40,153,Crown.of(house).contrast()|0xff000000);
-        button(g,466,39,18,"<",tr("prev"),false,()->flip(-1));
-        button(g,488,39,18,">",tr("next"),false,()->flip(1));
+        heading(g,title,305,40,153,OakTheme.crestInk(house));
+        button(g,466,39,18,"<",tr("prev"),OakTheme.Tone.CREAM,false,()->flip(-1));
+        button(g,488,39,18,">",tr("next"),OakTheme.Tone.CREAM,false,()->flip(1));
         if(streets==null){
-            text(g,badge(house)+"  /  "+tr("regiment."+house),305,59,149,IVORY);
-            right(g,(house+1)+" / "+Crown.ALL.length,RIGHT-2,59,40,MUTE);
+            text(g,badge(house)+"  /  "+tr("regiment."+house),305,59,149,OakTheme.INK_SOFT);
+            right(g,(house+1)+" / "+Crown.ALL.length,RIGHT-2,59,40,OakTheme.INK_MUTE);
             area(PANEL,38,184,32,tr("lore."+house),null);
         }else{
             var gate=returnGate(streets,player());
-            text(g,tr(entered(site)?"entry":"return.via",stop(site,gate)),305,59,149,IVORY);
-            right(g,(page()+1)+" / "+pages(),RIGHT-2,59,40,MUTE);
+            text(g,tr(entered(site)?"entry":"return.via",stop(site,gate)),305,59,149,OakTheme.INK_SOFT);
+            right(g,(page()+1)+" / "+pages(),RIGHT-2,59,40,OakTheme.INK_MUTE);
         }
     }
     private void row(PoseStack g,int y,int height,String hotkey,String name,String right,
                      boolean known,boolean focus,boolean tracking,String help,Runnable action){
         boolean hot=hit(PANEL,y,PW,height)&&action!=null;
-        box(g,PANEL,y,PW,height,tracking?GOLD:focus?EDGE:STONE,
-            tracking?0xff724825:hot?0xff435b5c:focus?0xff354e52:0xff223a40);
-        if(focus)rect(g,PANEL,y,2,height,GOLD);
+        OakTheme.row(g,PANEL,y,PW,height,tracking||focus,hot,false,tracking?OakTheme.INK_SKY:OakTheme.COPPER);
         int t=y+(height-8)/2;
-        mid(g,hotkey,PANEL+10,t,12,focus?GOLD:MUTE);
-        gem(g,PANEL+21,t+3,2,known?MINT:STONE);
-        text(g,name,PANEL+28,t,112,action==null?MUTE:tracking||focus?GOLD:IVORY);
-        right(g,right,RIGHT-6,t,76,tracking||hot?GOLD:MUTE);
+        mid(g,hotkey,PANEL+10,t,12,tracking||focus?OakTheme.INK_GOLD:OakTheme.INK_MUTE);
+        gem(g,PANEL+21,t+3,2,known?OakTheme.INK_EMERALD:OakTheme.BORDER_WARM);
+        text(g,name,PANEL+28,t,112,action==null?OakTheme.INK_MUTE:tracking?OakTheme.INK_SKY:focus?OakTheme.INK_GOLD:OakTheme.INK);
+        right(g,right,RIGHT-6,t,76,tracking?OakTheme.INK_SKY:hot?OakTheme.INK_GOLD:OakTheme.INK_SOFT);
         area(PANEL,y,PW,height,help,action);
     }
 
@@ -479,49 +481,50 @@ public final class Almanac extends AtlasCanvas {
                 target==s.key(),detail,()->navigate(s));
         }
         if(count==1){
-            var lines=font.split(new TextComponent(tr("lore."+house)),PW-10);
-            for(int i=0;i<Math.min(3,lines.size());i++)font.draw(g,lines.get(i),PANEL+4,97+11*i,IVORY);
+            OakTheme.card(g,PANEL,94,PW,38,OakTheme.VELLUM_CARD,OakTheme.BORDER_WARM);
+            var lines=font.split(new TextComponent(tr("lore."+house)),PW-12);
+            for(int i=0;i<Math.min(3,lines.size());i++)font.draw(g,lines.get(i),PANEL+6,98+11*i,OakTheme.INK);
         }
         rule(g,136);
+        OakTheme.card(g,PANEL,140,PW,72,OakTheme.VELLUM_CARD,OakTheme.BORDER_WARM);
         if(site!=null){
             var p=site.waypoint();
-            text(g,kind(site)+"  /  "+terrain(site),PANEL+3,144,133,GOLD);
+            text(g,kind(site)+"  /  "+terrain(site),PANEL+5,144,131,OakTheme.INK_GOLD);
             String state=site.house()==0?tr("home"):issue.known(site)?tr("visited"):tr("planned");
-            right(g,state,RIGHT-3,144,87,issue.known(site)?MINT:MUTE);
-            text(g,coordinates(p),PANEL+3,159,147,IVORY);
-            right(g,site.house()==0?tr("meet"):gate(site,p),RIGHT-3,159,74,GOLD);
-            area(PANEL,139,PW,32,site.house()==0?tr("home.tip"):tr("gate.tip"),null);
+            right(g,state,RIGHT-5,144,85,issue.known(site)||site.house()==0?OakTheme.INK_EMERALD:OakTheme.INK_MUTE);
+            text(g,coordinates(p),PANEL+5,159,145,OakTheme.INK);
+            right(g,site.house()==0?tr("meet"):gate(site,p),RIGHT-5,159,72,OakTheme.INK_GOLD);
+            area(PANEL,140,PW,31,site.house()==0?tr("home.tip"):tr("gate.tip"),null);
             boolean near=distance(p)<300;
             String via;
             if(supply==null)via=tr("no.supply");
             else if(AtlasRoutes.hasRelay(lane)&&supply.type()==0)via=tr("trade.via",place(supply),bearing(supply.waypoint()));
             else if(near&&site.house()==0)via=tr("start.supply",place(supply),bearing(supply.waypoint()));
             else via=tr("supply",place(supply));
-            text(g,via,PANEL+3,174,PW-6,supply==null?MUTE:MINT);
+            text(g,via,PANEL+5,174,PW-10,supply==null?OakTheme.INK_MUTE:OakTheme.INK_EMERALD);
             Site halt=supply;
             area(PANEL,171,PW,13,supply==null?tr("no.supply.tip"):tr("supply.tip",place(supply)),
                 halt==null?null:()->navigate(halt));
             if(lane!=null&&Chronicle.current!=null){
                 String progress=AtlasRoutes.progress(lane,Chronicle.current.turn);
-                text(g,tr("trade.line",capital(lane.to),progress),PANEL+3,188,PW-6,lane.halted>0?RED:GOLD);
-                area(PANEL,185,PW,14,AtlasRoutes.journey(lane)+"\n"+progress+"\n"+tr("trade.caution"),this::trade);
-            }else text(g,tr(near&&available()?"route.local":"route.info"),PANEL+3,188,PW-6,MUTE);
+                text(g,tr("trade.line",capital(lane.to),progress),PANEL+5,187,PW-10,lane.halted>0?OakTheme.INK_CRIMSON:OakTheme.INK_SKY);
+                area(PANEL,184,PW,14,AtlasRoutes.journey(lane)+"\n"+progress+"\n"+tr("trade.caution"),this::trade);
+            }else text(g,tr(near&&available()?"route.local":"route.info"),PANEL+5,187,PW-10,OakTheme.INK_SOFT);
         }else{
-            text(g,tr("unset"),PANEL+3,151,PW-6,RED);
-            text(g,tr("no.coordinates"),PANEL+3,171,PW-6,MUTE);
+            text(g,tr("unset"),PANEL+5,151,PW-10,OakTheme.INK_CRIMSON);
+            text(g,tr("no.coordinates"),PANEL+5,171,PW-10,OakTheme.INK_MUTE);
             if(issue.wide()&&house!=0)area(PANEL,140,PW,50,tr("unset.tip"),null);
         }
         var enemies=AtlasRoutes.enemies(house);
-        String summary=font.width(enemies.detail())<=PW-6?enemies.detail():
+        String summary=font.width(enemies.detail())<=PW-10?enemies.detail():
             enemies.count()==Crown.ALL.length-1?tr("rivals.all"):tr("rivals.count",enemies.count());
-        text(g,summary,PANEL+3,202,PW-6,RED);
-        area(PANEL,199,PW,13,enemies.detail(),null);
-        rule(g,214);
+        text(g,summary,PANEL+5,200,PW-10,OakTheme.INK_CRIMSON);
+        area(PANEL,198,PW,13,enemies.detail(),null);
         int visited=0;
         for(var entry:issue.chart())if(issue.known(entry))visited++;
-        text(g,tr("visits",visited,issue.chart().size()),PANEL+3,220,116,IVORY);
-        right(g,tr("battles",issue.battles()),RIGHT-3,220,104,MUTE);
-        area(PANEL,216,PW,15,issue.battles()==0?tr("peace"):issue.headline(),null);
+        text(g,tr("visits",visited,issue.chart().size()),PANEL+3,219,116,OakTheme.INK);
+        right(g,tr("battles",issue.battles()),RIGHT-3,219,104,OakTheme.INK_SOFT);
+        area(PANEL,215,PW,15,issue.battles()==0?tr("peace"):issue.headline(),null);
     }
     private String stopDetail(Stop p){
         return stop(site,p)+"  /  "+district(p)+"   "+bearing(p.feet())+"\n"+coordinates(p.feet())+
@@ -536,44 +539,47 @@ public final class Almanac extends AtlasCanvas {
                 p.entrance(),i==selected||i==hover,p.equals(tracked(site)),stopDetail(p),()->navigate(j));
         }
         rule(g,196);
+        OakTheme.card(g,PANEL,200,PW,29,OakTheme.VELLUM_CARD,OakTheme.BORDER_WARM);
         Stop at=preview.stop;
-        text(g,coordinates(at.feet()),PANEL+3,203,147,IVORY);
+        text(g,coordinates(at.feet()),PANEL+5,204,145,OakTheme.INK);
         int count=preview.from(player()).steps();
-        right(g,tr("steps",count),RIGHT-3,203,76,GOLD);
-        text(g,AtlasRoutes.status(site,at),PANEL+3,218,PW-6,MINT);
-        area(PANEL,198,PW,32,stopDetail(at)+"\n"+tr("walking.tip"),null);
+        right(g,tr("steps",count),RIGHT-5,204,74,OakTheme.INK_GOLD);
+        text(g,AtlasRoutes.status(site,at),PANEL+5,217,PW-10,OakTheme.INK_EMERALD);
+        area(PANEL,199,PW,31,stopDetail(at)+"\n"+tr("walking.tip"),null);
     }
     private void footer(PoseStack g){
         if(remaining>0){
-            if(font.width(notice)<=PW-6)mid(g,notice,PANEL+PW/2,236,PW-4,RED);
+            if(font.width(notice)<=PW-6)mid(g,notice,PANEL+PW/2,236,PW-4,OakTheme.INK_CRIMSON);
             else{
                 var lines=font.split(new TextComponent(notice),PW-10);
                 int h=lines.size()*10+6,y=248-h;
-                box(g,PANEL,y,PW,h,RED,0xf4112127);
-                for(int i=0;i<lines.size();i++)font.draw(g,lines.get(i),PANEL+5,y+4+i*10,IVORY);
+                OakTheme.card(g,PANEL,y,PW,h,OakTheme.VELLUM_WARN,OakTheme.INK_CRIMSON);
+                for(int i=0;i<lines.size();i++)font.draw(g,lines.get(i),PANEL+5,y+4+i*10,OakTheme.INK);
             }
         }
         else if(target>=0){
             boolean hot=hit(PANEL,232,PW,15);
-            box(g,PANEL,232,PW,15,hot?GOLD:EDGE,INK);
-            text(g,tr("target",destination()),PANEL+5,236,PW-26,GOLD);
-            right(g,"×",RIGHT-6,236,14,IVORY);
+            OakTheme.card(g,PANEL,232,PW,15,hot?OakTheme.VELLUM_SEL:OakTheme.VELLUM_TIP,hot?OakTheme.COPPER_DARK:OakTheme.INK_EMERALD);
+            text(g,tr("target",destination()),PANEL+5,236,PW-26,OakTheme.INK_EMERALD);
+            right(g,"×",RIGHT-6,236,14,OakTheme.INK_CRIMSON);
             area(PANEL,232,PW,15,tr("clear"),()->{clear();turn();});
         }else if(available()){
-            mid(g,tr("counter.cycle"),PANEL+PW/2,236,PW-4,MUTE);
+            mid(g,tr("counter.cycle"),PANEL+PW/2,236,PW-4,OakTheme.INK_SKY);
             area(PANEL,232,PW,15,tr("counter.tip"),this::nextCounter);
-        }else mid(g,tr("controls"),PANEL+PW/2,236,PW-4,MUTE);
+        }else mid(g,tr("controls"),PANEL+PW/2,236,PW-4,OakTheme.INK_MUTE);
         boolean active=site!=null&&(streets==null?target==site.key():preview.stop.equals(tracked(site)));
-        button(g,PANEL,251,96,tr(active?"cancel":"go"),tr("row.tip"),active,site==null?null:this::guide);
+        button(g,PANEL,251,96,tr(active?"cancel":"go"),tr("row.tip"),
+            active?OakTheme.Tone.COPPER:OakTheme.Tone.SKY,active,site==null?null:this::guide);
         if(streets==null){
-            button(g,374,251,77,tr("help"),tr("help.tip"),false,this::help);
-            button(g,455,251,51,tr("close",key.getTranslatedKeyMessage().getString()),"",false,this::onClose);
+            button(g,374,251,77,tr("help"),tr("help.tip"),OakTheme.Tone.CREAM,false,this::help);
+            button(g,455,251,51,tr("close",key.getTranslatedKeyMessage().getString()),"",OakTheme.Tone.OAK,false,this::onClose);
         }else{
-            button(g,374,251,65,tr("gate.back"),tr("gate.back.tip"),false,this::gateBearing);
+            button(g,374,251,65,tr("gate.back"),tr("gate.back.tip"),OakTheme.Tone.CREAM,false,this::gateBearing);
             boolean loop=active(site)!=null&&touring();
-            button(g,443,251,63,tr(loop?"loop.stop":"loop"),tr("loop.tip"),loop,this::circuit);
+            button(g,443,251,63,tr(loop?"loop.stop":"loop"),tr("loop.tip"),
+                loop?OakTheme.Tone.EMERALD:OakTheme.Tone.OAK,loop,this::circuit);
         }
-        mid(g,tr(streets==null?"keys":"street.keys"),PANEL+PW/2,273,PW-4,MUTE);
+        mid(g,tr(streets==null?"keys":"street.keys"),PANEL+PW/2,273,PW-4,OakTheme.INK_MUTE);
     }
     @Override void paint(PoseStack g){
         if(minecraft.player==null)return;

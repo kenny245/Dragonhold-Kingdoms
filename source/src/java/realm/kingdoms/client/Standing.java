@@ -14,8 +14,8 @@ import static realm.kingdoms.client.DeskText.ui;
 
 /** A personal, live ledger. Never pauses the courier clock and never grants a client-side pardon. */
 public final class Standing extends Screen {
-    private static final int W=474,H=264,INK=0xff142126,SLATE=0xff20353b,LINE=0xffa78453,
-        SUB=0xffb4c7bd,RED=0xffff9979,TEAL=0xff9cdeba,WHITE=0xfff4ead9;
+    private static final int W=474,H=264,INK=OakTheme.INK,SLATE=OakTheme.VELLUM,LINE=OakTheme.BORDER_WARM,
+        SUB=OakTheme.INK_MUTE,RED=OakTheme.INK_CRIMSON,TEAL=OakTheme.INK_EMERALD,WHITE=OakTheme.INK;
     private static final ResourceLocation[] SEALS=new ResourceLocation[11];
     static {
         for(int i=0;i<11;i++)SEALS[i]=ResourceLocation.tryParse("dragonkingdoms:textures/gui/seal_"+i+".png");
@@ -48,21 +48,36 @@ public final class Standing extends Screen {
         RenderSystem.setShader(GameRenderer::getPositionTexShader);
         RenderSystem.setShaderTexture(0,SEALS[index]);blit(g,x,y,w,h,0,0,32,40,32,40);RenderSystem.disableBlend();
     }
-    private static int color(Reputation.Row r){return r.revolt()||r.debt()>0||r.score()<0?RED:r.score()>=10||"君主".equals(r.rank())?TEAL:IVORY;}
-    // These are closed status labels from the original ledger. Keep deeds, names and case history verbatim.
+    private static int color(Reputation.Row r){return r.revolt()||r.debt()>0||r.score()<0?RED:r.score()>=10||"君主".equals(r.rank())?TEAL:OakTheme.INK_SOFT;}
+    // Natural human-readable status labels for both Chinese and English without changing server tokens.
     private static String status(String label){
-        return RoyalText.words(label,switch(label){
-            case "叛乱"->"Revolt";case "通缉"->"Wanted";case "驱逐"->"Exiled";case "拒市"->"Refused";
-            case "警戒"->"Alert";case "英雄"->"Hero";case "恩人"->"Patron";case "友善"->"Friend";
-            case "戒备"->"Wary";case "旅客"->"Visitor";case "君主"->"Monarch";case "待报"->"Pending";case "敌对"->"Hostile";
-            case "濒临叛乱"->"Near revolt";case "禁卫抗命"->"Guards defiant";case "拒绝出征"->"Teams halted";
-            case "居民出走"->"Emigration";case "民心不安"->"Unrest";case "万众一心"->"United";case "安定"->"Stable";
-            case "没有已确认的过错"->"No confirmed charge";
-            case "尚无救护记录"->"No aid recorded";
-            case "绯狼团主动劫掠，正当自卫不会获罪。"->"Self-defence against the Wolves carries no penalty.";
-            case "绯狼团不接受赈济，也不参与诸国通缉。"->"The Wolves accept no relief and honour no warrants.";
+        return switch(label){
+            case "叛乱"->RoyalText.words("叛乱中","Revolt");
+            case "通缉"->RoyalText.words("通缉犯","Wanted");
+            case "驱逐"->RoyalText.words("禁止入城","Exiled");
+            case "拒市"->RoyalText.words("拒绝交易","Refused trade");
+            case "警戒"->RoyalText.words("严密盯防","Under watch");
+            case "英雄"->RoyalText.words("护国英雄","Hero");
+            case "恩人"->RoyalText.words("城邦恩人","Patron");
+            case "友善"->RoyalText.words("友善贵客","Friend");
+            case "戒备"->RoyalText.words("略有戒心","Wary");
+            case "旅客"->RoyalText.words("陌生旅人","Traveller");
+            case "君主"->RoyalText.words("国王（本国）","Sovereign");
+            case "待报"->RoyalText.words("消息在途","Pending");
+            case "敌对"->RoyalText.words("敌对匪帮","Hostile");
+            case "濒临叛乱"->RoyalText.words("民怨沸腾","Near revolt");
+            case "禁卫抗命"->RoyalText.words("禁卫不听号令","Guards defiant");
+            case "拒绝出征"->RoyalText.words("暂停向外拓荒","Teams halted");
+            case "居民出走"->RoyalText.words("百姓陆续离乡","Folks leaving");
+            case "民心不安"->RoyalText.words("人心浮动","Unrest");
+            case "万众一心"->RoyalText.words("万众一心","United");
+            case "安定"->RoyalText.words("安居乐业","Stable");
+            case "没有已确认的过错"->RoyalText.words("清白（可安心进城交易）","Clear — welcome to trade");
+            case "尚无救护记录"->RoyalText.words("尚未在当地帮过居民","No deeds recorded yet");
+            case "绯狼团主动劫掠，正当自卫不会获罪。"->RoyalText.words("绯狼团是主动抢劫的匪帮，反击他们不会遭各国通缉。","Fighting back against Crimson Wolves carries no penalty.");
+            case "绯狼团不接受赈济，也不参与诸国通缉。"->RoyalText.words("绯狼团只认刀剑不认钱，无法花钱买平安。","The Wolves never negotiate and accept no relief.");
             default->label;
-        });
+        };
     }
     private static String notice(Reputation.Entry p){
         String en=switch(p.notice()){
@@ -100,74 +115,74 @@ public final class Standing extends Screen {
         g.pushPose();g.translate(ox,oy,0);g.scale(scale,scale,1);
         var ink=new DeskText(font,x,y);
         String detail="";
-        frame(g,0,0,W,H,LINE,INK);frame(g,3,3,W-6,H-6,GOLD,SLATE);
-        frame(g,7,7,136,H-14,LINE,INK);
-        ink.mid(g,ui("law.side"),75,15,120,GOLD);
+        OakTheme.window(g,W,H);
+        OakTheme.card(g,9,9,134,H-18,OakTheme.VELLUM_RECESS,OakTheme.BORDER_DARK);
+        ink.mid(g,ui("law.side"),76,15,120,OakTheme.INK_GOLD);
         for(int i=0;i<11;i++){
             int top=31+i*19;var row=rep.rows().get(i);
             boolean on=flag==i,hot=hit(x,y,10,top,130,18);
-            fillBox(g,10,top,130,18,on?0xff694426:hot?0xff32494e:INK);
-            if(rep.current()==i)fillBox(g,10,top,2,18,GOLD);
+            OakTheme.row(g,11,top,130,18,on,hot,i%2==1,rep.current()==i?OakTheme.COPPER:OakTheme.crestInk(i));
             seal(g,i,15,top+1,13,16);
             String name=AtlasNames.realm(i);
-            ink.left(g,font.width(name)>65?AtlasNames.badge(i):name,32,top+5,60,on?GOLD:WHITE);
-            ink.right(g,status(row.rank()),135,top+5,40,color(row));
+            ink.left(g,font.width(name)>65?AtlasNames.badge(i):name,32,top+5,58,on?OakTheme.INK_GOLD:OakTheme.INK);
+            ink.right(g,status(row.rank()),137,top+5,44,color(row));
             if(hot)detail=name+" · "+status(row.rank());
         }
-        ink.mid(g,ui("law.pick"),75,244,124,SUB);
+        ink.mid(g,ui("law.pick"),76,244,124,SUB);
+        OakTheme.card(g,153,11,32,39,OakTheme.VELLUM_CARD,OakTheme.BORDER_DARK);
         seal(g,flag,155,13,28,35);
-        ink.left(g,AtlasNames.realm(flag)+" · "+status(r.rank()),190,16,139,Crown.of(flag).contrast()|0xff000000);
+        ink.left(g,AtlasNames.realm(flag)+" · "+status(r.rank()),190,16,139,OakTheme.crestInk(flag));
         ink.left(g,flag==Crown.WOLVES?ui("law.hostile"):ui("law.score",(r.score()>0?"+":"")+r.score(),r.debt(),r.deaths()),190,33,270,color(r));
-        frame(g,334,12,56,17,LINE,hit(x,y,334,12,56,17)||help?0xff754924:INK);
-        ink.mid(g,ui(help?"law.hide":"law.help"),362,17,50,IVORY);
-        frame(g,396,12,65,17,LINE,hit(x,y,396,12,65,17)?0xff754924:INK);
-        ink.mid(g,ui("law.back"),428,17,59,IVORY);
-        int accent=r.debt()>0||r.revolt()?RED:GOLD;
-        fillBox(g,153,52,309,1,LINE);
+        int hFg=OakTheme.bevelButton(g,334,12,56,17,help?OakTheme.Tone.COPPER:OakTheme.Tone.CREAM,hit(x,y,334,12,56,17),help,true);
+        ink.mid(g,ui(help?"law.hide":"law.help"),362,17,50,hFg);
+        int bFg=OakTheme.bevelButton(g,396,12,65,17,OakTheme.Tone.OAK,hit(x,y,396,12,65,17),false,true);
+        ink.mid(g,ui("law.back"),428,17,59,bFg);
+        int accent=r.debt()>0||r.revolt()?RED:OakTheme.INK_GOLD;
+        OakTheme.divider(g,153,53,309);
+        OakTheme.card(g,152,57,310,32,r.debt()>0||r.revolt()?OakTheme.VELLUM_WARN:OakTheme.VELLUM_CARD,OakTheme.BORDER_WARM);
         String recent=r.timers().testimony()<0?status(r.recent()):ui("law.testimony",r.timers().testimony());
-        ink.left(g,ui("law.case",recent),155,61,304,accent);
+        ink.left(g,ui("law.case",recent),156,61,302,accent);
         if(flag==0){
             String rule=status(Justice.rule(r.loyalty(),r.revolt()));
-            ink.left(g,ui("law.morale",r.loyalty(),rule),155,77,191,r.loyalty()<55?RED:TEAL);
-            fillBox(g,352,79,105,6,INK);fillBox(g,353,80,103*r.loyalty()/100,4,r.loyalty()<55?RED:TEAL);
-            for(int v:new int[]{12,22,Mandate.MINIMUM,42,55,85})fillBox(g,353+103*v/100,78,1,8,LINE);
-        }else ink.left(g,ui("law.deeds",status(r.thanks())),155,77,304,TEAL);
-        ink.left(g,ui("law.notices"),155,97,47,past?SUB:GOLD);
-        ink.left(g,ui("law.personal"),209,97,48,past?GOLD:SUB);
-        ink.left(g,ui("law.tabs"),261,97,60,SUB);
-        fillBox(g,past?208:154,107,37,1,GOLD);
+            ink.left(g,ui("law.morale",r.loyalty(),rule),156,76,190,r.loyalty()<55?RED:TEAL);
+            OakTheme.pixelBar(g,352,75,105,9,r.loyalty(),100,10,
+                r.loyalty()<55?OakTheme.BAR_RED:OakTheme.BAR_GREEN,r.loyalty()<55?OakTheme.BAR_RED_HI:OakTheme.BAR_GREEN_HI);
+        }else ink.left(g,ui("law.deeds",status(r.thanks())),156,76,302,TEAL);
+        ink.left(g,ui("law.notices"),155,96,47,past?SUB:OakTheme.INK_GOLD);
+        ink.left(g,ui("law.personal"),209,96,48,past?OakTheme.INK_GOLD:SUB);
+        ink.left(g,ui("law.tabs"),261,96,60,SUB);
+        fillBox(g,past?208:154,106,37,2,OakTheme.COPPER);
         if(pages>1){
-            ink.left(g,ui(past?"law.turn":"law.short"),325,97,64,SUB);
-            ink.right(g,"<  "+(page+1)+" / "+pages+"  >",459,97,64,WHITE);
-        }else ink.right(g,ui(past?"law.newest":"law.track"),459,97,134,SUB);
+            ink.left(g,ui(past?"law.turn":"law.short"),325,96,64,SUB);
+            ink.right(g,"<  "+(page+1)+" / "+pages+"  >",459,96,64,OakTheme.INK);
+        }else ink.right(g,ui(past?"law.newest":"law.track"),459,96,134,SUB);
         if(hit(x,y,152,91,310,18))detail=ui("law.page");
         for(int i=0;i<4&&page*4+i<count(r);i++){
             int k=page*4+i,yy=111+i*16;
             if(past){
                 var line=r.history().get(r.history().size()-1-k);
-                fillBox(g,152,yy,310,15,k%2==0?0xff17292f:0xff1b3036);
-                ink.left(g,line,158,yy+3,297,line.contains("立案")||line.contains("通缉")?RED:IVORY);
+                OakTheme.row(g,152,yy,310,15,false,false,k%2==1,0);
+                ink.left(g,line,158,yy+3,297,line.contains("立案")||line.contains("通缉")?RED:OakTheme.INK);
                 continue;
             }
             var point=r.towns().get(k);boolean here=rep.seat()==point.key(),hot=hit(x,y,152,yy,310,15);
             var site=Gazette.client==null?null:Gazette.client.find(point.key());
             String name=site==null?point.site():AtlasNames.place(site),state=notice(point);
-            fillBox(g,152,yy,310,15,hot?0xff3a5054:here?0xff634729:i%2==0?0xff17292f:0xff1b3036);
-            if(cursor==k)fillBox(g,152,yy,2,15,GOLD);
-            ink.left(g,(target==point.key()?"→ ":here?"◆ ":"")+name,156,yy+3,84,here?GOLD:WHITE);
+            OakTheme.row(g,152,yy,310,15,here||cursor==k,hot,i%2==1,here?OakTheme.COPPER:OakTheme.INK_SKY);
+            ink.left(g,(target==point.key()?"→ ":here?"◆ ":"")+name,157,yy+3,84,here?OakTheme.INK_GOLD:OakTheme.INK);
             ink.left(g,state,244,yy+3,215,point.grade()>=Justice.REFUSE?RED:
-                point.grade()==Justice.OBSERVE||point.notice()==Reputation.Notice.MESSENGER?GOLD:TEAL);
+                point.grade()==Justice.OBSERVE||point.notice()==Reputation.Notice.MESSENGER?OakTheme.INK_GOLD:TEAL);
             if(hot)detail=name+" · "+state+"\n"+ui("law.track");
         }
         if(count(r)==0)ink.mid(g,ui(past?"law.empty":flag==Crown.WOLVES?"law.wolves":"law.none"),307,136,298,SUB);
-        fillBox(g,153,181,309,1,LINE);
-        ink.left(g,r.recovery().message().getString(),155,190,304,r.debt()>0||r.revolt()?GOLD:WHITE);
+        OakTheme.divider(g,153,181,309);
+        ink.left(g,r.recovery().message().getString(),155,190,304,r.debt()>0||r.revolt()?OakTheme.INK_CRIMSON:OakTheme.INK);
         boolean urgent=flag==0&&r.loyalty()<=12&&!r.revolt();
         String deeds=urgent&&r.timers().riot()>=0?I18n.get("dragonkingdoms.relief.advice.riot",r.timers().riot()):
             flag==0?ui("law.deeds",status(r.thanks())):ui("law.debt");
         boolean paying=r.pay()||r.coins();
         String hint=confirm>0?ui("law.enter")+" ("+((confirm+19)/20)+"s)":paying&&!urgent?ui("law.choose"):deeds;
-        ink.left(g,hint,155,205,302,confirm>0?GOLD:urgent?RED:SUB);
+        ink.left(g,hint,155,205,302,confirm>0?OakTheme.INK_CRIMSON:urgent?RED:SUB);
         if(hit(x,y,155,202,302,15)&&!hint.equals(deeds))detail=deeds;
         String news=rep.news().equals("各国独立记案。按 R 返回图志。")?ui("law.news",key.getTranslatedKeyMessage().getString()):rep.news();
         if(flag!=Crown.WOLVES){
@@ -175,18 +190,19 @@ public final class Standing extends Screen {
                 boolean copper=i==1,enabled=copper?r.coins():r.pay(),pending=confirm>0&&coin==copper;
                 int dx=153+i*157;
                 boolean hot=hit(x,y,dx,220,151,19);
-                frame(g,dx,220,151,19,pending?GOLD:LINE,pending?0xff843f26:hot&&enabled?0xff6e4627:INK);
+                int fg=OakTheme.bevelButton(g,dx,220,151,19,
+                    pending?OakTheme.Tone.COPPER:enabled?OakTheme.Tone.EMERALD:OakTheme.Tone.CREAM,hot,pending,enabled);
                 String id="dragonkingdoms.relief."+(pending?"confirm_":"")+(copper?"copper":"gem");
                 String caption=I18n.get(id,copper?Reputation.COIN_COST:Justice.COST);
-                ink.mid(g,(enabled?"":"× ")+caption,dx+75,226,145,pending?IVORY:enabled?GOLD:SUB);
+                ink.mid(g,(enabled?"":"× ")+caption,dx+75,226,145,fg);
                 if(hot)detail=reason(r,copper);
             }
             if(explain>0)news=reason(r,coin);
             else if(flag==0&&hit(x,y,154,74,306,15))detail=ui("law.growth",Mandate.MINIMUM);
         }
-        ink.left(g,news,155,244,302,0xffcab181);
+        ink.left(g,news,155,244,302,OakTheme.INK_SOFT);
         if(help){
-            frame(g,149,47,318,206,LINE,INK);
+            OakTheme.card(g,149,47,318,206,OakTheme.VELLUM_CARD,OakTheme.BORDER_DARK);
             var notes=new DeskText(font,x,y);
             for(int n=0;n<12;n++){
                 String id="law.guide."+n;
@@ -195,7 +211,7 @@ public final class Standing extends Screen {
                     case 9->ui(id,Mandate.MINIMUM);
                     default->ui(id);
                 };
-                notes.left(g,note,156,54+16*n,303,n%4==0?GOLD:IVORY);
+                notes.left(g,note,156,54+16*n,303,n%4==0?OakTheme.INK_GOLD:OakTheme.INK);
             }
             notes.tooltip(g,W,H,"");
         }else ink.tooltip(g,W,H,detail);

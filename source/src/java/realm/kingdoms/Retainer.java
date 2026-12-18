@@ -197,7 +197,10 @@ public final class Retainer extends PathfinderMob implements Uniform {
             if(law!=null&&p instanceof ServerPlayer viewer&&law.response.speak(Retainer.this,viewer))
                 return InteractionResult.sidedSuccess(false);
             var c=Crown.of(house());
-            p.displayClientMessage(new TextComponent(c.name()+" · "+RANK[duty()]+"   "+(house()==0?"陛下，"+c.motto():c.motto())).withStyle(s->s.withColor(TextColor.fromRgb(c.contrast()))),true);
+            String line=house()==0
+                ? "「"+c.motto()+"」陛下，"+RANK[duty()]+"正在当值，城中一切安好。"
+                : c.name()+" · "+RANK[duty()]+"：「"+c.motto()+"」";
+            p.displayClientMessage(new TextComponent(line).withStyle(s->s.withColor(TextColor.fromRgb(c.contrast()))),true);
         }
         return InteractionResult.sidedSuccess(level.isClientSide);
     }
