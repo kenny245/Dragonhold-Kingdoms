@@ -21,7 +21,7 @@
 
 ## 游戏内操作
 
-- 主手右击店主即可开店，手上可以拿物品。右击柜台或职业方块查看店主姓名和位置，潜行保留方块原操作。空手会面、潜行请愿和救助不变。
+- 店主在所属城镇内时，走到他面前，主手右击即可交易。店主可以离开柜台，拆掉他家里的床也不会停业。右击柜台或职业方块查看店主姓名和位置，潜行保留方块原操作。空手会面、潜行请愿和救助不变。
 - 在所属城镇内，登记居民不再打开原版交易。没有商铺的居民会提示去柜台找店主。普通村民、外来访客和流浪商人仍沿用原有交互。居民离开所属城镇后可用原版交易，返回时未结的原版菜单关闭。
 - 空钱包可在有农贸柜台的据点交 16 个圆石，或交 8 根橡木原木、8 根胡萝卜。卖出的是普通、未改名、数据完全相符的实物。满额后可等下一期或换一个城镇。分店只各自保有零售库存，同一城镇的同一收购项目共用额度。
 - 铜币、银币、金币均可装箱、丢弃和拾取。100 铜兑 1 银，100 银兑 1 金。改名或带自定义数据的钱币不计入。主背包和快捷栏自动找零。商铺从不扣取副手、装备、光标或容器内容。兑换所逐级按面额拆合，换出的钱币必须全部放得下。
@@ -37,17 +37,19 @@ Right-click a shopkeeper to trade. Use the counter to find the keeper. Use **Buy
 
 1. 按图志键（默认 J）找龙冠堡会面点。在主世界，制图台的 X 和 Z 与会面点各相差至多 303 格。没有会面点的世界不会接管制图台。
 2. 在风盐集市或书店买一张商路图。找一位本地成年制图师认领的原版制图台，潜行将普通或发光物品展示框装在台上，再把图放进框里。挂在旁边墙上无效。
-3. 普通制图师清醒、在台边且没有和人交易时，右击露出的台面打开龙冠商铺。可出售常用物资、购买食品和书图、换币。右击这位未入籍的制图师仍可用绿宝石交易，潜行空手使用台面可制图。若由城内已登记的制图师经营，右击本人交易。取下商路图即可关店。
+3. 普通制图师在会面点范围内、清醒且没有和人交易时，右击露出的台面打开龙冠商铺。可出售常用物资、购买食品和书图、换币。右击这位未入籍的制图师仍可用绿宝石交易，潜行空手使用台面可制图。若由城内已登记的制图师经营，右击本人交易。取下商路图即可关店。
 
-全城挂图柜台共用一份零售库存和收购额度。换人、换框、重摆制图台都不补货，重新挂图后须重新询价。柜台只读取现场，不建房、不派人、不占用床铺或工作点。原版保存框、图和工作点，商业记录仍用现有格式。若提示离岗，请检查制图师是否已认领这张台、是否在台边 12 格内。若他有床，床也要在会面点范围内。
+全城挂图柜台共用一份零售库存和收购额度。换人、换框、重摆制图台都不补货，重新挂图后须重新询价。柜台只读取现场，不建房、不派人、不占用床铺或工作点。原版保存框、图和工作点，商业记录仍用现有格式。若商铺未营业，检查制图师是否仍认领这张台、本人是否还在会面点范围内。制图师有没有床、床放在哪儿都不影响营业。
 
 At Dragonhold, use a local adult cartographer's claimed table within 303 blocks of the meeting point on both X and Z. Buy a route chart at Windsalt Market or a bookshop. Sneak to attach a normal or glow item frame directly to the table, then place the chart in the frame. Use the exposed table to trade while the cartographer is on duty. Sneak with empty hands for cartography. Remove the chart to close. All such counters share stock and purchase limits.
 
 ## 地点接入
 
-本次修正沿用原账本和报文。服务端核对居民所属范围与在册 UUID，按街区、旧城或边镇户位找到原铺，再核验实际店主。边镇住户优先经营已建成的指定摊位。开店、刷新及付款时，玩家须在店主 6 格内且看得见对方，店主须在铺位 12 格内。自设制图台雇用普通制图师时仍以台面为交互点。
+本次修正沿用原账本和报文。服务端核对居民所属范围与在册 UUID，按街区、旧城或边镇户位找到原铺，再核验实际店主。边镇住户优先经营已建成的指定摊位。开店、刷新及付款时，玩家须在店主 6 格内且看得见对方，店主须在本人登记的城镇内。同一王国的其他城镇不算。商铺仍核验铺位和工位，旅店住宿另行检查客床。自设制图台雇用普通制图师时仍以台面为交互点。
 
-公共入口为 `Mint.register(bus)` 与 `Commerce.register()`。世界侧的 `Counters.find(ServerPlayer, BlockPos)` 返回 `Commerce.Counter(site, stall, origin, owner, services, merchant, bed, paddock, revision)`。无法识别的方块返回 null，暂时离岗的商人字段为 null。地点取 Site.key() 或 Justice.FRONTIER 加边镇 ID。铺位取地点内稳定非负编号。原生国家 origin 决定商品，经营方 owner 决定司法、税费和政策。换旗及换人不改铺位号。bed 指客床床头，paddock 指马匹脚下空气方块，均可空。修订号仅在影响营业条件的事实改变时更新。
+公共入口为 `Mint.register(bus)` 与 `Commerce.register()`。世界侧的 `Counters.find(ServerPlayer, BlockPos)` 返回 `Commerce.Counter(site, stall, origin, owner, services, merchant, bed, paddock, revision)`。无法识别的方块返回 null，缺少合格店主时商人字段为 null。地点取 Site.key() 或 Justice.FRONTIER 加边镇 ID。铺位取地点内稳定非负编号。原生国家 origin 决定商品，经营方 owner 决定司法、税费和政策。换旗及换人不改铺位号。bed 指客床床头，paddock 指马匹脚下空气方块，均可空。修订号仅在影响营业条件的事实改变时更新。
+
+当面找登记店主时，`Counters.findResident` 按原铺位查找。公共商铺的柜台、站位和工位只要已加载，就以现场为准。区块保存或卸载时，户籍的可选字段 `ShopSites` 分别记下已核验的设施坐标。店主走到城内远处后，服务端可用这份记录核对已卸载的部分，无需加载远处区块。店主身份、位置、货价和额度仍在交易时检查。旧档缺少记录时，先到原铺位和工位附近让区块加载一次。自设制图台还要现场核对展示框、商路图和工作点。
 
 玩家自设柜台的 site、stall、origin 和 owner 均为 0。额外的可选参数 posting 只在服务器本次会话内保留展示框中的商路图与已认领的原版工作点，换图或在原址重建时按对象身份判定旧报价失效。商铺报文和存档均不含这些引用。
 
@@ -63,7 +65,7 @@ At Dragonhold, use a local adult cartographer's claimed table within 303 blocks 
 | WORKSHOP | 128 | 王室工坊、限定商品 |
 | EXCHANGE | 256 | 免费换币 |
 
-一个柜台可以按位或合并功能。`Counters.policy(ServerPlayer, owner)` 返回 `Commerce.Policy(tariffBasisPoints, goods, official, trade, revision)`。关税范围 0 至 10,000 基点。`goods` 控制日常贸易与服务，`official` 同时控制官方订单与珠宝、王室和声望商品。第四项 `trade` 只在两国通商时开启，零加价或已有折扣的零售报价再减 6 个百分点，总减幅上限 20%。司法加价不参与优惠。换币不受关税和货类禁运影响，仍须通过现场营业及个人司法检查。商人须在柜台 12 格内，玩家在 6 格内，且两者都在主世界存活。
+一个柜台可以按位或合并功能。`Counters.policy(ServerPlayer, owner)` 返回 `Commerce.Policy(tariffBasisPoints, goods, official, trade, revision)`。关税范围 0 至 10,000 基点。`goods` 控制日常贸易与服务，`official` 同时控制官方订单与珠宝、王室和声望商品。第四项 `trade` 只在两国通商时开启，零加价或已有折扣的零售报价再减 6 个百分点，总减幅上限 20%。司法加价不参与优惠。换币不受关税和货类禁运影响，仍须通过现场营业及个人司法检查。商人和玩家都须在主世界存活。
 
 ## 核账与恢复
 

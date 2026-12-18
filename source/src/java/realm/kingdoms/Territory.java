@@ -61,15 +61,17 @@ final class Territory {
     /** Neither a local bed nor walking through the gates makes a visitor a resident. */
     int localResident(Villager v){
         int key=watch.marked&&royals.contains(v.getUUID())?0:watch.book.residence(v);
-        if(key<0)return -1;
+        return key>=0&&inSettlement(key,v)?key:-1;
+    }
+    boolean inSettlement(int key,LivingEntity v){
         // The outlaw camp has households but no court or legal jurisdiction.
         if(key/3==Crown.WOLVES){
             for(var camp:watch.chart.sites)if(camp.key()==key){
                 int r=camp.radius()+9;
-                return camp.d2(v.getX(),v.getZ())<=r*r?key:-1;
+                return camp.d2(v.getX(),v.getZ())<=r*r;
             }
         }
-        return contains(sites.get(key),v.getBlockX(),v.getBlockZ())?key:-1;
+        return contains(sites.get(key),v.getBlockX(),v.getBlockZ());
     }
     Place at(int x,int z){
         for(var a:sites.values())if(contains(a,x,z)&&real(a))return a;

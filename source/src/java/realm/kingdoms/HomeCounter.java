@@ -17,7 +17,7 @@ import static realm.kingdoms.Commerce.*;
 /** The player posts a chart on a working table. No site registration,
  * building, villager assignment or extra stock is created here. */
 public final class HomeCounter {
-    private static boolean inside(Site seat,BlockPos pos){
+    static boolean inside(Site seat,BlockPos pos){
         return Math.max(Math.abs((long)pos.getX()-seat.x()),Math.abs((long)pos.getZ()-seat.z()))<=seat.envelope();
     }
     private static ItemFrame marker(Level world,Site seat,BlockPos pos){
@@ -47,8 +47,10 @@ public final class HomeCounter {
         Villager merchant=null;
         if(station!=null){
             var job=GlobalPos.of(Level.OVERWORLD,pos);
-            var workers=world.getEntitiesOfClass(Villager.class,new AABB(pos).inflate(Counter.MERCHANT_RANGE),
-                v->worksHere(v,seat,job));
+            int r=seat.envelope();
+            var bounds=new AABB(seat.x()-r,world.getMinBuildHeight(),seat.z()-r,
+                seat.x()+r+1,world.getMaxBuildHeight(),seat.z()+r+1);
+            var workers=world.getEntitiesOfClass(Villager.class,bounds,v->worksHere(v,seat,job));
             if(workers.size()==1)merchant=workers.get(0);
         }
         return new Counter(0,0,0,0,FARM|BOOKS|EXCHANGE,merchant,null,null,frame.getId(),new Posting(frame.getItem(),station));
@@ -58,7 +60,6 @@ public final class HomeCounter {
             v.getVillagerData().getProfession()!=VillagerProfession.CARTOGRAPHER||
             !job.equals(v.getBrain().getMemory(MemoryModuleType.JOB_SITE).orElse(null)))return false;
         if(ResidentIndex.slot(v)>=0||ResidentIndex.site(v.getPersistentData())>0)return false;
-        var home=v.getBrain().getMemory(MemoryModuleType.HOME).orElse(null);
-        return home==null||home.dimension()==Level.OVERWORLD&&inside(seat,home.pos());
+        return inside(seat,v.blockPosition());
     }
 }

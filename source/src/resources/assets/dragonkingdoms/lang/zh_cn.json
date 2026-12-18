@@ -73,7 +73,7 @@
  "dragonkingdoms.market.paid_receipt": "已购入 %s 批，共 %s 件，实付 %s 铜。",
  "dragonkingdoms.market.sold_receipt": "已交付 %s 批，共 %s 件，实收 %s 铜。",
  "dragonkingdoms.market.status.resting": "店主已经打烊睡觉了，天亮再来吧（旅店半夜也能住店）。",
- "dragonkingdoms.market.status.closed": "铺子眼下没开门，看看店主是不是走开了。",
+ "dragonkingdoms.market.status.closed": "铺子没开门。请确认店主仍在本城镇，铺位和工位完好。",
  "dragonkingdoms.market.status.alarm": "城里拉警报了，大家都在避难，等风头过了再来买卖！",
  "dragonkingdoms.market.status.refusal": "这座城邦拒绝和你交易！按 J 再按 R 打开「各国关系」看看怎么赔礼和解。",
  "dragonkingdoms.market.status.distance": "离太远啦，走回店主（或制图台）跟前再交易。",

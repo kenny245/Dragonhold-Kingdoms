@@ -11,6 +11,7 @@ import net.minecraft.world.entity.schedule.Schedule;
 import net.minecraft.world.entity.schedule.ScheduleBuilder;
 import net.minecraft.world.level.block.state.BlockState;
 import static realm.kingdoms.Commerce.*;
+import static realm.kingdoms.ShopSites.Part.*;
 
 /** A sale belongs to a named place and a piece of furniture. A replacement
  * shopkeeper uses the same counter, local stock and city procurement budget. */
@@ -87,12 +88,31 @@ public final class Counters {
         }
         return null;
     }
-    private static BlockPos job(Site site,Blueprint.Bed bed){
+    static BlockPos job(Site site,Blueprint.Bed bed){
         return site.at(bed.jobX(),bed.floor()+1,bed.jobZ());
     }
+    // A trader still needs the assigned workstation. Beds only govern housing.
+    private static boolean workplace(Watch w,Site site,Blueprint.Bed home){
+        var pos=job(site,home);
+        return Watch.loaded(w.world,pos,0)?Landmarks.workstation(home,w.world.getBlockState(pos)):w.book.shops.known(JOB,pos);
+    }
+    private static boolean standReady(Watch w,BlockPos pos){
+        return Watch.loaded(w.world,pos,0)?Watch.clear(w.world,pos):w.book.shops.known(STAND,pos);
+    }
+    static boolean inTown(Court court,Counter counter){
+        var seller=counter.merchant();
+        if(seller==null)return false;
+        if(counter.site()!=0)return court.map.inSettlement(counter.site(),seller);
+        // A posted chart also works at an unbuilt seat with no legal jurisdiction.
+        for(var seat:court.watch.chart.sites)if(seat.key()==0)return HomeCounter.inside(seat,seller.blockPosition());
+        return false;
+    }
     static Counter find(ServerPlayer p,BlockPos pos){
+        return Watch.loaded(p.getLevel(),pos,0)?findResident(p,pos):null;
+    }
+    static Counter findResident(ServerPlayer p,BlockPos pos){
         var court=Watch.court(p.level);
-        if(court==null||!Watch.loaded(court.world,pos,0))return null;
+        if(court==null)return null;
         var watch=court.watch;
         var site=watch.chart.atChunk(pos.getX()>>4,pos.getZ()>>4);
         if(site!=null)return fixed(watch,site,pos);
@@ -101,6 +121,7 @@ public final class Counters {
             return township(watch,t,pos);
         }
         // The meeting point has no blueprint and never enters the chunk index.
+        if(!Watch.loaded(watch.world,pos,0))return null;
         for(var seat:watch.chart.sites)if(seat.key()==0)return HomeCounter.find(watch.world,seat,pos);
         return null;
     }
@@ -111,9 +132,8 @@ public final class Counters {
             for(int i=0;i<plan.beds.size();i++){
                 var bed=plan.beds.get(i);
                 if(!job(site,bed).equals(pos))continue;
-                if(!Landmarks.workstation(bed,w.world.getBlockState(pos)))return null;
-                var member=Landmarks.house(w.world,site,bed)&&w.landmarks.status(site).valid()?
-                    villager(w,w.book.tenant(site,i)):null;
+                if(!workplace(w,site,bed))return null;
+                var member=villager(w,w.book.tenant(site,i));
                 int services=FARM|GUILD|EXCHANGE;
                 if(site.house()<8&&site.type()==0)services|=WORKSHOP|SMITH|BOOKS|JEWEL;
                 if(site.house()==8)services|=BOOKS;
@@ -125,9 +145,11 @@ public final class Counters {
         }
         for(var mark:plan.city.shops){
             if(!mark.block(site).equals(pos)||mark.phase()!=0)continue;
-            if(!counterBlock(plan,mark,w.world.getBlockState(pos)))return null;
+            boolean intact=Watch.loaded(w.world,pos,0)?
+                counterBlock(plan,mark,w.world.getBlockState(pos)):w.book.shops.known(DESK,pos);
+            if(!intact)return null;
             var stand=mark.feet(site);
-            var owner=Watch.loaded(w.world,stand,0)&&Watch.clear(w.world,stand)?staff(w,site,plan.city,mark):null;
+            var owner=standReady(w,stand)?staff(w,site,plan.city,mark):null;
             var guest=plan.city.first("guest");var pad=plan.city.first("paddock");
             int capability=service(mark.profile());
             if(site.type()!=0)capability|=FARM|EXCHANGE|BOOKS;
@@ -148,7 +170,7 @@ public final class Counters {
     }
     // Replacing the desk returns the click to vanilla. A blocked approach or
     // absent keeper only closes a desk that is still present.
-    private static boolean counterBlock(Blueprint plan,CityPlan.Point point,BlockState state){
+    static boolean counterBlock(Blueprint plan,CityPlan.Point point,BlockState state){
         var at=point.at();
         var column=plan.column(at.getX(),at.getZ());
         if(column==null)return false;
@@ -158,7 +180,7 @@ public final class Counters {
     }
     private static Villager staff(Watch w,Site site,CityPlan plan,CityPlan.Point mark){
         int i=plan.trader(mark);
-        if(i<0||!Landmarks.house(w.world,site,plan.homes.get(i)))return null;
+        if(i<0||!workplace(w,site,plan.homes.get(i)))return null;
         return villager(w,w.book.tenant(site,i));
     }
 
@@ -204,9 +226,11 @@ public final class Counters {
         }
     }
     private static Counter townStall(Watch w,Expanse.Town t,Site site,Charter plan,Charter.Shop shop,BlockPos pos){
-        if(!w.world.getBlockState(pos).is(shop.state().getBlock()))return null;
+        boolean intact=Watch.loaded(w.world,pos,0)?
+            w.world.getBlockState(pos).is(shop.state().getBlock()):w.book.shops.known(DESK,pos);
+        if(!intact)return null;
         var point=shop.point();var stand=point.feet(site);
-        boolean ready=Watch.loaded(w.world,stand,0)&&Watch.clear(w.world,stand);
+        boolean ready=standReady(w,stand);
         int services=service(point.profile())|(t.made>=6?WORKSHOP:0);
         return local(w,t,site,plan.homes.get(shop.slot()).home(),shop.slot(),services,ready);
     }
@@ -217,7 +241,7 @@ public final class Counters {
         for(int i=0;i<plan.homes.size();i++){
             var entry=plan.homes.get(i);var b=entry.home();
             if(entry.rank()>t.made||!job(site,b).equals(pos))continue;
-            if(!Landmarks.workstation(b,w.world.getBlockState(pos)))return null;
+            if(!workplace(w,site,b))return null;
             int services=FARM|(t.made>=3?SMITH:0)|(t.made>=4?EXCHANGE|GUILD|BOOKS:0)|(t.made>=6?WORKSHOP:0);
             return local(w,t,site,b,i,services,true);
         }
@@ -225,7 +249,7 @@ public final class Counters {
     }
     /** A public stall and its household desk share one inventory through vacancies and changes of flag. */
     private static Counter local(Watch w,Expanse.Town t,Site site,Blueprint.Bed home,int slot,int services,boolean ready){
-        Villager keeper=ready&&Landmarks.house(w.world,site,home)&&!w.court.stopped(t)?
+        Villager keeper=ready&&workplace(w,site,home)&&!w.court.stopped(t)?
                 villager(w,w.book.household(t.id,slot)):null;
         if(keeper!=null&&t.layout!=0){
             var job=keeper.getBrain().getMemory(MemoryModuleType.JOB_SITE).orElse(null);

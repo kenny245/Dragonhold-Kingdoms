@@ -73,7 +73,7 @@
  "dragonkingdoms.market.paid_receipt": "Purchase · Lots %s · Items %s · Paid %s copper",
  "dragonkingdoms.market.sold_receipt": "Delivery · Lots %s · Items %s · Received %s copper",
  "dragonkingdoms.market.status.resting": "The shopkeeper is asleep — come back at dawn (inns stay open at night).",
- "dragonkingdoms.market.status.closed": "Shop isn't open right now — make sure the keeper is nearby.",
+ "dragonkingdoms.market.status.closed": "This shop is closed. Check that the keeper is in town and the stall and workstation are intact.",
  "dragonkingdoms.market.status.alarm": "Town alarm active! Come back once the danger passes.",
  "dragonkingdoms.market.status.refusal": "Trade refused here! Open Relations (J -> R) to see how to make amends.",
  "dragonkingdoms.market.status.distance": "Too far away — step closer to the keeper or cartography table.",

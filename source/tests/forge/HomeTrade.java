@@ -222,13 +222,19 @@ final class HomeTrade {
         brain.setMemory(MemoryModuleType.JOB_SITE,GlobalPos.of(Level.OVERWORLD,FIRST));
         reject(CLOSED,()->brain.setMemory(MemoryModuleType.JOB_SITE,GlobalPos.of(Level.NETHER,FIRST)));
         brain.setMemory(MemoryModuleType.JOB_SITE,GlobalPos.of(Level.OVERWORLD,FIRST));
-        reject(CLOSED,()->brain.setMemory(MemoryModuleType.HOME,GlobalPos.of(Level.OVERWORLD,outside)));
+        brain.setMemory(MemoryModuleType.HOME,GlobalPos.of(Level.OVERWORLD,outside));
+        vendor.moveTo(-17.5,Scenario.Y,1.5,0,0);
+        open(FIRST);
+        s.ok(market.session(p).counter().merchant()==vendor,"distant keeper with an out-of-town bed");
+        brain.eraseMemory(MemoryModuleType.HOME);
+        open(FIRST);
+        vendor.moveTo(.5,Scenario.Y,1.5,0,0);
         brain.setMemory(MemoryModuleType.HOME,BED);
         reject(RESTING,()->vendor.startSleeping(BED.pos()));vendor.stopSleeping();
         var alarm=new Response.Scene();alarm.local=alarm.bell=true;alarm.gate=0;alarm.ends=s.c.time()+50;
         reject(ALARM,()->s.c.response.alarms.add(alarm));s.c.response.alarms.clear();
         reject(ADULT,()->vendor.setAge(-100));vendor.setAge(0);
-        reject(CLOSED,()->vendor.moveTo(15.5,Scenario.Y,1.5,0,0));vendor.moveTo(.5,Scenario.Y,1.5,0,0);
+        reject(CLOSED,()->vendor.moveTo(4.5,Scenario.Y,1.5,0,0));vendor.moveTo(.5,Scenario.Y,1.5,0,0);
         reject(DISTANCE,()->s.pos(9,0));s.pos(1,0);
         // Crossing the age boundary rebuilds the villager brain.
         var next=worker(SECOND);
@@ -241,7 +247,7 @@ final class HomeTrade {
         next.getBrain().setMemory(MemoryModuleType.JOB_SITE,GlobalPos.of(Level.OVERWORLD,SECOND));
         vendor.getBrain().setMemory(MemoryModuleType.JOB_SITE,GlobalPos.of(Level.OVERWORLD,FIRST));
         s.ok(wallet()==0&&count(Items.COBBLESTONE)==208&&market.book.recent.isEmpty(),"all denials preserve stock and wallet");
-        say("HOME detach, repost, replace frame/table/worker, age, distance, home and job changes PASS");
+        say("HOME detach, repost, replace frame/table/worker, age, seat boundary, bed-independent job PASS");
         trade(FIRST,"sell_cobblestone",12,SOLD,()->{});
         trade(FIRST,"sell_oak_log",2,SOLD,()->{});
         s.ok(wallet()==104&&count(Items.COBBLESTONE)==16&&count(Items.OAK_LOG)==0,"zero to 104 copper");

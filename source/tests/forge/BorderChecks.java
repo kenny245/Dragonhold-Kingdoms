@@ -325,9 +325,8 @@ final class BorderChecks {
         x.verify(stores.grain>80&&stores.wood>80&&stores.stone>80&&units==2*(t.hauls-receipts),
             "physical delivery of all three goods, once per receipt");
     }
-    /** The eastern counter is beyond trading range from three walkable sides
-     * of the original workstation. Set only the starting position. From there
-     * the real villager brain and the ordinary town pulse must take over. */
+    /** A keeper can trade at the original workstation before walking back
+     * to the public stall. Only the villager brain and town pulse move them. */
     private void commute()throws Exception{
         if(t.builder!=2&&t.builder!=4&&t.builder!=5)return;
         var shop=plan.shops.stream().filter(s->s.slot()==1).findFirst().orElseThrow();
@@ -349,7 +348,11 @@ final class BorderChecks {
             var initial=Counters.find(x.host,desk);
             double distance=desk.distToCenterSqr(seller.position());
             x.verify(initial!=null&&initial.merchant()==seller&&distance>144&&
-                market.open(x.host,desk,initial).status()==CLOSED,"no remote sale at "+start+" distance²="+distance);
+                market.openResident(x.host,desk,initial).status()==DISTANCE,"no remote sale at "+start+" distance²="+distance);
+            x.host.moveTo(start.getX()+.75,start.getY(),start.getZ()+.5,0,0);
+            x.verify(market.openResident(x.host,desk,initial).status()==OK,"trade in town before commute "+start);
+            market.close(x.host.getUUID());
+            x.host.moveTo(feet.getX()+.5,feet.getY(),feet.getZ()+.5,0,0);
             int stable=0,steps=0;
             while(stable<20&&steps<240){
                 x.clock(1);x.w.setDayTime(x.w.getDayTime()+1);
