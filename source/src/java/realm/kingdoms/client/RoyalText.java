@@ -17,55 +17,55 @@ final class RoyalText {
     static String badge(int h){return AtlasNames.badge(h);}
     static String dynasty(int h,int id){return id==0?unknown():words(badge(h)+"第 "+id+" 朝",badge(h)+" dynasty "+id);}
     static String watch(int n){return words("第 "+n+" 轮","Watch "+n);}
-    static String unknown(){return words("此前未载","Earlier history unknown");}
-    static String player(){return words("玩家君主","Player sovereign");}
+    static String unknown(){return words("早年未有记载","Earlier history unknown");}
+    static String player(){return words("龙冠国王（你）","Dragonhold King (You)");}
     static String section(Section s){
         return switch(s){
-            case THRONE->words("王朝","Throne");
-            case TREATIES->words("外交","Diplomacy");
+            case THRONE->words("王座","Throne");
+            case TREATIES->words("邦交","Diplomacy");
             case REIGNS->words("历任","Reigns");
             case EVENTS->words("大事","Milestones");
-            case DIGEST->words("早期纪要","Early records");
+            case DIGEST->words("总览","Summary");
         };
     }
     static String relation(Relation r){
         return switch(r){
-            case NORMAL->words("常态","Normal");
-            case TRADE->words("通商","Trade");
-            case HOSTILE->words("敌对","Hostile");
-            case TRUCE->words("停战","Truce");
+            case NORMAL->words("正常往来","Normal");
+            case TRADE->words("通商盟约","Trade Pact");
+            case HOSTILE->words("交恶禁运","Hostile");
+            case TRUCE->words("停战休兵","Truce");
         };
     }
     static String effect(Relation r){
         return switch(r){
-            case NORMAL->words("按常价交易，可接官方商单。","Standard prices and official orders.");
-            case TRADE->words("零售再减 "+TRADE_REDUCTION+" 个百分点，上限 20%。戒备加价不减。","Retail discount +"+TRADE_REDUCTION+" points, up to 20%. No relief on penalties.");
-            case HOSTILE->words("双方禁运，暂停商店交易及官方商单。可议停战。","Embargo on goods and official orders. Seek a truce.");
-            case TRUCE->words("恢复民生品，零售税 "+TRUCE_DUTY+"%。官方商单与贵重品暂停。","Essentials only with "+TRUCE_DUTY+"% duty. Orders and luxuries on hold.");
+            case NORMAL->words("按常价做买卖，可以接对方城里的官方采购单。","Normal shop prices and official trade orders.");
+            case TRADE->words("买东西再享 "+TRADE_REDUCTION+"% 优惠（最高累计减 20%）。","Extra "+TRADE_REDUCTION+"% off retail prices (up to 20% total).");
+            case HOSTILE->words("双方已断绝通商，商店停业、商单暂停；可以派使节议和停战。","Trade embargoed and official orders halted. Seek a truce to reopen.");
+            case TRUCE->words("恢复日常物资买卖（关税 "+TRUCE_DUTY+"%），官方商单与奢侈品暂缓。","Everyday goods open ("+TRUCE_DUTY+"% duty); official orders & luxuries paused.");
         };
     }
     static String action(Action a){
         return switch(a){
-            case OPEN->words("提议通商","Trade pact");
-            case RENEW->words("续约","Renew");
-            case END->words("和平终止","End pact");
-            case TRUCE->words("提议停战","Seek truce");
-            case ACCEPT->words("同意","Accept");
-            case DECLINE->words("拒绝","Decline");
-            case EMBARGO->words("违约禁运","Break pact");
+            case OPEN->words("提议通商","Offer Trade");
+            case RENEW->words("续签商约","Renew Pact");
+            case END->words("和平解约","End Pact");
+            case TRUCE->words("提议停战","Offer Truce");
+            case ACCEPT->words("同意签约","Accept");
+            case DECLINE->words("婉拒提案","Decline");
+            case EMBARGO->words("撕毁商约","Break Pact");
         };
     }
     static String effect(Action a){
         return switch(a){
-            case OPEN->words("签订后通商 "+Diplomacy.TRADE+" 轮。"+effect(Relation.TRADE),"Trade pact for "+Diplomacy.TRADE+" watches. "+effect(Relation.TRADE));
-            case RENEW->words("签订后重新计算 "+Diplomacy.TRADE+" 轮通商期，余期不叠加。","Renew for "+Diplomacy.TRADE+" watches from signing. Time does not stack.");
-            case END->words("和平终止通商，恢复常价和正常商单。","End by consent. Return to normal prices and orders.");
-            case TRUCE->words("签订后撤军并停战 "+Diplomacy.TRUCE+" 轮，民生品零售税 "+TRUCE_DUTY+"%。军费与战损保留。",
-                "Withdraw for "+Diplomacy.TRUCE+" watches. Essentials return at "+TRUCE_DUTY+"% duty. Costs and losses stand.");
-            case DECLINE->words("拒绝本次提案，双方 "+COOLDOWN+" 轮内不能重提同一条款。",
-                "Decline. Neither side may propose these terms for "+COOLDOWN+" watches.");
-            case EMBARGO->words("立即撕毁现行通商约，两国转为敌对。双方停止贸易和官方商单，守卫可能交战。橙旗领地及王都仍受保护。",
-                "End the active pact unilaterally. Both realms become hostile. Trade and official orders stop, and guards may clash. Dragonhold lands and capitals stay protected.");
+            case OPEN->words("签约后通商 "+Diplomacy.TRADE+" 轮。"+effect(Relation.TRADE),"Opens a "+Diplomacy.TRADE+"-watch trade pact. "+effect(Relation.TRADE));
+            case RENEW->words("将通商盟约从现在起续签满 "+Diplomacy.TRADE+" 轮。","Resets the trade pact to a fresh "+Diplomacy.TRADE+" watches.");
+            case END->words("体面结束通商约，恢复普通往来，不伤和气。","End the pact peacefully and return to normal relations.");
+            case TRUCE->words("双方收兵停战 "+Diplomacy.TRUCE+" 轮，日常商铺重新开门（关税 "+TRUCE_DUTY+"%）。",
+                "Ceasefire for "+Diplomacy.TRUCE+" watches. Basic shops reopen at "+TRUCE_DUTY+"% duty.");
+            case DECLINE->words("婉拒这份提案，双方 "+COOLDOWN+" 轮内暂不再提此事。",
+                "Decline the offer. Neither side can propose it again for "+COOLDOWN+" watches.");
+            case EMBARGO->words("立刻撕毁通商约并交恶！两国商店禁运、守卫可能爆发冲突（你的主城与龙冠领地仍受保护）。",
+                "Tear up the pact immediately! Trade stops and guards may clash (your Dragonhold lands stay safe).");
             case ACCEPT->throw new IllegalArgumentException("Display the specific terms");
         };
     }
@@ -97,15 +97,15 @@ final class RoyalText {
     }
     static String result(Result r){
         return switch(r){
-            case OK->words("已受理，详见双方记录","Recorded. See the latest terms.");
-            case READ_ONLY->words("仅橙旗存档主人能签本国文书","Only the host may sign for Dragonhold.");
-            case OUTSIDE->words("仅限八国间交涉","Only the eight kingdoms can negotiate.");
-            case STALE->words("情势已变，请重看条款","Terms changed. Review them again.");
-            case VACANCY->words("摄政期间暂缓新签署","A regent cannot sign new agreements.");
-            case BUSY->words("已有待决提案","An offer is pending.");
-            case INVALID->words("当前关系不适用","These terms do not apply.");
-            case COOLING->words("同类交涉尚在冷却","These terms are on cooldown.");
-            case TOO_EARLY->words("本轮已签，下一轮可议续约","Wait one watch before renewing.");
+            case OK->words("国书已发出！","Sealed and sent!");
+            case READ_ONLY->words("只有龙冠国王本人能盖章签约","Only Dragonhold's king may sign this.");
+            case OUTSIDE->words("只有八大王国之间可以签订国书","Only the eight kingdoms sign treaties.");
+            case STALE->words("局势刚刚变化，请重新确认条款","Things just changed — please review again.");
+            case VACANCY->words("对方正在摄政过渡期，暂时签不了新约","Cannot sign while under a regency.");
+            case BUSY->words("已经有份国书在等对方回信了","An offer is already awaiting reply.");
+            case INVALID->words("当前关系下用不了这条约","Not available under current relations.");
+            case COOLING->words("刚谈过不久，过几轮再来吧","Wait a few watches before proposing again.");
+            case TOO_EARLY->words("刚签完没多久，下一轮再续约吧","Too soon to renew — try next watch.");
         };
     }
     static String method(Annals.Accession how,int number){

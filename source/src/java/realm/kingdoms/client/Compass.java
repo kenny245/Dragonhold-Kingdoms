@@ -103,7 +103,7 @@ public final class Compass {
         if(!overworld){
             if(issue!=null||target>=0||Reputation.currentBook!=null||Chronicle.current!=null)reset();
             if(mc.screen instanceof Almanac||mc.screen instanceof FrontierBook||mc.screen instanceof Council||
-               mc.screen instanceof Standing||mc.screen instanceof TradeRoads||mc.screen instanceof YardBook)mc.setScreen(null);
+               mc.screen instanceof NobleDrawer||mc.screen instanceof Standing||mc.screen instanceof TradeRoads||mc.screen instanceof YardBook)mc.setScreen(null);
         }else if(issue!=null)arrivalGate(issue,mc.player.blockPosition());
         while(key.consumeClick()){
             if(mc.screen!=null)continue;
@@ -210,11 +210,11 @@ public final class Compass {
         float scale=Math.min(1f,(2*x-32f)/Math.max(1,wanted));
         int w=Math.max(60,Math.round(wanted*scale/2)+10);
         int baseline=y+(detail.isEmpty()?11:22);
-        GuiComponent.fill(g,x-w-1,y-3,x+w+1,baseline+4,0xc6171718);
-        GuiComponent.fill(g,x-w,baseline,x+w,baseline+1,0xff8d7650);
+        OakTheme.hudPlaque(g,x-w-1,y-3,x+w+1,baseline+4);
+        GuiComponent.fill(g,x-w+1,baseline,x+w-1,baseline+1,0xffb57b42);
         for(int k=-4;k<=4;k++)GuiComponent.fill(g,x+k*13,baseline,x+k*13+1,baseline+(k==0?4:2),IVORY);
         int bearing=(int)(x+Mth.clamp(diff/90,-1,1)*(w-4));
-        for(int j=-2;j<=2;j++)GuiComponent.fill(g,bearing-2+Math.abs(j),baseline+j,bearing+3-Math.abs(j),baseline+j+1,GOLD);
+        for(int j=-2;j<=2;j++)GuiComponent.fill(g,bearing-2+Math.abs(j),baseline+j,bearing+3-Math.abs(j),baseline+j+1,OakTheme.COPPER_HI);
         g.pushPose();g.translate(x,y,0);g.scale(scale,scale,1);
         GuiComponent.drawCenteredString(g,mc.font,caption,0,0,IVORY);
         if(!detail.isEmpty())GuiComponent.drawCenteredString(g,mc.font,detail,0,11,GOLD);

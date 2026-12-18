@@ -39,9 +39,9 @@ public final class CounterHint {
         var lines=mc.font.split(new TextComponent(message),Math.max(1,x*2-16));
         int width=0;
         for(var line:lines)width=Math.max(width,mc.font.width(line)/2+6);
-        GuiComponent.fill(g,x-width,y-3,x+width,y+1+11*lines.size(),0xcf172029);
+        OakTheme.hudPlaque(g,x-width,y-3,x+width,y+1+11*lines.size());
         for(var line:lines){
-            mc.font.drawShadow(g,line,x-mc.font.width(line)/2,y,0xfff3d49b);
+            mc.font.drawShadow(g,line,x-mc.font.width(line)/2,y,0xffffe9bf);
             y+=11;
         }
     }

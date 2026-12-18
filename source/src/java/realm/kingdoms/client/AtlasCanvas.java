@@ -16,8 +16,8 @@ import static realm.kingdoms.client.Compass.*;
 /** All pointer tests and drawing use the same logical coordinates. */
 abstract class AtlasCanvas extends Screen {
     static final int W=518,H=292,PANEL=274,RIGHT=506,PW=RIGHT-PANEL;
-    static final int INK=0xff142329,NAVY=0xff1d3239,EDGE=0xffa37b49,MUTE=0xffbac9bf,
-        COPPER=0xff82502b,MINT=0xff9fdbb2,RED=0xffffa27e,STONE=0xff455a5e;
+    static final int INK=OakTheme.INK,NAVY=OakTheme.VELLUM,EDGE=OakTheme.BORDER_WARM,MUTE=OakTheme.INK_MUTE,
+        COPPER=OakTheme.COPPER,MINT=OakTheme.INK_EMERALD,RED=OakTheme.INK_CRIMSON,STONE=OakTheme.BORDER_WARM;
     static final ResourceLocation[] ARMS=new ResourceLocation[11];
     static final ResourceLocation NORTH=art("northwind"),PAPER=art("vellum");
     static {for(int i=0;i<ARMS.length;i++)ARMS[i]=art("seal_"+i);}
@@ -75,7 +75,7 @@ abstract class AtlasCanvas extends Screen {
     static void gem(PoseStack g,int x,int y,int radius,int color){
         for(int i=-radius;i<=radius;i++)rect(g,x-radius+Math.abs(i),y+i,2*(radius-Math.abs(i))+1,1,color);
     }
-    static void rule(PoseStack g,int y){rect(g,PANEL,y,PW,1,0xff826541);gem(g,PANEL+PW/2,y,2,EDGE);}
+    static void rule(PoseStack g,int y){OakTheme.divider(g,PANEL,y,PW);}
     static void image(PoseStack g,ResourceLocation tex,int x,int y,int w,int h,int u,int v){
         RenderSystem.enableBlend();RenderSystem.defaultBlendFunc();RenderSystem.setShaderColor(1,1,1,1);
         RenderSystem.setShader(GameRenderer::getPositionTexShader);RenderSystem.setShaderTexture(0,tex);
@@ -96,10 +96,12 @@ abstract class AtlasCanvas extends Screen {
     void mid(PoseStack g,String s,int x,int y,int w,int c){line(g,s,x,y,w,c,1,1);}
     void heading(PoseStack g,String s,int x,int y,int w,int c){line(g,s,x,y,w,c,1.24f,0);}
     void button(PoseStack g,int x,int y,int w,String name,String help,boolean selected,Runnable press){
+        button(g,x,y,w,name,help,OakTheme.Tone.OAK,selected,press);
+    }
+    void button(PoseStack g,int x,int y,int w,String name,String help,OakTheme.Tone tone,boolean selected,Runnable press){
         boolean enabled=press!=null,hot=enabled&&hit(x,y,w,17);
-        box(g,x,y,w,17,selected||hot?GOLD:enabled?EDGE:STONE,
-            selected?COPPER:hot?0xff3e5558:INK);
-        mid(g,name,x+w/2,y+5,w-6,!enabled?MUTE:hot||selected?GOLD:IVORY);
+        int fg=OakTheme.bevelButton(g,x,y,w,17,tone,hot,selected,enabled);
+        mid(g,name,x+w/2,y+5,w-6,fg);
         area(x,y,w,17,help,press);
     }
     abstract void paint(PoseStack pose);
@@ -107,22 +109,9 @@ abstract class AtlasCanvas extends Screen {
         mx=u(x);my=v(y);tip="";controls.clear();
         renderBackground(g);
         g.pushPose();g.translate(ox,oy,0);g.scale(scale,scale,1);
-        rect(g,-3,-3,W+6,H+6,0xa5120f0c);
-        box(g,0,0,W,H,0xff513524,0xffaa804b);
-        box(g,2,2,W-4,H-4,0xfff3d69b,INK);
-        box(g,5,5,W-10,H-10,EDGE,NAVY);
-        for(int a:new int[]{6,W-7})for(int b:new int[]{6,H-7})gem(g,a,b,2,GOLD);
+        OakTheme.window(g,W,H);
         paint(g);
-        if(!tip.isEmpty()){
-            var lines=font.split(new TextComponent(tip),226);
-            int w=0;
-            for(var row:lines)w=Math.max(w,font.width(row));
-            int h=lines.size()*11+8;
-            int ax=Mth.clamp(mx-w/2-5,8,W-w-18);
-            int ay=my+13+h<=H-7?my+13:Math.max(9,my-h-5);
-            box(g,ax,ay,w+10,h,EDGE,0xfa112127);
-            for(int i=0;i<lines.size();i++)font.draw(g,lines.get(i),ax+5,ay+5+11*i,IVORY);
-        }
+        OakTheme.tooltip(g,font,mx,my,W,H,tip);
         g.popPose();
     }
 }

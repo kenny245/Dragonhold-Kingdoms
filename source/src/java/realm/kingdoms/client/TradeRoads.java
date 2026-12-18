@@ -52,51 +52,49 @@ final class TradeRoads extends AtlasCanvas {
     @Override void paint(PoseStack g){
         var m=Chronicle.current;
         var all=routes();
-        heading(g,tr("trade.title"),17,16,211,GOLD);
-        button(g,410,13,90,tr("trade.back"),"",false,this::onClose);
+        heading(g,tr("trade.title"),17,16,211,OakTheme.INK_GOLD);
+        button(g,410,13,90,tr("trade.back"),"",OakTheme.Tone.OAK,false,this::onClose);
         if(m==null||all.isEmpty()){
-            mid(g,tr("trade.none"),W/2,H/2,W-30,MUTE);
+            mid(g,tr("trade.none"),W/2,H/2,W-30,OakTheme.INK_MUTE);
             return;
         }
-        right(g,tr("trade.turn",m.turn),398,18,145,IVORY);
+        right(g,tr("trade.turn",m.turn),398,18,145,OakTheme.INK_SOFT);
         row=Math.floorMod(row,all.size());
         for(int i=0;i<all.size();i++){
             var l=all.get(i);
             int y=39+25*i;
             boolean hot=hit(16,y,210,23);
-            box(g,16,y,210,23,hot||row==i?GOLD:EDGE,row==i?COPPER:hot?STONE:INK);
+            OakTheme.row(g,16,y,210,23,row==i,hot,i%2==1,OakTheme.COPPER);
             image(g,ARMS[l.from],21,y+3,13,16,32,40);
-            text(g,capital(l.from)+"  →  "+capital(l.to),41,y+8,167,row==i?GOLD:IVORY);
-            gem(g,216,y+11,3,l.halted>0?RED:l.moving()?MINT:STONE);
+            text(g,capital(l.from)+"  →  "+capital(l.to),41,y+8,167,row==i?OakTheme.INK_GOLD:OakTheme.INK);
+            gem(g,216,y+11,3,l.halted>0?OakTheme.INK_CRIMSON:l.moving()?OakTheme.INK_EMERALD:OakTheme.BORDER_WARM);
             int j=i;
             area(16,y,210,23,AtlasRoutes.journey(l)+"\n"+AtlasRoutes.progress(l,m.turn)+"\n"+tr("trade.row"),()->select(j));
         }
         var l=all.get(row);
-        box(g,235,39,266,173,EDGE,INK);
-        text(g,AtlasRoutes.journey(l),244,47,248,GOLD);
-        text(g,tr("trade.distance",l.distance,l.duration()),244,63,248,IVORY);
-        text(g,AtlasRoutes.progress(l,m.turn),244,78,248,l.halted>0?RED:MINT);
+        OakTheme.card(g,235,39,266,173,OakTheme.VELLUM_CARD,OakTheme.BORDER_DARK);
+        text(g,AtlasRoutes.journey(l),244,47,248,OakTheme.INK_GOLD);
+        text(g,tr("trade.distance",l.distance,l.duration()),244,63,248,OakTheme.INK);
+        text(g,AtlasRoutes.progress(l,m.turn),244,78,248,l.halted>0?OakTheme.INK_CRIMSON:OakTheme.INK_EMERALD);
         if(l.moving()){
-            int done=(int)(246L*(m.turn-l.sent)/l.duration());
-            box(g,244,90,248,5,EDGE,STONE);
-            rect(g,245,91,Math.min(246,done),3,GOLD);
+            OakTheme.pixelBar(g,244,89,248,8,(int)(m.turn-l.sent),Math.max(1,l.duration()),12,OakTheme.BAR_GOLD,OakTheme.BAR_GOLD_HI);
         }
-        text(g,tr("trade.total",l.delivered,l.lost,l.revoked),244,101,248,IVORY);
+        text(g,tr("trade.total",l.delivered,l.lost,l.revoked),244,102,248,OakTheme.INK_SOFT);
         String goods=l.received==0?tr("trade.no.letter"):capital(l.from)+"   /   "+tr("trade.report."+l.report);
-        text(g,goods,244,118,248,GOLD);
-        if(l.received>0)text(g,tr("trade.letter",l.sourceTurn,l.received),244,132,248,MUTE);
-        button(g,244,149,77,tr("trade.from"),capital(l.from),target==3*l.from,()->track(1));
+        text(g,goods,244,118,248,OakTheme.INK_GOLD);
+        if(l.received>0)text(g,tr("trade.letter",l.sourceTurn,l.received),244,132,248,OakTheme.INK_MUTE);
+        button(g,244,149,77,tr("trade.from"),capital(l.from),OakTheme.Tone.CREAM,target==3*l.from,()->track(1));
         button(g,325,149,83,tr("trade.relay"),l.relay?capital(Crown.MARKET):tr("trade.direct"),
-            l.relay&&target==3*Crown.MARKET,l.relay?()->track(2):null);
-        button(g,412,149,80,tr("trade.end"),capital(l.to),target==3*l.to,()->track(3));
+            OakTheme.Tone.CREAM,l.relay&&target==3*Crown.MARKET,l.relay?()->track(2):null);
+        button(g,412,149,80,tr("trade.end"),capital(l.to),OakTheme.Tone.SKY,target==3*l.to,()->track(3));
         boolean known=Gazette.client.known(Gazette.client.find(3*l.to));
-        button(g,244,173,121,tr("trade.streets"),known?tr("toggle.tip"):tr("visit"),false,known?()->open(false):null);
-        button(g,370,173,122,tr("trade.counter"),known?tr("counter.tip"):tr("visit"),false,known?()->open(true):null);
-        mid(g,tr(known?"trade.known":"visit"),368,196,248,MUTE);
-        rect(g,17,221,484,1,EDGE);
-        text(g,tr("trade.note"),18,231,481,IVORY);
-        text(g,tr("trade.caution"),18,247,481,MUTE);
-        mid(g,tr("trade.controls"),W/2,269,W-36,GOLD);
+        button(g,244,173,121,tr("trade.streets"),known?tr("toggle.tip"):tr("visit"),OakTheme.Tone.OAK,false,known?()->open(false):null);
+        button(g,370,173,122,tr("trade.counter"),known?tr("counter.tip"):tr("visit"),OakTheme.Tone.OAK,false,known?()->open(true):null);
+        mid(g,tr(known?"trade.known":"visit"),368,196,248,OakTheme.INK_MUTE);
+        OakTheme.divider(g,17,221,484);
+        text(g,tr("trade.note"),18,231,481,OakTheme.INK);
+        text(g,tr("trade.caution"),18,247,481,OakTheme.INK_SOFT);
+        mid(g,tr("trade.controls"),W/2,269,W-36,OakTheme.INK_GOLD);
     }
     @Override public boolean mouseClicked(double x,double y,int button){
         if(button>1&&key.matchesMouse(button)){minecraft.setScreen(null);return true;}
