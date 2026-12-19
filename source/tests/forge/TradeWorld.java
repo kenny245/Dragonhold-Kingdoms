@@ -118,7 +118,7 @@ final class TradeWorld {
     private TradeStatus buy(TradeBook book,String cut){
         long turn=book.turn(s.w);
         var wheat=Goods.get(3,"buy_wheat");
-        var shelf=book.stock.quote(9,1,3,wheat,turn,false,0);
+        var shelf=book.stock.quote(9,1,new UUID(0,1),3,wheat,turn,false,0);
         var tray=new Tray(p);
         expect(tray.buy(new ItemStack(Items.WHEAT),160,80)==OK,"trial buy");
         var receipt=new TradeBook.Receipt(book.next(),turn,9,1,3,3,wheat.id(),10,160,80,0,10,0);
@@ -131,7 +131,7 @@ final class TradeWorld {
     private void result(TradeBook b,boolean committed){
         expect(!b.failed&&b.prepared==null&&b.recent.size()==(committed?1:0),"receipt once");
         expect(new Tray(p).total()==(committed?20:100)&&new Tray(p).amount(new ItemStack(Items.WHEAT))==(committed?160:0),"player restored once "+new Tray(p).total()+" wheat "+new Tray(p).amount(new ItemStack(Items.WHEAT)));
-        expect(b.stock.quote(9,1,3,Goods.get(3,"buy_wheat"),b.clock,false,0).bin().left()==(committed?0:10),"stock restored once");
+        expect(b.stock.quote(9,1,new UUID(0,1),3,Goods.get(3,"buy_wheat"),b.clock,false,0).bin().left()==(committed?0:10),"stock restored once");
     }
     private void recovery()throws Exception{
         var file=dir.resolve("market-test.dat");
@@ -174,12 +174,12 @@ final class TradeWorld {
         for(int round=0;round<=20000;round++){
             book.clock=round;
             if(round%20==0)for(int h=1;h<=7;h++)for(var product:Goods.lines(h))if(product.limited()){
-                var shelf=book.stock.quote(h*3,1,h,product,round,false,7200);
+                var shelf=book.stock.quote(h*3,1,new UUID(0,h),h,product,round,false,7200);
                 if(shelf.bin().left()>0)book.stock.store(shelf.take(1));
             }
             if(round>0&&round%125==0){
                 var line=Goods.get(9,transactions%2==0?"split_silver":"mint_silver");
-                var shelf=book.stock.quote(27,0,9,line,round,false,0);
+                var shelf=book.stock.quote(27,0,new UUID(0,9),9,line,round,false,0);
                 var tray=new Tray(p);
                 expect(tray.exchange(line,1)==OK,"exchange trial");
                 var receipt=new TradeBook.Receipt(book.next(),round,27,0,9,9,line.id(),1,line.units(1),0,0,line.limit(),line.limit());

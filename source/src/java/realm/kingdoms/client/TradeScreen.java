@@ -277,9 +277,11 @@ public final class TradeScreen extends Screen {
     private void header(GuiGraphics g){
         boolean chart=report.chart();
         if(chart)icon(g,item("dragonkingdoms:route_chart"),17,17);else seal(g,report.owner(),15,11,23,29);
-        String title=chart?I18n.get("item.dragonkingdoms.route_chart"):town()+"  ·  "+tr("title");
+        String title=chart?I18n.get("item.dragonkingdoms.route_chart"):town()+"  ·  "+report.keeper();
         text(g,title,45,13,222,GOLD);
-        text(g,chart?tr("issue"):tr("owner",AtlasNames.realm(report.owner())),45,29,222,SUB);
+        int trade=Integer.highestOneBit(report.services()&~Goods.FACILITIES);
+        String role=trade==0?"":tr("service"+trade)+"  ·  ";
+        text(g,chart?tr("issue"):role+tr("owner",AtlasNames.realm(report.owner())),45,29,222,SUB);
         right(g,chart?tr("public"):tr("wallet",report.wallet()),443,13,173,PALE);
         right(g,chart?tr("quote",report.turn()):fees(),443,29,174,SUB);
         if(!chart&&report.excluded()>0){

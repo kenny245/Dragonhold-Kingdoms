@@ -304,7 +304,7 @@ final class BorderChecks {
                 pos,x.w.getBlockState(pos))==0,"a personal box is not the counter");
             x.w.setBlock(pos,state,Masonry.FLAGS);
         }
-        var stock=market.book.stock.entries().get(new Stockroom.Key(Justice.FRONTIER+t.id,shop.slot(),line.id()));
+        var stock=market.book.stock.entries().get(new Stockroom.Key(Justice.FRONTIER+t.id,Stockroom.PERSONAL,line.id(),trade.counter.merchant().getUUID()));
         x.verify(t.builder!=t.occupier&&stock!=null&&stock.left()==line.limit()-1&&stock.origin()==t.builder,
             "original stall stock after occupation and reload");
         if(finished)trade.act("sample",1,BOUGHT);
@@ -373,7 +373,7 @@ final class BorderChecks {
             var request=new TradeView.Request(view.session(),view.token(),view.rows().indexOf(row),1);
             var reply=market.act(x.host,request,Counters.find(x.host,desk));
             var after=new Tray(x.host);
-            var stock=market.book.stock.entries().get(new Stockroom.Key(Justice.FRONTIER+t.id,shop.slot(),key));
+            var stock=market.book.stock.entries().get(new Stockroom.Key(Justice.FRONTIER+t.id,Stockroom.PERSONAL,key,id));
             x.verify(reply.status()==BOUGHT&&market.book.sequence==sequence+1&&stock!=null&&stock.left()==row.left()-1&&
                 before.total()-after.total()==row.unit()&&after.amount(item)-before.amount(item)==Goods.get(t.builder,key).count(),
                 "one actual sale after return to "+mark.id()+" "+reply.status());

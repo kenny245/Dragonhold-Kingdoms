@@ -23,7 +23,7 @@
 
 - 店主在所属城镇内时，走到他面前，主手右击即可交易。店主可以离开柜台，拆掉他家里的床也不会停业。右击柜台或职业方块查看店主姓名和位置，潜行保留方块原操作。空手会面、潜行请愿和救助不变。
 - 在所属城镇内，登记居民不再打开原版交易。没有商铺的居民会提示去柜台找店主。普通村民、外来访客和流浪商人仍沿用原有交互。居民离开所属城镇后可用原版交易，返回时未结的原版菜单关闭。
-- 空钱包可在有农贸柜台的据点交 16 个圆石，或交 8 根橡木原木、8 根胡萝卜。卖出的是普通、未改名、数据完全相符的实物。满额后可等下一期或换一个城镇。分店只各自保有零售库存，同一城镇的同一收购项目共用额度。
+- 空钱包可在有农贸柜台的据点交 16 个圆石，或交 8 根橡木原木、8 根胡萝卜。卖出的是普通、未改名、数据完全相符的实物。普通货物按店主分别结算，满额后可换一位同样收购该货物的店主。只有商会公开订单由全城共同履约。
 - 铜币、银币、金币均可装箱、丢弃和拾取。100 铜兑 1 银，100 银兑 1 金。改名或带自定义数据的钱币不计入。主背包和快捷栏自动找零。商铺从不扣取副手、装备、光标或容器内容。兑换所逐级按面额拆合，换出的钱币必须全部放得下。
 - “商店卖给你”购买食品、工具、马具、地图与本地装饰。“商店向你收购”让你出售原料或分批交货。“服务与换币”可修理主手原版物品、住店、买已驯服的马和转换币种。“商路与行情”可选择七国公开订单，按回车将入口设为图志目的地。旅店、书店、商会及农贸柜台均提供行情。购买商路图后可手持右键重新查看。
 - 按 Tab 切页，上下键或滚轮选货，左右键调整批数，搭配 Shift 一次调整五批，End 选择本次最大批数。点击两次成交按钮或分两次按回车。F5 重新询价，H 打开帮助，Esc 退出。每次刷新、改批数、改商品或切页都要重新确认。关闭界面停止刷新。
@@ -33,13 +33,36 @@
 
 Right-click a shopkeeper to trade. Use the counter to find the keeper. Use **Buy from shop**, **Sell to shop**, **Services & change** or **Routes & orders**. Choose with Tab and the arrow keys, press End for the largest lot count, then press Enter twice to review and confirm. F5 refreshes and H opens help. On the reputation page, G selects eight plain emeralds and C selects 800 copper. Press Enter to pay once.
 
+### 职业和收购
+
+普通货物按城镇、店主 UUID 和商品编号记账。店主离柜、换柜台或换展示框都不重置库存。两人即使同名、同职业，也各有余量。只有商会限时订单沿用全城的履约进度。商铺上方显示店主与行当。
+
+| 行当 | 店主收购举例 | 店主出售或提供 |
+| --- | --- | --- |
+| 农夫 | 胡萝卜、马铃薯 | 面包、烤马铃薯 |
+| 渔夫 | 生鳕鱼、生鲑鱼 | 熟鳕鱼、钓鱼竿 |
+| 屠夫 | 生牛肉、生猪排 | 熟牛肉、熟鸡肉 |
+| 牧羊人 | 白色羊毛、生羊肉 | 剪刀、蓝色地毯 |
+| 制箭师 | 羽毛、燧石、橡木原木 | 箭、弓 |
+| 石匠 | 圆石、黏土球 | 石砖、红砖块 |
+| 书商 | 纸、墨囊 | 书、书架 |
+| 绘图师 | 纸、羽毛 | 地图、商路图、换币 |
+| 牧师 | 腐肉、蜘蛛眼 | 红石粉、萤石粉、换币 |
+| 皮匠 | 皮革、兔子皮 | 鞍、皮革靴子 |
+| 工具匠 | 粗铁、橡木原木 | 铁镐、铁锹、修理 |
+| 武器匠 | 粗铁、燧石 | 铁剑、铁斧、修理 |
+| 甲匠 | 粗铁、粗铜 | 铁头盔、盾牌、修理 |
+| 抄书吏（可选） | 纸、荧光墨囊 | 书、书与笔、商路图 |
+
+建筑的专门服务和地方特产仍由原铺位提供。职业与商铺同时经营同种货物时只出现一行。制图台加开的店由绘图师经营。
+
 ### 龙冠堡原有商铺
 
 自 1.2.53 起，在带城防标记的定制王城里，原店主可直接营业。右击清醒的店主交易，右击原工位找人。店主仍需认领原工位，且职业与方块匹配。只要还在城内，离柜或没有床铺都可以做生意。取下展示框里的图纸不会关闭原有商铺。
 
 地图制作者可在 `src/resources/realm/kingdoms/people.txt` 中查看原有分配。每行依次记录居民 UUID、外观编号、工位 X Y Z 和姓名职业。调整底图上的原有店铺时同步更新名册。名册只用于匹配现有实体，不会生成或复活居民。
 
-In the custom Dragonhold save, the original registered keepers trade without a chart. They must still be in town with a matching, claimed workstation. Right-click a keeper to trade or their original workstation to locate them. All original and additional Dragonhold shops share one stock pool and purchase limits.
+In the custom Dragonhold save, the original registered keepers trade without a chart. They must still be in town with a matching, claimed workstation. Right-click a keeper to trade or their original workstation to locate them. Each keeper has independent stock and purchasing limits.
 
 ### 在龙冠堡增开商铺
 
@@ -47,9 +70,9 @@ In the custom Dragonhold save, the original registered keepers trade without a c
 2. 在风盐集市或书店买一张商路图。找一位本地成年制图师认领的原版制图台，潜行将普通或发光物品展示框装在台上，再把图放进框里。挂在旁边墙上无效。
 3. 普通制图师在会面点范围内、清醒且没有和人交易时，右击露出的台面打开龙冠商铺。可出售常用物资、购买食品和书图、换币。右击这位未入籍的制图师仍可用绿宝石交易，潜行空手使用台面可制图。若由城内已登记的制图师经营，右击本人交易。取下商路图即可关闭这家增开的店。
 
-原有商铺和增开的挂图柜台共用一份零售库存和收购额度。换人、换框、重摆制图台都不补货，重新挂图后须重新询价。柜台只读取现场，不建房、不派人、不占用床铺或工作点。原版保存框、图和工作点，商业记录仍用现有格式。若商铺未营业，检查制图师是否仍认领这张台、本人是否还在会面点范围内。制图师有没有床、床放在哪儿都不影响营业。
+每位店主的零售库存和收购额度独立计算。同一店主换框或重摆制图台不会补货。重新挂图后须重新询价。柜台只读取现场，不建房、不派人、不占用床铺或工作点。原版保存框、图和工作点，商业记录写入格式 4。若商铺未营业，检查制图师是否仍认领这张台、本人是否还在会面点范围内。制图师有没有床、床放在哪儿都不影响营业。
 
-For an extra shop at Dragonhold, use a local adult cartographer's claimed table within 303 blocks of the meeting point on both X and Z. Buy a route chart at Windsalt Market or a bookshop. Sneak to attach a normal or glow item frame directly to the table, then place the chart in the frame. Use the exposed table to trade while the cartographer is on duty. Sneak with empty hands for cartography. Remove the chart to close. All such counters share stock and purchase limits.
+For an extra shop at Dragonhold, use a local adult cartographer's claimed table within 303 blocks of the meeting point on both X and Z. Buy a route chart at Windsalt Market or a bookshop. Sneak to attach a normal or glow item frame directly to the table, then place the chart in the frame. Use the exposed table to trade while the cartographer is on duty. Sneak with empty hands for cartography. Remove the chart to close. Moving a counter preserves that keeper’s stock and buying limits.
 
 ## 地点接入
 
@@ -73,9 +96,11 @@ For an extra shop at Dragonhold, use a local adult cartographer's claimed table 
 | WORKSHOP | 128 | 王室工坊、限定商品 |
 | EXCHANGE | 256 | 免费换币 |
 
-一个柜台可以按位或合并功能。`Counters.policy(ServerPlayer, owner)` 返回 `Commerce.Policy(tariffBasisPoints, goods, official, trade, revision)`。关税范围 0 至 10,000 基点。`goods` 控制日常贸易与服务，`official` 同时控制官方订单与珠宝、王室和声望商品。第四项 `trade` 只在两国通商时开启，零加价或已有折扣的零售报价再减 6 个百分点，总减幅上限 20%。司法加价不参与优惠。换币不受关税和货类禁运影响，仍须通过现场营业及个人司法检查。商人和玩家都须在主世界存活。
+低 9 位为上表的建筑服务，较高位对应店主的职业。一个柜台可以按位或合并功能。`Counters.policy(ServerPlayer, owner)` 返回 `Commerce.Policy(tariffBasisPoints, goods, official, trade, revision)`。关税范围 0 至 10,000 基点。`goods` 控制日常贸易与服务，`official` 同时控制官方订单与珠宝、王室和声望商品。第四项 `trade` 只在两国通商时开启，零加价或已有折扣的零售报价再减 6 个百分点，总减幅上限 20%。司法加价不参与优惠。换币不受关税和货类禁运影响，仍须通过现场营业及个人司法检查。商人和玩家都须在主世界存活。
 
 ## 核账与恢复
+
+商业账本 4 保留格式 1–3 的原货架、凭据和未决记录。普通买卖第一次从对应旧货架的余量起算，成交后按店主单独保存。旧账中没有证据可将已消耗的城镇额度归给某一位店主，因此同业可能共同继承首期的低余量。旧单待核期间，相关货物仍会暂停结算。
 
 每期 20 经营轮。未到访的商铺按经过期数直接补充并封顶，不请求区块。收购的独立预算由固定单价与剩余批数共同确定。公开订单发单后按发单时已结算的粮食短缺情况定价。估计每轮 120 格，期限取双倍路程再加 40 轮准备时间，至少 120 轮。王库不会因个人消费而增加粮、木、石或经营金。
 
@@ -93,11 +118,11 @@ For an extra shop at Dragonhold, use a local adult cartographer's claimed table 
 
 ### 同城加工与旧单
 
-CP6 的商铺通道升至 4。报价和商路都按商品编号解码，客户端与服务器须使用同一份目录。旧通道会在连接时拒绝混用。商业存档版本独立于联网协议。
+1.2.53 职业版将商铺通道从 4 升至 5，报文增加店主名并扩展职业标记。报价和商路都按商品编号解码，客户端与服务器须使用同一份目录。旧通道会在连接时拒绝混用。商业存档版本独立于联网协议。
 
 首版允许寒枝堡收红砖，赫日城收苹果，日穗城收铁锭和铁镐，林环堡收铁锭。复查时，用本地买来的云杉木制成木棍，交制箭师换绿宝石，再从石匠换回红砖，可以不出城赚 18 铜。玻璃板经制图师换绿宝石，再由农夫换苹果，可赚 30 铜。大幅优惠时，附魔工具的合成修理和装备熔炼也能产生同城差额。预算有上限，但每期可重复。
 
-CP6 将上述五项采购依次调整为原色陶瓦、甜浆果、粗铁、完好的铁锄、粗铁，保留单批数量及单价。赫日城增加原色陶瓦，铁脊堡增加粗铁。旧商品编号仍能读回，已发布的红砖与铁锭订单按原价格和余量到期。旧普通项目在有当期记录时先关闭，下一期才给出替代项目。原版村民自有交易仍可能将外来原料、时间或优惠转成绿宝石，不能据此保证所有原版加工都无盈利。珠宝店收绿宝石的投放上限仍是每城每期 8 铜。
+CP6 将上述五项采购依次调整为原色陶瓦、甜浆果、粗铁、完好的铁锄、粗铁，保留单批数量及单价。赫日城增加原色陶瓦，铁脊堡增加粗铁。旧商品编号仍能读回，已发布的红砖与铁锭订单按原价格和余量到期。旧普通项目在有当期记录时先关闭，下一期才给出替代项目。原版村民自有交易仍可能将外来原料、时间或优惠转成绿宝石，不能据此保证所有原版加工都无盈利。本版各珠宝商收绿宝石的投放上限为每人每期 8 铜。
 
 ### 恢复和回退
 

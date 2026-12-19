@@ -13,8 +13,8 @@ import net.minecraft.world.level.block.state.BlockState;
 import static realm.kingdoms.Commerce.*;
 import static realm.kingdoms.ShopSites.Part.*;
 
-/** A sale belongs to a named place and a piece of furniture. A replacement
- * shopkeeper uses the same counter, local stock and city procurement budget. */
+/** The building supplies its services. The actual keeper supplies their trade
+ * and retains their own inventory when moving between desks. */
 public final class Counters {
     public static int identify(Gazette atlas,Expanse m,BlockPos at,BlockState state){
         for(var place:atlas.chart()){
@@ -26,7 +26,7 @@ public final class Counters {
                     return counterBlock(plan,mark,state)?service(mark.profile()):0;
             }else for(var home:plan.beds)
                 if(place.at(home.jobX(),home.floor()+1,home.jobZ()).equals(at))
-                    return Landmarks.workstation(home,state)?FARM:0;
+                    return Landmarks.workstation(home,state)?Goods.profession(home.job()):0;
         }
         if(m!=null)for(var t:m.towns){
             if(!t.surveyed||t.made<2||t.fallen()||Math.abs(t.x-at.getX())>30||Math.abs(t.z-at.getZ())>30)continue;
@@ -36,7 +36,7 @@ public final class Counters {
             for(var entry:plan.homes)if(entry.rank()<=t.made){
                 var home=entry.home();
                 if(place.at(home.jobX(),home.floor()+1,home.jobZ()).equals(at))
-                    return Landmarks.workstation(home,state)?FARM:0;
+                    return Landmarks.workstation(home,state)?Goods.profession(home.job()):0;
             }
         }
         return 0;
@@ -124,6 +124,9 @@ public final class Counters {
         for(var seat:watch.chart.sites)if(seat.key()==0)return HomeCounter.find(watch,seat,pos);
         return null;
     }
+    private static int occupation(Villager seller,Blueprint.Bed home){
+        return seller==null?Goods.profession(home.job()):Scriptorium.trade(seller.getVillagerData().getProfession());
+    }
     private static Counter fixed(Watch w,Site site,BlockPos pos){
         var plan=Blueprint.forSite(site);
         if(plan.city==null){
@@ -133,11 +136,20 @@ public final class Counters {
                 if(!job(site,bed).equals(pos))continue;
                 if(!workplace(w,site,bed))return null;
                 var member=villager(w,w.book.tenant(site,i));
-                int services=FARM|GUILD|EXCHANGE;
-                if(site.house()<8&&site.type()==0)services|=WORKSHOP|SMITH|BOOKS|JEWEL;
-                if(site.house()==8)services|=BOOKS;
-                if(site.house()==9)services|=BOOKS|JEWEL;
-                if(site.house()==10)services|=SMITH;
+                int services=occupation(member,bed);
+                // Older capitals have no shop markers. Preserve public orders and local specialities.
+                if(site.house()<8&&site.type()==0){
+                    services|=switch(bed.job()){
+                        case "cartographer","scribe","librarian"->GUILD|BOOKS;
+                        case "cleric"->JEWEL;
+                        case "toolsmith","armorer","weaponsmith"->WORKSHOP|SMITH;
+                        case "farmer","fisherman","butcher"->FARM;
+                        default->0;
+                    };
+                }
+                if(site.house()==Crown.MARKET&&bed.job().equals("fisherman"))services|=FARM;
+                if(site.house()==Crown.MARKET&&bed.job().equals("cartographer"))services|=JEWEL;
+                if(services==0)return null;
                 return new Counter(site.key(),i,site.house(),site.house(),services,member,null,null,0);
             }
             return null;
@@ -151,12 +163,12 @@ public final class Counters {
             var owner=standReady(w,stand)?staff(w,site,plan.city,mark):null;
             var guest=plan.city.first("guest");var pad=plan.city.first("paddock");
             int capability=service(mark.profile());
-            if(site.type()!=0)capability|=FARM|EXCHANGE|BOOKS;
-            else if(w.frontier!=null){
+            if(site.type()==0&&w.frontier!=null){
                 var permits=w.frontier.sim.outworks;
                 if(capability==FARM&&permits.finished(site.house(),1))capability|=WORKSHOP;
                 if(capability==INN&&permits.finished(site.house(),2))capability|=EXCHANGE|BOOKS;
             }
+            capability|=occupation(owner,plan.city.homes.get(plan.city.trader(mark)));
             return new Counter(site.key(),stall(mark),site.house(),site.house(),capability,owner,
                 guest==null?null:guest.block(site),pad==null?null:pad.feet(site),site.variant());
         }
@@ -241,12 +253,12 @@ public final class Counters {
             var entry=plan.homes.get(i);var b=entry.home();
             if(entry.rank()>t.made||!job(site,b).equals(pos))continue;
             if(!workplace(w,site,b))return null;
-            int services=FARM|(t.made>=3?SMITH:0)|(t.made>=4?EXCHANGE|GUILD|BOOKS:0)|(t.made>=6?WORKSHOP:0);
+            int services=t.made>=6?WORKSHOP:0;
             return local(w,t,site,b,i,services,true);
         }
         return null;
     }
-    /** A public stall and its household desk share one inventory through vacancies and changes of flag. */
+    /** A household desk and a public stall run by the same keeper draw on the same stock. */
     private static Counter local(Watch w,Expanse.Town t,Site site,Blueprint.Bed home,int slot,int services,boolean ready){
         Villager keeper=ready&&workplace(w,site,home)&&!w.court.stopped(t)?
                 villager(w,w.book.household(t.id,slot)):null;
@@ -255,6 +267,8 @@ public final class Counters {
             if(job==null||job.dimension()!=w.world.dimension()||
                 !job.pos().equals(site.at(home.jobX(),home.floor()+1,home.jobZ())))keeper=null;
         }
+        services|=occupation(keeper,home);
+        if(services==0)return null;
         return new Counter(Justice.FRONTIER+t.id,slot,t.builder,t.occupier,services,keeper,null,null,t.seal);
     }
 

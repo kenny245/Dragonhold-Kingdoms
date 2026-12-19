@@ -29,13 +29,17 @@ final class TradeArchive {
     private static void uuid(DataOutputStream out,UUID id)throws IOException{
         out.writeLong(id.getMostSignificantBits());out.writeLong(id.getLeastSignificantBits());
     }
-    private static Stockroom.Shelf shelf(DataInputStream in)throws IOException{
-        return new Stockroom.Shelf(new Stockroom.Key(in.readInt(),in.readInt(),in.readUTF()),
+    private static Stockroom.Shelf shelf(DataInputStream in,int version)throws IOException{
+        int site=in.readInt(),stall=in.readInt();
+        String id=in.readUTF();
+        UUID keeper=version>=4&&stall==Stockroom.PERSONAL?uuid(in):null;
+        return new Stockroom.Shelf(new Stockroom.Key(site,stall,id,keeper),
             new Stockroom.Bin(in.readInt(),in.readInt(),in.readLong(),in.readLong(),bool(in)));
     }
     private static void shelf(DataOutputStream out,Stockroom.Shelf shelf)throws IOException{
         var key=shelf.key();var bin=shelf.bin();
         out.writeInt(key.site());out.writeInt(key.stall());out.writeUTF(key.id());
+        if(key.keeper()!=null)uuid(out,key.keeper());
         out.writeInt(bin.origin());out.writeInt(bin.left());out.writeLong(bin.opened());out.writeLong(bin.due());out.writeBoolean(bin.shortage());
     }
     private static Receipt receipt(DataInputStream in)throws IOException{
@@ -48,7 +52,7 @@ final class TradeArchive {
         out.writeInt(r.lots());out.writeInt(r.units());out.writeInt(r.debit());out.writeInt(r.tax());
         out.writeInt(r.before());out.writeInt(r.after());
     }
-    private static Ticket ticket(DataInputStream in)throws IOException{
+    private static Ticket ticket(DataInputStream in,int version)throws IOException{
         UUID player=uuid(in);long previous=in.readLong();Receipt r=receipt(in);
         var edits=new ArrayList<Tray.Edit>();
         var budget=new NbtAccounter(1024*1024);
@@ -59,7 +63,7 @@ final class TradeArchive {
             BookIO.require(before,Tag.TAG_BYTE,"Count");BookIO.require(after,Tag.TAG_BYTE,"Count");
             edits.add(new Tray.Edit(n,before,after));
         }
-        Stockroom.Shelf shelf=bool(in)?shelf(in):null;
+        Stockroom.Shelf shelf=bool(in)?shelf(in,version):null;
         Case relief=bool(in)?new Case(in.readInt(),in.readLong(),in.readLong()):null;
         UUID horse=bool(in)?uuid(in):null;
         BlockPos bed=bool(in)?BlockPos.of(in.readLong()):null;
@@ -84,7 +88,7 @@ final class TradeArchive {
             var data=new ByteArrayOutputStream();
             ticket(new DataOutputStream(data),t);
             if(data.size()>48*1024)return false;
-            return ticket(new DataInputStream(new ByteArrayInputStream(data.toByteArray()))).equals(t);
+            return ticket(new DataInputStream(new ByteArrayInputStream(data.toByteArray())),EDITION).equals(t);
         }catch(IOException|RuntimeException invalid){return false;}
     }
     static void load(TradeBook b)throws IOException{
@@ -101,7 +105,7 @@ final class TradeArchive {
         if(b.sequence<0||b.sequence==Long.MAX_VALUE||b.clock<0||b.clock>=Long.MAX_VALUE/2||b.offset<0||b.offset>b.clock)
             throw new IOException("Invalid market clock");
         for(int i=count(in,Stockroom.MAX_BINS);i>0;i--){
-            var row=shelf(in);
+            var row=shelf(in,version);
             if(b.stock.entries().containsKey(row.key())||row.bin().opened()>b.clock)throw new IOException("Invalid or duplicate bin");
             b.stock.store(row);
         }
@@ -120,14 +124,14 @@ final class TradeArchive {
         last=0;
         var chain=new HashMap<>(b.checkpoint);
         for(int i=count(in,TAIL);i>0;i--){
-            var t=ticket(in);
+            var t=ticket(in,version);
             if(t.id()<=last||t.id()>b.sequence||t.receipt().turn()>b.clock||
                 !Objects.equals(chain.get(t.player()),t.previous())||
                 !t.receipt().equals(history.getOrDefault(t.id(),t.receipt())))throw new IOException("Invalid pending receipt");
             last=t.id();chain.put(t.player(),last);b.pending.add(t);
         }
         if(bool(in)){
-            var t=ticket(in);
+            var t=ticket(in,version);
             if(t.id()!=b.sequence||t.id()<=last||t.receipt().turn()>b.clock||history.containsKey(t.id())||
                 !Objects.equals(chain.get(t.player()),t.previous()))throw new IOException("Invalid preparation");
             // v1 left a failed delivery in the only writable slot, blocking
@@ -140,7 +144,7 @@ final class TradeArchive {
             for(var t:b.pending)used.add(t.id());
             if(b.prepared!=null)used.add(b.prepared.id());
             for(int i=count(in,ACCOUNTS);i>0;i--){
-                var t=ticket(in);
+                var t=ticket(in,version);
                 if(!b.frozen.contains(t.player())||t.id()>b.sequence||t.receipt().turn()>b.clock||
                     !Objects.equals(chain.get(t.player()),t.previous())||!used.add(t.id())||
                     b.held(t.shelf())||b.disputed.put(t.player(),t)!=null)throw new IOException("Invalid disputed ticket");

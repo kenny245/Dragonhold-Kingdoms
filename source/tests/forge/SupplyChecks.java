@@ -54,12 +54,7 @@ final class SupplyChecks {
         var sites=x.watch.chart.sites.stream().filter(p->wayside?p.house()>=8&&p.type()!=0:
             p.house()==house&&(house>=8?p.type()==0:p.type()!=0)).toList();
         x.verify(sites.size()==(wayside?6:house>=8?1:2),"outlying sites");
-        if(!back){
-            who.clearContent();
-            int kelp=(int)sites.stream().filter(s->s.house()==9).count();
-            who.items.set(0,new ItemStack(Items.COBBLESTONE,(sites.size()-kelp)*16));
-            who.items.set(1,new ItemStack(Items.KELP,kelp*8));
-        }
+        if(!back)who.clearContent();
         for(var p:sites){
             int h=p.house();
             if(h>=8)stop(x,trader,p,back);
@@ -71,10 +66,16 @@ final class SupplyChecks {
                 trader.select(p,shop.profile());
             }
             var report=trader.market.open(x.host,trader.pos,trader.counter).view();
-            var key=h==9?"sell_kelp":"sell_cobblestone";
+            var key=report.rows().stream().map(TradeView.Row::id)
+                .filter(id->Goods.get(h,id).kind()==Goods.Kind.SELL).findFirst().orElseThrow();
             var row=report.rows().stream().filter(r->r.id().equals(key)).findFirst().orElseThrow();
             x.verify(row.left()==Goods.get(h,key).limit()-(back?1:0),"same procurement window "+p+" "+row);
-            if(!back)trader.act(key,1,SOLD);
+            if(!back){
+                var bid=Goods.get(h,key);
+                var item=net.minecraftforge.registries.ForgeRegistries.ITEMS.getValue(net.minecraft.resources.ResourceLocation.tryParse(bid.item()));
+                who.items.set(10,new ItemStack(Objects.requireNonNull(item),bid.count()));
+                trader.act(key,1,SOLD);
+            }
             else x.verify(report.wallet()>0,"kept money");
         }
         x.verify(trader.market.book.sequence==sites.size(),"one payment per stand");

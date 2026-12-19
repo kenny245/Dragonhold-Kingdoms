@@ -1,6 +1,14 @@
 # Dragonhold Kingdoms · 正式版与源码记录 / Release and source history
 
-## 正式版 · [v1.2.53](https://github.com/kenny245/Dragonhold-Kingdoms/releases/tag/v1.2.53) · 王城市集 / The Capital Market
+## 正式版 · [v1.2.53](https://github.com/kenny245/Dragonhold-Kingdoms/releases/tag/v1.2.53) · 王城市集 · 职业交易修正版
+
+此版替换了同号初版。请按散列区分。原店主直接营业和制图台增开商铺的入口保留。各职业分别选品，每位店主分开记库存和收购额度，公开商单仍由全城共同履约。详见[行当和商品](P4-MARKET.md)以及[存档升级](P4-MIGRATION.md)。
+
+- 商业账本 4，商铺协议 5。两个版本均已编译并完成静态链接检查。独立规则检查覆盖 14 套货架、同职业店主分别买卖、换柜台、补货以及公开订单。使用临时账本验证格式 1、2、3 升级和格式 4 重读。本次未启动游戏，未进行图形或实机复验。
+- `DragonholdKingdoms-1.2.53-forge-1.18.2.jar` · SHA-256 `3bea800c198117b675d47c98c984b2b25f164c9051a04ac8f4203a80712f9d3a`
+- `DragonholdKingdoms-1.2.53-forge-1.20.1.jar` · SHA-256 `42e553ba9639284137666d402a5c165d8b4f7e9b5e8fb59557e7355ffe148b96`
+
+## 已撤换 · [v1.2.53 初版](https://github.com/kenny245/Dragonhold-Kingdoms/commit/c39154f4ace00ed5089492a57103e5783808d465) · 王城市集 / The Capital Market
 
 - 定制龙冠堡的登记居民可以在城内直接接待顾客。按名册匹配居民与原工位，玩家增开的制图台商铺仍需挂图。所有王城店铺共用原有零售库存和收购额度，商业账本及协议不变。详见[商铺与铜币](P4-MARKET.md)。
 - [Forge 1.20.1 适配分支](https://github.com/kenny245/Dragonhold-Kingdoms/tree/forge-1.20.1/source) 使用新版职业工位、界面与群系接口。生成城镇时通过方块实体数据写入告示牌，避免尚未关联世界时触发方块更新。

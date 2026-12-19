@@ -78,7 +78,7 @@ final class CounterChecks {
         return result.view();
     }
     private void malformed(){
-        var all=open(counter(3,Goods.ALL));
+        var all=open(counter(3,Goods.FACILITIES));
         ok(all.routes().size()==7,"all public routes");
         for(int i:new int[]{-100,-3,40,254})try{
             new TradeView.Request(all.session(),all.token(),i,1);throw new AssertionError("bad selection");
@@ -94,7 +94,7 @@ final class CounterChecks {
             try{TradeView.read(wire);throw new AssertionError("oversize");}catch(IllegalArgumentException expected){}
         }finally{wire.release();}
         for(int h=1;h<=7;h++){
-            var view=open(counter(h,Goods.ALL));
+            var view=open(counter(h,Goods.FACILITIES));
             ok(view.rows().stream().noneMatch(r->r.reason()==UNAVAILABLE),"all products registered "+h);
             for(int style=0;style<=1;style++){
                 var product=Goods.get(h,style==0?"sample":"masterwork");
@@ -123,7 +123,7 @@ final class CounterChecks {
         ok(balance()==20&&count(Items.WHEAT)==160,"physical grain");
         ok(shop.act(p,stale,first).status()==EXPIRED,"double click rejected");
         var other=new TradeBook(s.w);
-        ok(!other.failed&&other.stock.quote(9,0,3,Goods.get(3,"buy_wheat"),other.clock,false,0).bin().left()==0,"persisted sold-out line");
+        ok(!other.failed&&other.stock.quote(9,0,vendor.getUUID(),3,Goods.get(3,"buy_wheat"),other.clock,false,0).bin().left()==0,"persisted sold-out line");
         var hall=open(second);
         hall=act(hall,second,"order_wheat",6,SOLD);
         ok(balance()==98&&count(Items.WHEAT)==64,"first partial");
