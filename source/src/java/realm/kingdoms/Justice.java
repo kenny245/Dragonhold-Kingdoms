@@ -11,6 +11,8 @@ public final class Justice {
     public static final int EDITION=2, FLAGS=10, FRONTIER=128;
     public static final int CLEAR=0, OBSERVE=1, REFUSE=2, EXPEL=3, WANTED=4;
     public static final int MINUTE=1200, COST=8, MAX_DEBT=12, PEACE_TICKS=300;
+    public static int gemCost(int debt){return COST+4*Math.max(0,debt-1);}
+    public static int coinCost(int debt){return gemCost(debt)*100;}
     public static final int AFTER_CASE=2*MINUTE, AFTER_PAYMENT=MINUTE;
     private static final int DECAY=MINUTE/2, EXPEL_AT=32, REFUSE_AT=18, WATCH_AT=5;
     static final long OLD=-10_000_000L;
@@ -259,7 +261,8 @@ public final class Justice {
         f.cause=what;
         f.add(t.label+" · "+what+(felony?" · 立案":" · 驱逐"));
         if(felony){
-            f.debt=Math.min(MAX_DEBT,f.debt+Math.max(1,t.deaths));
+            int added=t.monarch!=0?Math.max(4,t.deaths+3):Math.max(1,t.deaths);
+            f.debt=Math.min(MAX_DEBT,f.debt+added);
             f.felony=t.label+" · "+what;
             m.writ=++f.serial;
             dispatch(t,f,sites,now);

@@ -195,12 +195,13 @@ final class Commerce {
         var book=market(court.world).book;
         var result=book.recover(p,court);if(result!=OK)return result;
         var file=court.law.peek(p.getUUID(),house);
-        if(file==null||!court.law.canPay(p.getUUID(),house,court.time()))return CHANGED;
+        if(file==null||!court.nearTownForRelief(p,house)||!court.law.canPay(p.getUUID(),house,court.time()))return CHANGED;
+        int gems=Justice.gemCost(file.debt),coins=Justice.coinCost(file.debt);
         var tray=new Tray(p);
-        var debit=coin?tray.pay(RELIEF):tray.takeEmeralds();
+        var debit=coin?tray.pay(coins):tray.takeEmeralds(gems);
         if(debit!=OK)return debit;
         var receipt=new TradeBook.Receipt(book.next(),book.turn(court.world),0,0,house,house,
-            coin?"relief_coin":"relief_gem",1,coin?RELIEF:Justice.COST,coin?RELIEF:0,0,0,0);
+            coin?"relief_coin":"relief_gem",1,coin?coins:gems,coin?coins:0,0,0,0);
         var claim=new TradeBook.Case(file.debt,file.quoteStamp(),court.time());
         var ticket=book.ticket(p,tray,receipt,null,claim,null,null);
         return book.exchange(p,court,tray,ticket,()->{
