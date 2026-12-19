@@ -1,4 +1,4 @@
-# 龙冠诸国 1.2.53 · 从源码复建 / Rebuilding release 1.2.53
+# 龙冠诸国 1.2.54 · 从源码复建 / Rebuilding release 1.2.54
 
 [本轮变化与复核](P45.md) · [P4 验收记录](P4-ACCEPTANCE.md) · [第一次远行](P4-PLAY.md) · [检查点](P4.md) · [迁移和回退](P4-MIGRATION.md) · [七国与腹地](P4-CITIES.md) · [交易和恢复](P4-MARKET.md) · [边镇](P4-BORDER.md) · [王廷](DYNASTIES.md) · [图形试验](tests/visits/README.md) · [MIT](LICENSE)
 
@@ -6,15 +6,15 @@
 
 This checkout builds the **1.18.2 mainline**. See the [Forge 1.20.1 port](https://github.com/kenny245/Dragonhold-Kingdoms/tree/forge-1.20.1/source) for the other artifact.
 
-本目录对应[正式版 1.2.53](https://github.com/kenny245/Dragonhold-Kingdoms/releases/tag/v1.2.53)。正式包用仓库根目录的 [SHA256SUMS](../SHA256SUMS) 校验。[版本记录](CHECKPOINTS.md)保留各历史包的复核信息。
+本目录对应[正式版 1.2.54](https://github.com/kenny245/Dragonhold-Kingdoms/releases/tag/v1.2.54)。正式包用仓库根目录的 [SHA256SUMS](../SHA256SUMS) 校验。[版本记录](CHECKPOINTS.md)保留各历史包的复核信息。
 
-Use tag `v1.2.53` and [SHA256SUMS](../SHA256SUMS) for the published JAR. The P4 and P4.5 checksums refer to their historical candidates. See [release history](CHECKPOINTS.md) for the comparison.
+Use tag `v1.2.54` and [SHA256SUMS](../SHA256SUMS) for the published JAR. The P4 and P4.5 checksums refer to their historical candidates. See [release history](CHECKPOINTS.md) for the comparison.
 
 ## 在干净环境中构建 / Clean build
 
-检出 `v1.2.53`，保留 `.gitattributes` 规定的文件字节。编译时请保留已经提交的资源，不要先重画贴图。以下 PowerShell 命令在含 `build.py` 的目录内执行。
+检出 `v1.2.54`，保留 `.gitattributes` 规定的文件字节。编译时请保留已经提交的资源，不要先重画贴图。以下 PowerShell 命令在含 `build.py` 的目录内执行。
 
-Use a fresh checkout of `v1.2.53`. Run these commands from the directory containing `build.py`. Keep the checked-in resource bytes. No graphical client or save is required for compilation.
+Use a fresh checkout of `v1.2.54`. Run these commands from the directory containing `build.py`. Keep the checked-in resource bytes. No graphical client or save is required for compilation.
 
 - Windows x64，Microsoft OpenJDK 21.0.9+10 LTS 编译，目标 Java 17。CPython 3.14.0，zlib 1.3.1.zlib-ng。无头游戏测试另用 Temurin 17.0.2+8。
 - Minecraft Java 1.18.2，Forge 40.3.12，MCP 1.18.2-20220404.173914。用合法安装生成游戏库、客户端补丁和映射。将 `MC_HOME` 指向有 `libraries` 与 `versions` 的游戏目录，将 `DK_INSTANCE` 设置为实际实例文件夹名。客户端文件为 `versions/<id>/<id>.jar`。若启动器使用继承式实例，可在独立构建目录按此布局提供原版客户端和库。
@@ -36,7 +36,7 @@ Get-ChildItem -LiteralPath .build -File -Filter 'DragonholdKingdoms-*.jar' | Get
 Compare the release in `source/.build` with `SHA256SUMS` in the repository root. Building leaves your instance and worlds untouched. The legacy starter fixture uses `make_starter.py` from the repository root.
 
 ```powershell
-$jar = '.\.build\DragonholdKingdoms-1.2.53-forge-1.18.2.jar'
+$jar = '.\.build\DragonholdKingdoms-1.2.54-forge-1.18.2.jar'
 $file = Split-Path -Leaf $jar
 $expected = ((Get-Content -LiteralPath ../SHA256SUMS | Where-Object { $_.EndsWith("  $file") }) -split '\s+')[0]
 if ((Get-FileHash -LiteralPath $jar -Algorithm SHA256).Hash -ne $expected) { throw 'JAR mismatch' }
@@ -44,9 +44,9 @@ if ((Get-FileHash -LiteralPath $jar -Algorithm SHA256).Hash -ne $expected) { thr
 
 ## 复验入口 / Repeating the checks
 
-普通回归不需要个人存档或旧版 JAR。下文两组升级对照需要旧包，全部使用临时世界。拓境账本 20、司法账本 2、商业账本 4。拓境志协议 14，商铺通道 5、声望通道 4，大陆图志协议 6。回退时同时恢复原版程序与升级前的完整世界。
+普通回归不需要个人存档或旧版 JAR。下文两组升级对照需要旧包，全部使用临时世界。拓境账本 20、司法账本 2、商业账本 4。拓境志协议 14，商铺通道 5、声望通道 5、王廷通道 2，大陆图志协议 6。回退时同时恢复原版程序与升级前的完整世界。
 
-The regular suite needs no old binaries or player saves. Only the optional upgrade comparisons require earlier builds. They create their own worlds. 1.2.53 uses frontier ledger 20, justice ledger 2, commercial ledger 4, shop protocol 5, frontier protocol 14 and map protocol 6. Match the client and server builds.
+The regular suite needs no old binaries or player saves. Only the optional upgrade comparisons require earlier builds. They create their own worlds. 1.2.54 uses frontier ledger 20, justice ledger 2, commercial ledger 4, shop protocol 5, accord protocol 5, royal protocol 2, frontier protocol 14 and map protocol 6. Match the client and server builds.
 
 ### 构建与推演 / Build and simulation
 
