@@ -10,6 +10,11 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.ai.attributes.*;
 import net.minecraft.world.entity.ai.goal.*;
+import net.minecraft.world.entity.animal.AbstractGolem;
+import net.minecraft.world.entity.animal.horse.AbstractHorse;
+import net.minecraft.world.entity.monster.*;
+import net.minecraft.world.entity.monster.piglin.Piglin;
+import net.minecraft.world.entity.npc.AbstractVillager;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.projectile.*;
 import net.minecraft.world.item.*;
@@ -32,8 +37,11 @@ public final class Retainer extends PathfinderMob implements Uniform {
     int slot=-1,campaign,company,member=-1,convoy,rival=-1;
     boolean sortie,arrived,route;
     Pioneer[] party;
-    long orderExpiry;
+    long orderExpiry,provokedUntil;
+    UUID provokedBy;
     int idle,stuck,seek;
+    void provoke(ServerPlayer p,long until){provokedBy=p.getUUID();provokedUntil=until;}
+    boolean isProvokedBy(Player p){return provokedBy!=null&&provokedBy.equals(p.getUUID())&&level.getGameTime()<=provokedUntil;}
     Retainer(EntityType<? extends Retainer> type,Level level){
         super(type,level);
         setCanPickUpLoot(false);
@@ -105,39 +113,61 @@ public final class Retainer extends PathfinderMob implements Uniform {
     }
     @Override public boolean isAlliedTo(Entity other){
         if(other instanceof Retainer r)return !Watch.foes(level,house(),r.house());
-        if(other instanceof Player p)return house()!=Crown.WOLVES&&!order.permitted(this,p);
+        if(other instanceof Player p)return house()!=Crown.WOLVES&&!opponent(p);
         return super.isAlliedTo(other);
     }
-    // Positive list only. No class-name guesses, modded hostiles, livestock, residents,
-    // raised dragons, eggs, mounts or summoned creatures can become implicit targets.
+    private boolean campaignHostile(Player p){
+        if(campaign==0||!(p instanceof ServerPlayer sp)||!Court.actual(sp)||distanceToSqr(p)>34*34)return false;
+        if(!GuardOrder.inside(this,p.blockPosition(),56)||!Court.sees(this,p,34))return false;
+        return Watch.foes(level,house(),Crown.HOME)||isProvokedBy(p);
+    }
+    private boolean dynamicThreat(Entity e){
+        if(!(e instanceof Mob mob)||e instanceof Retainer||e instanceof Pioneer||e instanceof AbstractVillager||e instanceof AbstractGolem)return false;
+        if(e instanceof TamableAnimal ta&&ta.isTame()||e instanceof AbstractHorse h&&h.isTamed())return false;
+        if(mob.getTarget()!=null&&Court.citizen(mob.getTarget()))return true;
+        var c=Watch.court(level);
+        return c!=null&&c.isActiveThreat(e);
+    }
+    // Guards defend against all hostile creatures (including wild dragons & modded monsters),
+    // while strictly protecting tamed creatures, mounts, golems, livestock and bystanders.
     boolean opponent(Entity e){
         if(e==this||!e.isAlive()||e.isRemoved()||e.level!=level)return false;
         if(e instanceof Retainer r)return Watch.foes(level,house(),r.house());
-        if(e instanceof Player p)return house()!=Crown.WOLVES?order.permitted(this,p):!p.isCreative()&&!p.isSpectator()
-                &&!p.isPassenger()&&Math.max(Math.abs(p.getX()),Math.abs(p.getZ()))>475;
-        if(house()==Crown.WOLVES||!hostileMob(e))return false;
+        if(e instanceof Player p){
+            if(house()!=Crown.WOLVES)return order.permitted(this,p)||campaignHostile(p);
+            return !p.isCreative()&&!p.isSpectator()&&Math.max(Math.abs(p.getX()),Math.abs(p.getZ()))>475
+                    &&(duty()==RANGER||Math.abs(p.getY()-getY())<=3.5);
+        }
+        if(house()==Crown.WOLVES)return false;
+        if(e instanceof Creeper&&duty()!=RANGER)return false;
+        if(!hostileMob(e)&&!dynamicThreat(e))return false;
         if(!sortie)return true;
         // Keep a moving screen around actual migrants; an unrelated monster in
         // the distance, even on the same road, cannot pull the escort away.
-        if(convoy==0||party==null||distanceToSqr(e)>20*20)return false;
+        if(convoy==0||party==null||distanceToSqr(e)>(Court.wildDragon(e)?32*32:20*20))return false;
         for(Pioneer civilian:party)if(civilian!=null&&civilian.isAlive()&&!civilian.isRemoved()&&
-            civilian.project==convoy&&civilian.house()==house()&&distanceToSqr(civilian)<=20*20){
-            int r=e instanceof Mob mob&&mob.getTarget()==civilian?14:duty()==CAPTAIN?7:10;
+            civilian.project==convoy&&civilian.house()==house()&&distanceToSqr(civilian)<=24*24){
+            int r=Court.wildDragon(e)?28:e instanceof Mob mob&&mob.getTarget()==civilian?14:duty()==CAPTAIN?7:10;
             if(civilian.distanceToSqr(e)<=r*r)return true;
         }
         return false;
     }
     static boolean hostileMob(Entity e){
-        EntityType<?> t=e.getType();
-        return t==EntityType.ZOMBIE||t==EntityType.HUSK||t==EntityType.SKELETON||t==EntityType.STRAY||
-               t==EntityType.DROWNED||t==EntityType.PILLAGER||t==EntityType.VINDICATOR||t==EntityType.RAVAGER;
+        if(!(e instanceof Mob mob)||e instanceof Retainer||e instanceof Pioneer||e instanceof AbstractVillager||e instanceof AbstractGolem)return false;
+        if(e instanceof TamableAnimal ta&&ta.isTame()||e instanceof AbstractHorse h&&h.isTamed())return false;
+        if(Court.wildDragon(e))return true;
+        if(e instanceof EnderMan||e instanceof ZombifiedPiglin||e instanceof Piglin){
+            LivingEntity t=mob.getTarget();
+            return t!=null&&(Court.citizen(t)||t instanceof Player);
+        }
+        return e instanceof Enemy||e.getType().getCategory()==MobCategory.MONSTER;
     }
     @Override public boolean canAttack(LivingEntity victim){return opponent(victim)&&super.canAttack(victim);}
     @Override public boolean doHurtTarget(Entity victim){return opponent(victim)&&super.doHurtTarget(victim);}
     @Override public void setTarget(LivingEntity t){super.setTarget(t!=null&&opponent(t)?t:null);}
     private boolean nearRoute(Entity e){
-        if(e instanceof Player p&&house()!=Crown.WOLVES)return order.permitted(this,p);
-        double leash=sortie?53:27;
+        if(e instanceof Player p&&house()!=Crown.WOLVES)return order.permitted(this,p)||campaignHostile(p);
+        double leash=Court.wildDragon(e)?44:sortie?53:27;
         return start.distToCenterSqr(e.position())<=leash*leash||end.distToCenterSqr(e.position())<=leash*leash;
     }
     @Override protected void customServerAiStep(){
@@ -147,7 +177,8 @@ public final class Retainer extends PathfinderMob implements Uniform {
         if(order.hunting()&&(!(target instanceof Player p)||!order.permitted(this,p))){
             order.lost(this,level.getGameTime());target=getTarget();
         }
-        if(target!=null&&(!opponent(target)||distanceToSqr(target)>30*30||!nearRoute(target))){
+        double maxDist=target!=null&&Court.wildDragon(target)?38:30;
+        if(target!=null&&(!opponent(target)||distanceToSqr(target)>maxDist*maxDist||!nearRoute(target))){
             setTarget(null);navigation.stop();target=null;
         }
         if(target!=null){
@@ -159,12 +190,14 @@ public final class Retainer extends PathfinderMob implements Uniform {
         }
         if(--seek<=0){
             seek=convoy!=0?6+getId()%4:(sortie?13:25)+getId()%8;
-            double rad=sortie?23:15;
+            double rad=sortie?23:16;
+            double scan=Math.max(rad,28);
             LivingEntity choice=null;
-            double d=rad*rad;
-            for(var mob:level.getEntitiesOfClass(LivingEntity.class,getBoundingBox().inflate(rad,6,rad),this::opponent)){
+            double best=Double.MAX_VALUE;
+            for(var mob:level.getEntitiesOfClass(LivingEntity.class,getBoundingBox().inflate(scan,16,scan),this::opponent)){
+                double limit=Court.wildDragon(mob)?28:rad;
                 double check=distanceToSqr(mob);
-                if(check<d&&nearRoute(mob)&&canAttack(mob)&&getSensing().hasLineOfSight(mob)){choice=mob;d=check;}
+                if(check<=limit*limit&&check<best&&nearRoute(mob)&&canAttack(mob)&&getSensing().hasLineOfSight(mob)){choice=mob;best=check;}
             }
             if(choice!=null){
                 setTarget(choice);navigation.stop();stuck=0;
@@ -235,7 +268,9 @@ public final class Retainer extends PathfinderMob implements Uniform {
             var t=getTarget();
             if(t==null||!opponent(t))return;
             getLookControl().setLookAt(t,32,25);
-            if(distanceToSqr(t)>15*15||!getSensing().hasLineOfSight(t)){
+            boolean dragon=Court.wildDragon(t);
+            double shootRange=dragon?26:15;
+            if(distanceToSqr(t)>shootRange*shootRange||!getSensing().hasLineOfSight(t)){
                 stopUsingItem();
                 if((tickCount+getId())%21==0)navigation.moveTo(t,1.0);
                 return;
@@ -248,7 +283,7 @@ public final class Retainer extends PathfinderMob implements Uniform {
                 stopUsingItem();cool=21+getRandom().nextInt(12);
                 var arrow=new WatchArrow((ServerLevel)level,Retainer.this);
                 double x=t.getX()-getX(),z=t.getZ()-getZ(),y=t.getY(.51)-arrow.getY();
-                arrow.shoot(x,y+Math.hypot(x,z)*.15,z,1.58f,3);
+                arrow.shoot(x,y+Math.hypot(x,z)*(dragon?.11:.15),z,dragon?2.15f:1.58f,dragon?2:3);
                 level.addFreshEntity(arrow);
                 playSound(SoundEvents.ARROW_SHOOT,.62f,.94f+random.nextFloat()*.13f);
             }
@@ -263,6 +298,6 @@ public final class Retainer extends PathfinderMob implements Uniform {
         }
         @Override protected void onHitBlock(BlockHitResult hit){discard();}
         @Override public boolean shouldBeSaved(){return false;}
-        @Override public void tick(){if(tickCount>52){discard();return;}super.tick();}
+        @Override public void tick(){if(tickCount>76){discard();return;}super.tick();}
     }
 }

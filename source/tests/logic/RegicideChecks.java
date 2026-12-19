@@ -19,12 +19,12 @@ final class RegicideChecks {
             if(mode==2||mode==3)death.tell(bob,false);
             ThroneChecks.kill(m,death.monarch);
             ok(peers.ruler==41&&m.town(1).lord==17&&m.town(2).lord==25,"same country, only the king changes");
-            Sink notify=e->{if(e.monarch()!=0)peers.news(m,e);};
+            Sink notify=e->{if(e.monarch()!=0){peers.news(m,e);if(e.type()==Type.WARRANT||e.type()==Type.ARRIVAL)m.diplomacy.regicide(m,e.house());}};
             j.report(death,p1,true,towns,notify);
             if(mode==3)ok(j.silence(bob),"witness died before the report");
             if(mode==0||mode==3){
                 j.advance(30000,towns,notify);
-                ok(j.peek(player,1)==null&&m.log.stream().noneMatch(l->l.text.contains("弑君")),"no name without witnesses");
+                ok(j.peek(player,1)==null&&!m.foes(0,1)&&m.log.stream().noneMatch(l->l.text.contains("弑君")),"no name or war without witnesses");
                 continue;
             }
             long at=100;
@@ -41,7 +41,7 @@ final class RegicideChecks {
             j=again(j);j.advance(a,towns,notify);
             ok(left.recall().contains(mode==4?"协防":"伸冤")&&right.recall().contains("旧王"),"one informed fief");
             j=again(j);j.advance(b,towns,notify);j.advance(b,towns,notify);
-            ok(right.recall().contains(mode==4?"协防":"按律")&&j.peek(player,1).debt==1&&j.peek(player,5)==null,"knowledge, not a second sentence");
+            ok(right.recall().contains(mode==4?"协防":"按律")&&j.peek(player,1).debt==4&&m.foes(0,1)&&j.peek(player,5)==null,"knowledge, regicide war, not a second sentence");
             ok(m.log.stream().filter(l->l.text.contains("弑君")).count()==1,"single historic finding");
         }
         System.out.println("P3 CP7 anonymous, immediate, delayed, silenced, defence, two separate local reactions PASS");
