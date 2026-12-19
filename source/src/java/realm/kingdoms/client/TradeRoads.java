@@ -1,6 +1,6 @@
 package realm.kingdoms.client;
 
-import com.mojang.blaze3d.vertex.PoseStack;
+import net.minecraft.client.gui.GuiGraphics;
 import java.util.List;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.world.level.Level;
@@ -49,7 +49,7 @@ final class TradeRoads extends AtlasCanvas {
         var l=lane();
         if(l!=null&&Almanac.openAt(this,Gazette.client.find(3*l.to),counter))turn();
     }
-    @Override void paint(PoseStack g){
+    @Override void paint(GuiGraphics g){
         var m=Chronicle.current;
         var all=routes();
         heading(g,tr("trade.title"),17,16,211,OakTheme.INK_GOLD);

@@ -1,7 +1,7 @@
 package realm.kingdoms;
+import net.minecraft.core.registries.BuiltInRegistries;
 
 import java.util.*;
-import net.minecraft.core.Registry;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
@@ -136,11 +136,11 @@ final class Tray {
     Repair repair(){
         var item=before[selected];
         if(item.isEmpty())return new Repair(REPAIR_ITEM,0,0,0,0);
-        if(!Registry.ITEM.getKey(item.getItem()).getNamespace().equals("minecraft")||
+        if(!BuiltInRegistries.ITEM.getKey(item.getItem()).getNamespace().equals("minecraft")||
             !item.isDamageableItem()||!item.getItem().isRepairable(item)||item.getCount()!=1)
             return new Repair(UNSUPPORTED,0,0,0,0);
         int missing=item.getDamageValue(),maximum=item.getMaxDamage();
-        int type=Registry.ITEM.getId(item.getItem());
+        int type=BuiltInRegistries.ITEM.getId(item.getItem());
         if(missing<=0)return new Repair(UNDAMAGED,type,0,maximum,0);
         if(missing>maximum||maximum>100_000)return new Repair(UNSUPPORTED,0,0,0,0);
         return new Repair(OK,type,missing,maximum,2+(missing+5)/6);

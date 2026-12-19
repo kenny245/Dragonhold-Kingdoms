@@ -2,7 +2,7 @@ package realm.kingdoms;
 
 import java.util.*;
 import net.minecraft.core.BlockPos;
-import net.minecraft.network.chat.TextComponent;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.Items;
@@ -114,7 +114,7 @@ final class Audience {
         boolean officer=king||town!=0||f.sim.realms[n.house()].peers.line.regent==n.id;
         String title=(king?"§6":"§e")+Expanse.flag(n.house())+" · "+f.sim.office(n)+" "+n.name();
         if(u!=null){
-            if(!u.getName().getString().equals(title))u.setCustomName(new TextComponent(title));
+            if(!u.getName().getString().equals(title))u.setCustomName(Component.literal(title));
             u.setCustomNameVisible(officer||f.near(u.blockPosition(),5));
             u.work(surface?u.blockPosition():seat,"接见来客",false);
             return;
@@ -129,7 +129,7 @@ final class Audience {
             if(u==null)return;
             u.hire(n.house(),king?Pioneer.KING:Pioneer.NOBLE,town,p);
             u.peer=n.id;u.setUUID(n.identity());u.setHealth(n.health);
-            u.setCustomName(new TextComponent(title));
+            u.setCustomName(Component.literal(title));
             u.setCustomNameVisible(officer||f.near(p,5));
             u.work(p,"接见来客",false);
             if(f.world.addFreshEntity(u))present.put(n.id,u);

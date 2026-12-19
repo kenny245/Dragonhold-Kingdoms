@@ -3,7 +3,7 @@ package realm.kingdoms;
 import java.util.*;
 import net.minecraft.core.*;
 import net.minecraft.core.particles.ParticleTypes;
-import net.minecraft.network.chat.TextComponent;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.*;
 import net.minecraft.sounds.*;
 import net.minecraft.world.entity.*;
@@ -433,7 +433,7 @@ final class Response {
         else if(r.house()==0&&court.loyalty()<55)msg="陛下，请救助伤员，别再让百姓受苦了。";
         else if(f!=null&&f.standing(court.time())>=20)msg=(r.house()==0?"陛下，":"恩人，")+"我们不会忘记你守护这片土地。";
         if(msg==null)return false;
-        p.displayClientMessage(new TextComponent("§6"+Crown.of(r.house()).name()+" §7· §f"+msg),true);
+        p.displayClientMessage(Component.literal("§6"+Crown.of(r.house()).name()+" §7· §f"+msg),true);
         return true;
     }
 }

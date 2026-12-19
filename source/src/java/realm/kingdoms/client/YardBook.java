@@ -1,7 +1,7 @@
 package realm.kingdoms.client;
 
 import java.util.List;
-import com.mojang.blaze3d.vertex.PoseStack;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.world.level.Level;
 import org.lwjgl.glfw.GLFW;
@@ -55,7 +55,7 @@ final class YardBook extends AtlasCanvas {
         if(!y.ready(m.turn))return tr("yard.prep",y.paid+3);
         return tr(y.cursor==0?"yard.ready":"yard.work");
     }
-    private void entry(PoseStack g,Expanse m,Yard p,int top){
+    private void entry(GuiGraphics g,Expanse m,Yard p,int top){
         if(p==null)return;
         int n=p.number;
         boolean held=p.hold!=Outworks.Hold.CLEAR;
@@ -72,7 +72,7 @@ final class YardBook extends AtlasCanvas {
         right(g,p.cursor+" / "+p.total,491,top+72,74,OakTheme.INK_MUTE);
         text(g,pos,197,top+85,244,OakTheme.INK_MUTE);
     }
-    @Override void paint(PoseStack g){
+    @Override void paint(GuiGraphics g){
         var m=Chronicle.current;
         if(m==null||Gazette.client==null||houses.isEmpty())return;
         heading(g,tr("yard.title"),17,16,162,OakTheme.INK_GOLD);

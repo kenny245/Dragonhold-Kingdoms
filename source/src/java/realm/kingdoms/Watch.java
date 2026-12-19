@@ -72,10 +72,10 @@ public final class Watch {
         f.addListener(net.minecraftforge.eventbus.api.EventPriority.NORMAL,false,
             PlayerEvent.PlayerRespawnEvent.class,Watch::invalidateDesk);
         f.addListener(net.minecraftforge.eventbus.api.EventPriority.LOWEST,true,
-            net.minecraftforge.event.world.WorldEvent.CreateSpawnPosition.class,Opening::spawn);
+            net.minecraftforge.event.level.LevelEvent.CreateSpawnPosition.class,Opening::spawn);
         f.addListener(net.minecraftforge.eventbus.api.EventPriority.LOWEST,false,
-            net.minecraftforge.event.entity.EntityJoinWorldEvent.class,e->{
-                if(e.loadedFromDisk()&&e.getWorld() instanceof ServerLevel w&&e.getEntity() instanceof net.minecraft.world.entity.npc.Villager v&&
+            net.minecraftforge.event.entity.EntityJoinLevelEvent.class,e->{
+                if(e.loadedFromDisk()&&e.getLevel() instanceof ServerLevel w&&e.getEntity() instanceof net.minecraft.world.entity.npc.Villager v&&
                     (ResidentIndex.slot(v)>=0||ResidentIndex.site(v.getPersistentData())>=3)&&live!=null&&live.court!=null&&live.world==w.getServer().overworld())
                     live.book.adopt(v);
             });
@@ -123,7 +123,7 @@ public final class Watch {
     }
     public static boolean recordsPlayerIncidents(net.minecraft.world.entity.npc.Villager v,Entity actor){
         if(!(actor instanceof ServerPlayer))return false;
-        var c=court(v.level);return c!=null&&c.map.home(v)!=null;
+        var c=court(v.level());return c!=null&&c.map.home(v)!=null;
     }
     static Court court(Level w){return live!=null&&live.world==w?live.court:null;}
     private static void stop(ServerStoppedEvent e){
@@ -135,19 +135,19 @@ public final class Watch {
         live=null;Site.clear();
     }
     private static void returnToAtlas(PlayerEvent.PlayerChangedDimensionEvent event){
-        if(event.getTo()==Level.OVERWORLD&&event.getPlayer() instanceof ServerPlayer p&&live!=null&&
-           live.world==p.getLevel()&&live.court!=null){
+        if(event.getTo()==Level.OVERWORLD&&event.getEntity() instanceof ServerPlayer p&&live!=null&&
+           live.world==p.serverLevel()&&live.court!=null){
             live.chartTo(p);
             if(live.frontier!=null)live.frontier.send(p);
             Reputation.send(live.court,p);
         }
     }
     private static void invalidateDesk(PlayerEvent e){
-        if(live!=null&&live.frontier!=null&&e.getPlayer() instanceof ServerPlayer p&&p.getServer()==live.world.getServer())
+        if(live!=null&&live.frontier!=null&&e.getEntity() instanceof ServerPlayer p&&p.getServer()==live.world.getServer())
             live.frontier.remove(p.getUUID());
     }
     private static void logout(PlayerEvent.PlayerLoggedOutEvent e){
-        if(live!=null&&e.getPlayer() instanceof ServerPlayer p){
+        if(live!=null&&e.getEntity() instanceof ServerPlayer p){
             live.players.remove(p.getUUID());
             if(live.court!=null)live.court.logout(p);
             if(live.frontier!=null)live.frontier.remove(p.getUUID());
@@ -186,7 +186,7 @@ public final class Watch {
     }
     static boolean nearDragon(ServerLevel w,BlockPos p,int radius){
         return !w.getEntitiesOfClass(LivingEntity.class,new AABB(p).inflate(radius),e->{
-            var key=ForgeRegistries.ENTITIES.getKey(e.getType());
+            var key=ForgeRegistries.ENTITY_TYPES.getKey(e.getType());
             return key!=null&&key.getNamespace().equals("iceandfire")&&key.getPath().endsWith("_dragon");
         }).isEmpty();
     }
@@ -220,15 +220,15 @@ public final class Watch {
         if(court==null){
             for(var p:world.players())if(!players.containsKey(p.getUUID())){
                 players.put(p.getUUID(),new Traveller());
-                p.displayClientMessage(new TextComponent("§c龙冠诸国 · 账本读取失败或版本不兼容，原件已保留。§f"+unavailable),false);
-                p.displayClientMessage(new TextComponent("§e本次暂停王国经营、派遣、驻军、入住、司法和图志。请退出后核查版本或恢复匹配的完整存档，勿删除账本。"),false);
+                p.displayClientMessage(Component.literal("§c龙冠诸国 · 账本读取失败或版本不兼容，原件已保留。§f"+unavailable),false);
+                p.displayClientMessage(Component.literal("§e本次暂停王国经营、派遣、驻军、入住、司法和图志。请退出后核查版本或恢复匹配的完整存档，勿删除账本。"),false);
             }
             return;
         }
         if(chart.sites.isEmpty()&&frontier==null){
             for(var p:world.players())if(!players.containsKey(p.getUUID())){
                 players.put(p.getUUID(),new Traveller());
-                p.displayClientMessage(new TextComponent("§6龙冠诸国 · §e"+opening.message),false);
+                p.displayClientMessage(Component.literal("§6龙冠诸国 · §e"+opening.message),false);
                 chartTo(p);
             }
             return;
@@ -303,34 +303,34 @@ public final class Watch {
                 var blocked=frontier.sim.towns.stream().filter(Expanse.Town::invalidWork).toList();
                 if(!blocked.isEmpty()){
                     var names=blocked.stream().limit(3).map(town->town.name).toList();
-                    p.displayClientMessage(new TextComponent("§e拓境账 · "+String.join("、",names)+
+                    p.displayClientMessage(Component.literal("§e拓境账 · "+String.join("、",names)+
                         (blocked.size()>3?"等 "+blocked.size()+" 处":"")+"工序编号越界，施工暂停，其他城镇照常运行。原件见 data/dragonkingdoms-recovery。"),false);
                 }
             }
             boolean known=book.greeted(p);
             if(court.book.welcome.add(p.getUUID())||!known){
-                if(marked)p.displayClientMessage(new TranslatableComponent("dragonkingdoms.market.home_welcome"),false);
+                if(marked)p.displayClientMessage(Component.translatable("dragonkingdoms.market.home_welcome"),false);
                 else if(chart.sites.stream().anyMatch(s->s.house()==Crown.MARKET))
-                    p.displayClientMessage(new TranslatableComponent("dragonkingdoms.market.welcome"),false);
+                    p.displayClientMessage(Component.translatable("dragonkingdoms.market.welcome"),false);
                 court.book.setDirty();
-                p.displayClientMessage(new TextComponent("§6◆ §e龙冠诸国  §7·  §f龙翼之下，万家灯火！按 ").append(new KeybindComponent("key.dragonkingdoms.atlas")).append(" §f打开世界地图，§eTab §f管领地，§eR §f看各国关系。"),false);
+                p.displayClientMessage(Component.literal("§6◆ §e龙冠诸国  §7·  §f龙翼之下，万家灯火！按 ").append(Component.keybind("key.dragonkingdoms.atlas")).append(" §f打开世界地图，§eTab §f管领地，§eR §f看各国关系。"),false);
             }
             if(frontier==null){
-                p.displayClientMessage(new TextComponent("§6◆ §e龙冠诸国 §7· §e"+opening.message),false);
+                p.displayClientMessage(Component.literal("§6◆ §e龙冠诸国 §7· §e"+opening.message),false);
             }else if(frontier.exhausted()){
-                p.displayClientMessage(new TextComponent("§6◆ §e龙冠传信 §7· §e"+Frontier.NO_LAND),false);
+                p.displayClientMessage(Component.literal("§6◆ §e龙冠传信 §7· §e"+Frontier.NO_LAND),false);
             }else{
                 String lead=frontier.geo.scouting&&frontier.sim.towns.isEmpty()
                     ?"§a七国已开始向四方拓疆！§f"
                     :"§a七国正在各自发展！§f";
                 if(frontier.sim.charter){
-                    p.displayClientMessage(new TextComponent("§6◆ §e龙冠传信 §7· "+lead+"橙旗拓境令已签发。在世界地图里按 Tab 查看进度。"),false);
+                    p.displayClientMessage(Component.literal("§6◆ §e龙冠传信 §7· "+lead+"橙旗拓境令已签发。在世界地图里按 Tab 查看进度。"),false);
                 }else if(frontier.allowed(p)){
-                    p.displayClientMessage(new TextComponent("§6◆ §e龙冠传信 §7· "+lead+"按 ")
-                        .append(new KeybindComponent("key.dragonkingdoms.atlas"))
+                    p.displayClientMessage(Component.literal("§6◆ §e龙冠传信 §7· "+lead+"按 ")
+                        .append(Component.keybind("key.dragonkingdoms.atlas"))
                         .append(" 打开世界地图，按 Tab 选橙冠，确认「派出开拓队」。物资由王库拨付。"),false);
                 }else{
-                    p.displayClientMessage(new TextComponent("§6◆ §e龙冠传信 §7· "+lead+"龙冠开拓队由国王亲自派出。"),false);
+                    p.displayClientMessage(Component.literal("§6◆ §e龙冠传信 §7· "+lead+"龙冠开拓队由国王亲自派出。"),false);
                 }
             }
             chartTo(p);
@@ -348,7 +348,7 @@ public final class Watch {
                 boolean known=(book.visited()&(1L<<a.key()))!=0;
                 if(t.area!=-2&&!p.isSpectator()&&!condition.partial()&&(known||frontier!=null&&!chart.fresh)){
                     String hint=known?condition.warning():"未找到完整据点，旧区不补建。可在图志另选目的地。";
-                    p.displayClientMessage(new TextComponent("§e"+a.label()+" · "+hint),true);
+                    p.displayClientMessage(Component.literal("§e"+a.label()+" · "+hint),true);
                     t.area=-2;t.condition=hint;
                 }
                 return;
@@ -363,7 +363,7 @@ public final class Watch {
                 }
                 var c=Crown.of(a.house());
                 String change=notice.isEmpty()?((t.area==area||t.area==-2)&&!t.condition.isEmpty()?"  §a设施已恢复":""):"  §e"+notice;
-                if(!p.isSpectator())p.displayClientMessage(new TextComponent("◆  "+a.label()+"  ·  "+c.name()+change)
+                if(!p.isSpectator())p.displayClientMessage(Component.literal("◆  "+a.label()+"  ·  "+c.name()+change)
                     .withStyle(s->s.withColor(TextColor.fromRgb(c.contrast()))),true);
             }
             t.condition=notice;
@@ -384,7 +384,7 @@ public final class Watch {
             ledger=Enrollment.commit(w.world,w.chart);
         }catch(java.io.IOException|RuntimeException problem){
             com.mojang.logging.LogUtils.getLogger().warn("Cannot activate Dragonhold frontier",problem);
-            player.displayClientMessage(new TextComponent("§e接入未完成。请检查存档空间和区域文件后重进。若已有拓境账本，请保留原件。"),false);
+            player.displayClientMessage(Component.literal("§e接入未完成。请检查存档空间和区域文件后重进。若已有拓境账本，请保留原件。"),false);
             return;
         }
         // Keep this court, its witnesses, registered residents and any open
@@ -449,7 +449,7 @@ public final class Watch {
     }
     private boolean sendPair(ServerPlayer p,Traveller t){
         var here=p.blockPosition();
-        if(Math.max(Math.abs(here.getX()),Math.abs(here.getZ()))<529||!p.isOnGround()&&!p.getAbilities().flying)return false;
+        if(Math.max(Math.abs(here.getX()),Math.abs(here.getZ()))<529||!p.onGround()&&!p.getAbilities().flying)return false;
         for(Retainer man:active.values())if(man.sortie&&man.distanceToSqr(p)<155*155)return false;
         // Look for two traversable converging paths, not two spawn points across a river.
         double initial=Math.toRadians(p.getYRot());
@@ -498,7 +498,7 @@ public final class Watch {
                 int rival=both?(i<3?enemy:primary):-1;
                 spawn(i<3?primary:enemy,i%3,10000+(patrolIndex++&0x7fffff),soldiers[i],path[i<3?1:23],true,r->r.rival=rival);
             }
-            p.displayClientMessage(new TextComponent("§6◆  §f"+Crown.of(primary).regiment()+
+            p.displayClientMessage(Component.literal("§6◆  §f"+Crown.of(primary).regiment()+
                 (both?" §7与 §f"+Crown.of(enemy).regiment()+" §7在附近相遇":" §7正在附近巡视")),true);
             return true;
         }
@@ -506,7 +506,7 @@ public final class Watch {
     }
     static void engaged(Retainer a,Retainer b){
         Watch w=live;
-        if(w==null||w.world!=a.level||!foes(w.world,a.house(),b.house())||w.world.getGameTime()-w.lastNews<600)return;
+        if(w==null||w.world!=a.level()||!foes(w.world,a.house(),b.house())||w.world.getGameTime()-w.lastNews<600)return;
         w.lastNews=w.world.getGameTime();
         var region=w.chart.nearest(a.getX(),a.getZ());
         if(region==null)return;

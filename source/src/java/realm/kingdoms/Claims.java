@@ -234,7 +234,7 @@ final class Claims {
         for(int i=0;i<palette.size();i++){
             var entry=palette.getCompound(i);
             BookIO.require(entry,Tag.TAG_STRING,"Name");
-            var state=NbtUtils.readBlockState(entry);
+            var state=NbtUtils.readBlockState(net.minecraft.core.registries.BuiltInRegistries.BLOCK.asLookup(),entry);
             if(!NbtUtils.writeBlockState(state).equals(entry))throw new IllegalStateException("Unrecognized protected state");
             values.add(state);
         }

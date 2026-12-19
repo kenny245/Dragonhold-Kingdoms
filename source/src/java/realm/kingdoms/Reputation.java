@@ -2,7 +2,7 @@ package realm.kingdoms;
 
 import java.util.*;
 import net.minecraft.network.FriendlyByteBuf;
-import net.minecraft.network.chat.TranslatableComponent;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraftforge.network.*;
@@ -37,12 +37,12 @@ public record Reputation(int current,int seat,String news,List<Row> rows){
             if(code>=Advice.values().length)throw new IllegalArgumentException("Bad relief advice");
             return new Recovery(Advice.values()[code],b.readVarLong());
         }
-        public TranslatableComponent message(){
+        public Component message(){
             String key="dragonkingdoms.relief.advice."+kind.name().toLowerCase(Locale.ROOT);
             return switch(kind){
-                case EMERALDS->new TranslatableComponent(key,COST,value);
-                case COMBAT,COOLDOWN,RIOT->new TranslatableComponent(key,value);
-                default->new TranslatableComponent(key);
+                case EMERALDS->Component.translatable(key,COST,value);
+                case COMBAT,COOLDOWN,RIOT->Component.translatable(key,value);
+                default->Component.translatable(key);
             };
         }
     }
@@ -115,7 +115,7 @@ public record Reputation(int current,int seat,String news,List<Row> rows){
             Offer::read,(o,ctx)->{
                 var net=ctx.get();var p=net.getSender();
                 if(p!=null&&realm(o.flag))net.enqueueWork(()->{
-                    var service=Watch.court(p.level);
+                    var service=Watch.court(p.level());
                     if(service==null)return;
                     service.pay(p,o.flag,o.due,o.stamp,o.coin);
                 });

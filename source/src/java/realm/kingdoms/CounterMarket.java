@@ -27,7 +27,7 @@ final class CounterMarket {
     private static boolean reachable(ServerPlayer p,BlockPos pos,Counter c,boolean direct){
         if(!direct)return pos.distToCenterSqr(p.position())<=36;
         var seller=c.merchant();
-        return seller!=null&&seller.level==p.level&&seller.isAlive()&&p.distanceToSqr(seller)<=36;
+        return seller!=null&&seller.level()==p.level()&&seller.isAlive()&&p.distanceToSqr(seller)<=36;
     }
     record Result(TradeStatus status,TradeView view){}
     private record Profile(int score,int discount){}
@@ -51,7 +51,7 @@ final class CounterMarket {
         return new Profile(standing,policy.adjustment(personal));
     }
     private TradeStatus access(ServerPlayer p,BlockPos pos,Counter c,Court court,boolean direct){
-        if(p.level!=world||court==null||court.player(p.getUUID())!=p||!Court.actual(p))return WORLD;
+        if(p.level()!=world||court==null||court.player(p.getUUID())!=p||!Court.actual(p))return WORLD;
         if(p.containerMenu!=p.inventoryMenu||p.isSleeping())return MENU;
         if(!direct&&!Watch.loaded(world,pos,0))return DISTANCE;
         if(c==null||c.merchant()==null)return CLOSED;
@@ -59,7 +59,7 @@ final class CounterMarket {
         if(!reachable(p,pos,c,direct)||direct&&!p.hasLineOfSight(seller))return DISTANCE;
         if(direct&&(!(seller instanceof net.minecraft.world.entity.npc.Villager v)||
             court.map.localResident(v)!=c.site()||!pos.equals(Counters.assigned(court.watch,c.site(),v))))return CHANGED;
-        if(seller.level!=world||seller.isRemoved()||!seller.isAlive()||
+        if(seller.level()!=world||seller.isRemoved()||!seller.isAlive()||
             (!direct&&!Counters.inTown(court,c))||
             world.getEntity(seller.getUUID())!=seller)return CLOSED;
         if(seller.isSleeping())return RESTING;

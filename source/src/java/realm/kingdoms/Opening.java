@@ -13,7 +13,7 @@ import net.minecraft.nbt.visitors.FieldSelector;
 import net.minecraft.server.level.*;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.levelgen.*;
-import net.minecraftforge.event.world.WorldEvent;
+import net.minecraftforge.event.level.LevelEvent;
 
 /** A seed describes terrain, never permission to change an existing world.
  * Forge announces the first spawn before normal chunk decoration. An existing
@@ -32,10 +32,10 @@ enum Opening {
     final String message;
     Opening(String message){this.message=message;}
     static boolean owner(ServerPlayer player,ServerLevel world){
-        return player.level==world&&player.isAlive()&&!player.isRemoved()&&!player.isSpectator()&&Court.owner(player);
+        return player.level()==world&&player.isAlive()&&!player.isRemoved()&&!player.isSpectator()&&Court.owner(player);
     }
-    static void spawn(WorldEvent.CreateSpawnPosition event){
-        if(!(event.getWorld() instanceof ServerLevel w)||w.dimension()!=Level.OVERWORLD||event.getSettings().isInitialized())return;
+    static void spawn(LevelEvent.CreateSpawnPosition event){
+        if(!(event.getLevel() instanceof ServerLevel w)||w.dimension()!=Level.OVERWORLD||event.getSettings().isInitialized())return;
         // Imported worlds sometimes leave the spawn uninitialised despite
         // already having explored chunks. Require a real fresh start.
         var region=BookIO.directory(w).resolveSibling("region");
@@ -75,7 +75,7 @@ enum Opening {
         if(!(g instanceof NoiseBasedChunkGenerator noise))return GENERATOR;
         if(g.getBiomeSource() instanceof net.minecraft.world.level.biome.FixedBiomeSource)return ONE_BIOME;
         if(g.getSeaLevel()!=63||w.getMinBuildHeight()!=-64||w.getMaxBuildHeight()!=320)return HEIGHT;
-        return noise.stable(w.getSeed(),NoiseGeneratorSettings.OVERWORLD)?
+        return noise.stable(NoiseGeneratorSettings.OVERWORLD)?
             ACTIVE:GENERATOR;
     }
     static boolean altered(ServerLevel w){
@@ -84,7 +84,7 @@ enum Opening {
     }
     static Opening check(ServerLevel w,Site.Atlas chart,boolean guard){
         if(chart.broken)return DAMAGED;
-        if(chart.sites.isEmpty())return w.getServer().getWorldData().worldGenSettings().generateFeatures()?ORIGINAL:NO_STRUCTURES;
+        if(chart.sites.isEmpty())return w.getServer().getWorldData().worldGenOptions().generateStructures()?ORIGINAL:NO_STRUCTURES;
         if(guard)return ACTIVE;
         var reason=generator(w);
         if(reason!=ACTIVE)return reason;

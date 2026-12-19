@@ -1,23 +1,20 @@
 package realm.kingdoms.client;
 
-import com.mojang.blaze3d.vertex.PoseStack;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.*;
-import net.minecraft.client.gui.GuiComponent;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.core.BlockPos;
-import net.minecraft.network.chat.TextComponent;
+import net.minecraft.network.chat.Component;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.Level;
-import net.minecraftforge.client.ClientRegistry;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.*;
 import net.minecraftforge.event.TickEvent;
-import net.minecraftforge.event.world.WorldEvent;
+import net.minecraftforge.event.level.LevelEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
-import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
 import org.lwjgl.glfw.GLFW;
 import java.util.List;
 import realm.kingdoms.*;
@@ -43,11 +40,9 @@ public final class Compass {
 
     @Mod.EventBusSubscriber(value=Dist.CLIENT,bus=Mod.EventBusSubscriber.Bus.MOD,modid=Kingdoms.ID)
     public static final class Setup {
-        @SubscribeEvent public static void ready(FMLClientSetupEvent event){
-            event.enqueueWork(()->{
-                key=new KeyMapping("key.dragonkingdoms.atlas",GLFW.GLFW_KEY_J,"key.categories.dragonkingdoms");
-                ClientRegistry.registerKeyBinding(key);
-            });
+        @SubscribeEvent public static void ready(RegisterKeyMappingsEvent event){
+            key=new KeyMapping("key.dragonkingdoms.atlas",GLFW.GLFW_KEY_J,"key.categories.dragonkingdoms");
+            event.register(key);
         }
     }
     static void clear(){
@@ -62,9 +57,9 @@ public final class Compass {
         Gazette.client=null;Reputation.currentBook=null;Chronicle.current=null;TradeView.incoming=null;
         Chronicle.owner=false;Chronicle.launch=Expanse.Launch.UNSIGNED;FrontierBook.reset();
     }
-    @SubscribeEvent public static void leave(ClientPlayerNetworkEvent.LoggedOutEvent event){reset();}
-    @SubscribeEvent public static void unload(WorldEvent.Unload event){
-        if(event.getWorld() instanceof ClientLevel)reset();
+    @SubscribeEvent public static void leave(ClientPlayerNetworkEvent.LoggingOut event){reset();}
+    @SubscribeEvent public static void unload(LevelEvent.Unload event){
+        if(event.getLevel() instanceof ClientLevel)reset();
     }
     private static void arrivalGate(Gazette issue,BlockPos p){
         if(local!=null&&(!local.equals(issue.find(local.key()))||!StreetMap.nearby(local,p))){
@@ -108,13 +103,13 @@ public final class Compass {
         while(key.consumeClick()){
             if(mc.screen!=null)continue;
             if(!overworld||issue==null){
-                mc.player.displayClientMessage(new TextComponent(tr("pending")),true);
+                mc.player.displayClientMessage(Component.literal(tr("pending")),true);
                 continue;
             }
             turn();
             if(issue.chart().isEmpty()){
                 mc.setScreen(new net.minecraft.client.gui.screens.AlertScreen(()->mc.setScreen(null),
-                    new TextComponent(tr("unavailable")),new TextComponent(restriction(issue))));
+                    Component.literal(tr("unavailable")),Component.literal(restriction(issue))));
             }else{
                 if(local!=null)last=local.house();
                 mc.setScreen(new Almanac(issue,local));
@@ -143,8 +138,8 @@ public final class Compass {
             var p=route.stop.block();
             message=tr("check.counter",stop(streets.site,route.stop),p.getX(),p.getY(),p.getZ());
         }
-        mc.player.displayClientMessage(new TextComponent("§6◆ §f"+message),true);
-        mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_CHIME,1.15f,.55f));
+        mc.player.displayClientMessage(Component.literal("§6◆ §f"+message),true);
+        mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_CHIME.value(),1.15f,.55f));
         if(streets!=null&&++leg<itinerary.size())route=streets.new Route(itinerary.get(leg));
         else clear();
     }
@@ -188,8 +183,8 @@ public final class Compass {
     static String direction(BlockPos point){
         return tr("direction."+Math.floorMod((int)Math.round(angle(point)/45),8));
     }
-    @SubscribeEvent public static void ribbon(RenderGameOverlayEvent.Post event){
-        if(event.getType()!=RenderGameOverlayEvent.ElementType.ALL||target<0||Gazette.client==null)return;
+    @SubscribeEvent public static void ribbon(RenderGuiEvent.Post event){
+        if(target<0||Gazette.client==null)return;
         var mc=Minecraft.getInstance();
         if(mc.level==null||mc.player==null||mc.screen!=null||mc.options.hideGui||mc.options.renderDebug||mc.level.dimension()!=Level.OVERWORLD)return;
         var pin=goal();
@@ -204,21 +199,21 @@ public final class Compass {
             if(touring())caption=(leg+1)+"/"+itinerary.size()+"  "+caption;
         }else caption=tr("compass",caption,direction(pin),tr("blocks",distance(pin)));
         double diff=Mth.wrapDegrees(angle(pin)-mc.player.getYRot());
-        PoseStack g=event.getMatrixStack();
+        GuiGraphics g=event.getGuiGraphics();
         int x=mc.getWindow().getGuiScaledWidth()/2,y=9;
         int wanted=Math.max(mc.font.width(caption),mc.font.width(detail));
         float scale=Math.min(1f,(2*x-32f)/Math.max(1,wanted));
         int w=Math.max(60,Math.round(wanted*scale/2)+10);
         int baseline=y+(detail.isEmpty()?11:22);
         OakTheme.hudPlaque(g,x-w-1,y-3,x+w+1,baseline+4);
-        GuiComponent.fill(g,x-w+1,baseline,x+w-1,baseline+1,0xffb57b42);
-        for(int k=-4;k<=4;k++)GuiComponent.fill(g,x+k*13,baseline,x+k*13+1,baseline+(k==0?4:2),IVORY);
+        g.fill(x-w+1,baseline,x+w-1,baseline+1,0xffb57b42);
+        for(int k=-4;k<=4;k++)g.fill(x+k*13,baseline,x+k*13+1,baseline+(k==0?4:2),IVORY);
         int bearing=(int)(x+Mth.clamp(diff/90,-1,1)*(w-4));
-        for(int j=-2;j<=2;j++)GuiComponent.fill(g,bearing-2+Math.abs(j),baseline+j,bearing+3-Math.abs(j),baseline+j+1,OakTheme.COPPER_HI);
-        g.pushPose();g.translate(x,y,0);g.scale(scale,scale,1);
-        GuiComponent.drawCenteredString(g,mc.font,caption,0,0,IVORY);
-        if(!detail.isEmpty())GuiComponent.drawCenteredString(g,mc.font,detail,0,11,GOLD);
-        g.popPose();
-        if(Math.abs(diff)>91)mc.font.drawShadow(g,diff>0?">":"<",x+(diff>0?w-6:-w+2),y,GOLD);
+        for(int j=-2;j<=2;j++)g.fill(bearing-2+Math.abs(j),baseline+j,bearing+3-Math.abs(j),baseline+j+1,OakTheme.COPPER_HI);
+        g.pose().pushPose();g.pose().translate(x,y,0);g.pose().scale(scale,scale,1);
+        g.drawCenteredString(mc.font,caption,0,0,IVORY);
+        if(!detail.isEmpty())g.drawCenteredString(mc.font,detail,0,11,GOLD);
+        g.pose().popPose();
+        if(Math.abs(diff)>91)g.drawString(mc.font,diff>0?">":"<",x+(diff>0?w-6:-w+2),y,GOLD);
     }
 }

@@ -199,7 +199,7 @@ final class TradeBook {
         return f!=null&&f.paidAt>=ticket.relief.paid;
     }
     private boolean externalKnown(ServerPlayer p,Ticket t){
-        if(t.horse!=null)return p.getLevel().getEntity(t.horse) instanceof Horse h&&p.getUUID().equals(h.getOwnerUUID());
+        if(t.horse!=null)return p.serverLevel().getEntity(t.horse) instanceof Horse h&&p.getUUID().equals(h.getOwnerUUID());
         return t.bed==null||p.getSleepingPos().filter(t.bed::equals).isPresent();
     }
     private void acknowledge(UUID player,long id){

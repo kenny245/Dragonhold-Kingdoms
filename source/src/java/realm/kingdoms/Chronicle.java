@@ -70,7 +70,7 @@ public final class Chronicle {
              buf->new Permit(buf.readBoolean()),(p,ctx)->{
                 var net=ctx.get();ServerPlayer sender=net.getSender();
                 if(sender!=null)net.enqueueWork(()->{
-                    Frontier f=Watch.border(sender.getLevel());
+                    Frontier f=Watch.border(sender.serverLevel());
                     if(f!=null)f.toggle(sender,p.granted);
                 });
                 net.setPacketHandled(true);
@@ -78,7 +78,7 @@ public final class Chronicle {
         BUS.registerMessage(2,Decree.class,Chronicle::write,Chronicle::read,(p,ctx)->{
             var net=ctx.get();var sender=net.getSender();
             if(sender!=null)net.enqueueWork(()->{
-                Frontier f=Watch.border(sender.getLevel());
+                Frontier f=Watch.border(sender.serverLevel());
                 if(f!=null)f.order(sender,p);
             });
             net.setPacketHandled(true);

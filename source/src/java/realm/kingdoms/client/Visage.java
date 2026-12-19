@@ -80,7 +80,7 @@ public final class Visage<T extends Mob> extends MobRenderer<T, Citizen<T>> {
     }
     public Visage(EntityRendererProvider.Context ctx){
         super(ctx,new Citizen<>(Citizen.mesh().bakeRoot()),.44f);
-        addLayer(new ItemInHandLayer<>(this));
+        addLayer(new ItemInHandLayer<>(this,ctx.getItemInHandRenderer()));
     }
     @SubscribeEvent
     public static void renderers(EntityRenderersEvent.RegisterRenderers ev){

@@ -1,9 +1,8 @@
 package realm.kingdoms.client;
 
-import com.mojang.blaze3d.vertex.PoseStack;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.Font;
-import net.minecraft.client.gui.GuiComponent;
-import net.minecraft.network.chat.TextComponent;
+import net.minecraft.network.chat.Component;
 import net.minecraft.util.Mth;
 import realm.kingdoms.*;
 
@@ -90,17 +89,17 @@ final class OakTheme {
         return CREST_INK[Crown.safe(house)];
     }
 
-    static void fillRect(PoseStack g,int x,int y,int w,int h,int color){
-        if(w>0&&h>0)GuiComponent.fill(g,x,y,x+w,y+h,color);
+    static void fillRect(GuiGraphics g,int x,int y,int w,int h,int color){
+        if(w>0&&h>0)g.fill(x,y,x+w,y+h,color);
     }
 
-    static void frame(PoseStack g,int x,int y,int w,int h,int border,int fill){
+    static void frame(GuiGraphics g,int x,int y,int w,int h,int border,int fill){
         fillRect(g,x,y,w,h,border);
         fillRect(g,x+1,y+1,w-2,h-2,fill);
     }
 
     /** Carved oak bezel with 4 copper corner rivets and warm cream vellum interior. */
-    static void window(PoseStack g,int w,int h){
+    static void window(GuiGraphics g,int w,int h){
         fillRect(g,-3,-3,w+6,h+6,SHADOW);
         fillRect(g,0,0,w,h,OAK_OUTLINE);
         fillRect(g,1,1,w-2,h-2,OAK_MID);
@@ -128,7 +127,7 @@ final class OakTheme {
         rivet(g,w-7,h-7);
     }
 
-    static void rivet(PoseStack g,int x,int y){
+    static void rivet(GuiGraphics g,int x,int y){
         fillRect(g,x,y,5,5,OAK_OUTLINE);
         fillRect(g,x+1,y+1,3,3,COPPER);
         fillRect(g,x+1,y+1,2,1,COPPER_HI);
@@ -137,11 +136,11 @@ final class OakTheme {
         fillRect(g,x+2,y+3,2,1,COPPER_DARK);
     }
 
-    static void card(PoseStack g,int x,int y,int w,int h){
+    static void card(GuiGraphics g,int x,int y,int w,int h){
         card(g,x,y,w,h,VELLUM_CARD,BORDER_WARM);
     }
 
-    static void card(PoseStack g,int x,int y,int w,int h,int fill,int border){
+    static void card(GuiGraphics g,int x,int y,int w,int h,int fill,int border){
         fillRect(g,x,y,w,h,border);
         fillRect(g,x+1,y+1,w-2,h-2,fill);
         if(w>4&&h>4){
@@ -152,7 +151,7 @@ final class OakTheme {
         }
     }
 
-    static void slot(PoseStack g,int x,int y,int w,int h){
+    static void slot(GuiGraphics g,int x,int y,int w,int h){
         fillRect(g,x,y,w,h,BORDER_WARM);
         fillRect(g,x+1,y+1,w-2,h-2,SLOT_BG);
         fillRect(g,x+1,y+1,w-2,1,SLOT_SHADOW);
@@ -161,7 +160,7 @@ final class OakTheme {
         fillRect(g,x+w-2,y+1,1,h-2,SLOT_HI);
     }
 
-    static void divider(PoseStack g,int x,int y,int w){
+    static void divider(GuiGraphics g,int x,int y,int w){
         fillRect(g,x,y,w,1,BORDER_WARM);
         fillRect(g,x,y+1,w,1,HI_CREAM);
         int cx=x+w/2;
@@ -169,7 +168,7 @@ final class OakTheme {
         fillRect(g,cx,y-1,1,1,COPPER_HI);
     }
 
-    static void row(PoseStack g,int x,int y,int w,int h,boolean selected,boolean hot,boolean alt,int accent){
+    static void row(GuiGraphics g,int x,int y,int w,int h,boolean selected,boolean hot,boolean alt,int accent){
         int bg=selected?VELLUM_SEL:hot?VELLUM_HOVER:alt?VELLUM_ALT:VELLUM_CARD;
         int edge=selected?COPPER_DARK:hot?COPPER:BORDER_WARM;
         frame(g,x,y,w,h,edge,bg);
@@ -177,7 +176,7 @@ final class OakTheme {
     }
 
     /** Chunky Minecraft-style beveled pixel button; returns recommended text color. */
-    static int bevelButton(PoseStack g,int x,int y,int w,int h,Tone tone,boolean hot,boolean active,boolean enabled){
+    static int bevelButton(GuiGraphics g,int x,int y,int w,int h,Tone tone,boolean hot,boolean active,boolean enabled){
         if(!enabled){
             fillRect(g,x,y,w,h,BORDER_WARM);
             fillRect(g,x+1,y+1,w-2,h-2,VELLUM_RECESS);
@@ -216,7 +215,7 @@ final class OakTheme {
     }
 
     /** File-folder style top tab; returns recommended text color. */
-    static int tab(PoseStack g,int x,int y,int w,int h,boolean active,boolean hot){
+    static int tab(GuiGraphics g,int x,int y,int w,int h,boolean active,boolean hot){
         if(active){
             fillRect(g,x,y,w,h,BORDER_DARK);
             fillRect(g,x+1,y+1,w-2,h-1,VELLUM_CARD);
@@ -232,7 +231,7 @@ final class OakTheme {
     }
 
     /** Discrete Minecraft-style pixel-stepped progress bar. */
-    static void pixelBar(PoseStack g,int x,int y,int w,int h,int value,int max,int segments,int fillCol,int hiCol){
+    static void pixelBar(GuiGraphics g,int x,int y,int w,int h,int value,int max,int segments,int fillCol,int hiCol){
         fillRect(g,x,y,w,h,OAK_OUTLINE);
         fillRect(g,x+1,y+1,w-2,h-2,BAR_TRACK);
         int innerW=w-4,innerH=Math.max(1,h-4);
@@ -250,19 +249,19 @@ final class OakTheme {
     }
 
     /** Crisp red urgent alert dot for pending lord letters / petitions. */
-    static void alertBadge(PoseStack g,Font font,int x,int y,int count){
+    static void alertBadge(GuiGraphics g,Font font,int x,int y,int count){
         if(count<=0)return;
         String s=count>9?"!":Integer.toString(count);
         int w=Math.max(9,font.width(s)+4);
         fillRect(g,x,y,w,9,OAK_OUTLINE);
         fillRect(g,x+1,y+1,w-2,7,0xffc93228);
-        font.draw(g,s,x+(w-font.width(s))/2f,y+1,BTN_TEXT);
+        g.drawString(font,s,x+(w-font.width(s))/2,y+1,BTN_TEXT,false);
     }
 
     /** Dark oak floating tooltip clamped safely within the screen canvas. */
-    static void tooltip(PoseStack g,Font font,int mx,int my,int width,int height,String detail){
+    static void tooltip(GuiGraphics g,Font font,int mx,int my,int width,int height,String detail){
         if(detail==null||detail.isBlank())return;
-        var text=new TextComponent(detail);
+        var text=Component.literal(detail);
         var lines=font.split(text,Math.min(264,width-24));
         if(lines.size()*11+20>height)lines=font.split(text,Math.max(80,width-28));
         int w=12;
@@ -272,21 +271,21 @@ final class OakTheme {
         int visible=Math.round(h*scale);
         int x=Mth.clamp(mx-w/2,8,Math.max(8,width-w-8));
         int y=my+13+visible<=height-8?my+13:Math.max(8,my-visible-4);
-        g.pushPose();g.translate(x,y,350);g.scale(scale,scale,1);
+        g.pose().pushPose();g.pose().translate(x,y,350);g.pose().scale(scale,scale,1);
         fillRect(g,-1,-1,w+2,h+2,OAK_OUTLINE);
         frame(g,0,0,w,h,COPPER,TIP_BG);
-        for(int i=0;i<lines.size();i++)font.draw(g,lines.get(i),6,5+i*11,BTN_TEXT);
-        g.popPose();
+        for(int i=0;i<lines.size();i++)g.drawString(font,lines.get(i),6,5+i*11,BTN_TEXT,false);
+        g.pose().popPose();
     }
 
     /** Floating HUD plaque styled in carved oak & copper (Compass / CounterHint). */
-    static void hudPlaque(PoseStack g,int x0,int y0,int x1,int y1){
-        GuiComponent.fill(g,x0-1,y0-1,x1+1,y1+1,0xe0160e08);
-        GuiComponent.fill(g,x0,y0,x1,y1,0xd82a1c12);
-        GuiComponent.fill(g,x0,y0,x1,y0+1,0xee9c6838);
-        GuiComponent.fill(g,x0,y1-1,x1,y1,0xee54351d);
-        GuiComponent.fill(g,x0,y0,x0+1,y1,0xee784e29);
-        GuiComponent.fill(g,x1-1,y0,x1,y1,0xee54351d);
+    static void hudPlaque(GuiGraphics g,int x0,int y0,int x1,int y1){
+        g.fill(x0-1,y0-1,x1+1,y1+1,0xe0160e08);
+        g.fill(x0,y0,x1,y1,0xd82a1c12);
+        g.fill(x0,y0,x1,y0+1,0xee9c6838);
+        g.fill(x0,y1-1,x1,y1,0xee54351d);
+        g.fill(x0,y0,x0+1,y1,0xee784e29);
+        g.fill(x1-1,y0,x1,y1,0xee54351d);
     }
 
     /** Count Dragonhold towns currently waiting on a lord reply or active petition. */

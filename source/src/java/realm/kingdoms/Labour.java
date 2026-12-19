@@ -39,7 +39,7 @@ final class Labour {
                    !Watch.loaded(w,from,10)||!Watch.loaded(w,to,8)||Watch.nearDragon(w,from,18))continue;
                 var u=Kingdoms.PIONEER.get().create(w);if(u==null)return;
                 u.hire(0,Pioneer.PORTER,0,from);u.work(to,"携带行李离乡",false);
-                u.setCustomName(new net.minecraft.network.chat.TextComponent("离乡的橙旗居民"));
+                u.setCustomName(net.minecraft.network.chat.Component.literal("离乡的橙旗居民"));
                 if(w.addFreshEntity(u))gang.put(-1,u);
                 return;
             }
@@ -211,7 +211,7 @@ final class Labour {
     boolean recover(net.minecraft.server.level.ServerPlayer p,Pioneer u){
         var j=f.sim.journey(u.journey);
         if(j==null||!j.alive(u.traveller)||j.claimUntil<=0||j.salvaged!=0||!p.isShiftKeyDown()||
-           !p.getMainHandItem().isEmpty()||p.isSpectator()||p.level!=w||u.level!=w||!u.isAlive()||
+           !p.getMainHandItem().isEmpty()||p.isSpectator()||p.level()!=w||u.level()!=w||!u.isAlive()||
            u.project!=j.base||u.house()!=j.house||j.people==null||!u.getUUID().equals(j.people[u.traveller]))return false;
         var pos=new BlockPos(j.cargoX,j.cargoY,j.cargoZ);
         if(p.distanceToSqr(u)>6*6||pos.distToCenterSqr(p.position())>7*7||pos.distToCenterSqr(u.position())>9*9||
@@ -256,7 +256,7 @@ final class Labour {
             BlockPos aim=hand.blockPosition();
             for(int k=0;k<8;k++){
                 double a=k*.785+Math.PI*i;
-                BlockPos pos=new BlockPos(target.getX()+Math.round(2.3*Math.cos(a)),t.base+1,target.getZ()+Math.round(2.3*Math.sin(a)));
+                BlockPos pos=BlockPos.containing(target.getX()+Math.round(2.3*Math.cos(a)),t.base+1,target.getZ()+Math.round(2.3*Math.sin(a)));
                 if(Watch.loaded(w,pos,1)&&Watch.clear(w,pos)){aim=pos;break;}
             }
             hand.work(aim,t.name+" · "+WORK[t.made+1]+" "+t.stepPct+"%",!wait);
@@ -338,7 +338,7 @@ final class Labour {
             actor.hire(l.from,Pioneer.PORTER,0,feet);
             actor.setUUID(new UUID(0x6361726176616E31L,l.id()));
             actor.carriage=l.id();actor.setHealth(l.health);
-            actor.setCustomName(new net.minecraft.network.chat.TextComponent(Expanse.flag(l.from)+" · 商盟信使"));
+            actor.setCustomName(net.minecraft.network.chat.Component.literal(Expanse.flag(l.from)+" · 商盟信使"));
             if(!w.addFreshEntity(actor))return;
             gang.put(key,actor);
         }
@@ -428,7 +428,7 @@ final class Labour {
                 if(crop.isMaxAge(s)){
                     success=w.setBlock(pos,crop.getStateForAge(1),Masonry.FLAGS);
                 }else if(tick==12){
-                    w.setBlock(pos,crop.getStateForAge(Math.min(crop.getMaxAge(),s.getValue(crop.getAgeProperty())+2)),Masonry.FLAGS);
+                    w.setBlock(pos,crop.getStateForAge(Math.min(crop.getMaxAge(),crop.getAge(s)+2)),Masonry.FLAGS);
                 }
             }else if(j!=1&&s==task.state()){
                 var lower=j==2?Blocks.OAK_SLAB.defaultBlockState():Blocks.COBBLESTONE_SLAB.defaultBlockState();

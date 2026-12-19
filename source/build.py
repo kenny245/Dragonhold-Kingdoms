@@ -1,17 +1,17 @@
-"""Dragonhold Kingdoms • local Forge 1.18.2 / Java 17 build. Output contains our classes and resources only."""
+"""Dragonhold Kingdoms • local Forge 1.20.1 / Java 17 build. Output contains our classes and resources only."""
 from pathlib import Path
 import os,sys,zipfile,hashlib,urllib.request,subprocess as sp,json,tempfile
 ROOT=Path(__file__).resolve().parent
 CACHE=ROOT/'.build'
 LIB=Path(os.environ.get("MC_HOME",ROOT.parent/'.minecraft')).resolve()/'libraries'
 MC=LIB.parent
-ID=os.environ.get('DK_INSTANCE','1.18.2-Forge-Dragonhold')
+ID=os.environ.get('DK_INSTANCE','1.20.1-Forge-Dragonhold')
 INST=MC/'versions'/ID
 VERSION='1.2.53'
-JAR='DragonholdKingdoms-'+VERSION+'-forge-1.18.2.jar'
+JAR='DragonholdKingdoms-'+VERSION+'-forge-1.20.1.jar'
 JDK=Path(os.environ['JAVA_HOME'])/'bin' if os.environ.get('JAVA_HOME') else Path()
-MCP='1.18.2-20220404.173914'
-FORGE='1.18.2-40.3.12'
+MCP='1.20.1-20230612.114412'
+FORGE='1.20.1-47.4.23'
 INPUTS=json.loads((ROOT/'build-inputs.json').read_text(encoding='utf8'))
 CLASSPATH=[LIB/name for name in INPUTS['classpath']]
 
@@ -114,7 +114,7 @@ def assemble():
         dev=CACHE/'main-dev.jar'
         with zipfile.ZipFile(dev,'w') as z:
             for f in sorted((d/'classes').rglob('*.class')):put(z,f.relative_to(d/'classes').as_posix(),f.read_bytes())
-        remap(dev,d/'mod.jar','named','srg',CACHE/'official.jar')
+        remap(dev,d/'mod.jar','named','srg',CACHE/'forge.jar',CACHE/'official.jar')
         with zipfile.ZipFile(d/'dest.jar','w') as z,zipfile.ZipFile(d/'mod.jar') as sub:
             mixin='MixinConfigs: dragonkingdoms.mixins.json\r\n'
             put(z,'META-INF/MANIFEST.MF',('Manifest-Version: 1.0\r\nImplementation-Version: '+VERSION+'\r\n'+mixin+'\r\n').encode())
@@ -226,7 +226,7 @@ def validate(jar):
             raise ValueError('Test entry in mod')
         mixins=json.loads(z.read('dragonkingdoms.mixins.json'))
         if fixtures.intersection(mixins['mixins']):raise ValueError('Test hook in production manifest')
-        if not {'CourtPrice','LocalGossip','SurfaceSpacing','TradeCheck','GenerationLights','VillageSites','StreetCover'}.issubset(mixins['mixins']):raise ValueError('Missing runtime hooks')
+        if not {'CourtPrice','LocalGossip','SurfaceSpacing','TradeCheck','VillageSites','StreetCover'}.issubset(mixins['mixins']):raise ValueError('Missing runtime hooks')
         if ('version="'+VERSION+'"') not in z.read('META-INF/mods.toml').decode():raise ValueError('Wrong release version')
         for c in ('Court','Justice','CourtBook','Reputation','Response','GuardOrder','Quote','Market','Territory',
                   'mixin/CourtPrice','mixin/LocalGossip','mixin/TradeCheck','Mandate','client/Standing','BookIO','Chronicle','Charter','Expanse','Watch','Ledger','Masonry','Causeway','Pioneer','Labour','Frontier','Muster','Claims','ResidentIndex','Census','Landmarks','Retainer','client/FrontierBook'):

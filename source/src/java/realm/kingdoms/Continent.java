@@ -17,17 +17,17 @@ final class Continent {
     static final String NAME="dragonkingdoms_continent";
     private Continent(){}
 
-    static Geography plan(long seed,boolean north,ChunkGenerator g,LevelHeightAccessor height){
-        var initial=north?new net.minecraft.core.BlockPos(0,86,-56):g.climateSampler().findSpawnPosition();
+    static Geography plan(long seed,boolean north,ChunkGenerator g,LevelHeightAccessor height,net.minecraft.world.level.levelgen.RandomState state){
+        var initial=north?new net.minecraft.core.BlockPos(0,86,-56):state.sampler().findSpawnPosition();
         int x=initial.getX(),z=initial.getZ();
         if(Math.abs(x)>2048||Math.abs(z)>2048)x=z=0;
-        var biomes=new BiomeManager(g,BiomeManager.obfuscateSeed(seed));
+        var biomes=new BiomeManager((a,b,c)->g.getBiomeSource().getNoiseBiome(a,b,c,state.sampler()),BiomeManager.obfuscateSeed(seed));
         var sampler=new Geography.Ground(){
             public int height(int a,int b){
-                return g.getBaseHeight(a,b,Heightmap.Types.OCEAN_FLOOR_WG,height)-1;
+                return g.getBaseHeight(a,b,Heightmap.Types.OCEAN_FLOOR_WG,height,state)-1;
             }
             public boolean water(int a,int b,int surface){
-                var column=g.getBaseColumn(a,b,height);
+                var column=g.getBaseColumn(a,b,height,state);
                 return column.getBlock(surface).is(net.minecraft.world.level.block.Blocks.WATER)&&
                     column.getBlock(surface+1).isAir()&&column.getBlock(surface+2).isAir();
             }
@@ -60,7 +60,7 @@ final class Continent {
         Path file=folder.resolve("plan.dat");
         if(Files.notExists(folder,LinkOption.NOFOLLOW_LINKS)){
             long begin=System.nanoTime();
-            var geo=plan(w.getSeed(),north,g,LevelHeightAccessor.create(w.getMinBuildHeight(),w.getHeight()));
+            var geo=plan(w.getSeed(),north,g,LevelHeightAccessor.create(w.getMinBuildHeight(),w.getHeight()),w.getChunkSource().randomState());
             var tag=new CompoundTag();
             tag.putLong("Seed",w.getSeed());
             tag.putInt("Version",Geography.VERSION);
@@ -95,7 +95,7 @@ final class Continent {
         BookIO.require(tag,Tag.TAG_INT_ARRAY,"Sites");
         int version=tag.getInt("Version");
         if(version<1||version>Geography.VERSION||w.getSeed()!=tag.getLong("Seed")||
-                !generator(g).equals(tag.getString("Generator")))throw new IOException("different generator, seed or layout");
+                !generator(g).equals(tag.getString("Generator")))throw new IOException("different generator, seed or layout: "+tag.getString("Generator")+" vs "+generator(g));
         if(tag.contains("Format")||tag.contains("Districts")){
             BookIO.require(tag,Tag.TAG_INT,"Format");
             BookIO.require(tag,Tag.TAG_LONG,"Districts");

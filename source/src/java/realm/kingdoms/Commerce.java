@@ -2,20 +2,20 @@ package realm.kingdoms;
 
 import java.util.*;
 import net.minecraft.core.BlockPos;
-import net.minecraft.network.chat.TranslatableComponent;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.*;
 import net.minecraft.world.*;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.entity.animal.horse.Horse;
-import net.minecraftforge.event.entity.EntityJoinWorldEvent;
+import net.minecraftforge.event.entity.EntityJoinLevelEvent;
 import net.minecraftforge.event.entity.living.LivingDeathEvent;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 import net.minecraftforge.event.server.ServerStoppedEvent;
-import net.minecraftforge.event.world.WorldEvent;
+import net.minecraftforge.event.level.LevelEvent;
 import net.minecraftforge.eventbus.api.EventPriority;
 import static realm.kingdoms.TradeStatus.*;
 
@@ -69,10 +69,10 @@ final class Commerce {
         bus.addListener(EventPriority.NORMAL,false,PlayerEvent.PlayerLoggedOutEvent.class,Commerce::logout);
         bus.addListener(EventPriority.NORMAL,false,PlayerEvent.PlayerChangedDimensionEvent.class,Commerce::close);
         bus.addListener(EventPriority.NORMAL,false,PlayerEvent.Clone.class,Commerce::close);
-        bus.addListener(EventPriority.NORMAL,false,WorldEvent.Save.class,e->{
-            if(current!=null&&current.world==e.getWorld())current.saved=true;
+        bus.addListener(EventPriority.NORMAL,false,LevelEvent.Save.class,e->{
+            if(current!=null&&current.world==e.getLevel())current.saved=true;
         });
-        bus.addListener(EventPriority.LOWEST,false,EntityJoinWorldEvent.class,e->{
+        bus.addListener(EventPriority.LOWEST,false,EntityJoinLevelEvent.class,e->{
             if(e.loadedFromDisk()&&e.getEntity() instanceof Horse horse)witness(horse);
         });
         bus.addListener(EventPriority.LOWEST,false,LivingDeathEvent.class,e->{
@@ -85,7 +85,7 @@ final class Commerce {
     // A paid mount can load and die in another dimension before its owner
     // ever ticks in the overworld. Record the identities while they are known.
     private static void witness(Horse horse){
-        if(!(horse.level instanceof ServerLevel level))return;
+        if(!(horse.level() instanceof ServerLevel level))return;
         var owner=horse.getOwnerUUID();
         if(owner==null)return;
         var id=horse.getUUID();
@@ -98,15 +98,15 @@ final class Commerce {
         });
     }
     private static void close(PlayerEvent event){
-        if(current!=null&&event.getPlayer() instanceof ServerPlayer p)current.close(p.getUUID());
+        if(current!=null&&event.getEntity() instanceof ServerPlayer p)current.close(p.getUUID());
     }
     private static void logout(PlayerEvent.PlayerLoggedOutEvent e){
-        if(current==null||!(e.getPlayer() instanceof ServerPlayer p))return;
+        if(current==null||!(e.getEntity() instanceof ServerPlayer p))return;
         var id=p.getUUID();current.close(id);current.seen.remove(id);current.book.leave(id);
     }
     private static void tick(TickEvent.PlayerTickEvent e){
         if(e.phase!=TickEvent.Phase.END||!(e.player instanceof ServerPlayer p))return;
-        var court=Watch.court(p.level);if(court==null)return;
+        var court=Watch.court(p.level());if(court==null)return;
         var m=market(court.world);var id=p.getUUID();
         if(m.seen.add(id)){
             var result=m.book.recover(p,court);
@@ -127,44 +127,44 @@ final class Commerce {
         event.setCanceled(true);event.setCancellationResult(InteractionResult.SUCCESS);
         if(event.getHand()!=InteractionHand.MAIN_HAND||p.isShiftKeyDown())return true;
         if(!Court.actual(p)){p.displayClientMessage(WORLD.message(),true);return true;}
-        var market=market(p.getLevel());
+        var market=market(p.serverLevel());
         market.close(p.getUUID());
         var pos=Counters.assigned(court.watch,key,seller);
         if(pos==null){
-            p.displayClientMessage(new TranslatableComponent(key==0?"dragonkingdoms.market.home_job":"dragonkingdoms.market.no_shop"),true);
+            p.displayClientMessage(Component.translatable(key==0?"dragonkingdoms.market.home_job":"dragonkingdoms.market.no_shop"),true);
             return true;
         }
         var counter=Counters.findResident(p,pos);
         if(counter==null||counter.site()!=key||counter.merchant()!=seller){
-            p.displayClientMessage(key==0&&counter==null?new TranslatableComponent("dragonkingdoms.market.home_job"):CLOSED.message(),true);
+            p.displayClientMessage(key==0&&counter==null?Component.translatable("dragonkingdoms.market.home_job"):CLOSED.message(),true);
             return true;
         }
         deliver(p,market.openResident(p,pos,counter));
         return true;
     }
     private static void open(PlayerInteractEvent.RightClickBlock event){
-        if(!(event.getPlayer() instanceof ServerPlayer p)||
-            p.isShiftKeyDown()||p.level.dimension()!=net.minecraft.world.level.Level.OVERWORLD)return;
+        if(!(event.getEntity() instanceof ServerPlayer p)||
+            p.isShiftKeyDown()||p.level().dimension()!=net.minecraft.world.level.Level.OVERWORLD)return;
         BlockPos pos=event.getPos().immutable();
-        if(pos.distToCenterSqr(p.position())>36||!Watch.loaded(p.getLevel(),pos,0))return;
+        if(pos.distToCenterSqr(p.position())>36||!Watch.loaded(p.serverLevel(),pos,0))return;
         Counter counter=Counters.find(p,pos);
         if(counter==null)return;
         event.setCanceled(true);event.setCancellationResult(InteractionResult.SUCCESS);
         if(event.getHand()!=InteractionHand.MAIN_HAND)return;
         var seller=counter.merchant();
-        if(counter.site()!=0||seller instanceof Villager v&&Watch.court(p.level).map.localResident(v)==0){
-            if(!Counters.inTown(Watch.court(p.level),counter))
+        if(counter.site()!=0||seller instanceof Villager v&&Watch.court(p.level()).map.localResident(v)==0){
+            if(!Counters.inTown(Watch.court(p.level()),counter))
                 p.displayClientMessage(CLOSED.message(),true);
-            else p.displayClientMessage(new TranslatableComponent("dragonkingdoms.market.keeper",
+            else p.displayClientMessage(Component.translatable("dragonkingdoms.market.keeper",
                 seller.getDisplayName(),seller.getBlockX(),seller.getBlockY(),seller.getBlockZ()),true);
             return;
         }
-        var result=market(p.getLevel()).open(p,pos,counter);
+        var result=market(p.serverLevel()).open(p,pos,counter);
         deliver(p,result);
     }
     static void chart(ServerPlayer p){
-        if(!Court.actual(p)||Watch.court(p.level)==null){p.displayClientMessage(WORLD.message(),true);return;}
-        deliver(p,market(p.getLevel()).chart(p));
+        if(!Court.actual(p)||Watch.court(p.level())==null){p.displayClientMessage(WORLD.message(),true);return;}
+        deliver(p,market(p.serverLevel()).chart(p));
     }
     private static void deliver(ServerPlayer p,CounterMarket.Result result){
         if(result==null)return;
@@ -173,7 +173,7 @@ final class Commerce {
     }
     static void handle(ServerPlayer p,TradeView.Request action){
         var market=current;
-        if(market==null||market.world!=p.level)return;
+        if(market==null||market.world!=p.level())return;
         var session=market.session(p);
         if(action.choice()==TradeView.CLOSE){
             if(session!=null&&session.view().session()==action.session())market.close(p.getUUID());

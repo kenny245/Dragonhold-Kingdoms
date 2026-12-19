@@ -1,5 +1,5 @@
 modLoader="javafml"
-loaderVersion="[40,41)"
+loaderVersion="[47,48)"
 license="MIT"
 [[mods]]
 modId="dragonkingdoms"
@@ -11,12 +11,12 @@ description='''Seven crowns, three free companies and the orange banner of Drago
 [[dependencies.dragonkingdoms]]
 modId="minecraft"
 mandatory=true
-versionRange="[1.18.2]"
+versionRange="[1.20.1]"
 ordering="NONE"
 side="BOTH"
 [[dependencies.dragonkingdoms]]
 modId="forge"
 mandatory=true
-versionRange="[40.2,41)"
+versionRange="[47.1,48)"
 ordering="NONE"
 side="BOTH"

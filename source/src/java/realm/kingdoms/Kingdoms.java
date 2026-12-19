@@ -8,7 +8,7 @@ import net.minecraftforge.event.entity.EntityAttributeCreationEvent;
 @Mod(Kingdoms.ID)
 public final class Kingdoms {
     public static final String ID="dragonkingdoms";
-    private static final DeferredRegister<EntityType<?>> TROOPS=DeferredRegister.create(ForgeRegistries.ENTITIES,ID);
+    private static final DeferredRegister<EntityType<?>> TROOPS=DeferredRegister.create(ForgeRegistries.ENTITY_TYPES,ID);
     public static final RegistryObject<EntityType<Retainer>> RETAINER=TROOPS.register("retainer",()->
             EntityType.Builder.<Retainer>of(Retainer::new,MobCategory.MISC).sized(.6f,1.92f).clientTrackingRange(6)
                 .noSummon().noSave().updateInterval(3).build(ID+":retainer"));

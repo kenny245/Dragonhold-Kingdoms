@@ -1,10 +1,10 @@
 package realm.kingdoms.client;
 
-import com.mojang.blaze3d.vertex.PoseStack;
+import net.minecraft.client.gui.GuiGraphics;
 import java.util.*;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.network.chat.TextComponent;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.level.Level;
 import org.lwjgl.glfw.GLFW;
 import realm.kingdoms.*;
@@ -31,7 +31,7 @@ public final class RoyalBook extends Screen {
     private String tip="",notice="";
 
     private RoyalBook(Screen back,int house,Section section){
-        super(new TextComponent(words("王廷 · 历代与外交","Royal court · History and diplomacy")));
+        super(Component.literal(words("王廷 · 历代与外交","Royal court · History and diplomacy")));
         this.back=back;this.house=house;this.section=section;
         partner=house==0?1:0;
         level=Minecraft.getInstance().level;
@@ -44,8 +44,8 @@ public final class RoyalBook extends Screen {
         turn();
         if(mc.level==null||mc.level.dimension()!=Level.OVERWORLD){
             mc.setScreen(new net.minecraft.client.gui.screens.AlertScreen(()->mc.setScreen(back),
-                new TextComponent(words("王廷","Royal court")),
-                new TextComponent(words("请回到主世界查看王廷文书。","Return to the Overworld to read court papers."))));
+                Component.literal(words("王廷","Royal court")),
+                Component.literal(words("请回到主世界查看王廷文书。","Return to the Overworld to read court papers."))));
         }else mc.setScreen(new RoyalBook(back,house,section));
     }
     private boolean here(){
@@ -130,32 +130,32 @@ public final class RoyalBook extends Screen {
         flash(target<0?words("指引已清除","Waypoint cleared"):
             words("正在指引 · ","Waypoint · ")+(city?realm(house):t.name));
     }
-    private void line(PoseStack g,String text,int x,int y,int w,int color){
+    private void line(GuiGraphics g,String text,int x,int y,int w,int color){
         int width=font.width(text);
-        if(width<=w){font.draw(g,text,x,y,color);return;}
+        if(width<=w){g.drawString(font,text,x,y,color,false);return;}
         float s=(float)w/width;
-        g.pushPose();g.translate(x,y+(1-s)*4,0);g.scale(s,s,1);font.draw(g,text,0,0,color);g.popPose();
+        g.pose().pushPose();g.pose().translate(x,y+(1-s)*4,0);g.pose().scale(s,s,1);g.drawString(font,text,0,0,color,false);g.pose().popPose();
         if(in(mx,my,x,y-2,w,13))tip=text;
     }
-    private void paragraph(PoseStack g,String text,int x,int y,int w,int h,int color){
-        var lines=font.split(new TextComponent(text),w);
+    private void paragraph(GuiGraphics g,String text,int x,int y,int w,int h,int color){
+        var lines=font.split(Component.literal(text),w);
         float s=Math.min(1f,h/(12f*Math.max(1,lines.size())));
-        g.pushPose();g.translate(x,y,0);g.scale(s,s,1);
+        g.pose().pushPose();g.pose().translate(x,y,0);g.pose().scale(s,s,1);
         int i=0;
-        for(var part:lines)font.draw(g,part,0,12*i++,color);
-        g.popPose();
+        for(var part:lines)g.drawString(font,part,0,12*i++,color,false);
+        g.pose().popPose();
         if(s<1&&in(mx,my,x,y,w,h))tip=text;
     }
-    private void button(PoseStack g,int x,int y,int w,String label,boolean selected,Runnable click){
+    private void button(GuiGraphics g,int x,int y,int w,String label,boolean selected,Runnable click){
         button(g,x,y,w,label,OakTheme.Tone.OAK,selected,click);
     }
-    private void button(PoseStack g,int x,int y,int w,String label,OakTheme.Tone tone,boolean selected,Runnable click){
+    private void button(GuiGraphics g,int x,int y,int w,String label,OakTheme.Tone tone,boolean selected,Runnable click){
         boolean hot=in(mx,my,x,y,w,16);
         int fg=OakTheme.bevelButton(g,x,y,w,16,tone,hot,selected,click!=null);
         line(g,label,x+Math.max(4,(w-font.width(label))/2),y+4,w-8,fg);
         if(click!=null)hits.add(new Hit(x,y,w,16,click));
     }
-    private void header(PoseStack g){
+    private void header(GuiGraphics g){
         line(g,words("王朝与外交 · ","Court · ")+realm(house),15,21,136,OakTheme.crestInk(house));
         for(int i=0;i<8;i++){
             int h=i,x=154+i*26;
@@ -176,7 +176,7 @@ public final class RoyalBook extends Screen {
             hits.add(new Hit(tx,43,89,17,()->select(house,tab)));
         }
     }
-    private void throne(PoseStack g,Throne t){
+    private void throne(GuiGraphics g,Throne t){
         boolean regency=t.until()>0;
         String holder=house==0?player():t.holder().isEmpty()?words("王廷议会","Royal council"):t.holder();
         OakTheme.card(g,14,67,219,168,OakTheme.VELLUM_CARD,OakTheme.BORDER_WARM);
@@ -238,7 +238,7 @@ public final class RoyalBook extends Screen {
         sending=true;age=0;hits.clear();
         RoyalWire.submit(page,confirm);clearConfirmation();
     }
-    private void treaties(PoseStack g,Treaties t){
+    private void treaties(GuiGraphics g,Treaties t){
         OakTheme.card(g,14,67,148,168,OakTheme.VELLUM_RECESS,OakTheme.BORDER_WARM);
         int y=74;
         for(var info:t.links()){
@@ -296,9 +296,9 @@ public final class RoyalBook extends Screen {
             177,206,286,blocked.isEmpty()?OakTheme.INK_MUTE:OakTheme.INK_CRIMSON);
         line(g,words("个人声望、通缉与赔礼请到「各国关系」办理。","For personal standing & relief, open Relations."),177,220,286,OakTheme.INK_SOFT);
     }
-    private void confirmation(PoseStack g,Treaties t){
+    private void confirmation(GuiGraphics g,Treaties t){
         hits.clear();tip="";
-        fill(g,6,6,W-6,H-6,0xa0160e08);
+        g.fill(6,6,W-6,H-6,0xa0160e08);
         boolean breach=confirm==Action.EMBARGO;
         var choice=confirm==Action.ACCEPT?t.letter().term():confirm;
         OakTheme.card(g,58,44,372,179,breach?OakTheme.VELLUM_WARN:OakTheme.VELLUM_CARD,breach?OakTheme.INK_CRIMSON:OakTheme.BORDER_DARK);
@@ -315,7 +315,7 @@ public final class RoyalBook extends Screen {
         button(g,251,195,164,breach?words("确认撕毁条约  Enter","Break pact  Enter"):words("确认签署  Enter","Confirm  Enter"),
             breach?OakTheme.Tone.CRIMSON:OakTheme.Tone.EMERALD,true,this::sign);
     }
-    private void history(PoseStack g,History h){
+    private void history(GuiGraphics g,History h){
         button(g,14,66,156,"F  "+(dynasty==ALL?words("全部王朝","All dynasties"):dynasty(house,dynasty)),
             OakTheme.Tone.CREAM,dynasty!=ALL,this::filter);
         line(g,h.legacy()?unknown():words("最新在前 · 点击可导航前往","Newest first · Click to navigate"),177,70,151,OakTheme.INK_MUTE);
@@ -349,7 +349,7 @@ public final class RoyalBook extends Screen {
             hits.add(new Hit(14,y,459,22,()->{row=selected;mark(site);}));
         }
     }
-    private void digest(PoseStack g,Digest data){
+    private void digest(GuiGraphics g,Digest data){
         OakTheme.card(g,14,67,459,168,OakTheme.VELLUM_CARD,OakTheme.BORDER_WARM);
         line(g,words("各国详记近 12 任君主与 24 项大事，更早的归入总览。",
             "Recent 12 reigns and 24 milestones are kept in full; older history is summarized."),25,80,435,OakTheme.INK_GOLD);
@@ -376,11 +376,11 @@ public final class RoyalBook extends Screen {
                 "↑ ↓ entry · Enter waypoint · F dynasty · PgUp / PgDn pages");
         };
     }
-    @Override public void render(PoseStack g,int x,int y,float partial){
+    @Override public void render(GuiGraphics g,int x,int y,float partial){
         if(!here()){onClose();return;}
         mx=(int)((x-ox)/scale);my=(int)((y-oy)/scale);hits.clear();tip="";
         renderBackground(g);
-        g.pushPose();g.translate(ox,oy,0);g.scale(scale,scale,1);
+        g.pose().pushPose();g.pose().translate(ox,oy,0);g.pose().scale(scale,scale,1);
         OakTheme.window(g,W,H);
         header(g);
         if(page==null||sending){
@@ -394,7 +394,7 @@ public final class RoyalBook extends Screen {
         if(page!=null)line(g,watch(page.turn()),376,245,96,OakTheme.INK_SOFT);
         if(confirm!=null&&page!=null&&page.content() instanceof Treaties t)confirmation(g,t);
         OakTheme.tooltip(g,font,mx,my,W,H,tip);
-        g.popPose();
+        g.pose().popPose();
     }
     @Override public boolean mouseClicked(double xx,double yy,int button){
         if(button>1&&key.matchesMouse(button)){onClose();return true;}

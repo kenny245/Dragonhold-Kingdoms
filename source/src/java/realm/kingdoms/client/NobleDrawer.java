@@ -1,10 +1,10 @@
 package realm.kingdoms.client;
 
-import com.mojang.blaze3d.vertex.PoseStack;
+import net.minecraft.client.gui.GuiGraphics;
 import java.util.*;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.network.chat.TextComponent;
+import net.minecraft.network.chat.Component;
 import org.lwjgl.glfw.GLFW;
 import realm.kingdoms.*;
 import static realm.kingdoms.Decree.Action.*;
@@ -27,7 +27,7 @@ final class NobleDrawer extends Screen {
     private String pendingLabel="",tip="";
 
     NobleDrawer(int house,int memberId){
-        super(new TextComponent(ui("court.title")));
+        super(Component.literal(ui("court.title")));
         this.house=house;
         this.memberId=memberId;
     }
@@ -48,14 +48,14 @@ final class NobleDrawer extends Screen {
 
     private boolean allowed(){return house==Crown.HOME&&Chronicle.owner;}
 
-    private void drawWrapped(PoseStack g,String text,int x,int y,int w,int maxLines,int color){
-        var lines=font.split(new TextComponent(text),w);
+    private void drawWrapped(GuiGraphics g,String text,int x,int y,int w,int maxLines,int color){
+        var lines=font.split(Component.literal(text),w);
         int shown=Math.min(maxLines,lines.size());
-        for(int i=0;i<shown;i++)font.draw(g,lines.get(i),x,y+i*10,color);
+        for(int i=0;i<shown;i++)g.drawString(font,lines.get(i),x,y+i*10,color,false);
         if(lines.size()>maxLines&&in(mx,my,x,y,w,maxLines*10))tip=text;
     }
 
-    private void drawBtn(PoseStack g,int x,int y,int w,int h,String label,Tone tone,boolean active,Runnable click){
+    private void drawBtn(GuiGraphics g,int x,int y,int w,int h,String label,Tone tone,boolean active,Runnable click){
         boolean enabled=click!=null,hot=enabled&&in(mx,my,x,y,w,h);
         int fg=bevelButton(g,x,y,w,h,tone,hot,active,enabled);
         var ink=new DeskText(font,mx,my);
@@ -63,7 +63,7 @@ final class NobleDrawer extends Screen {
         if(enabled)hits.add(new Hit(x,y,w,h,click));
     }
 
-    private void decreeBtn(PoseStack g,Expanse m,int x,int y,int w,String label,Tone tone,Decree req){
+    private void decreeBtn(GuiGraphics g,Expanse m,int x,int y,int w,String label,Tone tone,Decree req){
         String refusal=allowed()?req.refusal(m,house):ui("court.refuse");
         if(!refusal.isEmpty()){
             drawBtn(g,x,y,w,17,label,tone,false,null);
@@ -113,7 +113,7 @@ final class NobleDrawer extends Screen {
             : "\""+motto+"\" Welcome to our halls, traveller.";
     }
 
-    @Override public void render(PoseStack g,int mouseX,int mouseY,float partial){
+    @Override public void render(GuiGraphics g,int mouseX,int mouseY,float partial){
         var m=Chronicle.current;
         if(m==null||house<0||house>=m.realms.length){onClose();return;}
         var peers=m.realms[house].peers;
@@ -126,9 +126,9 @@ final class NobleDrawer extends Screen {
         var ink=new DeskText(font,mx,my);
 
         // Intentionally NO renderBackground(g): keep the live 3D Minecraft courtyard visible!
-        g.pushPose();
-        g.translate(ox,oy,0);
-        g.scale(scale,scale,1);
+        g.pose().pushPose();
+        g.pose().translate(ox,oy,0);
+        g.pose().scale(scale,scale,1);
 
         window(g,W,H);
 
@@ -236,7 +236,7 @@ final class NobleDrawer extends Screen {
         ink.mid(g,foot,W/2,H-20,W-24,pending!=null?INK_CRIMSON:INK_MUTE);
 
         OakTheme.tooltip(g,font,mx,my,W,H,tip);
-        g.popPose();
+        g.pose().popPose();
     }
 
     @Override public boolean mouseClicked(double x,double y,int button){

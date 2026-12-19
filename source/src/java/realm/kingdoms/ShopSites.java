@@ -6,9 +6,9 @@ import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.level.chunk.LevelChunk;
-import net.minecraftforge.event.world.ChunkDataEvent;
-import net.minecraftforge.event.world.ChunkEvent;
-import net.minecraftforge.event.world.WorldEvent;
+import net.minecraftforge.event.level.ChunkDataEvent;
+import net.minecraftforge.event.level.ChunkEvent;
+import net.minecraftforge.event.level.LevelEvent;
 import net.minecraftforge.eventbus.api.IEventBus;
 
 /** A registered merchant can walk farther than the server's view distance.
@@ -36,8 +36,8 @@ final class ShopSites {
     }
     // Vanilla saves the census before the chunks. Flush changes made by the
     // chunk save callbacks in this same save cycle, including server shutdown.
-    private static void afterSave(WorldEvent.Save e){
-        if(!(e.getWorld() instanceof ServerLevel world))return;
+    private static void afterSave(LevelEvent.Save e){
+        if(!(e.getLevel() instanceof ServerLevel world))return;
         var court=Watch.court(world);
         if(court!=null&&court.watch.book.isDirty())
             court.watch.book.save(BookIO.directory(world).resolve(Census.KEY+".dat").toFile());

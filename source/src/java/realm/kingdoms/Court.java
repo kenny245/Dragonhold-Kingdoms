@@ -3,8 +3,7 @@ package realm.kingdoms;
 import java.util.*;
 import net.minecraft.core.*;
 import net.minecraft.core.particles.ParticleTypes;
-import net.minecraft.network.chat.TextComponent;
-import net.minecraft.network.chat.TranslatableComponent;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.*;
 import net.minecraft.world.*;
 import net.minecraft.world.damagesource.DamageSource;
@@ -75,19 +74,19 @@ final class Court implements Justice.Sink {
     static void register(){
         var bus=MinecraftForge.EVENT_BUS;
         bus.addListener(EventPriority.LOWEST,false,AttackEntityEvent.class,e->{
-            var c=Watch.court(e.getPlayer().level);
-            if(c!=null&&e.getPlayer() instanceof ServerPlayer p&&actual(p)){
+            var c=Watch.court(e.getEntity().level());
+            if(c!=null&&e.getEntity() instanceof ServerPlayer p&&actual(p)){
                 boolean friendly=c.intruder(e.getTarget())!=null||e.getTarget() instanceof Retainer r&&r.house()==Crown.WOLVES;
                 c.hands.put(p.getUUID(),new Hand(c.time(),++c.handId,friendly));
             }
         });
         bus.addListener(EventPriority.LOWEST,false,LivingDamageEvent.class,e->{
-            LivingEntity v=e.getEntityLiving();
-            if(!(v.level instanceof ServerLevel w))return;
+            LivingEntity v=e.getEntity();
+            if(!(v.level() instanceof ServerLevel w))return;
             var c=Watch.court(w);if(c!=null&&e.getAmount()>0&&Float.isFinite(e.getAmount()))c.damage(v,e.getSource(),e.getAmount());
         });
         bus.addListener(EventPriority.LOWEST,false,LivingDeathEvent.class,e->{
-            var v=e.getEntityLiving();if(!(v.level instanceof ServerLevel w))return;
+            var v=e.getEntity();if(!(v.level() instanceof ServerLevel w))return;
             // Only residents take their home record across dimensions.
             // Keep interactions, combat reports and alerts local to the overworld.
             var main=w.getServer().overworld();
@@ -106,27 +105,27 @@ final class Court implements Justice.Sink {
                 c.damage(v,e.getSource(),Math.max(v.getMaxHealth(),1));
         });
         bus.addListener(EventPriority.HIGH,false,PlayerInteractEvent.EntityInteract.class,e->{
-            if(!(e.getPlayer() instanceof ServerPlayer p)||!(e.getTarget() instanceof LivingEntity v)||!citizen(v))return;
-            var c=Watch.court(p.level);
+            if(!(e.getEntity() instanceof ServerPlayer p)||!(e.getTarget() instanceof LivingEntity v)||!citizen(v))return;
+            var c=Watch.court(p.level());
             if(c!=null&&!p.isSpectator()&&p.isAlive()&&!p.isRemoved())c.interact(e,p,v);
         });
         bus.addListener(EventPriority.LOWEST,false,PlayerContainerEvent.Open.class,e->{
-            if(e.getPlayer() instanceof ServerPlayer p){
-                var c=Watch.court(p.level);if(c!=null)c.market.open(p,e.getContainer());
+            if(e.getEntity() instanceof ServerPlayer p){
+                var c=Watch.court(p.level());if(c!=null)c.market.open(p,e.getContainer());
             }
         });
         bus.addListener(EventPriority.LOWEST,false,PlayerContainerEvent.Close.class,e->{
-            if(e.getPlayer() instanceof ServerPlayer p){
-                var c=Watch.court(p.level);if(c!=null)c.market.close(p.getUUID());
+            if(e.getEntity() instanceof ServerPlayer p){
+                var c=Watch.court(p.level());if(c!=null)c.market.close(p.getUUID());
             }
         });
     }
     static boolean actual(ServerPlayer p){
-        return !p.isSpectator()&&!p.isCreative()&&p.isAlive()&&!p.isRemoved()&&p.level.dimension()==Level.OVERWORLD;
+        return !p.isSpectator()&&!p.isCreative()&&p.isAlive()&&!p.isRemoved()&&p.level().dimension()==Level.OVERWORLD;
     }
     static ServerPlayer attacker(DamageSource ds){
         if(!(ds.getEntity() instanceof ServerPlayer p)||p.isCreative()||p.isSpectator()||
-           p.level.dimension()!=Level.OVERWORLD||"thorns".equals(ds.getMsgId()))return null;
+           p.level().dimension()!=Level.OVERWORLD||"thorns".equals(ds.getMsgId()))return null;
         var direct=ds.getDirectEntity();
         if(direct==p)return p;
         if(direct instanceof Projectile shot&&shot.getOwner()==p)return p;
@@ -139,7 +138,7 @@ final class Court implements Justice.Sink {
     }
     static boolean wildDragon(Entity e){
         if(e instanceof TamableAnimal a&&a.isTame())return false;
-        var id=ForgeRegistries.ENTITIES.getKey(e.getType());
+        var id=ForgeRegistries.ENTITY_TYPES.getKey(e.getType());
         return id!=null&&id.getNamespace().equals("iceandfire")&&id.getPath().endsWith("_dragon");
     }
     long time(){return world.getGameTime();}
@@ -196,7 +195,7 @@ final class Court implements Justice.Sink {
             return;
         }
         var p=attacker(source);
-        if(p==null||p.level!=world)return;
+        if(p==null||p.level()!=world)return;
         lastFought.put(p.getUUID(),now);
         var answer=defence.get(v.getUUID());
         if(v instanceof Retainer r&&(answer!=null&&p.getUUID().equals(answer.victim)&&answer.expires>now||
@@ -305,11 +304,11 @@ final class Court implements Justice.Sink {
     }
 
     void chat(ServerPlayer p,String text){
-        if(p!=null)p.displayClientMessage(new TextComponent("§6◆ §e王国纪事 §8· §f"+text),false);
+        if(p!=null)p.displayClientMessage(Component.literal("§6◆ §e王国纪事 §8· §f"+text),false);
     }
     void hint(ServerPlayer p,String text,int cooldown){
         if(p==null||!actual(p)||time()<lastHint.getOrDefault(p.getUUID(),OLD))return;
-        p.displayClientMessage(new TextComponent(text),true);
+        p.displayClientMessage(Component.literal(text),true);
         lastHint.put(p.getUUID(),time()+cooldown);
     }
     @Override public void send(Event e){
@@ -387,12 +386,12 @@ final class Court implements Justice.Sink {
     // Replaying an old quote after its cooldown cannot pay a second instalment.
     void pay(ServerPlayer p,int h,int quotedDebt,long stamp){pay(p,h,quotedDebt,stamp,false);}
     void pay(ServerPlayer p,int h,int quotedDebt,long stamp,boolean coin){
-        if(!owner(p)||p.level!=world||!realm(h))return;
+        if(!owner(p)||p.level()!=world||!realm(h))return;
         var ready=Commerce.market(world).book.recover(p,this);
         if(ready!=TradeStatus.OK){p.displayClientMessage(ready.message(),false);return;}
         var f=law.peek(p.getUUID(),h);
         if(f==null||!f.matches(quotedDebt,stamp)){
-            p.displayClientMessage(new TranslatableComponent("dragonkingdoms.relief.changed"),false);update=true;return;
+            p.displayClientMessage(Component.translatable("dragonkingdoms.relief.changed"),false);update=true;return;
         }
         relief(p,h,coin);
     }
@@ -403,7 +402,7 @@ final class Court implements Justice.Sink {
         }
     }
     Payment payment(ServerPlayer p,int h){
-        if(!actual(p)||p.level!=world||!realm(h))return Payment.denied(Advice.SURVIVAL);
+        if(!actual(p)||p.level()!=world||!realm(h))return Payment.denied(Advice.SURVIVAL);
         if(!atPeace(p)){
             long end=calmAt(p);refreshAt(end);
             return end>time()?Payment.denied(Advice.COMBAT,Recovery.seconds(end,time())):Payment.denied(Advice.PURSUIT);
@@ -427,7 +426,7 @@ final class Court implements Justice.Sink {
         var decision=payment(p,h);
         if(!(coin?decision.coins:decision.allowed)){
             if(coin&&decision.coinStatus!=TradeStatus.UNAVAILABLE)p.displayClientMessage(decision.coinStatus.message(),false);
-            else p.displayClientMessage(new TranslatableComponent("dragonkingdoms.relief.denied",decision.advice.message()),false);
+            else p.displayClientMessage(Component.translatable("dragonkingdoms.relief.denied",decision.advice.message()),false);
             update=true;return;
         }
         var result=Commerce.relief(this,p,h,coin);

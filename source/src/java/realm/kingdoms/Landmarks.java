@@ -6,7 +6,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.block.*;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.BedPart;
-import net.minecraft.world.entity.ai.village.poi.PoiType;
+import net.minecraft.world.entity.ai.village.poi.PoiTypes;
 
 /** Several independent physical landmarks, never a single indestructible registry brick.
  * Sample only loaded chunks. Functional beds and patrol routes are assessed separately. */
@@ -40,7 +40,7 @@ final class Landmarks {
                 for(int i=0;i<col.states.length;i++){
                     if(col.heights[i]<1||col.heights[i]>14)continue;
                     var state=plan.palette[col.states[i]];
-                    if(!state.getMaterial().isSolid()||state.hasBlockEntity()||Masonry.filler(state)||Masonry.cover(state))continue;
+                    if(!state.isSolid()||state.hasBlockEntity()||Masonry.filler(state)||Masonry.cover(state))continue;
                     parts.put(key,new Anchor(site.at(x,col.heights[i],z),state.getBlock()));break;
                 }
             }
@@ -59,7 +59,7 @@ final class Landmarks {
     }
     static boolean workstation(Blueprint.Bed b,BlockState desk){
         var type=Scriptorium.profession(b.job(),desk.getBlock());
-        return type!=null&&PoiType.forState(desk).orElse(null)==type.getJobPoiType();
+        return type!=null&&PoiTypes.forState(desk).filter(type.heldJobSite()).isPresent();
     }
     static boolean post(ServerLevel w,BlockPos a,BlockPos b){
         return Watch.loaded(w,a,1)&&Watch.loaded(w,b,1)&&Watch.clear(w,a)&&Watch.clear(w,b);

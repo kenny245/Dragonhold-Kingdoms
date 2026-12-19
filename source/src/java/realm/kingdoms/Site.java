@@ -99,7 +99,7 @@ public record Site(int house,int type,int x,int y,int z,int turn,int variant,boo
             home=seed==Crown.NORTHWIND&&Opening.generator(level)==Opening.ACTIVE&&
                 (!altered||java.nio.file.Files.isRegularFile(BookIO.directory(level).resolve("dragonhold.guard")));
             List<Site> world=new ArrayList<>();
-            if(!level.getServer().getWorldData().worldGenSettings().generateFeatures()||seed==26751987L&&!recording){
+            if(!level.getServer().getWorldData().worldGenOptions().generateStructures()||seed==26751987L&&!recording){
                 sites=List.of();
                 return;
             }
@@ -170,7 +170,7 @@ public record Site(int house,int type,int x,int y,int z,int turn,int variant,boo
             double offset=.007*Math.hypot(x-base.x,z-base.z);
             double metric=0;
             for(int n=0;n<5;n++){
-                int h=g.getBaseHeight(x+(n==0?0:n%2==0?r:-r),z+(n==0?0:n<3?r:-r),Heightmap.Types.OCEAN_FLOOR_WG,world)-1;
+                int h=g.getBaseHeight(x+(n==0?0:n%2==0?r:-r),z+(n==0?0:n<3?r:-r),Heightmap.Types.OCEAN_FLOOR_WG,world,world.getChunkSource().randomState())-1;
                 lower=Math.min(lower,h);upper=Math.max(upper,h);avg+=h;
                 // Extra samples can only widen the range or lower the coast.
                 // Reject a losing plot early without changing old atlas ties.
@@ -189,7 +189,7 @@ public record Site(int house,int type,int x,int y,int z,int turn,int variant,boo
                 if(ok)break;
                 x+=256;
             }
-            best=new Site(base.house,base.type,x,Math.max(g.getSeaLevel(),g.getBaseHeight(x,z,Heightmap.Types.OCEAN_FLOOR_WG,world)-1),z,base.turn);
+            best=new Site(base.house,base.type,x,Math.max(g.getSeaLevel(),g.getBaseHeight(x,z,Heightmap.Types.OCEAN_FLOOR_WG,world,world.getChunkSource().randomState())-1),z,base.turn);
         }
         return best;
     }

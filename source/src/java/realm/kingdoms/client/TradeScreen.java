@@ -1,14 +1,14 @@
 package realm.kingdoms.client;
+import net.minecraft.core.registries.BuiltInRegistries;
 
 import java.util.*;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.vertex.PoseStack;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.resources.language.I18n;
-import net.minecraft.core.Registry;
-import net.minecraft.network.chat.TextComponent;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.item.*;
@@ -43,12 +43,12 @@ public final class TradeScreen extends Screen {
         return report.site()<128?AtlasNames.tr("place."+report.site()):report.label();
     }
     private TradeScreen(TradeView view){
-        super(new TextComponent(tr("title")));
+        super(Component.literal(tr("title")));
         report=view;
         int first=view.chart()?3:view.wallet()==0&&has(1)?1:has(0)?0:has(1)?1:2;
         selectTab(first);
     }
-    @SubscribeEvent public static void logout(ClientPlayerNetworkEvent.LoggedOutEvent event){TradeView.incoming=null;}
+    @SubscribeEvent public static void logout(ClientPlayerNetworkEvent.LoggingOut event){TradeView.incoming=null;}
     @SubscribeEvent public static void receive(TickEvent.ClientTickEvent event){
         if(event.phase!=TickEvent.Phase.END)return;
         var view=TradeView.incoming;if(view==null)return;
@@ -219,53 +219,49 @@ public final class TradeScreen extends Screen {
         return true;
     }
 
-    private void box(PoseStack g,int x,int y,int w,int h,int color){fill(g,x,y,x+w,y+h,color);}
-    private void frame(PoseStack g,int x,int y,int w,int h,int edge,int color){
+    private void box(GuiGraphics g,int x,int y,int w,int h,int color){g.fill(x,y,x+w,y+h,color);}
+    private void frame(GuiGraphics g,int x,int y,int w,int h,int edge,int color){
         box(g,x,y,w,h,edge);box(g,x+1,y+1,w-2,h-2,color);
     }
-    private void text(PoseStack g,String value,int x,int y,int width,int color){
+    private void text(GuiGraphics g,String value,int x,int y,int width,int color){
         int length=font.width(value);
-        if(length<=width){font.draw(g,value,x,y,color);return;}
+        if(length<=width){g.drawString(font,value,x,y,color,false);return;}
         if(hit(x,y-2,width,13))tip=value;
         float factor=width/(float)length;
-        g.pushPose();g.translate(x,y+(1-factor)*4,0);g.scale(factor,factor,1);font.draw(g,value,0,0,color);g.popPose();
+        g.pose().pushPose();g.pose().translate(x,y+(1-factor)*4,0);g.pose().scale(factor,factor,1);g.drawString(font,value,0,0,color,false);g.pose().popPose();
     }
-    private void right(PoseStack g,String v,int x,int y,int width,int c){text(g,v,x-Math.min(width,font.width(v)),y,width,c);}
-    private void center(PoseStack g,String v,int x,int y,int width,int c){text(g,v,x-Math.min(width,font.width(v))/2,y,width,c);}
-    private void wrapped(PoseStack g,String v,int x,int y,int w,int h,int c){
-        var lines=font.split(new TextComponent(v),w);
+    private void right(GuiGraphics g,String v,int x,int y,int width,int c){text(g,v,x-Math.min(width,font.width(v)),y,width,c);}
+    private void center(GuiGraphics g,String v,int x,int y,int width,int c){text(g,v,x-Math.min(width,font.width(v))/2,y,width,c);}
+    private void wrapped(GuiGraphics g,String v,int x,int y,int w,int h,int c){
+        var lines=font.split(Component.literal(v),w);
         float factor=Math.min(1f,h/(float)Math.max(1,lines.size()*12));
-        g.pushPose();g.translate(x,y,0);g.scale(factor,factor,1);
+        g.pose().pushPose();g.pose().translate(x,y,0);g.pose().scale(factor,factor,1);
         int i=0;
-        for(var line:lines)font.draw(g,line,0,i++*12,c);
-        g.popPose();
+        for(var line:lines)g.drawString(font,line,0,i++*12,c,false);
+        g.pose().popPose();
     }
-    private void button(PoseStack g,int x,int y,int w,int h,String value,boolean enabled,boolean active){
+    private void button(GuiGraphics g,int x,int y,int w,int h,String value,boolean enabled,boolean active){
         button(g,x,y,w,h,value,OakTheme.Tone.OAK,enabled,active);
     }
-    private void button(PoseStack g,int x,int y,int w,int h,String value,OakTheme.Tone tone,boolean enabled,boolean active){
+    private void button(GuiGraphics g,int x,int y,int w,int h,String value,OakTheme.Tone tone,boolean enabled,boolean active){
         int fg=OakTheme.bevelButton(g,x,y,w,h,tone,enabled&&hit(x,y,w,h),active,enabled);
         center(g,value,x+w/2,y+(h-8)/2,w-6,fg);
     }
-    private void icon(PoseStack g,ItemStack stack,int x,int y){
-        var matrix=RenderSystem.getModelViewStack();
-        matrix.pushPose();matrix.mulPoseMatrix(g.last().pose());RenderSystem.applyModelViewMatrix();
-        itemRenderer.renderAndDecorateItem(stack,x,y);
-        matrix.popPose();RenderSystem.applyModelViewMatrix();
+    private void icon(GuiGraphics g,ItemStack stack,int x,int y){
+        g.renderItem(stack,x,y);
     }
-    private void seal(PoseStack g,int house,int x,int y,int w,int h){
+    private void seal(GuiGraphics g,int house,int x,int y,int w,int h){
         RenderSystem.enableBlend();RenderSystem.defaultBlendFunc();RenderSystem.setShaderColor(1,1,1,1);
         RenderSystem.setShader(GameRenderer::getPositionTexShader);
-        RenderSystem.setShaderTexture(0,ResourceLocation.tryParse("dragonkingdoms:textures/gui/seal_"+house+".png"));
-        blit(g,x,y,w,h,0,0,32,40,32,40);RenderSystem.disableBlend();
+        g.blit(ResourceLocation.tryParse("dragonkingdoms:textures/gui/seal_"+house+".png"),x,y,w,h,0,0,32,40,32,40);RenderSystem.disableBlend();
     }
-    private static ItemStack item(String name){return new ItemStack(Registry.ITEM.get(ResourceLocation.tryParse(name)));}
+    private static ItemStack item(String name){return new ItemStack(BuiltInRegistries.ITEM.get(ResourceLocation.tryParse(name)));}
     private static ItemStack coin(int metal){return item("dragonkingdoms:"+switch(metal){case 0->"copper_coin";case 1->"silver_coin";default->"gold_coin";});}
     private static ItemStack icon(Goods.Line line,TradeView.Row row){
         return switch(line.kind()){
             case HORSE->new ItemStack(Items.LEAD);
             case REST->new ItemStack(Items.WHITE_BED);
-            case REPAIR->new ItemStack(row.repairItem()>0?Registry.ITEM.byId(row.repairItem()):Items.ANVIL);
+            case REPAIR->new ItemStack(row.repairItem()>0?BuiltInRegistries.ITEM.byId(row.repairItem()):Items.ANVIL);
             case CHANGE->coin(line.to());
             default->line.id().equals("binding")?EnchantedBookItem.createForEnchantment(new EnchantmentInstance(Enchantments.UNBREAKING,2)):item(line.item());
         };
@@ -278,7 +274,7 @@ public final class TradeScreen extends Screen {
         String tax=(report.tariff()/100)+(report.tariff()%100==0?"":String.format(Locale.ROOT,".%02d",report.tariff()%100))+"%";
         return tr("rate",report.score(),rep,tax);
     }
-    private void header(PoseStack g){
+    private void header(GuiGraphics g){
         boolean chart=report.chart();
         if(chart)icon(g,item("dragonkingdoms:route_chart"),17,17);else seal(g,report.owner(),15,11,23,29);
         String title=chart?I18n.get("item.dragonkingdoms.route_chart"):town()+"  ·  "+tr("title");
@@ -301,7 +297,7 @@ public final class TradeScreen extends Screen {
             center(g,(enabled?"":"– ")+tr("tab"+i),tx+59,53,112,fg);
         }
     }
-    private void list(PoseStack g){
+    private void list(GuiGraphics g){
         int first=selected/PAGE*PAGE;
         OakTheme.card(g,12,73,209,160,OakTheme.VELLUM_CARD,OakTheme.BORDER_DARK);
         for(int i=0;i<PAGE&&first+i<count();i++){
@@ -325,7 +321,7 @@ public final class TradeScreen extends Screen {
         if(pages>1){text(g,"◀",22,218,18,first>0?GOLD:SUB);right(g,"▶",210,218,18,first+PAGE<count()?GOLD:SUB);}
         center(g,(first/PAGE+1)+" / "+pages,116,218,93,SUB);
     }
-    private void detail(PoseStack g){
+    private void detail(GuiGraphics g){
         if(count()==0)return;
         var r=row();var line=line();var item=icon(line,r);
         boolean exchange=line.kind()==Goods.Kind.CHANGE;
@@ -390,7 +386,7 @@ public final class TradeScreen extends Screen {
             case BUY->line.id().equals("chart")?tr("chart_info"):line.id().equals("buy_wheat")&&report.origin()==3?tr("trail"):tr("hint");
         };
     }
-    private void routes(PoseStack g){
+    private void routes(GuiGraphics g){
         if(count()==0){center(g,tr("no_routes"),W/2,135,380,SUB);return;}
         frame(g,12,73,209,160,BORDER,INK);
         for(int i=0;i<count();i++){
@@ -419,7 +415,7 @@ public final class TradeScreen extends Screen {
         button(g,363,202,132,21,tr("navigate"),Compass.target==r.house()*3?OakTheme.Tone.COPPER:OakTheme.Tone.SKY,true,Compass.target==r.house()*3);
         if(hit(363,79,132,116))tip=r.reason()==TradeStatus.OK?tr("window",r.opened(),r.due()):r.reason().message().getString();
     }
-    private void map(PoseStack g,TradeView.Route destination){
+    private void map(GuiGraphics g,TradeView.Route destination){
         int px=minecraft.player.getBlockX(),pz=minecraft.player.getBlockZ(),minX=px,maxX=px,minZ=pz,maxZ=pz;
         for(var n:report.routes()){
             minX=Math.min(minX,n.x());maxX=Math.max(maxX,n.x());minZ=Math.min(minZ,n.z());maxZ=Math.max(maxZ,n.z());
@@ -441,14 +437,14 @@ public final class TradeScreen extends Screen {
         frame(g,x0-2,y0-2,5,5,OakTheme.OAK_OUTLINE,OakTheme.BAR_GREEN);
         center(g,"◆ "+tr("you"),295,215,112,TEAL);
     }
-    private void guide(PoseStack g){
+    private void guide(GuiGraphics g){
         OakTheme.card(g,12,73,490,189,OakTheme.VELLUM_CARD,OakTheme.BORDER_DARK);
         text(g,tr("help"),23,83,450,GOLD);
         for(int i=1;i<=5;i++)wrapped(g,i+".  "+tr("help"+i),23,103+(i-1)*30,469,26,i%2==0?SUB:PALE);
     }
-    @Override public void render(PoseStack g,int mouseX,int mouseY,float partial){
+    @Override public void render(GuiGraphics g,int mouseX,int mouseY,float partial){
         point(mouseX,mouseY);tip="";renderBackground(g);
-        g.pushPose();g.translate(ox,oy,0);g.scale(scale,scale,1);
+        g.pose().pushPose();g.pose().translate(ox,oy,0);g.pose().scale(scale,scale,1);
         OakTheme.window(g,W,H);
         header(g);
         if(help)guide(g);
@@ -462,6 +458,6 @@ public final class TradeScreen extends Screen {
         text(g,tr(keys),16,272,414,SUB);
         if(!help)button(g,437,266,65,18,tr(report.chart()?"map":"refresh"),OakTheme.Tone.OAK,waiting==0,false);
         OakTheme.tooltip(g,font,mx,my,W,H,tip);
-        g.popPose();
+        g.pose().popPose();
     }
 }

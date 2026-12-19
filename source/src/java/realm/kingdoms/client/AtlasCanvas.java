@@ -1,12 +1,12 @@
 package realm.kingdoms.client;
 
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.vertex.PoseStack;
+import net.minecraft.client.gui.GuiGraphics;
 import java.util.ArrayList;
 import java.util.List;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.renderer.GameRenderer;
-import net.minecraft.network.chat.TextComponent;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import realm.kingdoms.Kingdoms;
@@ -32,7 +32,7 @@ abstract class AtlasCanvas extends Screen {
     int mx,my;
     String tip="";
     AtlasCanvas(){this("title");}
-    AtlasCanvas(String title){super(new TextComponent(tr(title)));}
+    AtlasCanvas(String title){super(Component.literal(tr(title)));}
     static ResourceLocation art(String id){return ResourceLocation.tryParse(Kingdoms.ID+":textures/gui/"+id+".png");}
     @Override protected void init(){
         scale=Math.min(2.65f,Math.min((width-8f)/W,(height-8f)/H));
@@ -66,52 +66,51 @@ abstract class AtlasCanvas extends Screen {
         }
         return false;
     }
-    static void rect(PoseStack g,int x,int y,int w,int h,int color){
-        if(w>0&&h>0)fill(g,x,y,x+w,y+h,color);
+    static void rect(GuiGraphics g,int x,int y,int w,int h,int color){
+        if(w>0&&h>0)g.fill(x,y,x+w,y+h,color);
     }
-    static void box(PoseStack g,int x,int y,int w,int h,int edge,int center){
+    static void box(GuiGraphics g,int x,int y,int w,int h,int edge,int center){
         rect(g,x,y,w,h,edge);rect(g,x+1,y+1,w-2,h-2,center);
     }
-    static void gem(PoseStack g,int x,int y,int radius,int color){
+    static void gem(GuiGraphics g,int x,int y,int radius,int color){
         for(int i=-radius;i<=radius;i++)rect(g,x-radius+Math.abs(i),y+i,2*(radius-Math.abs(i))+1,1,color);
     }
-    static void rule(PoseStack g,int y){OakTheme.divider(g,PANEL,y,PW);}
-    static void image(PoseStack g,ResourceLocation tex,int x,int y,int w,int h,int u,int v){
+    static void rule(GuiGraphics g,int y){OakTheme.divider(g,PANEL,y,PW);}
+    static void image(GuiGraphics g,ResourceLocation tex,int x,int y,int w,int h,int u,int v){
         RenderSystem.enableBlend();RenderSystem.defaultBlendFunc();RenderSystem.setShaderColor(1,1,1,1);
-        RenderSystem.setShader(GameRenderer::getPositionTexShader);RenderSystem.setShaderTexture(0,tex);
-        blit(g,x,y,w,h,0,0,u,v,u,v);RenderSystem.disableBlend();
+        RenderSystem.setShader(GameRenderer::getPositionTexShader);g.blit(tex,x,y,w,h,0,0,u,v,u,v);RenderSystem.disableBlend();
     }
-    private void line(PoseStack g,String s,int x,int y,int max,int c,float size,int align){
+    private void line(GuiGraphics g,String s,int x,int y,int max,int c,float size,int align){
         if(s.isEmpty()||max<=0)return;
         int w=font.width(s);
         float ratio=Math.min(size,max/(float)Math.max(1,w));
         int start=x-Math.round(w*ratio*align/2);
         if(ratio<.86f&&hit(start,y-2,max,13))tip=s;
-        g.pushPose();g.translate(start,y+(size-ratio)*4,0);g.scale(ratio,ratio,1);
-        font.draw(g,s,0,0,c);
-        g.popPose();
+        g.pose().pushPose();g.pose().translate(start,y+(size-ratio)*4,0);g.pose().scale(ratio,ratio,1);
+        g.drawString(font,s,0,0,c,false);
+        g.pose().popPose();
     }
-    void text(PoseStack g,String s,int x,int y,int w,int c){line(g,s,x,y,w,c,1,0);}
-    void right(PoseStack g,String s,int x,int y,int w,int c){line(g,s,x,y,w,c,1,2);}
-    void mid(PoseStack g,String s,int x,int y,int w,int c){line(g,s,x,y,w,c,1,1);}
-    void heading(PoseStack g,String s,int x,int y,int w,int c){line(g,s,x,y,w,c,1.24f,0);}
-    void button(PoseStack g,int x,int y,int w,String name,String help,boolean selected,Runnable press){
+    void text(GuiGraphics g,String s,int x,int y,int w,int c){line(g,s,x,y,w,c,1,0);}
+    void right(GuiGraphics g,String s,int x,int y,int w,int c){line(g,s,x,y,w,c,1,2);}
+    void mid(GuiGraphics g,String s,int x,int y,int w,int c){line(g,s,x,y,w,c,1,1);}
+    void heading(GuiGraphics g,String s,int x,int y,int w,int c){line(g,s,x,y,w,c,1.24f,0);}
+    void button(GuiGraphics g,int x,int y,int w,String name,String help,boolean selected,Runnable press){
         button(g,x,y,w,name,help,OakTheme.Tone.OAK,selected,press);
     }
-    void button(PoseStack g,int x,int y,int w,String name,String help,OakTheme.Tone tone,boolean selected,Runnable press){
+    void button(GuiGraphics g,int x,int y,int w,String name,String help,OakTheme.Tone tone,boolean selected,Runnable press){
         boolean enabled=press!=null,hot=enabled&&hit(x,y,w,17);
         int fg=OakTheme.bevelButton(g,x,y,w,17,tone,hot,selected,enabled);
         mid(g,name,x+w/2,y+5,w-6,fg);
         area(x,y,w,17,help,press);
     }
-    abstract void paint(PoseStack pose);
-    @Override public void render(PoseStack g,int x,int y,float partial){
+    abstract void paint(GuiGraphics pose);
+    @Override public void render(GuiGraphics g,int x,int y,float partial){
         mx=u(x);my=v(y);tip="";controls.clear();
         renderBackground(g);
-        g.pushPose();g.translate(ox,oy,0);g.scale(scale,scale,1);
+        g.pose().pushPose();g.pose().translate(ox,oy,0);g.pose().scale(scale,scale,1);
         OakTheme.window(g,W,H);
         paint(g);
         OakTheme.tooltip(g,font,mx,my,W,H,tip);
-        g.popPose();
+        g.pose().popPose();
     }
 }

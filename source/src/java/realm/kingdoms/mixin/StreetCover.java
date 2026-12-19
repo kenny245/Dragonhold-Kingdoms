@@ -22,7 +22,7 @@ public abstract class StreetCover {
         var at=context.origin();
         var atlas=Site.chart(region.getLevel());
         if((Object)this instanceof LakeFeature){
-            // 1.18.2 carves a 16 x 8 x 16 mask starting four blocks down.
+            // LakeFeature carves a 16 x 8 x 16 mask starting four blocks down.
             // Its far bank can remove a finished floor in the next chunk.
             var basin=BoundingBox.fromCorners(at.below(4),at.offset(15,3,15));
             for(var town:atlas.sites){

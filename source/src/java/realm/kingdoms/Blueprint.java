@@ -1,4 +1,5 @@
 package realm.kingdoms;
+import net.minecraft.core.registries.BuiltInRegistries;
 
 import java.io.*;
 import java.nio.charset.StandardCharsets;
@@ -46,7 +47,7 @@ public final class Blueprint {
         String[] a=line.split(" ");
         if(a[0].equals("scribal_desk"))return Scriptorium.desk().defaultBlockState().rotate(r);
         var id=ResourceLocation.tryParse("minecraft:"+a[0]);
-        Block b=Registry.BLOCK.getOptional(id).orElseThrow(()->new IllegalArgumentException(line));
+        Block b=BuiltInRegistries.BLOCK.getOptional(id).orElseThrow(()->new IllegalArgumentException(line));
         var s=b.defaultBlockState();
         for(int k=1;k<a.length;k++){
             String[] kv=a[k].split("=");

@@ -10,7 +10,7 @@ import static realm.kingdoms.RoyalPages.*;
 final class RoyalText {
     private RoyalText(){}
     private static boolean chinese(){
-        return Minecraft.getInstance().getLanguageManager().getSelected().getCode().startsWith("zh");
+        return Minecraft.getInstance().getLanguageManager().getSelected().startsWith("zh");
     }
     static String words(String zh,String en){return chinese()?zh:en;}
     static String realm(int h){return AtlasNames.realm(h);}

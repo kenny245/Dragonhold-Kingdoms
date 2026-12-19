@@ -53,7 +53,7 @@ final class Market {
             close(p.getUUID());return false;
         }
         var place=court.map.home(v);
-        boolean same=Court.actual(p)&&p.level==court.world&&place!=null&&
+        boolean same=Court.actual(p)&&p.level()==court.world&&place!=null&&
             place.house()==b.house&&place.key()==b.site&&menu.getOffers()==b.offers;
         if(same&&denied(p,v,place)){interrupt(v);return false;}
         if(!same||price(p,place)!=b.percent){

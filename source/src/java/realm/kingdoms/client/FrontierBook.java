@@ -1,10 +1,10 @@
 package realm.kingdoms.client;
 
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.vertex.PoseStack;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.renderer.GameRenderer;
-import net.minecraft.network.chat.TextComponent;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.level.Level;
@@ -32,7 +32,7 @@ public final class FrontierBook extends Screen {
     float scale;
     private String tip="";
     final List<Town> view=new ArrayList<>();
-    public FrontierBook(){super(new TextComponent(ui("frontier")));}
+    public FrontierBook(){super(Component.literal(ui("frontier")));}
     public static void reset(){realm=0;place=0;}
     @Override protected void init(){
         scale=Math.min(2.65f,Math.min((width-8)/(float)W,(height-8)/(float)H));
@@ -64,28 +64,27 @@ public final class FrontierBook extends Screen {
     private int span(){return Gazette.client!=null&&Gazette.client.wide()?30000:8192;}
     private int px(int block){return OX+S/2+Math.round(block*(float)S/span());}
     private int py(int block){return OY+S/2+Math.round(block*(float)S/span());}
-    private static void solid(PoseStack g,int x,int y,int w,int h,int col){if(w>0&&h>0)fill(g,x,y,x+w,y+h,col);}
-    static void box(PoseStack g,int x,int y,int w,int h,int pen,int fill){
+    private static void solid(GuiGraphics g,int x,int y,int w,int h,int col){if(w>0&&h>0)g.fill(x,y,x+w,y+h,col);}
+    static void box(GuiGraphics g,int x,int y,int w,int h,int pen,int fill){
         solid(g,x,y,w,h,pen);solid(g,x+1,y+1,w-2,h-2,fill);
     }
-    private static void pip(PoseStack g,int x,int y,int r,int c){
+    private static void pip(GuiGraphics g,int x,int y,int r,int c){
         for(int i=-r;i<=r;i++)solid(g,x-r+Math.abs(i),y+i,2*r+1-2*Math.abs(i),1,c);
     }
-    static void art(PoseStack g,ResourceLocation src,int x,int y,int w,int h,int a,int b){
+    static void art(GuiGraphics g,ResourceLocation src,int x,int y,int w,int h,int a,int b){
         RenderSystem.enableBlend();RenderSystem.defaultBlendFunc();
-        RenderSystem.setShaderColor(1,1,1,1);RenderSystem.setShader(GameRenderer::getPositionTexShader);RenderSystem.setShaderTexture(0,src);
-        blit(g,x,y,w,h,0,0,a,b,a,b);RenderSystem.disableBlend();
+        RenderSystem.setShaderColor(1,1,1,1);RenderSystem.setShader(GameRenderer::getPositionTexShader);g.blit(src,x,y,w,h,0,0,a,b,a,b);RenderSystem.disableBlend();
     }
     static boolean in(int x,int y,int u,int v,int w,int h){return x>=u&&x<u+w&&y>=v&&y<v+h;}
-    private void button(PoseStack g,String name,int x,int y,int w,boolean hot,boolean sel){
+    private void button(GuiGraphics g,String name,int x,int y,int w,boolean hot,boolean sel){
         button(g,name,x,y,w,OakTheme.Tone.OAK,hot,sel);
     }
-    private void button(PoseStack g,String name,int x,int y,int w,OakTheme.Tone tone,boolean hot,boolean sel){
+    private void button(GuiGraphics g,String name,int x,int y,int w,OakTheme.Tone tone,boolean hot,boolean sel){
         int fg=OakTheme.bevelButton(g,x,y,w,15,tone,hot,sel,true);
         ink.mid(g,name,x+w/2,y+4,w-5,fg);
     }
-    private void line(PoseStack g,int y){OakTheme.divider(g,LEFT,y,RIGHT-LEFT);}
-    private void road(PoseStack g,int ax,int az,int bx,int bz,int col){
+    private void line(GuiGraphics g,int y){OakTheme.divider(g,LEFT,y,RIGHT-LEFT);}
+    private void road(GuiGraphics g,int ax,int az,int bx,int bz,int col){
         int x=px(ax),y=py(az),dx=px(bx)-x,dy=py(bz)-y;
         int len=1+(int)(Math.sqrt(dx*dx+dy*dy)/3);
         for(int j=1;j<len;j++)solid(g,x+dx*j/len,y+dy*j/len,2,1,col);
@@ -103,7 +102,7 @@ public final class FrontierBook extends Screen {
         }
         return id;
     }
-    private void map(PoseStack g,Expanse m,int mx,int my){
+    private void map(GuiGraphics g,Expanse m,int mx,int my){
         box(g,8,8,250,250,OakTheme.BORDER_DARK,OakTheme.OAK_DARK);art(g,Gazette.client!=null&&Gazette.client.north()?MAP:BLANK,OX,OY,S,S,1024,1024);
         hover=hit(m,mx,my);
         if(Gazette.client!=null)for(var p:Gazette.client.chart()){
@@ -179,7 +178,7 @@ public final class FrontierBook extends Screen {
             ink.mid(g,text,103,y+4,167,OakTheme.INK_SOFT);
         }
     }
-    private void heading(PoseStack g,Expanse m,int mx,int my){
+    private void heading(GuiGraphics g,Expanse m,int mx,int my){
         button(g,ui("atlas"),267,11,44,OakTheme.Tone.OAK,in(mx,my,267,11,44,15),false);
         for(int k=0;k<3;k++){
             int x=315+48*k;
@@ -260,7 +259,7 @@ public final class FrontierBook extends Screen {
         if(t.stage>=6)return t.surveyed?ui("garrison",t.standing()):ui("far");
         return t.waiting>0?ui("waiting."+Math.min(t.waiting,5)):ui("planning",t.percent());
     }
-    private void detail(PoseStack g,Expanse m,int mx,int my){
+    private void detail(GuiGraphics g,Expanse m,int mx,int my){
         var r=m.realms[realm];
         int[] yields={r.foodNet,r.woodNet,r.rockNet};
         for(int i=0;i<4;i++){
@@ -372,7 +371,7 @@ public final class FrontierBook extends Screen {
             }
         }else ink.right(g,ui("back"),RIGHT,240,132,OakTheme.INK_MUTE);
     }
-    private void news(PoseStack g,Expanse m,int mx,int my){
+    private void news(GuiGraphics g,Expanse m,int mx,int my){
         int n=m.log.size();if(n==0)ink.mid(g,ui("empty"),MID,122,206,OakTheme.INK_SOFT);
         for(int i=0;i<10&&i+offset<n;i++){
             Line l=m.log.get(n-1-offset-i);int y=79+15*i;
@@ -397,7 +396,7 @@ public final class FrontierBook extends Screen {
         button(g,ui("past"),MID-50,235,100,OakTheme.Tone.OAK,in(mx,my,MID-50,235,100,15),false);
         button(g,ui("older"),RIGHT-48,235,48,OakTheme.Tone.CREAM,in(mx,my,RIGHT-48,235,48,15),false);
     }
-    private void battle(PoseStack g,Expanse m,int mx,int my){
+    private void battle(GuiGraphics g,Expanse m,int mx,int my){
         ink.left(g,ui("war",m.fought,m.taken,m.agreed),LEFT,82,210,OakTheme.INK_GOLD);
         ink.left(g,ui("damage",m.deserted,m.recovered,m.drakes),LEFT,97,210,OakTheme.INK_SOFT);
         line(g,110);
@@ -426,16 +425,16 @@ public final class FrontierBook extends Screen {
         ink.mid(g,m.lastCost.isEmpty()?ui("loss"):m.lastCost,MID,237,206,OakTheme.INK_MUTE);
         if(in(mx,my,LEFT,214,210,37)&&!m.lastCost.isEmpty())tip=m.lastBattle+"\n"+m.lastCost;
     }
-    @Override public void render(PoseStack g,int x,int y,float partial){
+    @Override public void render(GuiGraphics g,int x,int y,float partial){
         Expanse m=Chronicle.current;if(m==null){onClose();return;}
         int mx=(int)((x-ox)/scale),my=(int)((y-oy)/scale);
         renderBackground(g);
-        g.pushPose();g.translate(ox,oy,0);g.scale(scale,scale,1);
+        g.pose().pushPose();g.pose().translate(ox,oy,0);g.pose().scale(scale,scale,1);
         OakTheme.window(g,W,H);
         orient(m);ink=new DeskText(font,mx,my);tip="";map(g,m,mx,my);heading(g,m,mx,my);
         if(mode==1)news(g,m,mx,my);else if(mode==2)battle(g,m,mx,my);else detail(g,m,mx,my);
         ink.tooltip(g,W,H,tip);
-        g.popPose();
+        g.pose().popPose();
     }
     private void back(){
         if(Gazette.client!=null){last=realm;turn();minecraft.setScreen(new Almanac(Gazette.client));}

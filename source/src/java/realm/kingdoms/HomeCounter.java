@@ -41,7 +41,7 @@ public final class HomeCounter {
         @Override public int hashCode(){return 31*System.identityHashCode(chart)+System.identityHashCode(station);}
     }
     static boolean workplace(Villager v,BlockState state){
-        return PoiType.forState(state).orElse(null)==v.getVillagerData().getProfession().getJobPoiType();
+        return PoiTypes.forState(state).filter(v.getVillagerData().getProfession().heldJobSite()).isPresent();
     }
     static Counter find(Watch watch,Site seat,BlockPos pos){
         var world=watch.world;
@@ -55,7 +55,7 @@ public final class HomeCounter {
         if(!loaded)return null;
         var frame=marker(world,seat,pos);
         if(frame==null)return null;
-        var station=world.getPoiManager().getInChunk(t->t==PoiType.CARTOGRAPHER,new ChunkPos(pos),
+        var station=world.getPoiManager().getInChunk(t->t.is(PoiTypes.CARTOGRAPHER),new ChunkPos(pos),
             PoiManager.Occupancy.IS_OCCUPIED).filter(p->p.getPos().equals(pos)).findFirst().orElse(null);
         Villager merchant=null;
         if(station!=null){

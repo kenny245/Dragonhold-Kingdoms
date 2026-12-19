@@ -1,65 +1,57 @@
 package realm.kingdoms.client;
 
-import com.mojang.blaze3d.vertex.PoseStack;
-import java.util.List;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.*;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.worldselection.CreateWorldScreen;
-import net.minecraft.network.chat.TranslatableComponent;
+import net.minecraft.network.chat.Component;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.ScreenEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import realm.kingdoms.*;
 
-/** Keep the vanilla seed box authoritative, including when the user edits it
- * in More World Options. No private-field access or template copying. */
 @Mod.EventBusSubscriber(value=Dist.CLIENT,modid=Kingdoms.ID)
 public final class Northwind {
     private static final String SEED=Long.toString(Crown.NORTHWIND);
-    // Vanilla replaces the widgets on resize. Keep the exact previous text
-    // for this screen only, without retaining closed world creation screens.
     private static final java.util.Map<CreateWorldScreen,String> previous=new java.util.WeakHashMap<>();
     private Northwind(){}
-    @SubscribeEvent public static void add(ScreenEvent.InitScreenEvent.Post event){
-        if(!(event.getScreen() instanceof CreateWorldScreen page))return;
-        for(var child:event.getListenersList()){
-            if(child instanceof EditBox box&&box.getMessage() instanceof TranslatableComponent key&&
-               "selectWorld.enterSeed".equals(key.getKey())){
-                event.addListener(new Choice(page,box));
-                return;
-            }
-        }
+    @SubscribeEvent public static void add(ScreenEvent.Init.Post event){
+        if(event.getScreen() instanceof CreateWorldScreen page)event.addListener(new Choice(page));
     }
-    @SubscribeEvent public static void notice(ScreenEvent.DrawScreenEvent.Post event){
-        if(event.getScreen() instanceof CreateWorldScreen)
-            Minecraft.getInstance().font.drawShadow(event.getPoseStack(),label("notice"),7,10,0xfff4cc79);
-    }
-    private static TranslatableComponent label(String key){return new TranslatableComponent("dragonkingdoms.start."+key);}
+    private static Component label(String key){return Component.translatable("dragonkingdoms.start."+key);}
+    // The seed lives in the vanilla world creation state, even when the World tab is hidden.
     private static final class Choice extends Button {
-        private final EditBox seed;
         private final CreateWorldScreen page;
         private boolean selected;
-        Choice(CreateWorldScreen page,EditBox box){
-            super(page.width-98,5,92,18,label("choose"),b->((Choice)b).toggle(),
-                (b,g,x,y)->page.renderComponentTooltip(g,List.of(label("mode"),label("features"),label("orders")),x,y));
-            seed=box;this.page=page;
-            refresh();
+        Choice(CreateWorldScreen page){
+            super(0,0,92,18,label("choose"),b->((Choice)b).toggle(),DEFAULT_NARRATION);
+            this.page=page;
+            setTooltip(Tooltip.create(label("notice").copy().append("\n").append(label("mode"))
+                .append("\n").append(label("features")).append("\n").append(label("orders"))));
+            update();
         }
-        private void refresh(){
-            boolean next=SEED.equals(seed.getValue().trim());
-            if(selected!=next){selected=next;setMessage(label(selected?"selected":"choose"));}
+        private void update(){
+            int room=page.width/2-162;
+            int width=room>=92?92:Math.max(18,Math.min(room,42));
+            setWidth(width);
+            setPosition(page.width-width-3,room>=18?page.height-24:27);
+            selected=SEED.equals(page.getUiState().getSeed().trim());
+            setMessage(width>=92?label(selected?"selected":"choose"):Component.literal(selected?"✓":"♛"));
         }
         private void toggle(){
-            if(SEED.equals(seed.getValue().trim())){
+            var state=page.getUiState();
+            if(SEED.equals(state.getSeed().trim())){
                 var old=previous.remove(page);
-                seed.setValue(old==null?"":old);
-            }else {previous.put(page,seed.getValue());seed.setValue(SEED);}
-            refresh();
+                state.setSeed(old==null?"":old);
+            }else{
+                previous.put(page,state.getSeed());
+                state.setSeed(SEED);
+            }
+            update();
         }
-        @Override public void renderButton(PoseStack pose,int x,int y,float partial){
-            refresh();
-            super.renderButton(pose,x,y,partial);
+        @Override protected void renderWidget(GuiGraphics g,int x,int y,float partial){
+            if(selected!=SEED.equals(page.getUiState().getSeed().trim())||getX()+getWidth()+3!=page.width)update();
+            super.renderWidget(g,x,y,partial);
         }
     }
 }

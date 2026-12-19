@@ -1,7 +1,7 @@
 package realm.kingdoms;
-import net.minecraft.core.Registry;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.entity.ai.village.poi.PoiType;
+import net.minecraft.world.entity.ai.village.poi.PoiTypes;
 import net.minecraft.world.entity.npc.VillagerProfession;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
@@ -13,17 +13,17 @@ public final class Scriptorium {
     private static final ResourceLocation DESK=ResourceLocation.tryParse("iceandfire:lectern");
     private Scriptorium(){}
     public static boolean isScribe(VillagerProfession profession){
-        return SCRIBE.equals(Registry.VILLAGER_PROFESSION.getKey(profession));
+        return SCRIBE.equals(BuiltInRegistries.VILLAGER_PROFESSION.getKey(profession));
     }
     static Block desk(){
-        var author=Registry.VILLAGER_PROFESSION.getOptional(SCRIBE).orElse(null);
-        var desk=Registry.BLOCK.getOptional(DESK).orElse(null);
-        if(author!=null&&desk!=null&&PoiType.forState(desk.defaultBlockState()).orElse(null)==author.getJobPoiType())return desk;
+        var author=BuiltInRegistries.VILLAGER_PROFESSION.getOptional(SCRIBE).orElse(null);
+        var desk=BuiltInRegistries.BLOCK.getOptional(DESK).orElse(null);
+        if(author!=null&&desk!=null&&PoiTypes.forState(desk.defaultBlockState()).filter(author.heldJobSite()).isPresent())return desk;
         return Blocks.LECTERN;
     }
     static VillagerProfession profession(String job,Block workplace){
         if(job.equals("scribe"))return workplace==Blocks.LECTERN?VillagerProfession.LIBRARIAN:
-            Registry.VILLAGER_PROFESSION.getOptional(SCRIBE).orElse(VillagerProfession.LIBRARIAN);
-        return Registry.VILLAGER_PROFESSION.get(ResourceLocation.tryParse("minecraft:"+job));
+            BuiltInRegistries.VILLAGER_PROFESSION.getOptional(SCRIBE).orElse(VillagerProfession.LIBRARIAN);
+        return BuiltInRegistries.VILLAGER_PROFESSION.get(ResourceLocation.tryParse("minecraft:"+job));
     }
 }

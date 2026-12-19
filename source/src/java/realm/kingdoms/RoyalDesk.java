@@ -23,7 +23,7 @@ final class RoyalDesk {
     }
     RoyalDesk(Frontier front){this.front=front;}
     private boolean present(ServerPlayer p){
-        return p.level==front.world&&p.isAlive()&&!p.isRemoved()&&front.world.players().contains(p);
+        return p.level()==front.world&&p.isAlive()&&!p.isRemoved()&&front.world.players().contains(p);
     }
     private Page display(Visit v,Query q,Result feedback){
         boolean owner=front.allowed(v.viewer);

@@ -55,7 +55,7 @@ final class Muster {
                     if(a==null||!empty(a)||Watch.nearDragon(w,a,12))continue;
                     if(watch.spawn(t.occupier,s.role,temporary(t),a,a,false,r->{
                         r.setUUID(s.person);r.setHealth(s.health);
-                        r.setCustomName(new net.minecraft.network.chat.TextComponent(t.name+" · 应召卫士"));
+                        r.setCustomName(net.minecraft.network.chat.Component.literal(t.name+" · 应召卫士"));
                     }))watch.postBudget--;
                     break;
                 }

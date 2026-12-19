@@ -9,7 +9,8 @@ import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.*;
 import net.minecraft.world.level.block.*;
 import net.minecraft.world.level.block.state.*;
-import net.minecraft.world.level.material.Material;
+import net.minecraft.world.level.material.MapColor;
+import net.minecraftforge.event.BuildCreativeModeTabContentsEvent;
 import net.minecraft.world.phys.shapes.*;
 import net.minecraftforge.eventbus.api.IEventBus;
 import net.minecraftforge.registries.*;
@@ -22,28 +23,35 @@ final class Mint {
     static final RegistryObject<Item> COPPER=coin("copper_coin",Wallet.COPPER);
     static final RegistryObject<Item> SILVER=coin("silver_coin",Wallet.SILVER);
     static final RegistryObject<Item> GOLD=coin("gold_coin",Wallet.GOLD);
-    static final RegistryObject<Item> CHART=ITEMS.register("route_chart",()->new Item(new Item.Properties().stacksTo(1).tab(CreativeModeTab.TAB_MISC)){
+    static final RegistryObject<Item> CHART=ITEMS.register("route_chart",()->new Item(new Item.Properties().stacksTo(1)){
         @Override public net.minecraft.world.InteractionResultHolder<ItemStack> use(Level world,net.minecraft.world.entity.player.Player user,net.minecraft.world.InteractionHand hand){
             if(user instanceof net.minecraft.server.level.ServerPlayer p)Commerce.chart(p);
             return net.minecraft.world.InteractionResultHolder.sidedSuccess(user.getItemInHand(hand),world.isClientSide);
         }
         @Override public void appendHoverText(ItemStack item,Level world,List<Component> lines,TooltipFlag flag){
-            lines.add(new TranslatableComponent("dragonkingdoms.chart.legend").withStyle(ChatFormatting.GRAY));
-            lines.add(new TranslatableComponent("dragonkingdoms.chart.post").withStyle(ChatFormatting.GOLD));
-            lines.add(new TranslatableComponent("dragonkingdoms.chart.trade").withStyle(ChatFormatting.GRAY));
+            lines.add(Component.translatable("dragonkingdoms.chart.legend").withStyle(ChatFormatting.GRAY));
+            lines.add(Component.translatable("dragonkingdoms.chart.post").withStyle(ChatFormatting.GOLD));
+            lines.add(Component.translatable("dragonkingdoms.chart.trade").withStyle(ChatFormatting.GRAY));
         }
     });
     private static final List<RegistryObject<Item>> COINS=List.of(COPPER,SILVER,GOLD);
     private static final List<RegistryObject<Item>> SAMPLES=List.of(
-        tile("beam_cap",Material.WOOD),tile("frost_shingle",Material.WOOD),
-        tile("star_tile",Material.STONE),panel("astral_window",Material.GLASS),
-        tile("wheat_tile",Material.STONE),panel("arcade_trim",Material.WOOD),
-        panel("bough_screen",Material.WOOD),lamp("resin_lamp",false),
-        panel("copper_frame",Material.METAL),tile("tide_paving",Material.STONE),
-        tile("clay_mosaic",Material.STONE),panel("clay_lattice",Material.STONE),
-        lamp("iron_chandelier",true),panel("forged_panel",Material.METAL));
+        tile("beam_cap",SoundType.WOOD),tile("frost_shingle",SoundType.WOOD),
+        tile("star_tile",SoundType.STONE),panel("astral_window",SoundType.GLASS),
+        tile("wheat_tile",SoundType.STONE),panel("arcade_trim",SoundType.WOOD),
+        panel("bough_screen",SoundType.WOOD),lamp("resin_lamp",false),
+        panel("copper_frame",SoundType.METAL),tile("tide_paving",SoundType.STONE),
+        tile("clay_mosaic",SoundType.STONE),panel("clay_lattice",SoundType.STONE),
+        lamp("iron_chandelier",true),panel("forged_panel",SoundType.METAL));
 
-    static void register(IEventBus bus){BLOCKS.register(bus);ITEMS.register(bus);}
+    static void register(IEventBus bus){
+        BLOCKS.register(bus);ITEMS.register(bus);bus.addListener(Mint::tabs);
+    }
+    private static void tabs(BuildCreativeModeTabContentsEvent event){
+        if(event.getTabKey()==CreativeModeTabs.INGREDIENTS)COINS.forEach(event::accept);
+        if(event.getTabKey()==CreativeModeTabs.TOOLS_AND_UTILITIES)event.accept(CHART);
+        if(event.getTabKey()==CreativeModeTabs.BUILDING_BLOCKS)SAMPLES.forEach(event::accept);
+    }
     static Item decoration(int house,int style){
         if(house<1||house>7||style<0||style>1)throw new IllegalArgumentException("Unknown workshop sample");
         return SAMPLES.get((house-1)*2+style).get();
@@ -57,17 +65,17 @@ final class Mint {
     }
     private static RegistryObject<Item> coin(String id,int metal){return ITEMS.register(id,()->new Coin(metal));}
     private static RegistryObject<Item> sample(String id,RegistryObject<Block> block){
-        return ITEMS.register(id,()->new BlockItem(block.get(),new Item.Properties().tab(CreativeModeTab.TAB_DECORATIONS)));
+        return ITEMS.register(id,()->new BlockItem(block.get(),new Item.Properties()));
     }
-    private static BlockBehaviour.Properties properties(Material m){
-        SoundType sound=m==Material.WOOD?SoundType.WOOD:m==Material.GLASS?SoundType.GLASS:
-            m==Material.METAL?SoundType.METAL:SoundType.STONE;
-        return BlockBehaviour.Properties.of(m).sound(sound).strength(1.2f,4f);
+    private static BlockBehaviour.Properties properties(SoundType sound){
+        MapColor color=sound==SoundType.WOOD?MapColor.WOOD:sound==SoundType.GLASS?MapColor.NONE:
+            sound==SoundType.METAL?MapColor.METAL:MapColor.STONE;
+        return BlockBehaviour.Properties.of().mapColor(color).sound(sound).strength(1.2f,4f);
     }
-    private static RegistryObject<Item> tile(String id,Material material){
+    private static RegistryObject<Item> tile(String id,SoundType material){
         return sample(id,BLOCKS.register(id,()->new Block(properties(material))));
     }
-    private static RegistryObject<Item> panel(String id,Material material){
+    private static RegistryObject<Item> panel(String id,SoundType material){
         return sample(id,BLOCKS.register(id,()->new Panel(properties(material).noOcclusion())));
     }
     private static RegistryObject<Item> lamp(String id,boolean hanging){
@@ -75,11 +83,11 @@ final class Mint {
     }
     private static final class Coin extends Item {
         private final int metal;
-        Coin(int m){super(new Item.Properties().stacksTo(Wallet.STACK).tab(CreativeModeTab.TAB_MISC));metal=m;}
+        Coin(int m){super(new Item.Properties().stacksTo(Wallet.STACK));metal=m;}
         @Override public void appendHoverText(ItemStack item,Level world,List<Component> lines,TooltipFlag flag){
-            lines.add(new TranslatableComponent("dragonkingdoms.coin.value",Wallet.value(metal)).withStyle(ChatFormatting.GOLD));
-            lines.add(new TranslatableComponent("dragonkingdoms.coin.standard").withStyle(ChatFormatting.GRAY));
-            if(!standard(item))lines.add(new TranslatableComponent("dragonkingdoms.coin.ignored").withStyle(ChatFormatting.RED));
+            lines.add(Component.translatable("dragonkingdoms.coin.value",Wallet.value(metal)).withStyle(ChatFormatting.GOLD));
+            lines.add(Component.translatable("dragonkingdoms.coin.standard").withStyle(ChatFormatting.GRAY));
+            if(!standard(item))lines.add(Component.translatable("dragonkingdoms.coin.ignored").withStyle(ChatFormatting.RED));
         }
     }
 
@@ -98,7 +106,7 @@ final class Mint {
         private static final VoxelShape CHANDELIER=Shapes.or(box(1,2,1,15,9,15),box(7,9,7,9,16,9));
         private static final VoxelShape LANTERN=box(2,0,2,14,15,14);
         private final boolean hanging;
-        Lamp(boolean value){super(properties(Material.METAL).lightLevel(s->14).noOcclusion());hanging=value;}
+        Lamp(boolean value){super(properties(SoundType.METAL).lightLevel(s->14).noOcclusion());hanging=value;}
         @Override public VoxelShape getShape(BlockState state,BlockGetter w,BlockPos p,CollisionContext c){
             return hanging?CHANDELIER:LANTERN;
         }

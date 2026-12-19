@@ -4,7 +4,7 @@ import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.network.chat.TextComponent;
+import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.TextColor;
 
 /** All pursuit destinations are immutable observations. Never store a homing entity here. */
@@ -26,7 +26,7 @@ final class GuardOrder {
             (hunting()||job==Job.SEARCH||job==Job.COVER);}
     boolean permitted(Retainer r,Player p){
         if(!hunting()||!enforcing(p)||!(p instanceof ServerPlayer sp)||!Court.actual(sp)||
-                r.level.getGameTime()>ends||!inside(r,p.blockPosition(),limit)||r.distanceToSqr(p)>34*34)return false;
+                r.level().getGameTime()>ends||!inside(r,p.blockPosition(),limit)||r.distanceToSqr(p)>34*34)return false;
         return r.getSensing().hasLineOfSight(p)&&(!p.isInvisible()||r.distanceToSqr(p)<8);
     }
     static boolean inside(Retainer r,BlockPos at,int limit){
@@ -38,7 +38,7 @@ final class GuardOrder {
         job=next;delay=0;
         var crown=Crown.of(r.house());
         String name=crown.regiment()+(troop?"讨伐队":"")+" · "+Retainer.RANK[r.duty()]+(next==Job.POST?"":" · "+next.title);
-        r.setCustomName(new TextComponent(name).withStyle(s->s.withColor(TextColor.fromRgb(crown.contrast()))));
+        r.setCustomName(Component.literal(name).withStyle(s->s.withColor(TextColor.fromRgb(crown.contrast()))));
     }
     void assign(Retainer r,Job next,BlockPos pos,long until){
         if(hunting())return;
@@ -73,7 +73,7 @@ final class GuardOrder {
     }
     boolean move(Retainer r){
         if(job==Job.POST||hunting()||aim==null)return false;
-        long now=r.level.getGameTime();
+        long now=r.level().getGameTime();
         if(now>ends){
             if(job==Job.WITHDRAW)clear(r);else standDown(r,now);
             return true;
@@ -82,7 +82,7 @@ final class GuardOrder {
         if(--delay>0)return true;
         delay=14+Math.floorMod(r.getId(),7);
         BlockPos dest=aim;
-        var w=(net.minecraft.server.level.ServerLevel)r.level;
+        var w=(net.minecraft.server.level.ServerLevel)r.level();
         if(job==Job.SEARCH&&now-seen>48){
             // Search the last sighting in a short spiral, even if the culprit is now offline.
             double a=(now-seen)/27.0+1.7*r.slot;
@@ -97,7 +97,7 @@ final class GuardOrder {
             return true;
         }
         double f=Math.min(1,13/Math.max(1,Math.sqrt(d)));
-        var leg=new BlockPos(r.getX()+(dest.getX()+.5-r.getX())*f,dest.getY(),r.getZ()+(dest.getZ()+.5-r.getZ())*f);
+        var leg=BlockPos.containing(r.getX()+(dest.getX()+.5-r.getX())*f,dest.getY(),r.getZ()+(dest.getZ()+.5-r.getZ())*f);
         if(!Watch.loaded(w,leg,10))return true;
         if(!Watch.clear(w,leg)){
             var q=Frontier.ground(w,leg.getX(),leg.getZ());

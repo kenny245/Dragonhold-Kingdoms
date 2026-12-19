@@ -6,9 +6,9 @@ import net.minecraft.world.level.*;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.phys.*;
-import net.minecraft.network.chat.TextComponent;
+import net.minecraft.network.chat.Component;
 import net.minecraftforge.common.MinecraftForge;
-import net.minecraftforge.event.world.*;
+import net.minecraftforge.event.level.*;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraftforge.eventbus.api.EventPriority;
@@ -89,12 +89,12 @@ final class Frontier {
     }
     static void register(){
         var events=MinecraftForge.EVENT_BUS;
-        events.addListener(EventPriority.LOWEST,false,BlockEvent.BreakEvent.class,e->touched(e.getWorld(),e.getPos(),e.getState(),true));
+        events.addListener(EventPriority.LOWEST,false,BlockEvent.BreakEvent.class,e->touched(e.getLevel(),e.getPos(),e.getState(),true));
         events.addListener(EventPriority.LOWEST,false,BlockEvent.EntityPlaceEvent.class,e->{
             if(e.getEntity() instanceof net.minecraft.world.entity.player.Player){
                 if(e instanceof BlockEvent.EntityMultiPlaceEvent group){
-                    for(var b:group.getReplacedBlockSnapshots())touched(e.getWorld(),b.getPos(),b.getReplacedBlock(),false);
-                }else touched(e.getWorld(),e.getPos(),e.getBlockSnapshot().getReplacedBlock(),false);
+                    for(var b:group.getReplacedBlockSnapshots())touched(e.getLevel(),b.getPos(),b.getReplacedBlock(),false);
+                }else touched(e.getLevel(),e.getPos(),e.getBlockSnapshot().getReplacedBlock(),false);
             }
         });
         events.addListener(EventPriority.LOWEST,false,PlayerInteractEvent.RightClickBlock.class,e->{
@@ -102,13 +102,13 @@ final class Frontier {
             if(i instanceof net.minecraft.world.item.BucketItem||i instanceof net.minecraft.world.item.HoeItem||
                i instanceof net.minecraft.world.item.ShovelItem||i instanceof net.minecraft.world.item.AxeItem||
                i instanceof net.minecraft.world.item.BoneMealItem){
-                tool(e.getWorld(),e.getPos());
-                if(e.getFace()!=null)tool(e.getWorld(),e.getPos().relative(e.getFace()));
+                tool(e.getLevel(),e.getPos());
+                if(e.getFace()!=null)tool(e.getLevel(),e.getPos().relative(e.getFace()));
             }
         });
 
         events.addListener(EventPriority.LOWEST,false,SleepFinishedTimeEvent.class,e->{
-            if(e.getWorld() instanceof ServerLevel w){
+            if(e.getLevel() instanceof ServerLevel w){
                 var manager=Watch.border(w);
                 if(manager!=null){
                     long bonus=e.getNewTime()-w.getDayTime();
@@ -137,10 +137,10 @@ final class Frontier {
     void casualty(LivingEntity body,DamageSource source){
         if(body instanceof Pioneer p)workers.casualty(p);
         if(body instanceof net.minecraft.world.entity.npc.Villager v)lostHome(v);
-        if(body.level!=world)return;
+        if(body.level()!=world)return;
         var cause=source.getEntity();
         if(cause==null)return;
-        var name=ForgeRegistries.ENTITIES.getKey(cause.getType());
+        var name=ForgeRegistries.ENTITY_TYPES.getKey(cause.getType());
         if(name==null||!"iceandfire".equals(name.getNamespace())||!name.getPath().endsWith("_dragon"))return;
         for(Town t:sim.towns){
             if(Survey.dist(t.x,t.z,body.getBlockX(),body.getBlockZ())<54&&
@@ -158,7 +158,7 @@ final class Frontier {
         if(t.residents>0){
             t.residents--;
             Battle b=sim.contest(t.id);
-            if(v.level==world&&b!=null&&sim.turn>=b.arrival)b.civilians++;
+            if(v.level()==world&&b!=null&&sim.turn>=b.arrival)b.civilians++;
         }
         t.order=Math.max(0,t.order-2);
         t.households=watch.book.occupied(t.id);changed();
@@ -206,11 +206,11 @@ final class Frontier {
                 else message+=launch.label+"。";
             }
         }
-        p.displayClientMessage(new TextComponent(message),true);
+        p.displayClientMessage(Component.literal(message),true);
         changed();send(p);
     }
     void announce(String text){
-        for(var p:world.players())p.displayClientMessage(new TextComponent("§6◆ §e拓境志  §7·  §f"+text),false);
+        for(var p:world.players())p.displayClientMessage(Component.literal("§6◆ §e拓境志  §7·  §f"+text),false);
     }
     boolean open(BlockPos pos){
         for(Town t:sim.towns)if(!t.fallen()&&!t.awaitingSite()&&Survey.dist(t.x,t.z,pos.getX(),pos.getZ())<72)return false;

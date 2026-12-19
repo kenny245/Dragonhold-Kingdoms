@@ -1,21 +1,21 @@
 package realm.kingdoms;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.*;
+import net.minecraft.nbt.NbtOps;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.network.chat.TextComponent;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.level.*;
 import net.minecraft.world.level.block.*;
 import net.minecraft.world.level.chunk.*;
-import net.minecraftforge.event.world.ChunkDataEvent;
+import net.minecraftforge.event.level.ChunkDataEvent;
 import net.minecraft.world.level.block.entity.*;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.*;
 import net.minecraft.world.level.levelgen.feature.*;
 import net.minecraft.world.level.levelgen.feature.configurations.*;
-import net.minecraft.world.level.levelgen.placement.PlacedFeature;
 import net.minecraft.world.level.storage.loot.BuiltInLootTables;
 import net.minecraftforge.common.MinecraftForge;
-import net.minecraftforge.event.world.BiomeLoadingEvent;
 import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.registries.*;
 import java.util.*;
@@ -27,14 +27,12 @@ import static net.minecraft.world.level.block.Blocks.*;
 public final class TownFeature extends Feature<NoneFeatureConfiguration> {
     public static final DeferredRegister<Feature<?>> REG=DeferredRegister.create(ForgeRegistries.FEATURES,Kingdoms.ID);
     private static final RegistryObject<TownFeature> TOWN=REG.register("marches",TownFeature::new);
-    private static Holder<PlacedFeature> feature;
     // The neighbour can finish in a later session. Keep the 256 successful
     // column bits with the unfinished chunk, never with a playable chunk.
     private static final String EDGE="DragonholdConstruction";
     private static final Map<ProtoChunk,BitSet> builtColumns=Collections.synchronizedMap(new WeakHashMap<>());
     public TownFeature(){super(NoneFeatureConfiguration.CODEC);}
     public static void listen(){
-        MinecraftForge.EVENT_BUS.addListener(EventPriority.LOWEST,false,BiomeLoadingEvent.class,TownFeature::add);
         MinecraftForge.EVENT_BUS.addListener(EventPriority.NORMAL,false,ChunkDataEvent.Save.class,e->{
             if(e.getChunk() instanceof ProtoChunk chunk&&!(chunk instanceof ImposterProtoChunk)){
                 var built=builtColumns.get(chunk);
@@ -48,12 +46,7 @@ public final class TownFeature extends Feature<NoneFeatureConfiguration> {
             }
         });
     }
-    private static synchronized void add(BiomeLoadingEvent e){
-        if(!TOWN.isPresent())return;
-        if(feature==null)feature=Holder.direct(new PlacedFeature(Holder.direct(new ConfiguredFeature<>(TOWN.get(),NoneFeatureConfiguration.INSTANCE)),List.of()));
-        net.minecraft.world.level.biome.BiomeGenerationSettings.Builder builder=e.getGeneration();
-        builder.addFeature(GenerationStep.Decoration.TOP_LAYER_MODIFICATION,feature);
-    }
+
     @Override public boolean place(FeaturePlaceContext<NoneFeatureConfiguration> c){
         WorldGenLevel region=c.level();
         if(!(region instanceof net.minecraft.server.level.WorldGenRegion gen)||region.getLevel().dimension()!=Level.OVERWORLD)return false;
@@ -72,18 +65,8 @@ public final class TownFeature extends Feature<NoneFeatureConfiguration> {
                 if(p.house()>=8)Discovery.rest(region,p,x,z,FLAGS);
             }
         }
-        if(!built.isEmpty()){
-            // A carved hillside can lose the last block of a whole light
-            // section. The original emitters still appear in ProtoChunk's
-            // construction list and would be sent to a nonexistent light layer.
-            if(gen.getChunk(cp.x,cp.z) instanceof ProtoChunk chunk&&!(chunk instanceof ImposterProtoChunk)){
-                builtColumns.put(chunk,built);
-                if(p.districts()){
-                    var emitters=((realm.kingdoms.mixin.GenerationLights)chunk).dragonkingdoms$getLights();
-                    emitters.removeIf(at->chunk.getBlockState(at).isAir());
-                }
-            }
-        }
+        if(!built.isEmpty()&&gen.getChunk(cp.x,cp.z) instanceof ProtoChunk chunk&&!(chunk instanceof ImposterProtoChunk))
+            builtColumns.put(chunk,built);
         // An unbuilt parcel beside a street can itself be the source of a tree.
         if(!built.isEmpty()||p.districts())finishEdges(region,atlas,p,plan,cp);
         return !built.isEmpty();
@@ -117,8 +100,8 @@ public final class TownFeature extends Feature<NoneFeatureConfiguration> {
                     if(cursor<col.heights.length&&col.heights[cursor]==y){
                         var placed=plan.palette[col.states[cursor++]];
                         if(p.districts()&&!s.is(placed.getBlock())&&placed.is(BlockTags.BASE_STONE_OVERWORLD)&&
-                           !s.hasBlockEntity()&&Registry.BLOCK.getKey(s.getBlock()).getNamespace().equals("minecraft")&&
-                           s.getMaterial().isSolid()&&gen.ensureCanWrite(pos))gen.setBlock(pos.immutable(),placed,FLAGS);
+                           !s.hasBlockEntity()&&BuiltInRegistries.BLOCK.getKey(s.getBlock()).getNamespace().equals("minecraft")&&
+                           s.isSolid()&&gen.ensureCanWrite(pos))gen.setBlock(pos.immutable(),placed,FLAGS);
                         continue;
                     }
                     if(s.isAir())continue;
@@ -126,7 +109,7 @@ public final class TownFeature extends Feature<NoneFeatureConfiguration> {
                        s.is(Blocks.GRASS)||s.is(Blocks.TALL_GRASS)||s.is(Blocks.FERN)||s.is(Blocks.LARGE_FERN)||
                        s.is(Blocks.SWEET_BERRY_BUSH)||s.is(BlockTags.LOGS)||s.is(Blocks.VINE)||
                        p.districts()&&(s.is(MOSSY_COBBLESTONE)||s.is(Blocks.POINTED_DRIPSTONE)))&&
-                       (Registry.BLOCK.getKey(s.getBlock()).getNamespace().equals("minecraft")||GroundCover.growth(s))&&!s.hasBlockEntity()
+                       (BuiltInRegistries.BLOCK.getKey(s.getBlock()).getNamespace().equals("minecraft")||GroundCover.growth(s))&&!s.hasBlockEntity()
                        &&gen.ensureCanWrite(pos))gen.setBlock(pos.immutable(),AIR.defaultBlockState(),FLAGS);
                 }
             }
@@ -135,12 +118,12 @@ public final class TownFeature extends Feature<NoneFeatureConfiguration> {
     private static boolean plant(BlockState b){
         return b.is(BlockTags.LOGS)||b.is(BlockTags.LEAVES)||b.is(BlockTags.FLOWERS)||b.is(VINE)||b.is(Blocks.BAMBOO)||
             b.is(CACTUS)||b.is(MUSHROOM_STEM)||b.is(RED_MUSHROOM_BLOCK)||b.is(BROWN_MUSHROOM_BLOCK)||
-            b.is(SNOW)||b.is(SUGAR_CANE)||b.isAir()||!b.getMaterial().isSolid()||!b.getFluidState().isEmpty()||GroundCover.growth(b);
+            b.is(SNOW)||b.is(SUGAR_CANE)||b.isAir()||!b.isSolid()||!b.getFluidState().isEmpty()||GroundCover.growth(b);
     }
     private static boolean reserved(BlockState s){
         if(s.isAir())return false;
         if(s.hasBlockEntity())return true;
-        var id=Registry.BLOCK.getKey(s.getBlock());
+        var id=BuiltInRegistries.BLOCK.getKey(s.getBlock());
         if(id.getNamespace().equals("minecraft")||GroundCover.mineral(s)||GroundCover.growth(s))return false;
         // Wild lilies are surface vegetation. Treat them like vanilla flowers, not
         // like a roost: one flower should not cut a hole through a tower or doorway.
@@ -192,7 +175,7 @@ public final class TownFeature extends Feature<NoneFeatureConfiguration> {
             work.setY(h);
             var old=level.getBlockState(work);
             if(reserved(old))continue;
-            if(h<surface&&h<y-1&&old.getMaterial().isSolid())continue;
+            if(h<surface&&h<y-1&&old.isSolid())continue;
             var fill=(sand?SANDSTONE:p.house()==7?DEEPSLATE:h<y-4?STONE:DIRT).defaultBlockState();
             if(h==p.y()-1&&x==p.x()&&z==p.z())fill=CHISELED_POLISHED_BLACKSTONE.defaultBlockState();
             if(old!=fill)level.setBlock(work.immutable(),fill,FLAGS);
@@ -210,13 +193,22 @@ public final class TownFeature extends Feature<NoneFeatureConfiguration> {
         }
         return true;
     }
+    // During decoration the sign has no Level yet. setText would send a live
+    // block update. Initialize its saved front face just like a structure does.
+    static void writeGeneratedSign(SignBlockEntity sign,SignText text){
+        var tag=sign.saveWithoutMetadata();
+        tag.put("front_text",SignText.DIRECT_CODEC.encodeStart(NbtOps.INSTANCE,text).result().orElseThrow());
+        sign.load(tag);
+    }
     private void details(WorldGenLevel level,Site p,BlockPos at){
         BlockEntity entity=level.getBlockEntity(at);
         if(entity instanceof BannerBlockEntity banner){
             banner.load(Devices.heraldry(p.house()));
         }else if(entity instanceof SignBlockEntity sign){
             String[] lines={"◆",p.label(),Crown.of(p.house()).name(),"━  "+Crown.of(p.house()).badge()+"  ━"};
-            for(int i=0;i<4;i++)sign.setMessage(i,new TextComponent(lines[i]));
+            var text=sign.getFrontText();
+            for(int i=0;i<4;i++)text=text.setMessage(i,Component.literal(lines[i]));
+            writeGeneratedSign(sign,text);
         }else if(entity instanceof ChestBlockEntity chest){
             if(p.districts()){Discovery.city(chest,p,level.getSeed());return;}
             if(p.variant()!=0&&p.house()==Crown.CHAPEL){

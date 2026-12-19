@@ -25,7 +25,7 @@ public final class RoyalWire {
         BUS.registerMessage(0,Query.class,RoyalWire::query,RoyalWire::open,(q,ctx)->{
             var net=ctx.get();var p=net.getSender();
             if(p!=null)net.enqueueWork(()->{
-                var f=Watch.border(p.getLevel());
+                var f=Watch.border(p.serverLevel());
                 if(f!=null)send(p,f.royal.open(p,q));
             });
             net.setPacketHandled(true);
@@ -33,7 +33,7 @@ public final class RoyalWire {
         BUS.registerMessage(1,Signature.class,RoyalWire::sign,RoyalWire::signature,(s,ctx)->{
             var net=ctx.get();var p=net.getSender();
             if(p!=null)net.enqueueWork(()->{
-                var f=Watch.border(p.getLevel());
+                var f=Watch.border(p.serverLevel());
                 if(f!=null)f.royal.queue(p,s);
             });
             net.setPacketHandled(true);
@@ -43,7 +43,7 @@ public final class RoyalWire {
         },(c,ctx)->{
             var net=ctx.get();var p=net.getSender();
             if(p!=null)net.enqueueWork(()->{
-                var f=Watch.border(p.getLevel());
+                var f=Watch.border(p.serverLevel());
                 if(f!=null)f.royal.close(p,c.id);
             });
             net.setPacketHandled(true);

@@ -1,9 +1,9 @@
 package realm.kingdoms.client;
 
-import com.mojang.blaze3d.vertex.PoseStack;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.network.chat.TextComponent;
+import net.minecraft.network.chat.Component;
 import org.lwjgl.glfw.GLFW;
 import realm.kingdoms.*;
 import java.util.*;
@@ -31,7 +31,7 @@ public final class Council extends Screen {
 
     Council(FrontierBook back,int realm,int place){this(back,realm,place,0,0);}
     Council(FrontierBook back,int realm,int place,int member,int initialTab){
-        super(new TextComponent(ui("court.title")));
+        super(Component.literal(ui("court.title")));
         this.back=back;house=realm;town=place;person=member;tab=initialTab;
     }
     static void openFull(int realm,int place,int member,int initialTab){
@@ -168,17 +168,17 @@ public final class Council extends Screen {
         };
     }
     private String label(String s){return humanize(s);}
-    private void line(PoseStack g,String s,int x,int y,int w,int color){ink.left(g,s,x,y,w,color);}
-    private void button(PoseStack g,int x,int y,int w,String text,boolean selected,Runnable click){
+    private void line(GuiGraphics g,String s,int x,int y,int w,int color){ink.left(g,s,x,y,w,color);}
+    private void button(GuiGraphics g,int x,int y,int w,String text,boolean selected,Runnable click){
         button(g,x,y,w,text,OakTheme.Tone.OAK,selected,click);
     }
-    private void button(PoseStack g,int x,int y,int w,String text,OakTheme.Tone tone,boolean selected,Runnable click){
+    private void button(GuiGraphics g,int x,int y,int w,String text,OakTheme.Tone tone,boolean selected,Runnable click){
         boolean hot=in(mx,my,x,y,w,16),disabled=click==null;
         int fg=OakTheme.bevelButton(g,x,y,w,16,tone,hot,selected,!disabled);
         ink.mid(g,(disabled?"× ":"")+text,x+w/2,y+4,w-6,fg);
         buttons.add(new Button(x,y,w,16,click));
     }
-    private void header(PoseStack g,Expanse m,Expanse.Realm r){
+    private void header(GuiGraphics g,Expanse m,Expanse.Realm r){
         line(g,RoyalText.words("内政 · ","Court · ")+RoyalText.realm(house),15,21,136,OakTheme.crestInk(house));
         for(int i=0;i<8;i++){
             int h=i,x=154+i*26;
@@ -203,7 +203,7 @@ public final class Council extends Screen {
             buttons.add(new Button(tx,61,49,17,()->{tab=section;pending=null;}));
         }
     }
-    private void lands(PoseStack g,Expanse m,Expanse.Realm r){
+    private void lands(GuiGraphics g,Expanse m,Expanse.Realm r){
         var list=m.towns.stream().filter(t->t.occupier==house&&t.stage>=1).toList();
         int i=list.indexOf(m.town(town));
         if(i<0){town=list.isEmpty()?0:list.get(0).id;i=0;}
@@ -233,7 +233,7 @@ public final class Council extends Screen {
             else{target=target==128+town?-1:128+town;turn();}
         });
     }
-    private void roster(PoseStack g,Expanse m,Peerage peers){
+    private void roster(GuiGraphics g,Expanse m,Peerage peers){
         var selected=peers.find(person);
         if(selected==null&&!peers.members.isEmpty()){selected=peers.members.get(0);person=selected.id;}
         int i=0;
@@ -270,7 +270,7 @@ public final class Council extends Screen {
             }else line(g,ui("court.duties"),212,228,254,OakTheme.INK_SOFT);
         }
     }
-    private void succession(PoseStack g,Expanse m,Peerage peers){
+    private void succession(GuiGraphics g,Expanse m,Peerage peers){
         var history=peers.line;
         var heir=peers.find(history.heir);
         String who=heir==null?ui("court.undecided"):heir.name()+" · "+office(m,heir);
@@ -321,10 +321,10 @@ public final class Council extends Screen {
         }
         return new Review(request,ui("court.verify",place,caption),cost);
     }
-    private void command(PoseStack g,int x,int y,int w,String label,Decree request,String reason){
+    private void command(GuiGraphics g,int x,int y,int w,String label,Decree request,String reason){
         command(g,x,y,w,label,OakTheme.Tone.OAK,request,reason);
     }
-    private void command(PoseStack g,int x,int y,int w,String label,OakTheme.Tone tone,Decree request,String reason){
+    private void command(GuiGraphics g,int x,int y,int w,String label,OakTheme.Tone tone,Decree request,String reason){
         if(!reason.isEmpty()){
             button(g,x,y,w,label,tone,false,null);
             if(in(mx,my,x,y,w,16))tip=label+" · "+label(reason);
@@ -340,14 +340,14 @@ public final class Council extends Screen {
             else{pending=quote;confirm=240;}
         });
     }
-    private void order(PoseStack g,int x,int y,int w,String label,Expanse m,Expanse.Town t,Decree.Action act,int choice,int amount){
+    private void order(GuiGraphics g,int x,int y,int w,String label,Expanse m,Expanse.Town t,Decree.Action act,int choice,int amount){
         order(g,x,y,w,label,OakTheme.Tone.OAK,m,t,act,choice,amount);
     }
-    private void order(PoseStack g,int x,int y,int w,String label,OakTheme.Tone tone,Expanse m,Expanse.Town t,Decree.Action act,int choice,int amount){
+    private void order(GuiGraphics g,int x,int y,int w,String label,OakTheme.Tone tone,Expanse m,Expanse.Town t,Decree.Action act,int choice,int amount){
         var request=Decree.request(m,t,act,choice,amount);
         command(g,x,y,w,label,tone,request,allowed()?request.refusal(m,house):ui("court.refuse"));
     }
-    private void manor(PoseStack g,Expanse m,Expanse.Town t){
+    private void manor(GuiGraphics g,Expanse m,Expanse.Town t){
         OakTheme.card(g,205,83,268,61,OakTheme.VELLUM_CARD,OakTheme.BORDER_WARM);
         String how=ui(t.lord==0?"court.royal":"court.local");
         line(g,ui("court.order",t.name,governor(m,t),t.order),210,87,258,OakTheme.INK_GOLD);
@@ -374,7 +374,7 @@ public final class Council extends Screen {
     private String endpoint(Expanse m,Accounts.Shipment s,int town){
         return town==0?AtlasNames.badge(s.house)+" "+ui("court.treasury"):m.town(town).name;
     }
-    private void receipt(PoseStack g,Expanse m,int y,Accounts.Shipment s,String name){
+    private void receipt(GuiGraphics g,Expanse m,int y,Accounts.Shipment s,String name){
         if(s==null){line(g,name+" · "+ui("court.absent"),208,y,260,OakTheme.INK_MUTE);return;}
         String route=endpoint(m,s,s.from)+" → "+endpoint(m,s,s.to)+" · "+ui("goods."+s.job)+" "+s.amount;
         String status=s.moving()?(m.turn<s.due?ui("court.transit",s.due-m.turn):ui("court.hold",s.remaining())):
@@ -385,7 +385,7 @@ public final class Council extends Screen {
         line(g,name+" "+route+" · "+progress,208,y,260,s.moving()?OakTheme.INK_GOLD:OakTheme.INK_EMERALD);
         if(in(mx,my,208,y-2,260,13))tip=route+" · "+ui("court.sent",s.sent)+"\n"+progress;
     }
-    private void accounts(PoseStack g,Expanse m,Expanse.Town t){
+    private void accounts(GuiGraphics g,Expanse m,Expanse.Town t){
         var a=t.accounts;
         line(g,t.name+" · "+(t.lord==0?ui("court.direct"):balance(t.local)),208,85,260,OakTheme.INK_GOLD);
         if(t.lord!=0){
@@ -427,7 +427,7 @@ public final class Council extends Screen {
         if(s.lost||!s.away)return label(s.status(m.turn));
         return ui("court.officer",s.post+1)+" · "+(m.turn<s.until?ui("turns",s.until-m.turn):ui("court.wait"));
     }
-    private void orders(PoseStack g,Expanse m,Expanse.Town t){
+    private void orders(GuiGraphics g,Expanse m,Expanse.Town t){
         var w=t.writ;
         boolean hearing=w!=null&&w.state==Writ.State.PETITION;
         if(hearing)OakTheme.card(g,205,82,268,61,OakTheme.VELLUM_WARN,OakTheme.INK_CRIMSON);
@@ -474,7 +474,7 @@ public final class Council extends Screen {
         line(g,service(m,t.service),208,217,260,OakTheme.INK);
         line(g,ui("court.wheat"),208,232,260,OakTheme.INK_EMERALD);
     }
-    @Override public void render(PoseStack g,int x,int y,float partial){
+    @Override public void render(GuiGraphics g,int x,int y,float partial){
         var m=Chronicle.current;
         if(m==null){onClose();return;}
         var r=m.realms[house];
@@ -483,7 +483,7 @@ public final class Council extends Screen {
         my=old==null?(int)((y-oy)/scale):old.y+old.h/2;
         ink=new DeskText(font,mx,my);buttons.clear();tip=confirmation="";
         renderBackground(g);
-        g.pushPose();g.translate(ox,oy,0);g.scale(scale,scale,1);
+        g.pose().pushPose();g.pose().translate(ox,oy,0);g.pose().scale(scale,scale,1);
         OakTheme.window(g,W,H);
         header(g,m,r);lands(g,m,r);
         if(tab==0)roster(g,m,r.peers);
@@ -496,10 +496,10 @@ public final class Council extends Screen {
         line(g,pending==null?ui("court.keys"):confirmation+" ("+((confirm+19)/20)+"s)",208,248,260,pending==null?OakTheme.INK_MUTE:OakTheme.INK_CRIMSON);
         var next=focused();
         if(old!=null&&next!=null&&old.x==next.x&&old.y==next.y){
-            fill(g,next.x-2,next.y-1,next.x,next.y+next.h+1,OakTheme.COPPER);
+            g.fill(next.x-2,next.y-1,next.x,next.y+next.h+1,OakTheme.COPPER);
         }else focus=-1;
         ink.tooltip(g,W,H,tip);
-        g.popPose();
+        g.pose().popPose();
     }
     private Button focused(){return focus<0||focus>=buttons.size()?null:buttons.get(focus);}
     private void back(){

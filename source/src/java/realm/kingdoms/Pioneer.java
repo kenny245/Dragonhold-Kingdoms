@@ -2,7 +2,7 @@ package realm.kingdoms;
 import net.minecraft.core.*;
 import net.minecraft.network.syncher.*;
 import net.minecraft.network.protocol.Packet;
-import net.minecraft.network.chat.TextComponent;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.*;
@@ -51,14 +51,14 @@ public final class Pioneer extends PathfinderMob {
     @Override public boolean canBeLeashed(Player player){return false;}
     @Override public boolean isPushable(){return false;}
     @Override protected boolean shouldDropLoot(){return false;}
-    @Override protected boolean shouldDropExperience(){return false;}
-    @Override public Packet<?> getAddEntityPacket(){return NetworkHooks.getEntitySpawningPacket(this);}
+    @Override public boolean shouldDropExperience(){return false;}
+    @Override public Packet<net.minecraft.network.protocol.game.ClientGamePacketListener> getAddEntityPacket(){return NetworkHooks.getEntitySpawningPacket(this);}
     void hire(int crown,int profession,int id,BlockPos spawn){
         entityData.set(UNIFORM,(crown<<3)|profession);
         project=id;
         if(profession==NOBLE||profession==KING)goalSelector.addGoal(1,new LookAtPlayerGoal(this,Player.class,6,1));
         moveTo(spawn.getX()+.5,spawn.getY()+.02,spawn.getZ()+.5,0,0);
-        setCustomName(new TextComponent(Expanse.flag(crown)+" · "+ROLES[profession]));
+        setCustomName(Component.literal(Expanse.flag(crown)+" · "+ROLES[profession]));
         equip(false);
     }
     void equip(boolean carrying){
@@ -109,7 +109,7 @@ public final class Pioneer extends PathfinderMob {
         if(--pause>0)return;
         pause=18+getId()%9;
         if(d<3.0){navigation.stop();return;}
-        var server=(ServerLevel)level;
+        var server=(ServerLevel)level();
         double frac=Math.min(1,12/Math.max(1,Math.sqrt(d)));
         int x=(int)Math.floor(getX()+(destination.getX()+.5-getX())*frac);
         int z=(int)Math.floor(getZ()+(destination.getZ()+.5-getZ())*frac);
@@ -125,21 +125,21 @@ public final class Pioneer extends PathfinderMob {
     @Override protected InteractionResult mobInteract(Player p,InteractionHand hand){
         if(hand!=InteractionHand.MAIN_HAND||!p.getMainHandItem().isEmpty())return InteractionResult.PASS;
         if(role()==NOBLE||role()==KING){
-            if(level.isClientSide){
+            if(level().isClientSide){
                 DistExecutor.unsafeRunWhenOn(Dist.CLIENT,()->()->realm.kingdoms.client.Council.openFor(house(),getUUID()));
                 return InteractionResult.SUCCESS;
             }
             if(peer!=0&&p instanceof ServerPlayer viewer){
-                Frontier f=Watch.border(viewer.getLevel());
+                Frontier f=Watch.border(viewer.serverLevel());
                 if(f!=null)f.audience.speak(viewer,this);
             }
             return InteractionResult.SUCCESS;
         }
-        if(!level.isClientSide&&p instanceof ServerPlayer viewer&&journey!=0&&p.isShiftKeyDown()){
-            Frontier service=Watch.border(viewer.getLevel());
+        if(!level().isClientSide&&p instanceof ServerPlayer viewer&&journey!=0&&p.isShiftKeyDown()){
+            Frontier service=Watch.border(viewer.serverLevel());
             if(service!=null&&service.workers.recover(viewer,this))return InteractionResult.SUCCESS;
         }
-        if(!level.isClientSide)p.displayClientMessage(new TextComponent("§6"+getName().getString()+"  §f"+dispatch),true);
-        return InteractionResult.sidedSuccess(level.isClientSide);
+        if(!level().isClientSide)p.displayClientMessage(Component.literal("§6"+getName().getString()+"  §f"+dispatch),true);
+        return InteractionResult.sidedSuccess(level().isClientSide);
     }
 }

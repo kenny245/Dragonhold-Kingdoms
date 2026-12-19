@@ -1,8 +1,9 @@
 package realm.kingdoms.client;
+import net.minecraft.client.gui.GuiGraphics;
 
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.*;
-import com.mojang.math.Matrix4f;
+import org.joml.Matrix4f;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.core.BlockPos;
 import static realm.kingdoms.client.AtlasView.*;
@@ -23,11 +24,10 @@ final class AtlasInk implements AutoCloseable {
     private final AtlasView view;
     private final BufferBuilder buffer=Tesselator.getInstance().getBuilder();
     private final Matrix4f matrix;
-    AtlasInk(PoseStack pose,AtlasView view){
+    AtlasInk(GuiGraphics pose,AtlasView view){
         this.view=view;
-        matrix=pose.last().pose();
+        matrix=pose.pose().last().pose();
         RenderSystem.enableBlend();
-        RenderSystem.disableTexture();
         RenderSystem.defaultBlendFunc();
         RenderSystem.setShader(GameRenderer::getPositionColorShader);
         buffer.begin(VertexFormat.Mode.QUADS,DefaultVertexFormat.POSITION_COLOR);
@@ -63,7 +63,6 @@ final class AtlasInk implements AutoCloseable {
     }
     @Override public void close(){
         Tesselator.getInstance().end();
-        RenderSystem.enableTexture();
         RenderSystem.disableBlend();
     }
 }

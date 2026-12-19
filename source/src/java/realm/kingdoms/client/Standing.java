@@ -1,10 +1,10 @@
 package realm.kingdoms.client;
 
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.vertex.PoseStack;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.renderer.GameRenderer;
-import net.minecraft.network.chat.TextComponent;
+import net.minecraft.network.chat.Component;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.resources.ResourceLocation;
 import org.lwjgl.glfw.GLFW;
@@ -27,7 +27,7 @@ public final class Standing extends Screen {
     private boolean past,help,coin;
     private int pendingDebt;
     public Standing(Screen back,int h){
-        super(new TextComponent(ui("law.title")));
+        super(Component.literal(ui("law.title")));
         from=back;flag=Crown.safe(h);
         var rep=Reputation.currentBook;
         if(rep!=null&&rep.current()>=0&&last<0)flag=rep.current();
@@ -39,14 +39,14 @@ public final class Standing extends Screen {
     @Override public boolean isPauseScreen(){return false;}
     @Override public void tick(){if(confirm>0)confirm--;if(explain>0)explain--;}
     private boolean hit(int x,int y,int a,int b,int w,int h){return x>=a&&x<a+w&&y>=b&&y<b+h;}
-    private void fillBox(PoseStack g,int x,int y,int w,int h,int c){fill(g,x,y,x+w,y+h,c);}
-    private void frame(PoseStack g,int x,int y,int w,int h,int outer,int c){
+    private void fillBox(GuiGraphics g,int x,int y,int w,int h,int c){g.fill(x,y,x+w,y+h,c);}
+    private void frame(GuiGraphics g,int x,int y,int w,int h,int outer,int c){
         fillBox(g,x,y,w,h,outer);fillBox(g,x+1,y+1,w-2,h-2,c);
     }
-    private void seal(PoseStack g,int index,int x,int y,int w,int h){
+    private void seal(GuiGraphics g,int index,int x,int y,int w,int h){
         RenderSystem.enableBlend();RenderSystem.defaultBlendFunc();RenderSystem.setShaderColor(1,1,1,1);
         RenderSystem.setShader(GameRenderer::getPositionTexShader);
-        RenderSystem.setShaderTexture(0,SEALS[index]);blit(g,x,y,w,h,0,0,32,40,32,40);RenderSystem.disableBlend();
+        g.blit(SEALS[index],x,y,w,h,0,0,32,40,32,40);RenderSystem.disableBlend();
     }
     private static int color(Reputation.Row r){return r.revolt()||r.debt()>0||r.score()<0?RED:r.score()>=10||"君主".equals(r.rank())?TEAL:OakTheme.INK_SOFT;}
     // Natural human-readable status labels for both Chinese and English without changing server tokens.
@@ -103,16 +103,16 @@ public final class Standing extends Screen {
         };
         return copper?r.coinStatus().message().getString():I18n.get("dragonkingdoms.relief.need_gems",Justice.COST);
     }
-    @Override public void render(PoseStack g,int mouseX,int mouseY,float partial){
+    @Override public void render(GuiGraphics g,int mouseX,int mouseY,float partial){
         int x=(int)((mouseX-ox)/scale),y=(int)((mouseY-oy)/scale);
         renderBackground(g);
         var rep=Reputation.currentBook;
-        if(rep==null){drawCenteredString(g,font,ui("law.pending"),width/2,height/2,GOLD);return;}
+        if(rep==null){g.drawCenteredString(font,ui("law.pending"),width/2,height/2,GOLD);return;}
         var r=rep.rows().get(flag);
         if(!(coin?r.coins():r.pay())||pendingStamp!=r.stamp()||pendingDebt!=r.debt())confirm=0;
         cursor=Math.min(cursor,Math.max(0,count(r)-1));
         int page=cursor/4,pages=pages(r);
-        g.pushPose();g.translate(ox,oy,0);g.scale(scale,scale,1);
+        g.pose().pushPose();g.pose().translate(ox,oy,0);g.pose().scale(scale,scale,1);
         var ink=new DeskText(font,x,y);
         String detail="";
         OakTheme.window(g,W,H);
@@ -215,7 +215,7 @@ public final class Standing extends Screen {
             }
             notes.tooltip(g,W,H,"");
         }else ink.tooltip(g,W,H,detail);
-        g.popPose();
+        g.pose().popPose();
     }
     private void relief(Reputation.Row r,boolean copper,boolean accept){
         if(flag==Crown.WOLVES)return;

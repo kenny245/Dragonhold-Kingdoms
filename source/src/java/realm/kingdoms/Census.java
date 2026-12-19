@@ -9,7 +9,7 @@ import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.npc.*;
 import net.minecraft.world.level.*;
 import net.minecraft.world.level.saveddata.SavedData;
-import net.minecraft.network.chat.TextComponent;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 
 /** Slot and occupant identities persist independently of chunk visibility. Villager identities, trades and brains remain vanilla. */
@@ -339,19 +339,19 @@ final class Census extends SavedData {
         if(!Watch.loaded(w,pos,6)||!Watch.clear(w,pos)||!Watch.loaded(w,job,3)||!Watch.loaded(w,home,3))return false;
         if(!Landmarks.house(w,p,b))return false;
         var role=Scriptorium.profession(b.job(),w.getBlockState(job).getBlock());
-        var station=role.getJobPoiType();
+        var station=role.heldJobSite();
         // Never override player changes or an existing claim.
-        if(PoiType.forState(w.getBlockState(home)).orElse(null)!=PoiType.HOME||
-           PoiType.forState(w.getBlockState(job)).orElse(null)!=station)return false;
+        if(PoiTypes.forState(w.getBlockState(home)).filter(a->a.is(PoiTypes.HOME)).isEmpty()||
+           PoiTypes.forState(w.getBlockState(job)).filter(station).isEmpty())return false;
         var poi=w.getPoiManager();
-        if(!poi.existsAtPosition(PoiType.HOME,home)||!poi.existsAtPosition(station,job))return false;
+        if(!poi.existsAtPosition(PoiTypes.HOME,home)||!poi.exists(job,station))return false;
         var v=EntityType.VILLAGER.create(w);
         if(v==null)return false;
         v.moveTo(pos.getX()+.5,pos.getY(),pos.getZ()+.5,p.turn()*90,0);
         v.setVillagerData(new VillagerData(VillagerType.byBiome(w.getBiome(pos)),role,1));
         v.setVillagerXp(1);
         String who=FIRST[(slot*7+11)%FIRST.length]+LAST[(slot/7+slot*11)%LAST.length];
-        v.setCustomName(new TextComponent(who+" · "+badge));
+        v.setCustomName(Component.literal(who+" · "+badge));
         v.setPersistenceRequired();
         if(lot!=null){
             v.getPersistentData().putInt("DragonholdSite",p.key());
@@ -361,8 +361,8 @@ final class Census extends SavedData {
             v.getPersistentData().putInt("DragonholdSite",p.key());
             v.getPersistentData().putInt("DragonholdHome",slot);
         }
-        if(poi.take(a->a==PoiType.HOME,home::equals,home,1).isEmpty())return false;
-        if(poi.take(a->a==station,job::equals,job,1).isEmpty()){poi.release(home);return false;}
+        if(poi.take(a->a.is(PoiTypes.HOME),(a,at)->home.equals(at),home,1).isEmpty())return false;
+        if(poi.take(station,(a,at)->job.equals(at),job,1).isEmpty()){poi.release(home);return false;}
         v.getBrain().setMemory(MemoryModuleType.HOME,GlobalPos.of(Level.OVERWORLD,home));
         v.getBrain().setMemory(MemoryModuleType.JOB_SITE,GlobalPos.of(Level.OVERWORLD,job));
         v.refreshBrain(w);
@@ -387,14 +387,14 @@ final class Census extends SavedData {
             var poi=w.getPoiManager();
             var brain=v.getBrain();
             if(!brain.hasMemoryValue(MemoryModuleType.HOME)&&!t.held(home.getX()-t.x,home.getZ()-t.z)
-              &&poi.existsAtPosition(PoiType.HOME,home)&&poi.take(a->a==PoiType.HOME,home::equals,home,1).isPresent())
+              &&poi.existsAtPosition(PoiTypes.HOME,home)&&poi.take(a->a.is(PoiTypes.HOME),(a,at)->home.equals(at),home,1).isPresent())
                 brain.setMemory(MemoryModuleType.HOME,GlobalPos.of(Level.OVERWORLD,home));
             if(brain.hasMemoryValue(MemoryModuleType.JOB_SITE)||brain.hasMemoryValue(MemoryModuleType.POTENTIAL_JOB_SITE)
               ||t.held(work.getX()-t.x,work.getZ()-t.z))continue;
             var role=Scriptorium.profession(b.job(),w.getBlockState(work).getBlock());
-            var station=role.getJobPoiType();
-            if(v.getVillagerData().getProfession()==role&&PoiType.forState(w.getBlockState(work)).orElse(null)==station
-              &&poi.existsAtPosition(station,work)&&poi.take(a->a==station,work::equals,work,1).isPresent())
+            var station=role.heldJobSite();
+            if(v.getVillagerData().getProfession()==role&&PoiTypes.forState(w.getBlockState(work)).filter(station).isPresent()
+              &&poi.exists(work,station)&&poi.take(station,(a,at)->work.equals(at),work,1).isPresent())
                 brain.setMemory(MemoryModuleType.JOB_SITE,GlobalPos.of(Level.OVERWORLD,work));
         }
     }

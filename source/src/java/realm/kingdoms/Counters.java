@@ -108,10 +108,10 @@ public final class Counters {
         return false;
     }
     static Counter find(ServerPlayer p,BlockPos pos){
-        return Watch.loaded(p.getLevel(),pos,0)?findResident(p,pos):null;
+        return Watch.loaded(p.serverLevel(),pos,0)?findResident(p,pos):null;
     }
     static Counter findResident(ServerPlayer p,BlockPos pos){
-        var court=Watch.court(p.level);
+        var court=Watch.court(p.level());
         if(court==null)return null;
         var watch=court.watch;
         var site=watch.chart.atChunk(pos.getX()>>4,pos.getZ()>>4);
@@ -259,7 +259,7 @@ public final class Counters {
     }
 
     static Policy policy(ServerPlayer player,int owner){
-        var front=Watch.border(player.getLevel());
+        var front=Watch.border(player.serverLevel());
         // Local Orange counters and the three independent houses keep their
         // existing commercial arrangements irrespective of foreign treaties.
         if(front==null||owner<=0||owner>=8)return new Policy(0,true,true,false,0);

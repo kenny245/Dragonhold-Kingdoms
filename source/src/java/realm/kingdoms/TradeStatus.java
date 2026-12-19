@@ -11,5 +11,5 @@ public enum TradeStatus {
     ADULT, CLOSED, ALARM, REFUSAL, DISTANCE, WORLD, MENU, EXPIRED, CHANGED, INVENTORY,
     REPAIR_ITEM, UNDAMAGED, UNSUPPORTED, NO_ROOM, DAY, DANGER, OCCUPIED, HORSE_SPACE,
     UNAVAILABLE, FROZEN, CHECKPOINT, RETRY, RESTING;
-    public Component message(){return new TranslatableComponent("dragonkingdoms.market.status."+name().toLowerCase(Locale.ROOT));}
+    public Component message(){return Component.translatable("dragonkingdoms.market.status."+name().toLowerCase(Locale.ROOT));}
 }

@@ -1,8 +1,9 @@
 package realm.kingdoms;
+import net.minecraft.core.registries.BuiltInRegistries;
 
 import net.minecraft.core.*;
 import net.minecraft.core.particles.ParticleTypes;
-import net.minecraft.network.chat.TextComponent;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.*;
@@ -44,7 +45,7 @@ final class Masonry {
         if(b.isAir())return true;
         if(b.hasBlockEntity())return false;
         var k=b.getBlock();
-        if(b.is(BlockTags.LOGS)&&Registry.BLOCK.getKey(k).getNamespace().equals("minecraft"))return true;
+        if(b.is(BlockTags.LOGS)&&BuiltInRegistries.BLOCK.getKey(k).getNamespace().equals("minecraft"))return true;
         if(k instanceof LeavesBlock)return !b.getValue(LeavesBlock.PERSISTENT);
         if(k instanceof CropBlock||b.is(BlockTags.CROPS))return false;
         if(k instanceof BushBlock||b.is(BlockTags.FLOWERS)||k instanceof BaseCoralPlantTypeBlock&&b.getFluidState().isEmpty())return true;
@@ -162,7 +163,9 @@ final class Masonry {
             banner.load(Devices.heraldry(t.fallen()?7:t.occupier));
         }else if(be instanceof SignBlockEntity sign){
             String[] lines={"◇  拓 境  ◇",t.name,t.fallen()?"无主荒镇":Crown.of(t.occupier).name(),"建于第 "+(1+t.founded/Expanse.DAY)+" 日"};
-            for(int i=0;i<lines.length;i++)sign.setMessage(i,new TextComponent(lines[i]));
+            var text=sign.getFrontText();
+            for(int i=0;i<lines.length;i++)text=text.setMessage(i,Component.literal(lines[i]));
+            sign.setText(text,true);
         }else if(be instanceof ChestBlockEntity chest){
             if(t.layout==0)chest.setLootTable(net.minecraft.world.level.storage.loot.BuiltInLootTables.VILLAGE_PLAINS_HOUSE,w.getSeed()^at.asLong());
             else{
@@ -182,19 +185,19 @@ final class Masonry {
             if(t.held(at.getX()-t.x,at.getZ()-t.z)||front.ledger.claims.at(w,at))continue;
             var state=w.getBlockState(at);
             if(state.getBlock() instanceof WallBannerBlock){
-                var banner=Registry.BLOCK.get(ResourceLocation.tryParse("minecraft:"+(t.fallen()?"gray":Crown.of(id).dye())+"_wall_banner"));
+                var banner=BuiltInRegistries.BLOCK.get(ResourceLocation.tryParse("minecraft:"+(t.fallen()?"gray":Crown.of(id).dye())+"_wall_banner"));
                 if(!(banner instanceof WallBannerBlock))continue;
                 if(state.getBlock()!=banner)w.setBlock(at,banner.withPropertiesOf(state),FLAGS);
                 decorate(t,at,job);
             }else if(state.getBlock() instanceof SignBlock)decorate(t,at,job);
         }
         for(var task:plan.standards){
-            if(!task.state().is(Registry.BLOCK.get(ResourceLocation.tryParse("minecraft:"+Crown.of(t.builder).dye()+"_wool"))))continue;
+            if(!task.state().is(BuiltInRegistries.BLOCK.get(ResourceLocation.tryParse("minecraft:"+Crown.of(t.builder).dye()+"_wool"))))continue;
             var at=origin.at(task.x(),task.y(),task.z());
             if(t.held(at.getX()-t.x,at.getZ()-t.z)||front.ledger.claims.at(w,at))continue;
             if(w.getBlockState(at).is(BlockTags.WOOL)){
                 var color=t.fallen()?"gray":Crown.of(t.occupier).dye();
-                var block=Registry.BLOCK.get(ResourceLocation.tryParse("minecraft:"+color+"_wool"));
+                var block=BuiltInRegistries.BLOCK.get(ResourceLocation.tryParse("minecraft:"+color+"_wool"));
                 if(!block.defaultBlockState().isAir()&&!w.getBlockState(at).is(block))w.setBlock(at,block.defaultBlockState(),FLAGS);
             }
         }
@@ -210,7 +213,7 @@ final class Masonry {
     }
     private BlockState flag(Expanse.Town t,BlockState intended){
         if(intended.getBlock() instanceof WallBannerBlock&&t.occupier!=t.builder&&t.occupier>=0){
-            var b=Registry.BLOCK.get(ResourceLocation.tryParse("minecraft:"+Crown.of(t.occupier).dye()+"_wall_banner"));
+            var b=BuiltInRegistries.BLOCK.get(ResourceLocation.tryParse("minecraft:"+Crown.of(t.occupier).dye()+"_wall_banner"));
             if(b instanceof WallBannerBlock)return b.withPropertiesOf(intended);
         }
         return intended;

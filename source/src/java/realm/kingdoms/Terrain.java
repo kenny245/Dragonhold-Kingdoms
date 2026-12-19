@@ -7,7 +7,9 @@ import net.minecraft.Util;
 import net.minecraft.world.level.LevelHeightAccessor;
 import net.minecraft.nbt.*;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.level.biome.Biome;
+import net.minecraft.tags.BiomeTags;
+import net.minecraft.world.level.biome.Biomes;
+import net.minecraft.world.level.levelgen.RandomState;
 import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.levelgen.Heightmap;
 
@@ -103,29 +105,28 @@ final class Terrain {
             for(int i=0;i<80;i++){
                 int x=(int)Math.round(Math.cos(i*2.4)*i*9),z=(int)Math.round(Math.sin(i*2.4)*i*9);
                 if(chart.atChunk(x>>4,z>>4)!=null)continue;
-                int y=height(w,g,x,z);
+                int y=height(w,g,w.getChunkSource().randomState(),x,z);
                 if(y>=g.getSeaLevel()){chosen=new Site(0,0,x,y,z,0);break;}
             }
             if(chosen==null)chosen=new Site(0,0,0,g.getSeaLevel(),0,0);
         }
         return new Terrain(w.getSeed(),chosen,new int[0]);
     }
-    private static int height(LevelHeightAccessor w,ChunkGenerator g,int x,int z){
-        return g.getBaseHeight(x,z,Heightmap.Types.OCEAN_FLOOR_WG,w)-1;
+    private static int height(LevelHeightAccessor w,ChunkGenerator g,RandomState state,int x,int z){
+        return g.getBaseHeight(x,z,Heightmap.Types.OCEAN_FLOOR_WG,w,state)-1;
     }
-    private static int climate(ChunkGenerator g,int x,int y,int z){
-        return switch(Biome.getBiomeCategory(g.getNoiseBiome(x>>2,y>>2,z>>2))){
-            case OCEAN,RIVER,SWAMP->1;
-            case TAIGA->2;
-            case FOREST,JUNGLE->3;
-            case DESERT,BEACH->4;
-            case ICY->5;
-            case MESA->6;
-            case SAVANNA->7;
-            case PLAINS->8;
-            case EXTREME_HILLS,MOUNTAIN->9;
-            default->0;
-        };
+    private static int climate(ChunkGenerator g,RandomState state,int x,int y,int z){
+        var b=g.getBiomeSource().getNoiseBiome(x>>2,y>>2,z>>2,state.sampler());
+        if(b.is(BiomeTags.IS_OCEAN)||b.is(BiomeTags.IS_RIVER)||b.is(Biomes.SWAMP)||b.is(Biomes.MANGROVE_SWAMP))return 1;
+        if(b.is(BiomeTags.IS_TAIGA))return 2;
+        if(b.is(BiomeTags.IS_FOREST)||b.is(BiomeTags.IS_JUNGLE))return 3;
+        if(b.is(Biomes.DESERT)||b.is(BiomeTags.IS_BEACH))return 4;
+        if(b.is(Biomes.SNOWY_PLAINS)||b.is(Biomes.ICE_SPIKES)||b.is(Biomes.SNOWY_SLOPES)||b.is(Biomes.GROVE))return 5;
+        if(b.is(BiomeTags.IS_BADLANDS))return 6;
+        if(b.is(BiomeTags.IS_SAVANNA))return 7;
+        if(b.is(Biomes.PLAINS)||b.is(Biomes.SUNFLOWER_PLAINS))return 8;
+        if(b.is(BiomeTags.IS_HILL)||b.is(BiomeTags.IS_MOUNTAIN))return 9;
+        return 0;
     }
     private static int x(int id){return LandGrid.x(id);}
     private static int z(int id){return LandGrid.z(id);}
@@ -133,8 +134,8 @@ final class Terrain {
     /** Only the generator, an immutable height description and this column
      * enter the vanilla worker pool. No completion callback writes game state.
      * A late result after shutdown has no route back into another world. */
-    private static CompletableFuture<Integer> request(ChunkGenerator generator,LevelHeightAccessor range,int x,int z){
-        return CompletableFuture.supplyAsync(()->height(range,generator,x,z),Util.backgroundExecutor());
+    private static CompletableFuture<Integer> request(ChunkGenerator generator,LevelHeightAccessor range,RandomState state,int x,int z){
+        return CompletableFuture.supplyAsync(()->height(range,generator,state,x,z),Util.backgroundExecutor());
     }
     boolean matches(Site.Atlas atlas){
         if(!wide())return !atlas.continent;
@@ -156,7 +157,7 @@ final class Terrain {
             var done=reading;reading=null;
             if(ledger.occupied.get(id)){samples=0;cursor++;}
             else try{
-                observe(map,g,id,done.getNow(Integer.MIN_VALUE));
+                observe(map,g,w.getChunkSource().randomState(),id,done.getNow(Integer.MIN_VALUE));
             }catch(CompletionException failure){
                 if(failure.getCause() instanceof Error fatal)throw fatal;
                 if(!reported){
@@ -172,13 +173,13 @@ final class Terrain {
             int id=activeTile(),x=x(id),z=z(id);
             if(samples==0&&(!map.available(x,z)||ledger.occupied.get(id))){cursor++;continue;}
             var range=LevelHeightAccessor.create(w.getMinBuildHeight(),w.getHeight());
-            reading=request(g,range,x+X[samples],z+Z[samples]);
+            reading=request(g,range,w.getChunkSource().randomState(),x+X[samples],z+Z[samples]);
             break;
         }
         if(start!=cursor)ledger.setDirty();
         map.scouting=!complete();
     }
-    private void observe(Survey map,ChunkGenerator g,int id,int h){
+    private void observe(Survey map,ChunkGenerator g,RandomState state,int id,int h){
         int sea=g.getSeaLevel(),x=x(id),z=z(id);
         if(samples==0){low=Integer.MAX_VALUE;high=Integer.MIN_VALUE;wet=0;}
         heights[samples++]=h;
@@ -188,7 +189,7 @@ final class Terrain {
         if(samples<heights.length)return;
         Arrays.sort(heights);
         int y=heights[heights.length/2],slope=high-low;
-        int terrain=climate(g,x,y,z);
+        int terrain=climate(g,state,x,y,z);
         int water=wet*2+(terrain==1?3:low<=sea+1?1:0);
         int soil=Math.min(14,3+(terrain==7||terrain==8?8:terrain==3||terrain==2?3:0)+Math.min(water,3));
         int wood=terrain==2||terrain==3?13:terrain==7||terrain==8?6:3;

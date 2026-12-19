@@ -3,7 +3,10 @@ package realm.kingdoms.mixin;
 import net.minecraft.core.SectionPos;
 import net.minecraft.world.level.*;
 import net.minecraft.world.level.chunk.*;
-import net.minecraft.world.level.levelgen.feature.*;
+import net.minecraft.world.level.levelgen.structure.Structure;
+import net.minecraft.world.level.levelgen.structure.StructureType;
+import net.minecraft.tags.StructureTags;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.world.level.levelgen.structure.StructureStart;
 import org.spongepowered.asm.mixin.*;
 import org.spongepowered.asm.mixin.injection.*;
@@ -13,17 +16,17 @@ import realm.kingdoms.Site;
 /** Village pieces enqueue residents, and surface portals can seal a street
  * with a loot chest. Avoid an overlapping start before either one is built.
  * Never edit an existing start or reserve the player's own capital. */
-@Mixin(value=StructureFeatureManager.class,remap=false)
+@Mixin(value=StructureManager.class,remap=false)
 public abstract class VillageSites {
-    @Shadow(aliases={"level"}) @Final private LevelAccessor f_47266_;
+    @Shadow(aliases={"level"}) @Final private LevelAccessor f_220460_;
 
-    @Inject(method={"m_207806_","setStartForFeature"},at=@At("HEAD"),cancellable=true,require=1,remap=false)
-    private void dragonkingdoms$separate(SectionPos start,ConfiguredStructureFeature<?,?> type,
-            StructureStart proposed,FeatureAccess target,CallbackInfo ci){
-        boolean portal=type.feature==StructureFeature.RUINED_PORTAL;
-        if((!portal&&type.feature!=StructureFeature.VILLAGE)||!proposed.isValid()||
+    @Inject(method={"m_220516_","setStartForStructure"},at=@At("HEAD"),cancellable=true,require=1,remap=false)
+    private void dragonkingdoms$separate(SectionPos start,Structure type,
+            StructureStart proposed,StructureAccess target,CallbackInfo ci){
+        boolean portal=type.type()==StructureType.RUINED_PORTAL;
+        if((!portal&&!f_220460_.registryAccess().registryOrThrow(Registries.STRUCTURE).wrapAsHolder(type).is(StructureTags.VILLAGE))||!proposed.isValid()||
             !(target instanceof ProtoChunk)||target instanceof ImposterProtoChunk||
-            !(f_47266_ instanceof ServerLevelAccessor level))return;
+            !(f_220460_ instanceof ServerLevelAccessor level))return;
         var world=level.getLevel();
         if(world.dimension()!=Level.OVERWORLD)return;
         for(var site:Site.chart(world).sites){
