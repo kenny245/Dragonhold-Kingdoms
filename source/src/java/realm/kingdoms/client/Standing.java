@@ -95,13 +95,18 @@ public final class Standing extends Screen {
         };
         return RoyalText.words(p.detail(),en+(p.letter()?" · Warrant en route":"")+(p.sealed()?" · Lockdown":""));
     }
+    private static String recoveryLine(Reputation.Row r){
+        if(r.recovery().kind()==Reputation.Advice.EMERALDS)
+            return I18n.get("dragonkingdoms.relief.advice.emeralds",Justice.gemCost(r.debt()),r.recovery().value());
+        return r.recovery().message().getString();
+    }
     private static String reason(Reputation.Row r,boolean copper){
         if(copper?r.coins():r.pay())return I18n.get("dragonkingdoms.relief.hint");
         if(r.coinStatus()==TradeStatus.UNAVAILABLE)return switch(r.recovery().kind()){
             case HELP,INACTIVE,CALM,THRIVING->I18n.get("dragonkingdoms.relief.advice.clear");
-            default->r.recovery().message().getString();
+            default->recoveryLine(r);
         };
-        return copper?r.coinStatus().message().getString():I18n.get("dragonkingdoms.relief.need_gems",Justice.COST);
+        return copper?r.coinStatus().message().getString():I18n.get("dragonkingdoms.relief.need_gems",Justice.gemCost(r.debt()));
     }
     @Override public void render(GuiGraphics g,int mouseX,int mouseY,float partial){
         int x=(int)((mouseX-ox)/scale),y=(int)((mouseY-oy)/scale);
@@ -176,7 +181,7 @@ public final class Standing extends Screen {
         }
         if(count(r)==0)ink.mid(g,ui(past?"law.empty":flag==Crown.WOLVES?"law.wolves":"law.none"),307,136,298,SUB);
         OakTheme.divider(g,153,181,309);
-        ink.left(g,r.recovery().message().getString(),155,190,304,r.debt()>0||r.revolt()?OakTheme.INK_CRIMSON:OakTheme.INK);
+        ink.left(g,recoveryLine(r),155,190,304,r.debt()>0||r.revolt()?OakTheme.INK_CRIMSON:OakTheme.INK);
         boolean urgent=flag==0&&r.loyalty()<=12&&!r.revolt();
         String deeds=urgent&&r.timers().riot()>=0?I18n.get("dragonkingdoms.relief.advice.riot",r.timers().riot()):
             flag==0?ui("law.deeds",status(r.thanks())):ui("law.debt");
@@ -193,7 +198,7 @@ public final class Standing extends Screen {
                 int fg=OakTheme.bevelButton(g,dx,220,151,19,
                     pending?OakTheme.Tone.COPPER:enabled?OakTheme.Tone.EMERALD:OakTheme.Tone.CREAM,hot,pending,enabled);
                 String id="dragonkingdoms.relief."+(pending?"confirm_":"")+(copper?"copper":"gem");
-                String caption=I18n.get(id,copper?Reputation.COIN_COST:Justice.COST);
+                String caption=I18n.get(id,copper?Justice.coinCost(r.debt()):Justice.gemCost(r.debt()));
                 ink.mid(g,(enabled?"":"× ")+caption,dx+75,226,145,fg);
                 if(hot)detail=reason(r,copper);
             }
