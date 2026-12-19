@@ -67,6 +67,7 @@ final class CounterMarket {
         var place=court.map.sites.get(c.site());
         if(place!=null&&place.house()!=c.owner())return CHANGED;
         if(court.response.sealed(c.site())||place!=null&&court.response.frightened(seller,place))return ALARM;
+        if(c.owner()>0&&c.owner()<8&&Watch.foes(world,c.owner(),Crown.HOME))return EMBARGO;
         if(court.law.grade(p.getUUID(),c.owner(),c.site(),court.time())>=Justice.REFUSE)return REFUSAL;
         return OK;
     }

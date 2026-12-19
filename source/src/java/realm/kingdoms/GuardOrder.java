@@ -27,7 +27,7 @@ final class GuardOrder {
     boolean permitted(Retainer r,Player p){
         if(!hunting()||!enforcing(p)||!(p instanceof ServerPlayer sp)||!Court.actual(sp)||
                 r.level().getGameTime()>ends||!inside(r,p.blockPosition(),limit)||r.distanceToSqr(p)>34*34)return false;
-        return r.getSensing().hasLineOfSight(p)&&(!p.isInvisible()||r.distanceToSqr(p)<8);
+        return Court.sees(r,p,34);
     }
     static boolean inside(Retainer r,BlockPos at,int limit){
         double d=limit*limit;
