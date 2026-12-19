@@ -43,8 +43,12 @@ final class BarterChecks {
     private static Ratio emeralds(Line product){
         return switch(product.item()){
             case "spruce_log"->new Ratio(8,1); // 1 log -> 4 planks -> 8 sticks
+            case "bookshelf"->new Ratio(3,1); // three books after breaking the shelf
             case "glass"->new Ratio(16,6);     // 6 glass -> 16 panes
-            case "bread","cooked_beef","iron_pickaxe","iron_shovel","saddle","lead","book","enchanted_book",
+            case "baked_potato","fishing_rod","shears","blue_carpet","arrow","bow",
+                "map","writable_book","redstone","glowstone_dust","stone_bricks","bricks","cooked_chicken",
+                "leather_boots","iron_helmet","shield","iron_sword","iron_axe",
+                "bread","cooked_beef","iron_pickaxe","iron_shovel","saddle","lead","book","enchanted_book",
                 "amethyst_shard","quartz_pillar","leather","wheat","honey_bottle","fern","cooked_cod",
                 "ink_sac","terracotta","brick","orange_dye","raw_iron","iron_ingot","coal","blackstone"->new Ratio(1,1);
             default->{
@@ -56,7 +60,7 @@ final class BarterChecks {
     }
     private static Ratio proceeds(int h,Line bid){
         return switch(bid.item()){
-            case "emerald","paper"->new Ratio(1,1); // also allow wandering trader cane
+            case "emerald","paper","white_wool"->new Ratio(1,1); // also allow wandering trader cane
             case "kelp"->new Ratio(1,2); // A wandering trader can reduce the three-emerald price to two.
             case "brick"->new Ratio(10,1);
             case "apple"->new Ratio(4,1);
@@ -71,7 +75,9 @@ final class BarterChecks {
             }
             // No uncolored terracotta from a mason, no raw metal from a
             // furnace, and butchers only buy berries. Growing is external.
-            case "raw_iron","terracotta","sweet_berries","oak_log","spruce_log","wheat","leather",
+            case "potato","cod","salmon","mutton","feather","flint","ink_sac","glow_ink_sac","rotten_flesh",
+                "spider_eye","clay_ball","beef","porkchop","rabbit_hide","raw_copper",
+                "raw_iron","terracotta","sweet_berries","oak_log","spruce_log","wheat","leather",
                 "cobblestone","stone","carrot","gold_ingot","diamond"->new Ratio(0,1);
             default->throw new AssertionError("Review new local bid "+bid.id());
         };
@@ -97,17 +103,21 @@ final class BarterChecks {
             return bin!=null&&turn<bin.due();
         });
     }
+    private static Stockroom.Shelf oldShelf(int h,Line line,boolean shortage){
+        return new Stockroom.Shelf(Stockroom.legacy(h*3,0,line),
+            new Stockroom.Bin(h,line.limit(),0,20,shortage));
+    }
     private static void mixedTerms(){
         var book=new Stockroom();
         var older=get(3,"order_iron_ingot");var former=get(3,"sell_iron_pickaxe");
-        var order=book.quote(9,2,3,older,7,true,8700);
+        var order=book.quote(9,2,new UUID(0,1),3,older,7,true,8700);
         book.store(order.take(6));
-        book.store(book.quote(9,3,3,former,7,false,0).take(1));
+        book.store(oldShelf(3,former,false).take(1));
         var early=menu(3,book,19);
         check(early.contains(older)&&!early.contains(former)&&!early.contains(get(3,"sell_iron_hoe")),"first period");
         var next=menu(3,book,20);
         check(next.contains(older)&&next.contains(get(3,"sell_iron_hoe")),"order spans ordinary restock");
-        var last=book.quote(9,4,3,older,order.bin().due()-1,false,0);
+        var last=book.quote(9,4,new UUID(0,1),3,older,order.bin().due()-1,false,0);
         check(last.equals(order.take(6)),"remaining four promised lots");
         book.store(last.take(4));
         check(menu(3,book,order.bin().due()).equals(lines(3)),"all old terms expired");
@@ -122,7 +132,7 @@ final class BarterChecks {
         check(!disputed.contains(current)&&disputed.contains(old)==(old.kind()==Kind.ORDER),prior+" unresolved");
         for(boolean shortage:new boolean[]{false,true})for(int used:new int[]{1,cap}){
             var source=new Stockroom();
-            var before=source.quote(h*3,4,h,old,7,shortage,8700);
+            var before=old.kind()==Kind.ORDER?source.quote(h*3,4,null,h,old,7,shortage,8700):oldShelf(h,old,shortage);
             source.store(before.take(used));
             var book=new Stockroom();
             source.entries().forEach((key,bin)->book.store(new Stockroom.Shelf(key,bin)));
@@ -130,19 +140,19 @@ final class BarterChecks {
             var open=menu(h,book,due-1);
             check(open.stream().filter(b->b.kind()==Kind.ORDER).count()==1,prior+" order count");
             check(!open.contains(current)&&open.contains(old)==(old.kind()==Kind.ORDER),prior+" second allowance");
-            var kept=book.quote(h*3,9,h,old,due-1,!shortage,1);
-            check(kept.equals(before.take(used))&&price(old,0,-20,10000,kept.bin().shortage(),cap-used).unit()==cost,
+            var kept=book.quote(h*3,9,new UUID(0,1),h,old,due-1,!shortage,1);
+            check(kept.bin().equals(before.take(used).bin())&&price(old,0,-20,10000,kept.bin().shortage(),cap-used).unit()==cost,
                 prior+" original terms");
             for(long turn:new long[]{due,due+1,2000000}){
                 var rows=menu(h,book,turn);
                 check(!rows.contains(old)&&rows.contains(current)&&rows.stream().filter(l->l.kind()==Kind.ORDER).count()==1,
                     prior+" retired at "+turn);
             }
-            var next=book.quote(h*3,7,h,current,due,!shortage,1);
+            var next=book.quote(h*3,7,new UUID(0,1),h,current,due,!shortage,1);
             check(next.bin().left()==current.limit()&&next.bin().opened()==due,replacement+" start");
             book.store(next.take(1));
-            check(book.quote(h*3,9,h,current,due+1,shortage,8700).equals(next.take(1)),replacement+" shared");
-            check(book.entries().size()==2&&book.entries().get(kept.key()).equals(kept.bin()),prior+" unchanged");
+            check(book.quote(h*3,9,new UUID(0,1),h,current,due+1,shortage,8700).equals(next.take(1)),replacement+" follows seller");
+            check(book.entries().size()==2&&book.entries().get(before.key()).equals(kept.bin()),prior+" unchanged");
         }
     }
     public static void main(String[] args){

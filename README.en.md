@@ -15,9 +15,14 @@ Seven neighboring realms choose land based on terrain, water and supplies. A lin
 | 1.18.2 mainline | [Download JAR](https://github.com/kenny245/Dragonhold-Kingdoms/releases/download/v1.2.53/DragonholdKingdoms-1.2.53-forge-1.18.2.jar) | Forge 40.3.12 | [Mainline](https://github.com/kenny245/Dragonhold-Kingdoms/tree/v1.2.53/source) |
 | 1.20.1 port | [Download JAR](https://github.com/kenny245/Dragonhold-Kingdoms/releases/download/v1.2.53/DragonholdKingdoms-1.2.53-forge-1.20.1.jar) | Forge 47.4.23 | [Port branch](https://github.com/kenny245/Dragonhold-Kingdoms/tree/forge-1.20.1/source) |
 
-**In the custom Dragonhold save, right-click an awake keeper to trade.** Use the original workstation to locate them. Try selling 16 plain cobblestone for 6 copper under **Sell to shop**.
+**This is a corrected reissue of 1.2.53.** If you installed the first build, download the matching JAR again and check its [SHA-256](SHA256SUMS). Back up the entire world first. The previous build cannot read the updated market ledger.
 
-- Original shops open without a framed Route Chart. The keeper can leave the counter and trade without a bed while in town with their original workstation intact and claimed. Only additional cartography shops require a framed chart. All Dragonhold shops share retail stock and purchase limits.
+In the custom Dragonhold save, sell 16 cobblestone to a mason for 6 copper or take carrots to a farmer. Butchers buy raw meat, fletchers buy feathers and cartographers sell Route Charts. Right-click a keeper to trade or their original workstation to locate them.
+
+- Each keeper has separate stock and buying limits. Two masons in the same town can buy independently. Changing counters, leaving town or reloading keeps each seller’s balance. Public guild orders still count deliveries across the entire town.
+- The 13 vanilla professions and the optional Ice and Fire scribe have distinct catalogues. Dedicated counters retain services such as lodging, horses and coin exchange.
+
+- Original shops open without a framed Route Chart. The keeper can leave the counter and trade without a bed while in town with their original workstation intact and claimed. Only additional cartography shops require a framed chart.
 - The 1.20.1 port fixes a crash during sign placement at Windsalt Market and other settlements.
 - Both downloads contain the mod alone. In a regular world, visit Windsalt Market or [open a shop](source/P4-MARKET.md) near your meeting point. The showcase castle and residents require their own save. Upgrade within the same Minecraft version. Moving a world between Minecraft versions is a separate process.
 
@@ -72,7 +77,7 @@ In a supported survival save, open **J → Tab** in the Overworld as the host. C
 
 **Start a new Default world for the new capitals and 5,000-block spacing.** Existing worlds keep their layouts, settlements and progress. They receive no retroactive relocations or extra stops. Keep the entire world `data` directory intact. See [migration notes](source/P4-MIGRATION.md).
 
-This release uses frontier ledger 20, justice ledger 2, commercial ledger 3, frontier protocol 14 and map protocol 6. **To roll back, restore the complete pre-upgrade world with its matching mods.** [Opt-in screen](images/p25-admit.png) · [Requirements and world settings](source/P25.md)
+This release uses frontier ledger 20, justice ledger 2, commercial ledger 4, shop protocol 5, frontier protocol 14 and map protocol 6. **To roll back, restore the complete pre-upgrade world with its matching mods.** [Opt-in screen](images/p25-admit.png) · [Requirements and world settings](source/P25.md)
 
 ### Ruling from the court
 

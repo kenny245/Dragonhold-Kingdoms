@@ -44,14 +44,15 @@ if ((Get-FileHash -LiteralPath $jar -Algorithm SHA256).Hash -ne $expected) { thr
 
 ## 复验入口 / Repeating the checks
 
-普通回归不需要个人存档或旧版 JAR。下文两组升级对照需要旧包，全部使用临时世界。拓境账本 20、司法账本 2、商业账本 3。拓境志协议 14，商铺与声望通道均为 4，大陆图志协议 6。回退时同时恢复原版程序与升级前的完整世界。
+普通回归不需要个人存档或旧版 JAR。下文两组升级对照需要旧包，全部使用临时世界。拓境账本 20、司法账本 2、商业账本 4。拓境志协议 14，商铺通道 5、声望通道 4，大陆图志协议 6。回退时同时恢复原版程序与升级前的完整世界。
 
-The regular suite needs no old binaries or player saves. Only the optional upgrade comparisons require earlier builds. They create their own worlds. 1.2.53 uses frontier ledger 20, justice ledger 2, commercial ledger 3, frontier protocol 14 and map protocol 6. Match the client and server builds.
+The regular suite needs no old binaries or player saves. Only the optional upgrade comparisons require earlier builds. They create their own worlds. 1.2.53 uses frontier ledger 20, justice ledger 2, commercial ledger 4, shop protocol 5, frontier protocol 14 and map protocol 6. Match the client and server builds.
 
 ### 构建与推演 / Build and simulation
 
 ```powershell
 python -B tests/links.py
+python -B tests/keeper_archive.py
 python -B tests/rules.py
 python -B tests/defence.py
 python -B tests/economy.py

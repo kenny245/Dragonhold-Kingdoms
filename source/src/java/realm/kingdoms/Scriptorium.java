@@ -15,6 +15,11 @@ public final class Scriptorium {
     public static boolean isScribe(VillagerProfession profession){
         return SCRIBE.equals(Registry.VILLAGER_PROFESSION.getKey(profession));
     }
+    static int trade(VillagerProfession profession){
+        var key=Registry.VILLAGER_PROFESSION.getKey(profession);
+        if(SCRIBE.equals(key))return Goods.SCRIBE;
+        return key!=null&&key.getNamespace().equals("minecraft")?Goods.profession(key.getPath()):0;
+    }
     static Block desk(){
         var author=Registry.VILLAGER_PROFESSION.getOptional(SCRIBE).orElse(null);
         var desk=Registry.BLOCK.getOptional(DESK).orElse(null);

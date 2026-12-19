@@ -6,6 +6,7 @@ import static realm.kingdoms.Goods.*;
 
 final class GoodsChecks {
     static long checks;
+    static final UUID FIRST=new UUID(0,1),SECOND=new UUID(0,2);
     static void check(boolean ok){checks++;if(!ok)throw new AssertionError("goods check "+checks);}
     static void invalid(Runnable run){try{run.run();throw new AssertionError("Expected rejection");}catch(IllegalArgumentException expected){}}
     static int reference(Line line,int base,int rep,int duty,boolean scarce,int left){
@@ -61,13 +62,14 @@ final class GoodsChecks {
         var kelp=get(9,"sell_kelp");
         check(kelp.bid()&&kelp.count()==8&&kelp.limit()==10&&kelp.base()==8);
         var sea=new Stockroom();
-        var last=sea.quote(27,1,9,kelp,1,false,0);
+        var last=sea.quote(27,1,FIRST,9,kelp,1,false,0);
         sea.store(last.take(10));
-        check(sea.quote(27,2,9,kelp,19,false,0).bin().left()==0);
-        check(sea.quote(27,2,9,kelp,20,false,0).bin().left()==10);
+        check(sea.quote(27,2,FIRST,9,kelp,19,false,0).bin().left()==0);
+        check(sea.quote(27,1,SECOND,9,kelp,19,false,0).bin().left()==10);
+        check(sea.quote(27,2,FIRST,9,kelp,20,false,0).bin().left()==10);
         Line wheat=get(3,"buy_wheat"),order=get(7,"order_wheat"),light=get(7,"sample");
-        var stall=book.quote(9,3,3,wheat,1,false,0);
-        var request=book.quote(21,4,7,order,1,false,8700);
+        var stall=book.quote(9,3,FIRST,3,wheat,1,false,0);
+        var request=book.quote(21,4,FIRST,7,order,1,false,8700);
         check(stall.bin().left()==10&&request.bin().left()==10);
         check(request.bin().due()==187&&request.key().stall()==-1);
         int[] purse=new int[36];purse[0]=65;
@@ -75,30 +77,30 @@ final class GoodsChecks {
         int cost=price(wheat,0,0,0,false,10).total(10);
         purse=Wallet.settle(purse,cost,3);book.store(stall.take(10));
         check(cost==80&&grain==160&&Wallet.total(purse)==20);
-        check(book.quote(9,3,3,wheat,3,false,0).bin().left()==0);
-        check(book.quote(9,4,3,wheat,3,false,0).bin().left()==10);
+        check(book.quote(9,3,FIRST,3,wheat,3,false,0).bin().left()==0);
+        check(book.quote(9,4,SECOND,3,wheat,3,false,0).bin().left()==10);
         var reloaded=new Stockroom();
         book.entries().forEach((k,v)->reloaded.store(new Stockroom.Shelf(k,v)));
         for(int n:new int[]{6,4}){
-            var arrival=reloaded.quote(21,6,7,order,80,true,8700);
+            var arrival=reloaded.quote(21,6,FIRST,7,order,80,true,8700);
             check(!arrival.bin().shortage());
             int tender=price(order,0,0,0,arrival.bin().shortage(),arrival.bin().left()).total(n);
             grain-=order.units(n);purse=Wallet.settle(purse,-tender,0);
             reloaded.store(arrival.take(n));
             check(grain==(n==6?64:0)&&Wallet.total(purse)==(n==6?98:150));
         }
-        var spent=reloaded.quote(21,55,7,order,186,true,100);
+        var spent=reloaded.quote(21,55,SECOND,7,order,186,true,100);
         check(spent.bin().left()==0&&spent.bin().due()==187);
         invalid(()->spent.take(1));
         check(light.item().equals(LAMP));
         purse=Wallet.settle(purse,price(light,0,0,0,false,6).total(1),1);
         check(Wallet.total(purse)==105);
-        var renewed=reloaded.quote(21,4,7,order,187,true,8700);
+        var renewed=reloaded.quote(21,4,FIRST,7,order,187,true,8700);
         check(renewed.bin().left()==10&&renewed.bin().shortage()&&renewed.bin().opened()==187);
         System.out.println("Route 100 -> 20 (+160 wheat) -> 98 (64 wheat) -> 150 -> 105 (+1 chandelier)");
         invalid(()->wheat.units(0));invalid(()->wheat.units(-1));invalid(()->wheat.units(65));
         invalid(()->price(wheat,0,-21,0,false,1));invalid(()->price(wheat,0,0,Integer.MAX_VALUE,false,1));
-        invalid(()->reloaded.quote(9,-1,3,wheat,0,false,0));
+        invalid(()->reloaded.quote(9,-1,FIRST,3,wheat,0,false,0));
         invalid(()->new Stockroom.Shelf(stall.key(),new Stockroom.Bin(3,20,0,20,false)));
         invalid(()->new Stockroom.Shelf(new Stockroom.Key(9,0,"garbage"),stall.bin()));
         invalid(()->new Stockroom.Shelf(new Stockroom.Key(9,0,order.id()),request.bin()));
@@ -114,18 +116,18 @@ final class GoodsChecks {
                 budget=gem.limit();maxEarned=Math.max(maxEarned,revenue);total+=revenue;revenue=0;
             }
             if(random.nextInt(6)==0){
-                var q=book.quote(3,20,1,item,turn,false,0);
+                var q=book.quote(3,20,FIRST,1,item,turn,false,0);
                 check(q.bin().left()==stock);
                 int n=random.nextInt(1,5);
                 if(stock>=n){book.store(q.take(n));stock-=n;}
             }
-            var bid=book.quote(3,random.nextInt(24),1,gem,turn,false,0);
+            var bid=book.quote(3,random.nextInt(24),FIRST,1,gem,turn,false,0);
             check(bid.bin().left()==budget);
             if(budget>0){book.store(bid.take(1));budget--;revenue++;}
         }
-        check(book.quote(3,20,1,item,2_000_000_000L,false,0).bin().left()==item.limit());
+        check(book.quote(3,20,FIRST,1,item,2_000_000_000L,false,0).bin().left()==item.limit());
         check(book.entries().size()==2&&maxEarned==8&&total==8_000);
-        System.out.printf("20,000 watches, emerald intake limited to %d copper/period across 24 stalls, %d total in 1,000 periods%n",maxEarned,total);
+        System.out.printf("20,000 watches, one keeper, emerald intake limited to %d copper/period across 24 desks, %d total in 1,000 periods%n",maxEarned,total);
     }
     public static void main(String[] args){
         pricing();route();longRun();

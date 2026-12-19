@@ -9,7 +9,7 @@ import net.minecraftforge.network.simple.SimpleChannel;
 
 /** A bounded counter snapshot, independent of the atlas protocol. Neither
  * credentials, raw item NBT nor personal and remote inventories are sent. */
-public record TradeView(long session,long token,boolean opening,int site,String label,int owner,int origin,
+public record TradeView(long session,long token,boolean opening,int site,String label,String keeper,int owner,int origin,
                         int services,long turn,long wallet,int excluded,int score,int reputation,int tariff,
                         TradeStatus status,int missing,List<Row> rows,List<Route> routes){
     static final int MAX_ROWS=40,MAX_BYTES=8192;
@@ -43,7 +43,7 @@ public record TradeView(long session,long token,boolean opening,int site,String 
     }
     public TradeView {
         if(session==0||token==0||site<0||site>255||owner<0||owner>10||origin<0||origin>10||
-            label.length()>40||services<0||services>Goods.ALL||turn<0||turn>=Long.MAX_VALUE/2||
+            label.length()>40||keeper.length()>64||services<0||services>Goods.ALL||turn<0||turn>=Long.MAX_VALUE/2||
             wallet<0||wallet>23_040_000||excluded<0||excluded>Wallet.SIZE||score< -100||score>100||
             reputation< -20||reputation>24||tariff<0||tariff>10_000||rows.size()>MAX_ROWS||routes.size()>7||
             missing<0||missing>8192||missing>0&&status!=TradeStatus.SPACE)
@@ -51,7 +51,7 @@ public record TradeView(long session,long token,boolean opening,int site,String 
         var ids=new HashSet<String>();
         for(var row:rows){
             var line=Goods.get(origin,row.id);
-            if(line==null||(services&line.services())==0||!ids.add(row.id)||row.left>line.limit())
+            if(line==null||!Goods.offered(line,services,site,origin)||!ids.add(row.id)||row.left>line.limit())
                 throw new IllegalArgumentException("Invalid market item");
         }
         if(routes.stream().map(Route::house).distinct().count()!=routes.size())throw new IllegalArgumentException("Duplicate route");
@@ -60,13 +60,13 @@ public record TradeView(long session,long token,boolean opening,int site,String 
     public boolean chart(){return services==0&&opening;}
     public boolean ended(){return services==0&&!opening;}
     static TradeView end(long session,TradeStatus reason){
-        return new TradeView(session,session,false,0,"",0,0,0,0,0,0,0,0,0,reason,0,List.of(),List.of());
+        return new TradeView(session,session,false,0,"","",0,0,0,0,0,0,0,0,0,reason,0,List.of(),List.of());
     }
     public void buy(int index,int lots){BUS.sendToServer(new Request(session,token,index,lots));}
     public void refresh(){if(!chart())BUS.sendToServer(new Request(session,token,REFRESH,0));}
     public void close(){if(!chart())BUS.sendToServer(new Request(session,token,CLOSE,0));}
     private static final SimpleChannel BUS=NetworkRegistry.newSimpleChannel(
-        ResourceLocation.tryParse(Kingdoms.ID+":trade"),()->"4","4"::equals,"4"::equals);
+        ResourceLocation.tryParse(Kingdoms.ID+":trade"),()->"5","5"::equals,"5"::equals);
     public static volatile TradeView incoming;
     static void register(){
         BUS.registerMessage(0,TradeView.class,TradeView::write,TradeView::read,(report,context)->{
@@ -92,7 +92,7 @@ public record TradeView(long session,long token,boolean opening,int site,String 
     void write(FriendlyByteBuf b){
         int start=b.writerIndex();
         b.writeLong(session);b.writeLong(token);b.writeBoolean(opening);
-        b.writeByte(site);b.writeUtf(label,40);b.writeByte(owner);b.writeByte(origin);b.writeShort(services);
+        b.writeByte(site);b.writeUtf(label,40);b.writeUtf(keeper,64);b.writeByte(owner);b.writeByte(origin);b.writeInt(services);
         b.writeLong(turn);b.writeLong(wallet);b.writeByte(excluded);b.writeByte(score);b.writeByte(reputation);
         b.writeShort(tariff);b.writeByte(status.ordinal());b.writeShort(missing);b.writeByte(rows.size());
         for(var r:rows){
@@ -110,8 +110,8 @@ public record TradeView(long session,long token,boolean opening,int site,String 
     static TradeView read(FriendlyByteBuf b){
         if(b.readableBytes()>MAX_BYTES)throw new IllegalArgumentException("Shop packet too large");
         long session=b.readLong(),token=b.readLong();boolean opening=flag(b);
-        int site=b.readUnsignedByte();String label=b.readUtf(40);
-        int owner=b.readUnsignedByte(),origin=b.readUnsignedByte(),services=b.readUnsignedShort();
+        int site=b.readUnsignedByte();String label=b.readUtf(40),keeper=b.readUtf(64);
+        int owner=b.readUnsignedByte(),origin=b.readUnsignedByte(),services=b.readInt();
         long turn=b.readLong(),wallet=b.readLong();
         int ignored=b.readUnsignedByte(),score=b.readByte(),reputation=b.readByte(),tariff=b.readUnsignedShort();
         var state=status(b);int missing=b.readUnsignedShort();
@@ -124,6 +124,6 @@ public record TradeView(long session,long token,boolean opening,int site,String 
         for(int i=0;i<count;i++)routes.add(new Route(b.readUnsignedByte(),b.readInt(),b.readInt(),b.readUtf(48),
             b.readUnsignedByte(),b.readInt(),b.readLong(),b.readLong(),flag(b),status(b)));
         if(b.readableBytes()!=0)throw new IllegalArgumentException("Trailing shop data");
-        return new TradeView(session,token,opening,site,label,owner,origin,services,turn,wallet,ignored,score,reputation,tariff,state,missing,rows,routes);
+        return new TradeView(session,token,opening,site,label,keeper,owner,origin,services,turn,wallet,ignored,score,reputation,tariff,state,missing,rows,routes);
     }
 }

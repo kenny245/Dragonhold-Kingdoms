@@ -14,10 +14,8 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import static realm.kingdoms.Commerce.*;
 
-/** The original shops and player-posted tables share one town inventory.
- * Only additional tables need a framed route chart. */
+/** Established keepers sell by profession. Only additional tables need a framed route chart. */
 public final class HomeCounter {
-    private static final int SERVICES=FARM|BOOKS|EXCHANGE;
     static boolean inside(Site seat,BlockPos pos){
         return Math.max(Math.abs((long)pos.getX()-seat.x()),Math.abs((long)pos.getZ()-seat.z()))<=seat.envelope();
     }
@@ -50,7 +48,8 @@ public final class HomeCounter {
         if(id!=null&&world.getEntity(id) instanceof Villager v&&worksHere(v,seat,GlobalPos.of(Level.OVERWORLD,pos))){
             boolean ready=loaded?workplace(v,world.getBlockState(pos)):
                 watch.book.shops.known(ShopSites.Part.JOB,pos);
-            if(ready)return new Counter(0,0,0,0,SERVICES,v,null,null,0);
+            int role=Scriptorium.trade(v.getVillagerData().getProfession());
+            if(ready&&role!=0)return new Counter(0,0,0,0,role,v,null,null,0);
         }
         if(!loaded)return null;
         var frame=marker(world,seat,pos);
@@ -67,7 +66,7 @@ public final class HomeCounter {
                 v.getVillagerData().getProfession()==VillagerProfession.CARTOGRAPHER&&worksHere(v,seat,job));
             if(workers.size()==1)merchant=workers.get(0);
         }
-        return new Counter(0,0,0,0,SERVICES,merchant,null,null,frame.getId(),new Posting(frame.getItem(),station));
+        return new Counter(0,0,0,0,Goods.CARTOGRAPHER,merchant,null,null,frame.getId(),new Posting(frame.getItem(),station));
     }
     private static boolean worksHere(Villager v,Site seat,GlobalPos job){
         if(v.getType()!=EntityType.VILLAGER||!v.isAlive()||v.isTrading()||

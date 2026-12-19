@@ -6,11 +6,18 @@ import static realm.kingdoms.Goods.*;
 /** Only touched stock and actually issued public orders need storage.
  * No task is queued per settlement or for a period missed while away. */
 final class Stockroom {
-    static final int PERIOD=20,MAX_BINS=8192,SHARED=-1;
-    record Key(int site,int stall,String id){
+    static final int PERIOD=20,MAX_BINS=8192,SHARED=-1,PERSONAL=-2;
+    // V1–3 used a stall number for retail and -1 for all bids. V4 keeps those
+    // entries readable, but keys new private trades by the keeper's full UUID.
+    record Key(int site,int stall,String id,UUID keeper){
+        Key(int site,int stall,String id){this(site,stall,id,null);}
         Key {
-            if(site<0||site>255||stall<SHARED||id==null||id.length()>48)throw new IllegalArgumentException("Invalid stock key");
+            if(site<0||site>255||stall<PERSONAL||(stall==PERSONAL)!=(keeper!=null)||id==null||id.length()>48)
+                throw new IllegalArgumentException("Invalid stock key");
         }
+    }
+    static Key legacy(int site,int stall,Line line){
+        return new Key(site,line.bid()?SHARED:stall,line.id());
     }
     record Bin(int origin,int left,long opened,long due,boolean shortage){
         Bin {
@@ -26,7 +33,8 @@ final class Stockroom {
         Line line(){return Objects.requireNonNull(Goods.get(bin.origin,key.id));}
         Shelf {
             Line line=Goods.get(bin.origin,key.id);
-            if(line==null||line.bid()!=(key.stall==SHARED)||line.limit()<bin.left||
+            if(line==null||line.limit()<bin.left||
+                (key.keeper==null?line.bid()!=(key.stall==SHARED):line.kind()==Kind.ORDER)||
                 line.kind()==Kind.ORDER&&key.site!=3*bin.origin||
                 line.kind()!=Kind.ORDER&&(bin.opened%PERIOD!=0||bin.due-bin.opened!=PERIOD))
                 throw new IllegalArgumentException("Inconsistent stock key");
@@ -49,10 +57,14 @@ final class Stockroom {
         long travel=((long)distance+119)/120;
         return Math.max(120,2*travel+40);
     }
-    Shelf quote(int site,int stall,int origin,Line line,long turn,boolean shortage,int distance){
+    Shelf quote(int site,int stall,UUID keeper,int origin,Line line,long turn,boolean shortage,int distance){
         if(turn<0||turn>=Long.MAX_VALUE/2||stall<0||line!=Goods.get(origin,line.id()))throw new IllegalArgumentException("Quote inputs");
-        Key key=new Key(site,line.bid()?SHARED:stall,line.id());
+        Key old=legacy(site,stall,line);
+        Key key=line.kind()==Kind.ORDER?old:new Key(site,PERSONAL,line.id(),keeper);
+        // A keeper's first sale inherits the old remainder at this desk. Never
+        // debit that shared snapshot again. The same keeper cannot reset by moving.
         Bin bin=bins.get(key);
+        if(bin==null&&key.keeper!=null)bin=bins.get(old);
         if(bin!=null&&bin.origin!=origin)throw new IllegalStateException("Merchandise origin changed");
         if(bin!=null&&turn<bin.due)return new Shelf(key,bin);
         if(line.kind()==Kind.ORDER){

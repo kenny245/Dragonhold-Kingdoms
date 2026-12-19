@@ -19,7 +19,7 @@ import static realm.kingdoms.TradeStatus.*;
  * without a durable receipt, nor an auto-retry of an external service.
  */
 final class TradeBook {
-    static final int EDITION=3,RECEIPTS=64,TAIL=128,ACCOUNTS=256;
+    static final int EDITION=4,RECEIPTS=64,TAIL=128,ACCOUNTS=256;
     static final String NAME="dragonkingdoms_market.dat";
     private static final String MARK="DragonholdTrade";
     private static final org.slf4j.Logger LOG=com.mojang.logging.LogUtils.getLogger();
@@ -61,7 +61,7 @@ final class TradeBook {
                 throw new IllegalArgumentException("Mismatched service");
             if(shelf!=null&&(shelf.key().site()!=receipt.site||!line.id().equals(receipt.product)||
                 shelf.bin().origin()!=receipt.origin||shelf.bin().left()!=receipt.before||
-                !line.bid()&&shelf.key().stall()!=receipt.stall||shelf.bin().due()<=receipt.turn))
+                shelf.key().stall()>=0&&shelf.key().stall()!=receipt.stall||shelf.bin().due()<=receipt.turn))
                 throw new IllegalArgumentException("Mismatched stock");
         }
         long id(){return receipt.id;}
@@ -130,12 +130,12 @@ final class TradeBook {
         for(var t:disputed.values())if(t.shelf!=null&&t.shelf.key().equals(key)&&turn<t.shelf.bin().due())return true;
         return false;
     }
-    boolean awaitingHorse(UUID buyer,Stockroom.Shelf shelf){
+    boolean awaitingHorse(UUID buyer,Stockroom.Shelf shelf,int stall){
         if(shelf==null||shelf.line().kind()!=Goods.Kind.HORSE)return false;
         if(mounts.size()>=TAIL)return true;
         for(var handover:mounts.values()){
             var r=handover.receipt;
-            if(r.id<=onOpening&&buyer.equals(handover.buyer)&&r.site==shelf.key().site()&&r.stall==shelf.key().stall())
+            if(r.id<=onOpening&&buyer.equals(handover.buyer)&&r.site==shelf.key().site()&&r.stall==stall)
                 return true;
         }
         return false;
@@ -163,6 +163,13 @@ final class TradeBook {
         if(shelf==null||!shelf.line().limited())return false;
         for(var t:disputed.values())if(t.shelf!=null&&t.shelf.key().equals(shelf.key()))return true;
         return false;
+    }
+    // A disputed pre-v4 sale still blocks its original stock until resolved.
+    boolean held(Stockroom.Shelf shelf,int stall){
+        if(held(shelf))return true;
+        if(shelf==null||disputed.isEmpty()||shelf.key().keeper()==null)return false;
+        var old=Stockroom.legacy(shelf.key().site(),stall,shelf.line());
+        return disputed.values().stream().anyMatch(t->t.shelf!=null&&t.shelf.key().equals(old));
     }
     private TradeStatus quarantine(UUID player,String cause){
         if(frozen.size()<ACCOUNTS){
@@ -316,7 +323,7 @@ final class TradeBook {
         if(ready!=OK)return ready;
         if(!t.player.equals(p.getUUID())||t.previous!=head(t.player)||t.id()!=next()||
             prepared!=null||!tray.matches(p)||!tray.changes().equals(t.edits))return INVENTORY;
-        if(held(t.shelf)||awaitingHorse(t.player,t.shelf))return FROZEN;
+        if(held(t.shelf,t.receipt.stall)||awaitingHorse(t.player,t.shelf,t.receipt.stall))return FROZEN;
         if(!TradeArchive.fits(t))return UNSUPPORTED;
         if(pending.size()>=TAIL)saved(p,court);
         if(pending.size()>=TAIL||!checkpoint.containsKey(t.player)&&checkpoint.size()>=ACCOUNTS)return CHECKPOINT;

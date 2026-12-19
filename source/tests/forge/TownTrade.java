@@ -72,7 +72,7 @@ final class TownTrade {
         x.watch.landmarks.inspect(p);x.watch.court.map.discover(p);
         counter=Counters.find(x.host,pos);
         x.verify(counter!=null&&counter.merchant()==x.w.getEntity(id)&&counter.origin()==h&&
-            (counter.services()&Counters.service(service))!=0,"actual duty at "+pos+" "+counter);
+            (counter.services()&(p.districts()?Counters.service(service):Scriptorium.trade(((Villager)counter.merchant()).getVillagerData().getProfession())))!=0,"actual duty at "+pos+" "+counter);
         say("Shop "+service+" site="+p.label()+" stand="+feet.toShortString()+" stock="+counter.stall()+" seller="+id);
     }
     private TradeView open(){

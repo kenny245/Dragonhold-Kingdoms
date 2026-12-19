@@ -5,12 +5,30 @@ import java.util.function.Predicate;
 
 /**
  * Merchant-side catalogue. Identifiers, never list offsets, are saved.
- * A shared bid belongs to the town, a retail stock to one of its stalls.
+ * Keepers carry their own goods alongside the services of their assigned shop.
  * The price table is independent of Minecraft registries and player data.
  */
 public final class Goods {
     public static final int FARM=1,SMITH=2,INN=4,STABLE=8,BOOKS=16,GUILD=32,JEWEL=64,WORKSHOP=128,EXCHANGE=256;
-    public static final int ALL=511,MAX_LOTS=64,MAX_SPLIT=Wallet.SIZE*Wallet.STACK/100;
+    // Low bits come from the building. A staffed counter adds one occupation.
+    public static final int FACILITIES=511;
+    static final int FARMER=1<<9,FISHERMAN=1<<10,SHEPHERD=1<<11,FLETCHER=1<<12,
+        LIBRARIAN=1<<13,CARTOGRAPHER=1<<14,CLERIC=1<<15,MASON=1<<16,BUTCHER=1<<17,
+        LEATHERWORKER=1<<18,TOOLSMITH=1<<19,WEAPONSMITH=1<<20,ARMORER=1<<21,SCRIBE=1<<22;
+    public static final int ALL=(SCRIBE<<1)-1,MAX_LOTS=64,MAX_SPLIT=Wallet.SIZE*Wallet.STACK/100;
+    static int profession(String job){
+        return switch(job){
+            case "farmer"->FARMER;case "fisherman"->FISHERMAN;case "shepherd"->SHEPHERD;
+            case "fletcher"->FLETCHER;case "librarian"->LIBRARIAN;case "cartographer"->CARTOGRAPHER;
+            case "cleric"->CLERIC;case "mason"->MASON;case "butcher"->BUTCHER;
+            case "leatherworker"->LEATHERWORKER;case "toolsmith"->TOOLSMITH;
+            case "weaponsmith"->WEAPONSMITH;case "armorer"->ARMORER;case "scribe"->SCRIBE;
+            default->0;
+        };
+    }
+    static boolean offered(Line line,int services,int site,int origin){
+        return (line.services()&services)!=0&&(line.kind()!=Kind.ORDER||site==origin*3);
+    }
     public enum Kind { BUY, SELL, ORDER, REPAIR, REST, HORSE, CHANGE }
     static final String LAMP="dragonkingdoms:iron_chandelier";
     private static final String[][] LOCAL={
@@ -99,21 +117,21 @@ public final class Goods {
     private static Map<String,Line> build(int h){
         var table=new Goods();
         // Common first deliveries require no rank, currency, claims or quest.
-        table.take(FARM|GUILD,"cobblestone",16,h==4?9:6,12);
-        table.take(FARM,"oak_log",8,h==5||h==6?22:16,8);
-        table.take(FARM,"carrot",8,h==5?10:7,10);
-        table.offer(FARM|INN,"bread",3,9,h==3?80:100,12,6);
-        table.offer(INN,"cooked_beef",2,13,100,8,4);
+        table.take(FARM|GUILD|MASON,"cobblestone",16,h==4?9:6,12);
+        table.take(FARM|FLETCHER|TOOLSMITH,"oak_log",8,h==5||h==6?22:16,8);
+        table.take(FARM|FARMER,"carrot",8,h==5?10:7,10);
+        table.offer(FARM|INN|FARMER,"bread",3,9,h==3?80:100,12,6);
+        table.offer(INN|BUTCHER,"cooked_beef",2,13,100,8,4);
         table.service(INN,"guest_room",Kind.REST,8,4);
-        table.offer(SMITH,"iron_pickaxe",1,65,h==7?80:100,4,2);
-        table.offer(SMITH,"iron_shovel",1,32,h==7?80:100,4,2);
-        table.service(SMITH,"repair",Kind.REPAIR,1,12);
-        table.offer(STABLE,"saddle",1,95,100,4,2);
+        table.offer(SMITH|TOOLSMITH,"iron_pickaxe",1,65,h==7?80:100,4,2);
+        table.offer(SMITH|TOOLSMITH,"iron_shovel",1,32,h==7?80:100,4,2);
+        table.service(SMITH|TOOLSMITH|WEAPONSMITH|ARMORER,"repair",Kind.REPAIR,1,12);
+        table.offer(STABLE|LEATHERWORKER,"saddle",1,95,100,4,2);
         table.offer(STABLE,"lead",2,25,100,4,2);
         table.service(STABLE,"horse",Kind.HORSE,280,2);
-        table.offer(BOOKS,"book",2,11,h==2?80:100,8,4);
-        table.add(new Line("chart",BOOKS,Kind.BUY,"dragonkingdoms:route_chart",1,16,100,6,3,0));
-        if(h==2)table.add(new Line("binding",BOOKS,Kind.BUY,"enchanted_book",1,155,100,1,1,20));
+        table.offer(BOOKS|LIBRARIAN|SCRIBE,"book",2,11,h==2?80:100,8,4);
+        table.add(new Line("chart",BOOKS|CARTOGRAPHER|SCRIBE,Kind.BUY,"dragonkingdoms:route_chart",1,16,100,6,3,0));
+        if(h==2)table.add(new Line("binding",BOOKS|LIBRARIAN,Kind.BUY,"enchanted_book",1,155,100,1,1,20));
         table.take(JEWEL,"emerald",8,1,8);
         table.take(JEWEL,"diamond",1,68,3);
         table.offer(JEWEL,"amethyst_shard",3,25,100,8,4);
@@ -122,6 +140,46 @@ public final class Goods {
             table.add(new Line("masterwork",WORKSHOP,Kind.BUY,"dragonkingdoms:"+LOCAL[h][1],2,72,100,4,2,10));
         }
         table.offer(WORKSHOP,"quartz_pillar",4,34,100,8,4);
+        // Use one item ID and one regional price even when both the profession and the building sell it.
+        table.take(FARMER,"potato",8,6,10);
+        table.offer(FARMER,"baked_potato",4,10,100,10,5);
+        table.take(FISHERMAN,"cod",4,9,8);
+        table.take(FISHERMAN,"salmon",4,11,8);
+        table.offer(FISHERMAN|(h==5?FARM:0),"cooked_cod",4,12,h==5?80:100,12,6);
+        table.offer(FISHERMAN,"fishing_rod",1,32,100,4,2);
+        table.take(SHEPHERD,"white_wool",16,2,8);
+        table.take(SHEPHERD,"mutton",4,10,8);
+        table.offer(SHEPHERD,"shears",1,35,100,4,2);
+        table.offer(SHEPHERD,"blue_carpet",6,14,100,8,4);
+        table.take(FLETCHER|CARTOGRAPHER,"feather",8,7,8);
+        table.take(FLETCHER|WEAPONSMITH,"flint",8,10,8);
+        table.offer(FLETCHER,"arrow",8,16,100,10,5);
+        table.offer(FLETCHER,"bow",1,38,100,4,2);
+        table.take(LIBRARIAN|CARTOGRAPHER|SCRIBE,"paper",24,4,12);
+        table.take(LIBRARIAN,"ink_sac",8,4,6);
+        table.offer(LIBRARIAN,"bookshelf",1,26,100,6,3);
+        table.offer(CARTOGRAPHER,"map",1,15,100,6,3);
+        table.take(SCRIBE,"glow_ink_sac",4,14,6);
+        table.offer(SCRIBE,"writable_book",1,25,100,5,3);
+        table.take(CLERIC,"rotten_flesh",16,6,10);
+        table.take(CLERIC,"spider_eye",4,9,8);
+        table.offer(CLERIC,"redstone",4,16,100,8,4);
+        table.offer(CLERIC,"glowstone_dust",4,22,100,6,3);
+        table.take(MASON,"clay_ball",12,9,8);
+        table.offer(MASON,"stone_bricks",8,14,100,12,6);
+        table.offer(MASON,"bricks",4,15,100,8,4);
+        table.take(BUTCHER,"beef",4,12,8);
+        table.take(BUTCHER,"porkchop",4,10,8);
+        table.offer(BUTCHER,"cooked_chicken",3,15,100,8,4);
+        table.take(LEATHERWORKER|(h==7?FARM:0),"leather",4,h==7?24:10,8);
+        table.take(LEATHERWORKER,"rabbit_hide",8,9,6);
+        table.offer(LEATHERWORKER,"leather_boots",1,36,100,4,2);
+        table.take(TOOLSMITH|WEAPONSMITH|ARMORER|(h==4?FARM:0),"raw_iron",4,h==4?33:20,6);
+        table.take(ARMORER,"raw_copper",8,12,8);
+        table.offer(ARMORER,"iron_helmet",1,88,100,4,2);
+        table.offer(ARMORER,"shield",1,48,100,4,2);
+        table.offer(WEAPONSMITH,"iron_sword",1,55,100,4,2);
+        table.offer(WEAPONSMITH,"iron_axe",1,68,100,4,2);
         switch(h){
             case 1->{
                 table.take(FARM,"wheat",16,11,8);table.order("brick",8,16);
@@ -137,13 +195,12 @@ public final class Goods {
             }
             case 4->{
                 table.order("stone",16,12);table.take(FARM,"iron_ingot",4,33,6);
-                table.take(FARM,"raw_iron",4,33,6);
                 table.offer(FARM,"honey_bottle",2,18,80,8,4);table.offer(FARM,"fern",4,7,100,8,4);
                 table.offer(FARM,"spruce_log",8,18,85,8,4);
             }
             case 5->{
                 table.order("spruce_log",8,23);table.take(FARM,"wheat",16,10,8);
-                table.offer(FARM,"cooked_cod",4,12,80,12,6);table.offer(FARM,"ink_sac",4,9,100,6,3);
+                table.offer(FARM,"ink_sac",4,9,100,6,3);
             }
             case 6->{
                 table.order("wheat",16,12);table.take(FARM,"apple",4,13,6);
@@ -152,7 +209,7 @@ public final class Goods {
                 table.offer(FARM,"orange_dye",4,8,75,8,4);
             }
             case 7->{
-                table.order("wheat",16,13);table.take(FARM,"leather",4,24,8);
+                table.order("wheat",16,13);
                 table.offer(SMITH|FARM,"raw_iron",4,32,80,10,5);
                 table.offer(SMITH|FARM,"iron_ingot",4,32,80,10,5);
                 table.offer(SMITH,"coal",8,15,90,8,4);table.offer(FARM,"blackstone",16,18,85,8,4);
@@ -160,13 +217,13 @@ public final class Goods {
             case 8->table.offer(FARM,"honey_bottle",2,16,95,6,3);
             case 9->{
                 // Shoreline starts can have kelp but no trees on the way to the market.
-                table.take(FARM,"kelp",8,8,10);
+                table.take(FARM|FISHERMAN,"kelp",8,8,10);
                 table.offer(FARM,"wheat",16,10,115,10,6);
             }
             case 10->table.offer(FARM,"leather",4,20,100,6,3);
         }
         for(String change:List.of("mint_silver","split_silver","mint_gold","split_gold"))
-            table.service(EXCHANGE,change,Kind.CHANGE,0,MAX_LOTS);
+            table.service(EXCHANGE|CARTOGRAPHER|CLERIC,change,Kind.CHANGE,0,MAX_LOTS);
         // Cross-check every possible local rival, including the hall and
         // shops that are never simultaneously visible in a single menu.
         for(Line bid:table.rows.values())if(bid.bid())for(Line retail:table.rows.values())

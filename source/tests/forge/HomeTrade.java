@@ -106,7 +106,7 @@ final class HomeTrade {
         s.pos(at.getX(),at.getZ()+1);
         w.setBlock(at,station.defaultBlockState(),Masonry.FLAGS);
         var counter=Counters.find(p,at);
-        s.ok(hint(s.watch,at)==Goods.FARM&&counter!=null&&counter.merchant()==null&&
+        s.ok(hint(s.watch,at)==Goods.profession(bed.job())&&counter!=null&&counter.merchant()==null&&
             market.open(p,at,counter).status()==CLOSED&&click(p,at),
             "original unstaffed desk stays closed "+at);
         privateChest(w,at);
@@ -144,7 +144,7 @@ final class HomeTrade {
     private TradeView open(BlockPos at){
         var counter=Counters.find(p,at);
         s.ok(counter!=null&&counter.site()==0&&counter.stall()==0&&counter.origin()==0&&counter.owner()==0&&
-            counter.services()==(Goods.FARM|Goods.BOOKS|Goods.EXCHANGE),"shared home desk "+counter);
+            counter.services()==Goods.CARTOGRAPHER,"posted map shop "+counter);
         var result=market.open(p,at,counter);
         s.ok(result.status()==OK&&result.view()!=null,"open at "+at+" "+result.status());
         return result.view();
@@ -166,7 +166,7 @@ final class HomeTrade {
         market.act(p,request,Counters.find(p,at));
         s.ok(market.book.sequence==sequence+(paid?1:0),"receipt after duplicate "+id);
     }
-    private void reject(TradeStatus status,Runnable before){trade(FIRST,"sell_cobblestone",1,status,before);}
+    private void reject(TradeStatus status,Runnable before){trade(FIRST,"sell_paper",1,status,before);}
     private void original(Villager v){
         var brain=v.getBrain();
         s.ok(v.getVillagerXp()==23&&v.getOffers().size()==1&&v.getOffers().get(0).getUses()==1&&
@@ -175,8 +175,32 @@ final class HomeTrade {
             brain.getMemory(MemoryModuleType.JOB_SITE).orElseThrow().equals(GlobalPos.of(Level.OVERWORLD,FIRST))&&
             v.getPersistentData().isEmpty(),"unchanged villager records and memories");
     }
+    // Use the actual workstation lookup and server quote, with no chart or player save.
+    private Set<String> originalMenu(VillagerProfession job,Block station){
+        w.setBlock(FIRST,station.defaultBlockState(),3);
+        var v=worker(FIRST);
+        v.setVillagerData(v.getVillagerData().setProfession(job));
+        s.c.map.homeShops.put(FIRST,v.getUUID());
+        try{
+            var c=Counters.find(p,FIRST);
+            s.ok(c!=null&&c.merchant()==v&&c.posting()==null,"original keeper at "+station);
+            var result=market.open(p,FIRST,c);
+            s.ok(result.status()==OK&&result.view().keeper().equals(v.getName().getString()),"keeper header");
+            var ids=new HashSet<String>();
+            for(var row:result.view().rows())ids.add(row.id());
+            return ids;
+        }finally{
+            market.close(p.getUUID());
+            s.c.map.homeShops.remove(FIRST);v.discard();
+        }
+    }
     private void visit()throws Exception{
         legacyDesks();
+        var farm=originalMenu(VillagerProfession.FARMER,Blocks.COMPOSTER);
+        var butcher=originalMenu(VillagerProfession.BUTCHER,Blocks.SMOKER);
+        s.ok(farm.contains("sell_carrot")&&farm.contains("buy_bread")&&!farm.contains("sell_beef")&&
+            butcher.contains("sell_beef")&&butcher.contains("buy_cooked_beef")&&!butcher.contains("sell_carrot"),
+            "different professions use different catalogues at the same address");
         BlockPos outside=SECOND.south();
         for(var pos:List.of(FIRST,SECOND,outside))w.setBlock(pos,Blocks.CARTOGRAPHY_TABLE.defaultBlockState(),3);
         plain(FIRST);
@@ -207,8 +231,8 @@ final class HomeTrade {
         p.closeContainer();
         say("HOME plain, empty, forgery, wrong support, missing seat, outside, original menus PASS");
         var inv=p.getInventory();
-        for(int i=0;i<3;i++)inv.items.set(i,new ItemStack(Items.COBBLESTONE,64));
-        inv.items.set(3,new ItemStack(Items.COBBLESTONE,16));inv.items.set(4,new ItemStack(Items.OAK_LOG,16));
+        for(int i=0;i<4;i++)inv.items.set(i,new ItemStack(Items.PAPER,64));
+        inv.items.set(4,new ItemStack(Items.PAPER,56));inv.items.set(5,new ItemStack(Items.FEATHER,64));
         reject(CLOSED,()->sign.setItem(ItemStack.EMPTY));plain(FIRST);sign.setItem(chart);
         reject(CHANGED,()->{sign.setItem(ItemStack.EMPTY);sign.setItem(chart);});
         reject(CHANGED,()->{sign.discard();frame(FIRST,Direction.WEST,true).setItem(chart);});
@@ -246,11 +270,11 @@ final class HomeTrade {
         });
         next.getBrain().setMemory(MemoryModuleType.JOB_SITE,GlobalPos.of(Level.OVERWORLD,SECOND));
         vendor.getBrain().setMemory(MemoryModuleType.JOB_SITE,GlobalPos.of(Level.OVERWORLD,FIRST));
-        s.ok(wallet()==0&&count(Items.COBBLESTONE)==208&&market.book.recent.isEmpty(),"all denials preserve stock and wallet");
+        s.ok(wallet()==0&&count(Items.PAPER)==312&&market.book.recent.isEmpty(),"all denials preserve stock and wallet");
         say("HOME detach, repost, replace frame/table/worker, age, seat boundary, bed-independent job PASS");
-        trade(FIRST,"sell_cobblestone",12,SOLD,()->{});
-        trade(FIRST,"sell_oak_log",2,SOLD,()->{});
-        s.ok(wallet()==104&&count(Items.COBBLESTONE)==16&&count(Items.OAK_LOG)==0,"zero to 104 copper");
+        trade(FIRST,"sell_paper",12,SOLD,()->{});
+        trade(FIRST,"sell_feather",8,SOLD,()->{});
+        s.ok(wallet()==104&&count(Items.PAPER)==24&&count(Items.FEATHER)==0,"zero to 104 copper");
         trade(FIRST,"mint_silver",1,EXCHANGED,()->{});
         s.ok(count(Mint.SILVER.get())==1&&wallet()==104,"denomination exchange");
         trade(FIRST,"chart",1,BOUGHT,()->{});
@@ -266,13 +290,16 @@ final class HomeTrade {
         NbtIo.writeCompressed(player,save.toFile());
     }
     private void stock(){
+        var first=open(FIRST);
+        s.ok(first.rows().get(index(first,"sell_paper")).left()==0&&first.rows().get(index(first,"chart")).left()==5,
+            "first keeper retains used allowance and stock");
+        trade(FIRST,"sell_paper",1,STOCK,()->{});
         var view=open(SECOND);
-        s.ok(view.rows().get(index(view,"sell_cobblestone")).left()==0&&view.rows().get(index(view,"chart")).left()==5,
-            "same procurement cap and stock across tables");
-        trade(SECOND,"sell_cobblestone",1,STOCK,()->{});
+        s.ok(view.rows().get(index(view,"sell_paper")).left()==12&&view.rows().get(index(view,"chart")).left()==6,
+            "second cartographer has independent supplies and purchasing limits");
         s.ok(market.book.recent.size()==4&&market.book.recent.stream().allMatch(r->r.site()==0&&r.stall()==0&&
-            r.origin()==0&&r.owner()==0&&!r.relief())&&wallet()==88&&count(Items.COBBLESTONE)==16,"accounting");
-        say("HOME 208 cobblestone + 16 oak: wallet 0 -> 104 -> 1 silver 4 copper -> 88, chart stock 5, bids 0");
+            r.origin()==0&&r.owner()==0&&!r.relief())&&wallet()==88&&count(Items.PAPER)==24,"accounting");
+        say("HOME 312 paper + 64 feathers: wallet 0 -> 104 -> 1 silver 4 copper -> 88, chart stock 5, bids 0");
     }
     private void reopen()throws Exception{
         var player=NbtIo.readCompressed(save.toFile());
