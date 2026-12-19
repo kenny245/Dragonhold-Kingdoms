@@ -1,10 +1,10 @@
-# 龙冠诸国 1.2.53 · Forge 1.20.1 适配版 / Forge 1.20.1 port
+# 龙冠诸国 1.2.54 · Forge 1.20.1 适配版 / Forge 1.20.1 port
 
-[双版本下载 / Downloads](https://github.com/kenny245/Dragonhold-Kingdoms/releases/tag/v1.2.53) · [主线 1.18.2 / Mainline](https://github.com/kenny245/Dragonhold-Kingdoms/tree/v1.2.53/source) · [SHA-256](../SHA256SUMS) · [交易](P4-MARKET.md) · [升级与回退](P4-MIGRATION.md) · [MIT](LICENSE)
+[双版本下载 / Downloads](https://github.com/kenny245/Dragonhold-Kingdoms/releases/tag/v1.2.54) · [主线 1.18.2 / Mainline](https://github.com/kenny245/Dragonhold-Kingdoms/tree/v1.2.54/source) · [SHA-256](../SHA256SUMS) · [交易](P4-MARKET.md) · [升级与回退](P4-MIGRATION.md) · [MIT](LICENSE)
 
-本分支构建 1.20.1 适配版。发布页中的适配版源码链接指向该版本的确切提交。GitHub 自动生成的 `v1.2.53` 源码包对应 1.18.2 主线。两版共用王城店主、职业工位和货架规则，使用商业账本 4 和商铺协议 5。1.20.1 在地形装饰阶段通过方块实体数据初始化招牌和集市告示。
+本分支构建 1.20.1 适配版。发布页中的适配版源码链接指向该版本的确切提交。GitHub 自动生成的 `v1.2.54` 源码包对应 1.18.2 主线。两版共用战时敌意、全敌对生物城防、冰火镇民标签、司法与商业规则，使用商业账本 4、商铺协议 5、声望通道 5、王廷通道 2。1.20.1 在地形装饰阶段通过方块实体数据初始化招牌和集市告示。
 
-This branch builds the 1.20.1 port. Use the port commit linked from the release to rebuild this JAR. The automatic source archive for `v1.2.53` tracks the 1.18.2 mainline. Both builds use the same shop assignments, stock limits, market ledger edition 4 and shop protocol 5. Town generation on 1.20.1 initializes signs through block entity data.
+This branch builds the 1.20.1 port. Use the port commit linked from the release to rebuild this JAR. The automatic source archive for `v1.2.54` tracks the 1.18.2 mainline. Both builds share the wartime hostility, universal hostile-mob defense, Ice and Fire villager tag, justice and shop rules, using market ledger edition 4, shop protocol 5, accord protocol 5 and royal protocol 2. Town generation on 1.20.1 initializes signs through block entity data.
 
 ## 在干净环境中构建 / Clean build
 
@@ -32,7 +32,7 @@ Get-ChildItem -LiteralPath .build -File -Filter 'DragonholdKingdoms-*.jar' | Get
 Compare the release in `source/.build` with `SHA256SUMS` in the repository root. Building leaves your instance and worlds untouched.
 
 ```powershell
-$jar = '.\.build\DragonholdKingdoms-1.2.53-forge-1.20.1.jar'
+$jar = '.\.build\DragonholdKingdoms-1.2.54-forge-1.20.1.jar'
 $file = Split-Path -Leaf $jar
 $expected = ((Get-Content -LiteralPath ../SHA256SUMS | Where-Object { $_.EndsWith("  $file") }) -split '\s+')[0]
 if ((Get-FileHash -LiteralPath $jar -Algorithm SHA256).Hash -ne $expected) { throw 'JAR mismatch' }
@@ -42,7 +42,11 @@ if ((Get-FileHash -LiteralPath $jar -Algorithm SHA256).Hash -ne $expected) { thr
 
 ```powershell
 python -B tests/links.py
+python -B tests/desks.py
 python -B tests/keeper_archive.py
+python -B tests/streets.py
+python -B tests/rules.py
+python -B tests/defence.py
 python -B tests/economy.py
 ```
 

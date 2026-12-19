@@ -103,7 +103,7 @@ public record Reputation(int current,int seat,String news,List<Row> rows){
         }
     }
     private static final SimpleChannel BUS=NetworkRegistry.newSimpleChannel(
-            ResourceLocation.tryParse(Kingdoms.ID+":accord"),()->"4","4"::equals,"4"::equals);
+            ResourceLocation.tryParse(Kingdoms.ID+":accord"),()->"5","5"::equals,"5"::equals);
     public static volatile Reputation currentBook;
     static void register(){
         BUS.registerMessage(0,Reputation.class,Reputation::write,Reputation::read,(report,ctx)->{

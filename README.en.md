@@ -1,12 +1,25 @@
 # Dragonhold Kingdoms · 龙冠诸国
 
-[简体中文](README.md)　·　English　·　[Download 1.2.53](https://github.com/kenny245/Dragonhold-Kingdoms/releases/tag/v1.2.53)　·　[SHA-256](SHA256SUMS)　·　[Report an issue](https://github.com/kenny245/Dragonhold-Kingdoms/issues)
+[简体中文](README.md)　·　English　·　[Download 1.2.54](https://github.com/kenny245/Dragonhold-Kingdoms/releases/tag/v1.2.54)　·　[SHA-256](SHA256SUMS)　·　[Report an issue](https://github.com/kenny245/Dragonhold-Kingdoms/issues)
 
 **Minecraft Java · Forge · Java 17 · Singleplayer**
 
 **Who built a town in the valley while you were away?**
 
 Seven neighboring realms choose land based on terrain, water and supplies. A line of tents can grow into a walled town. Ride back through the same valley a few days later and you might find a new banner above the gate.
+
+## 1.2.54 · Wartime Aggro and Defenses
+
+| Minecraft | Download | Built with | Source |
+| --- | --- | --- | --- |
+| 1.18.2 mainline | [Download JAR](https://github.com/kenny245/Dragonhold-Kingdoms/releases/download/v1.2.54/DragonholdKingdoms-1.2.54-forge-1.18.2.jar) | Forge 40.3.12 | [Mainline](https://github.com/kenny245/Dragonhold-Kingdoms/tree/v1.2.54/source) |
+| 1.20.1 port | [Download JAR](https://github.com/kenny245/Dragonhold-Kingdoms/releases/download/v1.2.54/DragonholdKingdoms-1.2.54-forge-1.20.1.jar) | Forge 47.4.23 | [Port branch](https://github.com/kenny245/Dragonhold-Kingdoms/tree/forge-1.20.1/source) |
+
+Hostile realms now treat the rival king as an enemy on sight, garrisons defend towns against all monsters and wild dragons, and townsfolk interact naturally with Ice and Fire dragons. **All ledger formats remain unchanged for seamless upgrades from 1.2.53.**
+
+- **Wartime hostility & campaign self-defense.** While at war (`HOSTILE`), enemy town guards intercept the player on sight without adding personal criminal debt (cleared immediately upon truce) and enemy shops refuse service. Active campaign troops (`campaign != 0`) engage hostile players and defend themselves if attacked; fighting enemy troops in wartime no longer files a personal murder warrant. Witnessed regicide automatically declares war (`Reason.REGICIDE`) and carries 4 felony debt.
+- **Universal hostile-mob defense & Ice and Fire tag.** Garrison guards defend against all vanilla and modded `Enemy` / `MONSTER` mobs, wild Ice and Fire dragons, and active town attackers—while strictly sparing tamed creatures, mounts, golems, and neutral mobs, and restricting Creepers to archers only. Adds `dragonkingdoms:pioneer` to `#iceandfire:villagers` so wild dragons hunt townsfolk (and townsfolk flee) while tamed dragons stay friendly and guards stand their ground against wild dragons.
+- **Justice, stealth & restitution fixes.** Paying restitution now requires approaching a peaceful town (`Advice.TOWN`), scales with blood debt (`8 + 4 × (debt - 1)`), and works for individual players on dedicated servers. Indirect attacks via tamed dragons/breath, pets, TNT, and lingering potions attribute to their owner (with light passive-pet brushes forgiven). Crimson Wolves no longer ignore mounted players, holding archers counter-fire within range, worn armor/weapons expose invisible players, and accidental guard grazes no longer grant lethal retaliation immunity.
 
 ## 1.2.53 · The Capital Market
 
@@ -71,13 +84,13 @@ Northwind uses seed `-5377699103830758403` with the orange meeting point at X 0,
 
 ### Upgrade an existing world
 
-**Quit Minecraft and back up the whole world and its original mods.** Replace the previous JAR with 1.2.53 and keep your terrain settings. An active Northwind save resumes with its existing charter and progress.
+**Quit Minecraft and back up the whole world and its original mods.** Replace the previous JAR with 1.2.54 and keep your terrain settings. An active Northwind save resumes with its existing charter and progress.
 
 In a supported survival save, open **J → Tab** in the Overworld as the host. Choose **Enable Expansion!** to start the seven realms, or **Not Now** to decide later. The orange charter is a separate decision. New border towns and roads use chunks generated after you opt in. If nearby plots are already explored, the settlers look farther afield within supply range. If there is no suitable land left, start another world for expansion.
 
 **Start a new Default world for the new capitals and 5,000-block spacing.** Existing worlds keep their layouts, settlements and progress. They receive no retroactive relocations or extra stops. Keep the entire world `data` directory intact. See [migration notes](source/P4-MIGRATION.md).
 
-This release uses frontier ledger 20, justice ledger 2, commercial ledger 4, shop protocol 5, frontier protocol 14 and map protocol 6. **To roll back, restore the complete pre-upgrade world with its matching mods.** [Opt-in screen](images/p25-admit.png) · [Requirements and world settings](source/P25.md)
+This release uses frontier ledger 20, justice ledger 2, commercial ledger 4, shop protocol 5, accord protocol 5, royal protocol 2, frontier protocol 14 and map protocol 6. **To roll back, restore the complete pre-upgrade world with its matching mods.** [Opt-in screen](images/p25-admit.png) · [Requirements and world settings](source/P25.md)
 
 ### Ruling from the court
 
@@ -162,7 +175,7 @@ The 1.18.2 build supports optional integration with Ice and Fire 2.1.13 and Cita
 
 **The mod source, tests, original textures, building plans, terrain inputs and generators are available under the [MIT license](LICENSE).** [Build from source](source/README.md) · [Checkpoint and test records](source/CHECKPOINTS.md)
 
-The maintained release is 1.2.53. Earlier source tags remain available for reference. Minecraft, Forge and third-party works retain their own licenses.
+The maintained release is 1.2.54. Earlier source tags remain available for reference. Minecraft, Forge and third-party works retain their own licenses.
 
 Issues and pull requests are welcome. Include the version, steps from a known starting state, expected result and actual result. Please leave out account information, private configuration and personal worlds.
 
