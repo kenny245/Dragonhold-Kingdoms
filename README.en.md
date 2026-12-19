@@ -1,12 +1,25 @@
 # Dragonhold Kingdoms · 龙冠诸国
 
-[简体中文](README.md)　·　English　·　[Download the 1.2.52 JAR](https://github.com/kenny245/Dragonhold-Kingdoms/releases/download/v1.2.52/DragonholdKingdoms-1.2.52-forge-1.18.2.jar)　·　[Release notes](https://github.com/kenny245/Dragonhold-Kingdoms/releases/tag/v1.2.52)　·　[SHA-256](SHA256SUMS)　·　[Report an issue](https://github.com/kenny245/Dragonhold-Kingdoms/issues)
+[简体中文](README.md)　·　English　·　[Download 1.2.53](https://github.com/kenny245/Dragonhold-Kingdoms/releases/tag/v1.2.53)　·　[SHA-256](SHA256SUMS)　·　[Report an issue](https://github.com/kenny245/Dragonhold-Kingdoms/issues)
 
-**Minecraft Java 1.18.2 · Forge 40.3.12 · Java 17 · Singleplayer**
+**Minecraft Java · Forge · Java 17 · Singleplayer**
 
 **Who built a town in the valley while you were away?**
 
 Seven neighboring realms choose land based on terrain, water and supplies. A line of tents can grow into a walled town. Ride back through the same valley a few days later and you might find a new banner above the gate.
+
+## 1.2.53 · The Capital Market
+
+| Minecraft | Download | Built with | Source |
+| --- | --- | --- | --- |
+| 1.18.2 mainline | [Download JAR](https://github.com/kenny245/Dragonhold-Kingdoms/releases/download/v1.2.53/DragonholdKingdoms-1.2.53-forge-1.18.2.jar) | Forge 40.3.12 | [Mainline](https://github.com/kenny245/Dragonhold-Kingdoms/tree/v1.2.53/source) |
+| 1.20.1 port | [Download JAR](https://github.com/kenny245/Dragonhold-Kingdoms/releases/download/v1.2.53/DragonholdKingdoms-1.2.53-forge-1.20.1.jar) | Forge 47.4.23 | [Port branch](https://github.com/kenny245/Dragonhold-Kingdoms/tree/forge-1.20.1/source) |
+
+**In the custom Dragonhold save, right-click an awake keeper to trade.** Use the original workstation to locate them. Try selling 16 plain cobblestone for 6 copper under **Sell to shop**.
+
+- Original shops open without a framed Route Chart. The keeper can leave the counter and trade without a bed while in town with their original workstation intact and claimed. Only additional cartography shops require a framed chart. All Dragonhold shops share retail stock and purchase limits.
+- The 1.20.1 port fixes a crash during sign placement at Windsalt Market and other settlements.
+- Both downloads contain the mod alone. In a regular world, visit Windsalt Market or [open a shop](source/P4-MARKET.md) near your meeting point. The showcase castle and residents require their own save. Upgrade within the same Minecraft version. Moving a world between Minecraft versions is a separate process.
 
 ## 1.2.52 · Letters from Court
 
@@ -42,8 +55,8 @@ A visit to a fief and a second request for more time. The isolated client tests 
 
 ## Start with one JAR
 
-1. Put [DragonholdKingdoms-1.2.52-forge-1.18.2.jar](https://github.com/kenny245/Dragonhold-Kingdoms/releases/download/v1.2.52/DragonholdKingdoms-1.2.52-forge-1.18.2.jar) in your instance's `mods` folder. Keep one copy of Dragonhold Kingdoms. No starter world or extra mods are required. GitHub's source archives are for developers.
-2. In **Singleplayer → Create New World**, keep **Default** terrain and **Generate Structures** enabled. Leave the seed blank, enter your own or click **Northwind** in the upper right. Click again to restore your previous choice.
+1. Choose the JAR for your Minecraft version from the table above. Place one copy of Dragonhold Kingdoms in the instance’s `mods` folder. No starter world or extra mods are required. GitHub’s source archives are for developers.
+2. In **Singleplayer → Create New World**, keep **Default** terrain and **Generate Structures** enabled. Leave the seed blank, enter your own or click **Northwind**. Click again to restore your previous choice.
 3. The seven realms expand on their own. Press **J → Tab** for the frontier atlas. Select the leftmost orange crown, click **Launch Pioneers** and confirm. Select a party and press **Enter** to track it. Surveying and relocation take time. One charter is enough.
 4. Press **J → Tab → 4** for the court. Review **Lords** and **Heirs**. Once a camp is established, use **Fiefs** to appoint a governor or keep direct rule. Use **Taxes** to send supplies and check receipts. Read replies and petitions marked **!** under **Orders**.
 
@@ -53,7 +66,7 @@ Northwind uses seed `-5377699103830758403` with the orange meeting point at X 0,
 
 ### Upgrade an existing world
 
-**Quit Minecraft and back up the whole world and its original mods.** Replace the previous JAR with 1.2.52 and keep your terrain settings. An active Northwind save resumes with its existing charter and progress.
+**Quit Minecraft and back up the whole world and its original mods.** Replace the previous JAR with 1.2.53 and keep your terrain settings. An active Northwind save resumes with its existing charter and progress.
 
 In a supported survival save, open **J → Tab** in the Overworld as the host. Choose **Enable Expansion!** to start the seven realms, or **Not Now** to decide later. The orange charter is a separate decision. New border towns and roads use chunks generated after you opt in. If nearby plots are already explored, the settlers look farther afield within supply range. If there is no suitable land left, start another world for expansion.
 
@@ -136,15 +149,15 @@ One economic turn takes roughly one minute at normal game speed. Sleeping advanc
 
 Full frontier play requires a Default Overworld with Generate Structures enabled. Superflat, single-biome worlds, other noise presets and custom world heights are outside the supported range. Turning off structures also disables new permanent outposts. The original Silver Tide capital stays as it was.
 
-Earlier builds were tested with Terralith 2.2.6 with Cristel Lib 1.0.0, Biomes O’ Plenty 16.0.0.134 with TerraBlender 1.2.0.126, and Regions Unexplored 0.4.1_1 with the same TerraBlender version, each in a separate world. These checks were not repeated for the release build. See [terrain notes](source/P4-TERRAIN.md), [versions and settings](source/P25.md) and [construction, delivery and reload checks](source/INTEGRATION.md). Mixed terrain packs, switching generators mid-save and multiplayer servers remain untested.
+Earlier 1.18.2 builds were tested with Terralith 2.2.6 with Cristel Lib 1.0.0, Biomes O’ Plenty 16.0.0.134 with TerraBlender 1.2.0.126, and Regions Unexplored 0.4.1_1 with the same TerraBlender version, each in a separate world. These checks were not repeated for the release build. See [terrain notes](source/P4-TERRAIN.md), [versions and settings](source/P25.md) and [construction, delivery and reload checks](source/INTEGRATION.md). Mixed terrain packs, switching generators mid-save and multiplayer servers remain untested.
 
-Ice and Fire 2.1.13 and Citadel 1.11.3 are optional. With them, scribes and their lecterns integrate with the economy, and spacing rules help keep new roosts away from towns. Initial terrain generation can cause short frame drops. Press **D** at court to negotiate trade and truces or break a pact with an embargo. Direct army commands and unrestricted declarations of war remain unavailable.
+The 1.18.2 build supports optional integration with Ice and Fire 2.1.13 and Citadel 1.11.3. With them, scribes and their lecterns integrate with the economy, and spacing rules help keep new roosts away from towns. Initial terrain generation can cause short frame drops. Press **D** at court to negotiate trade and truces or break a pact with an embargo. Direct army commands and unrestricted declarations of war remain unavailable.
 
 ## Contributing
 
 **The mod source, tests, original textures, building plans, terrain inputs and generators are available under the [MIT license](LICENSE).** [Build from source](source/README.md) · [Checkpoint and test records](source/CHECKPOINTS.md)
 
-The maintained release is 1.2.52. Earlier source tags remain available for reference. Minecraft, Forge and third-party works retain their own licenses.
+The maintained release is 1.2.53. Earlier source tags remain available for reference. Minecraft, Forge and third-party works retain their own licenses.
 
 Issues and pull requests are welcome. Include the version, steps from a known starting state, expected result and actual result. Please leave out account information, private configuration and personal worlds.
 

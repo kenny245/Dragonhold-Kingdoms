@@ -131,12 +131,12 @@ final class Commerce {
         market.close(p.getUUID());
         var pos=Counters.assigned(court.watch,key,seller);
         if(pos==null){
-            p.displayClientMessage(new TranslatableComponent("dragonkingdoms.market.no_shop"),true);
+            p.displayClientMessage(new TranslatableComponent(key==0?"dragonkingdoms.market.home_job":"dragonkingdoms.market.no_shop"),true);
             return true;
         }
         var counter=Counters.findResident(p,pos);
         if(counter==null||counter.site()!=key||counter.merchant()!=seller){
-            p.displayClientMessage(CLOSED.message(),true);
+            p.displayClientMessage(key==0&&counter==null?new TranslatableComponent("dragonkingdoms.market.home_job"):CLOSED.message(),true);
             return true;
         }
         deliver(p,market.openResident(p,pos,counter));

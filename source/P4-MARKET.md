@@ -33,15 +33,23 @@
 
 Right-click a shopkeeper to trade. Use the counter to find the keeper. Use **Buy from shop**, **Sell to shop**, **Services & change** or **Routes & orders**. Choose with Tab and the arrow keys, press End for the largest lot count, then press Enter twice to review and confirm. F5 refreshes and H opens help. On the reputation page, G selects eight plain emeralds and C selects 800 copper. Press Enter to pay once.
 
-### 在龙冠堡开店
+### 龙冠堡原有商铺
+
+自 1.2.53 起，在带城防标记的定制王城里，原店主可直接营业。右击清醒的店主交易，右击原工位找人。店主仍需认领原工位，且职业与方块匹配。只要还在城内，离柜或没有床铺都可以做生意。取下展示框里的图纸不会关闭原有商铺。
+
+地图制作者可在 `src/resources/realm/kingdoms/people.txt` 中查看原有分配。每行依次记录居民 UUID、外观编号、工位 X Y Z 和姓名职业。调整底图上的原有店铺时同步更新名册。名册只用于匹配现有实体，不会生成或复活居民。
+
+In the custom Dragonhold save, the original registered keepers trade without a chart. They must still be in town with a matching, claimed workstation. Right-click a keeper to trade or their original workstation to locate them. All original and additional Dragonhold shops share one stock pool and purchase limits.
+
+### 在龙冠堡增开商铺
 
 1. 按图志键（默认 J）找龙冠堡会面点。在主世界，制图台的 X 和 Z 与会面点各相差至多 303 格。没有会面点的世界不会接管制图台。
 2. 在风盐集市或书店买一张商路图。找一位本地成年制图师认领的原版制图台，潜行将普通或发光物品展示框装在台上，再把图放进框里。挂在旁边墙上无效。
-3. 普通制图师在会面点范围内、清醒且没有和人交易时，右击露出的台面打开龙冠商铺。可出售常用物资、购买食品和书图、换币。右击这位未入籍的制图师仍可用绿宝石交易，潜行空手使用台面可制图。若由城内已登记的制图师经营，右击本人交易。取下商路图即可关店。
+3. 普通制图师在会面点范围内、清醒且没有和人交易时，右击露出的台面打开龙冠商铺。可出售常用物资、购买食品和书图、换币。右击这位未入籍的制图师仍可用绿宝石交易，潜行空手使用台面可制图。若由城内已登记的制图师经营，右击本人交易。取下商路图即可关闭这家增开的店。
 
-全城挂图柜台共用一份零售库存和收购额度。换人、换框、重摆制图台都不补货，重新挂图后须重新询价。柜台只读取现场，不建房、不派人、不占用床铺或工作点。原版保存框、图和工作点，商业记录仍用现有格式。若商铺未营业，检查制图师是否仍认领这张台、本人是否还在会面点范围内。制图师有没有床、床放在哪儿都不影响营业。
+原有商铺和增开的挂图柜台共用一份零售库存和收购额度。换人、换框、重摆制图台都不补货，重新挂图后须重新询价。柜台只读取现场，不建房、不派人、不占用床铺或工作点。原版保存框、图和工作点，商业记录仍用现有格式。若商铺未营业，检查制图师是否仍认领这张台、本人是否还在会面点范围内。制图师有没有床、床放在哪儿都不影响营业。
 
-At Dragonhold, use a local adult cartographer's claimed table within 303 blocks of the meeting point on both X and Z. Buy a route chart at Windsalt Market or a bookshop. Sneak to attach a normal or glow item frame directly to the table, then place the chart in the frame. Use the exposed table to trade while the cartographer is on duty. Sneak with empty hands for cartography. Remove the chart to close. All such counters share stock and purchase limits.
+For an extra shop at Dragonhold, use a local adult cartographer's claimed table within 303 blocks of the meeting point on both X and Z. Buy a route chart at Windsalt Market or a bookshop. Sneak to attach a normal or glow item frame directly to the table, then place the chart in the frame. Use the exposed table to trade while the cartographer is on duty. Sneak with empty hands for cartography. Remove the chart to close. All such counters share stock and purchase limits.
 
 ## 地点接入
 

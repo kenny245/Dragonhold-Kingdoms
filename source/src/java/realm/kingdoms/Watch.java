@@ -309,7 +309,8 @@ public final class Watch {
             }
             boolean known=book.greeted(p);
             if(court.book.welcome.add(p.getUUID())||!known){
-                if(chart.sites.stream().anyMatch(s->s.house()==Crown.MARKET))
+                if(marked)p.displayClientMessage(new TranslatableComponent("dragonkingdoms.market.home_welcome"),false);
+                else if(chart.sites.stream().anyMatch(s->s.house()==Crown.MARKET))
                     p.displayClientMessage(new TranslatableComponent("dragonkingdoms.market.welcome"),false);
                 court.book.setDirty();
                 p.displayClientMessage(new TextComponent("§6◆ §e龙冠诸国  §7·  §f龙翼之下，万家灯火！按 ").append(new KeybindComponent("key.dragonkingdoms.atlas")).append(" §f打开世界地图，§eTab §f管领地，§eR §f看各国关系。"),false);

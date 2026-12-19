@@ -121,8 +121,7 @@ public final class Counters {
             return township(watch,t,pos);
         }
         // The meeting point has no blueprint and never enters the chunk index.
-        if(!Watch.loaded(watch.world,pos,0))return null;
-        for(var seat:watch.chart.sites)if(seat.key()==0)return HomeCounter.find(watch.world,seat,pos);
+        for(var seat:watch.chart.sites)if(seat.key()==0)return HomeCounter.find(watch,seat,pos);
         return null;
     }
     private static Counter fixed(Watch w,Site site,BlockPos pos){

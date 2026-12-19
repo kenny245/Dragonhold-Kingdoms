@@ -15,11 +15,18 @@ final class Territory {
     final Map<Integer,Place> sites=new LinkedHashMap<>();
     final Map<Integer,Integer> radii=new HashMap<>();
     final Set<UUID> royals=new HashSet<>();
+    final Map<BlockPos,UUID> homeShops=new HashMap<>();
     final Set<Integer> established=new HashSet<>();
     Territory(Watch watch){
         this.watch=watch;
         try(var r=Crown.resource("people.txt")){
-            for(String line;(line=r.readLine())!=null;)if(!line.isBlank())royals.add(UUID.fromString(line.split(" ")[0]));
+            for(String line;(line=r.readLine())!=null;)if(!line.isBlank()){
+                var fields=line.split(" ",6);
+                var id=UUID.fromString(fields[0]);
+                royals.add(id);
+                if(watch.marked)homeShops.put(new BlockPos(Integer.parseInt(fields[2]),
+                    Integer.parseInt(fields[3]),Integer.parseInt(fields[4])),id);
+            }
         }catch(java.io.IOException ex){throw new java.io.UncheckedIOException(ex);}
         registerSites();
     }

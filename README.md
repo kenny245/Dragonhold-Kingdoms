@@ -1,12 +1,25 @@
 # 龙冠诸国 · Dragonhold Kingdoms
 
-简体中文　·　[English](README.en.md)　·　[下载 1.2.52 模组 JAR](https://github.com/kenny245/Dragonhold-Kingdoms/releases/download/v1.2.52/DragonholdKingdoms-1.2.52-forge-1.18.2.jar)　·　[更新说明](https://github.com/kenny245/Dragonhold-Kingdoms/releases/tag/v1.2.52)　·　[SHA-256](SHA256SUMS)　·　[反馈问题](https://github.com/kenny245/Dragonhold-Kingdoms/issues)
+简体中文　·　[English](README.en.md)　·　[下载 1.2.53](https://github.com/kenny245/Dragonhold-Kingdoms/releases/tag/v1.2.53)　·　[SHA-256](SHA256SUMS)　·　[反馈问题](https://github.com/kenny245/Dragonhold-Kingdoms/issues)
 
-**Minecraft Java 1.18.2 · Forge 40.3.12 · Java 17 · 单人游戏**
+**Minecraft Java · Forge · Java 17 · 单人游戏**
 
 **你去屠龙的这几天，谁在河谷里修了一座城？**
 
 七个邻国会自行派出斥候，按水源、坡度和物资需求挑选土地。第一次路过，你也许只见到几顶帐篷。再回来，木桥已经横跨山沟，城门上还可能挂着另一国的旗。
+
+## 1.2.53 · 王城市集
+
+| Minecraft 版本 | 下载 | 构建环境 | 源码 |
+| --- | --- | --- | --- |
+| 1.18.2 主线 | [下载 JAR](https://github.com/kenny245/Dragonhold-Kingdoms/releases/download/v1.2.53/DragonholdKingdoms-1.2.53-forge-1.18.2.jar) | Forge 40.3.12 | [主线](https://github.com/kenny245/Dragonhold-Kingdoms/tree/v1.2.53/source) |
+| 1.20.1 适配版 | [下载 JAR](https://github.com/kenny245/Dragonhold-Kingdoms/releases/download/v1.2.53/DragonholdKingdoms-1.2.53-forge-1.20.1.jar) | Forge 47.4.23 | [适配分支](https://github.com/kenny245/Dragonhold-Kingdoms/tree/forge-1.20.1/source) |
+
+**在已有的定制龙冠堡中，走近清醒的原店主，右击本人就能做买卖。** 找不到人时，右击原工位查看位置。试着带上 16 个普通圆石，选择「商店向你收购」换取 6 铜。
+
+- 原有商铺无需挂图。店主可以离柜、没有个人床铺，但仍须在城内认领有效的原工位。只有增开的制图台商铺需要在展示框里挂商路图。全城共用库存和收购额度。
+- 1.20.1 适配版修复了生成风盐集市等城镇的告示牌时可能引发的崩溃。
+- 两个 JAR 均只包含模组。普通世界可前往风盐集市等地交易，或在龙冠会面点附近[自设商铺](source/P4-MARKET.md)。定制主城和居民需另有对应存档。升级时请选择同一 Minecraft 版本的文件，跨版本迁移需单独处理。
 
 ## 1.2.52 · 王廷来信
 
@@ -42,8 +55,8 @@
 
 ## 只装一份 JAR 就能开局
 
-1. 把 [DragonholdKingdoms-1.2.52-forge-1.18.2.jar](https://github.com/kenny245/Dragonhold-Kingdoms/releases/download/v1.2.52/DragonholdKingdoms-1.2.52-forge-1.18.2.jar) 放入该实例的 `mods` 文件夹。只保留一份龙冠诸国，无需启动模板或额外模组。GitHub 自动生成的源码压缩包供开发使用。
-2. 在「单人游戏 → 创建新的世界」保留**默认地形**，开启**生成结构**。种子可留空、自己填写，或点右上角「龙冠新境 · 推荐」。再点一次会恢复先前的选择。
+1. 从上表下载与当前 Minecraft 版本对应的 JAR，放入该实例的 `mods` 文件夹，只保留一份龙冠诸国。单独安装即可开局。GitHub 自动生成的源码压缩包供开发使用。
+2. 在「单人游戏 → 创建新的世界」保留**默认地形**，开启**生成结构**。种子可留空、自己填写，或点「龙冠新境 · 推荐」。再点一次会恢复先前的选择。
 3. 七国自行发展。按 **J → Tab** 打开「领地扩张」，选最左侧的橙冠，点「派出开拓队」并确认。选中队伍按 **Enter** 指路。勘测、改址都需要时间，签一次即可。
 4. 按 **J → Tab → 4** 进入「内政与领主」。先看「领主」和「继承」，首队落营后在「分封」任命领主或保留直辖。「财赋」可调拨物资、查收据。「王令」可查来信、处理带 **!** 的请愿。
 
@@ -53,7 +66,7 @@
 
 ### 已有世界怎样升级
 
-**退出游戏，备份整个世界文件夹和原版模组。** 用 1.2.52 替换旧 JAR，沿用原地形配置。已经在发展的新境直接继续，原来的签令和进度保留。
+**退出游戏，备份整个世界文件夹和原版模组。** 用 1.2.53 替换旧 JAR，沿用原地形配置。已经在发展的新境直接继续，原来的签令和进度保留。
 
 普通生存旧档由存档主人进入主世界，按 **J → Tab**，阅读提示后选「开启七国拓疆！」或「先不了」。接入后七国开始勘测，橙旗需要另行签令。边镇和道路只在接入后新生成的区块选址，已探索区域不补建。附近没有新地时，橙旗会在补给范围内继续找。若范围内已无可用土地，可另开世界体验拓境。
 
@@ -135,8 +148,8 @@
 ## 兼容性与版本边界
 
 - 完整拓境需要默认主世界和生成结构。超平坦、单一生物群系、非默认噪声预设和非标准高度的世界暂不支持。关闭生成结构也会关闭新据点生成。原银汐王城保留原貌。
-- 前期分别验证过 Terralith 2.2.6 搭配 Cristel Lib 1.0.0，以及 Biomes O’ Plenty 16.0.0.134、Regions Unexplored 0.4.1_1 各自搭配 TerraBlender 1.2.0.126。本次发布未重跑地形组合。见[地形复核](source/P4-TERRAIN.md)、[地形组合与限制](source/P25.md)和[建镇、交粮与重进记录](source/INTEGRATION.md)。未验证多套地形包混装、中途更换生成器或多人服务器。
-- 冰火传说为可选联动。搭配 Ice and Fire 2.1.13 与 Citadel 1.11.3 测试过抄书吏、讲台、龙巢避让和守军识别。单独游玩无需这两项。
+- 1.18.2 前期分别验证过 Terralith 2.2.6 搭配 Cristel Lib 1.0.0，以及 Biomes O’ Plenty 16.0.0.134、Regions Unexplored 0.4.1_1 各自搭配 TerraBlender 1.2.0.126。本次发布未重跑地形组合。见[地形复核](source/P4-TERRAIN.md)、[地形组合与限制](source/P25.md)和[建镇、交粮与重进记录](source/INTEGRATION.md)。未验证多套地形包混装、中途更换生成器或多人服务器。
+- 冰火传说为可选联动。在 1.18.2 搭配 Ice and Fire 2.1.13 与 Citadel 1.11.3 测试过抄书吏、讲台、龙巢避让和守军识别。单独游玩无需这两项。
 - 主要为简体中文界面与单人游戏制作。请勿在重要旧档上直接尝试世界生成模组。村民造型替换会作用于安装此包的实例。首次加载新地形可能短暂掉帧。
 - 在王廷按 **D** 处理通商、停战和违约禁运。尚不支持自由宣战或直接编队。说明中的加速演示不属于正常开局进度。
 
@@ -144,7 +157,7 @@
 
 **代码、测试、建筑蓝图、原创贴图、勘测输入及生成脚本均已按 [MIT 许可](LICENSE) 开放。** [源码与复建步骤](source/README.md) · [检查点与回归记录](source/CHECKPOINTS.md)
 
-当前维护版本为 1.2.52。历史标签保留用于源码追溯。Minecraft、Forge 与其他第三方作品仍按各自许可使用。
+当前维护版本为 1.2.53。历史标签保留用于源码追溯。Minecraft、Forge 与其他第三方作品仍按各自许可使用。
 
 欢迎通过 Issue 或 Pull Request 提交有相同起点的复现步骤，写明预期、实际结果和版本。请勿提交含账号、私密配置或个人世界的文件。
 

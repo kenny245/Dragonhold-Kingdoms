@@ -4,6 +4,7 @@ import java.util.*;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraftforge.event.world.ChunkDataEvent;
 import net.minecraftforge.event.world.ChunkEvent;
@@ -65,6 +66,10 @@ final class ShopSites {
     }
     private static void capture(Watch w,LevelChunk c){
         var cp=c.getPos();
+        if(w.marked)w.court.map.homeShops.forEach((pos,id)->{
+            if(here(c,pos)&&w.world.getEntity(id) instanceof Villager v)
+                record(w,Part.JOB,pos,HomeCounter.workplace(v,c.getBlockState(pos)));
+        });
         var site=w.chart.atChunk(cp.x,cp.z);
         if(site!=null){
             var plan=Blueprint.forSite(site);

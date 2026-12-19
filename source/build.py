@@ -7,7 +7,7 @@ LIB=Path(os.environ.get("MC_HOME",ROOT.parent/'.minecraft')).resolve()/'librarie
 MC=LIB.parent
 ID=os.environ.get('DK_INSTANCE','1.18.2-Forge-Dragonhold')
 INST=MC/'versions'/ID
-VERSION='1.2.52'
+VERSION='1.2.53'
 JAR='DragonholdKingdoms-'+VERSION+'-forge-1.18.2.jar'
 JDK=Path(os.environ['JAVA_HOME'])/'bin' if os.environ.get('JAVA_HOME') else Path()
 MCP='1.18.2-20220404.173914'
@@ -185,9 +185,11 @@ def validate(jar):
         if [len(c['places']) for c in entries]!=[1]+[3]*10:raise ValueError('Invalid site catalogue')
         if len(entries)!=11 or len(sites)!=len(original) or {(h,t) for h,t,*_ in sites}!=original:
             raise ValueError('Incomplete chart')
-        people=[s.split(' ',2) for s in reader('people.txt').splitlines()]
+        people=[s.split(' ',5) for s in reader('people.txt').splitlines()]
         if len(people)!=84 or len({s[0] for s in people})!=84 or any(not 0<=int(v[1])<12 for v in people):
             raise ValueError('Mismatched resident identity')
+        if any(len(row)!=6 for row in people) or len({tuple(map(int,row[2:5])) for row in people})!=84:
+            raise ValueError('Missing or duplicate Dragonhold workstations')
         for i,c in enumerate(entries):
             if 'assets/dragonkingdoms/textures/gui/seal_%d.png'%i not in files:
                 raise ValueError('Missing crest')

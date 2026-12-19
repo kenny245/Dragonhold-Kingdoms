@@ -1,5 +1,17 @@
 # Dragonhold Kingdoms · 正式版与源码记录 / Release and source history
 
+## 正式版 · [v1.2.53](https://github.com/kenny245/Dragonhold-Kingdoms/releases/tag/v1.2.53) · 王城市集 / The Capital Market
+
+- 定制龙冠堡的登记居民可以在城内直接接待顾客。按名册匹配居民与原工位，玩家增开的制图台商铺仍需挂图。所有王城店铺共用原有零售库存和收购额度，商业账本及协议不变。详见[商铺与铜币](P4-MARKET.md)。
+- [Forge 1.20.1 适配分支](https://github.com/kenny245/Dragonhold-Kingdoms/tree/forge-1.20.1/source) 使用新版职业工位、界面与群系接口。生成城镇时通过方块实体数据写入告示牌，避免尚未关联世界时触发方块更新。
+- 发布时只做构建和静态检查。1.18.2 核对 74 个输入、287 个类和 33,254 处引用。1.20.1 核对 83 个输入、285 个类和 33,333 处引用。两包都通过 29 组城镇资源、84 组居民与工位、989 个双语键的检查。没有启动游戏。
+- 适配版与此前验证过的 1.20.1 修正版仅有两个版本声明不同。此前在独立副本里，离柜且没有床的店主完成了两笔交易，卖出 32 个圆石收 12 铜，再花 9 铜买入 3 个面包。重进后余额与两笔凭据相符。增开制图台挂图后营业，取图后停业。风盐集市的招牌和告示在重进后仍可读取。1.18.2 的本次变更尚未实机复验。
+
+| Minecraft | 文件 | 字节数 | SHA-256 |
+| --- | --- | --- | --- |
+| 1.18.2 主线 | `DragonholdKingdoms-1.2.53-forge-1.18.2.jar` | 33,243,643 | `30dd5f3e48c7a1570270b548e9c0fcfb18138a4e9615759ae1ffb3a1f62bf78a` |
+| 1.20.1 适配版 | `DragonholdKingdoms-1.2.53-forge-1.20.1.jar` | 33,244,186 | `42a1d34597e25238ee877a566e1180658ce223f32bb53d086034ca5315f0b954` |
+
 ## 正式版 · [v1.2.52](https://github.com/kenny245/Dragonhold-Kingdoms/releases/tag/v1.2.52) · 王廷来信 / Letters from Court
 
 - [#9](https://github.com/kenny245/Dragonhold-Kingdoms/pull/9) 和 [#10](https://github.com/kenny245/Dragonhold-Kingdoms/pull/10) 带来新的界面、双语文案、贵族交互、确认倒计时和初封修正。

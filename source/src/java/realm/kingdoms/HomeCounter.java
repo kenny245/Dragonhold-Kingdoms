@@ -2,7 +2,6 @@ package realm.kingdoms;
 
 import java.util.Comparator;
 import net.minecraft.core.*;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.ai.village.poi.*;
@@ -11,12 +10,14 @@ import net.minecraft.world.entity.npc.*;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.*;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import static realm.kingdoms.Commerce.*;
 
-/** The player posts a chart on a working table. No site registration,
- * building, villager assignment or extra stock is created here. */
+/** The original shops and player-posted tables share one town inventory.
+ * Only additional tables need a framed route chart. */
 public final class HomeCounter {
+    private static final int SERVICES=FARM|BOOKS|EXCHANGE;
     static boolean inside(Site seat,BlockPos pos){
         return Math.max(Math.abs((long)pos.getX()-seat.x()),Math.abs((long)pos.getZ()-seat.z()))<=seat.envelope();
     }
@@ -39,7 +40,19 @@ public final class HomeCounter {
         }
         @Override public int hashCode(){return 31*System.identityHashCode(chart)+System.identityHashCode(station);}
     }
-    static Counter find(ServerLevel world,Site seat,BlockPos pos){
+    static boolean workplace(Villager v,BlockState state){
+        return PoiType.forState(state).orElse(null)==v.getVillagerData().getProfession().getJobPoiType();
+    }
+    static Counter find(Watch watch,Site seat,BlockPos pos){
+        var world=watch.world;
+        boolean loaded=Watch.loaded(world,pos,0);
+        var id=watch.court.map.homeShops.get(pos);
+        if(id!=null&&world.getEntity(id) instanceof Villager v&&worksHere(v,seat,GlobalPos.of(Level.OVERWORLD,pos))){
+            boolean ready=loaded?workplace(v,world.getBlockState(pos)):
+                watch.book.shops.known(ShopSites.Part.JOB,pos);
+            if(ready)return new Counter(0,0,0,0,SERVICES,v,null,null,0);
+        }
+        if(!loaded)return null;
         var frame=marker(world,seat,pos);
         if(frame==null)return null;
         var station=world.getPoiManager().getInChunk(t->t==PoiType.CARTOGRAPHER,new ChunkPos(pos),
@@ -50,14 +63,14 @@ public final class HomeCounter {
             int r=seat.envelope();
             var bounds=new AABB(seat.x()-r,world.getMinBuildHeight(),seat.z()-r,
                 seat.x()+r+1,world.getMaxBuildHeight(),seat.z()+r+1);
-            var workers=world.getEntitiesOfClass(Villager.class,bounds,v->worksHere(v,seat,job));
+            var workers=world.getEntitiesOfClass(Villager.class,bounds,v->
+                v.getVillagerData().getProfession()==VillagerProfession.CARTOGRAPHER&&worksHere(v,seat,job));
             if(workers.size()==1)merchant=workers.get(0);
         }
-        return new Counter(0,0,0,0,FARM|BOOKS|EXCHANGE,merchant,null,null,frame.getId(),new Posting(frame.getItem(),station));
+        return new Counter(0,0,0,0,SERVICES,merchant,null,null,frame.getId(),new Posting(frame.getItem(),station));
     }
     private static boolean worksHere(Villager v,Site seat,GlobalPos job){
         if(v.getType()!=EntityType.VILLAGER||!v.isAlive()||v.isTrading()||
-            v.getVillagerData().getProfession()!=VillagerProfession.CARTOGRAPHER||
             !job.equals(v.getBrain().getMemory(MemoryModuleType.JOB_SITE).orElse(null)))return false;
         if(ResidentIndex.slot(v)>=0||ResidentIndex.site(v.getPersistentData())>0)return false;
         return inside(seat,v.blockPosition());
