@@ -20,7 +20,7 @@ final class Routine {
     long next, began, routeAt, safeAfter, askAfter, visitUntil, sleepAfter;
     UUID visitor;
     Meeting meeting;
-    long greetAt,restUntil;
+    long greetAt,restUntil,familyAfter;
     Body.Effort doing(Human h){
         if(h.isSleeping()||action==SLEEP&&h.person!=null&&h.person.home!=0&&
                 BlockPos.of(h.person.home).distToCenterSqr(h.position())<=12)return Body.Effort.SLEEP;
@@ -86,7 +86,12 @@ final class Routine {
                     var left=h.getInventory().addItem(bread);
                     if(!left.isEmpty())h.spawnAtLocation(left);
                 }
-            }else askAfter=now+300;
+            }else{
+                askAfter=now+300;
+                var memory=h.person.memory;
+                if(!memory.recent(Memories.Kind.HUNGER,now-2400))
+                    memory.note(w.book.people.next(),now,Memories.Kind.HUNGER,null,true);
+            }
             return;
         }
         if(eating++==0){
@@ -147,7 +152,8 @@ final class Routine {
     private Temper.Act choose(Human h,long now,boolean shift,boolean night){
         var b=h.person.body;
         if(now<safeAfter||b.startled)return COVER;
-        if((b.hungry||eating>0)&&now>=askAfter)return EAT;
+        if(now>=askAfter&&(b.hungry||eating>0||b.energy<425&&h.person.memory.recent(Memories.Kind.HUNGER,now-24000)))
+            return EAT;
         if((night||b.sleepy)&&now>=sleepAfter)return SLEEP;
         if(b.tired||b.pain>=500||night||now<restUntil)return REST;
         if(h.person.sentUntil>now)return BUILD;
@@ -203,13 +209,15 @@ final class Routine {
             return;
         }
         if(meeting!=null&&meeting.step(w,h,now))return;
-        if(!night&&action==WORK&&w.frontier!=null){
+        boolean delivering=false;
+        if(!night&&w.frontier!=null){
             var job=w.frontier.ledger.harvest.carriers.get(h.getUUID());
-            if(job!=null&&(job.step==Harvest.BAKE||job.step==Harvest.UNLOAD||job.plant!=0))
-                shift=true;
+            delivering=job!=null&&(job.step==Harvest.UNLOAD||job.step==Harvest.BAKE||job.plant!=0);
+            if(delivering)shift=true;
         }
         if(!shift&&!night&&!b.sleepy&&Meeting.invite(w,h,now))return;
         var selected=choose(h,now,shift,night);
+        if(delivering&&selected==WALK&&!h.isBaby())selected=WORK;
         set(w,h,selected,now);
         double speed=b.energy<200||b.pain>=280?.57:.76;
         switch(action){
@@ -238,10 +246,7 @@ final class Routine {
                 else if(post==null||now-began>200)stroll(w,h,now,speed);
             }
             case WALK -> {
-                if(h.isBaby()&&h.person.first!=null&&w.world.getEntity(h.person.first) instanceof Human parent&&
-                        h.distanceToSqr(parent)>64&&h.getNavigation().isDone())
-                    w.streets.walk(w,h,parent.blockPosition(),.99,2);
-                else stroll(w,h,now,h.isBaby()?.96:speed);
+                if(!Households.visit(w,h,now,shift,time>=10100&&time<13200))stroll(w,h,now,h.isBaby()?.96:speed);
             }
             default -> {}
         }

@@ -131,6 +131,23 @@ final class LivingChecks {
         var baby=(Human)s.w.getEntity(child.id);
         s.ok(baby.isBaby()&&child.related(mason.person)&&Counters.personal(c,baby)==null&&!Life.enlist(baby,600),
             "child follows family, does not enlist or trade");
+        s.ok(b.person.partner.equals(mason.getUUID())&&mason.person.partner.equals(b.getUUID()),"confirmed parents form one household");
+        s.ok(Households.family(watch,baby,true).contains(mason.person.name),"public family comes from the actual household");
+        var student=baby.person;
+        baby.moveTo(2.5,Scenario.Y,.5,0,0);
+        var beforeLesson=student.skill;
+        mason.person.station=mason.blockPosition().asLong();
+        mason.day.action=Temper.Act.WALK;
+        long classTime=s.w.getGameTime();
+        Households.visit(watch,baby,classTime,true,false);
+        s.ok(student.skill==beforeLesson,"a profession alone cannot teach");
+        mason.day.action=Temper.Act.WORK;baby.day.familyAfter=0;
+        Households.visit(watch,baby,classTime,true,false);baby.day.familyAfter=0;
+        Households.visit(watch,baby,classTime,true,false);
+        s.ok(student.lessons==1&&student.skill==3&&mason.getUUID().equals(student.teacher)&&
+            baby.getVillagerData().getProfession()==VillagerProfession.MASON&&Counters.personal(c,baby)==null,
+            "one visible lesson, no shop or double learning");
+        mason.day.action=Temper.Act.WALK;
         var original=baby.getUUID();baby.setAge(-1);
         s.after(1);s.w.tickNonPassenger(baby);
         s.ok(original.equals(baby.getUUID())&&!baby.isBaby()&&Counters.personal(c,baby)!=null,"adult apprentice keeps own identity");

@@ -15,12 +15,12 @@ import net.minecraftforge.network.simple.SimpleChannel;
 public final class ParleyWire {
     private ParleyWire(){}
     private static final SimpleChannel BUS=NetworkRegistry.newSimpleChannel(
-        ResourceLocation.tryParse(Kingdoms.ID+":parley"),()->"1","1"::equals,"1"::equals);
-    public enum Act { LOOK,CLOSE,WORK,NEWS,CHAT,COMFORT,PRAISE,SCOLD,GIFT,SWAP,HEAL,REWARD,ENLIST,DISMISS,CONFIRM,SHOP }
+        ResourceLocation.tryParse(Kingdoms.ID+":parley"),()->"2","2"::equals,"2"::equals);
+    public enum Act { LOOK,CLOSE,WORK,NEWS,CHAT,COMFORT,PRAISE,SCOLD,GIFT,SWAP,HEAL,REWARD,ENLIST,DISMISS,CONFIRM,SHOP,FAMILY,HELP }
     public enum Reply {
         GREET,WORK,NEWS,CHAT,COMFORT,PRAISE,SCOLD,WAIT,GIFT,SWAP,HEAL,REWARD,ENLIST,DISMISS,
         GIVEN,EXCHANGED,HEALED,REWARDED,ENLISTED,DISMISSED,DECLINED,CHANGED,FULL,UNSAFE,
-        NO_OFFER,NO_MEDICINE,NO_COIN,NO_AUTHORITY,FORBIDDEN,NO_SHOP,ASLEEP,EXPIRED,AWAY,FROZEN
+        NO_OFFER,NO_MEDICINE,NO_COIN,NO_AUTHORITY,FORBIDDEN,NO_SHOP,ASLEEP,EXPIRED,AWAY,FROZEN,FAMILY,RELAY,HELP
     }
     public static final int CIVIL=1,GUARD=2,ORDERS=4,TRADE=8,HURT=16;
     public record Intent(Act act,long session,long token,int entity,UUID person,int slot,int count) {

@@ -78,6 +78,7 @@ final class Life {
         }
         if(who.last>0)who.body.advance(w.world.getGameTime()-who.last,Body.Effort.IDLE,true);
         who.last=w.world.getGameTime();
+        who.memory.fade(who.last);
         if(who.adult>0&&h.isBaby())h.setAge((int)Math.max(-Households.CHILDHOOD,Math.min(0,who.last-who.adult)));
         who.health=h.getHealth();
         // Joining is the first point at which the old posting has restored
@@ -98,7 +99,10 @@ final class Life {
             who.body.advance(now-who.last,h.day.doing(h),now>=h.day.safeAfter&&h.getTarget()==null);
             who.last=now;
         }
-        if(h.tickCount%100==Math.floorMod(h.getId(),100))capture(w,h);
+        if(h.tickCount%100==Math.floorMod(h.getId(),100)){
+            if(now/1200!=(now-100)/1200)who.memory.fade(now);
+            capture(w,h);
+        }
         if(h.resident()){
             if(h.guard()&&who.dutyUntil<=now)h.localWatch(0,false);
             else if(!h.guard()&&who.dutyUntil>now)beginWatch(w,h);
@@ -310,7 +314,7 @@ final class Life {
     }
     static void gift(LivingEntity e,ServerPlayer p){record(e,p,Memories.Kind.GIFT);}
     static void rescue(LivingEntity e,ServerPlayer p){record(e,p,Memories.Kind.RESCUE);}
-    private static void record(LivingEntity e,ServerPlayer p,Memories.Kind kind){
+    static void record(LivingEntity e,ServerPlayer p,Memories.Kind kind){
         if(!managed(e))return;
         var w=Watch.court(e.level()).watch;
         remember(w,(Human)e,p.getUUID(),w.world.getGameTime(),kind);
@@ -323,7 +327,7 @@ final class Life {
     private static void remember(Watch w,Human h,java.util.UUID giver,long at,Memories.Kind kind){
         var who=h.person;
         long serial=w.book.people.next();
-        who.memory.note(serial,at,kind,giver,true);
+        if(!who.memory.note(serial,at,kind,giver,true))return;
         if(kind==Memories.Kind.SOOTHE)who.body.stress=Math.max(0,who.body.stress-40);
         if(kind==Memories.Kind.RESCUE)who.body.pain=Math.max(0,who.body.pain-160);
         if(kind!=Memories.Kind.SCOLD)who.body.pleased(serial,kind==Memories.Kind.RESCUE?160:80);
@@ -331,7 +335,12 @@ final class Life {
     }
     static String work(Human h,ServerPlayer p,Court c,boolean trade){
         boolean zh=p.getLanguage().startsWith("zh");
-        if(h.isBaby())return zh?"我还在学，今天不用出工。":"I am still learning. No work for me today.";
+        if(h.isBaby()){
+            var teacher=c.watch.book.people.get(h.person.teacher);
+            return teacher==null?(zh?"我还没跟师傅学过，今天不用出工。":"I haven't started training yet."):
+                zh?"我跟着"+teacher.name+"看了 "+h.person.lessons+" 回，等长大了自己试试。":
+                    "I've watched "+teacher.name+" at work "+h.person.lessons+" times. I'll try it when I grow up.";
+        }
         if(h.guard()||h.crew()||h.person.sentUntil>c.time())return story(h,p);
         var batch=c.watch.frontier==null?null:c.watch.frontier.ledger.harvest.carriers.get(h.getUUID());
         if(batch!=null){
@@ -351,9 +360,30 @@ final class Life {
                 return zh?"炉子空着，等仓里有麦再开工。":"I am waiting for wheat to reach the store.";
         }
         var post=Streets.address(h,false);
-        if(post!=null)return (zh?"我的工位在 ":"I work at ")+post.toShortString()+(zh?"。":".")+
+        if(post!=null)return (h.person.skill>=24?(zh?"这门手艺我熟。":"I've had plenty of practice. "):"")+
+            (zh?"我的工位在 ":"I work at ")+post.toShortString()+(zh?"。":".")+
             (trade?(zh?"路上碰到我也能买卖。":" We can trade out here too."):"");
         return story(h,p);
+    }
+    static String help(Human h,ServerPlayer p,Court c,boolean handed){
+        boolean zh=p.getLanguage().startsWith("zh");
+        var who=h.person;
+        if(handed){
+            var events=who.memory.recent;
+            var neighbour=c.watch.book.people.get(events.get(events.size()-1).other);
+            if(neighbour!=null)return zh?neighbour.name+"接了我这趟货。还得等仓里收下。":
+                neighbour.name+" took my load. The store still needs to receive it.";
+        }
+        if(who.body.hungry)return zh?"能分我一口吃的吗？选「递东西」，给我一块面包就好。":
+            "Could you spare a loaf? Choose Give in the exchange menu.";
+        if(h.getHealth()<h.getMaxHealth()*.7f)return zh?"我受了伤。手边有金苹果吗？":"I'm wounded. Do you have a golden apple?";
+        var load=c.watch.frontier==null?null:c.watch.frontier.ledger.harvest.carriers.get(who.id);
+        if(load!=null&&load.step==Harvest.UNLOAD&&load.amount()>0){
+            if(load.carriedFor!=null)return zh?"这趟货是我接来的，得亲自送到。":"I took this load for a neighbour. I must finish the trip myself.";
+            return zh?"还没有人能接手。能帮我看看去公仓的路吗？":"No one can take this load. Could you check the way to the store?";
+        }
+        return zh?"这会儿我忙得过来。等我往公仓送货时，可以帮我问问身边有没有人愿意接手。":
+            "I'm fine for now. When I'm carrying a load, you can ask a nearby neighbour to lend a hand.";
     }
     static String news(Human h,ServerPlayer p,Court c){
         var who=h.person;
@@ -371,6 +401,10 @@ final class Life {
                     if(p.getUUID().equals(event.other))return zh?"上回你来帮忙的事，我还记着。":"I remember when you stopped to help me.";
                     return zh?"前阵子有人帮了我一把。":"Someone gave me a hand recently.";
                 }
+                case GAVE -> {return zh?"见人饿了，就分了块面包。":"I shared my bread with a hungry neighbour.";}
+                case RELAY -> {return zh?"刚才跟人交接了一趟货，得送到仓里才算完。":"We handed over a load. It still has to reach the store.";}
+                case TEACH,LESSON -> {return Households.family(c.watch,h,zh);}
+                case HUNGER -> {return zh?"上次想吃饭，没能领到口粮。":"I had trouble finding a meal last time.";}
                 case WORK -> {return zh?"上一趟货已经交仓，仓里有收据。":"My last delivery was received. The store has the receipt.";}
                 case CHILD -> {return zh?"家里添了孩子，得多备些吃的。":"There is a new child in our family. We need meals to spare.";}
                 case SOOTHE -> {return zh?"有人陪我说了会儿话，心里踏实多了。":"A quiet conversation helped me settle down.";}

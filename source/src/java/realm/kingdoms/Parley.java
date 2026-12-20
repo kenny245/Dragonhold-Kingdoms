@@ -100,6 +100,8 @@ final class Parley {
             Life.face(v,p);
             if(reply==Reply.WORK)story=Life.work((Human)v,p,c,(actions&TRADE)!=0);
             else if(reply==Reply.NEWS)story=Life.news((Human)v,p,c);
+            else if(reply==Reply.HELP||reply==Reply.RELAY)story=Life.help((Human)v,p,c,reply==Reply.RELAY);
+            else if(reply==Reply.FAMILY)story=Households.family(c.watch,(Human)v,p.getLanguage().startsWith("zh"));
             else story=Life.story(v,p);
             if(reply==Reply.GREET&&id==0)id=PrivateTrade.remembered(v,p);
         }
@@ -144,6 +146,14 @@ final class Parley {
         if(reply==null)switch(intent.act()){
             case WORK->reply=Reply.WORK;
             case NEWS->reply=Reply.NEWS;
+            case FAMILY->reply=Reply.FAMILY;
+            case HELP->{
+                // A neighbour can volunteer. Neither a warrant nor a royal assignment is created.
+                var f=c.watch.frontier;
+                reply=f!=null&&civilian(v)&&at!=null&&at.key()==page.site()&&
+                    !Watch.foes(c.world,at.house(),Crown.HOME)&&c.law.grade(p.getUUID(),at.house(),at.key(),c.time())<Justice.REFUSE&&
+                    f.ledger.harvest.relay(f,(Human)v)!=null?Reply.RELAY:Reply.HELP;
+            }
             case SHOP->{
                 // A keeper may be real while this customer is refused.
                 // Only leave the conversation once a shop session exists.
@@ -155,7 +165,8 @@ final class Parley {
                 if(c.time()<n.getLong("DragonholdChatNext"))reply=Reply.WAIT;
                 else{
                     n.putLong("DragonholdChatNext",c.time()+600);
-                    if(intent.act()!=Act.CHAT)Life.social(v,p,intent.act()==Act.SCOLD?-1:intent.act()==Act.PRAISE?1:0);
+                    if(intent.act()==Act.CHAT)Life.record(v,p,Memories.Kind.GREETING);
+                    else Life.social(v,p,intent.act()==Act.SCOLD?-1:intent.act()==Act.PRAISE?1:0);
                     reply=Reply.valueOf(intent.act().name());
                 }
             }

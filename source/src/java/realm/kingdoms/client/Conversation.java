@@ -102,7 +102,7 @@ public final class Conversation extends PaperScreen {
         String key=page.reply().name().toLowerCase(Locale.ROOT);
         String answer=talk("reply."+key,page.count(),itemName(page.given()),itemName(page.received()));
         if(page.reply()==Reply.GREET&&page.receipt()!=0)answer=talk("thanks",page.receipt());
-        if(page.reply()==Reply.WORK||page.reply()==Reply.NEWS||page.reply()==Reply.GREET){
+        if(page.reply()==Reply.HELP||page.reply()==Reply.RELAY||page.reply()==Reply.WORK||page.reply()==Reply.NEWS||page.reply()==Reply.FAMILY||page.reply()==Reply.GREET){
             if(!page.story().isBlank())answer=page.reply()==Reply.GREET&&page.receipt()!=0?answer+" "+page.story():page.story();
         }
         if(page.receipt()!=0&&page.reply()!=Reply.GREET)answer+="  "+talk("receipt",page.receipt());
@@ -137,7 +137,7 @@ public final class Conversation extends PaperScreen {
                 if(page.has(CIVIL)&&page.has(ORDERS))option(g,talk("duty"),()->section=3);
             }
             case 1->{
-                offer(g,Act.CHAT);offer(g,Act.COMFORT);offer(g,Act.PRAISE);offer(g,Act.SCOLD);
+                offer(g,Act.CHAT);offer(g,Act.COMFORT);offer(g,Act.PRAISE);offer(g,Act.SCOLD);offer(g,Act.FAMILY);offer(g,Act.HELP);
             }
             case 2->{
                 option(g,talk("prev"),()->step(-1));option(g,talk("next"),()->step(1));
