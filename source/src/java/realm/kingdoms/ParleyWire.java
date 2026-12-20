@@ -47,9 +47,11 @@ public final class ParleyWire {
         public boolean has(int flag){return (flags&flag)!=0;}
         public boolean pending(){return reply.ordinal()>=Reply.GIFT.ordinal()&&reply.ordinal()<=Reply.DISMISS.ordinal();}
         void write(FriendlyByteBuf b){
+            int start=Inspector.ENABLED?b.writerIndex():0;
             b.writeLong(session).writeLong(token).writeLong(from).writeInt(entity);b.writeUUID(person);
             b.writeByte(flags).writeShort(site);b.writeUtf(place,192);
             b.writeByte(reply.ordinal());b.writeUtf(story,800).writeInt(given).writeByte(count).writeInt(received).writeLong(wallet).writeLong(receipt);
+            if(Inspector.ENABLED)Observation.bytes(b.writerIndex()-start);
         }
         static Page read(FriendlyByteBuf b){
             require(b.readableBytes()<=1200);

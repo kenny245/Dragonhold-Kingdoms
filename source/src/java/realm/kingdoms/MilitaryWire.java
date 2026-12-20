@@ -91,6 +91,7 @@ public final class MilitaryWire {
             .writeLong(s.rally).writeLong(s.base).writeBoolean(s.setRally).writeBoolean(s.setBase);
         b.writeByte(p.result.ordinal()).writeLong(p.number).writeByte(p.requested).writeByte(p.heard);b.writeUtf(p.name,192);
         require(b.writerIndex()-start<=LIMIT);
+        if(Inspector.ENABLED)Observation.bytes(b.writerIndex()-start);
     }
     static Page readPage(FriendlyByteBuf b){
         require(b.readableBytes()<=LIMIT);

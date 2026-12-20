@@ -45,6 +45,7 @@ public final class BuildingWire {
             require(stockWood>=0&&stockStone>=0&&heldWood>=0&&heldStone>=0&&active>=0&&blocked>=0);
         }
         void write(FriendlyByteBuf b){
+            int start=Inspector.ENABLED?b.writerIndex():0;
             b.writeLong(query).writeLong(proof).writeByte(action.ordinal()).writeByte(result.ordinal());
             b.writeBlockPos(problem);b.writeBoolean(signed);writeDraft(b,draft);
             b.writeInt(order).writeByte(site).writeInt(previous).writeInt(next).writeShort(count);
@@ -53,6 +54,7 @@ public final class BuildingWire {
             b.writeShort(stockWood).writeShort(stockStone).writeShort(heldWood).writeShort(heldStone);
             b.writeShort(active).writeShort(blocked);b.writeBlockPos(depot);
             b.writeByte(policy).writeShort(funds);b.writeBlockPos(center);b.writeByte(waiting.ordinal());
+            if(Inspector.ENABLED)Observation.bytes(b.writerIndex()-start);
         }
         static Page read(FriendlyByteBuf b){
             require(b.readableBytes()<=128);
