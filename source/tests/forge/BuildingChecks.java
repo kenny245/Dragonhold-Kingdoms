@@ -52,6 +52,35 @@ final class BuildingChecks {
         s.ok(result==OK,"order "+id+" signed, got "+result);
         return b.book.find(id);
     }
+    void signatures(){
+        var d=plan(Kind.GRANARY,0,0,0);
+        var q=new BuildingWire.Query(3,0,BuildingWire.Action.SIGN,0,0,0,d);
+        var wire=new net.minecraft.network.FriendlyByteBuf(io.netty.buffer.Unpooled.buffer());
+        try{
+            q.write(wire);s.ok(wire.readableBytes()==44&&BuildingWire.Query.read(wire).equals(q),"signed draft wire");
+            var view=b.desk.handle(s.hero,q);
+            s.ok(view.proof()!=0&&r.wood==48&&r.held(2)==0,"quote without stock mutation");
+            view.write(wire);s.ok(wire.readableBytes()<=128&&BuildingWire.Page.read(wire).equals(view),"bounded building report");
+            r.issue(0,1,0,"another order");
+            s.ok(b.desk.handle(s.hero,q.signed(view.proof())).result()==STALE,"stale stock revision blocked");
+            r.accept(2,1,"return");
+            view=b.desk.handle(s.hero,q);
+            var forged=new BuildingWire.Query(3,view.proof(),BuildingWire.Action.SIGN,0,0,0,plan(Kind.MILL,0,0,3));
+            s.ok(b.desk.handle(s.hero,forged).result()==EXPIRED&&b.book.orders.isEmpty(),"proof binds kind and orientation");
+            s.tableTime(s.w.getGameTime()+1);
+            view=b.desk.handle(s.hero,q);var signed=q.signed(view.proof());
+            var receipt=b.desk.handle(s.hero,signed);
+            s.ok(receipt.signed()&&receipt.order()>0&&receipt.equals(b.desk.handle(s.hero,signed))&&
+                r.wood==32&&r.stone==24&&b.book.orders.size()==1,"one order and replayable receipt");
+            s.ok(b.cancel(b.book.find(receipt.order()))==OK&&r.wood==48&&r.stone==32,"unspent issue cancelled");
+            view=b.desk.handle(s.hero,q);
+            b.desk.handle(s.hero,new BuildingWire.Query(3,0,BuildingWire.Action.CLOSE,0,0,0,d));
+            s.ok(b.desk.handle(s.hero,q.signed(view.proof())).result()==EXPIRED,"closed quote no longer signable");
+            q.write(wire);wire.writeByte(0);
+            try{BuildingWire.Query.read(wire);throw new AssertionError("overlong draft");}catch(IllegalArgumentException expected){}
+        }finally{wire.release();}
+        say("BLD-04/UI-08 44-byte draft, no remote grant, stale revision, swapped plan, close, single receipt");
+    }
     void placement()throws Exception{
         for(var k:Kind.values())if(!k.town())for(int face=0;face<4;face++){
             var plan=new Building(k,new BlockPos(-16,65,-31),face,false);
@@ -60,7 +89,9 @@ final class BuildingChecks {
             s.ok(plan.includes(plan.entry)&&plan.includes(plan.facility)&&!plan.includes(plan.stand),"rotated footprint");
         }
         var d=plan(Kind.GRANARY,0,0,0);var at=d.anchor();
-        s.ok(b.validate(s.hero,d).ok()&&b.book.orders.isEmpty()&&r.wood==48&&r.stone==32,"free preview");
+        var beforePreview=BookIO.JSON.toJson(b.book);
+        s.ok(b.validate(s.hero,d).ok()&&beforePreview.equals(BookIO.JSON.toJson(b.book))&&r.wood==48&&r.stone==32,
+            "free preview keeps all prior receipts");
         for(var block:List.of(Blocks.CHEST,Blocks.FARMLAND,Blocks.WATER,Blocks.DIRT_PATH,Blocks.OAK_LOG)){
             s.w.setBlock(at,block.defaultBlockState(),2);
             s.ok(!b.validate(s.hero,d).ok()&&s.w.getBlockState(at).is(block),"protected "+block);
@@ -129,7 +160,7 @@ final class BuildingChecks {
         say("BLD-05 six real structures and road, deposit 4 wheat, verified bed, mill and protected replacement");
     }
     static void run(Scenario s)throws Exception{
-        var x=new BuildingChecks(s);x.placement();x.facilities();
+        var x=new BuildingChecks(s);x.signatures();x.placement();x.facilities();
         var tag=x.b.f.ledger.save(new CompoundTag());
         var n=Register.read(tag);s.ok(n.orders.size()==x.b.book.orders.size(),"retained orders");
         var raw=tag.getByteArray("Construction");raw[0]=0;tag.putByteArray("Construction",raw);
