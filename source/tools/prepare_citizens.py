@@ -162,4 +162,8 @@ if __name__=='__main__':
     args.add_argument('world',type=Path)
     args.add_argument('output',type=Path)
     options=args.parse_args()
-    print(prepare(options.world,options.output))
+    try:
+        changed,counts=prepare(options.world,options.output)
+    except (ValueError,OSError,EOFError,KeyError) as reason:
+        args.exit(2,'Cannot prepare a playable copy. '+str(reason)+'\n')
+    print(json.dumps(dict(converted=changed,counts=counts),sort_keys=True))

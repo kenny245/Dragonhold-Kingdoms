@@ -7,8 +7,8 @@ from pathlib import Path
 from collections import Counter
 import hashlib, json, struct, sys
 import nbtlib as nbt
-from history import LAB, VERSIONS, WRITERS, old_jar
-from citizens import audit, entities, identifier, nested, VILLAGER, HUMAN
+from history import LAB, VERSIONS, WRITERS, old_jar, candidate
+from citizens import audit, entities, identifier, nested, VILLAGER, HUMAN, MARKET_EDITION
 from prepare_citizens import manifest, digest
 
 PRIVATE = '00000000-0001-716f-0000-00011f018be6'
@@ -30,8 +30,9 @@ def people(world):
                 uid=identifier(entity['UUID'])
                 assert uid not in out
                 offer,=entity['Offers']['Recipes']
+                name=json.loads(str(entity['CustomName']))
                 out[uid]=dict(kind=kind, health=float(entity['Health']), xp=int(entity['Xp']),
-                    name=json.loads(str(entity['CustomName']))['text'],
+                    name=name if isinstance(name,str) else name['text'],
                     job=str(entity['VillagerData']['profession']), level=int(entity['VillagerData']['level']),
                     age=int(entity['Age']), position=[float(n) for n in entity['Pos']],
                     inventory=inventory(entity['Inventory']),
@@ -89,9 +90,10 @@ def record(key):
     assert manifest(before)==expected
     files_hash=hashlib.sha256(json.dumps(expected,sort_keys=True,separators=(',',':')).encode()).hexdigest()
     prior,upgraded,back=map(books,(before,after,restored))
-    assert prior==back and prior['profiles']==0 and upgraded['profiles']==1 and upgraded['edition']==6
+    assert log['p5']==digest(candidate(log.get('candidate'))[0])
+    assert prior==back and prior['profiles']==0 and upgraded['profiles']==1 and upgraded['edition']==MARKET_EDITION
     assert prior['keeper']==upgraded['keeper']
-    assert prior['edition']==(4 if key=='c135eb6' else 3)
+    assert prior['edition']==(3 if key in ('f140432','66a8089') else 4)
     if key=='f140432':assert prior['workplaces']==[]
     else:assert prior['workplaces'] and prior['workplaces']==upgraded['workplaces']
     uid=prior['keeper']
@@ -114,7 +116,7 @@ def record(key):
             assert any(row.startswith('P5 FILE '+uid+' epoch='+str(epoch)+' ') for row in rows)
             assert 'P5 MARKETS old personal quote restored twice lots=10 bread=30 receipts=1' in rows
     assert audit(before)['counts']=={'ready':1} and audit(after)['counts']=={'human':1}
-    return dict(git=VERSIONS[key],original_jar=log['old']['sha256'],candidate_jar=log['p5'],
+    return dict(git=VERSIONS[key],candidate_git=log.get('candidate'),original_jar=log['old']['sha256'],candidate_jar=log['p5'],
         original_files=len(expected),original_manifest=files_hash,source_unchanged=True,
         original_market=prior['edition'],new_market=upgraded['edition'],keeper=uid,
         previous_jobs=len(prior['workplaces']),preserved_jobs=len(upgraded['workplaces']),
