@@ -21,6 +21,7 @@ final class Census extends SavedData {
     private final Map<Integer,Integer> generations=new HashMap<>();
     final ResidentIndex index=new ResidentIndex();
     final ShopSites shops=new ShopSites();
+    People people=new People();
     // A district address is independent of numeric legacy and migrant slots.
     private record Lease(UUID person,long lost){}
     private final Map<String,Lease> leases=new TreeMap<>();
@@ -252,6 +253,14 @@ final class Census extends SavedData {
         var roster=BookIO.list(tag,"Readers",Tag.TAG_COMPOUND);
         for(int i=0;i<roster.size();i++)d.welcomed.add(roster.getCompound(i).getUUID("Id"));
         d.loadResidents(tag);
+        if(tag.contains("People")){
+            BookIO.require(tag,Tag.TAG_BYTE_ARRAY,"People");
+            var data=BookIO.json(tag.getByteArray("People"),1,"records","sequence");
+            for(var entry:data.getAsJsonArray("records"))
+                BookIO.object(entry,"id","source","site","epoch","last","died","health");
+            d.people=BookIO.JSON.fromJson(data,People.class);
+            d.people.rebuild();
+        }
         if(tag.contains("DistrictEdition")||tag.contains("Lots")){
             BookIO.require(tag,Tag.TAG_INT,"DistrictEdition");
             var lots=BookIO.list(tag,"Lots",Tag.TAG_COMPOUND);
@@ -290,6 +299,7 @@ final class Census extends SavedData {
         tag.putInt("DistrictEdition",1);
         tag.put("Lots",lots);
         shops.write(tag);
+        tag.putByteArray("People",BookIO.JSON.toJson(people).getBytes(java.nio.charset.StandardCharsets.UTF_8));
         return tag;
     }
     long visited(){return seen.isEmpty()?0L:seen.toLongArray()[0];}

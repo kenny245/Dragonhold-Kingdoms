@@ -1,0 +1,42 @@
+package realm.kingdoms;
+
+import com.google.gson.Gson;
+import java.util.*;
+
+public final class PeopleChecks {
+    static void check(boolean value){if(!value)throw new AssertionError();}
+    public static void main(String[] args){
+        var book=new People();
+        var ids=new ArrayList<UUID>();
+        int deaths=0;
+        for(int i=0;i<300;i++){
+            var id=new UUID(42,i);
+            ids.add(id);
+            var person=book.register(id,"house/"+i,0,1);
+            check(person!=null&&person.arrive()==1);
+            check(book.register(new UUID(43,i),person.source,0,2)==null);
+            check(person.arrive()==0);
+            boolean posted=i<35||i>=100&&i<115||i>=150&&i<155;
+            if(posted){
+                check(person.leave(1)&&person.arrive()==2&&!person.leave(1));
+                check(!book.death(person,1,2));
+                if(i<14||i>=100&&i<106||i>=150&&i<152){
+                    check(book.death(person,2,3)&&!book.death(person,2,4));
+                    deaths++;
+                }else check(person.leave(2)&&person.arrive()==3);
+            }
+        }
+        check(deaths==22&&book.count()==300&&book.at(0).size()==278);
+        var gson=new Gson();
+        String json=gson.toJson(book);
+        var back=gson.fromJson(json,People.class);
+        back.rebuild();back.rebuild();
+        check(back.at(0).size()==278&&json.equals(gson.toJson(back)));
+        check(back.get(ids.get(0)).arrive()==0&&back.get(ids.get(20)).arrive()==4);
+        check(back.register(new UUID(43,0),"house/0",0,12003)!=null);
+        check(!back.get(ids.get(0)).living()&&back.at(0).size()==279);
+        var bad=gson.fromJson(json.replace(ids.get(2).toString(),ids.get(3).toString()),People.class);
+        try{bad.rebuild();throw new AssertionError();}catch(IllegalStateException expected){}
+        System.out.println("300 identities, 55 temporary postings, 22 deaths, 278 survivors. Rebuild, stale callbacks and succession OK");
+    }
+}
