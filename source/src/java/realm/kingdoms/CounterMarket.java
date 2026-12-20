@@ -38,6 +38,9 @@ final class CounterMarket {
         if(old!=null&&old.direct&&old.counter.merchant() instanceof Human h&&player.equals(h.day.visitor))
             h.day.visitor=null;
     }
+    void suspend(net.minecraft.world.entity.LivingEntity seller){
+        open.values().removeIf(session->session.counter.merchant()==seller);
+    }
     void expire(ServerPlayer player){
         var session=session(player);
         if(session!=null&&(!session.inReach(player)||world.getGameTime()>=session.until+VALID_TICKS))
@@ -60,6 +63,7 @@ final class CounterMarket {
         if(!direct&&!Watch.loaded(world,pos,0))return DISTANCE;
         if(c==null||c.merchant()==null)return CLOSED;
         var seller=c.merchant();
+        if(seller instanceof Human h&&(!h.resident()||h.guard()||court.map.residence(h)<0))return CLOSED;
         if(!reachable(p,pos,c,direct)||direct&&!p.hasLineOfSight(seller))return DISTANCE;
         if(direct&&(!(seller instanceof net.minecraft.world.entity.npc.Villager v)||
             !c.equals(Counters.personal(court,v))))return CHANGED;

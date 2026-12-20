@@ -35,18 +35,21 @@ public final class Human extends Villager implements Uniform {
     long ticket;
     String source;
     private boolean reserve;
+    private Component civilianName;
     final Routine day=new Routine();
     void localWatch(int nation,boolean serve){
         if(reserve==serve)return;
         getNavigation().stop();setTarget(null);
         reserve=serve;
         if(serve){
+            civilianName=getCustomName();
             start=end=blockPosition().immutable();seek=0;
             entityData.set(COLORS,WATCH|nation|(GUARD<<4)|((getUUID().hashCode()&3)<<6));
             setItemSlot(EquipmentSlot.MAINHAND,new ItemStack(Items.STONE_SWORD));
             setDropChance(EquipmentSlot.MAINHAND,0);
         }else{
             order.clear(this);entityData.set(COLORS,0);
+            setCustomName(civilianName);civilianName=null;
             setItemSlot(EquipmentSlot.MAINHAND,ItemStack.EMPTY);
         }
     }
@@ -157,7 +160,8 @@ public final class Human extends Villager implements Uniform {
     }
     // One predicate for acquisition, pursuit, melee and arrows in flight.
     boolean opponent(Entity e){
-        if(!guard()||e==this||!e.isAlive()||e.isRemoved()||e.level!=level)return false;
+        if(!guard()||!isAlive()||isRemoved()||isSleeping()||isBaby()||person!=null&&!person.current(ticket)||
+            e==null||e==this||!e.isAlive()||e.isRemoved()||e.level!=level)return false;
         if(e instanceof Human r&&r.guard())return Watch.foes(level,house(),r.house());
         if(e instanceof Player p)return house()!=Crown.WOLVES?order.permitted(this,p)||FieldCommand.combatant(this,p):!p.isCreative()&&!p.isSpectator()
                 &&!p.isPassenger()&&Math.max(Math.abs(p.getX()),Math.abs(p.getZ()))>475;
@@ -183,7 +187,7 @@ public final class Human extends Villager implements Uniform {
             m.getType().getCategory()==MobCategory.MONSTER||Court.wildDragon(e);
     }
     @Override public boolean canAttack(LivingEntity victim){return opponent(victim)&&super.canAttack(victim);}
-    @Override public boolean doHurtTarget(Entity victim){return opponent(victim)&&super.doHurtTarget(victim);}
+    @Override public boolean doHurtTarget(Entity victim){return opponent(victim)&&hasLineOfSight(victim)&&super.doHurtTarget(victim);}
     @Override public void setTarget(LivingEntity t){super.setTarget(t!=null&&opponent(t)?t:null);}
     private boolean nearRoute(Entity e){
         if(e instanceof Player p&&house()!=Crown.WOLVES&&order.permitted(this,p))return true;
@@ -439,7 +443,12 @@ public final class Human extends Villager implements Uniform {
     @Override public boolean wantsToPickUp(ItemStack stack){return false;}
     @Override public void addAdditionalSaveData(CompoundTag tag){
         super.addAdditionalSaveData(tag);
-        if(reserve)tag.putBoolean("DragonholdReserve",true);
+        if(reserve){
+            tag.putBoolean("DragonholdReserve",true);
+            // A patrol title is presentation, not a change of identity.
+            if(civilianName==null)tag.remove("CustomName");
+            else tag.putString("CustomName",Component.Serializer.toJson(civilianName));
+        }
     }
     @Override public void readAdditionalSaveData(CompoundTag tag){
         super.readAdditionalSaveData(tag);

@@ -143,5 +143,6 @@ final class LivingChecks {
         s.ok(b.getInventory().countItem(Items.BREAD)==1&&mason.getInventory().isEmpty()&&
             b.person.body.energy==290&&b.day.meeting==null&&mason.day.meeting==null,"neighbour helps, no instant nutrition");
         say("MEM: remembered donor, stranger, reciprocal invitation, gift distinct from eating PASS");
+        ObserverChecks.run(s);
     }
 }
