@@ -1,0 +1,139 @@
+package realm.kingdoms;
+
+import java.util.*;
+import java.util.function.Consumer;
+import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.*;
+import net.minecraft.world.entity.*;
+import net.minecraft.world.entity.npc.Villager;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.event.world.BlockEvent;
+import static realm.kingdoms.Works.*;
+import static realm.kingdoms.Works.Reason.*;
+import static realm.kingdoms.FrontierWorld.*;
+import static realm.kingdoms.ForgeCheck.say;
+
+/** Controlled arrivals use a real enrolled worker, depot, slots and Forge
+ * events. This fixture tests the arrival gate, not pathfinding speed. */
+final class BuildingChecks {
+    final Scenario s;
+    final FrontierWorld x;
+    final Villager worker;
+    final BlockPos depot=new BlockPos(X-12,Y,Z-9);
+    Works b;
+    Expanse.Realm r;
+    BuildingChecks(Scenario s)throws Exception{
+        this.s=s;x=new FrontierWorld(s);x.prepare(X,Z,4);x.base();x.terrain();
+        x.m.towns.clear();setup();
+        worker=ParleyChecks.resident(s,1,1,9);arrive(depot.north());
+        s.ok(Provision.register(s.w,0,depot),"public depot");
+        s.ok(r.issue(0,28,13,"fixture 48/32"),"initial stock");
+    }
+    void setup(){
+        b=x.f.buildings;r=x.m.realms[0];
+        s.watch.chart.sites=List.of(new Site(0,0,X,Y,Z,0));
+        for(int key:new int[]{0,3}){
+            s.c.map.sites.put(key,new Justice.Place(key,0,X,Z,"Fixture"));
+            s.c.map.radii.put(key,96);s.c.map.established.add(key);
+        }
+        s.ok(Parley.orders(s.c,s.hero),"integrated owner and mandate");
+    }
+    void arrive(BlockPos p){worker.moveTo(p.getX()+.5,p.getY(),p.getZ()+.5,0,0);}
+    void run(int ticks){
+        long now=s.w.getGameTime();
+        for(int i=5;i<=ticks;i+=5){s.tableTime(now+i);b.step(now+i);}
+    }
+    Draft plan(Kind k,int dx,int dz,int facing){return new Draft(k,X+dx,Y,Z+dz,facing,1,100,0);}
+    Order sign(Draft d){
+        var why=b.validate(s.hero,d);
+        s.ok(why.ok(),"legal "+d+" approval "+why);
+        int id=b.book.next;var result=b.sign(s.hero,d);
+        s.ok(result==OK,"order "+id+" signed, got "+result);
+        return b.book.find(id);
+    }
+    void placement()throws Exception{
+        for(var k:Kind.values())if(!k.town())for(int face=0;face<4;face++){
+            var plan=new Building(k,new BlockPos(-16,65,-31),face,false);
+            var locations=new HashSet<BlockPos>();
+            for(var p:plan.parts)s.ok(plan.includes(p.pos())&&locations.add(p.pos()),"no duplicate at "+p.pos());
+            s.ok(plan.includes(plan.entry)&&plan.includes(plan.facility)&&!plan.includes(plan.stand),"rotated footprint");
+        }
+        var d=plan(Kind.GRANARY,0,0,0);var at=d.anchor();
+        s.ok(b.validate(s.hero,d).ok()&&b.book.orders.isEmpty()&&r.wood==48&&r.stone==32,"free preview");
+        for(var block:List.of(Blocks.CHEST,Blocks.FARMLAND,Blocks.WATER,Blocks.DIRT_PATH,Blocks.OAK_LOG)){
+            s.w.setBlock(at,block.defaultBlockState(),2);
+            s.ok(!b.validate(s.hero,d).ok()&&s.w.getBlockState(at).is(block),"protected "+block);
+        }
+        s.w.setBlock(at,Blocks.AIR.defaultBlockState(),2);
+        Consumer<BlockEvent.EntityPlaceEvent> protect=e->{if(e.getEntity()==worker)e.setCanceled(true);};
+        MinecraftForge.EVENT_BUS.addListener(protect);
+        try{s.ok(b.sign(s.hero,d)==PROTECTED&&r.wood==48&&r.stone==32,"mod veto before debit");}
+        finally{MinecraftForge.EVENT_BUS.unregister(protect);}
+        var o=sign(d);
+        s.ok(r.wood==32&&r.stone==24&&r.physical(2)==48&&r.physical(3)==32,"reserved in depot");
+        s.ok(b.sign(s.hero,d)==OCCUPIED&&b.sign(s.hero,plan(Kind.HOME,13,0,1))==LABOUR,"plot and worker exclusive");
+        s.ok(b.cancel(o)==OK&&r.wood==48&&r.stone==32&&b.cancel(o)==STALE,"unopened order restores stock once");
+        o=sign(d);arrive(at.east(9));run(60);
+        s.ok(o.phase==Phase.RESERVED&&r.physical(2)==48,"no remote loading");
+        arrive(depot.north());run(60);
+        s.ok(o.phase==Phase.LOADED&&r.physical(2)==32&&o.wood==16,"at depot, no remote construction "+o.phase+"/"+o.why);
+        arrive(o.plan().stand);run(45);
+        s.ok(o.phase==Phase.WORKING,"arrived");
+        var next=o.plan().parts.get(o.cursor).pos();int cursor=o.cursor;
+        s.w.setBlock(next,Blocks.CHEST.defaultBlockState(),2);run(55);
+        s.ok(o.cursor==cursor&&o.why==PRIVATE&&s.w.getBlockState(next).is(Blocks.CHEST),"late chest preserved");
+        int serial=o.id;
+        x.saveAndReturn();setup();o=b.book.find(serial);
+        s.ok(o.cursor==cursor&&o.why==PRIVATE&&o.draft().equals(d)&&r.wood==32,"saved site and cursor");
+        s.w.setBlock(next,Blocks.AIR.defaultBlockState(),2);
+        var cow=EntityType.COW.create(s.w);cow.moveTo(next.getX()+.5,next.getY(),next.getZ()+.5,0,0);
+        s.ok(s.w.addFreshEntity(cow),"cow");run(55);
+        s.ok(o.cursor==cursor&&o.why==ANIMAL,"living obstruction");cow.discard();
+        int safety=0;
+        while(o.wood>6&&safety++<200)run(5);
+        s.ok(o.wood==6&&o.stone==3&&o.cursor>cursor,"10/5 consumed, got "+o.wood+"/"+o.stone+" "+o.why);
+        s.ok(b.cancel(o)==OK&&r.wood==32&&r.stone==24,"no refund before return");
+        run(10);arrive(depot.north());run(60);
+        s.ok(o.phase==Phase.CANCELLED&&r.wood==38&&r.stone==27,"partial refund "+o.phase+" "+r.balance());
+        say("BLD-01/02/03/04 footprint, protected plot, worker and cargo, loaded site, animal, withdrawal 48/32 -> 38/27");
+    }
+    void facilities(){
+        var kinds=List.of(Kind.GRANARY,Kind.HOME,Kind.MILL,Kind.MARKET,Kind.BARRACKS,Kind.SMITH,Kind.ROAD);
+        r.accept(2,150,"fixture timber");r.accept(3,100,"fixture rock");
+        int i=0;
+        for(var k:kinds){
+            var d=plan(k,-20+13*(i%4),i<4?16:-19,i%4);i++;
+            arrive(depot.north());var o=sign(d);run(10);
+            s.ok(o.phase==Phase.LOADED,"physical withdrawal "+k+" "+o.why);
+            arrive(o.plan().stand);run(60);int cursor=o.cursor;
+            s.ok(b.pause(o,true)==OK,"pause");run(100);
+            s.ok(o.cursor==cursor&&b.pause(o,false)==OK,"paused cursor");
+            run(1500);
+            s.ok(o.phase==Phase.OPEN&&Works.facilities(s.w,0,k).size()==1,"commissioned "+k+" "+o.why+" "+o.cursor+" "+BlockPos.of(o.block));
+            var facility=o.plan().facility;
+            if(k==Kind.GRANARY){
+                var slot=Granary.at(x.f,facility);
+                s.ok(slot!=null&&slot.count(Warehouse.WHEAT)==0,"empty real store");
+                s.ok(slot.store().put(r,slot.bay(),Warehouse.WHEAT,4,"test delivery")==4&&slot.count(Warehouse.WHEAT)==4,"branch delivery");
+                s.ok(b.plots.removable(o).reason()==IN_USE,"cannot dismantle stocked depot");
+            }
+            if(k==Kind.MILL)s.ok(r.warehouse.mills.contains(facility.asLong()),"mill active");
+            if(k==Kind.HOME)s.ok(s.w.getBlockState(facility).is(Blocks.ORANGE_BED),"placed bed");
+            if(k==Kind.SMITH){
+                var part=o.plan().parts.get(10);
+                x.take(part.pos());x.place(part.pos(),part.state());
+                s.ok(o.tampered&&b.remove(o)==CHANGED,"replacement not owned");
+            }
+        }
+        say("BLD-05 six real structures and road, deposit 4 wheat, verified bed, mill and protected replacement");
+    }
+    static void run(Scenario s)throws Exception{
+        var x=new BuildingChecks(s);x.placement();x.facilities();
+        var tag=x.b.f.ledger.save(new CompoundTag());
+        var n=Register.read(tag);s.ok(n.orders.size()==x.b.book.orders.size(),"retained orders");
+        var raw=tag.getByteArray("Construction");raw[0]=0;tag.putByteArray("Construction",raw);
+        try{Register.read(tag);throw new AssertionError("damaged projects accepted");}catch(RuntimeException expected){}
+        say("P5 crownWorks PASS checks="+s.checks);
+    }
+}

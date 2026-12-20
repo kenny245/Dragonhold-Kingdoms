@@ -20,6 +20,7 @@ final class Ledger extends SavedData {
     final BitSet occupied=new BitSet(128*128);
     final LandPages pages=new LandPages();
     final Claims claims=new Claims(this);
+    Works.Register construction=new Works.Register();
     Expanse sim=new Expanse();
     Harvest harvest=new Harvest();
     UUID workforce=UUID.randomUUID();
@@ -254,6 +255,7 @@ final class Ledger extends SavedData {
         data.occupied.or(BitSet.valueOf(n.getLongArray("Private")));
         if(data.wild.length()>512*512||data.occupied.length()>128*128)throw new IllegalStateException("Invalid land bitmap");
         data.claims.read(n,edition>=5);
+        if(n.contains("Construction"))data.construction=Works.Register.read(n);
         if(n.contains("Terrain")||data.sim.continent){
             BookIO.require(n,Tag.TAG_COMPOUND,"Terrain");
             data.terrain=Terrain.read(n.getCompound("Terrain"));
@@ -318,6 +320,7 @@ final class Ledger extends SavedData {
         n.putLongArray("Private",occupied.toLongArray());
         pages.save(n);
         claims.save(n);
+        construction.save(n);
         if(terrain!=null)n.put("Terrain",terrain.save());
         if(!original.isEmpty())n.putString("CursorOriginal",original);
         return n;

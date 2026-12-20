@@ -24,6 +24,7 @@ final class Frontier {
     final Survey geo;
     final Labour workers;
     final Masonry works;
+    final Works buildings;
     final Causeway causeway;
     final Muster muster;
     final FieldCommand field;
@@ -56,6 +57,7 @@ final class Frontier {
         audience=new Audience(this);royal=new RoyalDesk(this);field=new FieldCommand(this);military=new MilitaryDesk(this);
         knownHeir=sim.realms[0].peers.line.heir;
         yards=new YardWorks(this);
+        buildings=new Works(this);
         reserve();
     }
     static Convoys routes(List<Site> sites){
@@ -122,6 +124,7 @@ final class Frontier {
     static void touched(LevelAccessor level,BlockPos pos,net.minecraft.world.level.block.state.BlockState before,boolean breaking){
         if(!(level instanceof ServerLevel w)||w.dimension()!=Level.OVERWORLD)return;
         var f=Watch.border(w);if(f==null||before==null)return;
+        if(f.buildings.edited(pos))return;
         int x=pos.getX(),z=pos.getZ();
         int cx=Math.floorDiv(x,64)*64+32,cz=Math.floorDiv(z,64)*64+32;
         if(!f.sim.continent&&!Survey.inRange(cx,cz)&&(Math.max(Math.abs(x),Math.abs(z))<700||Math.max(Math.abs(x),Math.abs(z))>3990))return;
@@ -138,6 +141,7 @@ final class Frontier {
     }
     /** The court has checked final death state after any totem or cancellation. */
     void casualty(LivingEntity body,DamageSource source){
+        buildings.death(body);
         if(body instanceof Human p&&p.crew())workers.casualty(p);
         if(body instanceof net.minecraft.world.entity.npc.Villager v&&!Human.guard(body)&&!Human.crew(body))lostHome(v);
         if(body.level!=world)return;
@@ -284,6 +288,7 @@ final class Frontier {
         if((stamp%100)==0)ledger.setDirty();
         if(world.players().isEmpty())return;
         yards.step(stamp);
+        buildings.step(stamp);
         buildNext(stamp);
     }
     void checkMarches(){
