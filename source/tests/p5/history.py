@@ -69,7 +69,7 @@ def old_jar(short):
     jar,=(old_source(short)/'.build').glob('DragonholdKingdoms-*-forge-'+MC+'.jar')
     return jar
 
-def suite(dev,qa,modern):
+def suite(dev,qa,modern,outcomes=False):
     quiet.QA=qa
     qa.mkdir(parents=True,exist_ok=True)
     libs=quiet.setup()
@@ -79,6 +79,7 @@ def suite(dev,qa,modern):
         quiet.pack(out/'launch',qa/'tests.jar',True)
         java=[HERE/'history/Household.java',HERE/'history/ForgeCheck.java']
         if modern:java.append(HERE/'history/HumanProof.java')
+        if outcomes:java.append(HERE/'history/Outcome.java')
         quiet.compile_to(java,out/'tests',[dev]+libs)
         quiet.pack(out/'tests',qa/'suite.jar')
         quiet.remap(qa/'suite.jar',qa/'suite-srg.jar','named','srg',
