@@ -31,6 +31,7 @@ public final class Watch {
     final Census book;
     final Landmarks landmarks;
     final Map<Integer,Human> active=new HashMap<>();
+    final Streets streets=new Streets();
     private final Map<UUID,Traveller> players=new HashMap<>();
     int playerCursor,postBudget,settleBudget;
     Frontier frontier;

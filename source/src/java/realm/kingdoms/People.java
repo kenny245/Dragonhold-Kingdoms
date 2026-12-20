@@ -18,6 +18,11 @@ final class People {
         int site=-1;
         long epoch, last, position, died=-1;
         String belongings;
+        Body body=new Body();
+        long sentUntil, assigned, dutyUntil, home, station;
+        int skill;
+        transient Temper traits;
+        Temper traits(){if(traits==null)traits=new Temper(id);return traits;}
         float health;
         transient boolean present;
 

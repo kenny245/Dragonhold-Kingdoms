@@ -99,6 +99,8 @@ final class Territory {
     /** Outdoors a unit carries its own colours; a villager does not swap flags just by walking. */
     Place home(LivingEntity who){
         int x=who.getBlockX(),z=who.getBlockZ();
+        if(who instanceof Human h&&h.resident()&&h.person!=null&&h.person.site>=0)
+            return sites.get(h.person.site);
         if(who instanceof Human r&&r.guard()){
             if(!realm(r.house()))return null;
             int n=r.slot;

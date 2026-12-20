@@ -35,6 +35,21 @@ public final class Human extends Villager implements Uniform {
     long ticket;
     String source;
     private boolean reserve;
+    final Routine day=new Routine();
+    void localWatch(int nation,boolean serve){
+        if(reserve==serve)return;
+        getNavigation().stop();setTarget(null);
+        reserve=serve;
+        if(serve){
+            start=end=blockPosition().immutable();seek=0;
+            entityData.set(COLORS,WATCH|nation|(GUARD<<4)|((getUUID().hashCode()&3)<<6));
+            setItemSlot(EquipmentSlot.MAINHAND,new ItemStack(Items.STONE_SWORD));
+            setDropChance(EquipmentSlot.MAINHAND,0);
+        }else{
+            order.clear(this);entityData.set(COLORS,0);
+            setItemSlot(EquipmentSlot.MAINHAND,ItemStack.EMPTY);
+        }
+    }
     static Human create(ServerLevel world){
         return Kingdoms.HUMAN.get().create(world);
     }
@@ -402,14 +417,25 @@ public final class Human extends Villager implements Uniform {
         return InteractionResult.sidedSuccess(level.isClientSide);
     }
 
+    @Override public boolean hurt(DamageSource cause,float amount){
+        float before=getHealth();
+        boolean result=super.hurt(cause,amount);
+        if(result&&before>getHealth()&&!level.isClientSide)Life.hurt(this,cause,before-getHealth());
+        return result;
+    }
     @Override public void onRemovedFromWorld(){
         Life.depart(this);
         super.onRemovedFromWorld();
     }
     @Override public boolean canBreed(){return false;} // household births own the food and housing checks
     @Override public boolean wantsToPickUp(ItemStack stack){return false;}
+    @Override public void addAdditionalSaveData(CompoundTag tag){
+        super.addAdditionalSaveData(tag);
+        if(reserve)tag.putBoolean("DragonholdReserve",true);
+    }
     @Override public void readAdditionalSaveData(CompoundTag tag){
         super.readAdditionalSaveData(tag);
+        if(tag.getBoolean("DragonholdReserve"))setItemSlot(EquipmentSlot.MAINHAND,ItemStack.EMPTY);
         setCanPickUpLoot(false);
     }
 }
