@@ -74,9 +74,14 @@ public final class Watch {
             PlayerEvent.PlayerRespawnEvent.class,Watch::invalidateDesk);
         f.addListener(net.minecraftforge.eventbus.api.EventPriority.LOWEST,true,
             net.minecraftforge.event.world.WorldEvent.CreateSpawnPosition.class,Opening::spawn);
-        // Loading a tagged stranger must never claim a vacant household.
-        // Current UUIDs are already recognised by Census.residence. The
-        // bounded historical scan handles older, genuinely unknown slots.
+        // Reattach an already verified 1.2.0 UUID to its original address.
+        // Arrival is never sufficient evidence to grant a vacant household.
+        f.addListener(net.minecraftforge.eventbus.api.EventPriority.LOWEST,false,
+            net.minecraftforge.event.entity.EntityJoinWorldEvent.class,e->{
+                if(e.loadedFromDisk()&&e.getWorld() instanceof ServerLevel w&&e.getEntity() instanceof net.minecraft.world.entity.npc.Villager v&&
+                    ResidentIndex.site(v.getPersistentData())>=3&&live!=null&&live.court!=null&&live.world==w.getServer().overworld())
+                    live.book.residence(v);
+            });
         Frontier.register();
         Court.register();
     }
