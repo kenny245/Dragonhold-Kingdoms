@@ -10,7 +10,7 @@ public final class Army {
     public enum State {
         READY, HEARD, MARCHING, ARRIVED, BLOCKED, TIRED, WOUNDED, OUTSIDE, LAWFUL, SUMMONED,
         LOST, INVALID, UNSAFE, CHANGED, REMOTE, ENGAGED, RETURNING, RESERVE, AWAY, DEAD, HUNGRY,
-        STALE, DENIED, BUSY
+        STALE, DENIED, BUSY, SHAKEN, DISTRUST, COVERING, REGROUP
     }
     static final class Order {
         long number;
@@ -24,6 +24,15 @@ public final class Army {
                 (task!=Task.ATTACK&&task!=Task.PROTECT&&task!=Task.FOLLOW||target!=null);
         }
     }
+    // Declining a risky charge never cancels a safe order already in effect.
+    // Keep the evidence even after the soldier recovers or a new order is issued.
+    static final class Refusal {
+        Task task;
+        long time;
+        int resolve,shock,trust;
+        State reason;
+    }
+    static boolean fit(int role,float health){return health>(role==0?32:24)*.45f;}
     static final class Guard {
         UUID person;
         String name="";
@@ -31,24 +40,48 @@ public final class Army {
         long patrol;
         int seen=-1,restUntil;
         float health;
-        int mission;
+        int mission,training;
+        long trainedAt,careMeal;
+        Refusal refusal;
+        transient boolean rallied;
+        transient Guard ward;
         boolean leader;
         Order order;
         State state=State.READY;
         long receipt;
-        transient long retry,checked;
+        transient long retry,checked,ralliedAt;
         transient State reported;
         transient Order route;
-        transient int stalls;
+        transient int stalls,edge;
         boolean detached(){return order!=null||mission!=0;}
         int town(){return post>=2000?(post-2000)/8:0;}
         boolean atPost(){return (long)(x-homeX)*(x-homeX)+(long)(z-homeZ)*(z-homeZ)<=24*24;}
-        boolean ready(){return health>8&&state!=State.WOUNDED&&state!=State.TIRED&&state!=State.HUNGRY;}
+        boolean ready(){return fit(role,health)&&state!=State.WOUNDED&&state!=State.TIRED;}
+        boolean drill(long now){
+            if(training>=10||now-trainedAt<Expanse.PERIOD)return false;
+            trainedAt=now;training++;return true;
+        }
+        // No order number, random draw or re-opening of the wheel can change a decision.
+        int resolve(int courage,int duty,int loyalty,int trust,int shock,int stress,int pain){
+            int support=Math.max(-48,Math.min(12,trust*4))+Math.max(-16,Math.min(8,(loyalty-55)/2));
+            int score=48+(courage+duty)/100+2*training+(rallied?16:0)+support-shock/15-stress/40-pain/65;
+            return Math.max(0,Math.min(100,score));
+        }
+        State accept(Task task,int resolve,boolean giant,int shock,int trust,long now){
+            if(task!=Task.ATTACK&&task!=Task.ENGAGE)return State.READY;
+            if(resolve>=(giant?42:task==Task.ATTACK?24:16))return State.READY;
+            State reason=trust<0&&-trust*4>shock/15?State.DISTRUST:State.SHAKEN;
+            refusal=new Refusal();refusal.task=task;refusal.time=now;refusal.resolve=resolve;
+            refusal.shock=shock;refusal.trust=trust;refusal.reason=reason;
+            return reason;
+        }
         boolean valid(Expanse sim,long serial){
             return person!=null&&name!=null&&name.length()<=64&&post>=0&&(post<10||
                 post>=2008&&post<2008+8*Expanse.LIMIT&&post%8<5&&sim.town(town())!=null)&&
                 role>=0&&role<=2&&group>=0&&group<=GROUPS&&(!leader||group>0)&&
                 Float.isFinite(health)&&health>0&&health<=32&&arrows>=0&&arrows<=32&&
+                training>=0&&training<=10&&trainedAt>=0&&careMeal>=0&&(refusal==null||refusal.time>=0&&refusal.resolve>=0&&refusal.resolve<=100&&
+                    (refusal.task==Task.ATTACK||refusal.task==Task.ENGAGE)&&(refusal.reason==State.SHAKEN||refusal.reason==State.DISTRUST))&&
                 mission>=0&&state!=null&&receipt>=0&&receipt<serial&&(order==null||order.valid(serial)&&receipt==order.number);
         }
     }
@@ -97,7 +130,7 @@ public final class Army {
             town.fieldLoss=0;town.garrison=0;town.fieldControl=captured.contains(town.id);
         }
         for(var g:roll.values()){
-            if(g.restUntil>0&&g.restUntil<=sim.turn&&g.health>8){
+            if(g.restUntil>0&&g.restUntil<=sim.turn&&fit(g.role,g.health)){
                 g.restUntil=0;if(g.state==State.WOUNDED)g.state=State.READY;
             }
             if(g.town()>0&&g.detached()){

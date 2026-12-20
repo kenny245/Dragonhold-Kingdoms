@@ -14,7 +14,7 @@ import static realm.kingdoms.Army.*;
  * carry individual orders, reserve figures or position evidence. */
 public final class MilitaryWire {
     static final SimpleChannel BUS=NetworkRegistry.newSimpleChannel(
-        ResourceLocation.tryParse(Kingdoms.ID+":military"),()->"2","2"::equals,"2"::equals);
+        ResourceLocation.tryParse(Kingdoms.ID+":military"),()->"3","3"::equals,"3"::equals);
     public static final int ROWS=8;
     private static final int LIMIT=12288;
     public enum Action { VIEW, CLOSE, FIELD, GROUP, PROMOTE, RALLY, BASE, DRAFT, DISMISS }
@@ -25,7 +25,8 @@ public final class MilitaryWire {
         }
     }
     public record Member(int post,int entity,String name,int role,int group,boolean leader,int health,int arrows,
-                         int x,int z,Task order,State state,State eligibility,long receipt,int mission){}
+                         int x,int z,Task order,State state,State eligibility,long receipt,int mission,
+                         int training,int resolve,boolean rallied,State refusal,int refusalResolve){}
     public record Squad(int total,int available,int nearby,long rally,long base,boolean setRally,boolean setBase){}
     public record Page(long id,long token,int turn,int page,int pages,int total,int available,int busy,int food,
                        int focus,boolean draft,List<Member> members,List<Squad> groups,
@@ -83,7 +84,8 @@ public final class MilitaryWire {
             b.writeInt(m.post).writeInt(m.entity);b.writeUtf(m.name,192);
             b.writeByte(m.role).writeByte(m.group).writeBoolean(m.leader).writeByte(m.health).writeByte(m.arrows)
             .writeInt(m.x).writeInt(m.z).writeByte(m.order==null?0:m.order.ordinal()+1)
-            .writeByte(m.state.ordinal()).writeByte(m.eligibility.ordinal()).writeLong(m.receipt).writeInt(m.mission);
+            .writeByte(m.state.ordinal()).writeByte(m.eligibility.ordinal()).writeLong(m.receipt).writeInt(m.mission)
+            .writeByte(m.training).writeByte(m.resolve+1).writeBoolean(m.rallied).writeByte(m.refusal.ordinal()).writeByte(m.refusalResolve);
         }
         for(var s:p.groups)b.writeByte(s.total).writeByte(s.available).writeByte(s.nearby)
             .writeLong(s.rally).writeLong(s.base).writeBoolean(s.setRally).writeBoolean(s.setBase);
@@ -102,7 +104,8 @@ public final class MilitaryWire {
             int role=count(b,2),group=count(b,GROUPS);boolean leader=flag(b);
             int hp=count(b,32),arrows=count(b,32),x=b.readInt(),z=b.readInt(),order=count(b,Task.values().length);
             members.add(new Member(post,entity,name,role,group,leader,hp,arrows,x,z,
-                order==0?null:Task.values()[order-1],value(b,State.values()),value(b,State.values()),b.readLong(),b.readInt()));
+                order==0?null:Task.values()[order-1],value(b,State.values()),value(b,State.values()),b.readLong(),b.readInt(),
+                count(b,10),count(b,101)-1,flag(b),value(b,State.values()),count(b,100)));
         }
         var groups=new ArrayList<Squad>();
         for(int i=0;i<GROUPS;i++){

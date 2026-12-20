@@ -10,7 +10,7 @@ import static realm.kingdoms.Army.*;
 public final class Expedition {
     public static final int SIZE=17, SPEED=120, REPORTS=16, MAX_ACTIVE=12;
     public enum Duty { PATROL, RAID, RELIEF, ESCORT, GARRISON, MARCH, SIEGE, WITHDRAW }
-    public enum Kind { CAPITAL, TOWN, CAMP, ROAD, SUPPLY, RALLY, BARRACKS }
+    public enum Kind { CAPITAL, TOWN, CAMP, ROAD, SUPPLY, RALLY, BARRACKS, DEPOT }
     public enum Stage { ASSEMBLY, OUTBOUND, CONTACT, HOMEBOUND, STATION, CLOSED }
     public enum Fate { SERVING, POSTED, RETURNED, FALLEN, UNKNOWN }
     public enum Signal { RECALL, LEAD, DELEGATE, DIVERT }
@@ -18,7 +18,7 @@ public final class Expedition {
         READY, INVALID, UNSEEN, PROTECTED, RIGHTS, TRUCE, TRADE, LETTER, DECLARE, STALE,
         OCCUPIED, OVER_LIMIT, NO_TROOPS, NO_LEADER, NO_FOOD, BLOCKED, WAIT, RECALL, CANCELED,
         CHANGED, PEACE, DEFEAT, GRANTED, ARRIVED, ESCORTED, VICTORY, RAIDED, FULL, WOUNDED,
-        UNSUPPLIED, UNCONFIRMED, RESCUE, FALLBACK, TOO_FAR
+        UNSUPPLIED, UNCONFIRMED, RESCUE, FALLBACK, TOO_FAR, PICKUP, DELIVERED, PARTIAL, INTERCEPTED, CARE, RESTING, NEED_SUPPLY
     }
     /** A location is always tagged. A camp is never a treaty party,
      * a waypoint is never a town, and a field army is not a building. */
@@ -31,6 +31,19 @@ public final class Expedition {
             this.x=x;this.y=y;this.z=z;this.name=name;
         }
         int distance(Point q){return Survey.dist(x,z,q.x,q.z);}
+        // BlockPos.asLong, also used by the game-independent Warehouse register.
+        long address(){return ((long)x&0x3ffffff)<<38|((long)z&0x3ffffff)<<12|(y&0xfff);}
+        Stores depot(Expanse m){return key==0?m.realms[0]:m.town(key).local;}
+        int district(){return kind==Kind.DEPOT||kind==Kind.TOWN?key:0;}
+        int available(Expanse m){
+            var owner=warehouse(m,this);
+            if(kind!=Kind.DEPOT)return owner.grain;
+            return Math.min(owner.grain,owner.warehouse.at(owner,owner.warehouse.find(address()),Warehouse.BREAD));
+        }
+        int unload(Expanse m,int units,String purpose){
+            var owner=depot(m);
+            return owner.warehouse.put(owner,owner.warehouse.find(address()),Warehouse.BREAD,units,purpose);
+        }
         boolean matches(Point p){
             return p!=null&&kind==p.kind&&key==p.key&&owner==p.owner&&seal==p.seal&&x==p.x&&y==p.y&&z==p.z;
         }
@@ -43,6 +56,7 @@ public final class Expedition {
                 case CAMP->owner==Crown.WOLVES&&key/3==Crown.WOLVES&&key<=32;
                 case ROAD,RALLY,BARRACKS->owner==0&&key>=0;
                 case SUPPLY->owner==0&&key>0;
+                case DEPOT->owner==0&&(key==0||m.town(key)!=null);
             };
         }
         boolean current(Expanse m){
@@ -50,6 +64,12 @@ public final class Expedition {
             if(kind==Kind.TOWN){
                 var town=m.town(key);
                 return town.occupier==owner&&town.seal==seal&&!town.fallen()&&town.stage>0&&!town.awaitingSite();
+            }
+            if(kind==Kind.DEPOT){
+                var town=m.town(key);
+                if(town!=null&&(town.occupier!=0||town.lord!=0||town.fallen()||town.seal!=seal))return false;
+                var bay=depot(m).warehouse.find(address());
+                return bay!=null&&!bay.broken;
             }
             if(kind==Kind.CAMP)return !m.army.cleared.contains(key);
             if(kind==Kind.SUPPLY){
@@ -65,7 +85,7 @@ public final class Expedition {
         int post,role,group,arrows;
         float health;
         Fate fate=Fate.SERVING;
-        boolean injured;
+        boolean injured,resting;
         int confirmed;
         Entry(Guard g){
             person=g.person;name=g.name;post=g.post;role=g.role;group=g.group;
@@ -76,7 +96,8 @@ public final class Expedition {
             health=role==0?32:24;arrows=role==2?32:0;
         }
         boolean serving(){return fate==Fate.SERVING||fate==Fate.POSTED;}
-        boolean fit(){return serving()&&health>8;}
+        boolean fit(){return serving()&&Army.fit(role,health);}
+        boolean fighting(){return fit()&&!resting;}
         boolean valid(){
             return person!=null&&name!=null&&name.length()<=64&&role>=0&&role<3&&group>=0&&group<=GROUPS&&
                 arrows>=0&&arrows<=32&&fate!=null&&Float.isFinite(health)&&health>=0&&health<=32&&
@@ -105,6 +126,7 @@ public final class Expedition {
     }
     static int travel(int distance){return (distance+SPEED-1)/SPEED;}
     static Stores warehouse(Expanse m,Point from){
+        if(from.kind==Kind.DEPOT)return from.depot(m);
         if(from.kind==Kind.TOWN&&from.current(m))return m.stores(m.town(from.key));
         return m.realms[from.owner];
     }
@@ -112,7 +134,7 @@ public final class Expedition {
      * the original reservation, not a new official's available balance. */
     private Stores reservedAt(Expanse m){
         if(held<=0)return null;
-        var town=origin.kind==Kind.TOWN?m.town(origin.key):null;
+        var town=m.town(origin.district());
         if(town!=null&&town.local.reservedRations(ticket(),held))return town.local;
         var royal=m.realms[house];
         return royal.reservedRations(ticket(),held)?royal:null;
@@ -123,7 +145,7 @@ public final class Expedition {
         q.royal=royal;q.station=station||duty==Duty.GARRISON;q.attack=fight;q.radius=radius;q.threshold=retreat;
         q.opposition=opposition;
         if(actor==null||duty==null||from==null||to==null||!from.current(m)||from.owner!=0||
-            from.kind!=Kind.CAPITAL&&from.kind!=Kind.TOWN||!to.current(m)||via!=null&&!via.current(m)||
+            from.kind!=Kind.CAPITAL&&from.kind!=Kind.TOWN&&from.kind!=Kind.DEPOT||!to.current(m)||via!=null&&!via.current(m)||
             radius<3||radius>24||retreat<0||retreat>90||payload<0||payload>128||opposition<0||opposition>20)
             return q.reject(Result.INVALID);
         var stores=warehouse(m,from);q.stock=stores.revision();
@@ -133,6 +155,7 @@ public final class Expedition {
         q.payload=duty==Duty.ESCORT?payload:0;
         q.people=selected.stream().map(g->g.person).distinct().toList();
         q.food=q.people.size()*q.days+q.payload;
+        if((from.kind==Kind.DEPOT||to.kind==Kind.DEPOT)&&duty!=Duty.ESCORT)return q.reject(Result.INVALID);
         if((duty==Duty.SIEGE||duty==Duty.RAID)&&!fight)return q.reject(Result.RIGHTS);
         if(duty==Duty.SIEGE){
             if(to.kind!=Kind.TOWN||to.owner==0||m.town(to.key).facilities()<2||m.town(to.key).blockedCamp())
@@ -146,26 +169,29 @@ public final class Expedition {
         }else if(duty==Duty.RAID){
             if(to.kind!=Kind.CAMP||!m.foes(0,to.owner)||m.army.raiding(to.key))return q.reject(Result.INVALID);
         }else if(duty==Duty.ESCORT){
-            if(to.kind!=Kind.SUPPLY||q.payload==0)return q.reject(Result.INVALID);
+            if(to.kind!=Kind.SUPPLY&&to.kind!=Kind.DEPOT||q.payload==0)return q.reject(Result.INVALID);
+            if(to.kind==Kind.DEPOT&&(from.kind!=Kind.DEPOT||to.address()==from.address()))return q.reject(Result.PICKUP);
+            if(to.kind==Kind.DEPOT&&to.depot(m)!=stores&&to.depot(m).room(Warehouse.BREAD)==0)return q.reject(Result.FULL);
+            if(from.kind==Kind.DEPOT&&stores.pendingAt(from.address()))return q.reject(Result.OCCUPIED);
         }else if(duty==Duty.WITHDRAW||to.owner!=0||to.kind==Kind.CAMP||to.kind==Kind.SUPPLY||
             (duty==Duty.RELIEF||duty==Duty.GARRISON)&&to.kind!=Kind.TOWN&&to.kind!=Kind.BARRACKS)
             return q.reject(Result.PROTECTED);
-        if(via!=null&&(via.owner!=0||via.kind==Kind.SUPPLY))return q.reject(Result.INVALID);
+        if(via!=null&&(via.owner!=0||via.kind==Kind.SUPPLY||via.kind==Kind.DEPOT))return q.reject(Result.INVALID);
         if(q.station&&to.kind!=Kind.TOWN&&to.kind!=Kind.BARRACKS)return q.reject(Result.INVALID);
         if(selected.size()!=q.people.size()||selected.isEmpty())return q.reject(Result.NO_TROOPS);
         if(selected.size()>SIZE||m.army.marches.size()>=MAX_ACTIVE)return q.reject(Result.OVER_LIMIT);
         for(var g:selected){
-            if(g!=m.army.roll.get(g.post)||g.detached()||!g.ready()||g.town()!=(from.kind==Kind.TOWN?from.key:0))
+            if(g!=m.army.roll.get(g.post)||g.detached()||!g.ready()||g.town()!=from.district())
                 return q.reject(Result.OCCUPIED);
             if(g.post==leaderPost||leaderPost<0&&(q.leader==null||g.leader))q.leader=g.person;
         }
         if(q.leader==null)return q.reject(Result.NO_LEADER);
-        if(stores.grain<q.food)return q.reject(Result.NO_FOOD);
+        if(from.available(m)<q.food)return q.reject(Result.NO_FOOD);
         return q;
     }
     int id,battle,house,turn,last,opened,finished,days,elapsed,watches,x,y,z,leader,threshold,radius,opposition;
     int initial,held,spent,handed,lost,returned,received,payload,completed,contact,starved,defence;
-    int sent,due,sequence,arrival,observed=-1,absent;
+    int sent,due,sequence,arrival,observed=-1,absent,blocked;
     UUID actor;
     Duty duty;
     Stage stage=Stage.ASSEMBLY;
@@ -173,13 +199,14 @@ public final class Expedition {
     Signal order;
     Result result=Result.READY;
     boolean personal,station,attack,passed,homeVia,relieved,relayed;
+    transient boolean dockObserved,dockReached,dockBlocked,attended;
     List<Entry> members=new ArrayList<>();
     String ticket(){return "march-"+id;}
     boolean counter(){return house!=0;}
     boolean underway(){return stage!=Stage.CLOSED&&stage!=Stage.STATION;}
     int supply(){return initial+received-held-spent-handed-lost-returned;}
     int left(){int n=0;for(var row:members)if(row.serving())n++;return n;}
-    int ready(){int n=0;for(var row:members)if(row.fit())n++;return n;}
+    int ready(){int n=0;for(var row:members)if(row.fighting())n++;return n;}
     int departed(){return members.size();}
     Entry person(UUID who){
         for(var row:members)if(row.person.equals(who))return row;
@@ -203,6 +230,9 @@ public final class Expedition {
             e.members.add(new Entry(g));
         }
         if(!depot.reserve(e.ticket(),q.food,0,0))return null;
+        if(q.from.kind==Kind.DEPOT&&!depot.bind(e.ticket(),depot.warehouse.find(q.from.address()))){
+            depot.release(e.ticket());return null;
+        }
         e.initial=e.held=q.food;
         for(var row:e.members){var g=a.roll.get(row.post);g.mission=e.id;g.state=State.HEARD;g.retry=0;}
         a.marches.add(e);a.nextMarch++;a.revision++;a.refresh(m);
@@ -213,7 +243,7 @@ public final class Expedition {
         return g!=null&&g.person.equals(entry.person)&&g.mission==id?g:null;
     }
     boolean depart(Expanse m){
-        if(stage!=Stage.ASSEMBLY||held<=0||!origin.current(m))return false;
+        if(stage!=Stage.ASSEMBLY||held<=0||!origin.current(m)||dockBlocked||dockObserved&&!dockReached)return false;
         var store=reservedAt(m);
         if(store==null){withdraw(m,Result.UNSUPPLIED);return false;}
         if(!store.collect(ticket(),"点兵领粮")){result=Result.BLOCKED;return false;}
@@ -230,17 +260,28 @@ public final class Expedition {
         if(fate==Fate.RETURNED){
             g.mission=0;
             if(entry.injured)g.restUntil=m.turn+DAY;
-            g.state=g.health>8&&!entry.injured?State.READY:State.WOUNDED;
+            g.state=Army.fit(g.role,g.health)&&!entry.injured?State.READY:State.WOUNDED;
         }else if(fate==Fate.POSTED)g.state=State.ARRIVED;
     }
     void kill(Expanse m,UUID who,boolean witnessed){
         var entry=person(who);
         if(entry==null||!entry.serving())return;
         int slot=members.indexOf(entry);
+        // Crates are shared out among living carriers. Pooled daily rations
+        // stay with the column, and the last casualty loses the remaining pack.
+        if(stage!=Stage.ASSEMBLY&&payload>0){
+            int share=Math.min(supply(),(payload+left()-1)/left());
+            payload-=share;lost+=share;
+        }
         entry.health=0;
         var b=m.battle(battle);
         if(b!=null)m.casualty(b,0,slot);
-        else Expanse.debit(m.realms[house],1);
+        else{
+            var defence=defending(m);
+            int seat=defender(defence,who);
+            if(seat>=0)m.casualty(defence,1,seat);
+            else Expanse.debit(m.realms[house],1);
+        }
         if(!witnessed&&!counter())m.army.effect(who,0,0,entry.post);
         retire(m,entry,Fate.FALLEN);
         if(slot==leader)successor(m);
@@ -250,7 +291,7 @@ public final class Expedition {
     private boolean successor(Expanse m){
         if(members.get(leader).fit())return true;
         for(int i=0;i<members.size();i++)if(members.get(i).fit()){
-            leader=i;relieved=true;return true;
+            leader=i;relieved=true;sequence++;return true;
         }
         if(stage!=Stage.HOMEBOUND&&stage!=Stage.CLOSED)withdraw(m,Result.WOUNDED);
         return false;
@@ -258,21 +299,57 @@ public final class Expedition {
 
     void sync(Expanse m,Guard g){
         var row=person(g.person);if(row==null||!row.serving())return;
+        if(g.health<row.health||!Army.fit(g.role,g.health))row.injured=true;
         row.health=g.health;row.arrows=g.arrows;
-        if(g.health<=8)row.injured=true;
         g.seen=m.turn+1;observed=m.turn+1;
         if(row==members.get(leader)){x=g.x;y=g.y;z=g.z;}
         var b=m.battle(battle);
-        if(b!=null){
-            int slot=members.indexOf(row);
-            b.vitality[slot]=row.health;
+        if(b!=null)b.vitality[members.indexOf(row)]=row.health;
+        else if((b=defending(m))!=null){
+            int seat=defender(b,g.person);
+            if(seat>=0){
+                b.vitality[b.seat(1,seat)]=row.health;
+                b.lastWitness=m.turn+1;
+            }
         }
+    }
+    private Battle defending(Expanse m){
+        if(stage!=Stage.STATION||house!=0||goal.kind!=Kind.TOWN||result==Result.FALLBACK)return null;
+        var battle=m.contest(goal.key);
+        return battle!=null&&battle.defender==0&&battle.marchId!=0?battle:null;
+    }
+    private static int defender(Battle b,UUID who){
+        if(b!=null)for(int i=0;i<b.posts;i++)if(who.equals(b.people[b.seat(1,i)]))return i;
+        return -1;
+    }
+    private void leaveGarrison(Expanse m){
+        var b=defending(m);
+        if(b==null)return;
+        // No foreign battle projection uses these seats. Compact the living
+        // departures only, preserving all previously charged casualties.
+        int kept=0,mask=0;
+        for(int i=0;i<b.local;i++){
+            int old=b.seat(1,i);
+            boolean dead=!b.alive(1,i);
+            if(!dead&&person(b.people[old])!=null)continue;
+            int to=b.seat(1,kept);
+            if(dead)mask|=1<<kept;
+            b.people[to]=b.people[old];b.vitality[to]=b.vitality[old];
+            if(b.lastAt!=null)b.lastAt[to]=b.lastAt[old];
+            kept++;
+        }
+        for(int i=kept;i<b.local;i++){
+            int slot=b.seat(1,i);
+            b.people[slot]=null;b.vitality[slot]=0;
+            if(b.lastAt!=null)b.lastAt[slot]=0;
+        }
+        b.local=b.posts=kept;b.deadMask[1]=mask;
     }
     boolean signal(Expanse m,Signal next,Point point,boolean local){
         if(next==null||counter()||stage==Stage.CLOSED||stage==Stage.HOMEBOUND||
             order==Signal.RECALL||next!=Signal.RECALL&&stage==Stage.STATION)return false;
         if(next==Signal.LEAD&&!local)return false;
-        if(next==Signal.DIVERT&&(point==null||!point.current(m)||point.owner!=0||point.kind==Kind.SUPPLY||
+        if(next==Signal.DIVERT&&(point==null||!point.current(m)||point.owner!=0||point.kind==Kind.SUPPLY||point.kind==Kind.DEPOT||
             stage!=Stage.OUTBOUND||travel(Survey.dist(x,z,point.x,point.z))+travel(point.distance(goal))+
                 travel(goal.distance(origin))>supply()*DAY/Math.max(1,left())))return false;
         sent=m.turn;due=m.turn+(local||stage==Stage.ASSEMBLY?0:Math.max(1,Survey.dist(x,z,origin.x,origin.z)/1200));
@@ -285,10 +362,10 @@ public final class Expedition {
         var intent=order;order=null;
         if(intent==Signal.RECALL){withdraw(m,stage==Stage.ASSEMBLY?Result.CANCELED:Result.RECALL);return;}
         if(intent==Signal.DIVERT&&stage==Stage.OUTBOUND&&change!=null&&change.current(m)){
-            diversion=change;change=null;
+            diversion=change;change=null;blocked=0;
         }
         if(intent==Signal.LEAD||intent==Signal.DELEGATE){
-            personal=intent==Signal.LEAD;absent=0;
+            personal=intent==Signal.LEAD;absent=0;attended=personal;
             clearLocal(m);
         }
     }
@@ -304,6 +381,7 @@ public final class Expedition {
     }
     void withdraw(Expanse m,Result reason){
         if(stage==Stage.CLOSED||stage==Stage.HOMEBOUND)return;
+        leaveGarrison(m);
         order=null;change=diversion=null;personal=false;
         clearLocal(m);result=reason;detachBattle(m);
         if(held>0){
@@ -321,7 +399,7 @@ public final class Expedition {
         boolean inCamp=stage==Stage.ASSEMBLY;
         stage=Stage.HOMEBOUND;homeVia=via!=null&&passed;
         for(var row:members)if(row.fate==Fate.POSTED)row.fate=Fate.SERVING;
-        if(left()==0){lost+=supply();close(m);return;}
+        if(left()==0){lost+=supply();payload=0;close(m);return;}
         if(inCamp){
             for(var row:members)if(row.serving())retire(m,row,Fate.RETURNED);
             close(m);
@@ -353,6 +431,7 @@ public final class Expedition {
         if(hungry>0){
             starved++;
             if(stage==Stage.OUTBOUND||stage==Stage.CONTACT)withdraw(m,Result.UNSUPPLIED);
+            else if(stage==Stage.STATION&&result!=Result.FALLBACK)result=Result.NEED_SUPPLY;
         }
     }
     Point next(Expanse m){
@@ -369,38 +448,60 @@ public final class Expedition {
         }
         return goal;
     }
+    boolean returningToPost(){
+        return stage==Stage.HOMEBOUND&&!homeVia&&result!=Result.FALLBACK&&(origin.kind!=Kind.DEPOT||supply()==0);
+    }
+    Point dock(Expanse m){
+        if(returningToPost())return null;
+        var point=next(m);
+        return point.kind==Kind.DEPOT?point:null;
+    }
     private int pace(Guard g){
-        int speed=g.health<=8?SPEED/2:SPEED;
-        if(starved>0||g.state==State.TIRED||g.state==State.HUNGRY)speed/=2;
+        int speed=Army.fit(g.role,g.health)?SPEED:SPEED/2;
+        if(g.state==State.TIRED)return 0;
+        if(starved>0||g.state==State.HUNGRY)speed/=2;
         return speed;
     }
     /** No body that owned part of this interval also gets a remote leg.
      * A column can wait for its last, physically blocked member. */
     private boolean march(Expanse m,Point destination){
         int reached=0;
+        boolean handoff=destination.kind==Kind.DEPOT&&!returningToPost();
+        if(handoff&&dockBlocked){result=Result.BLOCKED;return false;}
         for(var e:members)if(e.serving()){
             var g=guard(m,e);
             if(g==null){result=Result.UNCONFIRMED;continue;}
-            boolean house=stage==Stage.HOMEBOUND&&!homeVia&&result!=Result.FALLBACK&&origin.current(m);
+            boolean house=returningToPost()&&origin.current(m);
             int tx=house?g.homeX:destination.x,tz=house?g.homeZ:destination.z,ty=house?g.homeY:destination.y;
             int dist=Survey.dist(g.x,g.z,tx,tz);
-            if(g.seen<m.turn&&dist>0&&!personal){
+            if(g.seen<m.turn&&dist>0){
                 int step=pace(g);
+                if(g.edge>0)step=Math.min(step,g.edge);
+                if(personal&&stage==Stage.OUTBOUND){
+                    // Stragglers follow the last known captain, never the
+                    // king's teleport destination or an unseen future leg.
+                    tx=x;ty=y;tz=z;
+                    dist=Survey.dist(g.x,g.z,tx,tz);
+                    step=Math.min(step,Math.max(0,dist-60));
+                }
+                if(handoff&&dockObserved)step=Math.min(step,Math.max(0,dist-32));
                 double part=Math.min(1,step/(double)Math.max(1,dist));
                 g.x+=(int)Math.round((tx-g.x)*part);g.z+=(int)Math.round((tz-g.z)*part);
                 if(part==1)g.y=ty;
-                dist=Survey.dist(g.x,g.z,tx,tz);
-                g.state=State.MARCHING;
+                dist=personal&&stage==Stage.OUTBOUND?Survey.dist(g.x,g.z,destination.x,destination.z):Survey.dist(g.x,g.z,tx,tz);
+                if(g.state!=State.TIRED&&g.state!=State.HUNGRY)g.state=State.MARCHING;
             }
             if(e==members.get(leader)){x=g.x;y=g.y;z=g.z;}
-            if(dist<=(g.seen>=m.turn?9:0))reached++;
+            if(dist<=(g.seen>=m.turn?9:0)&&(!handoff||Math.abs(g.y-ty)<=4))reached++;
         }
-        return reached==left();
+        return reached==left()&&(!handoff||!dockObserved||dockReached);
     }
     private void home(Expanse m){
         if(left()==0){close(m);return;}
         if(!origin.current(m)){
-            if(origin.kind==Kind.TOWN){
+            if(origin.kind==Kind.DEPOT&&origin.key==0&&m.army.capital!=null){
+                origin=m.army.capital;homeVia=false;result=Result.CHANGED;
+            }else if(origin.kind==Kind.TOWN||origin.kind==Kind.DEPOT){
                 // Use the known royal seat, never invent another company.
                 Point seat=m.army.capital;
                 if(seat==null){result=Result.UNCONFIRMED;return;}
@@ -411,6 +512,12 @@ public final class Expedition {
         if(!march(m,point))return;
         if(homeVia){homeVia=false;return;}
         if(result==Result.FALLBACK){post(m);return;}
+        if(origin.kind==Kind.DEPOT&&supply()>0){
+            returned+=origin.unload(m,supply(),"运粮队归仓 #"+id);
+            payload=Math.min(payload,supply());
+            if(supply()>0)result=Result.FULL;
+            return;
+        }
         for(var e:members)if(e.serving())retire(m,e,Fate.RETURNED);
         close(m);
     }
@@ -419,12 +526,19 @@ public final class Expedition {
         if(via!=null&&!passed){passed=true;return;}
         arrival=m.turn;stage=Stage.CONTACT;result=Result.ARRIVED;
         if(duty==Duty.ESCORT){
+            if(goal.kind==Kind.DEPOT){
+                int received=goal.unload(m,Math.min(payload,supply()),"护粮入仓 #"+id);
+                handed+=received;payload-=received;
+                withdraw(m,payload>0?received>0?Result.PARTIAL:Result.FULL:lost>0?Result.INTERCEPTED:Result.DELIVERED);
+                return;
+            }
             var target=m.army.mission(goal.key);
             if(target==null||target.stage==Stage.HOMEBOUND||target.stage==Stage.CLOSED||
                 Survey.dist(x,z,target.x,target.z)>12){withdraw(m,Result.CHANGED);return;}
             int crates=Math.min(payload,supply());
             target.received+=crates;handed+=crates;payload=0;
-            withdraw(m,crates>0?Result.ESCORTED:Result.UNSUPPLIED);return;
+            if(crates>0&&target.result==Result.NEED_SUPPLY)target.result=Result.ESCORTED;
+            withdraw(m,lost>0?Result.INTERCEPTED:crates>0?Result.ESCORTED:Result.UNSUPPLIED);return;
         }
         if(duty==Duty.GARRISON){result=Result.GRANTED;post(m);return;}
         if(duty==Duty.SIEGE){
@@ -444,12 +558,26 @@ public final class Expedition {
         }
     }
 
+    private static void hitDefender(Expanse m,UUID who,float hp){
+        var g=m.army.find(who);
+        if(g==null)return;
+        var service=m.army.mission(g.mission);
+        if(hp==0){
+            if(service!=null)service.kill(m,who,false);
+            else{m.army.effect(who,0,0,g.post);m.army.dismiss(g);}
+            return;
+        }
+        if(service!=null){
+            var row=service.person(who);row.health=hp;row.injured=true;
+        }
+        g.health=hp;m.army.effect(who,hp,0,g.post);
+    }
     private void fight(Expanse m,Battle b){
         if(observed>=m.turn||b!=null&&b.lastWitness>=m.turn)return;
         int enemy=b==null?opposition:b.remaining(1);
         if(enemy<=0||ready()==0)return;
         int power=0;
-        for(var row:members)if(row.fit()){
+        for(var row:members)if(row.fighting()){
             int strike=row.role==2&&row.arrows==0?1:row.role==0?4:3;
             if(row.role==2&&row.arrows>0){
                 row.arrows--;
@@ -468,16 +596,10 @@ public final class Expedition {
                 hp-=power;
                 if(hp<=0){
                     m.casualty(b,1,i);
-                    if(b.defender==0&&b.people[index]!=null){
-                        var g=m.army.find(b.people[index]);
-                        if(g!=null){m.army.effect(g.person,0,0,g.post);m.army.dismiss(g);}
-                    }
+                    if(b.defender==0&&b.people[index]!=null)hitDefender(m,b.people[index],0);
                 }else{
                     b.vitality[index]=hp;
-                    if(b.defender==0&&b.people[index]!=null){
-                        var g=m.army.find(b.people[index]);
-                        if(g!=null){g.health=hp;m.army.effect(g.person,hp,0,g.post);}
-                    }
+                    if(b.defender==0&&b.people[index]!=null)hitDefender(m,b.people[index],hp);
                 }
             }
         }
@@ -550,6 +672,19 @@ public final class Expedition {
             if(station)post(m);else withdraw(m,result);
         }
     }
+    private boolean stopped(Expanse m){
+        boolean obstruction=dockBlocked;
+        for(var row:members)if(row.serving()){
+            var g=guard(m,row);
+            if(g!=null&&g.state==State.BLOCKED&&g.seen>=m.turn){obstruction=true;break;}
+        }
+        if(!obstruction){blocked=0;return false;}
+        result=Result.BLOCKED;
+        // A delegated captain can wait for a gate to open but not abandon
+        // the same men at a blocked road indefinitely.
+        if(!personal&&++blocked>=3)withdraw(m,Result.BLOCKED);
+        return true;
+    }
     private void tick(Expanse m,boolean allowed){
         if(last>=m.turn||stage==Stage.CLOSED)return;
         last=m.turn;
@@ -557,7 +692,7 @@ public final class Expedition {
             if(result!=Result.FALLBACK&&!goal.current(m))withdraw(m,Result.CHANGED);
             else{
                 deliver(m);
-                if(stage==Stage.STATION&&supply()>0){elapsed++;feed(m);}
+                if(stage==Stage.STATION){elapsed++;feed(m);}
             }
             return;
         }
@@ -569,20 +704,32 @@ public final class Expedition {
         if(stage==Stage.ASSEMBLY){
             if(reservedAt(m)==null){withdraw(m,Result.UNSUPPLIED);return;}
             if(!origin.current(m)){withdraw(m,Result.CHANGED);return;}
-            if(march(m,origin))depart(m);else result=Result.WAIT;
-            return;
-        }
-        if(!counter()&&personal){
-            if(observed<m.turn||absent>0){
-                if(++absent>=3){personal=false;absent=0;relayed=true;clearLocal(m);}
-                else{result=Result.WAIT;return;}
-            }
-        }
+        }else if(left()>0){elapsed++;feed(m);}
         if(!successor(m)&&stage!=Stage.HOMEBOUND)return;
-        if(left()>0){elapsed++;feed(m);}
         if(counter()){counterStep(m);return;}
         if(stage==Stage.HOMEBOUND){home(m);return;}
+        if(personal){
+            if(attended)absent=0;
+            else if(++absent<2){result=Result.WAIT;return;}
+            else{
+                personal=false;absent=0;relayed=true;sequence++;
+                clearLocal(m);
+            }
+        }
+        if((stage==Stage.ASSEMBLY||stage==Stage.OUTBOUND)&&stopped(m))return;
+        if(stage==Stage.ASSEMBLY){
+            if(march(m,origin))depart(m);
+            else if(result!=Result.BLOCKED)result=Result.WAIT;
+            return;
+        }
         if(stage==Stage.OUTBOUND){
+            if(members.stream().anyMatch(row->row.serving()&&!row.fit())){withdraw(m,Result.CARE);return;}
+            if(ready()==0){result=Result.RESTING;return;}
+            if(!next(m).current(m)){withdraw(m,Result.CHANGED);return;}
+            if(result==Result.WAIT||result==Result.RESTING||result==Result.BLOCKED)result=Result.READY;
+            if(!personal&&ready()*100<members.size()*threshold){withdraw(m,Result.DEFEAT);return;}
+            int home=travel(Survey.dist(x,z,origin.x,origin.z));
+            if((supply()-payload)*DAY<left()*(home+elapsed%DAY+DAY))result=Result.NEED_SUPPLY;
             if(march(m,next(m)))arrive(m);
         }else if(stage==Stage.CONTACT)contact(m);
     }
@@ -608,6 +755,13 @@ public final class Expedition {
             if(g==null||g.detached()||!g.ready()||t.detached()&&i==t.service.post)continue;
             int seat=b.seat(1,n++);
             b.people[seat]=g.person;b.vitality[seat]=g.health;
+        }
+        for(var unit:army.marches)if(unit.stage==Stage.STATION&&unit.house==0&&unit.goal.kind==Kind.TOWN&&
+            unit.goal.key==t.id&&unit.goal.current(m)&&unit.result!=Result.FALLBACK){
+            for(var row:unit.members)if(row.fighting()&&n<15){
+                int seat=b.seat(1,n++);
+                b.people[seat]=row.person;b.vitality[seat]=row.health;
+            }
         }
         b.posts=b.local=n;
         army.marches.add(e);
@@ -655,7 +809,9 @@ public final class Expedition {
             received<0||lost<0||handed<0||returned<0||supply()<0||stage==Stage.CLOSED&&(supply()!=0||held!=0||left()!=0)||
             (long)initial+received!=(long)held+spent+handed+lost+returned+supply()||
             duty==Duty.SIEGE&&goal.kind!=Kind.TOWN||duty==Duty.RAID&&goal.kind!=Kind.CAMP||
-            duty==Duty.ESCORT&&goal.kind!=Kind.SUPPLY||duty==Duty.SIEGE&&stage==Stage.CONTACT&&
+            duty==Duty.ESCORT&&goal.kind!=Kind.SUPPLY&&goal.kind!=Kind.DEPOT||
+            (origin.kind==Kind.DEPOT||goal.kind==Kind.DEPOT)&&duty!=Duty.ESCORT||
+            payload<0||payload>128||blocked<0||duty==Duty.SIEGE&&stage==Stage.CONTACT&&
                 (m.battle(battle)==null||m.battle(battle).marchId!=id)||
             stage==Stage.ASSEMBLY&&(held!=initial||held<=0)||
             stage!=Stage.ASSEMBLY&&held!=0||

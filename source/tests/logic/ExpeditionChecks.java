@@ -165,5 +165,113 @@ final class ExpeditionChecks {
         require(e.result==Result.RESCUE&&e.stage==Stage.CLOSED&&m.wars.isEmpty(),"relief and return no fabricated siege");
         System.out.println("P5 duties: patrol via waypoint, ordered withdrawal, raid, garrison, non-teleport supply escort, relief and release pass");
     }
-    static void run(){rations();race();combat();assignments();}
+    private static final Point MILL=new Point(Kind.DEPOT,0,0,0,0,70,0,"Mill");
+    private static final Point WARD=new Point(Kind.DEPOT,0,0,0,-360,70,-120,"South Gate");
+    private static Expedition relief(Expanse m){
+        var stores=m.realms[0];
+        var bins=stores.warehouse;
+        var source=bins.add(0,MILL.address());bins.add(0,WARD.address());
+        var troops=m.army.roll.values().stream().limit(3).toList();
+        var q=Expedition.quote(m,OWNER,Duty.ESCORT,MILL,WARD,null,troops,0,false,false,false,10,25,12,0);
+        require(q.result==Result.READY&&q.food==18,"three carriers, two days plus twelve loaves");
+        var e=Expedition.launch(m,q);
+        require(e!=null&&bins.at(stores,source,1)==60&&stores.grain==42&&stores.pendingAt(source.at),
+            "reserved at exact source, not yet collected");
+        var another=Expedition.quote(m,OWNER,Duty.ESCORT,MILL,WARD,null,m.army.roll.values().stream().skip(3).limit(2).toList(),
+            3,false,false,false,10,25,12,0);
+        require(another.result==Result.OCCUPIED,"another guard cannot load the bound bay");
+        require(e.depart(m)&&bins.at(stores,source,1)==42&&!stores.pendingAt(source.at),"picked up once");
+        return e;
+    }
+    private static void escort(){
+        for(int test=0;test<4;test++){
+            var m=start();var e=relief(m);walk(m,1);
+            var store=m.realms[0];var target=store.warehouse.find(WARD.address());
+            require(e.handed==0&&target.bins[1]==0,"no shipment on the road was counted as delivered");
+            if(test==1){
+                var who=e.members.get(2).person;
+                e.kill(m,who,false);e.kill(m,who,false);
+                require(e.lost==4&&e.payload==8&&e.left()==2,"one share lost once");
+            }else if(test==2){
+                store.warehouse.destroy(store,target);
+            }else if(test==3){
+                require(store.accept(1,301,"other supply")==301,"seven spaces left");
+            }
+            m=copy(m);walk(m,12);m=copy(m);
+            store=m.realms[0];target=store.warehouse.find(WARD.address());
+            e=test==3?m.army.mission(1):m.army.reports.get(0);
+            int expected=switch(test){case 1->8;case 2->0;case 3->7;default->12;};
+            require(target.bins[1]==expected&&e.handed==expected,"actual bay receipt case "+test);
+            require(e.initial==e.spent+e.handed+e.lost+e.returned+e.supply(),"escort balance");
+            if(test==3){
+                require(e.stage==Stage.HOMEBOUND&&e.supply()==11,"return waits for room");
+                store.issue(11,0,0,"open space");walk(m,2);
+                require(e.stage==Stage.CLOSED&&e.returned==11&&target.bins[1]==7&&store.grain==350,"no duplicate on delayed return");
+            }else{
+                require(e.stage==Stage.CLOSED&&store.grain==60-e.lost,"same ledger movement and loss");
+            }
+        }
+        System.out.println("P5.5 civilian granary escort: signed source, confirmed delivery, carrier loss, closed bay and tail pass");
+    }
+    private static void handover(){
+        var m=start();
+        var q=plan(m,4,Duty.MARCH,ROAD);q.royal=true;
+        var e=Expedition.launch(m,q);
+        walk(m,1);
+        require(e.stage==Stage.ASSEMBLY&&e.personal&&e.held==20&&e.spent==0,"missing king waits at assembly");
+        m=copy(m);e=m.army.mission(1);walk(m,1);
+        require(!e.personal&&e.relayed&&e.stage==Stage.OUTBOUND&&e.supply()==20,"deputy can finish assembly");
+        walk(m,2);
+        require(!e.signal(m,Signal.LEAD,null,false)&&e.signal(m,Signal.LEAD,null,true),"can only resume command in person");
+        var leader=m.army.roll.get(0);
+        int before=leader.x;
+        e.attended=false;
+        walk(m,1);
+        require(e.personal&&e.result==Result.WAIT&&leader.x==before,"dimension switch is not a teleport");
+        walk(m,1);
+        require(!e.personal&&leader.x==before+SPEED&&e.initial==20&&e.received==0,"deputy resumes on the same leg");
+        var patient=e.members.get(0);patient.health=leader.health=6;patient.injured=true;
+        walk(m,1);
+        require(e.stage==Stage.HOMEBOUND&&e.relieved&&e.leader!=0&&e.result==Result.CARE,
+            "incapacitated leader relieved, no wounded rush");
+        m=copy(m);e=m.army.mission(1);walk(m,10);
+        require(e.stage==Stage.CLOSED&&m.army.roll.get(0).health==6&&!m.army.roll.get(0).ready(),
+            "the same patient returned, no instant cure");
+        m=start();e=issue(m,4);e.depart(m);
+        var straggler=m.army.roll.get(2);straggler.state=Army.State.TIRED;e.members.get(2).resting=true;
+        var hungry=m.army.roll.get(3);hungry.state=Army.State.HUNGRY;walk(m,1);
+        require(e.ready()==3&&straggler.x==0&&hungry.x==SPEED/2&&e.x==SPEED,"rest and hunger have different travel costs");
+        straggler.state=Army.State.BLOCKED;
+        for(int i=0;i<3;i++){straggler.seen=m.turn+1;walk(m,1);}
+        require(e.stage==Stage.HOMEBOUND&&e.result==Result.BLOCKED&&e.arrival==0,"no false road arrival");
+        System.out.println("P5.5 assembly and field handoff, personal return, fatigue versus hunger, blocked leg, escort of wounded officer pass");
+    }
+    private static void counter(){
+        var m=start();m.turn=35;
+        var t=new Expanse.Town();t.x=840;t.z=0;t.id=1;t.name="Captured";t.builder=1;t.occupier=0;
+        t.stage=t.made=2;t.residents=8;t.order=49;t.surveyed=true;m.towns.add(t);m.army.captured.add(t.id);
+        var town=new Point(Kind.TOWN,1,0,0,t.x,70,t.z,t.name);
+        var e=Expedition.launch(m,plan(m,4,Duty.GARRISON,town));e.depart(m);walk(m,7);
+        require(e.stage==Stage.STATION&&t.garrison==4,"stationed column actually arrived");
+        m.diplomacy.declare(m,m.diplomacy.preview(m,1));
+        var b=new Expanse.Battle();b.id=m.nextWar++;b.attacker=1;b.defender=0;b.destination=t.id;
+        b.start=m.turn;b.arrival=m.turn+2;b.finish=b.arrival+3;b.force=2;
+        m.realms[1].issue(20,0,0,"counter supplies");
+        m.wars.add(b);Expedition.retaliation(m,b,t);
+        require(b.local==4&&b.posts==4&&b.people[17].equals(e.members.get(0).person),"named garrison protects a captured town");
+        walk(m,3);
+        require(e.members.get(0).health==17&&m.army.roll.get(0).health==17,"counter injury propagates to origin and garrison");
+        m=copy(m);e=m.army.mission(1);b=m.wars.get(0);
+        var lost=e.members.get(0).person;
+        m.casualty(b,1,0);
+        e.kill(m,lost,true);e.kill(m,lost,true);
+        require(m.realms[0].loss==1&&b.foes==1&&m.army.find(lost)==null,"local death charged once across two registers");
+        e.signal(m,Signal.RECALL,null,true);
+        require(b.remaining(1)==0&&b.local==1&&b.foes==1,"living withdrawals leave no phantom defenders");
+        m.standDown(0,1);m=copy(m);walk(m,9);
+        require(m.taken==0&&m.army.marches.isEmpty()&&m.realms[0].men==9&&m.realms[0].loss==1,
+            "no repeated casualty, capture or deployment after truce");
+        System.out.println("P5.5 armed counter, actual posted garrison, shared wound and casualty, living withdrawal, truce pass");
+    }
+    static void run(){rations();race();combat();assignments();escort();handover();counter();}
 }

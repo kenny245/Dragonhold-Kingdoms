@@ -76,7 +76,19 @@ final class MarchDesk {
         for(var e:army.marches)if(!e.counter()&&e.stage!=Stage.CLOSED&&e.stage!=Stage.HOMEBOUND){
             add(out,256+e.id,new Point(Kind.SUPPLY,e.id,0,e.sequence,e.x,e.y,e.z,"#"+e.id),e.last,false);
         }
+        depots(out,0,0,m.realms[0]);
+        for(var t:m.towns)if(t.occupier==0&&t.lord==0&&!t.fallen()&&t.made>=2)depots(out,t.id,t.seal,t.local);
         return out;
+    }
+    private void depots(List<Location> places,int town,int seal,Expanse.Stores store){
+        int key=0x40000000+town*100;
+        for(var bay:store.warehouse.bays){
+            key++;
+            if(bay.broken)continue;
+            var at=BlockPos.of(bay.at);
+            var point=new Point(Kind.DEPOT,town,0,seal,at.getX(),at.getY(),at.getZ(),at.toShortString());
+            add(places,key,point,m.turn,true);
+        }
     }
     private static Location find(List<Location> options,int id){
         for(var place:options)if(place.place.id()==id)return place;
@@ -92,6 +104,9 @@ final class MarchDesk {
         if(options.source()==-1){
             int best=Integer.MAX_VALUE;
             for(var place:points)if(place.place.supply()){
+                boolean depot=target!=null&&target.point.kind==Kind.DEPOT;
+                if(depot!=(place.point.kind==Kind.DEPOT)||depot&&
+                    (place==target||place.point.available(m)<=options.payload()))continue;
                 int distance=Survey.dist(actor.getBlockX(),actor.getBlockZ(),place.point.x,place.point.z);
                 if(distance<best){source=place;best=distance;}
             }
@@ -100,7 +115,7 @@ final class MarchDesk {
         var groups=new ArrayList<>(Collections.nCopies(Army.GROUPS,0));
         int free=0,risk=0;
         if(source!=null&&source.place.supply()){
-            int origin=source.point.kind==Kind.TOWN?source.point.key:0;
+            int origin=source.point.district();
             for(var g:army.roll.values())if(g.town()==origin&&!g.detached()&&!army.pending.containsKey(g.person)&&
                 f.field.eligibility(actor,g,false,false)==Army.State.READY){
                 free++;
@@ -118,7 +133,7 @@ final class MarchDesk {
         plan.result=Result.UNSEEN;
         Diplomacy.Declaration declaration=null;
         int stock=0;
-        if(source!=null&&source.place.supply())stock=warehouse(m,source.point).grain;
+        if(source!=null&&source.place.supply())stock=source.point.available(m);
         if(target!=null&&source!=null&&source.place.supply()&&(via!=null||options.via()<0)){
             int strength=0;
             if(target.point.kind==Kind.CAMP){
@@ -152,14 +167,6 @@ final class MarchDesk {
         if(e==null)for(var old:army.reports)if(old.id==id)e=old;
         return e!=null&&!e.counter()?e:null;
     }
-    private boolean present(ServerPlayer p,Expedition e){
-        for(var row:e.members)if(row.serving()){
-            var g=army.roll.get(row.post);
-            var soldier=g==null?null:f.field.live(g);
-            if(soldier!=null&&Court.sees(p,soldier,Army.RANGE))return true;
-        }
-        return false;
-    }
     private Page display(Visit visit,long id,Options selection,Result feedback){
         var q=prepare(visit.viewer,selection);var plan=q.plan;
         List<Place> options=q.places.stream().skip((long)q.options.page()*MARKS).limit(MARKS).map(Location::place).toList();
@@ -172,7 +179,7 @@ final class MarchDesk {
         if(detail!=null){
             var e=detail;
             record=new Report(e.id,e.battle,e.duty,e.stage,e.result,e.goal.name,e.turn,e.last,e.x,e.z,
-                e.initial,e.held,e.spent,e.lost,e.handed,e.received,e.returned,e.supply(),e.personal,present(visit.viewer,e),
+                e.initial,e.held,e.spent,e.lost,e.handed,e.received,e.returned,e.supply(),e.personal,f.field.present(e,visit.viewer),
                 e.sent,e.due,e.order,e.relieved||e.relayed);
             for(int i=0;i<e.members.size();i++){
                 var row=e.members.get(i);
@@ -183,7 +190,7 @@ final class MarchDesk {
         }else{
             for(var g:q.selected.stream().limit(SIZE).toList())
                 people.add(new Soldier(g.post,g.name,g.role,g.group,(int)Math.ceil(g.health),g.arrows,
-                    g.person.equals(plan.leader),g.health<=8,Fate.SERVING,0));
+                    g.person.equals(plan.leader),!Army.fit(g.role,g.health),Fate.SERVING,0));
             visit.sequence=-1;
         }
         visit.plan=plan;visit.issued=f.world.getGameTime();visit.declaration=q.declaration;
@@ -248,7 +255,7 @@ final class MarchDesk {
                 default->null;
             };
             if(e!=null&&e.actor.equals(owner)&&v.sequence==e.sequence&&v.page.report().stage()==e.stage&&
-                signal!=null&&e.signal(m,signal,check.plan.via,present(p,e))){
+                signal!=null&&e.signal(m,signal,check.plan.via,f.field.present(e,p))){
                 verdict=Result.GRANTED;f.changed();
             }
         }
