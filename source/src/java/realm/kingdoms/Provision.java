@@ -77,6 +77,12 @@ public final class Provision {
         if(!f.watch.marked)return;
         var w=f.world;
         var r=f.sim.realms[0];
+        // Existing orange-canopied bakery at the public fountain. Keep the
+        // old chest, counter and cake; use the empty outer end of the stand.
+        var market=new BlockPos(-21,71,22);
+        if(Watch.loaded(w,market,4)&&w.getBlockState(market.above(3)).is(Blocks.ORANGE_WOOL)&&
+           w.getBlockState(market.west()).is(Blocks.SPRUCE_PLANKS)&&w.getBlockState(market.below()).is(Blocks.SPRUCE_PLANKS))
+            install(f,r,0,market);
         if(mill(w,0,new BlockPos(-229,71,154))||mill(w,0,new BlockPos(-233,71,154)))
             install(f,r,0,ORCHARD);
         mill(w,0,new BlockPos(-197,71,144));mill(w,0,new BlockPos(-197,71,148));

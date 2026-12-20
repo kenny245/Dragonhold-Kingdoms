@@ -33,7 +33,10 @@ final class Life {
         long ticket=who.arrive();
         if(ticket==0)return false;
         h.person=who;h.ticket=ticket;
-        if(who.name.isEmpty())who.name=h.getName().getString();
+        if(who.name.isEmpty()){
+            who.name=h.getName().getString();
+            if(!h.resident()&&h.peer==0)who.name=Census.freshName(h.getUUID())+" · "+who.name;
+        }
         if(!h.resident()&&who.health>0){
             // A campaign can lower a soldier's health away from the player.
             // Never undo that damage by restoring an earlier, healthier check-in.
@@ -150,6 +153,24 @@ final class Life {
         var c=Watch.court(h.level());
         return c!=null&&(h.person==null?join(c.watch,h):h.person.current(h.ticket));
     }
+    /** A holder changes, a leased shop does not. Never infer a right to
+     * a predecessor's goods from a name or an unverified position tag. */
+    static String shop(Villager v){
+        var court=Watch.court(v.level());
+        if(court==null)return "";
+        var home=court.map;
+        int site=home.residence(v);
+        if(site<0)return "";
+        if(v instanceof Human h&&h.person!=null){
+            String origin=h.person.source;
+            if(origin.startsWith("district/")||origin.startsWith("child/"))return origin;
+        }
+        if(site==0)return "royal/"+v.getUUID();
+        var data=v.getPersistentData();
+        if(data.contains("DragonholdLot"))return "lot/"+data.getString("DragonholdLot");
+        int slot=ResidentIndex.slot(v);
+        return slot<0?"":"home/"+slot;
+    }
     static SimpleContainer pack(LivingEntity e){return ((Villager)e).getInventory();}
     static String name(LivingEntity e){
         return e instanceof Human h&&h.person!=null?h.person.name:e.getName().getString();
@@ -236,8 +257,10 @@ final class Life {
             if(!h.guard())return false;
             h.localWatch(0,false);h.person.dutyUntil=0;
         }else{
-            if(!fit(e)||h.guard()||!h.getMainHandItem().isEmpty()||h.person.sentUntil>e.level().getGameTime()||
+            if(!fit(e)||h.guard()||h.person.sentUntil>e.level().getGameTime()||
                     !w.court.map.sites.containsKey(h.person.site))return false;
+            Harvest.putDown(h);
+            if(!h.getMainHandItem().isEmpty())return false;
             h.person.dutyUntil=e.level().getGameTime()+ticks;
             beginWatch(w,h);
         }

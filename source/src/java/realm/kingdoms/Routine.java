@@ -27,6 +27,7 @@ final class Routine {
         if(h.getTarget()!=null||action==COVER)return Body.Effort.SPRINT;
         if(!h.getNavigation().isDone())return Body.Effort.WALK;
         if(h.crew()&&h.swinging||action==WORK&&h.swinging)return Body.Effort.WORK;
+        if(h.guard()||h.crew())return Body.Effort.REST;
         return switch(action){
             case TALK,HELP -> Body.Effort.TALK;
             case REST,EAT -> Body.Effort.REST;
@@ -40,6 +41,7 @@ final class Routine {
     }
     void set(Watch w,Human h,Temper.Act nextAction,long now){
         if(action==nextAction)return;
+        if(action==WORK)Harvest.putDown(h);
         stop(w,h);began=now;action=nextAction;
     }
     void alarm(Human h,BlockPos from,long until){
@@ -165,6 +167,11 @@ final class Routine {
             avoid(w,h,now);return;
         }
         if(meeting!=null&&meeting.step(w,h,now))return;
+        if(!night&&action==WORK&&w.frontier!=null){
+            var job=w.frontier.ledger.harvest.carriers.get(h.getUUID());
+            if(job!=null&&(job.step==Harvest.BAKE||job.step==Harvest.UNLOAD||job.plant!=0))
+                shift=true;
+        }
         if(!shift&&!night&&!b.sleepy&&Meeting.invite(w,h,now))return;
         var selected=choose(h,now,shift,night);
         set(w,h,selected,now);
