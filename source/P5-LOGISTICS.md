@@ -4,6 +4,12 @@
 
 本页记录 P5 的生产分支。测试环境为 Minecraft 1.18.2、Forge 40.3.12 和 Java 17。生产分支的测试玩家、村民和工地都在隔离目录内。整合版另行核验统一人类、家庭、王令、远征和客户端。
 
+## 1.3 公仓取放与异常恢复
+
+连续取货时，暂时关窗或改开另一间公仓仍保留鼠标到背包的槽位变化。下一笔交割把这些变化连同货物数量写进同一张收据。只在存档中的相关格位和收据相符时补齐缺失的一方。换维度、重生或退出时清空临时记录，已写入的收据仍随世界保留。
+
+如果出现「已封存」，请完整保留当前世界及原备份。管理员启用诊断后，可用 `/dragonhold stock trace <x> <y> <z>` 查询仓位、收据编号和封存清单。该仓余货不能领取或拿去生产，拆仓也不能使它们掉落。其他正常公仓继续工作。恢复时使用同一时点的完整世界备份，单独删除账本会破坏核账依据。
+
 ## 玩家可以怎样查账
 
 - 龙冠堡的公仓顶部有干草纹，侧面为木桶纹。靠近右击可以取放，按住 Shift 点物品可直接入库。捐进公仓的物品归公。获准调拨的人空手潜行右击可查最近五笔收支。公仓不接漏斗，原箱、私人箱和奖励箱保持原样。
@@ -70,6 +76,8 @@
 **边界**　离城工班用独立抽象地块，尚未证明所有卸载的原版田格能逐格远演。矿井按有限作业面扣减储量，保留矿道衬墙。生产分支只验证了部分中断位置，普通仓位与玩家文件在断电瞬间的全部组合、第三方保护模组、每个旧世界升级样本及实机视频需在整合阶段另验。早期商业档 v5 跨进程故障点试验已运行，不能直接替代 v6 的所有断电试验。
 
 ## Player notes
+
+In 1.3, moves between the cursor and your backpack survive closing and reopening the granary before your next transfer. If a transfer conflicts with saved stock, the storekeeper seals the affected bay. Its contents stay on record and cannot be collected, consumed or dropped by breaking the block. Other intact bays remain available. With diagnostics enabled, operators can use `/dragonhold stock trace <x> <y> <z>` to inspect the retained stock and receipt number. Preserve the whole world and use a matching full backup for recovery.
 
 Use a marked granary at close range. Shift-click to donate. Sneak and use the block with an empty hand to see recent receipts if authorised. Taking public goods without permission can lead to a report when a witness sees it. Private chests, exploration rewards and hopper inventories remain separate.
 

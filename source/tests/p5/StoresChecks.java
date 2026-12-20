@@ -9,6 +9,7 @@ public final class StoresChecks {
         founding();
         warehouses();
         pinned();
+        seal();
         var s=new Expanse.Stores();
         check(s.accept(1,12,"seed")==12&&s.accept(2,20,"seed")==20&&s.accept(3,16,"seed")==16);
         check(s.reserve("east",8,8,1)&&s.reserve("east",8,8,1));
@@ -27,6 +28,26 @@ public final class StoresChecks {
         for(int i=0;i<20000;i++)check(s.issue(1,0,0,"in transit")&&s.accept(1,1,"delivered")==1);
         check(s.grain==345&&s.history().size()==24&&s.revision()==40009);
         System.out.println("P5 Stores reservation, insufficient stock, partial intake, saved custody, replay and 20,000 handoffs PASS");
+    }
+    private static void seal(){
+        var s=new Expanse.Stores();
+        var bay=s.warehouse.add(0,1);var other=s.warehouse.add(0,2);
+        check(s.warehouse.put(s,bay,1,12,"bread")==12&&s.warehouse.put(s,bay,5,12,"wheat")==12);
+        check(s.warehouse.put(s,other,1,5,"reserve")==5&&s.reserve("busy",8,0,0)&&s.bind("busy",bay));
+        check(s.reserve("ready",4,0,0)&&s.bind("ready",other));
+        s.warehouse.isolate(s,bay,17);
+        check(s.valid()&&bay.broken&&bay.custody[1]==12&&bay.custody[5]==12&&s.physical(1)==5);
+        check(!s.collect("busy","must not ship")&&s.collect("ready","other depot still ships"));
+        check(!s.issue(2,0,0,"sealed rations")&&s.issue(1,0,0,"last available ration"));
+        var gson=new Gson();
+        s=gson.fromJson(gson.toJson(s),Expanse.Stores.class);
+        bay=s.warehouse.find(1);other=s.warehouse.find(2);
+        s.warehouse.isolate(s,bay,18);
+        check(s.valid()&&bay.custody[1]==12&&bay.custody[5]==12&&s.grain==0);
+        check(s.warehouse.put(s,bay,1,8,"locked")==0&&s.warehouse.take(s,bay,5,8,"mill",false)==0);
+        check(s.warehouse.take(s,bay,1,8,"force",true)==0&&java.util.Arrays.stream(s.warehouse.destroy(s,bay)).sum()==0);
+        check(s.warehouse.put(s,other,5,4,"new shipment")==4&&s.warehouse.take(s,other,5,4,"mill",false)==4);
+        System.out.println("Sealed goods: 12 bread + 12 wheat retained, only the healthy branch ships; reload and break PASS");
     }
     private static void founding(){
         var r=new Expanse.Realm(0);
