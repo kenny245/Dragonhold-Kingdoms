@@ -37,6 +37,7 @@ public final class ForgeCheck {
             if(phase.startsWith("crownPriorMarket"))PriorMarket.run(new Scenario(server,w),phase);
             else if(phase.startsWith("crownTrade"))TradeWorld.run(new Scenario(server,w),phase);
             else switch(phase){
+                case "crownGathering" -> StreetGathering.run(new Scenario(server,w));
                 case "crownWinter" -> LeanSeason.run(new Scenario(server,w));
                 case "crownSharing" -> OneWarehouse.run(new Scenario(server,w));
                 case "living" -> LivingChecks.run(new Scenario(server,w));
