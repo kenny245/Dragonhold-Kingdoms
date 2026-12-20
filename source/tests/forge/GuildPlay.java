@@ -165,6 +165,22 @@ final class GuildPlay {
         reopened=new TradeBook(s.w);
         s.ok(reopened.recover(p,s.c)==OK&&new Tray(p).total()==paidOut.wallet()&&
             reopened.stock.guild.offices[0].cash==paidOut.cash(),"same player and coffer after two recoveries");
+        // The royal smiths congregate on an empty floor tile. Only the
+        // separate surveyed bench can supply a real workplace.
+        x.prepare(-119,-22,3);put(s.watch,"marked",true);
+        var meeting=new BlockPos(-119,71,-22);var publicDesk=new BlockPos(-118,71,-25);
+        w.setBlock(meeting,Blocks.AIR.defaultBlockState(),2);
+        w.setBlock(publicDesk,Blocks.SMITHING_TABLE.defaultBlockState(),2);
+        var craft=s.add(Kingdoms.HUMAN.get(),0,3);
+        craft.moveTo(-119.5,71,-24.5,0,0);
+        craft.setVillagerData(craft.getVillagerData().setProfession(VillagerProfession.TOOLSMITH));
+        var guild=s.watch.book.people.register(craft.getUUID(),"district/forge/3",0,c.time());
+        guild.station=meeting.asLong();
+        s.ok(Life.join(s.watch,craft)&&Streets.address(craft,false).equals(meeting)&&
+            publicDesk.equals(Households.bench(s.watch,craft)),"real royal workshop is independent of the walking anchor");
+        w.removeBlock(publicDesk,false);
+        s.ok(Households.bench(s.watch,craft)==null,"no work on missing fixture");
+        say("Royal forge: meeting point, real bench and removed bench confirmed");
         say("P5.4 royal coffer: original "+taxes+", deposit 11, withdraw 6, old seal, missing player file, replay PASS "+s.checks);
     }
 }

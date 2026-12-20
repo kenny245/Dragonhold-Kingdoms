@@ -361,7 +361,7 @@ final class Life {
             if(h.getVillagerData().getProfession()==net.minecraft.world.entity.npc.VillagerProfession.BUTCHER)
                 return zh?"炉子空着，等仓里有麦再开工。":"I am waiting for wheat to reach the store.";
         }
-        var post=Streets.address(h,false);
+        var post=Households.bench(c.watch,h);
         if(post!=null)return (h.person.skill>=24?(zh?"这门手艺我熟。":"I've had plenty of practice. "):"")+
             (zh?"我的工位在 ":"I work at ")+post.toShortString()+(zh?"。":".")+
             (trade?(zh?"路上碰到我也能买卖。":" We can trade out here too."):"");

@@ -34,12 +34,11 @@ final class MarketSupply {
             if(publicTask!=null&&(publicTask.amount()!=0||publicTask.step!=Harvest.GATHER||
                 publicTask.target!=0||publicTask.plant!=0))return false;
         }
-        var desk=Streets.address(h,false);
-        if(desk==null||!Watch.loaded(w.world,desk,1)||w.court.response.unsafe(desk)||
-                !HomeCounter.workplace(h,w.world.getBlockState(desk)))return false;
+        var desk=Households.bench(w,h);
+        if(desk==null||w.court.response.unsafe(desk))return false;
         if(!Provision.arrived(w.world,h,desk)){
             if(!h.getNavigation().isDone())return true;
-            return w.streets.walk(w,h,desk,.78,1);
+            return Provision.walk(w.world,h,desk);
         }
         h.getNavigation().stop();h.getLookControl().setLookAt(desk.getX()+.5,desk.getY()+.5,desk.getZ()+.5);
         Harvest.putDown(h);h.swing(InteractionHand.MAIN_HAND);
