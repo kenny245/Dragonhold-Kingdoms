@@ -192,6 +192,37 @@ final class HarvestChecks {
         s.ok(w.getBlockState(p).is(Blocks.WHEAT)&&w.getBlockState(p).getValue(CropBlock.AGE)==0&&
             a.count(SEED)==0&&a.count(WHEAT)==1&&h.empty.isEmpty(),"same gap takes one real seed");
         say("P5 AGR-04 ledger ahead of chunk, no seed, donation, resumed sowing with one loaf input still real PASS");
+        // Field trip: the last recorded ripe plant (7) and the seedling
+        // actually left at the gate (0) must both be legitimate disk states.
+        var chunk=w.getChunk(p.getX()>>4,p.getZ()>>4);
+        h.land.capture(f,chunk);
+        var key=Long.toString(chunk.getPos().toLong());
+        var page=h.land.pages.get(key);
+        int i=java.util.Arrays.binarySearch(page.squares,(p.getX()&15)|((p.getZ()&15)<<4));
+        s.ok(i>=0&&page.before[i]==7&&page.age[i]==0,"ripe saved predecessor and freshly sown seedling");
+        page.age[i]=2; // two growth periods, no goods issued
+        byte[] pending=BookIO.JSON.toJson(h).getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        for(int actual:new int[]{0,7,2,1}){
+            w.setBlock(p,((CropBlock)Blocks.WHEAT).getStateForAge(actual),2);
+            var replay=f.ledger.harvest=Harvest.read(pending);replay.fields.add(3,p,WHEAT);
+            replay.land.apply(f,chunk);
+            s.ok(w.getBlockState(p).getValue(CropBlock.AGE)==(actual==1?1:2)&&a.count(WHEAT)==1,
+                "only old, departed or already-applied generation at "+actual);
+            replay.land.capture(f,chunk);
+            s.ok((replay.land.pages.get(key).squares.length>0)==(actual!=1),
+                "an unrelated age stays out of the new farm snapshot");
+        }
+        var matured=f.ledger.harvest=Harvest.read(pending);
+        matured.fields.add(3,p,WHEAT);
+        var ripe=matured.land.pages.get(key);ripe.age[i]=7;
+        w.setBlock(p,((CropBlock)Blocks.WHEAT).getStateForAge(0),2);
+        matured.land.capture(f,chunk);
+        s.ok(!ripe.live&&matured.land.pages.get(key)==ripe&&w.getBlockState(p).getValue(CropBlock.AGE)==0,
+            "late save cannot activate, overwrite or collect a distant row");
+        matured.land.apply(f,chunk);
+        s.ok(w.getBlockState(p).getValue(CropBlock.AGE)==7&&a.count(WHEAT)==1,
+            "full remote growth can end at the earlier ripe age without paying twice");
+        say("P5 field return: save 7, left 0, grew to 2 or 7, late save ignored, external age 1 protected and still only one wheat PASS");
     }
     private void protect(){
         var w=s.w;var point=new BlockPos(0,y,-1);

@@ -62,6 +62,11 @@ final class GuildPlay {
         s.ok(!MarketSupply.work(s.watch,smith)&&shop.count("raw_iron")==4,"no smithing without bench");
         w.setBlock(desk,Blocks.SMITHING_TABLE.defaultBlockState(),3);
         s.ok(MarketSupply.work(s.watch,smith)&&shop.work!=null&&shop.count("raw_iron")==1,"reserved 3 iron");
+        w.removeBlock(desk,false);
+        var reply=Life.work(smith,p,c,true);
+        s.ok((reply.contains("工台")||reply.contains("bench"))&&shop.work!=null&&shop.count("raw_iron")==1,
+            "keeper explains the missing workbench without collecting more iron");
+        w.setBlock(desk,Blocks.SMITHING_TABLE.defaultBlockState(),3);
         s.ok(book.saveOrders(),"save unfinished work");
         var read=new TradeBook(w);var ongoing=read.stock.traders.get(id);
         s.ok(!read.failed&&ongoing.work.equals(shop.work)&&ongoing.count("iron_pickaxe")==1,"work persisted");
