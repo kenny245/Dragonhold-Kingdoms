@@ -1,7 +1,6 @@
 package realm.kingdoms;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.npc.*;
 import net.minecraft.world.level.block.Blocks;
 import static realm.kingdoms.ForgeCheck.say;
@@ -25,9 +24,7 @@ final class MineChecks {
         }
         w.setBlock(new BlockPos(-176,16,-27),Blocks.SHROOMLIGHT.defaultBlockState(),2);
         s.ok(Provision.register(w,0,depot),"shaft store");
-        var miner=new Villager(EntityType.VILLAGER,w){
-            @Override protected void customServerAiStep(){} // same single-controller boundary as a managed human
-        };
+        var miner=Human.create(w);
         miner.setVillagerData(miner.getVillagerData().setProfession(VillagerProfession.MASON));
         miner.moveTo(-171.5,13,-26.5,0,0);w.addFreshEntity(miner);s.made.add(miner);
         s.hero.moveTo(-166.5,13,-26.5,0,0);

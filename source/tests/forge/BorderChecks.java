@@ -6,7 +6,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.item.*;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Blocks;
@@ -26,7 +25,7 @@ final class BorderChecks {
     private final Charter plan;
     private final Site site;
     private final TownTrade trade;
-    private final Map<UUID,Villager> observed=new HashMap<>();
+    private final Map<UUID,Human> observed=new HashMap<>();
     private final Path checkpoint=Path.of(System.getProperty("check.sandbox"),"border.txt");
 
     private static void depart(WorldChecks x,int h){
@@ -217,7 +216,7 @@ final class BorderChecks {
                 x.verify(Watch.loaded(x.w,at,0),"restore only in the visited area");
                 CityChecks.restore(x,at,id);
             }
-            var resident=(Villager)x.w.getEntity(id);
+            var resident=(Human)x.w.getEntity(id);
             x.verify(resident!=null&&resident.isAlive()&&ResidentIndex.slot(resident)==512+t.id*8+i,"living original "+id);
             observed.put(id,resident);
         }
@@ -279,7 +278,7 @@ final class BorderChecks {
             var view=market.open(x.host,pos,trade.counter).view();
             int n=0;while(!view.rows().get(n).id().equals(line.id()))n++;
             var stale=new TradeView.Request(view.session(),view.token(),n,1);
-            var seller=(Villager)trade.counter.merchant();
+            var seller=(Human)trade.counter.merchant();
             var brain=seller.getBrain();
             var job=brain.getMemory(MemoryModuleType.JOB_SITE).orElseThrow();
             var wallet=new Tray(x.host);
@@ -333,7 +332,7 @@ final class BorderChecks {
         var home=plan.homes.get(shop.slot()).home();
         var mark=shop.point();var desk=mark.block(site);var feet=mark.feet(site);
         var id=x.watch.book.household(t.id,shop.slot());
-        var seller=(Villager)x.w.getEntity(id);
+        var seller=(Human)x.w.getEntity(id);
         var market=trade.market;
         var key=mark.profile().equals("royal")?"sample":"buy_bread";
         var item=new ItemStack(key.equals("sample")?Mint.decoration(t.builder,0):Items.BREAD);

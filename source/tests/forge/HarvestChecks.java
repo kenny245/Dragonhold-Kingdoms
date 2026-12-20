@@ -13,7 +13,7 @@ import static realm.kingdoms.Warehouse.*;
 
 final class HarvestChecks {
     private final Scenario s;
-    private final Villager worker;
+    private final Human worker;
     private final Frontier f;
     private final int y=Scenario.Y;
     private final BlockPos depot=new BlockPos(2,y,0),mill=new BlockPos(-2,y,0),young=new BlockPos(1,y,-1);
@@ -24,7 +24,7 @@ final class HarvestChecks {
         var w=s.w;
         w.setDayTime(1000);
         f=new Frontier(s.watch,w);FrontierWorld.put(s.watch,"frontier",f);
-        worker=s.add(EntityType.VILLAGER,0,0);
+        worker=s.add(Kingdoms.HUMAN.get(),0,0);
         worker.getPersistentData().putInt("DragonholdSite",3);
         worker.getPersistentData().putInt("DragonholdHome",3*ResidentIndex.STRIDE);
         s.watch.book.adopt(worker);

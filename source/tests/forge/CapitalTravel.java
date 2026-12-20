@@ -4,7 +4,6 @@ import java.nio.file.*;
 import java.util.*;
 import java.util.concurrent.*;
 import net.minecraft.nbt.*;
-import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.chunk.storage.RegionFile;
@@ -57,7 +56,7 @@ final class CapitalTravel extends Capital {
         x.expect(other!=null,"test server nether");
         other.getChunk(0,0);
         var n=new CompoundTag();residents.get(0).save(n);residents.get(0).discard();
-        var shifted=EntityType.VILLAGER.create(other);shifted.load(n);shifted.moveTo(3,70,3,0,0);
+        var shifted=(net.minecraft.world.entity.LivingEntity)residents.get(0).getType().create(other);shifted.load(n);shifted.moveTo(3,70,3,0,0);
         x.expect(other.addFreshEntity(shifted)&&shifted.getUUID().equals(first),"live dimension transfer");
         residents.get(1).moveTo(4,70,4,0,0);
         if(other.getEntity(first)==null){

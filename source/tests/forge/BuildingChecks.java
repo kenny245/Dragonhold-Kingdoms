@@ -7,7 +7,6 @@ import net.minecraft.core.GlobalPos;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.nbt.*;
 import net.minecraft.world.entity.*;
-import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.world.BlockEvent;
@@ -24,7 +23,7 @@ import static realm.kingdoms.ForgeCheck.say;
 final class BuildingChecks {
     final Scenario s;
     final FrontierWorld x;
-    final Villager worker;
+    final Human worker;
     final BlockPos depot=new BlockPos(X-12,Y,Z-9);
     Works b;
     Expanse.Realm r;

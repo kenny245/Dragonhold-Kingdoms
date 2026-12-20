@@ -122,7 +122,10 @@ final class Scenario {
     <T extends LivingEntity>T add(EntityType<T> type,int x,int z){
         T entity=type.create(w);
         entity.moveTo(x+.5,Y,z+.5,45,0);
-        if(entity instanceof Villager v){
+        if(entity instanceof Human h){
+            h.setVillagerData(h.getVillagerData().setProfession(VillagerProfession.FARMER));
+            h.setVillagerXp(5);
+        }else if(entity instanceof Villager v){
             v.setVillagerData(v.getVillagerData().setProfession(VillagerProfession.FARMER));
             v.setVillagerXp(5);
         }
