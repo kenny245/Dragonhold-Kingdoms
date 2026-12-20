@@ -56,11 +56,10 @@ def converted(path, expected):
             out.extend(bytes(start*4096-len(out)))
         struct.pack_into('>I',out,index*4,(start<<8)|size)
         out[start*4096:(start+size)*4096]=encoded.ljust(size*4096,b'\0')
-    before = list(entities(raw))
-    after = list(entities(out))
-    if len(before)!=len(after) or changed!=expected:
+    if changed!=expected:
         raise ValueError('Wrong number of converted residents')
-    for (n,original),(m,copy) in zip(before,after):
+    # Keep just one before/after chunk pair while checking a busy city.
+    for (n,original),(m,copy) in zip(entities(raw),entities(out),strict=True):
         for tag, _ in nested(copy['Entities']):
             if str(tag['id'])==HUMAN and identifier(tag['UUID']) in changed:
                 tag['id']=type(tag['id'])(VILLAGER)
