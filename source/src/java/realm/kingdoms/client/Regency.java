@@ -93,7 +93,8 @@ public final class Regency extends PaperScreen {
                 122,blocked>0,()->Planner.orders(this));
             lines(g,tr("petition"),tr("attention",urgent),162,urgent>0,()->hearing(3));
             lines(g,tr("war"),tr("forces",r.men,wars),202,wars>0,()->select(5));
-            line(g,tr("charter",tr(m.charter?"signed":"unsigned")),21,246,269,SOFT);
+            line(g,tr("charter",tr(m.charter?"signed":"unsigned")),21,246,125,SOFT);
+            if(page!=null&&page.allowed())line(g,tr("residents",page.residents(),page.young()),152,246,139,INK);
         }
         line(g,tr("shortcuts"),319,55,201,INK);rect(g,319,71,201,1,BRASS);
         button(g,319,81,98,tr("frontier"),()->legacy(GLFW.GLFW_KEY_TAB));

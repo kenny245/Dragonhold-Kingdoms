@@ -486,6 +486,8 @@
  "dragonkingdoms.realm.group.3": "Soldiers",
  "dragonkingdoms.realm.group.4": "Nobles",
  "dragonkingdoms.realm.group.5": "Children",
+ "dragonkingdoms.realm.state.4": "Temporary watch",
+ "dragonkingdoms.realm.residents": "Capital %s · Children %s",
  "dragonkingdoms.realm.state.0": "Present",
  "dragonkingdoms.realm.state.1": "Asleep",
  "dragonkingdoms.realm.state.2": "Wounded",
