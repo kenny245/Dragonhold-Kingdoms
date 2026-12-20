@@ -226,6 +226,17 @@ final class Inspector {
         line("Not in transit. Compare the receiving store's retained receipts.");
     }
     private void stock(BlockPos at){
+        long held=f.deposits.heldReceipt(at);
+        if(held!=0){
+            line("Sealed bay="+at.toShortString()+" receipt #"+held+" in dragonkingdoms_depot.dat");
+            var stores=new ArrayList<Expanse.Stores>(Arrays.asList(f.sim.realms));
+            for(var town:f.sim.towns)stores.add(town.local);
+            for(var store:stores){
+                var b=store.warehouse.find(at.asLong());
+                if(b!=null&&b.custody!=null)line("site="+b.site+" retained="+goods(b.custody)+" available=0");
+            }
+            return;
+        }
         var a=Granary.at(f,at);
         if(a==null){line("No registered intact store at "+at.toShortString());return;}
         var owner=a.owner();var onHand=new int[GOODS];var free=new int[GOODS];

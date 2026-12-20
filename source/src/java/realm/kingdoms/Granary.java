@@ -1,8 +1,6 @@
 package realm.kingdoms;
 
 import net.minecraft.core.BlockPos;
-import net.minecraft.nbt.IntArrayTag;
-import net.minecraft.nbt.ListTag;
 import net.minecraft.network.chat.TranslatableComponent;
 import net.minecraft.server.level.*;
 import net.minecraft.world.*;
@@ -90,7 +88,11 @@ final class Granary extends Block {
         return hit.getType()==HitResult.Type.MISS||hit.getBlockPos().equals(point);
     }
     static boolean open(ServerLevel world,ServerPlayer p,BlockPos pos){
-        var a=at(Watch.border(world),pos);
+        var f=Watch.border(world);
+        if(f!=null&&f.deposits.heldReceipt(pos)!=0){
+            p.displayClientMessage(new TranslatableComponent("dragonkingdoms.depot.sealed"),false);return false;
+        }
+        var a=at(f,pos);
         if(a==null||!a.reachable(p)){
             p.displayClientMessage(new TranslatableComponent("dragonkingdoms.depot.closed"),true);
             return false;
@@ -144,7 +146,6 @@ final class Granary extends Block {
         private final Address address;
         private final SimpleContainer shelves=new SimpleContainer(54);
         private long revision=-1;
-        private final ListTag moves=new ListTag();
         Menu(int id,Inventory inventory,Address a){
             super(MenuType.GENERIC_9x6,id);
             address=a;
@@ -204,29 +205,24 @@ final class Granary extends Block {
                 int delta=total(i)-address.count(i);
                 if(delta==0)continue;
                 int[] after=DepotJournal.snapshot(user,getCarried());
-                if(!journal.commit(address,user,i,delta,before,after,moves)){
+                if(!journal.commit(address,user,i,delta,before,after)){
                     DepotJournal.restore(user,after,before);setCarried(cursor);
                     resetQuickCraft();read();broadcastFullState();
                     user.displayClientMessage(new TranslatableComponent("dragonkingdoms.depot.hold"),false);
                     return;
                 }
-                moves.clear();
                 if(delta<0)address.report(user,-delta);
                 read();return; // Each column accepts one item; one click moves only that type.
             }
-            int[] after=DepotJournal.snapshot(user,getCarried());
-            if(!java.util.Arrays.equals(before,after)){
-                if(DepotJournal.balanced(before,after,0,0)){
-                    if(moves.size()==16)moves.remove(1); // retain the first stable layout
-                    moves.add(new IntArrayTag(before));
-                }else moves.clear();
-            }
-            journal.cursor(user,getCarried());
+            journal.moved(user,before,getCarried());
             read();
         }
         @Override public void removed(Player who){
+            // Vanilla returns an outstanding cursor to the backpack upon closing.
+            if(!(who instanceof ServerPlayer user)){super.removed(who);return;}
+            int[] before=DepotJournal.snapshot(user,getCarried());
             super.removed(who);
-            if(who instanceof ServerPlayer user)address.f.deposits.cursor(user,ItemStack.EMPTY);
+            address.f.deposits.moved(user,before,ItemStack.EMPTY);
         }
         @Override public ItemStack quickMoveStack(Player who,int index){
             var from=getSlot(index);var stack=from.getItem();
