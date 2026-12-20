@@ -37,7 +37,7 @@ final class Meeting {
             int score=who.traits().rate(Act.TALK,who.body,false,false,friend,0);
             int willing=neighbour.traits().rate(Act.TALK,neighbour.body,false,false,
                     neighbour.memory.trusts(who.id),0);
-            if(!family&&!need&&(score<10500||willing<9000))continue;
+            if(!family&&!friend&&!need&&(score<10500||willing<9000))continue;
             score+=family?16000:friend?5000:who.traits().curiosity*4;
             if(need)score+=neighbour.traits().care*8;
             score-=(int)(h.distanceToSqr(other)*100);

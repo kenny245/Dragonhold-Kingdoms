@@ -105,7 +105,9 @@ public final class Human extends Villager implements Uniform {
     @Override protected boolean shouldDropLoot(){return false;}
     @Override protected boolean shouldDropExperience(){return false;}
     @Override public boolean shouldBeSaved(){return resident()&&super.shouldBeSaved();}
-    @Override public boolean isPushable(){return false;}
+    @Override public boolean isPushable(){
+        return resident()&&!guard()&&!isSleeping()&&day!=null&&day.visitor==null&&super.isPushable();
+    }
     @Override protected void registerGoals(){
         goalSelector.addGoal(0,new FloatGoal(this));
         goalSelector.addGoal(1,new Shoot());
