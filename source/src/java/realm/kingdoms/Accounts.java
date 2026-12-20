@@ -70,18 +70,18 @@ public final class Accounts {
         m.note(t.occupier,-1,2,t,t.name+" · "+notice);
     }
     void levy(Expanse m,Town t,int units){
-        t.local.grain-=units;owed-=units;
+        t.local.spend(1,units,"贡粮起运 "+t.name);owed-=units;
         tax=new Shipment(t.occupier,t.id,0,1,units,m.turn);
     }
     void supply(Expanse m,Town t,int job,int units){
-        m.realms[t.occupier].receive(job,-units);
+        m.realms[t.occupier].spend(job,units,"援助 "+t.name);
         aid=new Shipment(t.occupier,0,t.id,job,units,m.turn);
         aid.donor=m.realms[t.occupier].peers.ruler;
         aid.promisedTo=t.lord;
         m.note(t.occupier,-1,2,t,aid.route(m)+" 起运");
     }
     void support(Expanse m,Town source,Town target,int units){
-        source.local.grain-=units;
+        source.local.spend(1,units,"接济 "+target.name);
         aid=new Shipment(source.occupier,source.id,target.id,1,units,m.turn);
         aid.donor=source.lord;
         target.seal++;
@@ -110,7 +110,7 @@ public final class Accounts {
         Stores store=source==null?m.realms[aid.house]:source.occupier==aid.house?m.stores(source):null;
         if(store!=null){
             aid.returned=Math.max(0,Math.min(store.room(aid.job),aid.remaining()));
-            store.receive(aid.job,aid.returned);
+            store.accept(aid.job,aid.returned,"撤回援助 "+t.name);
         }
         aid.lost=aid.remaining();
         Writ.receipt(m,aid);
@@ -125,7 +125,7 @@ public final class Accounts {
         int units=ration?s.remaining():Math.min(receiver.room(s.job),s.remaining());
         if(units<=0)return;
         boolean first=s.received==0;
-        if(!ration)receiver.receive(s.job,units);
+        if(!ration)receiver.accept(s.job,units,s.route(m));
         s.received+=units;
         if(s.to!=0&&first){
             if(s.job==1){
