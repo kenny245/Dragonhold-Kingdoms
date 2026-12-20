@@ -218,9 +218,21 @@ final class FieldCommand {
                 boolean present=allowed(issuer)&&Survey.dist(e.x,e.z,issuer.getBlockX(),issuer.getBlockZ())<=64;
                 e.absent=present?0:Math.max(e.absent,1);
             }
+            var dock=e.dock(f.sim);
+            var stop=dock==null?null:new BlockPos(dock.x,dock.y,dock.z);
+            e.dockObserved=stop!=null&&f.near(stop,72);
+            e.dockReached=false;
+            e.dockBlocked=stop!=null&&Watch.loaded(world,stop,0)&&
+                (!world.getBlockState(stop).is(Mint.GRANARY.get())||f.watch.court.response.unsafe(stop));
             for(var person:e.members)if(person.serving()){
                 var g=army.roll.get(person.post);
                 if(g==null)continue;
+                var r=live(g);
+                if(stop!=null&&r!=null){
+                    e.dockObserved=true;
+                    if(!e.dockBlocked&&r.order.job==GuardOrder.Job.POST&&r.getTarget()==null&&
+                        Provision.arrived(world,r,stop))e.dockReached=true;
+                }
                 // Keep the near end of a road reserved while its projection
                 // waits for a safe space or an execution slot.
                 if(f.near(last(g),84)||army.pending.containsKey(g.person))g.seen=f.sim.turn+1;
@@ -253,7 +265,7 @@ final class FieldCommand {
         o.index=Math.max(0,e.members.indexOf(e.person(g.person)));
         if(e.stage==Expedition.Stage.HOMEBOUND){
             o.task=Task.RETREAT;
-            if(!e.homeVia&&e.result!=Expedition.Result.FALLBACK){
+            if(e.returningToPost()){
                 o.x=g.homeX;o.y=g.homeY;o.z=g.homeZ;o.index=0;
             }
         }else if(e.stage==Expedition.Stage.OUTBOUND&&e.personal){
@@ -419,7 +431,7 @@ final class FieldCommand {
         if(who instanceof ServerPlayer p)return allowed(p);
         if(who instanceof Human r&&r.guard())return r.house()==0;
         if(who instanceof Human worker&&worker.crew())return worker.house()==0;
-        if(!(who instanceof Villager person)||f.watch.court.map.localResident(person)<0)return false;
+        if(!(who instanceof Villager person)||f.watch.court.map.residence(person)<0)return false;
         var place=f.watch.court.map.home(who);
         return place!=null&&place.house()==0;
     }
@@ -568,6 +580,20 @@ final class FieldCommand {
         g.retry=now+8+Math.floorMod(g.post,5);
         if(o.task==Task.RELEASE&&center.distToCenterSqr(r.position())<8){
             release(r,g,READY);return;
+        }
+        if(g.mission!=0&&g.order==null){
+            var mission=army.mission(g.mission);
+            var depot=mission==null?null:mission.dock(f.sim);
+            if(depot!=null){
+                var at=new BlockPos(depot.x,depot.y,depot.z);
+                if(at.distToCenterSqr(r.position())<=16*16){
+                    if(Provision.arrived(world,r,at)){
+                        r.getNavigation().stop();g.stalls=0;g.state=ARRIVED;
+                    }else if(Provision.walk(world,r,at))g.state=MARCHING;
+                    else blocked(r,g,now);
+                    return;
+                }
+            }
         }
         var facing=Direction.from2DDataValue(o.facing);
         var goal=stand(r,g,center,facing,o);

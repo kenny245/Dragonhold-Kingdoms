@@ -138,7 +138,57 @@ final class ArmyWorld extends Farm {
         x.expect(x.m.foes(0,1)&&x.m.army.marches.get(0).stage==Expedition.Stage.CLOSED,"declaration and report reload");
         say("P5 campaign desk: 44 byte request, separate declaration and issue, replay, stale stock, independent recall and NBT PASS");
     }
+    private void columnTurn(){
+        x.f.field.remember();x.f.field.beforeTurn();
+        x.m.turn++;Expedition.advance(x.m,true);x.f.field.effects();
+    }
+    private void freight()throws Exception{
+        start();x.town.occupier=x.town.builder=0;x.cRefresh();
+        var stores=x.town.local;stores.grain=30;
+        var origin=x.at(-3,0,-3);var destination=x.at(9,0,-3);
+        for(var pos:List.of(origin,destination)){
+            x.w.setBlock(pos,Mint.GRANARY.get().defaultBlockState(),3);
+            stores.warehouse.add(Justice.FRONTIER+1,pos.asLong());
+        }
+        var bin=stores.warehouse.find(destination.asLong());
+        var step=x.at(-2,0,-3);
+        x.expect(x.watch.spawn(0,Human.GUARD,2008,step,step,false),"one porter on the roll");
+        var guard=x.watch.active.get(2008);x.expect(Life.managed(guard),"identified porter");
+        var desk=x.f.military.marches;
+        var query=new MarchWire.Request(773,0,MarchWire.Action.PREVIEW,MarchWire.Options.initial(-1,1));
+        var places=desk.request(x.hero,query).places().stream().filter(p->p.kind()==Expedition.Kind.DEPOT).toList();
+        x.expect(places.size()==2,"real depots on the private map");
+        var plan=new MarchWire.Options(places.get(0).id(),places.get(1).id(),-1,0,1,-1,Expedition.Duty.ESCORT,10,25,12,0,0);
+        var page=desk.request(x.hero,new MarchWire.Request(773,0,MarchWire.Action.PREVIEW,plan));
+        x.expect(page.check()==Expedition.Result.READY&&page.reserved()==14&&page.stock()==30,"actual store quote "+page.check());
+        var ack=sign(page,MarchWire.Action.ISSUE);
+        x.expect(ack.report()!=null&&ack.report().held()==14,"a single signed consignment");
+        var e=x.m.army.mission(ack.report().id());columnTurn();
+        x.expect(e.stage==Expedition.Stage.OUTBOUND&&stores.grain==16,"physical collection "+e.stage);
+        columnTurn();
+        x.expect(e.handed==0&&bin.bins[1]==0,"custody until the physical handoff");
+        for(int leg=0;leg<3;leg++){
+            var stop=leg==0?destination:origin;
+            for(int i=0;i<190&&!Provision.arrived(x.w,guard,stop);i++){
+                x.a.tableTime(x.w.getGameTime()+1);guard.tick();
+            }
+            columnTurn();
+            var row=x.m.army.roll.get(2008);
+            say("Escort leg "+leg+" "+guard.position()+" -> "+stop+" "+row.state+" "+e.stage+" "+e.result+
+                " reached="+e.dockReached+" blocked="+e.dockBlocked+" in bag="+e.supply()+" returned="+e.returned+
+                " nav="+guard.getNavigation().getTargetPos()+" stuck="+row.stalls+" grain="+stores.grain);
+            if(leg==0)x.expect(e.handed==12&&bin.bins[1]==12&&e.stage==Expedition.Stage.HOMEBOUND,
+                "actual intake after navigation, at "+guard.blockPosition()+" "+e.result);
+        }
+        x.expect(e.stage==Expedition.Stage.CLOSED&&e.returned==2&&stores.grain==30&&bin.bins[1]==12,"delivery and physical return");
+        x.saveAndReturn();
+        var list=x.m.army.reports;
+        x.expect(list.size()==1&&list.get(0).handed==12&&x.town.local.warehouse.find(destination.asLong()).bins[1]==12,
+            "escort proof and bay survived NBT");
+        say("P5.5 escort: loaded store 30, took 14, actual guard delivered 12, returned 2 and re-read both stores PASS");
+    }
     void march()throws Exception{
+        freight();
         signatures();
         start();
         x.town.occupier=x.town.builder=0;x.cRefresh();
