@@ -178,7 +178,7 @@ public final class Counters {
                 var bed=plan.beds.get(i);
                 if(!job(site,bed).equals(pos))continue;
                 if(!workplace(w,site,bed))return null;
-                var member=villager(w,w.book.tenant(site,i));
+                var member=keeper(w,site.key(),w.book.tenant(site,i));
                 int services=occupation(member,bed);
                 // Older capitals have no shop markers. Preserve public orders and local specialities.
                 if(site.house()<8&&site.type()==0){
@@ -219,8 +219,11 @@ public final class Counters {
     }
 
     private static int stall(CityPlan.Point mark){return (mark.district()+"/"+mark.id()).hashCode()&0x7fffffff;}
-    private static Villager villager(Watch w,UUID id){
-        return id!=null&&w.world.getEntity(id) instanceof Villager trader&&trader.isAlive()&&!trader.isTrading()?trader:null;
+    private static Villager keeper(Watch w,int site,UUID id){
+        // A military shift suspends retail without vacating the household.
+        // Use the same current licence as an encounter with the proprietor.
+        return id!=null&&w.world.getEntity(id) instanceof Villager trader&&trader.isAlive()&&!trader.isTrading()&&
+            w.court.map.residence(trader)==site?trader:null;
     }
     // Replacing the desk returns the click to vanilla. A blocked approach or
     // absent keeper only closes a desk that is still present.
@@ -235,7 +238,7 @@ public final class Counters {
     private static Villager staff(Watch w,Site site,CityPlan plan,CityPlan.Point mark){
         int i=plan.trader(mark);
         if(i<0||!workplace(w,site,plan.homes.get(i)))return null;
-        return villager(w,w.book.tenant(site,i));
+        return keeper(w,site.key(),w.book.tenant(site,i));
     }
 
     /** Bounded by the current district, once per second. Offer a walk target
@@ -304,7 +307,7 @@ public final class Counters {
     /** A household desk and a public stall run by the same keeper draw on the same stock. */
     private static Counter local(Watch w,Expanse.Town t,Site site,Blueprint.Bed home,int slot,int services,boolean ready){
         Villager keeper=ready&&workplace(w,site,home)&&!w.court.stopped(t)?
-                villager(w,w.book.household(t.id,slot)):null;
+                keeper(w,Justice.FRONTIER+t.id,w.book.household(t.id,slot)):null;
         if(keeper!=null&&t.layout!=0){
             var job=keeper.getBrain().getMemory(MemoryModuleType.JOB_SITE).orElse(null);
             if(job==null||job.dimension()!=w.world.dimension()||
