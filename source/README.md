@@ -1,3 +1,19 @@
+# 众生 · P5 / Living Realms · Forge 1.20.1
+
+本地开发构建 `1.2.53-p5-dev`，对应 [试玩指南](P5-PLAY.md) 和 [整合验收记录](P5-ACCEPTANCE.md)。使用 JDK 21 编译为 Java 17，先配置本版本的 `JAVA_HOME`、`DK_JAVA17_HOME`、`MC_HOME` 和 `DK_INSTANCE`。在此目录依次执行以下命令。
+
+```powershell
+python -B build.py inputs
+python -B build.py
+python -B tests/links.py
+```
+
+输出位于 `.build/DragonholdKingdoms-1.2.53-p5-dev-forge-1.20.1.jar`。商业档为第 6 版，商店协议 6，拓境账 21。构建不会自动安装。下文保留 1.2.53 正式版的依赖来源和旧流程，旧下载按钮、旧文件名与 SHA256SUMS 只对应正式基线。
+
+For P5, use the commands above with the matching game libraries and instance. Do not share a build directory between Minecraft versions. Use [the P5 migration steps](P5-PLAY.md#english-quick-start) before trying a historical world. Download links and checksums below refer to the previous release.
+
+---
+
 # 龙冠诸国 1.2.53 · Forge 1.20.1 适配版 / Forge 1.20.1 port
 
 [双版本下载 / Downloads](https://github.com/kenny245/Dragonhold-Kingdoms/releases/tag/v1.2.53) · [主线 1.18.2 / Mainline](https://github.com/kenny245/Dragonhold-Kingdoms/tree/v1.2.53/source) · [SHA-256](../SHA256SUMS) · [交易](P4-MARKET.md) · [升级与回退](P4-MIGRATION.md) · [MIT](LICENSE)

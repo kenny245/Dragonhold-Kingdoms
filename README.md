@@ -1,3 +1,11 @@
+# 《龙冠诸国》P5「众生」· Forge 1.20.1 开发分支
+
+[试玩与迁移](source/P5-PLAY.md) · [100 项验收与未覆盖内容](source/P5-ACCEPTANCE.md) · [构建](source/README.md) · [项目任务书](https://github.com/kenny245/Dragonhold-Kingdoms/issues/8)
+
+**仅供开发试玩。** 请使用独立游戏实例与全新世界，或按迁移说明转换已关闭的世界副本。P5 更改了人物、商铺、生产、营建和军令的存档格式。请完整保留升级前备份。本分支没有替换公开正式版。
+
+## 以下为原正式版基线说明
+
 # 龙冠诸国 · Dragonhold Kingdoms
 
 简体中文　·　[English](README.en.md)　·　[下载 1.2.53](https://github.com/kenny245/Dragonhold-Kingdoms/releases/tag/v1.2.53)　·　[SHA-256](SHA256SUMS)　·　[反馈问题](https://github.com/kenny245/Dragonhold-Kingdoms/issues)
