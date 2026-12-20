@@ -71,6 +71,7 @@ public final class Human extends Villager implements Uniform {
     Human[] party;
     long orderExpiry;
     int idle,stuck,seek;
+    private int skipped,retry;
     int arrows=32;
     boolean ranged(){return duty()==RANGER&&arrows>0;}
     Human(EntityType<? extends Human> type,Level level){
@@ -210,26 +211,43 @@ public final class Human extends Villager implements Uniform {
             setTarget(null);navigation.stop();target=null;
         }
         if(target!=null){
-            if((tickCount+getId())%35==0){
-                if(!getSensing().hasLineOfSight(target))stuck++;else stuck=0;
-                if(stuck>=4){setTarget(null);stuck=0;seek=50;navigation.stop();}
+            if((tickCount+getId())%35==0&&!order.hunting()){
+                var path=navigation.getPath();
+                boolean hitting=ranged()?distanceToSqr(target)<=15*15:
+                    getLastHurtMob()==target&&tickCount-getLastHurtMobTimestamp()<=35;
+                boolean blocked=!getSensing().hasLineOfSight(target)||
+                    !hitting&&(navigation.isDone()||path!=null&&!path.canReach());
+                stuck=blocked?stuck+1:0;
+                if(stuck>=4){
+                    // A visible flyer or a mob behind a fence cannot monopolize a post.
+                    skipped=target.getId();retry=tickCount+60;
+                    setTarget(null);navigation.stop();target=null;seek=0;
+                }
             }
-            return;
+            // Actual harm resets seek, allowing a fresh rescue to interrupt a chase.
+            if(target!=null&&(seek>0||target instanceof Player||court.attacked(target,house())))return;
         }
         if(--seek<=0){
             seek=8+Math.floorMod(getId(),6);
             double rad=sortie?23:22;
             LivingEntity choice=null;
             double d=rad*rad;
+            boolean defending=target!=null;
             for(var mob:level.getEntitiesOfClass(LivingEntity.class,getBoundingBox().inflate(rad,14,rad),this::opponent)){
+                if(mob.getId()==skipped&&tickCount<retry)continue;
                 double check=distanceToSqr(mob);
-                if(check<d&&nearRoute(mob)&&canAttack(mob)&&getSensing().hasLineOfSight(mob)){choice=mob;d=check;}
+                boolean urgent=court.attacked(mob,house());
+                if(check>=rad*rad||defending&&!urgent||urgent==defending&&check>=d)continue;
+                if(nearRoute(mob)&&canAttack(mob)&&getSensing().hasLineOfSight(mob)){
+                    choice=mob;d=check;defending=urgent;
+                }
             }
             if(choice!=null){
                 setTarget(choice);navigation.stop();stuck=0;
                 if(sortie&&choice instanceof Human other&&other.guard())Watch.engaged(this,other);
                 return;
             }
+            if(target!=null)return;
         }
         if(order.move(this))return;
         if(--idle>0||!navigation.isDone())return;

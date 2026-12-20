@@ -60,13 +60,15 @@ final class Parley {
         var t=site<Justice.FRONTIER?null:f.sim.town(site-Justice.FRONTIER);
         return ((long)f.sim.realms[0].peers.line.seal<<32)|(t==null?0L:Integer.toUnsignedLong(t.seal));
     }
+    private static boolean commands(Court c,ServerPlayer p,LivingEntity v,Justice.Place at){
+        return at!=null&&at.house()==0&&!v.isBaby()&&orders(c,p);
+    }
     private static int flags(Court c,ServerPlayer p,LivingEntity v,Justice.Place at){
         int flags=v.getHealth()<v.getMaxHealth()?HURT:0;
         if(Human.guard(v))flags|=GUARD;
         if(watchable(v))flags|=CIVIL;
-        if(at!=null&&at.house()==0&&!v.isBaby()&&orders(c,p))flags|=ORDERS;
-        if(civilian(v)&&((Villager)v).getVillagerData().getProfession()!=VillagerProfession.NONE&&
-            ((Villager)v).getVillagerData().getProfession()!=VillagerProfession.NITWIT)flags|=TRADE;
+        if(commands(c,p,v,at))flags|=ORDERS;
+        if(civilian(v)&&Commerce.market(c.world).canOffer(c,p,(Villager)v))flags|=TRADE;
         return flags;
     }
     private static String clip(String s,int limit){
@@ -92,15 +94,16 @@ final class Parley {
     private static Page display(Court c,ServerPlayer p,LivingEntity v,long session,long from,Reply reply,PrivateTrade.Plan plan,long id){
         var at=c.map.home(v);int site=at==null?-1:at.key();
         boolean blocked=reply==Reply.UNSAFE||reply==Reply.ASLEEP||reply==Reply.FORBIDDEN||reply==Reply.EXPIRED||reply==Reply.AWAY;
+        int actions=blocked?0:flags(c,p,v,at);
         String story="";
         if(!blocked){
             Life.face(v,p);
-            if(reply==Reply.WORK)story=Life.work((Human)v,p,c);
+            if(reply==Reply.WORK)story=Life.work((Human)v,p,c,(actions&TRADE)!=0);
             else if(reply==Reply.NEWS)story=Life.news((Human)v,p,c);
             else story=Life.story(v,p);
             if(reply==Reply.GREET&&id==0)id=PrivateTrade.remembered(v,p);
         }
-        var page=new Page(session,token(),from,v.getId(),v.getUUID(),blocked?0:flags(c,p,v,at),site,
+        var page=new Page(session,token(),from,v.getId(),v.getUUID(),actions,site,
             at==null?"":clip(at.label(),48),reply,clip(story,200),plan==null?0:plan.given(),plan==null?0:plan.count(),
             plan==null?0:plan.received(),new Tray(p).total(),id);
         if(!blocked)visits.put(p,new Visit(page,c.time()+LIFETIME,seal(c,site),plan));
@@ -135,8 +138,7 @@ final class Parley {
         Reply reply=barrier(c,p,v);
         if(c.time()>=visit.ends)reply=Reply.EXPIRED;
         var at=c.map.home(v);
-        boolean royal=page.has(ORDERS)&&at!=null&&page.site()==at.key()&&visit.seal==seal(c,page.site())&&
-            (flags(c,p,v,at)&ORDERS)!=0;
+        boolean royal=page.has(ORDERS)&&commands(c,p,v,at)&&page.site()==at.key()&&visit.seal==seal(c,page.site());
         PrivateTrade.Plan preview=null;
         long receipt=0;
         if(reply==null)switch(intent.act()){
@@ -145,7 +147,7 @@ final class Parley {
             case SHOP->{
                 // A keeper may be real while this customer is refused.
                 // Only leave the conversation once a shop session exists.
-                if(Commerce.offer(c,p,v)&&Commerce.market(c.world).session(p)!=null)return null;
+                if(page.has(TRADE)&&Commerce.offer(c,p,v)&&Commerce.market(c.world).session(p)!=null)return null;
                 reply=Reply.NO_SHOP;
             }
             case COMFORT,PRAISE,SCOLD,CHAT->{

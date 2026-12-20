@@ -193,7 +193,8 @@ final class Court implements Justice.Sink {
             var home=map.home(victim);
             if(source==null||home==null||source==victim||home.house()==Crown.WOLVES)continue;
             threats.put(source.getUUID(),new Threat(home.house(),home.key(),time()+600,wildDragon(source)));
-            for(var r:watch.active.values())if(r.house()==home.house()&&r.distanceToSqr(victim)<26*26)r.seek=0;
+            for(var r:world.getEntitiesOfClass(Human.class,victim.getBoundingBox().inflate(26),
+                    h->h.guard()&&h.house()==home.house()&&h.distanceToSqr(victim)<26*26))r.seek=0;
         }
         assaults.clear();
     }
