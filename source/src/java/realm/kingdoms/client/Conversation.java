@@ -1,8 +1,8 @@
 package realm.kingdoms.client;
 
 import java.util.*;
-import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
@@ -14,7 +14,8 @@ import org.lwjgl.glfw.GLFW;
 import realm.kingdoms.*;
 import static realm.kingdoms.ParleyWire.*;
 
-/** Keep the actual world visible, including departures and interruptions. */
+/** Frameless immersive NPC interaction: floating options on the left of the
+ * character and a lightweight cinematic subtitle ribbon near the bottom. */
 public final class Conversation extends PaperScreen {
     private Page page;
     private Act waiting;
@@ -22,11 +23,13 @@ public final class Conversation extends PaperScreen {
     private boolean leaving;
     private final LivingEntity person;
     private Regency back;
+    private final List<Runnable> quick=new ArrayList<>();
     private static String talk(String key,Object... args){return word("talk."+key,args);}
     private Conversation(Page page,LivingEntity person){
         super(talk("title"));this.page=page;this.person=person;
         slot=Minecraft.getInstance().player.getInventory().selected;
     }
+    @Override boolean framed(){return false;}
     public static void receive(Page page){
         var mc=Minecraft.getInstance();
         if(mc.player==null||!mc.player.isAlive()||mc.level==null||mc.level.dimension()!=Level.OVERWORLD)return;
@@ -92,7 +95,7 @@ public final class Conversation extends PaperScreen {
             if(!minecraft.player.getInventory().getItem(candidate).isEmpty()){slot=candidate;count=1;return;}
         }
     }
-    private void change(int delta){count=Math.max(1,Math.min(Math.min(64,item().getCount()),count+delta));}
+    private void change(int delta){count=Math.max(1,Math.min(Math.min(64,Math.max(1,item().getCount())),count+delta));}
     private void request(Act act){
         if(waiting!=null)return;
         waiting=act;age=0;clearFocus();ask(page,act,slot,count);
@@ -106,43 +109,54 @@ public final class Conversation extends PaperScreen {
         if(page.reply()==Reply.HELP||page.reply()==Reply.RELAY||page.reply()==Reply.WORK||page.reply()==Reply.NEWS||page.reply()==Reply.FAMILY||page.reply()==Reply.GREET){
             if(!page.story().isBlank())answer=page.reply()==Reply.GREET&&page.receipt()!=0?answer+" "+page.story():page.story();
         }
-        if(page.receipt()!=0&&page.reply()!=Reply.GREET)answer+="  "+talk("receipt",page.receipt());
+        if(page.receipt()!=0&&page.reply()!=Reply.GREET)answer+="  ·  "+talk("receipt",page.receipt());
         return answer;
     }
-    private int n;
-    private void option(GuiGraphics g,String name,Runnable choose){
-        int col=n%2,row=n/2;n++;
-        button(g,318+col*102,158+row*25,98,21,name,false,waiting==null?choose:null);
+
+    private int rowY;
+    private void option(GuiGraphics g,String name,String suffix,boolean highlight,Runnable choose){
+        Runnable act=waiting==null?choose:null;
+        String num="";
+        if(act!=null&&quick.size()<9){
+            quick.add(act);num=String.valueOf(quick.size());
+        }
+        pillLeft(g,18,rowY,152,18,num,name,suffix,highlight,act);
+        rowY+=20;
     }
-    private void offer(GuiGraphics g,Act action){option(g,talk("act."+action.name().toLowerCase(Locale.ROOT)),()->request(action));}
+    private void offer(GuiGraphics g,Act action){
+        option(g,talk("act."+action.name().toLowerCase(Locale.ROOT)),"",action==Act.CONFIRM,()->request(action));
+    }
     private void actions(GuiGraphics g){
-        n=0;
+        rowY=63;quick.clear();
         if(page.reply()==Reply.ASLEEP||page.reply()==Reply.FORBIDDEN||page.reply()==Reply.UNSAFE||
            page.reply()==Reply.EXPIRED||page.reply()==Reply.AWAY){
-            option(g,talk("leave"),this::onClose);return;
+            option(g,talk("leave"),"",false,this::onClose);return;
         }
         if(page.pending()){
-            offer(g,Act.CONFIRM);option(g,talk("cancel"),()->request(Act.NEWS));return;
+            offer(g,Act.CONFIRM);
+            option(g,talk("cancel"),"",false,()->request(Act.NEWS));
+            return;
         }
+        if(section!=0)option(g,"‹ "+talk("back"),"",false,()->{section=0;clearFocus();});
         switch(section){
             case 0->{
-                offer(g,Act.WORK);offer(g,Act.NEWS);
-                option(g,talk("chat"),()->section=1);option(g,talk("exchange"),()->section=2);
+                offer(g,Act.WORK);
+                offer(g,Act.NEWS);
+                option(g,talk("chat"),"›",false,()->{section=1;clearFocus();});
+                option(g,talk("exchange"),"›",false,()->{section=2;clearFocus();});
                 if(page.has(TRADE))offer(g,Act.SHOP);
-                if(page.has(ORDERS)&&Chronicle.current!=null)option(g,talk("build"),()->{
+                if(page.has(ORDERS)&&Chronicle.current!=null)option(g,talk("build"),"›",false,()->{
                     leaving=true;Planner.open(this,person.blockPosition());
                 });
-                if(page.has(GUARD)&&page.has(ORDERS))option(g,talk("command"),()->{
+                if(page.has(GUARD)&&page.has(ORDERS))option(g,talk("command"),"›",false,()->{
                     leaving=true;WarRoom.open(this,person.getId(),page.site());
                 });
-                if(page.has(CIVIL)&&page.has(ORDERS))option(g,talk("duty"),()->section=3);
+                if(page.has(CIVIL)&&page.has(ORDERS))option(g,talk("duty"),"›",false,()->{section=3;clearFocus();});
             }
             case 1->{
                 offer(g,Act.CHAT);offer(g,Act.COMFORT);offer(g,Act.PRAISE);offer(g,Act.SCOLD);offer(g,Act.FAMILY);offer(g,Act.HELP);
             }
             case 2->{
-                option(g,talk("prev"),()->step(-1));option(g,talk("next"),()->step(1));
-                option(g,talk("less"),()->change(-1));option(g,talk("more"),()->change(1));
                 offer(g,Act.GIFT);offer(g,Act.SWAP);
                 if(page.has(HURT))offer(g,Act.HEAL);
                 if(page.has(ORDERS))offer(g,Act.REWARD);
@@ -155,39 +169,77 @@ public final class Conversation extends PaperScreen {
         else if(section!=0){section=0;clearFocus();}
         else onClose();
     }
+    private void handStrip(GuiGraphics g){
+        var held=item();
+        int x=18,y=167,w=220,h=54;
+        hudPanel(g,x,y,w,h);
+        rect(g,x+6,y+6,22,22,0xcc140d08);frame(g,x+6,y+6,22,22,0xff8b6238);
+        if(!held.isEmpty())itemIcon(g,held,x+9,y+9);
+        String label=held.isEmpty()?talk("empty_slot",slot+1):talk("slot",slot+1,held.getHoverName().getString(),held.getCount());
+        line(g,label,x+33,y+7,w-40,0xffffefd4);
+        String detail=held.isEmpty()?talk("items"):talk("giving",count,held.getHoverName().getString());
+        line(g,detail,x+33,y+19,w-40,held.isEmpty()?0xffbfa78a:GOLD);
+        pill(g,x+6,y+33,44,16,"‹",false,false,()->step(-1));
+        pill(g,x+53,y+33,44,16,"›",false,false,()->step(1));
+        pill(g,x+103,y+33,36,16,talk("less"),false,false,held.isEmpty()?null:()->change(-1));
+        pill(g,x+142,y+33,28,16,""+count,true,false,null);
+        pill(g,x+173,y+33,41,16,talk("more"),false,false,held.isEmpty()?null:()->change(1));
+    }
     @Override void paint(GuiGraphics g,float partial){
-        rect(g,3,37,302,237,0x1810272b);rect(g,305,37,232,237,OAK);
         String job=role(person),name=nameOnly(person.getDisplayName().getString(),job);
         String place=page.site()>=0&&page.site()<33&&I18n.exists("dragonkingdoms.atlas.place."+page.site())?
             AtlasNames.tr("place."+page.site()):page.place();
-        line(g,talk("title")+(place.isEmpty()?"":"  /  "+place),38,15,300,PALE);
-        line(g,talk("coins",page.wallet()),343,15,108,GOLD);
-        button(g,454,10,74,section!=0||page.pending()?talk("back"):talk("leave"),this::back);
-        String spot=person.blockPosition().toShortString();
-        rect(g,10,45,Math.min(260,font.width(spot)+16),19,0xdb382414);rect(g,10,45,3,19,GOLD);
-        line(g,spot,18,51,245,PALE);
-        paper(g,308,40,226,231);
-        line(g,name,318,52,202,INK);line(g,(name.equals(job)?talk("resident"):job)+(page.has(HURT)?"  /  "+talk("hurt"):""),318,67,202,SOFT);
-        rect(g,318,82,202,1,BRASS);
-        var lines=font.split(Component.literal(speech()),200);
-        int pages=Math.max(1,(lines.size()+3)/4);textPage=Math.floorMod(textPage,pages);
-        for(int i=0;i<4&&i+textPage*4<lines.size();i++)g.drawString(font,lines.get(i+textPage*4),318,89+i*12,INK,false);
-        if(pages>1)button(g,318,136,202,16,talk("continue",textPage+1,pages),false,()->textPage++);
-        else rect(g,318,146,202,1,BRASS);
+
+        // Top-right light HUD controls (purse + farewell)
+        String purse=talk("coins",page.wallet());
+        int pw=Math.max(66,font.width(purse)+16);
+        hudPanel(g,458-pw,8,pw,19);
+        center(g,purse,460-pw,13,pw-4,GOLD);
+        pill(g,462,8,68,19,section!=0||page.pending()?talk("back"):talk("leave"),false,false,this::back);
+
+        // Left-of-NPC floating nameplate
+        hudPanel(g,18,24,152,35);
+        rect(g,19,25,3,33,page.has(HURT)?0xffd9534f:GOLD);
+        line(g,name,27,29,137,0xfffff4da);
+        String sub=(name.equals(job)?talk("resident"):job)+(place.isEmpty()?"":" · "+place)+(page.has(HURT)?" · "+talk("hurt"):"");
+        line(g,sub,27,44,137,page.has(HURT)?0xffff9b93:0xffd4ba96);
+
+        // Left-of-NPC vertical floating action pills
         actions(g);
-        var held=item();
-        if(section==2){
-            rect(g,10,206,286,59,0xe3291b10);
-            paragraph(g,talk("items"),18,214,268,3,PALE);
-            if(!held.isEmpty())line(g,talk("giving",count,held.getHoverName().getString()),18,251,268,GOLD);
+
+        // Compact floating item selector when exchanging items
+        if(section==2&&!page.pending())handStrip(g);
+
+        // Bottom lightweight cinematic subtitle ribbon (above vanilla hotbar)
+        int sx=64,sy=228,sw=412,sh=44;
+        hudPanel(g,sx,sy,sw,sh);
+        rect(g,sx+1,sy+sh-2,sw-2,1,0x55d8aa64);
+        String spoken=speech();
+        var caption=Component.literal(name).withStyle(s->s.withColor(0xffe8bc6b))
+            .append(Component.literal("  ").withStyle(s->s.withColor(0xfff8ebd2)))
+            .append(Component.literal(spoken).withStyle(s->s.withColor(0xfff8ebd2)));
+        var lines=font.split(caption,sw-22);
+        if(lines.size()>3)lines=font.split(caption,sw-94);
+        int pages=Math.max(1,(lines.size()+2)/3);
+        textPage=Math.floorMod(textPage,pages);
+        int visible=Math.min(3,lines.size()-textPage*3);
+        int startY=sy+(visible==1?17:visible==2?11:5);
+        for(int i=0;i<visible;i++){
+            g.drawString(font,lines.get(i+textPage*3),sx+11,startY+i*12,0xfff8ebd2,false);
         }
-        String selected=held.isEmpty()?talk("empty_slot",slot+1):talk("slot",slot+1,held.getHoverName().getString(),held.getCount());
-        line(g,selected,12,282,358,PALE);
-        line(g,talk("keys"),376,282,155,GOLD);
+        if(pages>1)pill(g,sx+sw-78,sy+sh-19,72,15,talk("continue",textPage+1,pages),false,false,()->textPage++);
+
+        // Subtle quiet key hint
+        center(g,talk("short_keys"),sx,275,sw,0xccdbc7a8);
     }
     @Override public boolean keyPressed(int key,int scan,int mods){
         if(Compass.key!=null&&Compass.key.matches(key,scan)){onClose();return true;}
         if(key==GLFW.GLFW_KEY_ESCAPE||key==GLFW.GLFW_KEY_BACKSPACE){back();return true;}
+        if(key==GLFW.GLFW_KEY_UP||key==GLFW.GLFW_KEY_DOWN){focusStep(key==GLFW.GLFW_KEY_UP?-1:1);return true;}
+        if(key>=GLFW.GLFW_KEY_1&&key<=GLFW.GLFW_KEY_9){
+            int idx=key-GLFW.GLFW_KEY_1;
+            if(idx<quick.size()){clearFocus();Compass.turn();quick.get(idx).run();return true;}
+        }
         if(section==2&&(key==GLFW.GLFW_KEY_LEFT||key==GLFW.GLFW_KEY_RIGHT)){step(key==GLFW.GLFW_KEY_LEFT?-1:1);return true;}
         return super.keyPressed(key,scan,mods);
     }

@@ -1,0 +1,11 @@
+{
+ "type": "minecraft:crafting_shapeless",
+ "ingredients": [
+  { "item": "minecraft:book" },
+  { "item": "minecraft:feather" }
+ ],
+ "result": {
+  "item": "dragonkingdoms:royal_codex",
+  "count": 1
+ }
+}

@@ -35,6 +35,22 @@ final class Mint {
             lines.add(Component.translatable("dragonkingdoms.chart.trade").withStyle(ChatFormatting.GRAY));
         }
     });
+    private static final String CODEX_GIVEN="DragonholdCodexGiven";
+    static final RegistryObject<Item> CODEX=ITEMS.register("royal_codex",()->new Item(new Item.Properties().stacksTo(1).rarity(Rarity.UNCOMMON)){
+        @Override public boolean isFoil(ItemStack stack){return true;}
+        @Override public net.minecraft.world.InteractionResultHolder<ItemStack> use(Level world,net.minecraft.world.entity.player.Player user,net.minecraft.world.InteractionHand hand){
+            if(world.isClientSide){
+                user.playSound(net.minecraft.sounds.SoundEvents.BOOK_PAGE_TURN,.85f,1.15f);
+                net.minecraftforge.fml.DistExecutor.unsafeRunWhenOn(net.minecraftforge.api.distmarker.Dist.CLIENT,
+                    ()->()->realm.kingdoms.client.CodexScreen.open());
+            }
+            return net.minecraft.world.InteractionResultHolder.sidedSuccess(user.getItemInHand(hand),world.isClientSide);
+        }
+        @Override public void appendHoverText(ItemStack item,Level world,List<Component> lines,TooltipFlag flag){
+            lines.add(Component.translatable("dragonkingdoms.codex.tip1").withStyle(ChatFormatting.GOLD));
+            lines.add(Component.translatable("dragonkingdoms.codex.tip2").withStyle(ChatFormatting.GRAY));
+        }
+    });
     private static final List<RegistryObject<Item>> COINS=List.of(COPPER,SILVER,GOLD);
     private static final List<RegistryObject<Item>> SAMPLES=List.of(
         tile("beam_cap",SoundType.WOOD),tile("frost_shingle",SoundType.WOOD),
@@ -47,10 +63,21 @@ final class Mint {
 
     static void register(IEventBus bus){
         BLOCKS.register(bus);ITEMS.register(bus);bus.addListener(Mint::tabs);
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(Mint::grantCodex);
+    }
+    private static void grantCodex(net.minecraftforge.event.entity.player.PlayerEvent.PlayerLoggedInEvent event){
+        if(!(event.getEntity() instanceof net.minecraft.server.level.ServerPlayer p))return;
+        var root=p.getPersistentData();
+        var persisted=root.getCompound(net.minecraft.world.entity.player.Player.PERSISTED_NBT_TAG);
+        if(persisted.getBoolean(CODEX_GIVEN))return;
+        persisted.putBoolean(CODEX_GIVEN,true);
+        root.put(net.minecraft.world.entity.player.Player.PERSISTED_NBT_TAG,persisted);
+        var book=new ItemStack(CODEX.get());
+        if(!p.getInventory().add(book))p.drop(book,false);
     }
     private static void tabs(BuildCreativeModeTabContentsEvent event){
         if(event.getTabKey()==CreativeModeTabs.INGREDIENTS)COINS.forEach(event::accept);
-        if(event.getTabKey()==CreativeModeTabs.TOOLS_AND_UTILITIES)event.accept(CHART);
+        if(event.getTabKey()==CreativeModeTabs.TOOLS_AND_UTILITIES){event.accept(CODEX);event.accept(CHART);}
         if(event.getTabKey()==CreativeModeTabs.BUILDING_BLOCKS)SAMPLES.forEach(event::accept);
     }
     static Item decoration(int house,int style){
