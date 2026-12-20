@@ -126,5 +126,22 @@ final class LivingChecks {
         s.after(1);s.w.tickNonPassenger(baby);
         s.ok(original.equals(baby.getUUID())&&!baby.isBaby()&&Counters.personal(c,baby)!=null,"adult apprentice keeps own identity");
         say("Families: no room/no provisions/paid birth/kinship/no child work/age boundary PASS");
+        s.ok(mason.person.memory.find(p.getUUID())==null,"no shared relationship");
+        Life.gift(b,p);
+        s.ok(Life.story(b,p).contains("remember")||Life.story(b,p).contains("帮过"),"recipient recognises donor");
+        s.ok(!Life.story(mason,p).contains("remember")&&!Life.story(mason,p).contains("帮过"),"stranger knows nothing");
+        b.person.body.hungry=true;b.person.body.energy=290;
+        mason.getInventory().addItem(new ItemStack(Items.BREAD,1));
+        baby.day.greetAt=Long.MAX_VALUE;
+        b.day.greetAt=mason.day.greetAt=0;
+        long date=s.w.getGameTime();
+        s.ok(Meeting.invite(watch,b,date)&&b.day.meeting==mason.day.meeting,"one shared reservation");
+        s.ok(!Meeting.invite(watch,mason,date),"no second invitation");
+        var meeting=b.day.meeting;
+        meeting.step(watch,b,date);meeting.step(watch,mason,date);
+        s.after(46);meeting.step(watch,b,s.w.getGameTime());
+        s.ok(b.getInventory().countItem(Items.BREAD)==1&&mason.getInventory().isEmpty()&&
+            b.person.body.energy==290&&b.day.meeting==null&&mason.day.meeting==null,"neighbour helps, no instant nutrition");
+        say("MEM: remembered donor, stranger, reciprocal invitation, gift distinct from eating PASS");
     }
 }

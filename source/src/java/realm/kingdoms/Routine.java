@@ -19,6 +19,8 @@ final class Routine {
     int trip, eating;
     long next, began, routeAt, safeAfter, askAfter, visitUntil, sleepAfter;
     UUID visitor;
+    Meeting meeting;
+    long greetAt,restUntil;
     Body.Effort doing(Human h){
         if(h.isSleeping()||action==SLEEP&&h.person!=null&&h.person.home!=0&&
                 BlockPos.of(h.person.home).distToCenterSqr(h.position())<=12)return Body.Effort.SLEEP;
@@ -119,7 +121,7 @@ final class Routine {
         if(now<safeAfter||b.startled)return COVER;
         if((b.hungry||eating>0)&&now>=askAfter)return EAT;
         if((night||b.sleepy)&&now>=sleepAfter)return SLEEP;
-        if(b.tired||b.pain>=500||night)return REST;
+        if(b.tired||b.pain>=500||night||now<restUntil)return REST;
         if(h.person.sentUntil>now)return BUILD;
         if(h.isBaby())return WALK;
         var traits=h.person.traits();
@@ -146,7 +148,10 @@ final class Routine {
                 h.stopSleeping();
             else return;
         }
-        if(now>=safeAfter&&!b.startled&&receive(w,h,now))return;
+        if(now>=safeAfter&&!b.startled&&receive(w,h,now)){
+            if(meeting!=null)meeting.cancel(now);
+            return;
+        }
         if(now>=safeAfter&&Math.floorMod(h.tickCount/20+salt,3)==0){
             for(var m:w.world.getEntitiesOfClass(Mob.class,h.getBoundingBox().inflate(10,5,10),
                     v->v!=h&&v.isAlive()&&(v.getTarget()==h||Human.hostileMob(v)))){
@@ -155,7 +160,12 @@ final class Routine {
             }
         }
         if(w.court.response.unsafe(h.blockPosition()))safeAfter=Math.max(safeAfter,now+45);
-        if(now<safeAfter||b.startled){avoid(w,h,now);return;}
+        if(now<safeAfter||b.startled){
+            if(meeting!=null)meeting.cancel(now);
+            avoid(w,h,now);return;
+        }
+        if(meeting!=null&&meeting.step(w,h,now))return;
+        if(!shift&&!night&&!b.sleepy&&Meeting.invite(w,h,now))return;
         var selected=choose(h,now,shift,night);
         set(w,h,selected,now);
         double speed=b.energy<200||b.pain>=280?.57:.76;
@@ -172,6 +182,7 @@ final class Routine {
                     w.streets.walk(w,h,at,speed,1);
             }
             case WORK -> {
+                if(Provision.work(w.world,h))return;
                 var post=Streets.address(h,false);
                 if(post!=null&&post.distToCenterSqr(h.position())>8&&h.getNavigation().isDone())
                     w.streets.walk(w,h,post,speed,2);
