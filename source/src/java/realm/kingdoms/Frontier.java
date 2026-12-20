@@ -143,7 +143,9 @@ final class Frontier {
     void casualty(LivingEntity body,DamageSource source){
         buildings.death(body);
         if(body instanceof Human p&&p.crew())workers.casualty(p);
-        if(body instanceof net.minecraft.world.entity.npc.Villager v&&!Human.guard(body)&&!Human.crew(body))lostHome(v);
+        // A civilian enlisted for a shift keeps the household. Death on
+        // watch must open that vacancy, not charge a second garrison post.
+        if(body instanceof net.minecraft.world.entity.npc.Villager v&&(!(v instanceof Human h)||h.resident()))lostHome(v);
         if(body.level!=world)return;
         var cause=source.getEntity();
         if(cause==null)return;

@@ -90,5 +90,15 @@ final class ObserverChecks {
         var sale=shop.act(p,new TradeView.Request(view.session(),view.token(),k,1),Counters.personal(s.c,v));
         s.ok(sale.status()==TradeStatus.SOLD&&p.getInventory().countItem(Items.CARROT)==8,"fresh sale outside home");
         say("P5 observer distant seller, interrupted quote, identity, rechecking and resumed sale PASS");
+        var frontier=new Frontier(s.watch,s.w);FrontierWorld.put(s.watch,"frontier",frontier);
+        s.ok(s.watch.book.tenant(place,5).equals(v.getUUID())&&Life.enlist(v,300),"watch assigned to registered occupant");
+        var identity=v.getUUID();
+        v.invulnerableTime=0;
+        v.hurt(DamageSource.OUT_OF_WORLD,1000);s.after(1);
+        s.ok(v.isDeadOrDying()&&!s.watch.book.people.get(identity).living(),"confirmed watch death");
+        var restored=Census.read(s.watch.book.save(new CompoundTag()));
+        s.ok(restored.tenant(place,5)==null&&!restored.people.get(identity).living()&&
+            !restored.depleted(-1,s.c.time())&&!restored.unknown(),"vacancy once, no fictitious soldier vacancy after reload");
+        say("P5 observer death on a temporary shift vacates the original home once PASS");
     }
 }
