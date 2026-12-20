@@ -27,7 +27,7 @@ public final class WarRoom extends AtlasCanvas {
     }
     public static void open(Screen back,int entityId,int siteKey){
         var screen=new WarRoom(back,entityId,siteKey);
-        if(siteKey>=0){SandTable.open(screen,siteKey,1);return;}
+        if(entityId<0&&siteKey>=0){SandTable.open(screen,siteKey,1);return;}
         Minecraft.getInstance().setScreen(screen);
     }
     @Override protected void init(){super.init();read(page==null?0:page.page(),entity);}
