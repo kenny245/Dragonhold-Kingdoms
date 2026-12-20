@@ -20,14 +20,15 @@ final class GuardOrder {
     BlockPos aim;
     long ends,seen;
     int limit,delay;
-    boolean troop,postedOnly;
+    boolean troop,postedOnly,wartime;
     boolean hunting(){return job==Job.HUNT||job==Job.STOP||job==Job.INSURGENT;}
     boolean enforcing(Player p){return target!=null&&target.equals(p.getUUID())&&
             (hunting()||job==Job.SEARCH||job==Job.COVER);}
     boolean permitted(Human r,Player p){
+        if(wartime&&!Watch.foes(r.level(),r.house(),Crown.HOME))return false;
         if(!hunting()||!enforcing(p)||!(p instanceof ServerPlayer sp)||!Court.actual(sp)||
                 r.level().getGameTime()>ends||!inside(r,p.blockPosition(),limit)||r.distanceToSqr(p)>34*34)return false;
-        return r.getSensing().hasLineOfSight(p)&&(!p.isInvisible()||r.distanceToSqr(p)<8);
+        return Court.sees(r,p,34);
     }
     static boolean inside(Human r,BlockPos at,int limit){
         double d=limit*limit;
@@ -46,10 +47,10 @@ final class GuardOrder {
         aim=pos.immutable();target=null;ends=until;
         mark(r,next);
     }
-    void pursue(Human r,ServerPlayer p,long now,int leash,boolean cover,boolean rebel){
+    void pursue(Human r,ServerPlayer p,long now,int leash,boolean cover,boolean rebel,boolean war){
         if(!inside(r,p.blockPosition(),leash)||!Court.sees(r,p,34))return;
         boolean changed=!hunting()||!p.getUUID().equals(target);
-        target=p.getUUID();seen=now;ends=now+17;limit=leash;postedOnly=cover;
+        wartime=war;target=p.getUUID();seen=now;ends=now+17;limit=leash;postedOnly=cover;
         aim=p.blockPosition().immutable();
         mark(r,rebel?Job.INSURGENT:leash>32?Job.HUNT:Job.STOP);
         if(changed||r.getTarget()!=p){r.getNavigation().stop();r.setTarget(p);}

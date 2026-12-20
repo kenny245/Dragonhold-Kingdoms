@@ -94,6 +94,7 @@ final class RoyalText {
             case DISTANT->"The route is too long";
             case BESIEGED->"Supplies reserved for a siege";
             case RESOLVE->"The dispute is too recent for a truce";
+            case REGICIDE->"A sovereign was slain; war declared";
         };
     }
     static String result(Result r){

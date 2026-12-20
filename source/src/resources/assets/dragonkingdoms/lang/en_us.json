@@ -638,6 +638,7 @@
  "dragonkingdoms.relief.advice.testimony": "A witness is still reporting to town — wait a moment.",
  "dragonkingdoms.relief.advice.cooldown": "Wait %s s before offering the next relief payment.",
  "dragonkingdoms.relief.advice.emeralds": "Needs %s emeralds (you have %s).",
+ "dragonkingdoms.relief.advice.town": "Approach a peaceful town (your own or a friendly market) to dispatch relief.",
  "dragonkingdoms.atlas.desk.law.title": "Dragonhold Kingdoms · Relations",
  "dragonkingdoms.atlas.desk.law.pending": "Loading relations… Press R to go back",
  "dragonkingdoms.atlas.desk.law.side": "Realms",

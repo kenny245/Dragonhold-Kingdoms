@@ -70,8 +70,8 @@ final class DeskChecks {
                 var result=new Recovery(kind,amount);
                 wire.clear();result.write(wire);
                 check(wire.readableBytes()<=10&&Recovery.read(wire).equals(result)&&!wire.isReadable());
-                var message=(net.minecraft.network.chat.contents.TranslatableContents)result.message().getContents();
-                System.out.println(message.getKey()+" "+message.getArgs().length);
+                var content=(net.minecraft.network.chat.contents.TranslatableContents)result.message().getContents();
+                System.out.println(content.getKey()+" "+content.getArgs().length);
             }
             wire.clear();wire.writeByte(Advice.values().length);wire.writeVarLong(0);reject(wire,()->Recovery.read(wire));
             wire.writeByte(Advice.COOLDOWN.ordinal());wire.writeVarLong(-1);reject(wire,()->Recovery.read(wire));

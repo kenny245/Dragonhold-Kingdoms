@@ -18,7 +18,7 @@ public record Reputation(int current,int seat,String news,List<Row> rows){
     /** Public decisions only. The client neither parses court prose nor advances its own timer. */
     public enum Advice {
         HELP, INACTIVE, REBELLION, RIOT, CALM, THRIVING, WOLVES, COMPENSATE, DONATE,
-        HOST, SURVIVAL, COMBAT, PURSUIT, CLEAR, TESTIMONY, COOLDOWN, EMERALDS
+        HOST, SURVIVAL, COMBAT, PURSUIT, CLEAR, TESTIMONY, COOLDOWN, EMERALDS, TOWN
     }
     public record Recovery(Advice kind,long value){
         Recovery(Advice kind){this(kind,0);}
@@ -103,7 +103,7 @@ public record Reputation(int current,int seat,String news,List<Row> rows){
         }
     }
     private static final SimpleChannel BUS=NetworkRegistry.newSimpleChannel(
-            ResourceLocation.tryParse(Kingdoms.ID+":accord"),()->"4","4"::equals,"4"::equals);
+            ResourceLocation.tryParse(Kingdoms.ID+":accord"),()->"5","5"::equals,"5"::equals);
     public static volatile Reputation currentBook;
     static void register(){
         BUS.registerMessage(0,Reputation.class,Reputation::write,Reputation::read,(report,ctx)->{
@@ -237,7 +237,7 @@ public record Reputation(int current,int seat,String news,List<Row> rows){
                 h==0&&f!=null&&f.riotAt>now?Recovery.seconds(f.riotAt,now):-1);
             if(timers.testimony>=0&&debt==0)rank="待报";
             if(f!=null&&f.needsRelief(h,now)){
-                var decision=owner?c.payment(player,h):Court.Payment.denied(Advice.HOST);
+                var decision=Court.canSettle(player,h)?c.payment(player,h):Court.Payment.denied(Advice.HOST);
                 payment=decision.allowed();coins=decision.coins();coinStatus=decision.coinStatus();
                 recovery=payment||coins?new Recovery(debt>0?Advice.COMPENSATE:Advice.DONATE):decision.advice();
             }

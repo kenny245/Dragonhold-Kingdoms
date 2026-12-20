@@ -23,6 +23,8 @@ final class Market {
         if(v instanceof Villager resident&&court.map.residence(resident)>=0)return true;
         String reason;
         if(court.response.sealed(at.key())||court.response.frightened(v,at))reason="§e市集暂歇，居民正在避难。";
+        else if(at.house()>0&&at.house()<8&&Watch.foes(court.world,at.house(),Crown.HOME))
+            reason="§c两国正在交战，"+at.label()+"不接待敌国来客。";
         else if(court.law.grade(p.getUUID(),at.house(),at.key(),court.time())>=REFUSE)
             reason="§c"+at.label()+"拒绝与你交易。按 J → R 查看案由和赈济办法。";
         else return false;

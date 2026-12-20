@@ -1,5 +1,17 @@
 # Dragonhold Kingdoms · 正式版与源码记录 / Release and source history
 
+## 正式版 · [v1.2.54](https://github.com/kenny245/Dragonhold-Kingdoms/releases/tag/v1.2.54) · 战时敌意与城防 / Wartime Aggro and Defenses
+
+合入 [#12](https://github.com/kenny245/Dragonhold-Kingdoms/pull/12)（1.18.2）与 [#13](https://github.com/kenny245/Dragonhold-Kingdoms/pull/13)（1.20.1），打通国家交战敌意与远征军自卫、有目击弑君自动宣战与血债加重、守军扩大至防御一切原版与模组敌对生物及野生冰火龙（苦力怕仅弓手点杀）、为冰火传说 `#iceandfire:villagers` 补充 `dragonkingdoms:pioneer` 镇民标签、封堵驯龙/TNT/骑乘/风筝/穿甲隐身漏洞，并将赔款销案调整为须靠近和平城镇且按重案阶梯计价。
+
+- 沿用拓境账本 20、司法账本 2、商业账本 4、商铺协议 5、拓境志协议 14、大陆图志协议 6；因新增城镇销案提示（`Advice.TOWN`）与弑君宣战理由（`Reason.REGICIDE`），声望通道升至 5、王廷通道升至 2。
+- 1.18.2 与 1.20.1 双端均完成全套自动化验证：`build.py`、`links.py`（1.18.2: 287 类 33,576 引用 0 损坏；1.20.1: 285 类 33,655 引用 0 损坏）、`desks.py`（347 条双语与协议校验）、`keeper_archive.py`、`streets.py`（760 条街区图志）、`rules.py`（含更新后的 `RegicideChecks` 弑君宣战与 `debt==4`、`RULES PASS 8899`、`FRONTIER PASS 467522`）、`defence.py` 与 `economy.py`（1500+ 万条断言）。本次未启动图形客户端做实机走查。
+
+| Minecraft | 文件 | 字节数 | SHA-256 |
+| --- | --- | --- | --- |
+| 1.18.2 主线 | `DragonholdKingdoms-1.2.54-forge-1.18.2.jar` | 33,252,172 | `3fe0f96771fc42c917ddd8d1ed92c30404b24a03520c990da195e2f76b070cfd` |
+| 1.20.1 适配版 | `DragonholdKingdoms-1.2.54-forge-1.20.1.jar` | 33,252,714 | `3ad1d9c58846d637504566677ca312ed36329c99e35697e16a48dbd5eba2b05b` |
+
 ## 正式版 · [v1.2.53](https://github.com/kenny245/Dragonhold-Kingdoms/releases/tag/v1.2.53) · 王城市集 · 职业交易修正版
 
 此版替换了同号初版。请按散列区分。原店主直接营业和制图台增开商铺的入口保留。各职业分别选品，每位店主分开记库存和收购额度，公开商单仍由全城共同履约。详见[行当和商品](P4-MARKET.md)以及[存档升级](P4-MIGRATION.md)。
