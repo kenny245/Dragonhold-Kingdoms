@@ -39,7 +39,7 @@ public final class Manors {
             t.waiting=0;
             for(int job=1;job<=3;job++){
                 int units=endowment(t,job);
-                r.receive(job,-units);t.local.receive(job,units);
+                r.spend(job,units,"分封 "+t.name);t.local.accept(job,units,"王库拨款");
             }
         }else{
             former.remember(m,Peerage.Deed.DISMISSED,r.peers.ruler,Peerage.Source.DECREE);
@@ -63,23 +63,8 @@ public final class Manors {
         var r=m.realms[t.occupier];
         for(int job=1;job<=4;job++){
             int moved=Math.min(t.local.amount(job),Math.max(0,r.room(job)));
-            t.local.receive(job,-moved);r.receive(job,moved);
+            t.local.spend(job,moved,"收归直辖");r.accept(job,moved,"收归直辖 "+t.name);
         }
-    }
-    static void upkeep(Expanse m,Town t,int food,int timber,int stone,int gold,boolean drought){
-        if(t.blockedCamp())return;
-        var s=t.local;
-        int forts=t.facilities()>=5?1:0;
-        s.grain+=food-Math.max(1,t.residents/7)-forts-(drought?2:0);
-        s.wood+=m.afterMaintenance(timber,forts,true);
-        s.stone+=m.afterMaintenance(stone,forts,false);
-        s.treasury+=gold;
-        var lord=m.realms[t.occupier].peers.find(t.lord);
-        // A lord can buy grain only from the proceeds of a completed market.
-        if(s.grain<12+lord.mercy()*3&&s.treasury>=6&&m.turn%5==t.id%5){
-            s.grain+=15;s.treasury-=6;m.shipments++;
-        }
-        s.trim();
     }
     static void council(Expanse m){
         for(var t:m.towns)if(t.occupier>0&&t.lord!=0){
