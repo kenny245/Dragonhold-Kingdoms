@@ -66,8 +66,11 @@ final class Territory {
         return p.key()==0?Math.max(Math.abs(dx),Math.abs(dz))<=r:dx*dx+dz*dz<=r*r;
     }
     /** Neither a local bed nor walking through the gates makes a visitor a resident. */
+    int residence(Villager v){
+        return watch.marked&&royals.contains(v.getUUID())?0:watch.book.residence(v);
+    }
     int localResident(Villager v){
-        int key=watch.marked&&royals.contains(v.getUUID())?0:watch.book.residence(v);
+        int key=residence(v);
         return key>=0&&inSettlement(key,v)?key:-1;
     }
     boolean inSettlement(int key,LivingEntity v){

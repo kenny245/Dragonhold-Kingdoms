@@ -107,13 +107,38 @@ public final class Counters {
         for(var seat:court.watch.chart.sites)if(seat.key()==0)return HomeCounter.inside(seat,seller.blockPosition());
         return false;
     }
+    /** Trade follows the registered person. Public services still require
+     * their actual facilities. A missing counter never disables a profession. */
+    static Counter personal(Court court,Villager seller){
+        int key=court.map.residence(seller);
+        if(key<0||seller.isTrading()||seller.isBaby())return null;
+        var w=court.watch;
+        var place=court.map.sites.get(key);
+        if(place==null&&key!=0)return null;
+        var pos=assigned(w,key,seller);
+        if(pos!=null&&key!=0){
+            var shop=findResident(w,pos);
+            if(shop!=null&&shop.site()==key&&shop.merchant()==seller)return shop;
+        }
+        int role=Scriptorium.trade(seller.getVillagerData().getProfession());
+        if(role==0)return null;
+        int owner=key==0?0:place.house(),origin=owner;
+        if(key>=Justice.FRONTIER){
+            var town=w.frontier==null?null:w.frontier.sim.town(key-Justice.FRONTIER);
+            if(town==null||town.fallen()||court.stopped(town))return null;
+            origin=town.builder;
+        }
+        return new Counter(key,0,origin,owner,role,seller,null,null,0);
+    }
     static Counter find(ServerPlayer p,BlockPos pos){
         return Watch.loaded(p.getLevel(),pos,0)?findResident(p,pos):null;
     }
     static Counter findResident(ServerPlayer p,BlockPos pos){
         var court=Watch.court(p.level);
         if(court==null)return null;
-        var watch=court.watch;
+        return findResident(court.watch,pos);
+    }
+    private static Counter findResident(Watch watch,BlockPos pos){
         var site=watch.chart.atChunk(pos.getX()>>4,pos.getZ()>>4);
         if(site!=null)return fixed(watch,site,pos);
         if(watch.frontier!=null)for(var t:watch.frontier.sim.towns){

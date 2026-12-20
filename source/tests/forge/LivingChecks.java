@@ -1,0 +1,69 @@
+package realm.kingdoms;
+
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.entity.*;
+import net.minecraft.world.entity.npc.VillagerProfession;
+import net.minecraft.world.item.*;
+import static realm.kingdoms.ForgeCheck.say;
+import static realm.kingdoms.TradeStatus.*;
+
+final class LivingChecks {
+    static void run(Scenario s)throws Exception{
+        s.reset();
+        var r=s.guard(1,1,21,1,0);
+        var person=s.add(EntityType.VILLAGER,0,2);
+        var farm=s.add(EntityType.COW,1,1);
+        var wolf=s.add(EntityType.WOLF,1,2);
+        s.ok(!r.opponent(person)&&!r.opponent(s.hero)&&!r.opponent(farm)&&!r.opponent(wolf),"peaceful crowd");
+        var creeper=s.add(EntityType.CREEPER,9,0);
+        var witch=s.add(EntityType.WITCH,11,2);
+        s.ok(r.opponent(creeper)&&r.opponent(witch),"hostiles not on the old list");
+        float hp=creeper.getHealth();
+        for(int i=0;i<120&&creeper.getHealth()==hp;i++){s.after(1);s.w.tickNonPassenger(r);}
+        s.ok(creeper.getHealth()<hp,"unprovoked guard closed and struck a creeper");
+        creeper.discard();witch.discard();
+        r.setTarget(null);
+        person.hurt(DamageSource.mobAttack(wolf),2);s.after(1);
+        s.ok(r.opponent(wolf),"animal hurt a civilian");
+        for(int i=0;i<16&&r.getTarget()==null;i++){s.after(1);s.w.tickNonPassenger(r);}
+        s.ok(r.getTarget()==wolf,"attacker acquired even after releasing the victim");
+        s.after(605);
+        s.ok(!r.opponent(wolf),"expired danger");
+        r.hurt(DamageSource.mobAttack(wolf),4);s.after(1);
+        s.ok(r.opponent(wolf),"animal hurt a guard");
+        say("Living watch: actual first strike on creeper, witch, civilian rescue, expiry, retaliation, bystanders PASS");
+        s.reset();
+        var a=s.add(EntityType.VILLAGER,2,0);
+        var b=s.add(EntityType.VILLAGER,2,1);
+        var mason=s.add(EntityType.VILLAGER,2,-1);
+        mason.setVillagerData(mason.getVillagerData().setProfession(VillagerProfession.MASON));
+        int slot=36;
+        for(var v:java.util.List.of(a,b,mason)){
+            v.getPersistentData().putInt("DragonholdSite",3);
+            v.getPersistentData().putInt("DragonholdHome",slot++);
+            s.watch.book.adopt(v);
+        }
+        var p=s.hero;var shop=Commerce.market(s.w);
+        s.ok(Counters.personal(s.c,mason).services()==Goods.MASON,"mason goods");
+        s.ok(Counters.personal(s.c,a).services()==Goods.FARMER,"farmer goods");
+        p.getInventory().items.set(1,new ItemStack(Items.CARROT,16));
+        var first=shop.openResident(p,a.blockPosition(),Counters.personal(s.c,a));
+        s.ok(first.status()==OK,"face to face");
+        var v=first.view();
+        int index=-1;
+        for(int i=0;i<v.rows().size();i++)if(v.rows().get(i).id().equals("sell_carrot"))index=i;
+        s.ok(index>=0,"carrot bid");
+        int previous=v.rows().get(index).left();
+        s.pos(34,0);a.moveTo(35.5,Scenario.Y,.5,0,0);
+        var request=new TradeView.Request(v.session(),v.token(),index,1);
+        var sale=shop.act(p,request,Counters.personal(s.c,a));
+        s.ok(sale.status()==SOLD&&sale.view().rows().get(index).left()==previous-1&&
+             p.getInventory().countItem(Items.CARROT)==8,"real sale outside territory");
+        s.ok(shop.act(p,request,Counters.personal(s.c,a)).status()==EXPIRED&&
+             p.getInventory().countItem(Items.CARROT)==8,"one settlement");
+        s.pos(0,0);
+        var other=shop.openResident(p,b.blockPosition(),Counters.personal(s.c,b));
+        s.ok(other.status()==OK&&other.view().rows().get(index).left()==previous,"independent bids");
+        say("Living market: independent farmers, mason, missing workstation, actual sale outside, token replay PASS");
+    }
+}

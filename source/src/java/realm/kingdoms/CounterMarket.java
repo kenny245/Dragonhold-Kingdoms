@@ -58,7 +58,7 @@ final class CounterMarket {
         var seller=c.merchant();
         if(!reachable(p,pos,c,direct)||direct&&!p.hasLineOfSight(seller))return DISTANCE;
         if(direct&&(!(seller instanceof net.minecraft.world.entity.npc.Villager v)||
-            court.map.localResident(v)!=c.site()||!pos.equals(Counters.assigned(court.watch,c.site(),v))))return CHANGED;
+            !c.equals(Counters.personal(court,v))))return CHANGED;
         if(seller.level!=world||seller.isRemoved()||!seller.isAlive()||
             (!direct&&!Counters.inTown(court,c))||
             world.getEntity(seller.getUUID())!=seller)return CLOSED;

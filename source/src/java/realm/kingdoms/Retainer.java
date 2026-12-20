@@ -108,18 +108,20 @@ public final class Retainer extends PathfinderMob implements Uniform {
         if(other instanceof Player p)return house()!=Crown.WOLVES&&!order.permitted(this,p);
         return super.isAlliedTo(other);
     }
-    // Positive list only. No class-name guesses, modded hostiles, livestock, residents,
-    // raised dragons, eggs, mounts or summoned creatures can become implicit targets.
+    // One predicate for acquisition, pursuit, melee and arrows in flight.
     boolean opponent(Entity e){
         if(e==this||!e.isAlive()||e.isRemoved()||e.level!=level)return false;
         if(e instanceof Retainer r)return Watch.foes(level,house(),r.house());
         if(e instanceof Player p)return house()!=Crown.WOLVES?order.permitted(this,p):!p.isCreative()&&!p.isSpectator()
                 &&!p.isPassenger()&&Math.max(Math.abs(p.getX()),Math.abs(p.getZ()))>475;
-        if(house()==Crown.WOLVES||!hostileMob(e))return false;
-        if(!sortie)return true;
+        if(house()==Crown.WOLVES||!(e instanceof Mob)||e instanceof net.minecraft.world.entity.npc.AbstractVillager
+                ||e instanceof Pioneer||super.isAlliedTo(e))return false;
+        var court=Watch.court(level);
+        if(!hostileMob(e)&&(court==null||!court.attacked(e,house())))return false;
+        if(!sortie||convoy==0)return true;
         // Keep a moving screen around actual migrants; an unrelated monster in
         // the distance, even on the same road, cannot pull the escort away.
-        if(convoy==0||party==null||distanceToSqr(e)>20*20)return false;
+        if(party==null||distanceToSqr(e)>20*20)return false;
         for(Pioneer civilian:party)if(civilian!=null&&civilian.isAlive()&&!civilian.isRemoved()&&
             civilian.project==convoy&&civilian.house()==house()&&distanceToSqr(civilian)<=20*20){
             int r=e instanceof Mob mob&&mob.getTarget()==civilian?14:duty()==CAPTAIN?7:10;
@@ -128,9 +130,10 @@ public final class Retainer extends PathfinderMob implements Uniform {
         return false;
     }
     static boolean hostileMob(Entity e){
-        EntityType<?> t=e.getType();
-        return t==EntityType.ZOMBIE||t==EntityType.HUSK||t==EntityType.SKELETON||t==EntityType.STRAY||
-               t==EntityType.DROWNED||t==EntityType.PILLAGER||t==EntityType.VINDICATOR||t==EntityType.RAVAGER;
+        if(!(e instanceof Mob m)||m instanceof TamableAnimal pet&&pet.isTame())return false;
+        if(m instanceof NeutralMob neutral&&!neutral.isAngry()&&m.getTarget()==null)return false;
+        return m instanceof net.minecraft.world.entity.monster.Enemy||
+            m.getType().getCategory()==MobCategory.MONSTER||Court.wildDragon(e);
     }
     @Override public boolean canAttack(LivingEntity victim){return opponent(victim)&&super.canAttack(victim);}
     @Override public boolean doHurtTarget(Entity victim){return opponent(victim)&&super.doHurtTarget(victim);}
@@ -158,11 +161,11 @@ public final class Retainer extends PathfinderMob implements Uniform {
             return;
         }
         if(--seek<=0){
-            seek=convoy!=0?6+getId()%4:(sortie?13:25)+getId()%8;
-            double rad=sortie?23:15;
+            seek=8+Math.floorMod(getId(),6);
+            double rad=sortie?23:22;
             LivingEntity choice=null;
             double d=rad*rad;
-            for(var mob:level.getEntitiesOfClass(LivingEntity.class,getBoundingBox().inflate(rad,6,rad),this::opponent)){
+            for(var mob:level.getEntitiesOfClass(LivingEntity.class,getBoundingBox().inflate(rad,14,rad),this::opponent)){
                 double check=distanceToSqr(mob);
                 if(check<d&&nearRoute(mob)&&canAttack(mob)&&getSensing().hasLineOfSight(mob)){choice=mob;d=check;}
             }
