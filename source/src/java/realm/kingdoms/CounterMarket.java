@@ -33,7 +33,11 @@ final class CounterMarket {
     private record Profile(int score,int discount){}
     CounterMarket(ServerLevel world){this.world=world;book=new TradeBook(world);}
     Session session(ServerPlayer player){return open.get(player.getUUID());}
-    void close(UUID player){open.remove(player);}
+    void close(UUID player){
+        var old=open.remove(player);
+        if(old!=null&&old.direct&&old.counter.merchant() instanceof Human h&&player.equals(h.day.visitor))
+            h.day.visitor=null;
+    }
     void expire(ServerPlayer player){
         var session=session(player);
         if(session!=null&&(!session.inReach(player)||world.getGameTime()>=session.until+VALID_TICKS))

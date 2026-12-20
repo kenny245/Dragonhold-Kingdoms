@@ -37,6 +37,14 @@ public final class PeopleChecks {
         check(!back.get(ids.get(0)).living()&&back.at(0).size()==279);
         var bad=gson.fromJson(json.replace(ids.get(2).toString(),ids.get(3).toString()),People.class);
         try{bad.rebuild();throw new AssertionError();}catch(IllegalStateException expected){}
+        var memory=new Memories();
+        var player=new UUID(71,1253);
+        check(memory.note(10,83,Memories.Kind.WARNING,player,false));
+        check(memory.danger(95).other==null);
+        check(!memory.note(10,83,Memories.Kind.ALARM,player,true));
+        check(memory.recent.size()==1&&player.equals(memory.danger(99).other));
+        for(int i=0;i<80;i++)memory.note(i+55,i+120,Memories.Kind.GREETING,new UUID(17,i),true);
+        check(memory.recent.size()==24&&memory.friends.size()==16);
         System.out.println("300 identities, 55 temporary postings, 22 deaths, 278 survivors. Rebuild, stale callbacks and succession OK");
     }
 }

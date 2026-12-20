@@ -327,6 +327,7 @@ public final class Human extends Villager implements Uniform {
     Expanse.LocalLoad assignment; // temporary work order, never the inventory
     int updated;
     private String dispatch="";
+    String assignmentText(){return dispatch;}
     public int role(){return crew()?(entityData.get(COLORS)>>4)&7:-1;}
     void hire(int crown,int profession,int id,BlockPos spawn){
         entityData.set(COLORS,CREW|crown|(profession<<4));

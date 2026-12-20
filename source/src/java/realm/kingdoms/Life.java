@@ -105,7 +105,10 @@ final class Life {
     static void depart(Human h){
         if(h.person==null||!h.person.current(h.ticket)||h.isDeadOrDying())return;
         var c=Watch.court(h.level);
-        if(c!=null){c.watch.streets.release(h);capture(c.watch,h);}
+        if(c!=null){
+            if(h.day.meeting!=null)h.day.meeting.cancel(c.time());
+            c.watch.streets.release(h);capture(c.watch,h);
+        }
         h.person.leave(h.ticket);
     }
     static void died(Watch w,Human h,long now){
@@ -151,6 +154,8 @@ final class Life {
         h.person.body.hurt(amount,h.getMaxHealth());
         var source=cause.getEntity();
         if(source!=null){
+            var known=source instanceof LivingEntity v&&Court.sees(h,v,22)?v.getUUID():null;
+            h.person.memory.note(-now-1,now,Memories.Kind.HURT,known,known!=null);
             h.person.body.alert(now+1,650);
             h.day.alarm(h,source.blockPosition(),now+140);
         }
@@ -159,13 +164,15 @@ final class Life {
     static void alarm(Human h,Response.Scene scene,BlockPos safe){
         if(!managed(h))return;
         boolean hit=scene.injured.contains(h.getUUID());
-        h.person.body.alert(scene.began+1,hit?650:350);
+        boolean seen=scene.witnesses.contains(h.getUUID());
+        h.person.memory.note(-scene.began-1,scene.began,Memories.Kind.ALARM,seen?scene.culprit:null,seen);
+        h.person.body.alert(scene.began+1,hit||seen?650:350);
         h.day.alarm(h,scene.noise,h.level.getGameTime()+100);
         h.day.set(Watch.court(h.level).watch,h,Temper.Act.COVER,h.level.getGameTime());
     }
     static void face(LivingEntity e,ServerPlayer player){
         if(!(e instanceof Human h)||!managed(h)||h.guard()||h.crew())return;
-        h.day.visitor=player.getUUID();h.day.visitUntil=h.level.getGameTime()+240;
+        h.day.visitor=player.getUUID();h.day.visitUntil=h.level.getGameTime()+1200;
         h.day.next=0;
         h.getNavigation().stop();
     }
@@ -195,6 +202,7 @@ final class Life {
     private static void beginWatch(Watch w,Human h){
         var place=w.court.map.sites.get(h.person.site);
         if(place==null)return;
+        if(h.day.meeting!=null)h.day.meeting.cancel(w.world.getGameTime());
         h.day.stop(w,h);h.day.visitor=null;
         h.localWatch(place.house(),true);
     }
@@ -214,5 +222,47 @@ final class Life {
         }
         w.book.setDirty();
         return true;
+    }
+
+    static void social(LivingEntity e,ServerPlayer p,int tone){
+        record(e,p,tone<0?Memories.Kind.SCOLD:tone==0?Memories.Kind.SOOTHE:Memories.Kind.PRAISE);
+    }
+    static void gift(LivingEntity e,ServerPlayer p){record(e,p,Memories.Kind.GIFT);}
+    static void rescue(LivingEntity e,ServerPlayer p){record(e,p,Memories.Kind.RESCUE);}
+    private static void record(LivingEntity e,ServerPlayer p,Memories.Kind kind){
+        if(!managed(e))return;
+        var w=Watch.court(e.level).watch;
+        var who=((Human)e).person;
+        long serial=w.book.people.next();
+        who.memory.note(serial,w.world.getGameTime(),kind,p.getUUID(),true);
+        if(kind==Memories.Kind.SOOTHE)who.body.stress=Math.max(0,who.body.stress-40);
+        if(kind==Memories.Kind.RESCUE)who.body.pain=Math.max(0,who.body.pain-160);
+        if(kind!=Memories.Kind.SCOLD)who.body.pleased(serial,kind==Memories.Kind.RESCUE?160:80);
+        capture(w,(Human)e);
+    }
+    static String story(LivingEntity e,ServerPlayer p){
+        if(!managed(e))return "";
+        var h=(Human)e;var who=h.person;var b=who.body;
+        boolean zh=p.getLanguage().startsWith("zh");
+        var bond=who.memory.find(p.getUUID());
+        String first="";
+        if(bond!=null){
+            if(bond.fear>bond.trust)first=zh?"我还记得上次的事。 ":"I remember what happened. ";
+            else if(bond.thanks>0)first=zh?"还记得你帮过我。 ":"I remember your help. ";
+            else if(bond.familiar>0)first=zh?"又见面了。 ":"Good to see you again. ";
+        }
+        String line;
+        if(b.startled||h.day.action==Temper.Act.COVER)line=zh?"先找个安全的地方。":"I need shelter.";
+        else if(b.pain>=200)line=zh?"伤口还疼，得歇一下。":"I need time to recover from this wound.";
+        else if(b.hungry)line=zh?"我还没吃饭，有一块面包吗？":"I missed a meal. Can you spare some bread?";
+        else if(h.guard())line=h.resident()?(zh?"在这里临时值勤，换班后回去。":"I am on temporary watch."):
+            (zh?"我负责这段路的安全。":"I keep watch on this road.");
+        else if(h.isBaby())line=zh?"我想去找家里人。":"I am looking for my family.";
+        else if(h.crew())line=zh?h.assignmentText():"I am on assignment.";
+        else if(h.day.action==Temper.Act.BUILD||who.sentUntil>e.level.getGameTime())line=zh?"工地那边还等着我。":"I am expected at the building site.";
+        else if(b.tired||b.sleepy)line=zh?"得歇一歇，等会儿再干活。":"A short rest and I can get back to work.";
+        else if(h.day.action==Temper.Act.WORK)line=zh?"我得接着干活了。":"I should get back to work.";
+        else line=zh?"我出来走走，看看街上有谁。":"I am out for a walk to see who is about.";
+        return first+line;
     }
 }

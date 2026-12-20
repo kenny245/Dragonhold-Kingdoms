@@ -388,6 +388,7 @@ final class Court implements Justice.Sink {
             float old=target.getHealth();target.heal(6);
             if(target.getHealth()<=old)return;
             p.getItemInHand(ev.getHand()).shrink(1);
+            Life.rescue(target,p);
             world.sendParticles(ParticleTypes.HEART,target.getX(),target.getY()+1.7,target.getZ(),3,.25,.12,.25,.015);
             if(law.help(p.getUUID(),place.house(),target.getUUID(),Help.CARE,time(),this)){
                 dirty();
