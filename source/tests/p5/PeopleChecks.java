@@ -37,6 +37,15 @@ public final class PeopleChecks {
         check(!back.get(ids.get(0)).living()&&back.at(0).size()==279);
         var bad=gson.fromJson(json.replace(ids.get(2).toString(),ids.get(3).toString()),People.class);
         try{bad.rebuild();throw new AssertionError();}catch(IllegalStateException expected){}
+        var apprentice=back.get(ids.get(20));
+        check(apprentice.workTime(2)==2&&apprentice.workTime(3)==3);
+        for(int n=0;n<24;n++)apprentice.practice();
+        check(apprentice.workTime(2)==1&&apprentice.workTime(3)==2);
+        apprentice.body.pain=250;
+        check(apprentice.workTime(2)==2&&apprentice.workTime(3)==3);
+        var afterPractice=gson.fromJson(gson.toJson(back),People.class);
+        afterPractice.rebuild();
+        check(afterPractice.get(apprentice.id).skill==24);
         var memory=new Memories();
         var player=new UUID(71,1253);
         check(memory.note(10,83,Memories.Kind.WARNING,player,false));

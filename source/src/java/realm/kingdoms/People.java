@@ -29,6 +29,10 @@ final class People {
             return first!=null&&(first.equals(other.first)||first.equals(other.second)||second.equals(other.first)||second.equals(other.second));
         }
         int skill;
+        void practice(){skill=Math.min(1000,skill+1);}
+        int workTime(int base){
+            return Math.max(1,base+(body.pain>=250||body.tired?1:0)-(skill>=24?Math.max(1,base/5):0));
+        }
         Integer quiver; // Fixed posts outside the campaign roster.
         transient Temper traits;
         Temper traits(){if(traits==null)traits=new Temper(id);return traits;}

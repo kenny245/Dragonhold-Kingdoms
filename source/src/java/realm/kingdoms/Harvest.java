@@ -230,8 +230,9 @@ final class Harvest {
         if(!approach(f,v,l,pos))return true;
         if(l.goods[WHEAT]<3){l.target=0;l.step=UNLOAD;return true;}
         show(v,Items.WHEAT,"和面烘焙");v.swing(InteractionHand.MAIN_HAND);
-        if(++l.work<3)return true;
+        if(++l.work<workTime(v,3))return true;
         l.work=0;l.goods[WHEAT]-=3;l.goods[BREAD]++;l.baked++;
+        if(v instanceof Human h&&h.person!=null)h.person.practice();
         owner.record(l.note(v)+" 烘焙 "+l.baked+" · 小麦 -3 面包 +1");
         if(l.goods[WHEAT]<3){l.target=0;l.step=UNLOAD;ovens.remove(l.station);}
         return carry(v,l,l.step==UNLOAD?"送面包去分餐":"继续烘焙");
@@ -274,6 +275,9 @@ final class Harvest {
         }
         return carry(v,l,"已收 "+shipped+" 件，另送余货 "+l.amount()+" 件");
     }
+    private static int workTime(Villager v,int base){
+        return v instanceof Human h&&h.person!=null?h.person.workTime(base):base;
+    }
     private boolean gather(Frontier f,Villager v,Expanse.Stores owner,Load l,int job){
         long now=f.world.getGameTime();
         if(l.plant!=0){
@@ -303,7 +307,7 @@ final class Harvest {
         Item tool=job==BREAD?Items.STONE_HOE:job==WOOD?Items.IRON_AXE:Items.IRON_PICKAXE;
         show(v,tool,job==BREAD?"去收"+LABEL[b.crop]:job==WOOD?"采伐许可木料":"前往矿道采石");
         if(!approach(f,v,l,b.at))return true;
-        if(l.work++<(job==BREAD?1:2)){
+        if(++l.work<workTime(v,job==BREAD?2:3)){
             v.swing(InteractionHand.MAIN_HAND);
             return show(v,tool,job==BREAD?"收获"+LABEL[b.crop]:job==WOOD?"采伐":"凿石");
         }
@@ -312,7 +316,7 @@ final class Harvest {
             return show(v,null,"目标已变或未获许可，换一处");
         }
         l.target=0;l.cuts++;
-        if(v instanceof Human h&&h.person!=null)h.person.skill=Math.min(1000,h.person.skill+1);
+        if(v instanceof Human h&&h.person!=null)h.person.practice();
         if(Fields.seed(b.crop)>0)l.plant=b.at.asLong();
         if(l.cuts==1)owner.record(l.note(v)+" "+LABEL[b.crop]+" 首采 "+b.at.toShortString());
         return carry(v,l,"已收 "+l.amount()+" 件");
