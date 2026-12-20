@@ -37,13 +37,10 @@ public final class FieldWheel extends Screen {
     private boolean combine;
     private static final int GOLD=0xffffcf67,TEXT=0xffffefd4,OFF=0xffe1c1a5;
     private FieldWheel(boolean hold){super(Component.literal(words("command")));this.hold=hold;}
-    @Mod.EventBusSubscriber(value=Dist.CLIENT,bus=Mod.EventBusSubscriber.Bus.MOD,modid=Kingdoms.ID)
-    public static final class Setup {
-        @SubscribeEvent public static void ready(RegisterKeyMappingsEvent event){
-            key=new KeyMapping("key.dragonkingdoms.orders",GLFW.GLFW_KEY_V,"key.categories.dragonkingdoms");
-            toggle=new KeyMapping("key.dragonkingdoms.orders_toggle",GLFW.GLFW_KEY_UNKNOWN,"key.categories.dragonkingdoms");
-            event.register(key);event.register(toggle);
-        }
+    static void registerKeys(RegisterKeyMappingsEvent event){
+        key=new KeyMapping("key.dragonkingdoms.orders",GLFW.GLFW_KEY_V,"key.categories.dragonkingdoms");
+        toggle=new KeyMapping("key.dragonkingdoms.orders_toggle",GLFW.GLFW_KEY_UNKNOWN,"key.categories.dragonkingdoms");
+        event.register(key);event.register(toggle);
     }
     private static boolean active(Minecraft mc){
         return mc.level!=null&&mc.level.dimension()==Level.OVERWORLD&&mc.player!=null&&mc.player.isAlive()

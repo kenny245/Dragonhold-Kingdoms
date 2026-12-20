@@ -169,9 +169,12 @@ public final class PeopleVisit {
         return mc.screen!=null&&mc.screen.getClass().getSimpleName().equals(name);
     }
     static void desk(){
-        for(var binding:mc.options.keyMappings)
-            if(binding.getName().contains("dragonkingdoms")||binding.matches(74,0))
-                log("map "+binding.getName()+" key="+binding.saveString()+" title="+binding.getTranslatedKeyMessage().getString());
+        var bindings=new HashSet<String>();
+        for(var binding:mc.options.keyMappings)if(binding.getName().startsWith("key.dragonkingdoms.")){
+            log("map "+binding.getName()+" key="+binding.saveString()+" title="+binding.getTranslatedKeyMessage().getString());
+            check(bindings.add(binding.getName()),"duplicate kingdom key");
+        }
+        check(bindings.size()==4,"all four key mappings");
         mc.keyboardHandler.keyPress(mc.getWindow().getWindow(),74,38,1,0);
     }
     static void ui()throws Exception{
@@ -179,10 +182,6 @@ public final class PeopleVisit {
         if(ticks==2&&step==3)mc.keyboardHandler.keyPress(mc.getWindow().getWindow(),74,38,0,0);
         if(ticks<14)return;
         if(ticks==15)log("UI step "+step+" "+(mc.screen==null?"no screen":mc.screen.getClass().getSimpleName()));
-        if(ticks==45&&step==3&&mc.screen==null){
-            log("Keymapping diagnostic: refresh then retry");
-            KeyMapping.resetMapping();desk();
-        }
         switch(step){
             case 2 -> {
                 if(ticks<135||mc.screen!=null)return;

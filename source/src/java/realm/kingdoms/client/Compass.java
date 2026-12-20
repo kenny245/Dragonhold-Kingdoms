@@ -51,6 +51,7 @@ public final class Compass {
             event.register(key);
             inspect=new KeyMapping("key.dragonkingdoms.inspect",GLFW.GLFW_KEY_K,"key.categories.dragonkingdoms");
             event.register(inspect);
+            FieldWheel.registerKeys(event);
         }
     }
     static void clear(){
