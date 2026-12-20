@@ -29,6 +29,7 @@ final class BuildingDesk {
         return q.draft().kind().town()?0:works.plots.owner(q.draft());
     }
     private Reason permit(Query q,Order o){
+        if(q.action()==Action.DISTRICT)return DistrictPermit.check(works,q.draft(),q.value());
         if(policy(q)){
             var t=f.sim.town(q.site()-Justice.FRONTIER);
             if(t==null||t.occupier!=0||t.fallen()||t.stage<1)return DENIED;
@@ -56,6 +57,9 @@ final class BuildingDesk {
         return OK;
     }
     private Reason submit(ServerPlayer p,Query q,Order o){
+        if(q.action()==Action.DISTRICT){
+            DistrictPermit.issue(works,p,q.draft(),q.value());return OK;
+        }
         if(policy(q)){
             var t=f.sim.town(q.site()-Justice.FRONTIER);
             if(q.action()==Action.POLICY){
@@ -94,12 +98,18 @@ final class BuildingDesk {
         var o=local(q)||q.action()==Action.LIST?works.book.find(q.order()):null;
         int site=scope(q,o);var at=q.draft().anchor();
         if(q.action()==Action.LIST)return answer(q,o,OK,at,false,0,true);
+        if(q.action()==Action.AREA)return answer(q,null,site<0?OUTSIDE:OK,at,false,0,true);
         if(!Parley.orders(c,p)||!Court.actual(p))return answer(q,o,DENIED,at,false,0,true);
         var t=policy(q)?f.sim.town(site-Justice.FRONTIER):null;
         // Progress alone cannot make a pause or queue change impossible
         // to sign. Destructive actions still bind the exact displayed cursor.
         int revision=o==null||q.action()==Action.PAUSE||q.action()==Action.PRIORITY?0:o.revision;
         int stage=t==null?0:t.stage;
+        if(q.action()==Action.DISTRICT){
+            var old=works.book.district(site);
+            revision=old==null?-1:Objects.hash(old.site,old.center(),old.mode,old.mask,old.balance,old.turn);
+            stage=site;
+        }
         long seal=Parley.seal(c,site),stock=works.realm.revision();
         Reason reason=permit(q,o);
         if(reason==OK&&(q.action()==Action.SIGN||q.action()==Action.PREVIEW)){
@@ -115,7 +125,7 @@ final class BuildingDesk {
         }
         if(terms==null||!terms.query.equals(q.signed(0))||terms.token!=q.proof()||terms.expires<=c.time())reason=EXPIRED;
         else if(terms.authority!=seal||terms.revision!=revision||terms.stage!=stage||
-            q.action()==Action.SIGN&&terms.stock!=stock)reason=STALE;
+            (q.action()==Action.SIGN||q.action()==Action.DISTRICT)&&terms.stock!=stock)reason=STALE;
         if(reason==OK){
             reason=submit(p,q,o);
             if(reason==OK&&(q.action()==Action.FILE||q.action()==Action.SIGN&&!q.draft().kind().town()))
@@ -144,10 +154,13 @@ final class BuildingDesk {
         Reason hold=o==null?OK:o.why;
         if(o!=null&&(o.active()||o.phase==Phase.OPEN)&&
             (!o.signer.equals(f.watch.court.book.ruler)||o.seal!=Parley.seal(f.watch.court,o.site)))hold=DENIED;
+        var area=allowed?works.book.district(scope(q,o)):null;
         return new Page(q.id(),token,q.action(),result,problem,signed,d,o==null?0:o.id,allowed?Math.max(0,scope(q,o)):0,previous,next,
             count,o==null?Phase.DRAFT:o.phase,hold,o!=null&&o.paused,o==null?0:o.priority,o==null?0:o.cursor,
             d.kind().town()?0:(o==null?d.plan():o.plan()).parts.size(),o==null?0:o.crew.size(),o==null?0:o.wood,o==null?0:o.stone,
             allowed?r.wood:0,allowed?r.stone:0,allowed?r.held(2):0,allowed?r.held(3):0,active,blocked,
-            o!=null&&o.from!=0?BlockPos.of(o.from):depot==null?BlockPos.ZERO:depot);
+            o!=null&&o.from!=0?BlockPos.of(o.from):depot==null?BlockPos.ZERO:depot,
+            area==null?2:area.mode|(area.mask<<2),area==null?0:area.balance,
+            area==null?BlockPos.ZERO:area.center(),area==null?OK:area.hold);
     }
 }

@@ -185,7 +185,13 @@ final class PlotMap {
         int x=draft.x(),z=draft.z();
         boolean ok=page==null||page.result()==Reason.OK;
         int outline=ok?0xffffdd7e:0xffff9078;
-        if(!draft.kind().town()){
+        if(ui.district()){
+            if(page!=null&&(page.policy()&3)!=2){
+                int a=page.center().getX(),b=page.center().getZ();
+                boundary(g,a-16,b-16,a+16,b+16,0xff7fe5ab);
+            }
+            footprint(g,x-16,z-16,x+16,z+16,outline);
+        }else if(!draft.kind().town()){
             var plan=ui.blueprint();
             footprint(g,plan.min.getX(),plan.min.getZ(),plan.max.getX(),plan.max.getZ(),outline);
             mark(g,plan.entry.getX(),plan.entry.getZ(),PALE,word("works.entry"));

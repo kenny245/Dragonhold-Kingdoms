@@ -22,6 +22,10 @@ public final class Planner extends PaperScreen {
     private Query query;
     private int tab,order,wait,age,cooldown,town,mode=2,mask=28;
     private boolean field;
+    private int zoning=1,projects=3;
+    boolean district(){return tab==4;}
+    private boolean plotting(){return tab<2||district();}
+    private int grant(){return zoning==2?0:zoning==0?63:projects&~(1<<Kind.BARRACKS.ordinal());}
     private Building blueprint;
     private static String tr(String k,Object... args){return word("works."+k,args);}
     private static String label(Enum<?> key){return tr((key instanceof Kind?"kind.":key instanceof Reason?"reason.":"phase.")+key.name().toLowerCase(Locale.ROOT));}
@@ -44,7 +48,7 @@ public final class Planner extends PaperScreen {
     @Override protected void init(){super.init();if(query==null)refresh();}
     @Override public void onClose(){
         if(review()){refresh();return;}
-        if(tab<2)last=draft;
+        if(plotting())last=draft;
         minecraft.setScreen(back);
     }
     @Override public void removed(){
@@ -67,7 +71,7 @@ public final class Planner extends PaperScreen {
         query=new Query(id,0,action,order,tab==3?128+town:0,value,draft);send(query);
     }
     private void refresh(){
-        if(tab==2)request(Action.LIST,0);else if(tab<2)request(Action.PREVIEW,0);
+        if(district())request(Action.AREA,0);else if(tab==2)request(Action.LIST,0);else if(tab<2)request(Action.PREVIEW,0);
         else{page=null;query=null;wait=age=cooldown=0;clearFocus();}
     }
     private void confirm(){
@@ -85,7 +89,7 @@ public final class Planner extends PaperScreen {
         if(incoming.signed()&&incoming.action()==Action.SIGN&&p.draft.kind().town())p.order=0;
     }
     private void tab(int next){
-        if(tab<2)last=draft;
+        if(plotting())last=draft;
         field=false;tab=next;
         if(next<2){
             if(last!=null)draft=last;
@@ -93,6 +97,11 @@ public final class Planner extends PaperScreen {
             if(next==0&&draft.kind().town())kind(Kind.GRANARY);
             loadBlueprint();map.center(draft.anchor());
         }else if(next==3)chooseTown(0);
+        else if(district()){
+            if(last!=null)draft=last;
+            if(draft.kind().town()||draft.parent()!=0)kind(Kind.GRANARY);
+            map.center(draft.anchor());
+        }
         refresh();
     }
     private void edit(Kind k,BlockPos at,int facing,int hands,int budget,int parent){
@@ -107,16 +116,16 @@ public final class Planner extends PaperScreen {
         kind(Kind.values()[tab==0?Math.floorMod(draft.kind().ordinal()+step,n):
             n+Math.floorMod(draft.kind().ordinal()-n+step,3)]);
     }
-    private void rotate(){if(tab<2&&draft.parent()==0)edit(draft.kind(),draft.anchor(),draft.turn()+1,draft.hands(),draft.budget(),0);}
+    private void rotate(){if(plotting()&&draft.parent()==0)edit(draft.kind(),draft.anchor(),draft.turn()+1,draft.hands(),draft.budget(),0);}
     private void adjust(int hands,int budget){edit(draft.kind(),draft.anchor(),draft.turn(),draft.hands()+hands,draft.budget()+budget,draft.parent());}
     private void move(int dx,int dy,int dz){
-        if(tab>=2||draft.parent()!=0)return;
+        if(!plotting()||draft.parent()!=0)return;
         var p=draft.anchor().offset(dx,dy,dz);
         if(minecraft.level.isOutsideBuildHeight(p))return;
         edit(draft.kind(),p,draft.turn(),draft.hands(),draft.budget(),0);map.center(p);
     }
     void pin(int x,int z){
-        if(tab>=2||draft.parent()!=0||Math.abs((long)x)>29_999_000||Math.abs((long)z)>29_999_000)return;
+        if(!plotting()||draft.parent()!=0||Math.abs((long)x)>29_999_000||Math.abs((long)z)>29_999_000)return;
         int y=draft.y();
         int surface=PlotMap.footing(x,z);if(surface!=Integer.MIN_VALUE)y=surface;
         edit(draft.kind(),new BlockPos(x,y,z),draft.turn(),draft.hands(),draft.budget(),0);
@@ -153,9 +162,9 @@ public final class Planner extends PaperScreen {
         button(g,315,y,23,18,"−",false,less);center(g,text,339,y+5,162,INK);button(g,502,y,23,18,"+",false,more);
     }
     private void header(GuiGraphics g){
-        line(g,tr("title"),39,15,111,GOLD);
-        for(int i=0;i<4;i++){
-            int next=i;button(g,147+75*i,10,72,20,tr("tab."+i),i==tab,()->tab(next));
+        line(g,tr("title"),39,15,90,GOLD);
+        for(int i=0;i<5;i++){
+            int next=i;button(g,131+63*i,10,61,20,tr("tab."+i),i==tab,()->tab(next));
         }
         button(g,450,10,78,tr("back"),this::onClose);
     }
@@ -233,18 +242,49 @@ public final class Planner extends PaperScreen {
         button(g,315,237,101,tr("approve"),t.stage<6?()->request(Action.APPROVE,t.stage+1):null);
         primary(g,420,237,105,tr("grant"),()->request(Action.POLICY,mode|mask));
     }
+    private void locatePermit(){
+        var at=page.center();zoning=page.policy()&3;projects=page.policy()>>>2;
+        edit(Kind.GRANARY,at,draft.turn(),1,page.funds(),0);map.center(at);
+    }
+    private void district(GuiGraphics g){
+        boolean existing=page!=null&&(page.policy()&3)!=2;
+        line(g,tr("district"),315,50,210,INK);
+        for(int i=0;i<3;i++){int v=i;button(g,315+71*i,65,68,18,tr("policy."+i),zoning==i,()->zoning=v);}
+        for(int i=0;i<6;i++){
+            int flag=1<<i;
+            var kind=Kind.values()[i];
+            boolean enabled=zoning==1&&kind!=Kind.BARRACKS;
+            button(g,315+71*(i%3),88+21*(i/3),68,18,label(kind),(grant()&flag)!=0,enabled?()->projects^=flag:null);
+        }
+        pair(g,133,tr("limit",draft.budget()),()->adjust(0,-4),()->adjust(0,4));
+        pair(g,154,"Y "+draft.y()+"  ·  "+tr("face."+draft.turn()),()->move(0,-1,0),()->move(0,1,0));
+        if(page==null||page.signed()||page.result()!=Reason.OK)status(g,179);
+        else if(existing){
+            line(g,tr("current",tr("policy."+(page.policy()&3)),page.funds()),315,179,210,INK);
+            line(g,page.center().toShortString(),315,193,210,SOFT);
+            line(g,(page.policy()>>>2)==0?tr("done"):label(page.waiting()),315,207,210,page.waiting()==Reason.OK?GOOD:BAD);
+        }else paragraph(g,tr("district_help"),315,179,210,4,SOFT);
+        button(g,315,237,101,tr("locate_permit"),existing?this::locatePermit:null);
+        primary(g,420,237,105,tr(zoning==2?"reclaim":"grant"),
+            zoning==2&&!existing?null:()->request(Action.DISTRICT,zoning|grant()<<2));
+    }
     private void confirmation(GuiGraphics g){
         var a=page.action();
-        line(g,tr("review")+"  /  "+label(draft.kind()),315,55,210,INK);
+        line(g,tr("review")+"  /  "+(district()?tr("tab.4"):label(draft.kind())),315,55,210,INK);
         line(g,draft.anchor().toShortString()+"  "+tr("face."+draft.turn()),315,74,210,SOFT);
-        if(tab==3){
+        if(district()){
+            line(g,tr("current",tr("policy."+zoning),draft.budget()),315,94,210,INK);
+            var list=new StringJoiner(" / ");
+            for(int i=0;i<6;i++)if((grant()&(1<<i))!=0)list.add(label(Kind.values()[i]));
+            paragraph(g,list.toString(),315,110,210,3,SOFT);
+        }else if(tab==3){
             var t=Chronicle.current.town(town);
             if(t!=null)line(g,t.name+"  "+tr("policy."+mode)+"  "+tr("limit",draft.budget()),315,94,210,INK);
         }else{
             line(g,cost(),315,94,210,INK);stock(g,110);
             if(page.order()>0)line(g,"#"+page.order()+"  "+tr("cargo",page.timber(),page.rock(),page.priority()+1),315,126,210,SOFT);
         }
-        paragraph(g,tr("confirm."+a.name().toLowerCase(Locale.ROOT)),315,147,210,6,
+        paragraph(g,district()&&zoning==2?tr("stop_district"):tr("confirm."+a.name().toLowerCase(Locale.ROOT)),315,147,210,6,
             a==Action.REMOVE||a==Action.CANCEL?BAD:GOOD);
         button(g,315,234,101,tr("edit"),wait==0?this::refresh:null);
         primary(g,420,234,105,tr("seal"),this::confirm);
@@ -255,12 +295,12 @@ public final class Planner extends PaperScreen {
         else{rect(g,3,37,299,237,TEAL);map.paint(g,draft,page);}
         if(!review()){
             button(g,10,244,39,"−",()->map.zoom(-1));button(g,52,244,39,"+",()->map.zoom(1));
-            if(tab<2){
+            if(plotting()){
                 button(g,94,244,62,tr("here"),this::locate);button(g,159,244,59,tr("rotate"),this::rotate);
             }
-            button(g,221,244,74,tr(field?"map":"field"),()->field=!field);
+            if(!district())button(g,221,244,74,tr(field?"map":"field"),()->field=!field);
         }
-        if(review())confirmation(g);else if(tab==2)orders(g);else if(tab==3)policy(g);else plan(g);
+        if(review())confirmation(g);else if(tab==2)orders(g);else if(tab==3)policy(g);else if(district())district(g);else plan(g);
         line(g,("X "+draft.x()+"   Y "+draft.y()+"   Z "+draft.z()),11,282,193,GOLD);
         line(g,tr(field?"keys.field":"keys.map"),206,282,324,PALE);
     }
@@ -285,13 +325,13 @@ public final class Planner extends PaperScreen {
     }
     @Override public boolean keyPressed(int k,int scan,int mods){
         if(Compass.key!=null&&Compass.key.matches(k,scan)){onClose();return true;}
-        if(!review()&&tab<2)switch(k){
+        if(!review()&&plotting())switch(k){
             case GLFW.GLFW_KEY_LEFT-> {move(-1,0,0);return true;}
             case GLFW.GLFW_KEY_RIGHT-> {move(1,0,0);return true;}
             case GLFW.GLFW_KEY_UP-> {move(0,0,-1);return true;}
             case GLFW.GLFW_KEY_DOWN-> {move(0,0,1);return true;}
             case GLFW.GLFW_KEY_R-> {rotate();return true;}
-            case GLFW.GLFW_KEY_F-> {field=!field;return true;}
+            case GLFW.GLFW_KEY_F-> {if(!district())field=!field;return true;}
         }
         return super.keyPressed(k,scan,mods);
     }
