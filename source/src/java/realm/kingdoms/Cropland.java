@@ -20,7 +20,7 @@ final class Cropland {
         // Only surveyed crops, in column order. Age -1 denotes a cut furrow.
         int[] squares,crop,before,age,season;
         long since;
-        transient boolean live;
+        transient boolean live,verified;
         long key(){return ChunkPos.asLong(x,z);}
         BlockPos pos(int n){return new BlockPos(x*16+(squares[n]&15),y,z*16+(squares[n]>>4));}
         boolean clear(int square){return (road[square>>6]&(1L<<(square&63)))!=0;}
@@ -94,6 +94,25 @@ final class Cropland {
         var s=c.getBlockState(p);
         if(warehouse?s.is(Mint.GRANARY.get()):s.is(Blocks.CRAFTING_TABLE)||s.is(Blocks.SMOKER))page.doors.add(address);
     }
+    /** Mirror the two separate on-site actions in the same save as the
+     * bag. A ledger written ahead of its chunk can then finish the block
+     * change without paying a second harvest. */
+    void changed(Frontier f,BlockPos p,int kind,int stage){
+        var key=Long.toString(ChunkPos.asLong(p.getX()>>4,p.getZ()>>4));
+        var row=pages.get(key);
+        int index=row==null?-1:Arrays.binarySearch(row.squares,column(p));
+        if(index<0){
+            var c=f.world.getChunkSource().getChunkNow(p.getX()>>4,p.getZ()>>4);
+            if(c==null)return;
+            capture(f,c);
+            row=pages.get(key);
+            if(row==null||(index=Arrays.binarySearch(row.squares,column(p)))<0)return;
+        }
+        if(row.y!=p.getY()||row.crop[index]!=kind)return;
+        if(row.before[index]==row.age[index])row.before[index]=stage<0?max(kind):-1;
+        row.age[index]=stage;
+        if(stage<0)row.season[index]++;
+    }
     void capture(Frontier f,LevelChunk c){
         var harvest=f.ledger.harvest;
         long key=c.getPos().toLong();
@@ -117,7 +136,7 @@ final class Cropland {
         var beds=harvest.fields.strip(key);
         if(!beds.isEmpty())beds.sort(Comparator.comparingInt(b->column(b.at)));
         int n=beds.size(),used=0;
-        int[] squares=new int[n],kinds=new int[n],stages=new int[n],seasons=new int[n];
+        int[] squares=new int[n],kinds=new int[n],stages=new int[n],seasons=new int[n],prior=new int[n];
         for(var b:beds){
             var p=b.at;
             if(b.site!=base.site||p.getY()!=row.y||!allowed(f,p)||!row.clear(column(p)))continue;
@@ -126,17 +145,21 @@ final class Cropland {
                     c.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,p.getX(),p.getZ())>p.getY())continue;
             int state=age(c.getBlockState(p),b.crop);
             if(state<0&&(state!= -1||harvest.empty.getOrDefault(p.toShortString(),0)!=b.crop))continue;
-            squares[used]=column(p);kinds[used]=b.crop;stages[used]=state;
-            if(old!=null){
+            squares[used]=column(p);kinds[used]=b.crop;prior[used]=stages[used]=state;
+            if(old!=null&&old.site==row.site&&old.y==row.y){
                 int j=Arrays.binarySearch(old.squares,squares[used]);
-                if(j>=0&&old.crop[j]==b.crop)
-                    seasons[used]=old.season[j]+(state<old.age[j]?1:0);
+                if(j>=0&&old.crop[j]==b.crop){
+                    seasons[used]=old.season[j];
+                    // An attempted chunk save is not evidence of a later
+                    // successful read. Keep the last unconfirmed preimage.
+                    if(old.before[j]!=old.age[j])prior[used]=old.before[j];
+                }
             }
             used++;
         }
         row.squares=Arrays.copyOf(squares,used);row.crop=Arrays.copyOf(kinds,used);
-        row.before=Arrays.copyOf(stages,used);row.age=row.before.clone();row.season=Arrays.copyOf(seasons,used);
-        row.live=true;
+        row.before=Arrays.copyOf(prior,used);row.age=Arrays.copyOf(stages,used);row.season=Arrays.copyOf(seasons,used);
+        row.live=row.verified=true;
         pages.put(Long.toString(key),row);dirty=true;
         away.remove(key);routes.clear();
         f.ledger.setDirty();
@@ -149,15 +172,17 @@ final class Cropland {
         var row=pages.get(Long.toString(key));
         if(row==null||row.live)return;
         row.live=true;away.remove(key);routes.clear();
-        var owner=Provision.owner(f,row.site);
-        var place=f.watch.court.map.sites.get(row.site);
+        boolean usable=registered(f,row)&&authorized(f,row);
         int conflicts=0;
         for(int i=0;i<row.age.length;i++){
             if(row.before[i]==row.age[i])continue;
             var p=row.pos(i);
             int current=age(c.getBlockState(p),row.crop[i]);
-            if(current==row.age[i])continue;
-            if(owner==null||place==null||place.house()!=row.house||current!=row.before[i]||
+            if(current==row.age[i]){
+                row.before[i]=current;
+                continue;
+            }
+            if(!usable||current!=row.before[i]||
                     !c.getBlockState(p.below()).is(Blocks.FARMLAND)||!allowed(f,p)){
                 permission(p,false);conflicts++;continue;
             }
@@ -182,12 +207,32 @@ final class Cropland {
         }
     }
 
+    private boolean registered(Frontier f,Page row){
+        if(row.verified||row.squares.length==0)return true;
+        var fields=f.ledger.harvest.fields;
+        if(fields.strip(row.key()).isEmpty()){
+            if(row.site==0&&f.watch.marked)fields.crown();
+            else if(row.site>=Justice.FRONTIER){
+                var town=f.sim.town(row.site-Justice.FRONTIER);
+                if(town!=null&&!town.fallen())fields.charter(f,town);
+            }else{
+                var site=f.watch.chart.atChunk(row.x,row.z);
+                if(site!=null&&site.key()==row.site)fields.district(site,row.pos(0));
+            }
+        }
+        for(int i=0;i<row.squares.length;i++){
+            var b=fields.get(row.pos(i));
+            if(b==null||b.site!=row.site||b.crop!=row.crop[i])return false;
+        }
+        row.verified=true;
+        return true;
+    }
     private boolean authorized(Frontier f,Page row){
         var place=f.watch.court.map.sites.get(row.site);
         if(place==null||place.house()!=row.house||row.site==0&&!f.watch.marked)return false;
         if(row.site<Justice.FRONTIER)return true;
         var town=f.sim.town(row.site-Justice.FRONTIER);
-        return town!=null&&town.occupier==row.house&&f.sim.canCollect(town);
+        return town!=null&&town.occupier==row.house&&town.paint==row.house&&f.sim.canCollect(town);
     }
     boolean door(long address){
         var p=BlockPos.of(address);
@@ -209,7 +254,7 @@ final class Cropland {
             var chunk=f.world.getChunkSource().getChunkNow(row.x,row.z);
             if(chunk!=null){apply(f,chunk);continue;}
             row.live=false;
-            if(!authorized(f,row)||f.watch.court.response.sealed(row.site)){
+            if(!authorized(f,row)||!registered(f,row)||f.watch.court.response.sealed(row.site)){
                 if(away.remove(row.key())!=null)routes.clear();
                 row.since=now;continue;
             }

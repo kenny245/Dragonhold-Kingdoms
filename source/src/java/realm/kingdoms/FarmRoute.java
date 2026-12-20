@@ -44,7 +44,9 @@ final class FarmRoute {
     int toMill(BlockPos p){
         int cost=Integer.MAX_VALUE;
         for(var d:Direction.Plane.HORIZONTAL){
-            int n=from(p.relative(d));
+            var stand=p.relative(d);
+            if(stand.equals(door))continue;
+            int n=from(stand);
             if(n>=0)cost=Math.min(cost,n);
         }
         return cost;
