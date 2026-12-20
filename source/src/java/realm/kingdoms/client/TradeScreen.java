@@ -56,7 +56,7 @@ public final class TradeScreen extends Screen {
         var mc=Minecraft.getInstance();
         if(mc.level==null||mc.level.dimension()!=Level.OVERWORLD||mc.player==null||!mc.player.isAlive())return;
         if(view.opening()){
-            if(mc.screen==null||mc.screen instanceof TradeScreen)mc.setScreen(new TradeScreen(view));
+            if(mc.screen==null||mc.screen instanceof TradeScreen||mc.screen instanceof Conversation c&&c.shopping())mc.setScreen(new TradeScreen(view));
             else view.close();
             return;
         }
@@ -150,6 +150,11 @@ public final class TradeScreen extends Screen {
         if(confirm==0){change();confirm=80;Compass.turn();return;}
         confirm=0;waiting=180;report.buy(choices.get(selected),lots);Compass.turn();
     }
+    boolean switching(long id){return report.session()==id&&waiting>0&&!done;}
+    private void talk(){
+        if(report.chart()||waiting>0)return;
+        change();waiting=180;report.talk();
+    }
     private void refresh(){
         if(waiting>0||report.chart())return;
         change();waiting=180;report.refresh();
@@ -178,6 +183,7 @@ public final class TradeScreen extends Screen {
             case GLFW.GLFW_KEY_LEFT,GLFW.GLFW_KEY_MINUS->amount(lots-step);
             case GLFW.GLFW_KEY_RIGHT,GLFW.GLFW_KEY_EQUAL->amount(lots+step);
             case GLFW.GLFW_KEY_F5->refresh();
+            case GLFW.GLFW_KEY_T->talk();
             case GLFW.GLFW_KEY_M->localMap();
             case GLFW.GLFW_KEY_ENTER,GLFW.GLFW_KEY_KP_ENTER->{if(!enter)action();enter=true;}
             default->{return super.keyPressed(k,scan,mods);}
@@ -201,6 +207,7 @@ public final class TradeScreen extends Screen {
         if(hit(453,12,22,22)){help=!help;change();Compass.turn();return true;}
         if(help||waiting>0)return true;
         for(int i=0;i<4;i++)if(hit(12+i*124,48,118,19)&&has(i)){selectTab(i);Compass.turn();return true;}
+        if(!report.chart()&&hit(367,266,65,18)){talk();return true;}
         if(hit(437,266,65,18)){if(report.chart())localMap();else refresh();return true;}
         if(tab==3){
             for(int i=0;i<count();i++)if(hit(15,78+21*i,203,20)){choose(i);return true;}
@@ -461,7 +468,8 @@ public final class TradeScreen extends Screen {
             wrapped(g,hint(),16,239,480,24,color);
         }
         String keys=help?"help_keys":report.chart()?"chart_keys":tab==3?"routes_keys":"keys";
-        text(g,tr(keys),16,272,414,SUB);
+        text(g,tr(keys),16,272,help||report.chart()?414:344,SUB);
+        if(!help&&!report.chart())button(g,367,266,65,18,tr("talk"),OakTheme.Tone.CREAM,waiting==0,false);
         if(!help)button(g,437,266,65,18,tr(report.chart()?"map":"refresh"),OakTheme.Tone.OAK,waiting==0,false);
         OakTheme.tooltip(g,font,mx,my,W,H,tip);
         g.popPose();

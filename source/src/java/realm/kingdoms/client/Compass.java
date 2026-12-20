@@ -26,7 +26,7 @@ import static realm.kingdoms.client.AtlasNames.*;
 
 @Mod.EventBusSubscriber(value=Dist.CLIENT,modid=Kingdoms.ID)
 public final class Compass {
-    static KeyMapping key;
+    static KeyMapping key,inspect;
     // 0..32 are Gazette sites, 64..96 are client-only district bearings.
     // FrontierBook and Standing keep their original 128 + town id convention.
     private static final int DISTRICT=64;
@@ -47,6 +47,8 @@ public final class Compass {
             event.enqueueWork(()->{
                 key=new KeyMapping("key.dragonkingdoms.atlas",GLFW.GLFW_KEY_J,"key.categories.dragonkingdoms");
                 ClientRegistry.registerKeyBinding(key);
+                inspect=new KeyMapping("key.dragonkingdoms.inspect",GLFW.GLFW_KEY_K,"key.categories.dragonkingdoms");
+                ClientRegistry.registerKeyBinding(inspect);
             });
         }
     }
@@ -105,6 +107,11 @@ public final class Compass {
             if(mc.screen instanceof Almanac||mc.screen instanceof FrontierBook||mc.screen instanceof Council||
                mc.screen instanceof NobleDrawer||mc.screen instanceof Standing||mc.screen instanceof TradeRoads||mc.screen instanceof YardBook)mc.setScreen(null);
         }else if(issue!=null)arrivalGate(issue,mc.player.blockPosition());
+        while(inspect.consumeClick()){
+            if(mc.screen==null&&overworld&&mc.hitResult instanceof net.minecraft.world.phys.EntityHitResult hit&&
+                hit.getEntity() instanceof net.minecraft.world.entity.LivingEntity v&&mc.player.distanceToSqr(v)<=36)
+                ParleyWire.look(v.getId(),v.getUUID());
+        }
         while(key.consumeClick()){
             if(mc.screen!=null)continue;
             if(!overworld||issue==null){

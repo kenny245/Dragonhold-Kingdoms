@@ -403,7 +403,7 @@ public final class Human extends Villager implements Uniform {
     }
     private InteractionResult crewTalk(Player p,InteractionHand hand){
         if(hand!=InteractionHand.MAIN_HAND||!p.getMainHandItem().isEmpty())return InteractionResult.PASS;
-        if(role()==NOBLE||role()==KING){
+        if((role()==NOBLE||role()==KING)&&!p.isShiftKeyDown()){
             if(level.isClientSide){
                 DistExecutor.unsafeRunWhenOn(Dist.CLIENT,()->()->realm.kingdoms.client.Council.openFor(house(),getUUID()));
                 return InteractionResult.SUCCESS;

@@ -182,7 +182,7 @@ final class TradeArchive {
     // A Windows scanner can briefly hold the previous file without delete
     // sharing. Retry only an intact, unpublished temp, never fall back to a
     // destructive rewrite. The entire retry delay is bounded to 15 ms.
-    private static void publish(Path temp,Path target)throws IOException{
+    static void publish(Path temp,Path target)throws IOException{
         for(int attempt=0;;attempt++)try{
             Files.move(temp,target,StandardCopyOption.ATOMIC_MOVE,StandardCopyOption.REPLACE_EXISTING);
             return;
