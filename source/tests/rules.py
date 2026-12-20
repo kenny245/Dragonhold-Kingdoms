@@ -18,6 +18,8 @@ run([J17,'-Djava.awt.headless=true','-XX:ActiveProcessorCount=2','-Xmx250M','-cp
 run([J17,'-Djava.awt.headless=true','-XX:ActiveProcessorCount=2','-Xmx265M','-cp',os.pathsep.join(map(str,[out,gson,ROOT/'src/resources'])),'realm.kingdoms.ConvoyChecks'])
 run([J17,'-Djava.awt.headless=true','-XX:ActiveProcessorCount=2','-Xmx265M','-cp',os.pathsep.join(map(str,[out,gson,ROOT/'src/resources'])),'realm.kingdoms.YardRules'])
 
+run([J17,'-Dfile.encoding=UTF-8','-Djava.awt.headless=true','-XX:ActiveProcessorCount=2','-Xmx250M','-cp',os.pathsep.join(map(str,[out,gson,ROOT/'src/resources'])),'realm.kingdoms.PlanChecks'])
+
 # Fixed battle inputs keep the two defended towns reproducible without old game binaries.
 cases=ROOT/'tests/logic/sieges'
 run([J17,'-Dfile.encoding=UTF-8','-Djava.awt.headless=true','-XX:ActiveProcessorCount=2','-Xmx420M','-cp',os.pathsep.join(map(str,[out,gson,ROOT/'src/resources'])),'realm.kingdoms.FrontierChecks',str(cases)])
