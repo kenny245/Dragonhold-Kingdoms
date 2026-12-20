@@ -3,7 +3,7 @@ No implicit instance, world discovery, or writes to the supplied directory.
 """
 from collections import Counter
 from pathlib import Path
-import argparse, gzip, io, json, struct, uuid, zlib
+import argparse, io, json, re, struct, uuid, zlib
 import nbtlib as nbt
 
 ROSTER = Path(__file__).resolve().parents[1]/"src/resources/realm/kingdoms/people.txt"
@@ -57,20 +57,35 @@ def register(world):
             roster[line.split()[0]] = ('royal', 0)
     if file.exists():
         book = nbt.load(file)['data']
-        if int(book.get('DistrictEdition', 1)) != 1:
+        if ('DistrictEdition' in book or 'Lots' in book) and (
+                not isinstance(book.get('DistrictEdition'), nbt.Int) or int(book['DistrictEdition']) != 1):
             raise ValueError('Unknown district edition')
+        if 'People' in book:
+            people = json.loads(book['People'].tobytes())
+            if people.get('edition') != 1 or not isinstance(people.get('records'), list):
+                raise ValueError('Unknown population register')
+        claimed = set()
         for lot in (*book.get('Residents', ()), *book.get('Lots', ())):
+            if ('Address' in lot) == ('Slot' in lot) or ('Resident' in lot) == ('Vacant' in lot):
+                raise ValueError('Contradictory household record')
+            if 'Address' in lot:
+                address = str(lot['Address'])
+                if not re.fullmatch(r'1/([3-9]|1[0-9]|2[0-3])/[a-zA-Z0-9_]{1,48}/[a-zA-Z0-9_]{1,32}',address):
+                    raise ValueError('Invalid district address '+address)
+                slot = ('lot/'+address, int(address.split('/')[1]))
+            else:
+                if not isinstance(lot['Slot'], nbt.Int) or not 0 <= int(lot['Slot']) < 776:
+                    raise ValueError('Invalid numbered home')
+                i = int(lot['Slot'])
+                slot = ('home/'+str(i), i//12 if i < 512 else 128+(i-512)//8)
+            if slot in claimed:
+                raise ValueError('Duplicate household '+slot[0])
+            claimed.add(slot)
             if 'Resident' not in lot:
                 continue
             key = identifier(lot['Resident'])
             if key in roster:
                 raise ValueError('Conflicting registrations '+key)
-            if 'Address' in lot:
-                address = str(lot['Address'])
-                slot = ('lot/'+address, int(address.split('/')[1]))
-            else:
-                i = int(lot['Slot'])
-                slot = ('home/'+str(i), i//12 if i < 512 else 128+(i-512)//8)
             roster[key] = slot
     return roster
 
@@ -98,8 +113,24 @@ def proven(tag, key):
     return (isinstance(slot, nbt.Int) and 'DragonholdLot' not in data and address == 'home/'+str(int(slot)))
 
 
-def audit(world):
-    version = int(nbt.load(world/'level.dat')['Data']['DataVersion'])
+def market(world):
+    """Check the TradeArchive envelope without interpreting or replaying a payment."""
+    path = world/'data/dragonkingdoms_market.dat'
+    if not path.exists():
+        return None
+    if not 32 <= path.stat().st_size <= 8*1024*1024:
+        raise ValueError('Invalid market archive length')
+    payload = path.read_bytes()
+    magic, version = struct.unpack_from('>II', payload)
+    if magic != 0x444b4d54 or not 1 <= version <= 6:
+        raise ValueError('Unknown market archive or edition')
+    if zlib.crc32(payload[:-4]) != int.from_bytes(payload[-4:],'big'):
+        raise ValueError('Invalid market checksum')
+    return version
+
+
+def audit(world, *, level_file=None):
+    version = int(nbt.load(level_file or world/'level.dat')['Data']['DataVersion'])
     if version not in (2975, 3465):
         raise ValueError(f'Expected 1.18.2 or 1.20.1, got data version {version}')
     roster = register(world)
@@ -143,7 +174,7 @@ def audit(world):
                        service=[t['service'] for t in sim['towns'] if t.get('service')],
                        wars=[(v['id'],v.get('people')) for v in sim['wars']],
                        journeys=[(v['id'],v.get('people')) for v in sim['journeys']])
-    return dict(version=version, counts=Counter(r[0] for r in rows.values()),
+    return dict(version=version, market=market(world), counts=Counter(r[0] for r in rows.values()),
                 people=rows, conflicts=conflicts, economy=economy)
 
 
