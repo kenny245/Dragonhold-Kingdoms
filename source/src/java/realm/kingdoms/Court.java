@@ -428,7 +428,7 @@ final class Court implements Justice.Sink {
             if(target instanceof Villager&&!Human.guard(target)&&!Human.crew(target)&&p.getMainHandItem().isEmpty()&&f.allowed(p)&&!response.frightened(target,place)){
                 var t=f.sim.town(place.key()-FRONTIER);
                 if(t!=null&&Petition.current(f.sim,t)==Petition.APPEAL){
-                    chat(p,"「陛下，"+t.name+"征粮太重，百姓快吃不上饭了！」（右键领主或按 J → 领地扩张 → 内政 处理）");
+                    chat(p,"「陛下，"+t.name+"征粮太重，百姓快吃不上饭了！」（右键领主，或按 J 在总览点「请愿与王令」处理）");
                     ev.setCanceled(true);ev.setCancellationResult(InteractionResult.SUCCESS);return;
                 }
             }
