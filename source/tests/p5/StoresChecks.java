@@ -8,6 +8,7 @@ public final class StoresChecks {
     public static void main(String[] args){
         founding();
         warehouses();
+        pinned();
         var s=new Expanse.Stores();
         check(s.accept(1,12,"seed")==12&&s.accept(2,20,"seed")==20&&s.accept(3,16,"seed")==16);
         check(s.reserve("east",8,8,1)&&s.reserve("east",8,8,1));
@@ -48,6 +49,22 @@ public final class StoresChecks {
         var newStore=r.warehouse.add(0,5555);
         check(r.warehouse.at(r,newStore,1)==0&&r.grain==68);
         System.out.println("P5 founding 34 market + 14 outer + 12 inner + 4 inn + 2 smith + 12 mine + 2 timber = 80, no re-grant PASS");
+    }
+    private static void pinned(){
+        var s=new Expanse.Stores();var store=s.warehouse;
+        var a=store.add(0,1L);var b=store.add(0,2L);var c=store.add(0,3L);
+        for(var bay:java.util.List.of(a,b,c))check(store.put(s,bay,1,10,"arrival")==10);
+        check(s.reserve("A",8,0,0)&&s.bind("A",a));
+        check(s.reserve("C",9,0,0)&&s.bind("C",c));
+        check(store.take(s,c,1,3,"local meal",false)==1);
+        check(store.take(s,c,1,1,"meal",false)==0&&s.canCollect("C",c));
+        check(s.issue(5,0,0,"levy")&&store.at(s,a,1)==8&&store.at(s,b,1)==7&&store.at(s,c,1)==9);
+        check(store.take(s,c,1,2,"theft",true)==2&&!s.collect("C","stale")&&s.canCollect("A",a));
+        check(store.at(s,c,1)==7&&s.grain==14&&s.held(1)==8);
+        check(s.reserve("open",13,0,0)&&store.take(s,b,1,6,"theft",true)==6);
+        check(!s.collect("open","stale")&&s.canCollect("A",a));
+        check(s.collect("A","deliver")&&store.at(s,a,1)==0&&s.grain==8&&s.valid());
+        System.out.println("WH-02 bound bays: local meals, levies, targeted release and final delivery PASS");
     }
     private static void warehouses(){
         var s=new Expanse.Stores();
