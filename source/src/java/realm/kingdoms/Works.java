@@ -320,7 +320,7 @@ public final class Works {
             if(!Watch.loaded(world,at,2)){change(o,UNSEEN,at);return;}
             var gate=plots.gate(at);
             if(gate==null){change(o,DEPOT,at);return;}
-            if(!arrive(o,first,gate))return;
+            if(!arrive(o,first,at))return;
             if(!(first instanceof Mob mob)||!Provision.arrived(world,mob,at)){change(o,ROUTE,at);return;}
             var bay=realm.warehouse.find(o.from);
             if(bay==null||bay.broken||!world.getBlockState(at).is(Mint.GRANARY.get())){change(o,DEPOT,at);return;}
@@ -337,7 +337,7 @@ public final class Works {
             o.from=at.asLong();
             var gate=plots.gate(at);
             if(gate==null){change(o,DEPOT,at);return;}
-            if(!arrive(o,first,gate))return;
+            if(!arrive(o,first,at))return;
             if(!(first instanceof Mob mob)||!Provision.arrived(world,mob,at)){change(o,ROUTE,at);return;}
             if(!realm.collect(o.ticket(),"领料")){change(o,HELD,at);return;}
             o.wood=d.wood();o.stone=d.stone();phase(o,Phase.LOADED);return;

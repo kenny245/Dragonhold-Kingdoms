@@ -206,8 +206,14 @@ final class Routine {
             }
             case BUILD -> {
                 var at=BlockPos.of(h.person.assigned);
-                if(at.distToCenterSqr(h.position())>5&&h.getNavigation().isDone())
-                    w.streets.walk(w,h,at,speed,1);
+                double distance=at.distToCenterSqr(h.position());
+                if(h.getNavigation().isDone()){
+                    // Use the very same reach and sight test as collection.
+                    // Being close to a neighbouring gate is not a delivery.
+                    if(distance<=400&&Watch.loaded(w.world,at,2)&&w.world.getBlockState(at).is(Mint.GRANARY.get())){
+                        if(!Provision.arrived(w.world,h,at))Provision.walk(w.world,h,at);
+                    }else if(distance>5)w.streets.walk(w,h,at,speed,1);
+                }
             }
             case WORK -> {
                 if(Provision.work(w.world,h))return;
