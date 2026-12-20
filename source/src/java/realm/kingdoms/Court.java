@@ -78,7 +78,7 @@ final class Court implements Justice.Sink {
         bus.addListener(EventPriority.LOWEST,false,AttackEntityEvent.class,e->{
             var c=Watch.court(e.getPlayer().level);
             if(c!=null&&e.getPlayer() instanceof ServerPlayer p&&actual(p)){
-                boolean friendly=c.intruder(e.getTarget())!=null||e.getTarget() instanceof Retainer r&&r.house()==Crown.WOLVES;
+                boolean friendly=c.intruder(e.getTarget())!=null||e.getTarget() instanceof Human r&&r.guard()&&r.house()==Crown.WOLVES;
                 c.hands.put(p.getUUID(),new Hand(c.time(),++c.handId,friendly));
             }
         });
@@ -137,10 +137,10 @@ final class Court implements Justice.Sink {
         if(direct instanceof Projectile shot&&shot.getOwner()==p)return p;
         return null;
     }
-    static boolean citizen(Entity e){return e instanceof AbstractVillager||e instanceof Retainer||e instanceof Pioneer;}
+    static boolean citizen(Entity e){return e instanceof AbstractVillager;}
     static String job(LivingEntity e){
-        return e instanceof Retainer r?(r.duty()==0?"旗尉":r.duty()==2?"弓手":"卫士"):
-                e instanceof Pioneer p?Pioneer.ROLES[p.role()]:e.isBaby()?"幼童":e instanceof WanderingTrader?"商人":"居民";
+        return e instanceof Human r&&r.guard()?(r.duty()==0?"旗尉":r.duty()==2?"弓手":"卫士"):
+                e instanceof Human p&&p.crew()?Human.ROLES[p.role()]:e.isBaby()?"幼童":e instanceof WanderingTrader?"商人":"居民";
     }
     static boolean wildDragon(Entity e){
         if(e instanceof TamableAnimal a&&a.isTame())return false;
@@ -170,7 +170,7 @@ final class Court implements Justice.Sink {
         if(!(e instanceof Mob mob))return null;
         var known=threats.get(e.getUUID());
         if(known!=null&&known.until>=time()){
-            if(!(e instanceof Retainer r)||Watch.foes(world,r.house(),known.house))return known;
+            if(!(e instanceof Human r&&r.guard())||Watch.foes(world,r.house(),known.house))return known;
             threats.remove(e.getUUID());
         }
         LivingEntity v=mob.getTarget();
@@ -198,20 +198,20 @@ final class Court implements Justice.Sink {
         assaults.clear();
     }
     boolean validThreat(Entity mob,Place target){
-        if(mob instanceof Retainer r)return Watch.foes(world,r.house(),target.house());
-        return Retainer.hostileMob(mob)||attacked(mob,target.house());
+        if(mob instanceof Human r&&r.guard())return Watch.foes(world,r.house(),target.house());
+        return Human.hostileMob(mob)||attacked(mob,target.house());
     }
     private void damage(LivingEntity v,DamageSource source,float amount){
         Entity culprit=source.getEntity();long now=time();
         if(v instanceof ServerPlayer p&&actual(p)){
             lastFought.put(p.getUUID(),now);
-            if(culprit instanceof Retainer r&&r.house()!=Crown.WOLVES&&!r.order.enforcing(p)){
+            if(culprit instanceof Human r&&r.guard()&&r.house()!=Crown.WOLVES&&!r.order.enforcing(p)){
                 defence.put(r.getUUID(),new Retaliation(p.getUUID(),now+200));
             }
-            if(culprit instanceof Mob mob&&Retainer.hostileMob(mob))response.protect(p,mob);
+            if(culprit instanceof Mob mob&&Human.hostileMob(mob))response.protect(p,mob);
             return;
         }
-        if(!citizen(v)||v instanceof Retainer r&&r.house()==Crown.WOLVES)return;
+        if(!citizen(v)||v instanceof Human r&&r.guard()&&r.house()==Crown.WOLVES)return;
         var home=map.home(v);
         if(home==null)return;
         if(culprit!=null&&validThreat(culprit,home)){
@@ -222,7 +222,7 @@ final class Court implements Justice.Sink {
         if(p==null||p.level!=world)return;
         lastFought.put(p.getUUID(),now);
         var answer=defence.get(v.getUUID());
-        if(v instanceof Retainer r&&(answer!=null&&p.getUUID().equals(answer.victim)&&answer.expires>now||
+        if(v instanceof Human r&&r.guard()&&(answer!=null&&p.getUUID().equals(answer.victim)&&answer.expires>now||
                 r.sortie&&intruder(r)!=null&&!r.order.enforcing(p)))return;
         wounded.put(v.getUUID(),now+3L*MINUTE);
         if(v instanceof AbstractVillager)v.getPersistentData().putLong("DragonholdHurtUntil",now+3L*MINUTE);
@@ -232,14 +232,14 @@ final class Court implements Justice.Sink {
         List<LivingEntity> eyes=new ArrayList<>();
         if(sees(v,p,34))eyes.add(v);
         for(LivingEntity e:world.getEntitiesOfClass(LivingEntity.class,v.getBoundingBox().inflate(27,12,27),Court::citizen)){
-            if(e==v||!e.isAlive()||e.isSleeping()||e instanceof Retainer u&&u.house()!=home.house())continue;
+            if(e==v||!e.isAlive()||e.isSleeping()||e instanceof Human u&&u.guard()&&u.house()!=home.house())continue;
             Place colleague=map.home(e);
             if(colleague==null||colleague.house()!=home.house())continue;
-            if(eyes.size()>=24&&!(e instanceof Retainer))continue;
+            if(eyes.size()>=24&&!Human.guard(e))continue;
             if(sees(e,v,27)&&sees(e,p,34))eyes.add(e);
         }
         // Snapshot the office before the death batch can replace its holder.
-        int monarch=v instanceof Pioneer u&&u.peer!=0&&watch.frontier!=null&&watch.frontier.audience.current(u)&&
+        int monarch=v instanceof Human u&&u.crew()&&u.peer!=0&&watch.frontier!=null&&watch.frontier.audience.current(u)&&
             watch.frontier.sim.realms[u.house()].peers.ruler==u.peer?u.peer:0;
         // A direct witness may inherit the throne in this very death batch.
         // Capture the office held when the attack was seen, before succession.
@@ -254,12 +254,12 @@ final class Court implements Justice.Sink {
     private void deathEvidence(LivingEntity v,DamageSource source){
         UUID uid=v.getUUID();
         if(law.silence(uid))dirty();
-        if(v instanceof Pioneer p&&p.role()==Pioneer.SCOUT&&attacker(source)==null&&realm(p.house()))book.missing(p.house(),time());
-        if(v instanceof AbstractVillager||v instanceof Pioneer)return;
+        if(v instanceof Human p&&p.crew()&&p.role()==Human.SCOUT&&attacker(source)==null&&realm(p.house()))book.missing(p.house(),time());
+        if(v instanceof AbstractVillager&&!Human.guard(v))return;
         ServerPlayer rescuer=attacker(source);if(rescuer==null)return;
         var threat=intruder(v);
         if(threat==null)return;
-        if(v instanceof Retainer r&&!r.sortie&&r.house()!=Crown.WOLVES)return;
+        if(v instanceof Human r&&r.guard()&&!r.sortie&&r.house()!=Crown.WOLVES)return;
         if(threat.dragon&&!wildDragon(v))return;
         if(law.help(rescuer.getUUID(),threat.house,uid,threat.dragon?Help.DRAGON:Help.DEFENCE,time(),this))dirty();
         threats.remove(uid);
@@ -288,14 +288,14 @@ final class Court implements Justice.Sink {
                 var group=groups.computeIfAbsent(key,q->new Batch(new Testimony(who,b.gate,b.point.getX(),b.point.getZ(),job(v),time()),b));
                 var a=group.caseFile;
                 boolean graze=b.hand.helping&&b.amount<=2.0f&&!fatal;
-                a.add(fatal,!(v instanceof Retainer),v.isBaby(),!graze&&isSerious(b.amount,b.before,v.getMaxHealth()));
+                a.add(fatal,!Human.guard(v),v.isBaby(),!graze&&isSerious(b.amount,b.before,v.getMaxHealth()));
                 a.defending|=b.hand.helping;
                 if(fatal||b.amount>=6)a.subject=job(v);
                 if(fatal&&b.monarch!=0){a.monarch=b.monarch;group.offices=b.offices;}
-                if(v instanceof Pioneer p&&p.peer==0)a.worker=true;
+                if(v instanceof Human p&&p.crew()&&p.peer==0)a.worker=true;
                 group.victims.add(v);
                 for(var eye:b.eyes)if(eye.isAlive()&&!eye.isRemoved()){
-                    boolean guard=eye instanceof Retainer;
+                    boolean guard=Human.guard(eye);
                     a.tell(eye.getUUID(),guard);
                     if(guard)group.seen.add(eye.getUUID());
                 }
@@ -318,7 +318,7 @@ final class Court implements Justice.Sink {
                 n.witness(f.sim.turn,a.monarch,batch.offices.getOrDefault(n.id,Peerage.Office.UNKNOWN));f.changed();
             }
         }
-        if(a.deaths>0&&a.eyes.isEmpty()&&batch.victims.stream().anyMatch(v->v instanceof Pioneer u&&u.role()==Pioneer.SCOUT))
+        if(a.deaths>0&&a.eyes.isEmpty()&&batch.victims.stream().anyMatch(v->v instanceof Human u&&u.crew()&&u.role()==Human.SCOUT))
             book.missing(a.house,time());
         var ruling=law.report(a,site,local,map.sites.values(),this);
         if(a.id!=0)dirty();
@@ -365,10 +365,10 @@ final class Court implements Justice.Sink {
         }
         if(ev.getHand()==InteractionHand.MAIN_HAND&&p.isShiftKeyDown()&&watch.frontier!=null&&place.house()==0){
             var f=watch.frontier;
-            if(target instanceof Pioneer u&&u.peer!=0&&f.audience.donate(p,u)){
+            if(target instanceof Human u&&u.crew()&&u.peer!=0&&f.audience.donate(p,u)){
                 ev.setCanceled(true);ev.setCancellationResult(InteractionResult.SUCCESS);return;
             }
-            if(target instanceof Villager&&p.getMainHandItem().isEmpty()&&f.allowed(p)&&!response.frightened(target,place)){
+            if(target instanceof Villager&&!Human.guard(target)&&!Human.crew(target)&&p.getMainHandItem().isEmpty()&&f.allowed(p)&&!response.frightened(target,place)){
                 var t=f.sim.town(place.key()-FRONTIER);
                 if(t!=null&&Petition.current(f.sim,t)==Petition.APPEAL){
                     chat(p,"「陛下，"+t.name+"征粮太重，百姓快吃不上饭了！」（右键领主或按 J → 领地扩张 → 内政 处理）");
@@ -377,7 +377,7 @@ final class Court implements Justice.Sink {
             }
         }
         if(p.isShiftKeyDown()&&p.getItemInHand(ev.getHand()).is(Items.BREAD)&&
-                !(target instanceof Retainer r&&r.house()==Crown.WOLVES)&&target.getHealth()<=target.getMaxHealth()-4){
+                !(target instanceof Human r&&r.guard()&&r.house()==Crown.WOLVES)&&target.getHealth()<=target.getMaxHealth()-4){
             ev.setCanceled(true);ev.setCancellationResult(InteractionResult.SUCCESS);
             if(wounded.getOrDefault(target.getUUID(),OLD)>time()||target.getPersistentData().getLong("DragonholdHurtUntil")>time()||
                     time()-lastFought.getOrDefault(p.getUUID(),OLD)<80){
@@ -389,14 +389,14 @@ final class Court implements Justice.Sink {
             world.sendParticles(ParticleTypes.HEART,target.getX(),target.getY()+1.7,target.getZ(),3,.25,.12,.25,.015);
             if(law.help(p.getUUID(),place.house(),target.getUUID(),Help.CARE,time(),this)){
                 dirty();
-                if(target instanceof Pioneer u&&u.peer!=0&&u.house()==Crown.HOME&&
+                if(target instanceof Human u&&u.crew()&&u.peer!=0&&u.house()==Crown.HOME&&
                     watch.frontier!=null&&watch.frontier.allowed(p))watch.frontier.audience.aided(u);
             }
             else hint(p,"§a递上了面包，伤员缓过气来了！",25);
             return;
         }
         if(target instanceof Villager v&&Commerce.resident(this,ev,p,v))return;
-        if(target instanceof AbstractVillager v)market.meet(ev,p,v,place);
+        if(!(target instanceof Human)&&target instanceof AbstractVillager v)market.meet(ev,p,v,place);
     }
     private long calmAt(ServerPlayer p){return lastFought.getOrDefault(p.getUUID(),OLD)+PEACE_TICKS;}
     boolean atPeace(ServerPlayer p){

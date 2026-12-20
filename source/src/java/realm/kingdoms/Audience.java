@@ -12,7 +12,7 @@ import net.minecraft.world.phys.AABB;
  * no villager bed, trade, worker slot or garrison post to replace on departure. */
 final class Audience {
     private final Frontier f;
-    private final Map<Integer,Pioneer> present=new HashMap<>();
+    private final Map<Integer,Human> present=new HashMap<>();
 
     Audience(Frontier f){this.f=f;}
 
@@ -25,13 +25,13 @@ final class Audience {
             }
         }
     }
-    boolean current(Pioneer u){return present.get(u.peer)==u;}
-    void aided(Pioneer u){
+    boolean current(Human u){return present.get(u.peer)==u;}
+    void aided(Human u){
         if(!current(u))return;
         var n=f.sim.realms[u.house()].peers.find(u.peer);
         if(n!=null){n.remember(f.sim,Peerage.Deed.AID,0,Peerage.Source.PERSONAL);f.changed();}
     }
-    boolean donate(ServerPlayer p,Pioneer u){
+    boolean donate(ServerPlayer p,Human u){
         if(!current(u)||!f.allowed(p)||!Court.actual(p)||!p.isShiftKeyDown()||!u.isAlive()||
             p.distanceToSqr(u)>36||!p.hasLineOfSight(u)||u.house()!=0)return false;
         var t=f.sim.town(u.project);var wheat=p.getMainHandItem();
@@ -53,14 +53,14 @@ final class Audience {
     }
     void deaths(Set<LivingEntity> confirmed){
         var lost=new ArrayList<Peerage.Noble>();
-        for(var e:confirmed)if(e instanceof Pioneer u&&current(u)){
+        for(var e:confirmed)if(e instanceof Human u&&u.crew()&&current(u)){
             present.remove(u.peer);
             var n=f.sim.realms[u.house()].peers.find(u.peer);
             if(n!=null)lost.add(n);
         }
         if(!lost.isEmpty()&&Succession.deaths(f.sim,lost))f.changed();
     }
-    void speak(ServerPlayer viewer,Pioneer u){
+    void speak(ServerPlayer viewer,Human u){
         if(!current(u)||!u.isAlive())return;
         var n=f.sim.realms[u.house()].peers.find(u.peer);
         if(n==null)return;
@@ -82,7 +82,7 @@ final class Audience {
             var n=f.sim.realms[u.house()].peers.find(u.peer);
             var t=f.sim.fief(u.peer);
             if(u.isRemoved()||!u.isAlive()||n==null||u.project!=(t==null?0:t.id)||
-                    (u.role()==Pioneer.KING)!=(f.sim.realms[u.house()].peers.ruler==u.peer)||
+                    (u.role()==Human.KING)!=(f.sim.realms[u.house()].peers.ruler==u.peer)||
                     !f.near(u.blockPosition(),104)){
                 if(u.isAlive())u.discard();
                 it.remove();
@@ -125,9 +125,9 @@ final class Audience {
             int dx=(int)Math.round(Math.cos(i*2.4)*i/5),dz=(int)Math.round(Math.sin(i*2.4)*i/5);
             var p=surface?f.watch.surface(seat.getX()+dx,seat.getZ()+dz):seat.offset(dx,0,dz);
             if(p==null||!Watch.clear(f.world,p)||!f.world.getEntitiesOfClass(LivingEntity.class,new AABB(p).inflate(.1)).isEmpty())continue;
-            u=Kingdoms.PIONEER.get().create(f.world);
+            u=Human.create(f.world);
             if(u==null)return;
-            u.hire(n.house(),king?Pioneer.KING:Pioneer.NOBLE,town,p);
+            u.hire(n.house(),king?Human.KING:Human.NOBLE,town,p);
             u.peer=n.id;u.setUUID(n.identity());u.setHealth(n.health);
             u.setCustomName(new TextComponent(title));
             u.setCustomNameVisible(officer||f.near(p,5));

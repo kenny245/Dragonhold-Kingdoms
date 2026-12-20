@@ -9,12 +9,9 @@ import net.minecraftforge.event.entity.EntityAttributeCreationEvent;
 public final class Kingdoms {
     public static final String ID="dragonkingdoms";
     private static final DeferredRegister<EntityType<?>> TROOPS=DeferredRegister.create(ForgeRegistries.ENTITIES,ID);
-    public static final RegistryObject<EntityType<Retainer>> RETAINER=TROOPS.register("retainer",()->
-            EntityType.Builder.<Retainer>of(Retainer::new,MobCategory.MISC).sized(.6f,1.92f).clientTrackingRange(6)
-                .noSummon().noSave().updateInterval(3).build(ID+":retainer"));
-    public static final RegistryObject<EntityType<Pioneer>> PIONEER=TROOPS.register("pioneer",()->
-            EntityType.Builder.<Pioneer>of(Pioneer::new,MobCategory.MISC).sized(.6f,1.91f)
-                .clientTrackingRange(6).noSummon().noSave().updateInterval(4).build(ID+":pioneer"));
+    public static final RegistryObject<EntityType<Human>> HUMAN=TROOPS.register("human",()->
+            EntityType.Builder.<Human>of(Human::new,MobCategory.MISC).sized(.6f,1.92f)
+                .clientTrackingRange(7).noSummon().updateInterval(3).build(ID+":human"));
     public Kingdoms() {
         var bus=net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext.get().getModEventBus();
         TROOPS.register(bus);
@@ -30,7 +27,6 @@ public final class Kingdoms {
         Watch.bind();
     }
     private void attributes(EntityAttributeCreationEvent event){
-        event.put(RETAINER.get(),Retainer.stats().build());
-        event.put(PIONEER.get(),Pioneer.attributes().build());
+        event.put(HUMAN.get(),Human.stats().build());
     }
 }

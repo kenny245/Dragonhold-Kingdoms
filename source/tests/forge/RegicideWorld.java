@@ -18,7 +18,7 @@ final class RegicideWorld extends ThroneWorld {
     // The raised test floor controls lines of sight separately from the
     // valid houses and guard posts below. No witness is inserted in the law.
     private void trial(int mode)throws Exception{
-        for(var e:x.w.getAllEntities())if(e instanceof Pioneer||e instanceof Retainer)x.a.made.add(e);
+        for(var e:x.w.getAllEntities())if(Human.crew(e)||Human.guard(e))x.a.made.add(e);
         x.a.reset();x.watch=x.a.watch;near();
         Ledger.get(x.w).sim=new Expanse();bind();
         var m=x.m;var p=x.hero;var id=p.getUUID();

@@ -234,7 +234,7 @@ public final class Counters {
         }
     }
     private static void attend(Watch w,int key,BlockPos desk,BlockPos target,Villager seller,boolean inn){
-        if(seller.isBaby()||w.court.response.unsafe(desk)||w.court.response.sealed(key))return;
+        if(seller instanceof Human||seller.isBaby()||w.court.response.unsafe(desk)||w.court.response.sealed(key))return;
         var brain=seller.getBrain();
         if(inn&&brain.getSchedule()!=NIGHT){
             brain.setSchedule(NIGHT);

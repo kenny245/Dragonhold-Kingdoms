@@ -40,7 +40,7 @@ final class MigrationChecks extends Migrants {
     private String survivors(){
         var t=x.town;
         var ids=new HashSet<UUID>();var view=x.visible().town(1);
-        int[] jobs={Pioneer.PORTER,Pioneer.CARPENTER,Pioneer.FARMHAND};
+        int[] jobs={Human.PORTER,Human.CARPENTER,Human.FARMHAND};
         for(var p:delegates()){
             int seat=-1;
             for(int i=0;i<3;i++)if(p.role()==jobs[i])seat=i;
@@ -106,8 +106,8 @@ final class MigrationChecks extends Migrants {
     }
     private void exclusions()throws Exception{
         start();show();
-        Pioneer scout=null;
-        for(var e:x.w.getAllEntities())if(e instanceof Pioneer p&&p.role()==Pioneer.SCOUT&&!p.isRemoved())scout=p;
+        Human scout=null;
+        for(var e:x.w.getAllEntities())if(e instanceof Human p&&p.crew()&&p.role()==Human.SCOUT&&!p.isRemoved())scout=p;
         ok(scout!=null,"visible scout");x.kill(scout);x.f.workers.clear();
         ok(x.town.marchLosses()==0,"scout outside the migration");march();
         var p=delegates().get(0);var r=guards().get(0);
@@ -120,7 +120,7 @@ final class MigrationChecks extends Migrants {
         ok(x.town.marchLosses()==0,"cancelled deaths and rescues");
         String original=survivors();away();ok(original.equals(survivors()),"leaving is not a death");
         var actor=delegates().get(1);
-        var impostor=Kingdoms.PIONEER.get().create(x.w);
+        var impostor=Human.create(x.w);
         impostor.hire(actor.house(),actor.role(),actor.project,actor.blockPosition());impostor.setUUID(actor.getUUID());
         impostor.setHealth(0);report(impostor);x.pass(1);
         ok(original.equals(survivors()),"same identity outside the roster");

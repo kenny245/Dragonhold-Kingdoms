@@ -86,7 +86,7 @@ final class CargoChecks extends Farm {
         start();x.town.made=x.town.stage=3;x.cRefresh();
         var plan=Charter.plan(x.town);var site=Charter.base(x.town);
         collect();
-        int[] roles={Pioneer.LOGGER,Pioneer.MINER};
+        int[] roles={Human.LOGGER,Human.MINER};
         for(int i=0;i<2;i++){
             var task=(i==0?plan.logs:plan.quarry).get(0);
             var at=site.at(task.x(),task.y(),task.z());

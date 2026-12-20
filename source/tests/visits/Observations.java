@@ -20,8 +20,8 @@ final class Observations {
                 for(var e:w.getAllEntities()){
                     total++;
                     if(e instanceof Villager)civilian++;
-                    if(e instanceof Retainer)guard++;
-                    if(e instanceof Pioneer)worker++;
+                    if(Human.guard(e))guard++;
+                    if(Human.crew(e))worker++;
                 }
                 var chunks=w.getChunkSource();
                 var cp=player.chunkPosition();

@@ -16,12 +16,12 @@ final class Muster {
     Muster(Frontier f){this.f=f;watch=f.watch;w=f.world;}
     private static int home(Town t,int post){return 2000+t.id*8+post;}
     private static int temporary(Town t){return 3000+t.id;}
-    private Town onDuty(Retainer r){
+    private Town onDuty(Human r){
         var t=f.sim.town(r.slot-3000);
         return t!=null&&t.detached()&&!t.service.lost&&t.service.person.equals(r.getUUID())?t:null;
     }
-    boolean released(Retainer r){return r.slot>3000&&r.slot<=3000+LIMIT&&onDuty(r)==null;}
-    int lossPost(Retainer r){
+    boolean released(Human r){return r.slot>3000&&r.slot<=3000+LIMIT&&onDuty(r)==null;}
+    int lossPost(Human r){
         var t=onDuty(r);
         if(t==null)return released(r)?-1:r.slot;
         t.service.lost=true;
@@ -85,7 +85,7 @@ final class Muster {
         Battle b=siege(t);
         return b==null||i<b.posts&&b.alive(1,i);
     }
-    private Battle post(Retainer r){
+    private Battle post(Human r){
         if(r.slot<2000||r.slot>=2500||r.sortie)return null;
         var t=f.sim.town((r.slot-2000)/8);
         if(t==null||t.occupier!=r.house())return null;
@@ -93,10 +93,10 @@ final class Muster {
         int index=seat(t,(r.slot-2000)%8);
         return b!=null&&index>=0&&index<b.posts?b:null;
     }
-    private int postSeat(Retainer r){
+    private int postSeat(Human r){
         return seat(f.sim.town((r.slot-2000)/8),(r.slot-2000)%8);
     }
-    void restorePost(Retainer r){
+    void restorePost(Human r){
         if(r.slot<2000||r.slot>=2500)return;
         var t=f.sim.town((r.slot-2000)/8);
         if(t!=null&&t.service!=null&&!t.detached()&&r.slot==home(t,t.service.post)){
@@ -105,14 +105,14 @@ final class Muster {
         Battle b=post(r);if(b==null)return;
         restore(b,r,1,postSeat(r));
     }
-    void returned(Retainer r){
+    void returned(Human r){
         if(r.slot<2000||r.slot>=2500)return;
         var t=f.sim.town((r.slot-2000)/8);
         if(t!=null&&t.service!=null&&!t.detached()&&r.slot==home(t,t.service.post)){
             t.service=null;f.changed();
         }
     }
-    private void restore(Battle b,Retainer r,int side,int who){
+    private void restore(Battle b,Human r,int side,int who){
         int k=b.seat(side,who);
         if(b.people==null)b.people=new UUID[32];
         if(b.people[k]!=null)r.setUUID(b.people[k]);else b.people[k]=r.getUUID();
@@ -125,7 +125,7 @@ final class Muster {
     void recordDeaths(Set<LivingEntity> confirmed){
         if(f.sim.wars.isEmpty())return;
         var losses=new ArrayList<Loss>();
-        for(var body:confirmed)if(body instanceof Retainer r){
+        for(var body:confirmed)if(body instanceof Human r&&r.guard()){
             var loss=identify(r);
             if(loss!=null)losses.add(loss);
         }
@@ -133,7 +133,7 @@ final class Muster {
         for(var loss:losses)changed|=f.sim.casualty(loss.battle,loss.side,loss.member);
         if(changed)f.changed();
     }
-    private Loss identify(Retainer r){
+    private Loss identify(Human r){
         boolean field=r.campaign!=0;
         Battle b=field?f.sim.battle(r.campaign):post(r);
         if(b==null||b.remaining(0)==0)return null;
@@ -145,7 +145,7 @@ final class Muster {
         if(expected!=null&&!expected.equals(r.getUUID()))return null;
         return new Loss(b,side,member);
     }
-    void remember(Retainer r){
+    void remember(Human r){
         if(!r.isAlive()||r.isRemoved())return;
         Battle b=r.campaign!=0?f.sim.battle(r.campaign):post(r);
         if(b==null)return;
@@ -170,7 +170,7 @@ final class Muster {
     }
     // A municipal guard loses his post in the very turn the banner
     // changes. A later death of that body cannot deplete its successor.
-    boolean ended(Retainer u){
+    boolean ended(Human u){
         if(u.campaign==0){
             if(u.slot<2000||u.slot>=2500)return false;
             var town=f.sim.town((u.slot-2000)/8);
@@ -188,7 +188,7 @@ final class Muster {
     }
     void recall(){
         for(var it=watch.active.values().iterator();it.hasNext();){
-            Retainer r=it.next();
+            Human r=it.next();
             r.reviewOpponent();
             if(!r.dismissedPatrol()&&!ended(r))continue;
             if(r.isAlive()){r.setTarget(null);r.discard();}it.remove();
@@ -206,7 +206,7 @@ final class Muster {
     }
     private void place(Battle b,int side,int i,BlockPos start,BlockPos end,boolean gate){
         int slot=b.code(side,i);
-        Retainer old=watch.active.get(slot);
+        Human old=watch.active.get(slot);
         if(old!=null){
             if(old.campaign!=b.id||!old.isAlive()||old.isRemoved())return;
             if(old.route&&old.getTarget()==null&&old.blockPosition().distSqr(start)>56*56){

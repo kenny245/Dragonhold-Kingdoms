@@ -24,29 +24,29 @@ final class GuardOrder {
     boolean hunting(){return job==Job.HUNT||job==Job.STOP||job==Job.INSURGENT;}
     boolean enforcing(Player p){return target!=null&&target.equals(p.getUUID())&&
             (hunting()||job==Job.SEARCH||job==Job.COVER);}
-    boolean permitted(Retainer r,Player p){
+    boolean permitted(Human r,Player p){
         if(!hunting()||!enforcing(p)||!(p instanceof ServerPlayer sp)||!Court.actual(sp)||
                 r.level.getGameTime()>ends||!inside(r,p.blockPosition(),limit)||r.distanceToSqr(p)>34*34)return false;
         return r.getSensing().hasLineOfSight(p)&&(!p.isInvisible()||r.distanceToSqr(p)<8);
     }
-    static boolean inside(Retainer r,BlockPos at,int limit){
+    static boolean inside(Human r,BlockPos at,int limit){
         double d=limit*limit;
         return r.start.distSqr(at)<=d||r.end.distSqr(at)<=d;
     }
-    void mark(Retainer r,Job next){
+    void mark(Human r,Job next){
         if(job==next)return;
         job=next;delay=0;
         var crown=Crown.of(r.house());
-        String name=crown.regiment()+(troop?"讨伐队":"")+" · "+Retainer.RANK[r.duty()]+(next==Job.POST?"":" · "+next.title);
+        String name=crown.regiment()+(troop?"讨伐队":"")+" · "+Human.RANK[r.duty()]+(next==Job.POST?"":" · "+next.title);
         r.setCustomName(new TextComponent(name).withStyle(s->s.withColor(TextColor.fromRgb(crown.contrast()))));
     }
-    void assign(Retainer r,Job next,BlockPos pos,long until){
+    void assign(Human r,Job next,BlockPos pos,long until){
         if(hunting())return;
         if(job!=next&&r.getTarget()==null)r.getNavigation().stop();
         aim=pos.immutable();target=null;ends=until;
         mark(r,next);
     }
-    void pursue(Retainer r,ServerPlayer p,long now,int leash,boolean cover,boolean rebel){
+    void pursue(Human r,ServerPlayer p,long now,int leash,boolean cover,boolean rebel){
         if(!inside(r,p.blockPosition(),leash)||!Court.sees(r,p,34))return;
         boolean changed=!hunting()||!p.getUUID().equals(target);
         target=p.getUUID();seen=now;ends=now+17;limit=leash;postedOnly=cover;
@@ -54,24 +54,24 @@ final class GuardOrder {
         mark(r,rebel?Job.INSURGENT:leash>32?Job.HUNT:Job.STOP);
         if(changed||r.getTarget()!=p){r.getNavigation().stop();r.setTarget(p);}
     }
-    void lost(Retainer r,long now){
+    void lost(Human r,long now){
         if(!hunting())return;
         if(r.getTarget() instanceof Player)r.setTarget(null);
         r.stopUsingItem();r.getNavigation().stop();
         ends=Math.min(seen+170+Math.floorMod(r.slot,6)*13,now+210);
         mark(r,Job.SEARCH);
     }
-    void standDown(Retainer r,long now){
+    void standDown(Human r,long now){
         if(job==Job.POST)return;
         if(r.getTarget() instanceof Player)r.setTarget(null);
         if(r.getTarget()==null){r.stopUsingItem();r.getNavigation().stop();}
         aim=r.start;target=null;ends=now+360;
         mark(r,Job.WITHDRAW);
     }
-    void clear(Retainer r){
+    void clear(Human r){
         target=null;aim=null;ends=0;mark(r,Job.POST);r.idle=5;
     }
-    boolean move(Retainer r){
+    boolean move(Human r){
         if(job==Job.POST||hunting()||aim==null)return false;
         long now=r.level.getGameTime();
         if(now>ends){

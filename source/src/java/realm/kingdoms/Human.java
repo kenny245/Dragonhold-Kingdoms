@@ -21,37 +21,58 @@ import net.minecraft.util.Mth;
 import net.minecraftforge.network.NetworkHooks;
 import net.minecraft.network.protocol.Packet;
 
-/** A post is persistent, its occupant is not. The marshal musters only the currently visible watch.
- * This avoids long-distance tickets and adding foreign ids to the on-disk entity regions. */
-public final class Retainer extends PathfinderMob implements Uniform {
+import net.minecraft.world.entity.npc.Villager;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.fml.DistExecutor;
+
+/** One human type. The vanilla villager superclass preserves the exact original
+ * inventory, offers, POIs, age, equipment, effects and mod capability hooks.
+ * Its job-seeking/harvesting brain is not ticked: only one duty can steer. */
+public final class Human extends Villager implements Uniform {
+    private static final int WATCH=512, CREW=1024;
+    People.Person person;
+    long ticket;
+    String source;
+    private boolean reserve;
+    static Human create(ServerLevel world){
+        return Kingdoms.HUMAN.get().create(world);
+    }
+    public boolean guard(){return (entityData.get(COLORS)&WATCH)!=0;}
+    public boolean crew(){return (entityData.get(COLORS)&CREW)!=0;}
+    public static boolean guard(Entity e){return e instanceof Human h&&h.guard();}
+    public static boolean crew(Entity e){return e instanceof Human h&&h.crew();}
+    boolean resident(){return !crew()&&(!guard()||reserve);}
     static final int CAPTAIN=0,GUARD=1,RANGER=2;
-    private static final EntityDataAccessor<Integer> COLORS=SynchedEntityData.defineId(Retainer.class,EntityDataSerializers.INT);
+    private static final EntityDataAccessor<Integer> COLORS=SynchedEntityData.defineId(Human.class,EntityDataSerializers.INT);
     final GuardOrder order=new GuardOrder();
     static final String[] RANK={"旗尉","卫士","弓手"};
     BlockPos start=BlockPos.ZERO,end=BlockPos.ZERO;
     int slot=-1,campaign,company,member=-1,convoy,rival=-1;
     boolean sortie,arrived,route;
-    Pioneer[] party;
+    Human[] party;
     long orderExpiry;
     int idle,stuck,seek;
-    Retainer(EntityType<? extends Retainer> type,Level level){
+    Human(EntityType<? extends Human> type,Level level){
         super(type,level);
         setCanPickUpLoot(false);
         setPathfindingMalus(BlockPathTypes.WATER,-1);
         setPathfindingMalus(BlockPathTypes.DANGER_FIRE,-1);
         setPathfindingMalus(BlockPathTypes.DAMAGE_FIRE,-1);
         getNavigation().setCanFloat(true);
+        if(getNavigation() instanceof net.minecraft.world.entity.ai.navigation.GroundPathNavigation ground)
+            ground.setCanOpenDoors(true);
     }
     public static AttributeSupplier.Builder stats(){
-        return Mob.createMobAttributes().add(Attributes.MAX_HEALTH,24).add(Attributes.FOLLOW_RANGE,25)
+        return Mob.createMobAttributes().add(Attributes.MAX_HEALTH,20).add(Attributes.FOLLOW_RANGE,32)
             .add(Attributes.MOVEMENT_SPEED,.267).add(Attributes.ATTACK_DAMAGE,1)
-            .add(Attributes.ARMOR,4).add(Attributes.KNOCKBACK_RESISTANCE,.08);
+            .add(Attributes.ARMOR,0).add(Attributes.KNOCKBACK_RESISTANCE,0);
     }
     @Override protected void defineSynchedData(){
         super.defineSynchedData();entityData.define(COLORS,0);
     }
     public int house(){return entityData.get(COLORS)&15;}
-    public int duty(){return (entityData.get(COLORS)>>4)&3;}
+    public int duty(){return guard()?(entityData.get(COLORS)>>4)&3:-1;}
     public int visage(){return (entityData.get(COLORS)>>6)&3;}
     public boolean onPatrol(){return sortie;}
     @Override public Packet<?> getAddEntityPacket(){return NetworkHooks.getEntitySpawningPacket(this);}
@@ -60,7 +81,7 @@ public final class Retainer extends PathfinderMob implements Uniform {
     @Override public boolean removeWhenFarAway(double d){return false;}
     @Override protected boolean shouldDropLoot(){return false;}
     @Override protected boolean shouldDropExperience(){return false;}
-    @Override public boolean shouldBeSaved(){return false;}
+    @Override public boolean shouldBeSaved(){return resident()&&super.shouldBeSaved();}
     @Override public boolean isPushable(){return false;}
     @Override protected void registerGoals(){
         goalSelector.addGoal(0,new FloatGoal(this));
@@ -69,13 +90,18 @@ public final class Retainer extends PathfinderMob implements Uniform {
             @Override public boolean canUse(){return duty()!=RANGER&&getTarget()!=null&&opponent(getTarget())&&super.canUse();}
             @Override public boolean canContinueToUse(){return duty()!=RANGER&&getTarget()!=null&&opponent(getTarget())&&super.canContinueToUse();}
         });
+        goalSelector.addGoal(3,new OpenDoorGoal(this,true));
         goalSelector.addGoal(5,new LookAtPlayerGoal(this,Player.class,6f,.04f));
         goalSelector.addGoal(6,new RandomLookAroundGoal(this));
     }
     void muster(int faction,int role,int number,BlockPos a,BlockPos b,boolean field){
+        getAttribute(Attributes.MAX_HEALTH).setBaseValue(24);
+        getAttribute(Attributes.ARMOR).setBaseValue(4);
+        getAttribute(Attributes.KNOCKBACK_RESISTANCE).setBaseValue(.08);
+        setHealth(24);
         start=a.immutable();end=b.immutable();slot=number;sortie=field;
         int face=Math.floorMod(number*31+faction*13+(int)(a.asLong()>>16),4);
-        entityData.set(COLORS,faction|(role<<4)|(face<<6));
+        entityData.set(COLORS,WATCH|faction|(role<<4)|(face<<6));
         var c=Crown.of(faction);
         TextColor ink=TextColor.fromRgb(c.contrast());
         setCustomName(new TextComponent(c.regiment()+" · "+RANK[role]).withStyle(s->s.withColor(ink)));
@@ -99,30 +125,31 @@ public final class Retainer extends PathfinderMob implements Uniform {
         return rival>=0&&order.job==GuardOrder.Job.POST&&!Watch.foes(level,house(),rival);
     }
     void reviewOpponent(){
-        if(getTarget() instanceof Retainer former&&!opponent(former)){
+        if(getTarget() instanceof Human former&&former.guard()&&!opponent(former)){
             setTarget(null);stopUsingItem();navigation.stop();stuck=0;
         }
     }
     @Override public boolean isAlliedTo(Entity other){
-        if(other instanceof Retainer r)return !Watch.foes(level,house(),r.house());
+        if(!guard())return super.isAlliedTo(other);
+        if(other instanceof Human r&&r.guard())return !Watch.foes(level,house(),r.house());
         if(other instanceof Player p)return house()!=Crown.WOLVES&&!order.permitted(this,p);
         return super.isAlliedTo(other);
     }
     // One predicate for acquisition, pursuit, melee and arrows in flight.
     boolean opponent(Entity e){
-        if(e==this||!e.isAlive()||e.isRemoved()||e.level!=level)return false;
-        if(e instanceof Retainer r)return Watch.foes(level,house(),r.house());
+        if(!guard()||e==this||!e.isAlive()||e.isRemoved()||e.level!=level)return false;
+        if(e instanceof Human r&&r.guard())return Watch.foes(level,house(),r.house());
         if(e instanceof Player p)return house()!=Crown.WOLVES?order.permitted(this,p):!p.isCreative()&&!p.isSpectator()
                 &&!p.isPassenger()&&Math.max(Math.abs(p.getX()),Math.abs(p.getZ()))>475;
         if(house()==Crown.WOLVES||!(e instanceof Mob)||e instanceof net.minecraft.world.entity.npc.AbstractVillager
-                ||e instanceof Pioneer||super.isAlliedTo(e))return false;
+                ||super.isAlliedTo(e))return false;
         var court=Watch.court(level);
         if(!hostileMob(e)&&(court==null||!court.attacked(e,house())))return false;
         if(!sortie||convoy==0)return true;
         // Keep a moving screen around actual migrants; an unrelated monster in
         // the distance, even on the same road, cannot pull the escort away.
         if(party==null||distanceToSqr(e)>20*20)return false;
-        for(Pioneer civilian:party)if(civilian!=null&&civilian.isAlive()&&!civilian.isRemoved()&&
+        for(Human civilian:party)if(civilian!=null&&civilian.isAlive()&&!civilian.isRemoved()&&
             civilian.project==convoy&&civilian.house()==house()&&distanceToSqr(civilian)<=20*20){
             int r=e instanceof Mob mob&&mob.getTarget()==civilian?14:duty()==CAPTAIN?7:10;
             if(civilian.distanceToSqr(e)<=r*r)return true;
@@ -144,8 +171,10 @@ public final class Retainer extends PathfinderMob implements Uniform {
         return start.distToCenterSqr(e.position())<=leash*leash||end.distToCenterSqr(e.position())<=leash*leash;
     }
     @Override protected void customServerAiStep(){
-        super.customServerAiStep();
-        if(slot<0)return;
+        var court=Watch.court(level);
+        if(court==null||!Life.tick(court.watch,this))return;
+        if(crew()){crewStep();return;}
+        if(!guard())return;
         LivingEntity target=getTarget();
         if(order.hunting()&&(!(target instanceof Player p)||!order.permitted(this,p))){
             order.lost(this,level.getGameTime());target=getTarget();
@@ -171,7 +200,7 @@ public final class Retainer extends PathfinderMob implements Uniform {
             }
             if(choice!=null){
                 setTarget(choice);navigation.stop();stuck=0;
-                if(sortie&&choice instanceof Retainer other)Watch.engaged(this,other);
+                if(sortie&&choice instanceof Human other&&other.guard())Watch.engaged(this,other);
                 return;
             }
         }
@@ -193,11 +222,13 @@ public final class Retainer extends PathfinderMob implements Uniform {
             arrived=!arrived;idle+=55;
         }
     }
-    @Override protected InteractionResult mobInteract(Player p,InteractionHand hand){
+    @Override public InteractionResult mobInteract(Player p,InteractionHand hand){
+        if(crew())return crewTalk(p,hand);
+        if(!guard())return InteractionResult.sidedSuccess(level.isClientSide);
         if(hand!=InteractionHand.MAIN_HAND||!p.getMainHandItem().isEmpty()||!isAlive())return InteractionResult.PASS;
         if(!level.isClientSide){
             var law=Watch.court(level);
-            if(law!=null&&p instanceof ServerPlayer viewer&&law.response.speak(Retainer.this,viewer))
+            if(law!=null&&p instanceof ServerPlayer viewer&&law.response.speak(Human.this,viewer))
                 return InteractionResult.sidedSuccess(false);
             var c=Crown.of(house());
             String line=house()==0
@@ -212,7 +243,7 @@ public final class Retainer extends PathfinderMob implements Uniform {
         private boolean lane(LivingEntity t){
             Vec3 a=getEyePosition(),b=t.getEyePosition().add(0,-.42,0);
             var units=level.getEntitiesOfClass(LivingEntity.class,new AABB(a,b).inflate(.7),
-                    e->e!=Retainer.this&&e!=t&&e.isAlive()&&!opponent(e));
+                    e->e!=Human.this&&e!=t&&e.isAlive()&&!opponent(e));
             for(var e:units)if(e.getBoundingBox().inflate(.43).clip(a,b).isPresent())return false;
             return true;
         }
@@ -249,7 +280,7 @@ public final class Retainer extends PathfinderMob implements Uniform {
             if(!isUsingItem())startUsingItem(InteractionHand.MAIN_HAND);
             if(getTicksUsingItem()>=19){
                 stopUsingItem();cool=21+getRandom().nextInt(12);
-                var arrow=new WatchArrow((ServerLevel)level,Retainer.this);
+                var arrow=new WatchArrow((ServerLevel)level,Human.this);
                 double x=t.getX()-getX(),z=t.getZ()-getZ(),y=t.getY(.51)-arrow.getY();
                 arrow.shoot(x,y+Math.hypot(x,z)*.15,z,1.58f,3);
                 level.addFreshEntity(arrow);
@@ -259,13 +290,126 @@ public final class Retainer extends PathfinderMob implements Uniform {
     }
     /** The server projectile keeps vanilla client visuals, cannot harm bystanders or remain in a block. */
     static final class WatchArrow extends Arrow {
-        WatchArrow(ServerLevel w,Retainer owner){super(w,owner);pickup=Pickup.DISALLOWED;setBaseDamage(2.25);}
+        WatchArrow(ServerLevel w,Human owner){super(w,owner);pickup=Pickup.DISALLOWED;setBaseDamage(2.25);}
         @Override protected void onHitEntity(EntityHitResult hit){
-            if(getOwner() instanceof Retainer r&&r.isAlive()&&r.opponent(hit.getEntity()))super.onHitEntity(hit);
+            if(getOwner() instanceof Human r&&r.guard()&&r.isAlive()&&r.opponent(hit.getEntity()))super.onHitEntity(hit);
             discard();
         }
         @Override protected void onHitBlock(BlockHitResult hit){discard();}
         @Override public boolean shouldBeSaved(){return false;}
         @Override public void tick(){if(tickCount>52){discard();return;}super.tick();}
+    }
+
+    // The same entity can execute a court reception, local job or journey.
+    public static final int SCOUT=0,PORTER=1,CARPENTER=2,MINER=3,FARMHAND=4,LOGGER=5,NOBLE=6,KING=7;
+    static final String[] ROLES={"斥候","移民领队","木匠","石工","田工","樵夫","贵族","君主"};
+    private BlockPos destination;
+    private int pause,refuge;
+    private int work;
+    int project,journey,traveller=-1;
+    int peer;
+    long carriage;
+    Expanse.LocalLoad assignment; // temporary work order, never the inventory
+    int updated;
+    private String dispatch="";
+    public int role(){return crew()?(entityData.get(COLORS)>>4)&7:-1;}
+    void hire(int crown,int profession,int id,BlockPos spawn){
+        entityData.set(COLORS,CREW|crown|(profession<<4));
+        project=id;
+        if(profession==NOBLE||profession==KING)goalSelector.addGoal(1,new LookAtPlayerGoal(this,Player.class,6,1));
+        moveTo(spawn.getX()+.5,spawn.getY()+.02,spawn.getZ()+.5,0,0);
+        setCustomName(new TextComponent(Expanse.flag(crown)+" · "+ROLES[profession]));
+        equip(false);
+    }
+    void equip(boolean carrying){
+        Item item=carrying?switch(role()){
+            case LOGGER->Items.OAK_LOG;
+            case MINER->Items.COBBLESTONE;
+            default->Items.WHEAT;
+        }:switch(role()){
+            case SCOUT->Items.MAP;
+            case NOBLE->Items.WRITABLE_BOOK;
+            case KING->Items.GOLDEN_APPLE;
+            case CARPENTER->Items.OAK_PLANKS;
+            case FARMHAND->Items.STONE_HOE;
+            case PORTER->Items.CHEST;
+            case MINER->Items.IRON_PICKAXE;
+            default->Items.IRON_AXE;
+        };
+        if(!getMainHandItem().is(item)){
+            setItemSlot(EquipmentSlot.MAINHAND,new ItemStack(item));setDropChance(EquipmentSlot.MAINHAND,0);
+        }
+    }
+    boolean hiding(){return tickCount<refuge;}
+    void hide(BlockPos at,int ticks){
+        updated=tickCount;refuge=tickCount+ticks;work=0;
+        dispatch="寻找庇护，暂停作业";destination=at.immutable();pause=0;
+    }
+    void relay(BlockPos destination,String name){
+        hide(destination,38);
+        dispatch="正在赶往"+name+"报信";
+    }
+    void work(BlockPos at,String job,boolean swing){
+        if(hiding()){updated=tickCount;return;}
+        updated=tickCount;dispatch=job;
+        destination=at.immutable();
+        if(swing){
+            work=8;
+            if(!swinging)swing(InteractionHand.MAIN_HAND);
+        }
+    }
+    private void crewStep(){
+        if(hiding())updated=tickCount;
+        if(tickCount-updated>140){discard();return;}
+        if(destination==null)return;
+        if(work>0)work--;
+        double d=destination.distToCenterSqr(position());
+        if(d<10*10&&(peer==0||d>=3))getLookControl().setLookAt(destination.getX()+.5,destination.getY()+.7,destination.getZ()+.5,37,30);
+        if(--pause>0)return;
+        pause=18+getId()%9;
+        if(d<3.0){navigation.stop();return;}
+        var server=(ServerLevel)level;
+        double frac=Math.min(1,12/Math.max(1,Math.sqrt(d)));
+        int x=(int)Math.floor(getX()+(destination.getX()+.5-getX())*frac);
+        int z=(int)Math.floor(getZ()+(destination.getZ()+.5-getZ())*frac);
+        var at=new BlockPos(x,destination.getY(),z);
+        if(!Watch.loaded(server,at,11))return;
+        int floor=destination.getY();
+        if(!Watch.clear(server,at)){
+            BlockPos surf=Frontier.ground(server,x,z);
+            if(surf!=null&&Math.abs(surf.getY()-getY())<6)floor=surf.getY();
+        }
+        navigation.moveTo(x+.5,floor,z+.5,hiding()?1.18:role()<=PORTER?1.13:.89);
+    }
+    private InteractionResult crewTalk(Player p,InteractionHand hand){
+        if(hand!=InteractionHand.MAIN_HAND||!p.getMainHandItem().isEmpty())return InteractionResult.PASS;
+        if(role()==NOBLE||role()==KING){
+            if(level.isClientSide){
+                DistExecutor.unsafeRunWhenOn(Dist.CLIENT,()->()->realm.kingdoms.client.Council.openFor(house(),getUUID()));
+                return InteractionResult.SUCCESS;
+            }
+            if(peer!=0&&p instanceof ServerPlayer viewer){
+                Frontier f=Watch.border(viewer.getLevel());
+                if(f!=null)f.audience.speak(viewer,this);
+            }
+            return InteractionResult.SUCCESS;
+        }
+        if(!level.isClientSide&&p instanceof ServerPlayer viewer&&journey!=0&&p.isShiftKeyDown()){
+            Frontier service=Watch.border(viewer.getLevel());
+            if(service!=null&&service.workers.recover(viewer,this))return InteractionResult.SUCCESS;
+        }
+        if(!level.isClientSide)p.displayClientMessage(new TextComponent("§6"+getName().getString()+"  §f"+dispatch),true);
+        return InteractionResult.sidedSuccess(level.isClientSide);
+    }
+
+    @Override public void onRemovedFromWorld(){
+        Life.depart(this);
+        super.onRemovedFromWorld();
+    }
+    @Override public boolean canBreed(){return false;} // household births own the food and housing checks
+    @Override public boolean wantsToPickUp(ItemStack stack){return false;}
+    @Override public void readAdditionalSaveData(CompoundTag tag){
+        super.readAdditionalSaveData(tag);
+        setCanPickUpLoot(false);
     }
 }
