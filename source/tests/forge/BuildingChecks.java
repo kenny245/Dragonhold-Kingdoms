@@ -193,8 +193,47 @@ final class BuildingChecks {
         }
         say("BLD-05 six real structures and road, deposit 4 wheat, verified bed, mill and protected replacement");
     }
+    void walk(){
+        var human=(Human)worker;
+        s.w.setDayTime(3600);
+        arrive(depot.west(8)); // place the worker once at the start
+        var d=plan(Kind.GRANARY,14,-3,0);
+        var o=sign(d);
+        int picked=-1,reached=-1,finished=-1,blocked=0;
+        BlockPos obstruction=null;
+        for(int time=1;time<=2400;time++){
+            long now=s.w.getGameTime()+1;
+            s.tableTime(now);s.w.tickNonPassenger(worker);b.step(now);
+            if(o.phase==Phase.LOADED&&picked<0){
+                picked=time;
+                s.ok(Provision.arrived(s.w,human,BlockPos.of(o.from)),"carrier physically reached a visible store");
+            }
+            if(o.phase==Phase.WORKING&&reached<0){
+                reached=time;
+                s.ok(o.plan().stand.distToCenterSqr(worker.position())<=10,"carrier walked to site");
+                obstruction=o.plan().parts.get(0).pos();
+                s.w.setBlock(obstruction,Blocks.CHEST.defaultBlockState(),2);
+            }
+            if(obstruction!=null&&o.why==PRIVATE){
+                s.ok(o.cursor==0&&s.w.getBlockState(obstruction).is(Blocks.CHEST),"private chest pauses the real worker");
+                if(++blocked==65){s.w.setBlock(obstruction,Blocks.AIR.defaultBlockState(),2);obstruction=null;}
+            }
+            if(o.phase==Phase.OPEN){finished=time;break;}
+        }
+        say("Live worker pickup="+picked+" arrival="+reached+" blocked="+blocked+" finish="+finished+
+            " work="+o.cursor+" state="+o.phase+"/"+o.why+" position="+worker.blockPosition()+" action="+human.day.action);
+        s.ok(picked>0&&reached>picked&&blocked==65&&finished>reached,"natural pickup, delivery, obstruction and completion");
+        var oldSeal=x.m.realms[0].peers.line.seal;
+        x.m.realms[0].peers.line.seal++;
+        var list=new BuildingWire.Query(1001,0,BuildingWire.Action.LIST,o.id,o.site,0,d);
+        var query=new BuildingWire.Query(1002,0,BuildingWire.Action.ADOPT,o.id,o.site,0,d);
+        s.ok(b.desk.handle(s.hero,list).hold()==DENIED,"old seal invalid for commissioned building");
+        var preview=b.desk.handle(s.hero,query);
+        s.ok(preview.proof()!=0&&b.desk.handle(s.hero,query.signed(preview.proof())).signed()&&o.seal!=oldSeal,
+            "new mandate can take over a commissioned building");
+    }
     static void run(Scenario s)throws Exception{
-        var x=new BuildingChecks(s);x.signatures();x.placement();x.facilities();x.reports();
+        var x=new BuildingChecks(s);x.signatures();x.placement();x.facilities();x.reports();x.walk();
         var tag=x.b.f.ledger.save(new CompoundTag());
         var n=Register.read(tag);s.ok(n.orders.size()==x.b.book.orders.size(),"retained orders");
         var raw=tag.getByteArray("Construction");raw[0]=0;tag.putByteArray("Construction",raw);
