@@ -68,7 +68,7 @@ def launch(mode,save):
     (desk/'options.txt').write_text(''.join(str(k)+':'+str(v)+'\n' for k,v in options.items()))
     os.environ['ALSOFT_DRIVERS']='null'
     java=quiet.J17
-    status=isolated(java,['@client.args'],desk,timeout_ms=480000)
+    status=isolated(java,['@client.args'],desk,timeout_ms=740000)
     lines=(desk/'client.log').read_text('utf8',errors='replace').splitlines()
     print('Exit',status,'directory',desk,flush=True)
     print('\n'.join(x[:400] for x in lines if 'DKP5 ' in x or 'TriuneWyverns/' in x)[-3000:])
@@ -78,6 +78,6 @@ def launch(mode,save):
 
 if __name__=='__main__':
     mode=sys.argv[3] if len(sys.argv)>3 else 'visit'
-    if mode not in ('visit','return','compile','ui','film'):raise ValueError(mode)
+    if mode not in ('visit','return','compile','ui','film','supply'):raise ValueError(mode)
     compile_visit()
     if mode!='compile':launch(mode,Path(sys.argv[2]).resolve(strict=True))

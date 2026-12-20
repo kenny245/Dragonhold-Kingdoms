@@ -58,6 +58,49 @@ public final class PeopleVisit {
 
     private static final Map<UUID,BlockPos> start=new HashMap<>();
     private static int walked;
+    private static long lastReceipt;
+    private static int wheat,stone,baked;
+    private static void trace(ServerPlayer p,String where){
+        count(p,where);
+        var c=Watch.court(p.serverLevel());
+        var r=c.watch.frontier.sim.realms[0];
+        for(var line:r.history()){
+            var n=Long.parseLong(line.split(" ",2)[0]);
+            if(n<=lastReceipt)continue;
+            if(line.contains("小麦 +"))wheat++;
+            if(line.contains("烘焙"))baked++;
+            if(line.contains("石料 +"))stone++;
+            log("receipt "+line);
+            lastReceipt=n;
+        }
+        for(var h:c.watch.book.people.at(0)){
+            if(!(h.source.startsWith("district/arable")||h.source.startsWith("district/mine/13/-")||
+                    h.source.startsWith("district/barn")||h.source.startsWith("district/harvest")))continue;
+            if(p.serverLevel().getEntity(h.id) instanceof Human u&&u.distanceToSqr(p)<65*65){
+                var l=c.watch.frontier.ledger.harvest.carriers.get(h.id);
+                if(l!=null)log(h.source+" "+h.name+" "+u.blockPosition().toShortString()+" "+Provision.status(u)+
+                    " #"+l.ticket+" cargo="+l.amount()+" goal="+BlockPos.of(l.target).toShortString());
+            }
+        }
+    }
+    private static void supply()throws Exception{
+        if(step==1&&mc.screen==null&&ticks>65&&Gazette.client!=null){
+            server(p->go(p,-168.5,13,-26.5,90));next(2);
+        }else if(step==2){
+            if(ticks%150==0){shot("mine-"+ticks);server(p->trace(p,"mine"));return;}
+            if(ticks>480){server(p->go(p,-111.5,71,99.5,127));next(3);}
+        }else if(step==3){
+            if(ticks%300==0){shot("grain-"+ticks);server(p->trace(p,"inner"));return;}
+            if(ticks>2105){server(p->go(p,-265.5,71,96.5,120));next(4);}
+        }else if(step==4){
+            if(ticks%300==0){shot("barn-"+ticks);server(p->trace(p,"polder"));return;}
+            if(ticks>1805){
+                server(p->{trace(p,"before-save");log("DELIVERIES stone="+stone+" wheat="+wheat+" baked="+baked);
+                    check(stone>0&&wheat>0&&baked>0,"expected actual stone, wheat, bread");
+                    go(p,12.5,71,13.5,0);});next(5);
+            }
+        }else if(step==5&&ticks>50)finish(true);
+    }
     private static UUID followed;
     static void count(ServerPlayer p,String place){
         var w=p.serverLevel();
@@ -114,7 +157,7 @@ public final class PeopleVisit {
                   "disposable prepared world required");
             if(mc.getOverlay()!=null||frames<ready)return;
             ticks++;
-            if(ticks>1100||step==4&&ticks>120){
+            if(mode.equals("supply")?ticks>2900:ticks>1100||step==4&&ticks>120){
                 shot("blocked");throw new IllegalStateException("timeout "+step+" "+mc.screen);
             }
             if(job!=null){if(!job.isDone())return;job.join();job=null;}
@@ -122,6 +165,7 @@ public final class PeopleVisit {
                 next(1);mc.createWorldOpenFlows().loadLevel(mc.screen,"Northwind_Seven_1201");return;
             }
             if(mc.player==null||mc.level==null)return;
+            if(mode.equals("supply")){supply();return;}
             if(step==1&&mc.screen==null&&ticks>70&&Gazette.client!=null){
                 server(p->{go(p,9.5,71,9.5,0);});next(2);
             }else if(step==2&&ticks>=155&&mc.screen==null){
