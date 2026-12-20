@@ -42,7 +42,7 @@ public final class Provision {
         if(f==null||house<0||house>=8||!Watch.loaded(w,pos,1))return false;
         var owner=f.sim.realms[house];
         var storage=owner.warehouse;
-        if(owner.pendingAt(pos.asLong()))return false;
+        if(owner.pendingAt(pos.asLong())||f.ledger.harvest.delivering(pos.asLong()))return false;
         if(storage.mills.contains(pos.asLong())){
             if(commit){storage.mills.remove(pos.asLong());f.changed();}
             return true;
@@ -140,6 +140,7 @@ public final class Provision {
     static void tick(ServerLevel w){
         var f=Watch.border(w);
         if(f==null||w.players().isEmpty())return;
+        f.ledger.harvest.tick(f);
         if(w.getGameTime()%80==0){
             crown(f);
             for(var site:f.watch.chart.sites)if(site.house()!=0&&f.watch.nearby(site.waypoint(),site.envelope()*2+64))city(f,site);
@@ -228,6 +229,12 @@ public final class Provision {
         if(!Watch.loaded(w,v.blockPosition(),margin)||!Watch.loaded(w,target,1))return false;
         var path=nav.createPath(target,1);
         return path!=null&&path.getNodeCount()>1&&nav.moveTo(path,.85);
+    }
+    static boolean work(ServerLevel w,Villager v){
+        var f=Watch.border(w);
+        if(f==null||v.level()!=w)return false;
+        int key=f.watch.court.map.residence(v);
+        return key>=0&&f.ledger.harvest.work(f,v,key);
     }
     static String status(Villager v){return v.getPersistentData().getString("DragonholdTask");}
     static boolean open(ServerLevel w,ServerPlayer p,BlockPos pos){return Granary.open(w,p,pos);}

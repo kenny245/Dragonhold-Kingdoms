@@ -272,6 +272,8 @@ final class Court implements Justice.Sink {
                     watch.retired(v);
             });
             // Commit physical losses before any witness selection or verdict.
+            if(watch.frontier!=null)for(var v:deaths.keySet())
+                watch.frontier.ledger.harvest.died(watch.frontier,v);
             watch.recordDeaths(deaths);
             deaths.forEach((body,event)->deathEvidence(body,event.getSource()));
         }

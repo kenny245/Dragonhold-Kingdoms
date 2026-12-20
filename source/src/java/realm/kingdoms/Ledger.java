@@ -21,6 +21,7 @@ final class Ledger extends SavedData {
     final LandPages pages=new LandPages();
     final Claims claims=new Claims(this);
     Expanse sim=new Expanse();
+    Harvest harvest=new Harvest();
     Terrain terrain; // Optional generator journal lives outside P3 history.
     static Ledger get(ServerLevel w){
         return BookIO.open(w,KEY,tag->{
@@ -69,6 +70,10 @@ final class Ledger extends SavedData {
     static Ledger read(CompoundTag n,List<Site> sites){
         var data=new Ledger();
         BookIO.require(n,Tag.TAG_BYTE_ARRAY,"History");
+        if(n.contains("Production")){
+            BookIO.require(n,Tag.TAG_BYTE_ARRAY,"Production");
+            data.harvest=Harvest.read(n.getByteArray("Production"));
+        }
         BookIO.require(n,Tag.TAG_LONG_ARRAY,"FirstGrowth","Private");
         var raw=BookIO.json(n.getByteArray("History"),Expanse.FIRST_EDITION,Expanse.EDITION,
             "turn","clock","remainder","charter","realms","towns","wars","journeys","log","rejected","nextWar");
@@ -248,6 +253,7 @@ final class Ledger extends SavedData {
             history=tree.toString();
         }
         n.putByteArray("History",history.getBytes(StandardCharsets.UTF_8));
+        n.putByteArray("Production",JSON.toJson(harvest).getBytes(StandardCharsets.UTF_8));
         n.putLongArray("FirstGrowth",wild.toLongArray());
         n.putLongArray("Private",occupied.toLongArray());
         pages.save(n);
