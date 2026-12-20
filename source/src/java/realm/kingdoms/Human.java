@@ -477,7 +477,22 @@ public final class Human extends Villager implements Uniform {
         return InteractionResult.sidedSuccess(level().isClientSide);
     }
 
+    /** A crash can leave a pre-death body in an older entity region.
+     * Check unbound bodies outside AI (including NoAI). Removing a stale
+     * projection never files a second death or drops its old inventory. */
+    private boolean staleBody(){
+        if(person!=null||!isAlive()||!(level() instanceof ServerLevel world))return false;
+        var court=Watch.court(world.getServer().overworld());
+        if(court==null)return false;
+        var record=court.watch.book.people.get(getUUID());
+        if(record==null||record.living())return false;
+        discard();return true;
+    }
+    @Override public void tick(){
+        if(!staleBody())super.tick();
+    }
     @Override public boolean hurt(DamageSource cause,float amount){
+        if(staleBody())return false;
         float before=getHealth();
         boolean result=super.hurt(cause,amount);
         if(result&&before>getHealth()&&!level().isClientSide)Life.hurt(this,cause,before-getHealth());
