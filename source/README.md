@@ -1,3 +1,19 @@
+# 众生 · P5 / Living Realms · Forge 1.18.2
+
+本地开发构建 `1.2.53-p5-dev`，对应 [试玩指南](P5-PLAY.md) 和 [整合验收记录](P5-ACCEPTANCE.md)。使用 JDK 21 编译为 Java 17，先配置本版本的 `JAVA_HOME`、`DK_JAVA17_HOME`、`MC_HOME` 和 `DK_INSTANCE`。在此目录依次执行以下命令。
+
+```powershell
+python -B build.py inputs
+python -B build.py
+python -B tests/links.py
+```
+
+输出位于 `.build/DragonholdKingdoms-1.2.53-p5-dev-forge-1.18.2.jar`。商业档为第 6 版，商店协议 6，拓境账 21。构建不会自动安装。下文保留 1.2.53 正式版的依赖来源和旧流程，旧下载按钮、旧文件名与 SHA256SUMS 只对应正式基线。
+
+For P5, use the commands above with the matching game libraries and instance. Do not share a build directory between Minecraft versions. Use [the P5 migration steps](P5-PLAY.md#english-quick-start) before trying a historical world. Download links and checksums below refer to the previous release.
+
+---
+
 # 龙冠诸国 1.2.53 · 从源码复建 / Rebuilding release 1.2.53
 
 [本轮变化与复核](P45.md) · [P4 验收记录](P4-ACCEPTANCE.md) · [第一次远行](P4-PLAY.md) · [检查点](P4.md) · [迁移和回退](P4-MIGRATION.md) · [七国与腹地](P4-CITIES.md) · [交易和恢复](P4-MARKET.md) · [边镇](P4-BORDER.md) · [王廷](DYNASTIES.md) · [图形试验](tests/visits/README.md) · [MIT](LICENSE)
