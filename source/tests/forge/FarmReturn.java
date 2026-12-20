@@ -22,7 +22,7 @@ import static realm.kingdoms.Warehouse.*;
 final class FarmReturn {
     static final UUID WORKER=new UUID(771,42);
     static final BlockPos BASE=new BlockPos(1056,74,-496);
-    static final BlockPos DEPOT=at(21,5),BENCH=at(23,5),YOUNG=at(4,6),PRIVATE=at(2,9);
+    static final BlockPos DEPOT=at(21,5),SPARE=at(27,8),BENCH=at(23,5),YOUNG=at(4,6),PRIVATE=at(2,9);
     static BlockPos at(int x,int z){return BASE.offset(x,0,z);}
     final Scenario s;
     final Frontier f;
@@ -56,7 +56,7 @@ final class FarmReturn {
         for(var p:beds)plant(p,7);
         plant(YOUNG,2);plant(PRIVATE,7);
         w.setBlock(BENCH,Blocks.CRAFTING_TABLE.defaultBlockState(),2);
-        s.ok(Provision.register(w,1,DEPOT)&&Provision.mill(w,1,BENCH),"two farm fixtures");
+        s.ok(Provision.register(w,1,DEPOT)&&Provision.register(w,1,SPARE)&&Provision.mill(w,1,BENCH),"farm fixtures");
         s.ok(realm.issue(realm.grain,0,0,"isolate"),"no opening loaf");
         var h=Human.create(w);
         h.setUUID(WORKER);h.setVillagerData(h.getVillagerData().setProfession(VillagerProfession.FARMER));
@@ -90,6 +90,7 @@ final class FarmReturn {
         var person=s.watch.book.people.get(WORKER);
         var orders=f.ledger.harvest;
         s.ok(person!=null&&!person.present&&page()!=null&&orders.land.hands.containsKey(person.id),"roster and field recovered");
+        FarmSeason.run(this);
         var road=new HashMap<Long,Cropland.Page>();
         for(var page:orders.land.pages.values())road.put(page.key(),page);
         var bay=realm.warehouse.find(DEPOT.asLong());

@@ -47,7 +47,7 @@ final class Warehouse {
         if(bays.size()>=96||find(pos)!=null)return null;
         var bay=new Bay(site,pos);bays.add(bay);return bay;
     }
-    private Bay primary(){
+    Bay primary(){
         for(var b:bays)if(!b.broken)return b;
         return null;
     }

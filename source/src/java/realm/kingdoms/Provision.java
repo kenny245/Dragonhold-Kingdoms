@@ -192,14 +192,17 @@ public final class Provision {
         f.ledger.harvest.tick(f);
         if(w.getGameTime()%80==0){
             crown(f);
-            for(var r:f.sim.realms)if(r.outfarm.commissioned()){
-                var origin=new BlockPos(r.outfarm.x,70,r.outfarm.z);
-                r.outfarm.observed=f.watch.nearby(origin,112);
-            }
             for(var site:f.watch.chart.sites)if(site.house()!=0&&f.watch.nearby(site.waypoint(),site.envelope()*2+64))city(f,site);
             for(var t:f.sim.towns)if(!t.fallen()&&t.made>=2&&Watch.loaded(w,Charter.base(t).at(0,1,0),0)){
                 border(f,t);
             }
+        }
+    }
+    static void gates(Frontier f){
+        for(var r:f.sim.realms)if(r.outfarm.commissioned()){
+            var bay=r.warehouse.primary();
+            var door=bay==null?new BlockPos(r.outfarm.toX,70,r.outfarm.toZ):BlockPos.of(bay.at);
+            r.outfarm.observed=Watch.loaded(f.world,door,0)||f.watch.court.response.unsafe(door);
         }
     }
     static BlockPos depot(ServerLevel w,int house,BlockPos from){
