@@ -74,11 +74,72 @@ public final class Expanse {
     /** Royal and local public stores use the same costs, capacity and units. */
     public static class Stores {
         private static final int GRAIN_CAP=350,WOOD_CAP=340,STONE_CAP=330,GOLD_CAP=550;
+        // Public balances are available units. A reservation is still physically in
+        // the store but is no longer spendable by another order (including meals).
         public int grain,wood,stone,treasury;
-        public boolean empty(){return grain==0&&wood==0&&stone==0&&treasury==0;}
+        private Map<String,int[]> reserved=new LinkedHashMap<>();
+        private long serial;
+        private List<String> receipts=new ArrayList<>();
+        public long revision(){return serial;}
+        public List<String> history(){return Collections.unmodifiableList(receipts);}
+        void record(String reason){
+            if(receipts.size()>=24)receipts.remove(0);
+            receipts.add(++serial+" "+reason);
+        }
+        public boolean empty(){return grain==0&&wood==0&&stone==0&&treasury==0&&reserved.isEmpty();}
         public String balance(){return "粮 "+grain+"  木 "+wood+"  石 "+stone+"  金 "+treasury;}
         public int amount(int role){
             return switch(role){case 1->grain;case 2->wood;case 3->stone;default->treasury;};
+        }
+        public int held(int role){
+            int total=0;
+            if(role>=1&&role<=3)for(int[] batch:reserved.values())total+=batch[role-1];
+            return total;
+        }
+        public int physical(int role){return amount(role)+held(role);}
+        private boolean enough(int food,int timber,int rock){
+            return food>=0&&timber>=0&&rock>=0&&food<=grain&&timber<=wood&&rock<=stone;
+        }
+        /** One server-thread transaction. A failed withdrawal never mutates a slot. */
+        public boolean issue(int food,int timber,int rock,String reason){
+            if(!enough(food,timber,rock)||reason==null||reason.isBlank())return false;
+            if((food|timber|rock)==0)return true;
+            grain-=food;wood-=timber;stone-=rock;
+            record(reason+"  粮 -"+food+" 木 -"+timber+" 石 -"+rock);
+            return true;
+        }
+        /** Returns actual intake. The sender must keep the entire unaccepted tail. */
+        public int accept(int role,int count,String reason){
+            if(role<1||role>4||count<=0||reason==null||reason.isBlank())return 0;
+            int accepted=Math.min(room(role),count);
+            if(accepted<=0)return 0;
+            receive(role,accepted);
+            record(reason+"  "+"粮木石金".charAt(role-1)+" +"+accepted);
+            return accepted;
+        }
+        public boolean reserve(String ticket,int food,int timber,int rock){
+            if(ticket==null||ticket.isBlank()||ticket.length()>128)return false;
+            int[] batch={food,timber,rock},prior=reserved.get(ticket);
+            if(prior!=null)return Arrays.equals(prior,batch);
+            if((food|timber|rock)==0||!enough(food,timber,rock))return false;
+            grain-=food;wood-=timber;stone-=rock;
+            reserved.put(ticket,batch);
+            record("预留 "+ticket+"  粮 "+food+" 木 "+timber+" 石 "+rock);
+            return true;
+        }
+        public boolean collect(String ticket,String reason){
+            if(reason==null||reason.isBlank())return false;
+            int[] batch=reserved.remove(ticket);
+            if(batch==null)return false;
+            record(reason+" "+ticket+"  粮 -"+batch[0]+" 木 -"+batch[1]+" 石 -"+batch[2]);
+            return true;
+        }
+        public boolean release(String ticket){
+            int[] batch=reserved.remove(ticket);
+            if(batch==null)return false;
+            grain+=batch[0];wood+=batch[1];stone+=batch[2];
+            record("解订 "+ticket);
+            return true;
         }
         boolean fund(int step){return grain>=FOOD[step]+6&&wood>=WOOD[step]&&stone>=ROCK[step];}
         void pay(int step){grain-=FOOD[step];wood-=WOOD[step];stone-=ROCK[step];}
@@ -89,7 +150,7 @@ public final class Expanse {
             return 0;
         }
         int room(int role){
-            return switch(role){case 1->GRAIN_CAP-grain;case 2->WOOD_CAP-wood;case 3->STONE_CAP-stone;default->GOLD_CAP-treasury;};
+            return switch(role){case 1->GRAIN_CAP;case 2->WOOD_CAP;case 3->STONE_CAP;default->GOLD_CAP;}-physical(role);
         }
         void receive(int role,int amount){
             switch(role){
@@ -104,6 +165,13 @@ public final class Expanse {
             treasury=clip(treasury,0,GOLD_CAP);
         }
         boolean valid(){
+            if(serial<0||receipts==null||receipts.size()>24||reserved==null||reserved.size()>1020)return false;
+            for(var entry:reserved.entrySet()){
+                int[] batch=entry.getValue();
+                if(entry.getKey()==null||entry.getKey().isBlank()||entry.getKey().length()>128||
+                    batch==null||batch.length!=3||(batch[0]|batch[1]|batch[2])==0)return false;
+                for(int n:batch)if(n<0||n>GRAIN_CAP)return false;
+            }
             for(int job=1;job<=4;job++)if(amount(job)<0||room(job)<0)return false;
             return true;
         }
