@@ -34,6 +34,8 @@ final class Muster {
             var r=watch.active.get(home(t,post));
             if(r==null||r.house()!=t.occupier||!r.isAlive()||r.isRemoved()||r.getTarget()!=null||
                 r.order.job!=GuardOrder.Job.POST||f.field.detached(r.slot))continue;
+            var g=f.sim.army.roll.get(r.slot);
+            if(g!=null&&(!g.ready()||g.restUntil>0))continue;
             t.service=new Service(post,r.duty(),f.sim.turn+8,r.getUUID(),r.getHealth());
             watch.active.remove(r.slot);r.discard();
             t.writ.completed=t.writ.proposed=1;t.writ.amount=1;
@@ -56,6 +58,8 @@ final class Muster {
                     if(a==null||!empty(a)||Watch.nearDragon(w,a,12))continue;
                     if(watch.spawn(t.occupier,s.role,temporary(t),a,a,false,r->{
                         r.setUUID(s.person);r.setHealth(s.health);
+                        var g=f.sim.army.roll.get(home(t,s.post));
+                        if(g!=null&&g.person.equals(s.person))r.arrows=g.arrows;
                         r.setCustomName(new net.minecraft.network.chat.TextComponent(t.name+" · 应召卫士"));
                     }))watch.postBudget--;
                     break;
@@ -181,7 +185,12 @@ final class Muster {
             if(!f.sim.wars.isEmpty()&&(u.campaign!=0||u.slot>=2000&&u.slot<2500))remember(u);
             if(u.slot>3000&&u.slot<=3000+LIMIT&&u.isAlive()&&!u.isRemoved()){
                 var t=onDuty(u);
-                if(t!=null&&t.service.health!=u.getHealth()){t.service.health=u.getHealth();f.ledger.setDirty();}
+                if(t==null)continue;
+                if(t.service.health!=u.getHealth()){t.service.health=u.getHealth();f.ledger.setDirty();}
+                var g=f.sim.army.roll.get(home(t,t.service.post));
+                if(g!=null&&g.person.equals(u.getUUID())&&(g.health!=u.getHealth()||g.arrows!=u.arrows)){
+                    g.health=u.getHealth();g.arrows=u.arrows;f.ledger.setDirty();
+                }
             }
         }
     }

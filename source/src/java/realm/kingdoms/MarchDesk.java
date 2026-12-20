@@ -167,14 +167,6 @@ final class MarchDesk {
         if(e==null)for(var old:army.reports)if(old.id==id)e=old;
         return e!=null&&!e.counter()?e:null;
     }
-    private boolean present(ServerPlayer p,Expedition e){
-        for(var row:e.members)if(row.serving()){
-            var g=army.roll.get(row.post);
-            var soldier=g==null?null:f.field.live(g);
-            if(soldier!=null&&Court.sees(p,soldier,Army.RANGE))return true;
-        }
-        return false;
-    }
     private Page display(Visit visit,long id,Options selection,Result feedback){
         var q=prepare(visit.viewer,selection);var plan=q.plan;
         List<Place> options=q.places.stream().skip((long)q.options.page()*MARKS).limit(MARKS).map(Location::place).toList();
@@ -187,7 +179,7 @@ final class MarchDesk {
         if(detail!=null){
             var e=detail;
             record=new Report(e.id,e.battle,e.duty,e.stage,e.result,e.goal.name,e.turn,e.last,e.x,e.z,
-                e.initial,e.held,e.spent,e.lost,e.handed,e.received,e.returned,e.supply(),e.personal,present(visit.viewer,e),
+                e.initial,e.held,e.spent,e.lost,e.handed,e.received,e.returned,e.supply(),e.personal,f.field.present(e,visit.viewer),
                 e.sent,e.due,e.order,e.relieved||e.relayed);
             for(int i=0;i<e.members.size();i++){
                 var row=e.members.get(i);
@@ -263,7 +255,7 @@ final class MarchDesk {
                 default->null;
             };
             if(e!=null&&e.actor.equals(owner)&&v.sequence==e.sequence&&v.page.report().stage()==e.stage&&
-                signal!=null&&e.signal(m,signal,check.plan.via,present(p,e))){
+                signal!=null&&e.signal(m,signal,check.plan.via,f.field.present(e,p))){
                 verdict=Result.GRANTED;f.changed();
             }
         }

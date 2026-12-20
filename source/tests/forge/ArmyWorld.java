@@ -187,7 +187,57 @@ final class ArmyWorld extends Farm {
             "escort proof and bay survived NBT");
         say("P5.5 escort: loaded store 30, took 14, actual guard delivered 12, returned 2 and re-read both stores PASS");
     }
+    private void authorityAndCare()throws Exception{
+        start();x.town.occupier=x.town.builder=0;x.cRefresh();x.hero.moveTo(X+.5,Y,Z+.5,0,0);
+        for(int i=0;i<2;i++){
+            var at=x.at(i*2-3,0,0);
+            x.expect(x.watch.spawn(0,Human.GUARD,2008+i,at,at,false),"escorting guard");
+            x.expect(Life.managed(x.watch.active.get(2008+i)),"enrolled man");
+        }
+        var f=x.f.field;var army=x.m.army;
+        var origin=new Expedition.Point(Expedition.Kind.TOWN,1,0,x.town.seal,X,Y,Z,x.town.name);
+        var goal=new Expedition.Point(Expedition.Kind.ROAD,1,0,0,X+600,Y,Z,"Far road");
+        f.remember();
+        var plan=Expedition.quote(x.m,x.hero.getUUID(),Expedition.Duty.MARCH,origin,goal,null,
+            new ArrayList<>(army.roll.values()),2008,true,false,true,10,25,0,0);
+        var e=Expedition.launch(x.m,plan);
+        x.expect(e!=null&&e.depart(x.m)&&e.personal&&f.present(e,x.hero),"king beside a real column");
+        var nether=x.a.server.getLevel(net.minecraft.world.level.Level.NETHER);
+        var away=new net.minecraftforge.common.util.FakePlayer(nether,x.hero.getGameProfile());
+        x.expect(!f.present(e,away)&&!f.present(e,null),"same royal profile in another dimension or offline");
+        x.hero.setHealth(0);
+        x.expect(!f.present(e,x.hero),"fallen king is absent");
+        x.hero.setHealth(20);x.hero.moveTo(X+1000,Y,Z,0,0);
+        x.expect(!f.present(e,x.hero),"teleport is not a new destination");
+        var captain=x.watch.active.get(2008);var soldier=army.roll.get(2008);
+        var before=captain.position();
+        columnTurn();x.expect(e.personal&&e.result==Expedition.Result.WAIT,"one watch of waiting");
+        columnTurn();x.expect(!e.personal&&e.relayed&&captain.position().equals(before)&&e.supply()==4,
+            "deputy resumes with same food and people");
+        x.hero.moveTo(X+.5,Y,Z+.5,0,0);
+        x.expect(e.signal(x.m,Expedition.Signal.LEAD,null,f.present(e,x.hero))&&e.personal,"return and reclaim");
+        x.expect(e.signal(x.m,Expedition.Signal.DELEGATE,null,true),"delegate");
+        captain.setHealth(6);columnTurn();
+        x.expect(e.relieved&&e.leader==1&&e.result==Expedition.Result.CARE,"wounded leader replaced");
+        columnTurn();
+        x.expect(e.stage==Expedition.Stage.CLOSED&&soldier.restUntil>x.m.turn&&FieldCommand.step(captain)&&
+            !soldier.ready(),"patient takes no new duty");
+        x.m.turn=soldier.restUntil;f.pulse();
+        x.expect(captain.getHealth()==6,"time alone is no treatment");
+        var b=captain.person.body;b.energy=100;b.wants();
+        captain.getInventory().addItem(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.BREAD,2));
+        for(int i=0;i<2;i++){
+            for(int j=0;j<3;j++){x.pass(21);captain.day.dutyMeal(x.watch,captain,x.w.getGameTime());}
+            f.pulse();f.pulse();
+            x.expect(captain.getHealth()==10+4*i,"one supper, one recovery step "+captain.getHealth());
+        }
+        army.refresh(x.m);
+        x.expect(captain.getInventory().isEmpty()&&soldier.ready()&&soldier.health==14&&soldier.restUntil==0,
+            "the same guard may return after care");
+        say("P5.5 personal handoff: king absent, Nether profile, fallen, teleport, delegate and retake; two real suppers 6 -> 10 -> 14 PASS");
+    }
     void march()throws Exception{
+        authorityAndCare();
         freight();
         signatures();
         start();
