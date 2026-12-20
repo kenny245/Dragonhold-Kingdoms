@@ -38,7 +38,7 @@ final class MarketSupply {
             route(w.court,shop,load.supplier(),product(shop,load))){
             var a=Granary.at(w.frontier,BlockPos.of(load.depot()));
             if(a!=null&&a.house()==load.buyer()&&a.bay().site==shop.site&&a.open()&&
-                !w.court.response.unsafe(a.pos())&&w.court.map.inSettlement(shop.site,h)){
+                !w.court.response.unsafe(a.pos())&&h.person.site==shop.site&&a.pos().distSqr(h.blockPosition())<=48*48){
                 if(!Provision.arrived(w.world,h,a.pos()))return Provision.walk(w.world,h,a.pos());
                 book.stock.guild.arrive(shop,true,false);
                 if(book.saveOrders()){
@@ -116,7 +116,7 @@ final class MarketSupply {
     private static long landing(Court c,UUID id,Shop shop){
         var f=c.watch.frontier;
         if(f==null||!(c.world.getEntity(id) instanceof Human h)||h.person==null||!h.resident()||
-            !c.map.inSettlement(shop.site,h))return 0;
+            !h.person.current(h.ticket)||h.person.site!=shop.site)return 0;
         var owner=Provision.owner(f,shop.site);
         if(owner==null)return 0;
         var a=Provision.closest(f,owner,h.blockPosition(),0,false,0);
