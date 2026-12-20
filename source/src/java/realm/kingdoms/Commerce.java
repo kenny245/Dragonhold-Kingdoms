@@ -5,6 +5,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.TranslatableComponent;
 import net.minecraft.server.level.*;
 import net.minecraft.world.*;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.entity.animal.horse.Horse;
@@ -134,6 +135,7 @@ final class Commerce {
         event.setCanceled(true);event.setCancellationResult(InteractionResult.SUCCESS);
         if(event.getHand()!=InteractionHand.MAIN_HAND)return true;
         if(!Court.actual(p)){p.displayClientMessage(WORLD.message(),true);return true;}
+        if(seller.getType()==EntityType.VILLAGER)court.watch.migrationHint(p);
         if(!p.isShiftKeyDown()&&offer(court,p,seller))return true;
         if(Life.managed(seller))Parley.open(court,p,seller);
         else if(!p.isShiftKeyDown())p.displayClientMessage(new TranslatableComponent("dragonkingdoms.market.no_shop"),true);
