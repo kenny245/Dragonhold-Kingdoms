@@ -25,6 +25,7 @@ final class Ledger extends SavedData {
     Harvest harvest=new Harvest();
     UUID workforce=UUID.randomUUID();
     long transferred;
+    final Set<Long> depotHolds=new HashSet<>();
     Terrain terrain; // Optional generator journal lives outside P3 history.
     static Ledger get(ServerLevel w){
         Ledger result=BookIO.open(w,KEY,tag->{
@@ -119,6 +120,10 @@ final class Ledger extends SavedData {
         if(n.contains("Transferred")){
             BookIO.require(n,Tag.TAG_LONG,"Transferred");
             data.transferred=n.getLong("Transferred");
+            for(var id:n.getLongArray("DepotHolds")){
+                if(id<=0||id>data.transferred)throw new IllegalStateException("Invalid held receipt");
+                data.depotHolds.add(id);
+            }
             if(data.transferred<0)throw new IllegalStateException("Invalid warehouse receipt number");
         }
         if(n.contains("Workforce")){
@@ -338,6 +343,7 @@ final class Ledger extends SavedData {
         n.putByteArray("History",history.getBytes(StandardCharsets.UTF_8));
         n.putInt("SupplyFormat",1);n.putUUID("Workforce",workforce);
         if(transferred!=0)n.putLong("Transferred",transferred);
+        if(!depotHolds.isEmpty())n.putLongArray("DepotHolds",depotHolds.stream().mapToLong(Long::longValue).sorted().toArray());
         n.putByteArray("Production",JSON.toJson(harvest).getBytes(StandardCharsets.UTF_8));
         n.putLongArray("FirstGrowth",wild.toLongArray());
         n.putLongArray("Private",occupied.toLongArray());
