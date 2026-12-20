@@ -1,5 +1,19 @@
 # Dragonhold Kingdoms · 正式版与源码记录 / Release and source history
 
+## 正式版 · [v1.3.0](https://github.com/kenny245/Dragonhold-Kingdoms/releases/tag/v1.3.0) · 众生 / Living Realms
+
+从 1.2.54 接续战时司法、守军和冰火传说城防。由同一个人承接职业、家庭、工作货物和服役。商铺要进货，离城后的公田仍受劳力、种子和通路约束。新设划区营建与王室钱箱，远征队可护送物资、换将或撤军。[完整验证记录](RELEASE-1.3.md)区分规则、无头 Forge、图形客户端及跨进程恢复。[PR #11](https://github.com/kenny245/Dragonhold-Kingdoms/pull/11) 的中英文词条与界面建议按游戏中的实际条件接入。
+
+第一次升级先保留完整备份，按照[迁移指南](P5-13-HISTORY.md)生成副本。商业档为 7，拓境账为 21。两版安装文件分开下载。服务器与客户端请同步升级。实机主要覆盖单人集成服。
+
+The two Forge builds share the same occupational, settlement and campaign rules. Keep the old world and mod set intact. Use the [world-copy guide](P5-13-HISTORY.md) to upgrade in the same Minecraft version.
+
+| 版本 | 文件 | 字节 | SHA-256 |
+| --- | --- | ---: | --- |
+| 1.18.2 | `DragonholdKingdoms-1.3.0-forge-1.18.2.jar` | 33,848,970 | `31d7fd89c99a92527dc67348e810a1c07512bcb545770c32529d97b2756f07fc` |
+| 1.20.1 | `DragonholdKingdoms-1.3.0-forge-1.20.1.jar` | 33,849,741 | `e9a5a35f1305cc9f81ac78f225a78e2b77a1f3365b1f14d9238a98474a37ef02` |
+| 两版共用 | `DragonholdKingdoms-1.3.0-world-upgrade.zip` | 16,912 | `95d11f52ad4104ac264543cc6aee205c75c2d90c3c1ee7347b97b66093ac3f06` |
+
 ## 正式版 · [v1.2.54](https://github.com/kenny245/Dragonhold-Kingdoms/releases/tag/v1.2.54) · 战时敌意与城防 / Wartime Aggro and Defenses
 
 合入 [#12](https://github.com/kenny245/Dragonhold-Kingdoms/pull/12)（1.18.2）与 [#13](https://github.com/kenny245/Dragonhold-Kingdoms/pull/13)（1.20.1），打通国家交战敌意与远征军自卫、有目击弑君自动宣战与血债加重、守军扩大至防御一切原版与模组敌对生物及野生冰火龙（苦力怕仅弓手点杀）、为冰火传说 `#iceandfire:villagers` 补充 `dragonkingdoms:pioneer` 镇民标签、封堵驯龙/TNT/骑乘/风筝/穿甲隐身漏洞，并将赔款销案调整为须靠近和平城镇且按重案阶梯计价。
