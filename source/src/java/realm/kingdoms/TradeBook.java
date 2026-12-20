@@ -19,7 +19,7 @@ import static realm.kingdoms.TradeStatus.*;
  * without a durable receipt, nor an auto-retry of an external service.
  */
 final class TradeBook {
-    static final int EDITION=4,RECEIPTS=64,TAIL=128,ACCOUNTS=256;
+    static final int EDITION=5,RECEIPTS=64,TAIL=128,ACCOUNTS=256;
     static final String NAME="dragonkingdoms_market.dat";
     private static final String MARK="DragonholdTrade";
     private static final org.slf4j.Logger LOG=com.mojang.logging.LogUtils.getLogger();
@@ -95,7 +95,7 @@ final class TradeBook {
     TradeBook(ServerLevel world){this(archive(world));}
     TradeBook(Path path){
         file=path;
-        if(Files.notExists(file,LinkOption.NOFOLLOW_LINKS))return;
+        if(Files.notExists(file,LinkOption.NOFOLLOW_LINKS)){stock.opening();return;}
         exists=true;
         try{TradeArchive.load(this);written=stock.revision();onOpening=sequence;}
         catch(Exception bad){disable(bad);}
@@ -232,6 +232,7 @@ final class TradeBook {
             Ticket t=prepared;
             if(saved==t.id()||t.relief!=null&&paid(court,t)){
                 if((t.horse!=null||t.bed!=null)&&!externalKnown(player,t))return quarantine(id,"Unverified external delivery");
+                if(!covered(t))return quarantine(id,"Unconfirmed physical stock");
                 promote(t);changed=true;
             }else if(t.horse!=null||t.bed!=null)return quarantine(id,"Interrupted external service");
         }
@@ -307,7 +308,16 @@ final class TradeBook {
             flush();
         }catch(Exception problem){LOG.warn("Retaining trade receipts until next verified save in {}",file,problem);}
     }
+    private boolean covered(Ticket t){
+        if(t.shelf==null)return true;
+        var r=t.receipt;
+        return stock.covers(r.site,t.shelf.line(),r.lots,r.debit,r.tax);
+    }
     private void promote(Ticket t){
+        if(t.shelf!=null){
+            var r=t.receipt;
+            stock.settle(r.site,r.owner,t.shelf.line(),r.lots,r.debit,r.tax);
+        }
         if(t.shelf!=null&&t.shelf.line().limited())stock.store(t.shelf.take(t.receipt.lots));
         if(recent.size()>=RECEIPTS)recent.removeFirst();
         if(t.horse!=null)mounts.put(t.horse,new Handover(t.player,t.receipt));
@@ -324,6 +334,7 @@ final class TradeBook {
         if(!t.player.equals(p.getUUID())||t.previous!=head(t.player)||t.id()!=next()||
             prepared!=null||!tray.matches(p)||!tray.changes().equals(t.edits))return INVENTORY;
         if(held(t.shelf,t.receipt.stall)||awaitingHorse(t.player,t.shelf,t.receipt.stall))return FROZEN;
+        if(!covered(t))return STOCK;
         if(!TradeArchive.fits(t))return UNSUPPORTED;
         if(pending.size()>=TAIL)saved(p,court);
         if(pending.size()>=TAIL||!checkpoint.containsKey(t.player)&&checkpoint.size()>=ACCOUNTS)return CHECKPOINT;

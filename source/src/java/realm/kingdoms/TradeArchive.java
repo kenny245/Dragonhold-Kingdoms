@@ -160,6 +160,23 @@ final class TradeArchive {
             }
         }else for(var t:b.pending)if(t.horse()!=null)
             b.mounts.put(t.horse(),new Handover(t.player(),t.receipt()));
+        if(version>=5){
+            for(int i=count(in,256);i>0;i--){
+                int site=count(in,255),origin=count(in,10);
+                var shop=new Stockroom.Shop(origin,in.readLong());shop.received=in.readLong();shop.lastBread=count(in,64);
+                if(shop.received<0||shop.cash<0||shop.cash>1L<<48||b.stock.shops.put(site,shop)!=null)throw new IOException("Invalid till");
+                for(int k=count(in,256);k>0;k--){
+                    String item=in.readUTF();
+                    if(item.isEmpty()||item.length()>96||shop.goods.put(item,count(in,Integer.MAX_VALUE))!=null)
+                        throw new IOException("Invalid merchandise");
+                }
+            }
+            for(int i=0;i<b.stock.duties.length;i++){
+                long money=in.readLong();
+                if(money<0||money>1L<<48)throw new IOException("Invalid tax escrow");
+                b.stock.duties[i]=money;
+            }
+        }else b.stock.inherit();
         if(in.readInt()!=(int)checksum.getValue()||in.available()!=0)throw new IOException("Trailing market data");
     }
     // A Windows scanner can briefly hold the previous file without delete
@@ -193,6 +210,14 @@ final class TradeArchive {
         for(var delivery:b.mounts.entrySet()){
             uuid(out,delivery.getKey());uuid(out,delivery.getValue().buyer());receipt(out,delivery.getValue().receipt());
         }
+        out.writeInt(b.stock.shops.size());
+        for(var row:b.stock.shops.entrySet()){
+            var shop=row.getValue();
+            out.writeInt(row.getKey());out.writeInt(shop.origin);out.writeLong(shop.cash);out.writeLong(shop.received);out.writeInt(shop.lastBread);
+            out.writeInt(shop.goods.size());
+            for(var item:shop.goods.entrySet()){out.writeUTF(item.getKey());out.writeInt(item.getValue());}
+        }
+        for(long money:b.stock.duties)out.writeLong(money);
         if(data.size()+4>MAX_BYTES)throw new IOException("Market archive full");
         var sum=new CRC32();sum.update(data.toByteArray());out.writeInt((int)sum.getValue());
         Files.createDirectories(b.file.getParent());

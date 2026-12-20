@@ -42,10 +42,16 @@ final class HarvestChecks {
         s.w.setBlock(pos,((CropBlock)Blocks.WHEAT).getStateForAge(age),3);
         f.ledger.harvest.fields.add(3,pos,WHEAT);
     }
-    private void batch(int removed){
+    private void batch(int removed,boolean shopTest){
+        var market=Commerce.market(s.w);
+        var shelf=market.book.stock.shops.get(3);
+        shelf.goods.put("bread",shopTest?0:36);
         var w=s.w;
         w.removeBlock(depot,false);s.hero.getInventory().clearContent();
-        f.ledger.harvest=new Harvest();
+        // A second controlled supply branch shares the live market archive.
+        // Preserve its monotonic parcel sequence while clearing field inputs.
+        long sequence=f.ledger.harvest.next;
+        f.ledger.harvest=new Harvest();f.ledger.harvest.next=sequence;
         var r=f.sim.realms[1]=new Expanse.Realm(1);
         s.ok(r.issue(r.grain,0,0,"isolate fixture"),"no starting meals");
         s.ok(Provision.register(w,1,depot)&&Provision.mill(w,1,mill),"workstations");
@@ -82,8 +88,38 @@ final class HarvestChecks {
         }
         s.ok(s.hero.getInventory().countItem(Items.WHEAT)==removed&&a.count(WHEAT)==12-removed,"player withdrawal");
         int expected=(12-removed)/3;
-        for(int n=0;n<40&&r.grain<expected;n++)step();
+        for(int n=0;n<40&&r.grain+(shopTest?f.ledger.harvest.stalls.stream().mapToInt(t->t.units).sum():0)<expected;n++)step();
         if(expected==0)for(int n=0;n<10;n++)step();
+        if(shopTest){
+            int forSale=Math.max(0,expected-1);
+            s.ok(r.grain==Math.min(1,expected)&&a.count(WHEAT)==0&&shelf.count("bread")==0,"in transit not for sale");
+            var file=BookIO.directory(w).resolve("handoff.dat");
+            f.ledger.save(file.toFile());
+            var evidence=f.ledger.save(new net.minecraft.nbt.CompoundTag()).getByteArray("Production");
+            s.tableTime(tick+=20);f.ledger.harvest.tick(f);
+            s.ok(shelf.count("bread")==forSale,"physical handoff "+shelf.count("bread")+" "+forSale);
+            f.ledger.harvest=Harvest.read(evidence);f.ledger.harvest.tick(f);
+            s.ok(shelf.count("bread")==forSale,"replayed handoff");
+            var back=new TradeBook(w);
+            s.ok(!back.failed&&back.stock.count(3,"bread")==forSale,"independent archive");
+            s.ok(Provision.takeMeal(w,worker)==(expected>0)&&r.grain==0,"household meal");
+            s.hero.getInventory().clearContent();s.hero.getInventory().setItem(0,new ItemStack(Mint.SILVER.get()));
+            var counter=new Commerce.Counter(3,0,1,1,Goods.FARMER,worker,null,null,0);
+            var menuView=market.open(s.hero,depot,counter).view();
+            int slot=-1;for(int i=0;i<menuView.rows().size();i++)if(menuView.rows().get(i).id().equals("buy_bread"))slot=i;
+            s.ok(slot>=0&&menuView.rows().get(slot).left()==forSale/3,"real lots");
+            var request=new TradeView.Request(menuView.session(),menuView.token(),slot,1);
+            long old=shelf.cash,oldTax=market.book.stock.duties[1];
+            var result=market.act(s.hero,request,counter);
+            s.ok(result.status()==(forSale==3?TradeStatus.BOUGHT:TradeStatus.STOCK),"retail result "+result.status());
+            long gain=100-new Tray(s.hero).total();
+            s.ok((gain>0)==(forSale==3)&&gain==shelf.cash-old+market.book.stock.duties[1]-oldTax,"physical money conservation");
+            s.ok(s.hero.getInventory().countItem(Items.BREAD)==(forSale==3?3:0),"buyer received exact batch");
+            market.act(s.hero,request,counter);
+            s.ok(gain==100-new Tray(s.hero).total(),"stale purchase did not charge twice");
+            say("P5 PRD-01 shop withdrew "+removed+" baked "+expected+" sold "+(forSale==3?3:0)+" copper "+gain+" replay PASS");
+            return;
+        }
         s.ok(r.grain==expected&&a.count(WHEAT)==0,"3 wheat per bread expected "+expected+" actual "+r.grain);
         s.ok(Provision.hasMeal(w,worker)==(expected>0)&&Provision.takeMeal(w,worker)==(expected>0),"real meal");
         s.ok(r.grain==Math.max(0,expected-1),"meal consumed once");
@@ -106,7 +142,8 @@ final class HarvestChecks {
     }
     static void run(Scenario s)throws Exception{
         var fixture=new HarvestChecks(s);
-        for(int take:new int[]{0,3,12})fixture.batch(take);
+        for(int take:new int[]{0,3,12})fixture.batch(take,false);
+        for(int take:new int[]{0,3})fixture.batch(take,true);
         fixture.protect();
     }
 }

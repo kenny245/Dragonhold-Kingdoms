@@ -130,7 +130,7 @@ final class Fields {
                 s.is(Blocks.POLISHED_DEEPSLATE)))return false;
             var back=w.getBlockState(b.at.offset(side,0,0));
             if(!back.is(Blocks.STONE)&&!back.is(Blocks.DEEPSLATE)&&!back.is(Blocks.ANDESITE))return false;
-            return f.ledger.harvest.quarried.getOrDefault(b.at.asLong(),0)<8;
+            return f.ledger.harvest.quarried.getOrDefault(b.at.toShortString(),0)<8;
         }
         if(kind(s)!=b.crop)return false;
         if(s.getBlock() instanceof CropBlock plant)return plant.isMaxAge(s)&&w.getBlockState(b.at.below()).is(Blocks.FARMLAND);
@@ -187,7 +187,7 @@ final class Fields {
         if(b.crop==ROCK){
             // Stone is dressed at this finite, surveyed face. Do not open
             // the shaft lining onto a cave, or rebuild the display wall.
-            f.ledger.harvest.quarried.merge(p.asLong(),1,Integer::sum);
+            f.ledger.harvest.quarried.merge(p.toShortString(),1,Integer::sum);
             drops.add(new ItemStack(Items.COBBLESTONE));
         }else{
             var next=Blocks.AIR.defaultBlockState();
@@ -196,7 +196,7 @@ final class Fields {
                 drops.add(new ItemStack(Items.SWEET_BERRIES,2+w.random.nextInt(2)));
             }else drops.addAll(Block.getDrops(old,w,p,null,v,new ItemStack(tool)));
             if(drops.isEmpty()||w.getBlockState(p)!=old||!w.setBlock(p,next,3))return false;
-            if(seed(b.crop)!=0)f.ledger.harvest.empty.put(p.asLong(),b.crop);
+            if(seed(b.crop)!=0)f.ledger.harvest.empty.put(p.toShortString(),b.crop);
         }
         for(var stack:drops){
             int kind=Granary.kind(stack);
@@ -213,7 +213,7 @@ final class Fields {
     }
     static boolean plant(Frontier f,Mob worker,BlockPos pos,int[] carried){
         var w=f.world;
-        int kind=f.ledger.harvest.empty.getOrDefault(pos.asLong(),0);
+        int kind=f.ledger.harvest.empty.getOrDefault(pos.toShortString(),0);
         int seed=seed(kind);
         if(seed==0||carried[seed]<=0||!Provision.arrived(w,worker,pos)||!w.isEmptyBlock(pos)||
             !w.getBlockState(pos.below()).is(Blocks.FARMLAND)||f.ledger.claims.at(w,pos)||
@@ -226,7 +226,7 @@ final class Fields {
             if(w.getBlockState(pos)==state)before.restore(true,false);
             return false;
         }
-        f.ledger.harvest.empty.remove(pos.asLong());
+        f.ledger.harvest.empty.remove(pos.toShortString());
         carried[seed]--;
         worker.swing(InteractionHand.MAIN_HAND);f.ledger.setDirty();
         return true;
