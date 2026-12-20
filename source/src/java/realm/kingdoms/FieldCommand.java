@@ -127,6 +127,7 @@ final class FieldCommand {
             g.x=x;g.y=y;g.z=z;g.health=r.getHealth();g.arrows=r.arrows;
             f.ledger.setDirty();
         }
+        if(g.detached()&&r.person!=null)g.careMeal=r.person.body.lastMeal;
         if(!g.detached()&&g.restUntil<=f.sim.turn&&r.person!=null){
             State status=body(r);
             if(status!=g.state){g.state=status;f.ledger.setDirty();}
@@ -208,17 +209,40 @@ final class FieldCommand {
             }))f.watch.postBudget--;
         }
     }
+    boolean present(Expedition e,ServerPlayer issuer){
+        if(!allowed(issuer)||!issuer.getUUID().equals(e.actor))return false;
+        for(var row:e.members)if(row.serving()){
+            var g=army.roll.get(row.post);
+            var r=g==null?null:live(g);
+            if(r!=null&&(r.distanceToSqr(issuer)<=12*12||Court.sees(issuer,r,RANGE)))return true;
+        }
+        return false;
+    }
+    // Account for a real unobserved march in the same body used on site.
+    // A sentry takes a rest leg when exhausted, instead of receiving two
+    // walks (one here and another on return) or a free stamina refill.
+    private void travel(Guard g,Expedition e,Expedition.Entry row){
+        var person=f.watch.book.people.get(g.person);
+        long now=world.getGameTime();
+        if(person==null||person.present||!person.living()||person.last>=now)return;
+        var body=person.body;
+        boolean inCamp=e.stage==Expedition.Stage.STATION||e.stage==Expedition.Stage.CONTACT;
+        boolean resting=body.tired||inCamp;
+        var effort=resting?body.sleepy?Body.Effort.SLEEP:Body.Effort.REST:Body.Effort.WALK;
+        body.advance(now-person.last,effort,e.stage!=Expedition.Stage.CONTACT||!e.attack);
+        person.last=now;
+        row.resting=body.tired;
+        g.state=row.resting?TIRED:body.energy<120?HUNGRY:!row.fit()?WOUNDED:MARCHING;
+        f.watch.book.setDirty();
+    }
     void beforeTurn(){
         for(var e:army.marches){
-            if(e.counter()||!e.underway())continue;
+            if(e.counter()||e.stage==Expedition.Stage.CLOSED)continue;
             var issuer=world.getServer().getPlayerList().getPlayer(e.actor);
-            if(issuer!=null&&issuer.level()==world&&!f.allowed(issuer)||f.watch.court.rebellion()){
+            if(issuer!=null&&!Court.owner(issuer)||f.watch.court.rebellion()){
                 e.withdraw(f.sim,Expedition.Result.RIGHTS);continue;
             }
-            if(e.personal){
-                boolean present=allowed(issuer)&&Survey.dist(e.x,e.z,issuer.getBlockX(),issuer.getBlockZ())<=64;
-                e.absent=present?0:Math.max(e.absent,1);
-            }
+            if(e.personal)e.attended=present(e,issuer);
             var dock=e.dock(f.sim);
             var stop=dock==null?null:new BlockPos(dock.x,dock.y,dock.z);
             e.dockObserved=stop!=null&&f.near(stop,72);
@@ -237,6 +261,19 @@ final class FieldCommand {
                 // Keep the near end of a road reserved while its projection
                 // waits for a safe space or an execution slot.
                 if(f.near(last(g),84)||army.pending.containsKey(g.person))g.seen=f.sim.turn+1;
+                g.edge=0;
+                if(r!=null)person.resting=g.state==TIRED;
+                else if(g.seen<=f.sim.turn){
+                    // A distant leg ends at the edge of view. The final
+                    // approach belongs to the projected soldier.
+                    int edge=Expedition.SPEED;
+                    for(var p:world.players())if(Math.abs(p.getY()-g.y)<40){
+                        int range=Survey.dist(g.x,g.z,p.getBlockX(),p.getBlockZ());
+                        edge=Math.min(edge,Math.max(1,range-70));
+                    }
+                    g.edge=edge;
+                    travel(g,e,person);
+                }
             }
         }
     }
@@ -298,6 +335,13 @@ final class FieldCommand {
         for(var g:line){
             var r=live(g);
             var b=r.person.body;
+            if(!g.detached()&&g.restUntil>0&&g.restUntil<=f.sim.turn&&g.atPost()&&r.getTarget()==null&&
+                !r.isOnFire()&&b.shock<300&&b.pain<500&&b.energy>=200&&b.lastMeal>g.careMeal){
+                // A day of rest plus a meal since returning. A guard with a
+                // slight wound already cleared by Army.refresh gets no heal.
+                g.careMeal=b.lastMeal;r.heal(4);g.health=r.getHealth();
+                Life.capture(f.watch,r);f.ledger.setDirty();
+            }
             boolean drilling=g.order!=null&&g.order.task==Task.FORM&&g.state==ARRIVED&&
                 now-g.order.issued>=200&&body(r)==READY&&r.getTarget()==null;
             boolean wounded=body(r)==WOUNDED&&withdrawing(g);
@@ -488,7 +532,11 @@ final class FieldCommand {
         var f=Watch.border(world);
         if(f==null)return false;
         var g=f.sim.army.roll.get(r.slot);
-        if(g==null||!g.detached()||!r.getUUID().equals(g.person))return false;
+        if(g==null||!r.getUUID().equals(g.person))return false;
+        if(!g.detached()){
+            if(g.restUntil<=0)return false;
+            stop(r);g.state=WOUNDED;return true;
+        }
         var mission=f.sim.army.mission(g.mission);
         var command=g.order;
         if(mission!=null&&(command==null||!mission.personal))command=f.field.column(g,mission);

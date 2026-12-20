@@ -41,7 +41,7 @@ public final class Army {
         int seen=-1,restUntil;
         float health;
         int mission,training;
-        long trainedAt;
+        long trainedAt,careMeal;
         Refusal refusal;
         transient boolean rallied;
         transient Guard ward;
@@ -52,7 +52,7 @@ public final class Army {
         transient long retry,checked,ralliedAt;
         transient State reported;
         transient Order route;
-        transient int stalls;
+        transient int stalls,edge;
         boolean detached(){return order!=null||mission!=0;}
         int town(){return post>=2000?(post-2000)/8:0;}
         boolean atPost(){return (long)(x-homeX)*(x-homeX)+(long)(z-homeZ)*(z-homeZ)<=24*24;}
@@ -80,7 +80,7 @@ public final class Army {
                 post>=2008&&post<2008+8*Expanse.LIMIT&&post%8<5&&sim.town(town())!=null)&&
                 role>=0&&role<=2&&group>=0&&group<=GROUPS&&(!leader||group>0)&&
                 Float.isFinite(health)&&health>0&&health<=32&&arrows>=0&&arrows<=32&&
-                training>=0&&training<=10&&trainedAt>=0&&(refusal==null||refusal.time>=0&&refusal.resolve>=0&&refusal.resolve<=100&&
+                training>=0&&training<=10&&trainedAt>=0&&careMeal>=0&&(refusal==null||refusal.time>=0&&refusal.resolve>=0&&refusal.resolve<=100&&
                     (refusal.task==Task.ATTACK||refusal.task==Task.ENGAGE)&&(refusal.reason==State.SHAKEN||refusal.reason==State.DISTRUST))&&
                 mission>=0&&state!=null&&receipt>=0&&receipt<serial&&(order==null||order.valid(serial)&&receipt==order.number);
         }
