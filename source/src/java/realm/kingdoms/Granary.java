@@ -98,6 +98,12 @@ final class Granary extends Block {
         var title=new TranslatableComponent("dragonkingdoms.depot.title",place,a.store().bays.indexOf(a.bay)+1);
         p.displayClientMessage(new TranslatableComponent("dragonkingdoms.depot.stock",a.count(BREAD),a.count(WHEAT),
             a.count(WOOD),a.count(ROCK),a.owner.held(1),a.owner.held(2),a.owner.held(3)),false);
+        if(p.isShiftKeyDown()&&a.authorised(p)){
+            var receipts=a.owner.history();
+            for(int i=Math.max(0,receipts.size()-5);i<receipts.size();i++)
+                p.displayClientMessage(new net.minecraft.network.chat.TextComponent(receipts.get(i)),false);
+            return true;
+        }
         p.displayClientMessage(new TranslatableComponent(a.authorised(p)?"dragonkingdoms.depot.hint":"dragonkingdoms.depot.theft"),false);
         return p.openMenu(new SimpleMenuProvider((id,inventory,player)->new Menu(id,inventory,a),title)).isPresent();
     }

@@ -6,6 +6,7 @@ import com.google.gson.Gson;
 public final class StoresChecks {
     private static void check(boolean value){if(!value)throw new AssertionError();}
     public static void main(String[] args){
+        founding();
         warehouses();
         var s=new Expanse.Stores();
         check(s.accept(1,12,"seed")==12&&s.accept(2,20,"seed")==20&&s.accept(3,16,"seed")==16);
@@ -25,6 +26,28 @@ public final class StoresChecks {
         for(int i=0;i<20000;i++)check(s.issue(1,0,0,"in transit")&&s.accept(1,1,"delivered")==1);
         check(s.grain==345&&s.history().size()==24&&s.revision()==40009);
         System.out.println("P5 Stores reservation, insufficient stock, partial intake, saved custody, replay and 20,000 handoffs PASS");
+    }
+    private static void founding(){
+        var r=new Expanse.Realm(0);
+        int[] shares={34,14,12,4,2,2,2,2,2,2,2,1,1};
+        long[] sites=new long[shares.length];
+        for(int i=0;i<shares.length;i++){
+            sites[i]=100+i;
+            var bay=r.warehouse.add(0,sites[i]);
+            r.warehouse.allot(r,bay,shares[i]);
+            check(r.physical(1)==80&&r.valid());
+        }
+        for(int i=0;i<shares.length;i++){
+            var bay=r.warehouse.find(sites[i]);
+            check(r.warehouse.at(r,bay,1)==shares[i]&&r.warehouse.allot(r,bay,shares[i])==0);
+        }
+        var m=r.warehouse.find(sites[2]);
+        check(r.warehouse.destroy(r,m)[1]==12&&r.grain==68);
+        r.warehouse.bays.remove(m);
+        check(r.warehouse.allot(r,r.warehouse.add(0,sites[2]),12)==0&&r.grain==68&&r.valid());
+        var newStore=r.warehouse.add(0,5555);
+        check(r.warehouse.at(r,newStore,1)==0&&r.grain==68);
+        System.out.println("P5 founding 34 market + 14 outer + 12 inner + 4 inn + 2 smith + 12 mine + 2 timber = 80, no re-grant PASS");
     }
     private static void warehouses(){
         var s=new Expanse.Stores();
