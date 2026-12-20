@@ -100,6 +100,27 @@ final class Routine {
             h.playSound(net.minecraft.sounds.SoundEvents.GENERIC_EAT,.5f,1.1f);
         }
     }
+    // A dispatched guard may finish a real meal in the pack, but never
+    // deserts a post or double-draws the rations issued by an expedition.
+    void dutyMeal(Watch w,Human h,long now){
+        if(h.getTarget()!=null||now<safeAfter||h.hurtTime>0){eating=0;return;}
+        if(!h.person.body.hungry||now<next)return;
+        next=now+20;
+        if(meal(h)!=null)dine(w,h,now);
+        else if(h.guard()&&!h.sortie&&h.slot>=0&&w.frontier!=null&&!w.frontier.field.away(h)
+                &&h.order.job==GuardOrder.Job.POST&&h.getInventory().canAddItem(new ItemStack(Items.BREAD))){
+            var home=w.court.map.home(h);
+            if(home==null)return;
+            var owner=Provision.owner(w.frontier,home.key());
+            if(owner==null||owner.grain==0)return;
+            var point=Provision.closest(w.frontier,owner,h.blockPosition(),Warehouse.BREAD,false,0);
+            if(point!=null&&Provision.arrived(w.world,h,point.pos())&&
+                    point.store().take(owner,point.bay(),Warehouse.BREAD,1,Life.name(h)+" 岗哨领餐",false)==1){
+                h.getInventory().addItem(new ItemStack(Items.BREAD));w.frontier.changed();
+                Life.capture(w,h);
+            }
+        }
+    }
     private boolean bedtime(Watch w,Human h,long now){
         var bed=Streets.address(h,true);
         if(bed==null||!Watch.loaded(w.world,bed,1))return false;
@@ -150,10 +171,6 @@ final class Routine {
                 h.stopSleeping();
             else return;
         }
-        if(now>=safeAfter&&!b.startled&&receive(w,h,now)){
-            if(meeting!=null)meeting.cancel(now);
-            return;
-        }
         if(now>=safeAfter&&Math.floorMod(h.tickCount/20+salt,3)==0){
             for(var m:w.world.getEntitiesOfClass(Mob.class,h.getBoundingBox().inflate(10,5,10),
                     v->v!=h&&v.isAlive()&&(v.getTarget()==h||Human.hostileMob(v)))){
@@ -165,6 +182,10 @@ final class Routine {
         if(now<safeAfter||b.startled){
             if(meeting!=null)meeting.cancel(now);
             avoid(w,h,now);return;
+        }
+        if(receive(w,h,now)){
+            if(meeting!=null)meeting.cancel(now);
+            return;
         }
         if(meeting!=null&&meeting.step(w,h,now))return;
         if(!night&&action==WORK&&w.frontier!=null){

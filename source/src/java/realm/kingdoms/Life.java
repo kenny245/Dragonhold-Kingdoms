@@ -11,6 +11,29 @@ import net.minecraft.world.SimpleContainer;
 
 /** Server-side handoff between the census and a body genuinely present in the level. */
 final class Life {
+    /** The historic farm roster owns the assignment. Its six workers are
+     * named people in the same census, never another six economic households. */
+    static void outlying(Watch w){
+        for(var r:w.frontier.sim.realms){
+            var farm=r.outfarm;
+            if(!farm.commissioned())continue;
+            for(int n=0;n<farm.crew.length;n++){
+                var id=farm.crew[n];
+                var who=w.book.people.get(id);
+                if(who==null){
+                    who=w.book.people.register(id,farm.source(n),farm.district,w.world.getGameTime());
+                    if(who!=null){
+                        who.name=Census.freshName(id);who.health=20;
+                        who.position=new BlockPos(farm.x,70,farm.z).asLong();
+                        w.book.setDirty();
+                    }
+                }
+                if(who==null||!who.living()||!who.source.equals(farm.source(n))){
+                    farm.active&=~(1<<n);w.frontier.ledger.setDirty();
+                }
+            }
+        }
+    }
     static void recall(Watch w,Human h,String post){
         h.source=post;
         var current=w.book.people.posted(post);
@@ -37,6 +60,8 @@ final class Life {
             who.name=h.getName().getString();
             if(!h.resident()&&h.peer==0)who.name=Census.freshName(h.getUUID())+" · "+who.name;
         }
+        if(!h.resident()&&h.peer==0)h.setCustomName(net.minecraft.network.chat.Component.literal(who.name));
+        h.uniform();
         if(!h.resident()&&who.health>0){
             // A campaign can lower a soldier's health away from the player.
             // Never undo that damage by restoring an earlier, healthier check-in.
@@ -69,6 +94,7 @@ final class Life {
             else if(!h.guard()&&who.dutyUntil>now)beginWatch(w,h);
             if(!h.guard())h.day.step(w,h,now);
         }
+        if(h.guard()||h.crew())h.day.dutyMeal(w,h,now);
         return true;
     }
     // Residents retain the original on-disk entity NBT. Transient duties

@@ -116,6 +116,7 @@ public final class Watch {
             court=null;frontier=null;
             com.mojang.logging.LogUtils.getLogger().error("Dragonhold paused; cannot read {}",unavailable);
         }
+        if(frontier!=null)Life.outlying(this);
         patrolRng=new Random(w.getSeed()^w.getGameTime());
     }
     public static boolean validTrade(ServerPlayer player,net.minecraft.world.inventory.MerchantMenu menu){
@@ -393,6 +394,7 @@ public final class Watch {
         // Keep this court, its witnesses, registered residents and any open
         // market session. Only the new seat and strategic clock are attached.
         w.frontier=new Frontier(w,w.world,ledger);
+        Life.outlying(w);
         w.opening=Opening.ACTIVE;
         w.court.map.registerSites();w.court.recognize(player);
         w.frontier.govern();w.frontier.changed();

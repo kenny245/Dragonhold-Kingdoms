@@ -88,6 +88,9 @@ public final class Human extends Villager implements Uniform {
     @Override protected void defineSynchedData(){
         super.defineSynchedData();entityData.define(COLORS,0);
     }
+    void uniform(){
+        if(guard())entityData.set(COLORS,(entityData.get(COLORS)&~192)|((getUUID().hashCode()&3)<<6));
+    }
     public int house(){return entityData.get(COLORS)&15;}
     public int duty(){return guard()?(entityData.get(COLORS)>>4)&3:-1;}
     public int visage(){return (entityData.get(COLORS)>>6)&3;}
