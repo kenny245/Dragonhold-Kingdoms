@@ -263,13 +263,19 @@ public final class Provision {
         a.f().changed();
         return true;
     }
-    static boolean household(ServerLevel w,Villager v,int portions){
+    private static Granary.Address familyStore(ServerLevel w,Villager v,int portions){
         var a=meal(w,v);
         // Birth grants may use a local surplus only. Keep a serving reserve
         // for the present residents and never draw from a remote district.
-        if(a==null||portions<=0||a.count(BREAD)-portions<4||a.owner().grain-portions<24||
-            a.pos().distToCenterSqr(v.position())>36*36)return false;
-        if(a.store().take(a.owner(),a.bay(),BREAD,portions,v.getName().getString()+" 育儿",false)!=portions)return false;
+        return a!=null&&portions>0&&a.count(BREAD)-portions>=4&&a.owner().grain-portions>=24&&
+            a.pos().distToCenterSqr(v.position())<=36*36?a:null;
+    }
+    static boolean canFeedFamily(ServerLevel w,Villager v,int portions){
+        return familyStore(w,v,portions)!=null;
+    }
+    static boolean household(ServerLevel w,Villager v,int portions){
+        var a=familyStore(w,v,portions);
+        if(a==null||a.store().take(a.owner(),a.bay(),BREAD,portions,v.getName().getString()+" 育儿",false)!=portions)return false;
         a.f().changed();
         return true;
     }

@@ -27,6 +27,10 @@ final class Memories {
         for(var b:friends)if(b.id.equals(id))return b;
         return null;
     }
+    boolean acquainted(UUID who){
+        var b=find(who);
+        return b!=null&&b.familiar>0&&b.trust>0&&b.fear==0;
+    }
     boolean trusts(UUID who){
         var b=find(who);
         return b!=null&&b.trust>=2&&b.fear<b.trust;

@@ -122,7 +122,7 @@ final class Households {
     static boolean eligible(Human h,long now){
         return h.resident()&&!h.guard()&&h.isAlive()&&!h.isBaby()&&!h.isSleeping()&&h.person!=null&&
             h.person.current(h.ticket)&&h.person.nextFamily<=now&&h.person.sentUntil<=now&&
-            h.person.body.energy>=540&&h.person.body.pain<200&&h.person.body.shock<250&&
+            !h.person.body.hungry&&h.person.body.energy>350&&h.person.body.pain<200&&h.person.body.shock<250&&
             h.getHealth()>=h.getMaxHealth()*.7f;
     }
     private static boolean room(ServerLevel w,Human h){
@@ -143,11 +143,12 @@ final class Households {
         var local=index.at(site);
         int children=0,adults=0;
         for(var person:local){
-            if(person.first!=null)children++;else adults++;
+            // A grown child with a separate accepted lease no longer needs a place in this room.
+            if(person.first!=null&&(now<person.adult||person.home!=0))children++;else adults++;
         }
         if(children>=Math.min(site==0?20:8,Math.max(1,adults/5)))return false;
         boolean personal=a.getInventory().countItem(Items.BREAD)>=2&&b.getInventory().countItem(Items.BREAD)>=2;
-        if(!personal&&!Provision.hasMeal(world,a))return false;
+        if(!personal&&!Provision.canFeedFamily(world,a,4))return false;
         var at=free(world,a.blockPosition(),0);
         if(at==null||at.distSqr(a.blockPosition())>9)return false;
         var mentor=a.person.traits().duty>=b.person.traits().duty?a:b;
