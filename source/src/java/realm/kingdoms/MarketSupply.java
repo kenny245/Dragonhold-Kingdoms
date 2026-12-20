@@ -1,0 +1,168 @@
+package realm.kingdoms;
+
+import java.util.*;
+import net.minecraft.world.InteractionHand;
+import static realm.kingdoms.Stockroom.*;
+
+/** Keep market logistics out of the quota clock. All route decisions use
+ * registered places, posted people and the existing diplomacy and alarm rules. */
+final class MarketSupply {
+    private MarketSupply(){}
+    static void licence(TradeBook book,Commerce.Counter counter){
+        var person=counter.merchant() instanceof Human h?h.person:null;
+        var shop=book.stock.traders.get(counter.merchant().getUUID());
+        if(shop.stall!=counter.stall()){shop.stall=counter.stall();book.stock.changed();}
+        book.stock.guild.licence(shop,counter.owner(),counter.services(),
+            person==null?null:person.first,person==null?null:person.second);
+    }
+    static boolean work(Watch w,Human h){
+        if(h.person==null||h.isBaby()||h.guard()||!h.resident()||!h.person.current(h.ticket))return false;
+        var book=Commerce.market(w.world).book;
+        if(book.failed||book.prepared!=null)return false;
+        var id=h.getUUID();var shop=book.stock.traders.get(id);
+        if(h.person.first!=null&&(shop==null||!shop.established)){
+            var counter=Counters.personal(w.court,h);
+            if(counter==null||!book.admit(id,Life.shop(h),counter.site(),counter.stall(),counter.origin(),counter.services()))return false;
+            licence(book,counter);
+            shop=book.stock.traders.get(id);
+        }
+        if(shop==null||shop.services==0||w.court.response.sealed(shop.site)||disputed(book,id,shop))return false;
+        var bill=Guild.planned(shop);
+        if(bill==null||bill.role()!=Scriptorium.trade(h.getVillagerData().getProfession()))return false;
+        if(w.frontier!=null){
+            var publicTask=w.frontier.ledger.harvest.carriers.get(id);
+            if(publicTask!=null&&(publicTask.amount()!=0||publicTask.step!=Harvest.GATHER||
+                publicTask.target!=0||publicTask.plant!=0))return false;
+        }
+        var desk=Streets.address(h,false);
+        if(desk==null||!Watch.loaded(w.world,desk,1)||w.court.response.unsafe(desk)||
+                !HomeCounter.workplace(h,w.world.getBlockState(desk)))return false;
+        if(!Provision.arrived(w.world,h,desk)){
+            if(!h.getNavigation().isDone())return true;
+            return w.streets.walk(w,h,desk,.78,1);
+        }
+        h.getNavigation().stop();h.getLookControl().setLookAt(desk.getX()+.5,desk.getY()+.5,desk.getZ()+.5);
+        Harvest.putDown(h);h.swing(InteractionHand.MAIN_HAND);
+        if(book.stock.guild.make(shop,bill,h.person.skill,h.person.body.pain>=280)){
+            h.person.skill=Math.min(1000,h.person.skill+1);w.book.setDirty();
+        }
+        return true;
+    }
+
+    private static boolean blocked(Court court,int site){
+        if(court.response.sealed(site))return true;
+        if(site<Justice.FRONTIER)return false;
+        var f=court.watch.frontier;
+        var town=f==null?null:f.sim.town(site-Justice.FRONTIER);
+        return town==null||town.fallen()||court.stopped(town)||f.sim.contest(town.id)!=null;
+    }
+    private static boolean route(Court court,Shop shop,int source,Goods.Line line){
+        var f=court.watch.frontier;
+        if(!court.map.sites.containsKey(source*3)||blocked(court,source*3)||blocked(court,shop.site))return false;
+        return f==null?!Crown.foes(shop.owner,source):f.sim.permitted(shop.owner,source,!line.luxury());
+    }
+    private static Goods.Line product(Shop shop,Guild.Crate c){
+        var kind=c.backhaul()?Goods.Kind.SELL:Goods.Kind.BUY;
+        for(var line:Goods.lines(shop.origin))if(line.kind()==kind&&line.item().equals(c.item()))return line;
+        throw new IllegalStateException("Unknown cargo");
+    }
+    private static boolean licensed(Court court,UUID id,Shop shop){
+        if(shop.services==0)return false;
+        var person=court.watch.book.people.get(id);
+        if(person!=null)return person.living()&&person.site==shop.site&&
+            person.dutyUntil<=court.time()&&person.adult<=court.time();
+        // A privately posted chart, unlike a permanent household, only
+        // authorises a new purchase while its actual proprietor is present.
+        if(!(court.world.getEntity(id) instanceof net.minecraft.world.entity.npc.Villager keeper))return false;
+        if(!shop.post.startsWith("posted/"))return court.map.residence(keeper)==shop.site;
+        var desk=Counters.assigned(court.watch,shop.site,keeper);
+        if(desk==null||!Watch.loaded(court.world,desk,1))return false;
+        var counter=Counters.findResident(court.watch,desk);
+        return counter!=null&&counter.merchant()==keeper&&counter.posting()!=null;
+    }
+    private static boolean disputed(TradeBook book,UUID id,Shop shop){
+        for(var t:book.disputed.values())if(t.shelf()!=null){
+            var key=t.shelf().key();
+            if(key.keeper()==null?key.site()==shop.site:id.equals(key.keeper()))return true;
+        }
+        return false;
+    }
+    private static boolean taxRoute(Court c,int h){
+        if(!c.map.sites.containsKey(h*3)||c.response.sealed(h*3))return false;
+        // The Crown cannot spend collections while every royal branch is closed.
+        if(h!=0)return true;
+        var f=c.watch.frontier;
+        return f!=null&&f.sim.realms[0].warehouse.bays.stream().anyMatch(b->b.site==0&&!b.broken);
+    }
+    static void step(Court c,TradeBook book){
+        if(book.failed||book.prepared!=null)return;
+        var stock=book.stock;var guild=stock.guild;
+        long turn=book.turn(c.world);
+        if(turn<=guild.lastRun)return;
+        guild.lastRun=turn;
+        long before=stock.revision();
+        int[] wagons=new int[11];
+        for(int h=0;h<wagons.length;h++)guild.collect(h,taxRoute(c,h));
+        for(var entry:stock.traders.entrySet()){
+            var shop=entry.getValue();var crate=shop.crate;
+            if(crate==null)continue;
+            var town=c.map.sites.get(shop.site);var id=entry.getKey();
+            var person=c.watch.book.people.get(id);
+            boolean lost=town==null||town.house()!=crate.buyer()||person!=null&&!person.living();
+            boolean clear=!lost&&route(c,shop,crate.supplier(),product(shop,crate))&&!disputed(book,id,shop);
+            guild.arrive(shop,clear,lost);
+            if(shop.crate!=null)wagons[shop.crate.supplier()]++;
+        }
+        for(var entry:stock.traders.entrySet()){
+            var shop=entry.getValue();var town=c.map.sites.get(shop.site);
+            if(shop.crate!=null||town==null||town.house()!=shop.owner||!licensed(c,entry.getKey(),shop)||
+                disputed(book,entry.getKey(),shop)||blocked(c,shop.site))continue;
+            var local=c.map.sites.get(shop.origin*3);
+            if(local!=null&&wagons[shop.origin]<Guild.WAGONS&&!blocked(c,local.key())&&
+                    guild.backhaul(shop,1+local.distance(town.x(),town.z())/280)){
+                wagons[shop.origin]++;continue;
+            }
+            for(var line:Goods.lines(shop.origin)){
+                if(!Guild.needs(shop,line))continue;
+                int best=Guild.producer(shop.origin,line);
+                if(order(c,stock,shop,line,best,town,wagons)||
+                        best!=shop.origin&&order(c,stock,shop,line,shop.origin,town,wagons))break;
+            }
+        }
+        if(stock.revision()!=before)book.saveOrders();
+    }
+    private static boolean order(Court c,Stockroom stock,Shop shop,Goods.Line line,int source,Justice.Place town,int[] wagons){
+        if(wagons[source]>=Guild.WAGONS||stock.grants.get(source).count(line.item())<line.count()||
+                !route(c,shop,source,line))return false;
+        var from=c.map.sites.get(source*3);
+        int duration=1+from.distance(town.x(),town.z())/280;
+        var f=c.watch.frontier;
+        boolean taxable=source!=shop.owner&&(f==null||f.sim.relation(source,shop.owner)!=Diplomacy.Relation.TRADE);
+        if(!stock.guild.ship(shop,line,source,duration,taxable))return false;
+        wagons[source]++;return true;
+    }
+    static List<TradeView.Freight> news(Court court,Stockroom stock,Shop shop,List<TradeView.Row> rows){
+        var list=new ArrayList<TradeView.Freight>();
+        for(var row:rows){
+            var line=Goods.get(shop.origin,row.id());
+            if(line==null)continue;
+            var crate=shop.crate;
+            if(line.kind()==Goods.Kind.SELL&&crate!=null&&crate.backhaul()&&shop.cash<row.unit())
+                list.add(new TradeView.Freight(row.id(),"backhaul",crate.supplier(),crate.units(),crate.remaining()));
+            if(line.kind()!=Goods.Kind.BUY)continue;
+            if(crate!=null&&!crate.backhaul()&&line.item().equals(crate.item()))
+                list.add(new TradeView.Freight(row.id(),crate.waiting()>0?"delayed":"coming",crate.supplier(),crate.units(),crate.remaining()));
+            else if(shop.work!=null&&shop.work.recipe().id().equals(row.id()))
+                list.add(new TradeView.Freight(row.id(),"making",shop.origin,line.count(),0));
+            else if(row.left()==0&&shop.count(line.item())<line.count()){
+                int partner=Guild.producer(shop.origin,line);
+                boolean remote=stock.grants.get(partner).count(line.item())>=line.count();
+                boolean local=stock.grants.get(shop.origin).count(line.item())>=line.count();
+                String reason=shop.cash<Guild.price(line)?"cash":!remote&&!local?"empty":
+                    !(remote&&route(court,shop,partner,line)||local&&route(court,shop,shop.origin,line))?"blocked":"waiting";
+                list.add(new TradeView.Freight(row.id(),reason,shop.origin,0,0));
+            }
+        }
+        return List.copyOf(list);
+    }
+}

@@ -144,7 +144,7 @@ public final class Counters {
         if(court==null)return null;
         return findResident(court.watch,pos);
     }
-    private static Counter findResident(Watch watch,BlockPos pos){
+    static Counter findResident(Watch watch,BlockPos pos){
         if(watch.frontier!=null){
             var works=watch.frontier.buildings;
             for(var o:works.book.orders)if(o.phase==Works.Phase.OPEN&&!o.tampered&&

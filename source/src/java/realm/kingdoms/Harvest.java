@@ -105,7 +105,7 @@ final class Harvest {
             var shop=book.stock.traders.get(dest);
             if(shop==null||shop.received>p.id||shop.received==p.id&&shop.lastBread!=p.units)continue;
             if(shop.received<p.id){
-                if(book.stock.count(p.site,dest,"bread")>Stockroom.CAPACITY-p.units)continue;
+                if(shop.room("bread")<p.units)continue;
                 if(book.stock.supply(dest,"bread",p.units)!=p.units)continue;
                 shop.received=p.id;shop.lastBread=p.units;
                 if(!book.saveOrders())return;

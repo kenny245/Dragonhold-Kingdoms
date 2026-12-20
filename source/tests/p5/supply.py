@@ -8,7 +8,7 @@ QA.mkdir(parents=True,exist_ok=True)
 out=QA/'supply'
 src=ROOT/'src/java/realm/kingdoms'
 models=('Justice Crown Survey LandGrid Geography Convoys Outworks Expanse Army Expedition Warehouse Outfarm Mandate Peerage '
-        'Manors Accounts Decree Writ Development Petition Service Succession Annals Diplomacy Wallet Goods Stockroom')
+        'Manors Accounts Decree Writ Development Petition Service Succession Annals Diplomacy Wallet Goods Stockroom Guild')
 gson=next(p for p in CLASSPATH if p.name.startswith('gson-'))
 cases=[ROOT/'tests/p5'/(name+'Checks.java') for name in ['Supply','Stores','Shop','Outfarm']]
 compile_to([src/(x+'.java') for x in models.split()]+cases,out,[gson])

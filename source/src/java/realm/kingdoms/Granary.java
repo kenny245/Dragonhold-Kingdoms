@@ -104,6 +104,7 @@ final class Granary extends Block {
             var receipts=a.owner.history();
             for(int i=Math.max(0,receipts.size()-5);i<receipts.size();i++)
                 p.displayClientMessage(net.minecraft.network.chat.Component.literal(receipts.get(i)),false);
+            if(p.getMainHandItem().isEmpty())Coffer.open(a,p);
             return true;
         }
         p.displayClientMessage(Component.translatable(a.authorised(p)?"dragonkingdoms.depot.hint":"dragonkingdoms.depot.theft"),false);
