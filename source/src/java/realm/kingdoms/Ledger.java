@@ -22,9 +22,10 @@ final class Ledger extends SavedData {
     final Claims claims=new Claims(this);
     Expanse sim=new Expanse();
     Harvest harvest=new Harvest();
+    UUID workforce=UUID.randomUUID();
     Terrain terrain; // Optional generator journal lives outside P3 history.
     static Ledger get(ServerLevel w){
-        return BookIO.open(w,KEY,tag->{
+        Ledger result=BookIO.open(w,KEY,tag->{
             Ledger ledger=read(tag,Site.chart(w).sites);
             if(ledger.terrain!=null&&ledger.terrain.seed!=w.getSeed())throw new IllegalStateException("Mismatched terrain seed");
             if(ledger.sim.towns.stream().anyMatch(Expanse.Town::invalidWork)){
@@ -32,6 +33,11 @@ final class Ledger extends SavedData {
             }
             return ledger;
         },Ledger::new);
+        if(result!=null){
+            var hubs=Site.chart(w).sites.stream().map(s->new Survey.Hub(s.house(),s.x(),s.z(),s.envelope(),s.type())).toList();
+            if(Outfarm.appoint(result.sim,result.workforce,hubs))result.setDirty();
+        }
+        return result;
     }
     /** Required before Gson constructs a fresh object with default values.
      * New records with a missing list must not look like an older book. */
@@ -66,10 +72,24 @@ final class Ledger extends SavedData {
             for(var p:a.getAsJsonArray("periods"))BookIO.object(p,"first","reigns","events");
         }
     }
+    private static void stock(com.google.gson.JsonObject store){
+        var sheet=BookIO.object(store,"serial","warehouse","receipts","reserved","collection");
+        var warehouse=BookIO.object(sheet.get("warehouse"),"bays","mills");
+        for(var b:warehouse.getAsJsonArray("bays"))BookIO.object(b,"at","site","bins","broken");
+    }
     static Ledger read(CompoundTag n){return read(n,null);}
     static Ledger read(CompoundTag n,List<Site> sites){
         var data=new Ledger();
         BookIO.require(n,Tag.TAG_BYTE_ARRAY,"History");
+        if(n.contains("SupplyFormat")){
+            BookIO.require(n,Tag.TAG_INT,"SupplyFormat");
+            if(n.getInt("SupplyFormat")!=1||!n.hasUUID("Workforce")||!n.contains("Production",Tag.TAG_BYTE_ARRAY))
+                throw new IllegalStateException("Missing or unknown production records");
+        }
+        if(n.contains("Workforce")){
+            if(!n.hasUUID("Workforce"))throw new IllegalStateException("Invalid production namespace");
+            data.workforce=n.getUUID("Workforce");
+        }
         if(n.contains("Production")){
             BookIO.require(n,Tag.TAG_BYTE_ARRAY,"Production");
             data.harvest=Harvest.read(n.getByteArray("Production"));
@@ -77,7 +97,15 @@ final class Ledger extends SavedData {
         BookIO.require(n,Tag.TAG_LONG_ARRAY,"FirstGrowth","Private");
         var raw=BookIO.json(n.getByteArray("History"),Expanse.FIRST_EDITION,Expanse.EDITION,
             "turn","clock","remainder","charter","realms","towns","wars","journeys","log","rejected","nextWar");
-        for(var r:raw.getAsJsonArray("realms"))BookIO.object(r,"id","grain","wood","stone","men","home","launches","treasury");
+        for(var r:raw.getAsJsonArray("realms")){
+            var realm=BookIO.object(r,"id","grain","wood","stone","men","home","launches","treasury");
+            if(n.contains("SupplyFormat")){
+                stock(realm);
+                BookIO.object(realm.get("outfarm"),"crew","active","district","x","z","toX","toZ","growth","planted",
+                    "seeds","wheat","loaves","wood","rock","trees","stone","initialTrees","initialStone","mill","last",
+                    "journey","arrival","foodAboard","woodAboard","rockAboard","due","cut","baked","eaten","received","logs","blocks");
+            }
+        }
         // The two older releases predate precise edits and per-member rosters.
         // A partial *new* record cannot safely use their migration defaults.
         int edition=raw.get("edition").getAsInt();
@@ -133,7 +161,8 @@ final class Ledger extends SavedData {
             if(edition>=6)BookIO.object(t,"lord");
             if(edition>=8){
                 BookIO.object(t,"seal");
-                BookIO.object(t.get("local"),"grain","wood","stone","treasury");
+                var local=BookIO.object(t.get("local"),"grain","wood","stone","treasury");
+                if(n.contains("SupplyFormat"))stock(local);
             }
             if(edition>=9){
                 var accounts=BookIO.object(t.get("accounts"),"rate","next","owed","exempt","notice");
@@ -269,6 +298,7 @@ final class Ledger extends SavedData {
             history=tree.toString();
         }
         n.putByteArray("History",history.getBytes(StandardCharsets.UTF_8));
+        n.putInt("SupplyFormat",1);n.putUUID("Workforce",workforce);
         n.putByteArray("Production",JSON.toJson(harvest).getBytes(StandardCharsets.UTF_8));
         n.putLongArray("FirstGrowth",wild.toLongArray());
         n.putLongArray("Private",occupied.toLongArray());
