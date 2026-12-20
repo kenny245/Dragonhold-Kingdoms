@@ -261,6 +261,16 @@ final class BuildingChecks {
         s.ok(s.w.addFreshEntity(tenant),"new household joined");
         s.watch.book.people.register(tenant.getUUID(),"district/field/0",home.site,s.w.getGameTime());
         s.ok(Life.managed(tenant),"confirmed applicant");
+        for(int i=0;i<5;i++){
+            s.tableTime(s.w.getGameTime()+1);s.w.tickNonPassenger(tenant);
+        }
+        var destination=home.plan().origin.at(0,1,0);
+        var path=tenant.getNavigation().createPath(destination,0);
+        say("Household bed="+home.plan().facility+" tickets="+s.w.getPoiManager().getFreeTickets(home.plan().facility)+
+            " from="+tenant.blockPosition()+" route="+(path==null?"missing":path.canReach())+
+            " site="+home.site+"/"+tenant.person.site+" available="+Life.fit(tenant)+
+            " near="+s.watch.nearby(home.plan().facility,70)+" usable="+b.plots.usable(home)+
+            " loaded="+Watch.loaded(s.w,tenant.blockPosition(),40));
         for(int i=0;i<b.book.orders.size()*2;i++){
             s.tableTime(s.w.getGameTime()+20);
             Households.place(s.watch);
