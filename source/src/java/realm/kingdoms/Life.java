@@ -361,6 +361,9 @@ final class Life {
             if(h.getVillagerData().getProfession()==net.minecraft.world.entity.npc.VillagerProfession.BUTCHER)
                 return zh?"炉子空着，等仓里有麦再开工。":"I am waiting for wheat to reach the store.";
         }
+        var shop=Commerce.market(c.world).book.stock.traders.get(h.getUUID());
+        if(shop!=null&&shop.crate!=null&&shop.crate.depot()!=0)
+            return (zh?"商行的车到了，得去这里收货。":"My order is waiting at the depot. ")+BlockPos.of(shop.crate.depot()).toShortString();
         var post=Households.bench(c.watch,h);
         if(post!=null)return (h.person.skill>=24?(zh?"这门手艺我熟。":"I've had plenty of practice. "):"")+
             (zh?"我的工位在 ":"I work at ")+post.toShortString()+(zh?"。":".")+
@@ -409,6 +412,7 @@ final class Life {
                     if(p.getUUID().equals(event.other))return zh?"上回你来帮忙的事，我还记着。":"I remember when you stopped to help me.";
                     return zh?"前阵子有人帮了我一把。":"Someone gave me a hand recently.";
                 }
+                case COLLECT -> {return zh?"我去仓门口取过货了，货款已经交给商行。":"I collected a delivery and the guild got paid.";}
                 case GAVE -> {return zh?"见人饿了，就分了块面包。":"I shared my bread with a hungry neighbour.";}
                 case RELAY -> {return zh?"刚才跟人交接了一趟货，得送到仓里才算完。":"We handed over a load. It still has to reach the store.";}
                 case TEACH,LESSON -> {return Households.family(c.watch,h,zh);}

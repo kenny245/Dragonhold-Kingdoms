@@ -107,11 +107,12 @@ final class Guild {
 
     /** A paid crate holds both the quantity in transit and the price in
      * escrow. No debit of stock, purse or duty spans two save files. */
-    record Crate(int supplier,int buyer,String item,int units,int price,int tax,int remaining,int waiting,boolean backhaul){
+    record Crate(int supplier,int buyer,String item,int units,int price,int tax,int remaining,int waiting,boolean backhaul,long depot){
         Crate {
             if(supplier<0||supplier>10||buyer<0||buyer>10||item.isEmpty()||item.length()>96||
                 units<1||units>64||price<1||price>100000||tax<0||tax>price||backhaul&&tax!=0||
-                remaining<1||remaining>200000||waiting<0||waiting>=MAX_WAIT)
+                remaining<0||remaining>200000||waiting<0||waiting>=MAX_WAIT||
+                (remaining==0)!=(depot!=0)||backhaul&&depot!=0)
                 throw new IllegalArgumentException("Invalid delivery");
         }
         int paid(){return price+tax;}
@@ -191,7 +192,7 @@ final class Guild {
             int price=n*unit;
             int duty=taxable?(price+19)/20:0;
             if(shop.cash<price+duty)continue;
-            shop.crate=new Crate(supplier,shop.owner,line.item(),units*n,price,duty,watches,0,false);
+            shop.crate=new Crate(supplier,shop.owner,line.item(),units*n,price,duty,watches,0,false,0);
             shop.cash-=price+duty;seller.goods.merge(line.item(),-units*n,Integer::sum);
             stock.changed();return true;
         }
@@ -210,11 +211,16 @@ final class Guild {
             int lots=Math.min(64/count,Math.min(shop.count(line.item()),factor.room(line.item()))/count);
             lots=(int)Math.min(lots,factor.cash/bid);
             if(lots<=0)continue;
-            shop.crate=new Crate(shop.origin,shop.owner,line.item(),lots*count,lots*bid,0,watches,0,true);
+            shop.crate=new Crate(shop.origin,shop.owner,line.item(),lots*count,lots*bid,0,watches,0,true,0);
             shop.goods.merge(line.item(),-lots*count,Integer::sum);factor.cash-=lots*bid;
             stock.changed();return true;
         }
         return false;
+    }
+    void hold(Shop shop,long depot){
+        var c=shop.crate;
+        shop.crate=new Crate(c.supplier,c.buyer,c.item,c.units,c.price,c.tax,0,0,false,depot);
+        stock.changed();
     }
     void arrive(Shop shop,boolean clear,boolean lost){
         var c=shop.crate;
@@ -228,7 +234,7 @@ final class Guild {
             seller.goods.merge(c.item,c.units,Integer::sum);buyer.cash+=c.paid();shop.crate=null;
         }else if(!clear||c.remaining>1){
             shop.crate=new Crate(c.supplier,c.buyer,c.item,c.units,c.price,c.tax,
-                clear?c.remaining-1:c.remaining,clear?0:c.waiting+1,c.backhaul);
+                clear?c.remaining-1:c.remaining,clear?0:c.waiting+1,c.backhaul,c.depot);
         }else{
             shop.crate=null;
             buyer.goods.merge(c.item,c.units,Integer::sum);seller.cash+=c.price;

@@ -614,6 +614,7 @@
  "dragonkingdoms.market.desk": "%s · %s 呼唤店主（按住 %s 照常使用方块）",
  "dragonkingdoms.market.home_desk": "%s · %s 打开商铺（按住 %s 照常使用方块）",
  "dragonkingdoms.market.no_shop": "这位只是普通居民，想买卖东西请找店主或右键柜台看看店主在哪。",
+ "dragonkingdoms.market.freight.pickup": "货到公仓了，等我去签收。",
  "dragonkingdoms.market.freight.coming": "%s 的货车捎来了 %s 件，还得赶 %s 段路。",
  "dragonkingdoms.market.freight.delayed": "%s 运来的 %s 件货还堵在路上。",
  "dragonkingdoms.market.freight.making": "这一批 %s 件还在做，等我收个尾。",
