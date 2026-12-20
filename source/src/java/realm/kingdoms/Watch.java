@@ -30,7 +30,7 @@ public final class Watch {
     final Site.Atlas chart;
     final Census book;
     final Landmarks landmarks;
-    final Map<Integer,Retainer> active=new HashMap<>();
+    final Map<Integer,Human> active=new HashMap<>();
     private final Map<UUID,Traveller> players=new HashMap<>();
     int playerCursor,postBudget,settleBudget;
     Frontier frontier;
@@ -196,8 +196,8 @@ public final class Watch {
     }
     // Ignore callbacks from an earlier occupant of an active slot.
     boolean retired(LivingEntity body){
-        if(body instanceof Pioneer p&&p.peer!=0)return frontier==null||!frontier.audience.current(p);
-        return body instanceof Retainer r&&active.get(r.slot)!=r;
+        if(body instanceof Human p&&p.crew()&&p.peer!=0)return frontier==null||!frontier.audience.current(p);
+        return body instanceof Human r&&r.guard()&&!r.resident()&&active.get(r.slot)!=r;
     }
     /** Confirmed deaths have a single settlement path. The active slot is
      * retired only AFTER every participant in this tick has been identified. */
@@ -207,11 +207,12 @@ public final class Watch {
         long now=world.getGameTime();
         for(var entry:confirmed.entrySet()){
             var v=entry.getKey();
-            if(v instanceof Retainer r){
+            if(v instanceof Human r&&r.guard()&&!r.resident()){
                 active.remove(r.slot);
                 int post=frontier==null?r.slot:frontier.muster.lossPost(r);
                 if(!r.sortie&&post>=0)book.loss(post,now);
             }
+            if(v instanceof Human human)Life.died(this,human,now);
             if(frontier!=null)frontier.casualty(v,entry.getValue().getSource());
             else if(v instanceof net.minecraft.world.entity.npc.Villager resident)book.death(resident,now);
         }
@@ -236,7 +237,7 @@ public final class Watch {
         long now=world.getGameTime();
         postBudget=3;settleBudget=2;
         for(var it=active.entrySet().iterator();it.hasNext();){
-            Retainer u=it.next().getValue();
+            Human u=it.next().getValue();
             if(!u.isAlive()||u.isRemoved()){
                 // Streaming, cancellation and despawn are not confirmations.
                 it.remove();continue;
@@ -416,11 +417,12 @@ public final class Watch {
     boolean spawn(int h,int role,int slot,BlockPos a,BlockPos b,boolean field){
         return spawn(h,role,slot,a,b,field,null);
     }
-    boolean spawn(int h,int role,int slot,BlockPos a,BlockPos b,boolean field,java.util.function.Consumer<Retainer> bind){
+    boolean spawn(int h,int role,int slot,BlockPos a,BlockPos b,boolean field,java.util.function.Consumer<Human> bind){
         if(active.size()>=MAX||active.containsKey(slot))return false;
-        var u=Kingdoms.RETAINER.get().create(world);
+        var u=Human.create(world);
         if(u==null)return false;
         u.muster(h,role,slot,a,b,field);
+        if(!field&&slot<3000)Life.recall(this,u,"watch/"+h+"/"+slot);
         if(bind!=null)bind.accept(u);
         if(!field&&frontier!=null)frontier.muster.restorePost(u);
         if(!world.addFreshEntity(u))return false;
@@ -450,7 +452,7 @@ public final class Watch {
     private boolean sendPair(ServerPlayer p,Traveller t){
         var here=p.blockPosition();
         if(Math.max(Math.abs(here.getX()),Math.abs(here.getZ()))<529||!p.onGround()&&!p.getAbilities().flying)return false;
-        for(Retainer man:active.values())if(man.sortie&&man.distanceToSqr(p)<155*155)return false;
+        for(Human man:active.values())if(man.sortie&&man.distanceToSqr(p)<155*155)return false;
         // Look for two traversable converging paths, not two spawn points across a river.
         double initial=Math.toRadians(p.getYRot());
         for(int attempt=0;attempt<10;attempt++){
@@ -504,7 +506,7 @@ public final class Watch {
         }
         return false;
     }
-    static void engaged(Retainer a,Retainer b){
+    static void engaged(Human a,Human b){
         Watch w=live;
         if(w==null||w.world!=a.level()||!foes(w.world,a.house(),b.house())||w.world.getGameTime()-w.lastNews<600)return;
         w.lastNews=w.world.getGameTime();

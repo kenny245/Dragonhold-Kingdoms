@@ -38,7 +38,7 @@ final class RouteChecks {
                 f.workers.mail(lane);
                 x.verify(x.w.getChunkSource().getLoadedChunksCount()==initial,"courier requested a chunk at "+i);
                 x.verify(x.w.getEntity(body)!=null,"on-site courier present on "+i);
-                var u=(Pioneer)x.w.getEntity(body);
+                var u=(Human)x.w.getEntity(body);
                 x.verify(u!=null&&u.carriage==id&&u.getHealth()==(i==0?20:12),"same live courier");
                 if(i==0)u.setHealth(12);
                 f.workers.remember();

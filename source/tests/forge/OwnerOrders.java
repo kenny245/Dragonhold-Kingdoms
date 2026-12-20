@@ -105,8 +105,8 @@ final class OwnerOrders {
         put(x.watch.chart,"sites",List.of(new Site(0,0,0,Scenario.Y-1,0,0)));
         a.c.map.sites.put(0,new Justice.Place(0,0,0,0,"橙旗王都"));
         x.f.audience.pulse();
-        Pioneer visitor=null;
-        for(var e:a.w.getAllEntities())if(e instanceof Pioneer p&&p.peer!=0){visitor=p;break;}
+        Human visitor=null;
+        for(var e:a.w.getAllEntities())if(e instanceof Human p&&p.crew()&&p.peer!=0){visitor=p;break;}
         x.expect(visitor!=null,"orange candidate on open ground, no imported castle");
         var n=x.m.realms[0].peers.find(visitor.peer);
         int trust=n.trust;

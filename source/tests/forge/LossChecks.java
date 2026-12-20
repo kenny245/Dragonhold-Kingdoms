@@ -17,7 +17,7 @@ final class LossChecks {
     private static final int POST=2008;
     private static final DamageSource OUT=DamageSource.OUT_OF_WORLD;
     private Expanse.Battle battle;
-    private Retainer post,attacker;
+    private Human post,attacker;
     private int checks;
     LossChecks(Scenario s){x=new FrontierWorld(s);}
     private void ok(boolean b,String context){checks++;x.expect(b,context);}
@@ -88,7 +88,7 @@ final class LossChecks {
             if(i==j||i==k||j==k)continue;
             int l=6-i-j-k;
             setup(2,5,true,true);
-            Retainer[] bodies={attacker,x.unit(0).get(1),post,x.unit(1).get(0)};
+            Human[] bodies={attacker,x.unit(0).get(1),post,x.unit(1).get(0)};
             for(int v:new int[]{i,j,k,l})fatal(bodies[v],OUT);
             ok(new ArrayList<>(pending().keySet()).equals(List.of(bodies[i],bodies[j],bodies[k],bodies[l])),"forced the intended order");
             x.pass(1);long stamp=x.w.getGameTime();

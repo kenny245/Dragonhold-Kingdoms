@@ -96,7 +96,7 @@ final class DiplomaticWorld {
         x.w.getGameRules().getRule(GameRules.RULE_DOMOBSPAWNING).set(true,a.server);
         wanted();checkHistory();
     }
-    private Retainer sentry(int role,int slot,int dx,int dz,boolean patrol){
+    private Human sentry(int role,int slot,int dx,int dz,boolean patrol){
         var from=x.at(dx,0,dz);
         check(x.watch.spawn(1,role,slot,from,from.offset(0,0,4),patrol),"guard "+slot);
         return x.watch.active.get(slot);

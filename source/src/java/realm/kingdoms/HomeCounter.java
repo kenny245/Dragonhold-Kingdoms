@@ -69,7 +69,7 @@ public final class HomeCounter {
         return new Counter(0,0,0,0,Goods.CARTOGRAPHER,merchant,null,null,frame.getId(),new Posting(frame.getItem(),station));
     }
     private static boolean worksHere(Villager v,Site seat,GlobalPos job){
-        if(v.getType()!=EntityType.VILLAGER||!v.isAlive()||v.isTrading()||
+        if(v.getType()!=EntityType.VILLAGER&&!(v instanceof Human)||!v.isAlive()||v.isTrading()||
             !job.equals(v.getBrain().getMemory(MemoryModuleType.JOB_SITE).orElse(null)))return false;
         if(ResidentIndex.slot(v)>=0||ResidentIndex.site(v.getPersistentData())>0)return false;
         return inside(seat,v.blockPosition());

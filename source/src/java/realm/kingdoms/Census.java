@@ -355,7 +355,7 @@ final class Census extends SavedData {
            PoiTypes.forState(w.getBlockState(job)).filter(station).isEmpty())return false;
         var poi=w.getPoiManager();
         if(!poi.existsAtPosition(PoiTypes.HOME,home)||!poi.exists(job,station))return false;
-        var v=EntityType.VILLAGER.create(w);
+        var v=Human.create(w);
         if(v==null)return false;
         v.moveTo(pos.getX()+.5,pos.getY(),pos.getZ()+.5,p.turn()*90,0);
         v.setVillagerData(new VillagerData(VillagerType.byBiome(w.getBiome(pos)),role,1));

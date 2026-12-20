@@ -54,7 +54,7 @@ final class Scenario {
         @Override public BlockPos blockPosition(){return new BlockPos(getX(),getY(),getZ());}
         int enforcementAttempts;
         @Override public boolean hurt(DamageSource src,float amount){
-            if(src.getEntity() instanceof Retainer&&amount>0)enforcementAttempts++;
+            if(Human.guard(src.getEntity())&&amount>0)enforcementAttempts++;
             return super.hurt(src,amount);
         }
         @Override public boolean isInvulnerableTo(DamageSource d){return false;}
@@ -129,14 +129,14 @@ final class Scenario {
         ok(w.addFreshEntity(entity),"spawn "+type);
         made.add(entity);return entity;
     }
-    Retainer guard(int h,int role,int slot,int x,int z){
+    Human guard(int h,int role,int slot,int x,int z){
         var from=new BlockPos(x,Y,z);
         if(!watch.spawn(h,role,slot,from,from.offset(0,0,3),slot>=10000))throw new AssertionError("watch spawn");
         var r=watch.active.get(slot);made.add(r);return r;
     }
-    Pioneer scout(int x,int z,int h){
-        var unit=Kingdoms.PIONEER.get().create(w);
-        unit.hire(h,Pioneer.SCOUT,1,new BlockPos(x,Y,z));
+    Human scout(int x,int z,int h){
+        var unit=Human.create(w);
+        unit.hire(h,Human.SCOUT,1,new BlockPos(x,Y,z));
         ok(w.addFreshEntity(unit),"scout");made.add(unit);return unit;
     }
     void hit(LivingEntity target,float dmg){
@@ -157,7 +157,7 @@ final class Scenario {
     void checkAll()throws Exception{
         reset();
         var v=add(EntityType.VILLAGER,1,1);
-        var r=guard(1,Retainer.GUARD,20,5,1);
+        var r=guard(1,Human.GUARD,20,5,1);
         ok(c.map.home(v)==capital&&c.map.home(r)==capital,"jurisdiction");
         act(v,2);
         ok(law.peek(hero.getUUID(),1)!=null,"real event captured");
@@ -178,7 +178,7 @@ final class Scenario {
         reset();
         wall(true);
         var v=add(EntityType.VILLAGER,1,1);
-        var r=guard(1,Retainer.GUARD,20,7,0);
+        var r=guard(1,Human.GUARD,20,7,0);
         ok(!r.hasLineOfSight(hero)&&!r.hasLineOfSight(v),"real full-block occlusion");
         act(v,7);
         ok(r.order.job==INQUIRE&&r.getTarget()==null,"sound alone sends an inquiry");
@@ -389,7 +389,7 @@ final class Scenario {
     void aftermath()throws Exception{
         reset();
         var heroId=hero.getUUID();
-        var g=guard(1,Retainer.GUARD,20,5,1);
+        var g=guard(1,Human.GUARD,20,5,1);
         var shop=add(EntityType.VILLAGER,1,0);
         deal(shop);
         var old=shop.getPlayerReputation(hero);
@@ -560,24 +560,24 @@ final class Scenario {
     }
     void cover()throws Exception{
         reset();
-        var archer=guard(1,Retainer.RANGER,20,10,0);
+        var archer=guard(1,Human.RANGER,20,10,0);
         var friend=add(EntityType.VILLAGER,5,0);
         var witness=add(EntityType.VILLAGER,1,2);
         act(witness,70);
-        var shoot=Class.forName("realm.kingdoms.Retainer$Shoot");
-        var cons=shoot.getDeclaredConstructor(Retainer.class);
+        var shoot=Class.forName("realm.kingdoms.Human$Shoot");
+        var cons=shoot.getDeclaredConstructor(Human.class);
         cons.setAccessible(true);
         var lane=shoot.getDeclaredMethod("lane",LivingEntity.class);lane.setAccessible(true);
         var controller=cons.newInstance(archer);
         ok(!(Boolean)lane.invoke(controller,hero),"bystander in lane");
         float old=friend.getHealth();
-        var arrow=new Retainer.WatchArrow(w,archer);
+        var arrow=new Human.WatchArrow(w,archer);
         arrow.onHitEntity(new net.minecraft.world.phys.EntityHitResult(friend));
         ok(arrow.isRemoved()&&friend.getHealth()==old,"no collateral damage");
         friend.moveTo(5.5,Y,5.5,0,0);
         ok((Boolean)lane.invoke(controller,hero),"lane opens");
         reset();
-        var brave=guard(1,Retainer.GUARD,20,22,0);
+        var brave=guard(1,Human.GUARD,20,22,0);
         var foe=add(EntityType.ZOMBIE,1,1);
         MinecraftForge.EVENT_BUS.post(new net.minecraftforge.event.entity.living.LivingDamageEvent(hero,DamageSource.mobAttack(foe),3));
         ok(brave.getTarget()==null,"ordinary travellers have ordinary patrol radius");
@@ -608,7 +608,7 @@ final class Scenario {
         after(900);
         for(int i=0;i<12;i++){after(1);f.buildNext(c.time());}
         ok(project.cursor>was&&!project.frozen,"project resumes from same work cursor");
-        for(var actor:w.getAllEntities())if(actor instanceof Pioneer&&!made.contains(actor))made.add(actor);
+        for(var actor:w.getAllEntities())if(Human.crew(actor)&&!made.contains(actor))made.add(actor);
         say("construction pause and resume pass");
     }
 

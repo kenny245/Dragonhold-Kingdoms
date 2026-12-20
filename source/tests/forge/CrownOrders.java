@@ -29,9 +29,9 @@ final class CrownOrders extends Farm {
             x.f.order(x.hero,request);
         }finally{buf.release();}
     }
-    private Pioneer lord(){
-        var court=new ArrayList<Pioneer>();
-        for(var e:x.w.getAllEntities())if(e instanceof Pioneer p&&p.peer!=0&&!p.isRemoved()&&p.project==1)court.add(p);
+    private Human lord(){
+        var court=new ArrayList<Human>();
+        for(var e:x.w.getAllEntities())if(e instanceof Human p&&p.crew()&&p.peer!=0&&!p.isRemoved()&&p.project==1)court.add(p);
         x.expect(court.size()==1&&court.get(0).peer==x.town.lord,"one resident governor "+court.size());
         return court.get(0);
     }

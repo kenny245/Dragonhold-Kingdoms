@@ -135,8 +135,8 @@ final class Frontier {
     }
     /** The court has checked final death state after any totem or cancellation. */
     void casualty(LivingEntity body,DamageSource source){
-        if(body instanceof Pioneer p)workers.casualty(p);
-        if(body instanceof net.minecraft.world.entity.npc.Villager v)lostHome(v);
+        if(body instanceof Human p&&p.crew())workers.casualty(p);
+        if(body instanceof net.minecraft.world.entity.npc.Villager v&&!Human.guard(body)&&!Human.crew(body))lostHome(v);
         if(body.level()!=world)return;
         var cause=source.getEntity();
         if(cause==null)return;
@@ -144,7 +144,7 @@ final class Frontier {
         if(name==null||!"iceandfire".equals(name.getNamespace())||!name.getPath().endsWith("_dragon"))return;
         for(Town t:sim.towns){
             if(Survey.dist(t.x,t.z,body.getBlockX(),body.getBlockZ())<54&&
-                (body instanceof Retainer||body instanceof Pioneer||body instanceof net.minecraft.world.entity.npc.Villager)){
+                body instanceof net.minecraft.world.entity.npc.Villager){
                 sim.danger(t,"龙袭",36);changed();
             }
         }
@@ -376,7 +376,7 @@ final class Frontier {
     }
     void send(ServerPlayer p){Chronicle.send(p,this);}
     void remove(UUID uuid){synced.remove(uuid);royal.remove(uuid);}
-    boolean obsolete(Retainer unit){
+    boolean obsolete(Human unit){
         return muster.released(unit)||muster.ended(unit)||
             unit.campaign==0&&unit.route&&unit.orderExpiry<=world.getGameTime();
     }

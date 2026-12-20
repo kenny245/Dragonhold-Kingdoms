@@ -67,6 +67,10 @@ final class Territory {
     }
     /** Neither a local bed nor walking through the gates makes a visitor a resident. */
     int residence(Villager v){
+        if(v instanceof Human h){
+            if(!h.resident()||h.guard())return -1;
+            if(h.person!=null)return h.person.current(h.ticket)?h.person.site:-1;
+        }
         return watch.marked&&royals.contains(v.getUUID())?0:watch.book.residence(v);
     }
     int localResident(Villager v){
@@ -95,14 +99,14 @@ final class Territory {
     /** Outdoors a unit carries its own colours; a villager does not swap flags just by walking. */
     Place home(LivingEntity who){
         int x=who.getBlockX(),z=who.getBlockZ();
-        if(who instanceof Retainer r){
+        if(who instanceof Human r&&r.guard()){
             if(!realm(r.house()))return null;
             int n=r.slot;
             if(n>=2000&&n<2500)return owned(FRONTIER+(n-2000)/8,r.house(),x,z);
             if(!r.sortie&&n>=0&&n<1000)return owned(n/20,r.house(),x,z);
             return nearest(r.house(),x,z);
         }
-        if(who instanceof Pioneer p){
+        if(who instanceof Human p&&p.crew()){
             if(p.peer!=0&&p.project==0)return sites.get(p.house()*3);
             var t=sites.get(FRONTIER+p.project);
             if(t!=null&&t.house()==p.house()&&real(t))return t;

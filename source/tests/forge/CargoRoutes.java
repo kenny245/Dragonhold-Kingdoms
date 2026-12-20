@@ -16,7 +16,7 @@ final class CargoRoutes extends Farm {
             x.w.setBlock(site.at(task.x(),task.y(),task.z()),crop.getStateForAge(crop.getMaxAge()),Masonry.FLAGS);
         }
         collect();
-        var workers=new Pioneer[]{worker(),worker(Pioneer.LOGGER),worker(Pioneer.MINER)};
+        var workers=new Human[]{worker(),worker(Human.LOGGER),worker(Human.MINER)};
         int[] trips=new int[3];
         var closed=new Expanse.LocalLoad[3];
         for(int i=1;i<=4800;i++){
@@ -59,7 +59,7 @@ final class CargoRoutes extends Farm {
         // Seed the ledger if the physical crop is not ready yet. The other
         // fixtures exercise cutting. From here, all movement uses the real AI.
         collect();
-        int[] roles={Pioneer.FARMHAND,Pioneer.LOGGER,Pioneer.MINER};
+        int[] roles={Human.FARMHAND,Human.LOGGER,Human.MINER};
         String starts="";
         for(int j=0;j<3;j++){
             var u=worker(roles[j]);
@@ -68,7 +68,7 @@ final class CargoRoutes extends Farm {
         }
         if(captured){x.m.occupy(t,(realm+1)%8);x.cRefresh();}
         collect();
-        var workers=new Pioneer[]{worker(roles[0]),worker(roles[1]),worker(roles[2])};
+        var workers=new Human[]{worker(roles[0]),worker(roles[1]),worker(roles[2])};
         int[] finish={0,0,0};
         for(int i=1;i<=1500;i++){
             x.pass(1);

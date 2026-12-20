@@ -132,10 +132,10 @@ final class WorldChecks {
         for(var mob:w.getEntitiesOfClass(net.minecraft.world.entity.Mob.class,area))
             if(mob.isAlive()&&!mob.isPassenger()&&!mob.isRemoved())w.tickNonPassenger(mob);
     }
-    private List<Pioneer> farmers(Expanse.Town t){
+    private List<Human> farmers(Expanse.Town t){
         var area=new net.minecraft.world.phys.AABB(new BlockPos(t.x,t.base,t.z)).inflate(38);
-        return w.getEntitiesOfClass(Pioneer.class,area,
-            p->p.project==t.id&&p.role()==Pioneer.FARMHAND&&p.journey==0&&p.isAlive());
+        return w.getEntitiesOfClass(Human.class,area,
+            p->p.project==t.id&&p.role()==Human.FARMHAND&&p.journey==0&&p.isAlive());
     }
     private void farmReport(Expanse.Town t,int tick){
         var lot=t.loads[0];
@@ -171,7 +171,7 @@ final class WorldChecks {
                 }
                 if(t.made==0&&t.cursor>0&&!sawCrew){
                     var builders=new ArrayList<String>();
-                    for(var body:w.getAllEntities())if(body instanceof Pioneer p&&p.project==t.id&&p.peer==0)
+                    for(var body:w.getAllEntities())if(body instanceof Human p&&p.crew()&&p.project==t.id&&p.peer==0)
                         builders.add(p.blockPosition().toShortString());
                     if(!builders.isEmpty()){sawCrew=true;say("Crew cursor="+t.cursor+" grade="+t.base+" feet="+builders);}
                 }
@@ -223,7 +223,7 @@ final class WorldChecks {
         }
         int receipts=t.hauls;
         var last=t.loads[0].state;
-        Pioneer farmer=null;
+        Human farmer=null;
         Expanse.LocalLoad carried=null;
         for(int tick=0;tick<3200&&r.grain==80;tick++){
             clock(1);moveWorkers(t);
@@ -338,19 +338,19 @@ final class WorldChecks {
         if(!immediate)awaitEntity("monarch",()->w.getEntity(ruler.identity())!=null);
         var unit=w.getEntity(ruler.identity());
         say("Monarch visible on first pulse="+immediate+" after callbacks="+(unit!=null)+" ruler="+ruler.id);
-        verify(unit instanceof Pioneer p&&p.house()==house&&p.peer==ruler.id&&p.isAlive(),"monarch at the atlas location");
+        verify(unit instanceof Human p&&p.crew()&&p.house()==house&&p.peer==ruler.id&&p.isAlive(),"monarch at the atlas location");
     }
     void candidates(){
         var seat=f.ledger.terrain.seat;
         host.moveTo(seat.x()+.5,seat.y()+1,seat.z()+.5,0,0);
         f.audience.pulse();
         Set<UUID> first=new HashSet<>();
-        for(var unit:w.getAllEntities())if(unit instanceof Pioneer p&&p.house()==0&&p.peer>0&&p.isAlive())first.add(p.getUUID());
+        for(var unit:w.getAllEntities())if(unit instanceof Human p&&p.crew()&&p.house()==0&&p.peer>0&&p.isAlive())first.add(p.getUUID());
         verify(!first.isEmpty(),"orange candidates on actual dry ground");
         host.moveTo(seat.x()+180,seat.y()+1,seat.z(),0,0);f.audience.pulse();
         host.moveTo(seat.x()+.5,seat.y()+1,seat.z()+.5,0,0);f.audience.pulse();
         Set<UUID> after=new HashSet<>();
-        for(var unit:w.getAllEntities())if(unit instanceof Pioneer p&&p.house()==0&&p.peer>0&&p.isAlive())after.add(p.getUUID());
+        for(var unit:w.getAllEntities())if(unit instanceof Human p&&p.crew()&&p.house()==0&&p.peer>0&&p.isAlive())after.add(p.getUUID());
         verify(first.equals(after),"same candidates after returning");
     }
     private void seaTest(Expanse.Town t){

@@ -52,7 +52,7 @@ final class FrontierWorld {
         for(int dx=-range;dx<=range;dx++)for(int dz=-range;dz<=range;dz++)w.getChunk(cp.x+dx,cp.z+dz);
     }
     void base()throws Exception{
-        for(var e:w.getAllEntities())if(e instanceof Pioneer||e instanceof Retainer||e instanceof AbstractVillager)a.made.add(e);
+        for(var e:w.getAllEntities())if(e instanceof AbstractVillager)a.made.add(e);
         a.reset();watch=a.watch;
         var ledger=Ledger.get(w);ledger.sim=new Expanse();
         ledger.wild.set(0,512*512);ledger.occupied.clear();
@@ -93,8 +93,8 @@ final class FrontierWorld {
     void saveAndReturn()throws Exception{
         var buffer=new ByteArrayOutputStream();
         NbtIo.writeCompressed(f.ledger.save(new CompoundTag()),buffer);
-        for(var e:w.getAllEntities())if(e instanceof Pioneer||e instanceof Retainer)a.made.add(e);
-        for(var e:a.made)if((e instanceof Pioneer||e instanceof Retainer)&&!e.isRemoved())e.discard();
+        for(var e:w.getAllEntities())if(Human.crew(e)||Human.guard(e))a.made.add(e);
+        for(var e:a.made)if((Human.crew(e)||Human.guard(e))&&!e.isRemoved())e.discard();
         var loaded=Ledger.read(NbtIo.readCompressed(new ByteArrayInputStream(buffer.toByteArray())));
         w.getDataStorage().set("dragonkingdoms_frontier",loaded);
         a.join();watch=a.watch;
@@ -181,7 +181,7 @@ final class FrontierWorld {
         for(int i=0;i<5;i++){watch.postBudget=3;f.muster.deploy(b);f.checkMarches();}
         expect(watch.active.size()<=Watch.MAX,"keep active budget");
     }
-    List<Retainer> unit(int side){
+    List<Human> unit(int side){
         return watch.active.values().stream().filter(r->r.campaign>0&&r.company==side&&r.isAlive()&&!r.isRemoved())
             .sorted(Comparator.comparingInt(r->r.member)).toList();
     }
@@ -245,9 +245,9 @@ final class FrontierWorld {
         m.nextJourney=5;m.journeys.add(j);town.stage=4;
         return j;
     }
-    List<Pioneer> travellers(){
-        List<Pioneer> out=new ArrayList<>();
-        for(var e:w.getAllEntities())if(e instanceof Pioneer p&&p.journey==4&&p.isAlive()&&!p.isRemoved())out.add(p);
+    List<Human> travellers(){
+        List<Human> out=new ArrayList<>();
+        for(var e:w.getAllEntities())if(e instanceof Human p&&p.crew()&&p.journey==4&&p.isAlive()&&!p.isRemoved())out.add(p);
         out.sort(Comparator.comparingInt(p->p.traveller));return out;
     }
     void shipment()throws Exception{

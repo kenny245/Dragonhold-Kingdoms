@@ -16,7 +16,8 @@ final class People {
         UUID id;
         String source, name="";
         int site=-1;
-        long epoch, last, died=-1;
+        long epoch, last, position, died=-1;
+        String belongings;
         float health;
         transient boolean present;
 

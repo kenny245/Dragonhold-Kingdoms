@@ -33,9 +33,9 @@ final class LivingChecks {
         s.ok(r.opponent(wolf),"animal hurt a guard");
         say("Living watch: actual first strike on creeper, witch, civilian rescue, expiry, retaliation, bystanders PASS");
         s.reset();
-        var a=s.add(EntityType.VILLAGER,2,0);
-        var b=s.add(EntityType.VILLAGER,2,1);
-        var mason=s.add(EntityType.VILLAGER,2,-1);
+        var a=s.add(Kingdoms.HUMAN.get(),2,0);
+        var b=s.add(Kingdoms.HUMAN.get(),2,1);
+        var mason=s.add(Kingdoms.HUMAN.get(),2,-1);
         mason.setVillagerData(mason.getVillagerData().setProfession(VillagerProfession.MASON));
         int slot=36;
         for(var v:java.util.List.of(a,b,mason)){
@@ -43,6 +43,21 @@ final class LivingChecks {
             v.getPersistentData().putInt("DragonholdHome",slot++);
             s.watch.book.adopt(v);
         }
+        var unit=s.guard(1,1,25,5,1);
+        var scout=s.scout(6,2,1);
+        s.ok(a.getType()==unit.getType()&&scout.getType()==a.getType()&&
+            a.resident()&&unit.guard()&&scout.crew()&&!Human.guard(a),"single entity, distinct capabilities");
+        s.ok(Life.managed(a)&&Life.managed(unit)&&Life.managed(scout)&&!Life.managed(person),"confirmed owners only");
+        unit.setHealth(11);unit.getInventory().addItem(new ItemStack(Items.APPLE,2));
+        var old=unit.getUUID();long lease=unit.ticket;
+        unit.discard();s.watch.active.remove(25);
+        var back=s.guard(1,1,25,5,1);
+        s.ok(Life.managed(back)&&back.getUUID().equals(old)&&back.getHealth()==11&&
+            back.getInventory().countItem(Items.APPLE)==2&&back.ticket>lease&&!back.person.current(lease),
+            "post remembers health, possessions and authority");
+        var loaded=Census.read(s.watch.book.save(new net.minecraft.nbt.CompoundTag()));
+        s.ok(loaded.people.get(old).health==11&&loaded.people.at(3).size()==1,"rebuild census");
+        say("HUM: resident, guard, scout share one type. Post restored wound, UUID and possessions PASS");
         var p=s.hero;var shop=Commerce.market(s.w);
         s.ok(Counters.personal(s.c,mason).services()==Goods.MASON,"mason goods");
         s.ok(Counters.personal(s.c,a).services()==Goods.FARMER,"farmer goods");
