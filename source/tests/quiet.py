@@ -192,6 +192,7 @@ if __name__=='__main__':
   'missingPlan':[('worldMap',)],
   'diplomacy':[('crownPact','crownTruce','crownPeace')],
   'armyRestart':[('crownDepart','crownReturning','crownHome')],
+  'fieldRestart':[('crownFieldStart','crownFieldTravel','crownFieldFinish')],
   'throne':[('crownVacancy','crownDeputy','crownAccession','crownReopen')],
   'terrainMod':[('worldModTour','worldModReturn')],
   'settings':[('worldFlat',),('worldNoStructures',),('worldLarge',),('worldSingle',)],

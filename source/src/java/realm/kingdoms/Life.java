@@ -64,6 +64,7 @@ final class Life {
         long ticket=who.arrive();
         if(ticket==0)return false;
         h.person=who;h.ticket=ticket;
+        if(h.resident())Harvest.putDown(h); // The last shipment may have arrived while away.
         if(who.name.isEmpty()){
             who.name=h.getName().getString();
             if(!h.resident()&&h.peer==0)who.name=Census.freshName(h.getUUID())+" · "+who.name;
@@ -143,6 +144,7 @@ final class Life {
         who.health=h.getHealth();
         who.last=w.world.getGameTime();
         who.position=h.blockPosition().asLong();
+        if(h.resident()&&w.frontier!=null)w.frontier.ledger.harvest.land.remember(w.frontier,h);
         if(!h.resident()){
             var data=h.getPersistentData();
             long chat=data.getLong("DragonholdChatNext");

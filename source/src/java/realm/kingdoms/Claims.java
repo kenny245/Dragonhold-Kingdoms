@@ -154,6 +154,8 @@ final class Claims {
         return obstruction(w,p,lower,upper)!=null;
     }
     boolean at(ServerLevel w,BlockPos p){return obstructs(w,p,p.getY(),p.getY());}
+    // Chunk callbacks must not query the level or clear a pending player edit.
+    boolean protectedAt(BlockPos p){return uncertain(p)||original(p)!=null;}
     private static int stateId(BlockState state,Map<BlockState,Integer> ids,ListTag palette){
         return ids.computeIfAbsent(state,b->{palette.add(NbtUtils.writeBlockState(b));return palette.size()-1;});
     }
