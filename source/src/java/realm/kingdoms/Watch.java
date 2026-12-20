@@ -60,7 +60,7 @@ public final class Watch {
     private static final class Traveller {
         int welcome=2,delay=11,serial=0;
         int area=-1;
-        boolean offered;
+        boolean offered,legacy;
         String condition="";
     }
     static void bind(){
@@ -316,6 +316,9 @@ public final class Watch {
                         (blocked.size()>3?"等 "+blocked.size()+" 处":"")+"工序编号越界，施工暂停，其他城镇照常运行。原件见 data/dragonkingdoms-recovery。"),false);
                 }
             }
+            if(Opening.owner(p,world)&&!world.getEntitiesOfClass(net.minecraft.world.entity.npc.Villager.class,
+                p.getBoundingBox().inflate(96),v->v.getType()==EntityType.VILLAGER&&court.map.residence(v)>=0).isEmpty())
+                migrationHint(p);
             boolean known=book.greeted(p);
             if(court.book.welcome.add(p.getUUID())||!known){
                 if(marked)p.displayClientMessage(Component.translatable("dragonkingdoms.market.home_welcome"),false);
@@ -368,6 +371,12 @@ public final class Watch {
             t.condition=notice;
         }
         t.area=area;
+    }
+    void migrationHint(ServerPlayer p){
+        var t=players.get(p.getUUID());
+        if(t!=null&&!t.legacy&&Opening.owner(p,world)){
+            t.legacy=true;p.displayClientMessage(Component.translatable("dragonkingdoms.living.upgrade"),false);
+        }
     }
     private void chartTo(ServerPlayer player){
         boolean offer=opening==Opening.ASK&&Opening.owner(player,world);

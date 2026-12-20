@@ -34,6 +34,7 @@ final class DepotJournal {
                 if(f.ledger.transferred!=0)throw new IOException("Missing depot journal");
                 return;
             }
+            BookIO.checkEnvelope(file);
             var data=NbtIo.readCompressed(file.toFile());
             if(data.getInt("Edition")!=1||!data.hasUUID("World")||!data.getUUID("World").equals(f.ledger.workforce))
                 throw new IOException("Unknown depot journal");
@@ -82,6 +83,26 @@ final class DepotJournal {
     private void stop(Exception bad){
         failed=true;
         LOG.error("Public transfers paused to preserve {}. Restore the matching save before retrying.",file,bad);
+    }
+    /** A new world (and the first session after an upgrade) may have no
+     * durable warehouse identity yet. Anchor that first click once. */
+    private boolean anchor(){
+        var ledger=f.ledger;
+        var shipments=ledger.harvest.durable;
+        try{
+            Files.createDirectories(file.getParent());
+            var tmp=Files.createTempFile(file.getParent(),"dk-opening-",".pending");
+            try{
+                ledger.setDirty();ledger.save(tmp.toFile());
+                BookIO.checkEnvelope(tmp);
+                var before=NbtIo.readCompressed(tmp.toFile()).getCompound("data");
+                if(!before.equals(ledger.save(new CompoundTag())))throw new IOException("Incomplete depot opening");
+                TradeArchive.publish(tmp,file.resolveSibling(Ledger.KEY+".dat"));
+                return true;
+            }finally{Files.deleteIfExists(tmp);}
+        }catch(Exception bad){
+            ledger.harvest.durable=shipments;ledger.setDirty();stop(bad);return false;
+        }
     }
     private boolean publish(){
         try{
@@ -173,6 +194,7 @@ final class DepotJournal {
         var before=snapshot(p,ItemStack.EMPTY);
         var bag=before.clone();
         bag[HAND]=data(p).getCompound(MARK).getInt("Hand");
+        if(!plain(bag[HAND]))return quarantine(p);
         if(bag[HAND]==0&&ready(p))return true;
         for(var value:slips){
             var r=(CompoundTag)value;
@@ -198,12 +220,16 @@ final class DepotJournal {
     }
     // Picking up a stack in one's inventory and then depositing it comprises
     // two clicks. Keep the intervening slot layouts until the next depot change.
+    private static boolean plain(int value){
+        int id=value/128,n=value%128;
+        return value==0||id>=1&&id<GOODS&&id!=4&&n>0&&n<=64;
+    }
     static boolean balanced(int[] before,int[] after,int kind,int delta){
         int[] net=new int[GOODS];
         net[kind]=delta;
         for(int i=0;i<=HAND;i++)if(before[i]!=after[i]){
             int a=before[i],b=after[i];
-            if(a<0||b<0||a>=128*GOODS||b>=128*GOODS)return false;
+            if(!plain(a)||!plain(b))return false;
             net[a/128]-=a%128;net[b/128]+=b%128;
         }
         for(int n:net)if(n!=0)return false;
@@ -229,9 +255,10 @@ final class DepotJournal {
     }
     boolean commit(Granary.Address a,ServerPlayer p,int kind,int delta,int[] before,int[] after,ListTag moves){
         if(!ready(p)||!available(a)||!balanced(before,after,kind,delta)||delta>a.room(kind)||-delta>a.count(kind))return false;
+        if(serial==0&&!anchor())return false;
         var r=new CompoundTag();r.putLong("Id",++serial);r.putLong("Prior",stamp(data(p)));r.putUUID("Actor",p.getUUID());
         r.putString("Name",p.getScoreboardName());r.putLong("Bay",a.bay().at);r.putInt("Site",a.bay().site);
-        r.putInt("House",a.house());r.putLong("Revision",a.owner().revision());r.putInt("Stock",a.count(kind));
+        r.putInt("House",a.house());r.putInt("Stock",a.count(kind));
         r.putInt("Kind",kind);r.putInt("Delta",delta);r.putIntArray("Before",before);r.putIntArray("After",after);
         if(kind<=ROCK){
             r.putInt("Bound",a.owner().bound(a.bay().at,kind));r.putInt("Free",a.owner().amount(kind));

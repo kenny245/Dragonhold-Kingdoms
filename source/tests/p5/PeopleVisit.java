@@ -316,6 +316,8 @@ public final class PeopleVisit {
         check(bindings.size()==4,"all four key mappings");
         mc.keyboardHandler.keyPress(mc.getWindow().getWindow(),74,38,1,0);
     }
+    static long purse,cash;
+    private static final BlockPos HOME_STORE=new BlockPos(-111,71,101);
     static void ui()throws Exception{
         if(ticks>195){shot("blocked-ui-"+step);throw new AssertionError("waiting at step "+step+" got "+mc.screen);}
         if(ticks==2&&step==3)mc.keyboardHandler.keyPress(mc.getWindow().getWindow(),74,38,0,0);
@@ -330,9 +332,11 @@ public final class PeopleVisit {
             }
             case 3 -> {if(page("Regency")){shot("02-regency");click(234,18,false);next(4);}}
             case 4 -> {if(page("Regency")){shot("03-people");key(53);next(5);}}
-            case 5 -> {if(page("Regency")){shot("04-storage");key(51);next(6);}}
+            case 5 -> {if(page("Regency")){shot("04-storage");click(240,59,false);next(21);}}
+            case 21 -> {if(page("Regency")){shot("04b-treasury");key(51);next(6);}}
             case 6 -> {if(page("Planner")){shot("05-build");key(82);key(70);next(7);}}
-            case 7 -> {if(page("Planner")){shot("06-outline");mc.screen.onClose();next(8);}}
+            case 7 -> {if(page("Planner")){shot("06-outline");click(408,18,false);next(22);}}
+            case 22 -> {if(page("Planner")){shot("06b-district");mc.screen.onClose();next(8);}}
             case 8 -> {if(page("Regency")){key(54);next(9);}}
             case 9 -> {if(page("WarRoom")){shot("07-war-room");click(376,227,true);next(10);}}
             case 10 -> {if(page("SandTable")){shot("08-campaign");mc.screen.onClose();next(11);}}
@@ -349,12 +353,80 @@ public final class PeopleVisit {
             }
             case 15 -> {if(page("TradeScreen")){shot("10-trade");log("keeper="+report().keeper());key(84);next(16);}}
             case 16 -> {if(page("Conversation")){shot("11-talk");click(346,168,false);next(17);}}
-            case 17 -> {if(page("Conversation")){shot("12-answer");click(450,187,false);next(18);}}
+            case 17 -> {if(page("Conversation")){shot("12-answer");click(356,188,false);next(23);}}
+            case 23 -> {if(page("Conversation")){shot("12b-topic");click(356,216,false);next(24);}}
+            case 24 -> {if(page("Conversation")){shot("12c-family");click(450,187,false);next(18);}}
             case 18 -> {if(page("Conversation")){shot("13-exchange");mc.screen.onClose();next(19);}}
             case 19 -> {
                 if(mc.screen!=null){mc.screen.onClose();return;}
-                server(p->{count(p,"end of visit");});
-                next(20);
+                mc.player.getInventory().selected=8;
+                server(p->{
+                    count(p,"before public chest");
+                    p.teleportTo(p.serverLevel(),-108.5,71,101.5,90,27);
+                    p.getInventory().setItem(8,ItemStack.EMPTY);
+                    p.getInventory().setItem(40,ItemStack.EMPTY);
+                    p.getInventory().setItem(10,new ItemStack(Mint.COPPER.get(),11));
+                    p.inventoryMenu.broadcastChanges();
+                });next(25);
+            }
+            case 25 -> {
+                if(ticks<85)return;
+                server(p->{
+                    var store=Granary.at(Watch.border(p.serverLevel()),HOME_STORE);
+                    check(store!=null&&store.reachable(p)&&store.authorised(p),"reachable royal store");
+                    purse=new Tray(p).total();
+                    cash=Coffer.balance(p.serverLevel()).cash();
+                    check(purse>=11,"initial controlled wallet");
+                    log("Opening royal chest: purse="+purse+" coffer="+cash);
+                });
+                mc.options.keyShift.setDown(true);next(26);
+            }
+            case 26 -> {
+                var hit=net.minecraft.world.phys.Vec3.atCenterOf(HOME_STORE).add(.5,0,0);
+                mc.gameMode.useItemOn(mc.player,InteractionHand.MAIN_HAND,
+                    new net.minecraft.world.phys.BlockHitResult(hit,Direction.EAST,HOME_STORE,false));next(27);
+            }
+            case 27 -> {
+                mc.options.keyShift.setDown(false);
+                if(page("CoinDesk")){shot("14-coffer");click(455,120,false);next(28);}
+            }
+            case 28 -> {if(page("CoinDesk")){click(453,147,false);next(29);}}
+            case 29 -> {if(page("CoinDesk")){
+                shot("15-review");
+                server(p->check(new Tray(p).total()==purse&&Coffer.balance(p.serverLevel()).cash()==cash,"no prepayment"));
+                click(453,147,false);next(30);
+            }}
+            case 30 -> {if(page("CoinDesk")){
+                shot("16-deposited");
+                server(p->check(new Tray(p).total()==purse-11&&Coffer.balance(p.serverLevel()).cash()==cash+11,"deposit 11 coins"));
+                click(453,68,false);next(31);
+            }}
+            case 31 -> {if(page("CoinDesk")){click(453,147,false);next(32);}}
+            case 32 -> {if(page("CoinDesk")){click(453,147,false);next(33);}}
+            case 33 -> {if(page("CoinDesk")){
+                shot("17-withdrawn");mc.screen.onClose();
+                server(p->{
+                    long wallet=new Tray(p).total(),box=Coffer.balance(p.serverLevel()).cash();
+                    check(wallet==purse-10&&box==cash+10,"withdraw 1 coin");
+                    log("Coffer: real menu deposit 11 and withdraw 1. wallet="+wallet+" coffer="+box);
+                    go(p,-119.5,71,-22.5,145);
+                });next(34);
+            }}
+            case 34 -> {
+                if(ticks<130)return;
+                shot("18-forge");
+                server(p->{
+                    var w=p.serverLevel();var watch=Watch.court(w).watch;
+                    var profile=watch.book.people.posted("district/forge/3");
+                    check(profile!=null&&w.getEntity(profile.id) instanceof Human,"actual smith walks the guild");
+                    var smith=(Human)w.getEntity(profile.id);
+                    var actual=Households.bench(watch,smith);
+                    var title=smith.getName().getString();
+                    log("Forge: "+title+" role="+smith.getVillagerData().getProfession()+" walk="+
+                        Streets.address(smith,false)+" work="+actual+" desk="+w.getBlockState(new BlockPos(-118,71,-25)));
+                    check(new BlockPos(-118,71,-25).equals(actual),"working smithy separate from crew location");
+                    check(Mint.standard(p.getInventory().getItem(10))||new Tray(p).total()==purse-10,"wallet after trip");
+                });next(20);
             }
             case 20 -> finish(true);
         }
@@ -522,10 +594,10 @@ public final class PeopleVisit {
             server(p->{
                 var w=p.serverLevel();
                 int x=sentry.getBlockX()<=20?24:17;
-                // Iron golems on this street can kill a witch before a sentry gets a swing.
-                raider=placeMob(w,EntityType.CREEPER,x,0);
+                // Use a melee target. Bowmen handle creepers at the outpost.
+                raider=placeMob(w,EntityType.HUSK,x,0);
                 check(raider.getTarget()==null&&sentry.opponent(raider),"passive hostile recognised");
-                log("Unprovoked creeper "+raider.blockPosition()+" at "+sentry.distanceTo(raider)+" blocks");
+                log("Unprovoked husk "+raider.blockPosition()+" at "+sentry.distanceTo(raider)+" blocks");
             });next(5);
         }else if(step==5&&ticks>0&&ticks<=115&&ticks%20==0){
             server(p->log("Sentry at "+sentry.blockPosition()+" target="+(sentry.getTarget()==raider)+
