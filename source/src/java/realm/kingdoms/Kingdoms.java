@@ -28,7 +28,16 @@ public final class Kingdoms {
         BuildingWire.register();
         CivicWire.register();
         Reputation.register();
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addGenericListener(EntityType.class,this::oldDuties);
         Watch.bind();
+    }
+    // Both legacy types were noSave projections. Their real identities
+    // remain in the existing campaign, peerage and service books.
+    private void oldDuties(net.minecraftforge.event.RegistryEvent.MissingMappings<EntityType<?>> event){
+        for(var missing:event.getMappings(ID)){
+            String id=missing.key.getPath();
+            if(id.equals("retainer")||id.equals("pioneer"))missing.ignore();
+        }
     }
     private void attributes(EntityAttributeCreationEvent event){
         event.put(HUMAN.get(),Human.stats().build());
