@@ -13,7 +13,6 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.*;
 import net.minecraftforge.common.MinecraftForge;
-import net.minecraftforge.event.entity.EntityJoinLevelEvent;
 import net.minecraftforge.event.entity.player.PlayerEvent;
 import net.minecraftforge.event.server.ServerStoppedEvent;
 import net.minecraftforge.eventbus.api.EventPriority;
@@ -24,7 +23,7 @@ import static realm.kingdoms.ParleyWire.*;
  * changing either side. A loaded receipt marker travels with each owner. */
 final class PrivateTrade {
     private PrivateTrade(){}
-    private static final String MARK="DragonholdHandover";
+    static final String MARK="DragonholdHandover";
     private static final org.slf4j.Logger LOG=com.mojang.logging.LogUtils.getLogger();
     private static final int MAX=8*1024*1024;
     private static ServerLevel active;
@@ -33,10 +32,6 @@ final class PrivateTrade {
         var bus=MinecraftForge.EVENT_BUS;
         bus.addListener(EventPriority.LOWEST,false,PlayerEvent.PlayerLoggedInEvent.class,e->{
             if(e.getEntity() instanceof ServerPlayer p)recover(p);
-        });
-        bus.addListener(EventPriority.LOWEST,false,EntityJoinLevelEvent.class,e->{
-            if(e.loadedFromDisk()&&e.getLevel() instanceof ServerLevel&&e.getEntity() instanceof LivingEntity v&&
-                !(v instanceof Player)&&Life.managed(v))recover(v);
         });
         bus.addListener(EventPriority.NORMAL,false,ServerStoppedEvent.class,e->{
             if(active!=null&&active.getServer()==e.getServer()){active=null;journal=null;}
@@ -144,6 +139,7 @@ final class PrivateTrade {
         private final List<CompoundTag> receipts=new ArrayList<>();
         private final Map<UUID,Long> durable=new HashMap<>();
         private final Set<UUID> disputed=new HashSet<>();
+        private final Set<UUID> recipients=new HashSet<>();
         private long next;
         private UUID world=UUID.randomUUID();
         private boolean failed,stored;
@@ -160,9 +156,12 @@ final class PrivateTrade {
                     var r=(CompoundTag)row;long id=r.getLong("Id");
                     if(id<=last||id>next||!r.hasUUID("Player")||!r.hasUUID("Person")||
                        r.getUUID("Player").equals(r.getUUID("Person")))throw new IOException("Invalid handover identity");
+                    BookIO.require(r,Tag.TAG_LONG,"At","PlayerPrevious","PersonPrevious");
                     Act act=Act.valueOf(r.getString("Act"));
+                    if(act!=Act.GIFT&&act!=Act.SWAP&&act!=Act.REWARD&&act!=Act.HEAL)
+                        throw new IOException("Unknown handover action");
                     if(read(r,"Player").isEmpty()||read(r,"Person").isEmpty()!=(act==Act.HEAL))throw new IOException("Invalid handover pair");
-                    receipts.add(r);last=id;
+                    receipts.add(r);recipients.add(r.getUUID("Person"));last=id;
                 }
                 if(next<0||next==Long.MAX_VALUE||receipts.size()>2048||last!=next)throw new IOException("Invalid handover sequence");
             }catch(Exception bad){disabled(bad);}
@@ -239,13 +238,22 @@ final class PrivateTrade {
             if(failed||disputed.contains(v.getUUID()))return false;
             long stamp=marker(v);
             if(stamp<0||stamp>next)return isolate(v,stamp);
+            if(stamp==0&&v instanceof Human&&!recipients.contains(v.getUUID()))return true;
             durable.putIfAbsent(v.getUUID(),stamp);
             var who=v instanceof ServerPlayer?"Player":"Person";
-            for(var r:receipts)if(r.getLong("Id")>stamp&&v.getUUID().equals(r.getUUID(who))){
-                if(r.getLong(who+"Previous")!=stamp||!apply(v,r))return isolate(v,r.getLong("Id"));
-                stamp=r.getLong("Id");
+            for(var r:receipts)if(v.getUUID().equals(r.getUUID(who))){
+                if(r.getLong("Id")>stamp){
+                    if(r.getLong(who+"Previous")!=stamp||!apply(v,r))return isolate(v,r.getLong("Id"));
+                    stamp=r.getLong("Id");
+                }else if(v instanceof Human h)remember(h,r);
             }
             return true;
+        }
+        private static void remember(Human h,CompoundTag r){
+            var kind=Act.valueOf(r.getString("Act"));
+            if(kind==Act.SWAP)return;
+            var c=Watch.court(h.getServer().overworld());
+            if(c!=null)Life.handover(c.watch,h,r.getUUID("Player"),r.getLong("Id"),r.getLong("At"),kind==Act.HEAL);
         }
         private boolean apply(LivingEntity v,CompoundTag r){
             boolean player=v instanceof ServerPlayer;
@@ -262,15 +270,17 @@ final class PrivateTrade {
             var n=stamps(v).getCompound(MARK);n.putUUID("World",world);n.putLong("Id",r.getLong("Id"));
             if(!player&&act!=Act.SWAP){
                 n.putUUID("From",r.getUUID("Player"));n.putLong("Gift",r.getLong("Id"));
-                var giver=v.getServer().getPlayerList().getPlayer(r.getUUID("Player"));
-                if(giver!=null){
-                    if(act==Act.HEAL)Life.rescue(v,giver);
-                    else Life.gift(v,giver);
-                }
             }
             var data=stamps(v);data.put(MARK,n);
             if(player)v.getPersistentData().put(Player.PERSISTED_NBT_TAG,data);
             if(v instanceof ServerPlayer p)p.inventoryMenu.broadcastChanges();
+            else if(v instanceof Human h){
+                remember(h,r);
+                // A swap has no social credit, but must still checkpoint
+                // its edited slots and receipt before the role disappears.
+                var c=Watch.court(h.getServer().overworld());
+                if(c!=null)Life.capture(c.watch,h);
+            }
             return true;
         }
         long commit(ServerPlayer p,LivingEntity v,Plan plan,float health){
@@ -283,7 +293,10 @@ final class PrivateTrade {
             r.putLong("At",v.level().getGameTime());
             add(r,"Player",p,plan.player);add(r,"Person",v,plan.person);
             if(plan.act==Act.HEAL){r.putFloat("BeforeHealth",plan.health);r.putFloat("AfterHealth",health);}
-            receipts.add(r);
+            // A just-mutated in-memory actor cannot prove that a save
+            // already contains this handover. Pin the pre-commit stamp.
+            durable.putIfAbsent(v.getUUID(),marker(v));
+            receipts.add(r);recipients.add(v.getUUID());
             if(!save())return 0;
             if(!apply(p,r)||!apply(v,r)){isolate(p,next);isolate(v,next);return 0;}
             return next;

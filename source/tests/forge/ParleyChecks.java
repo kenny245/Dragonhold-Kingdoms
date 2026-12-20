@@ -62,9 +62,12 @@ final class ParleyChecks {
         var path=BookIO.directory(s.w).resolve("dragonkingdoms_handovers.dat");
         var data=v.getPersistentData();var full=data.getCompound("DragonholdHandover").copy();
         bag.clearContent();data.remove("DragonholdHandover");
+        var who=((Human)v).person;
+        int thanks=who.memory.find(p.getUUID()).thanks;
         var reload=new PrivateTrade.Journal(path);
         s.ok(reload.recover(p)&&reload.recover(v)&&reload.recover(v)&&bag.countItem(Items.BREAD)==1&&
             full.equals(data.getCompound("DragonholdHandover")),"restart with recipient not yet saved, one repair");
+        s.ok(who.memory.find(p.getUUID()).thanks==thanks,"missing bag replay does not duplicate gratitude");
         var playerData=p.getPersistentData().getCompound(net.minecraft.world.entity.player.Player.PERSISTED_NBT_TAG);
         playerData.remove("DragonholdHandover");p.getInventory().setItem(0,new ItemStack(Items.BREAD,3));
         reload=new PrivateTrade.Journal(path);
@@ -112,6 +115,20 @@ final class ParleyChecks {
             b.clear();ask(page,Act.CONFIRM).write(b);b.writeByte(1);
             try{Intent.read(b);throw new AssertionError("accepted trailing byte");}catch(IllegalArgumentException expected){}
         }finally{b.release();}
+        var guard=s.guard(1,1,25,2,1);
+        s.ok(Life.managed(guard),"registered post for handover");
+        guard.getInventory().setItem(5,new ItemStack(Items.APPLE,2));
+        p.getInventory().setItem(0,new ItemStack(Items.BREAD,1));
+        var swap=PrivateTrade.offer(p,guard,Act.SWAP,0,1);
+        s.ok(swap.plan()!=null&&PrivateTrade.commit(p,guard,swap.plan())>0,"personal swap with a posted guard");
+        var id=guard.getUUID();
+        var receipt=guard.getPersistentData().getCompound(PrivateTrade.MARK).copy();
+        guard.discard();s.watch.active.remove(25);
+        var returned=s.guard(1,1,25,2,1);
+        s.ok(Life.managed(returned)&&returned.getUUID().equals(id)&&
+            returned.getInventory().getItem(5).is(Items.APPLE)&&returned.getInventory().countItem(Items.APPLE)==1&&
+            returned.getInventory().countItem(Items.BREAD)==1&&returned.getPersistentData().getCompound(PrivateTrade.MARK).equals(receipt)&&
+            PrivateTrade.recover(returned),"posted worker preserves exact slots and receipt across replacement body");
         var raw=Files.readAllBytes(path);raw[22]^=1;Files.write(path,raw);
         s.ok(!new PrivateTrade.Journal(path).recover(p)&&java.util.Arrays.equals(raw,Files.readAllBytes(path)),
             "damaged private book quarantined and preserved");

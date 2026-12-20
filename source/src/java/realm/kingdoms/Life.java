@@ -44,6 +44,9 @@ final class Life {
         who.last=w.world.getGameTime();
         if(who.adult>0&&h.isBaby())h.setAge((int)Math.max(-Households.CHILDHOOD,Math.min(0,who.last-who.adult)));
         who.health=h.getHealth();
+        // Joining is the first point at which the old posting has restored
+        // its own bag and the current owner/lease has been proved.
+        PrivateTrade.recover(h);
         h.day.next=who.last+Math.floorMod(h.getId(),19);
         w.book.setDirty();
         return true;
@@ -71,7 +74,16 @@ final class Life {
         if(who.belongings==null)return;
         try{
             var bag=TagParser.parseTag(who.belongings);
-            h.getInventory().fromTag(bag.getList("Items",Tag.TAG_COMPOUND));
+            if(bag.contains("Slots")){
+                var slots=BookIO.list(bag,"Slots",Tag.TAG_COMPOUND);
+                if(slots.size()!=h.getInventory().getContainerSize())throw new IllegalStateException("Invalid private bag "+who.id);
+                for(int i=0;i<slots.size();i++)h.getInventory().setItem(i,net.minecraft.world.item.ItemStack.of(slots.getCompound(i)));
+            }else h.getInventory().fromTag(bag.getList("Items",Tag.TAG_COMPOUND));
+            if(bag.contains(PrivateTrade.MARK)){
+                BookIO.require(bag,Tag.TAG_COMPOUND,PrivateTrade.MARK);
+                h.getPersistentData().put(PrivateTrade.MARK,bag.getCompound(PrivateTrade.MARK).copy());
+            }
+            if(bag.contains("ChatUntil"))h.getPersistentData().putLong("DragonholdChatNext",bag.getLong("ChatUntil"));
             var effects=bag.getList("Effects",Tag.TAG_COMPOUND);
             for(int n=0;n<effects.size();n++){
                 var effect=MobEffectInstance.load(effects.getCompound(n));
@@ -89,11 +101,20 @@ final class Life {
         who.last=w.world.getGameTime();
         who.position=h.blockPosition().asLong();
         if(!h.resident()){
-            if(h.getInventory().isEmpty()&&h.getActiveEffects().isEmpty()&&h.getAbsorptionAmount()==0)
+            var data=h.getPersistentData();
+            long chat=data.getLong("DragonholdChatNext");
+            if(h.getInventory().isEmpty()&&h.getActiveEffects().isEmpty()&&h.getAbsorptionAmount()==0&&
+                !data.contains(PrivateTrade.MARK)&&chat<=who.last)
                 who.belongings=null;
             else{
                 var bag=new CompoundTag();
-                bag.put("Items",h.getInventory().createTag());
+                // Vanilla's compact list omits empty slots and may merge
+                // stacks. A receipt binds each slot, including empty ones.
+                var slots=new ListTag();
+                for(int i=0;i<h.getInventory().getContainerSize();i++)slots.add(h.getInventory().getItem(i).save(new CompoundTag()));
+                bag.put("Slots",slots);
+                if(data.contains(PrivateTrade.MARK))bag.put(PrivateTrade.MARK,data.getCompound(PrivateTrade.MARK).copy());
+                if(chat>who.last)bag.putLong("ChatUntil",chat);
                 var effects=new ListTag();
                 for(var effect:h.getActiveEffects())effects.add(effect.save(new CompoundTag()));
                 bag.put("Effects",effects);bag.putFloat("Absorption",h.getAbsorptionAmount());
@@ -232,13 +253,21 @@ final class Life {
     private static void record(LivingEntity e,ServerPlayer p,Memories.Kind kind){
         if(!managed(e))return;
         var w=Watch.court(e.level()).watch;
-        var who=((Human)e).person;
+        remember(w,(Human)e,p.getUUID(),w.world.getGameTime(),kind);
+    }
+    static void handover(Watch w,Human h,java.util.UUID giver,long receipt,long at,boolean healed){
+        if(h.person==null||!h.person.current(h.ticket)||receipt<=h.person.handover)return;
+        h.person.handover=receipt;
+        remember(w,h,giver,at,healed?Memories.Kind.RESCUE:Memories.Kind.GIFT);
+    }
+    private static void remember(Watch w,Human h,java.util.UUID giver,long at,Memories.Kind kind){
+        var who=h.person;
         long serial=w.book.people.next();
-        who.memory.note(serial,w.world.getGameTime(),kind,p.getUUID(),true);
+        who.memory.note(serial,at,kind,giver,true);
         if(kind==Memories.Kind.SOOTHE)who.body.stress=Math.max(0,who.body.stress-40);
         if(kind==Memories.Kind.RESCUE)who.body.pain=Math.max(0,who.body.pain-160);
         if(kind!=Memories.Kind.SCOLD)who.body.pleased(serial,kind==Memories.Kind.RESCUE?160:80);
-        capture(w,(Human)e);
+        capture(w,h);
     }
     static String story(LivingEntity e,ServerPlayer p){
         if(!managed(e))return "";

@@ -17,7 +17,7 @@ final class People {
         UUID id;
         String source, name="";
         int site=-1;
-        long epoch, last, position, died=-1;
+        long epoch, last, position, died=-1, handover;
         String belongings;
         Body body=new Body();
         Memories memory=new Memories();
@@ -54,7 +54,7 @@ final class People {
     long next(){return ++sequence;}
     private void index(Person who){
         if(who.id==null||who.body==null||who.memory==null||who.source==null||who.source.isBlank()||who.epoch<0||who.last<0||
-            who.died< -1||!Float.isFinite(who.health)||who.health<0||byId.putIfAbsent(who.id,who)!=null)
+            who.died< -1||who.handover<0||!Float.isFinite(who.health)||who.health<0||byId.putIfAbsent(who.id,who)!=null)
             throw new IllegalStateException("Invalid or duplicate person "+who.id);
         if(!who.living()){losses.merge(who.source,who.died+12000,Math::max);return;}
         if(posts.putIfAbsent(who.source,who)!=null)throw new IllegalStateException("Duplicate duty "+who.source);
