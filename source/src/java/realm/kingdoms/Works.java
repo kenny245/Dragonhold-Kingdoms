@@ -1,0 +1,364 @@
+package realm.kingdoms;
+
+import java.nio.charset.StandardCharsets;
+import java.util.*;
+import net.minecraft.core.*;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.nbt.*;
+import net.minecraft.server.level.*;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.*;
+import net.minecraft.world.item.*;
+import net.minecraft.world.phys.*;
+import static realm.kingdoms.Works.Reason.*;
+
+/** Signed works and reservations live in the same overworld ledger. Work is
+ * sliced over already loaded sites. Workers only account for steps actually
+ * performed at the depot or on site. A paused order never moves its anchor. */
+public final class Works {
+    public enum Kind {
+        HOME(14,8),GRANARY(16,8),MILL(18,10),BARRACKS(24,16),MARKET(12,6),SMITH(18,14),ROAD(0,6),
+        FARM(20,7),FOREST(20,7),FORT(20,7);
+        public final int wood,stone;
+        Kind(int wood,int stone){this.wood=wood;this.stone=stone;}
+        public boolean town(){return ordinal()>=FARM.ordinal();}
+        public int purpose(){return town()?ordinal()-FARM.ordinal()+1:0;}
+    }
+    public enum Phase { DRAFT,RESERVED,LOADED,WORKING,OPEN,RETURNING,CANCELLED,LOST,REMOVING,REMOVED }
+    public enum Reason {
+        OK,DENIED,STALE,UNSEEN,OUTSIDE,CONTEST,PROTECTED,PRIVATE,GROUND,WATER,SLOPE,ROAD,CROP,ANIMAL,
+        DANGER,OCCUPIED,BUDGET,STOCK,DEPOT,LABOUR,ROUTE,DELIVERY,CHANGED,IN_USE,PAUSED,SURVEY,WITHDRAWN,
+        SHORT,SERVICE,EXPIRED,CAPACITY,UPGRADE,SUPPLIES,PEOPLE,LIMIT,WAIT,PREVIOUS,NO_SITE,HELD,IN_TRANSIT
+    }
+    record Check(Reason reason,BlockPos pos){
+        boolean ok(){return reason==OK;}
+    }
+    public record Draft(Kind kind,int x,int y,int z,int turn,int hands,int budget,int parent){
+        public Draft {
+            if(kind==null||Math.abs((long)x)>29_999_900||Math.abs((long)z)>29_999_900||y< -2048||y>2048||
+                turn<0||turn>3||hands<1||hands>4||budget<0||budget>1024||parent<0||parent>1_000_000||
+                parent!=0&&(kind.town()||kind==Kind.ROAD))throw new IllegalArgumentException("Invalid building draft");
+        }
+        public BlockPos anchor(){return new BlockPos(x,y,z);}
+        public Building plan(){return new Building(kind,anchor(),turn,parent!=0);}
+        public int wood(){return parent==0?kind.wood:Math.max(1,kind.wood/3);}
+        public int stone(){return parent==0?kind.stone:Math.max(1,kind.stone/3);}
+        public int cost(){return wood()+stone();}
+    }
+    static final class Order {
+        int id,edition=Building.EDITION,site,turn,x,y,z,hands,budget,parent,revision,cursor,priority,wood,stone,work;
+        UUID signer;
+        List<UUID> crew=new ArrayList<>();
+        Kind kind;
+        long seal,from,block,at;
+        boolean paused,tampered;
+        Phase phase=Phase.DRAFT;
+        Reason why=OK;
+        transient Building building;
+        Order(){}
+        Order(Draft d,int site,UUID actor,long seal,int id){
+            this.id=id;this.site=site;signer=actor;this.seal=seal;
+            kind=d.kind;turn=d.turn;x=d.x;y=d.y;z=d.z;hands=d.hands;budget=d.budget;parent=d.parent;
+        }
+        Draft draft(){return new Draft(kind,x,y,z,turn,hands,budget,parent);}
+        Building plan(){if(building==null)building=draft().plan();return building;}
+        boolean active(){return !closed()&&phase!=Phase.OPEN&&phase!=Phase.DRAFT;}
+        boolean closed(){return phase==Phase.CANCELLED||phase==Phase.REMOVED;}
+        String ticket(){return "build/"+id;}
+        boolean valid(){
+            var d=draft();
+            if(edition!=Building.EDITION||signer==null||id<=0||id>1_000_000||site<0||site>255||revision<0||
+                parent>=id||kind.town()||phase==null||why==null||crew==null||crew.size()>hands||priority<0||priority>2||
+                crew.contains(null)||crew.size()!=new HashSet<>(crew).size()||cursor<0||cursor>plan().parts.size()||
+                work<0||wood<0||wood>d.wood()||stone<0||stone>d.stone())return false;
+            if((phase==Phase.DRAFT||phase==Phase.RESERVED||phase==Phase.CANCELLED||phase==Phase.REMOVED||
+                phase==Phase.OPEN||phase==Phase.LOST)&&(wood!=0||stone!=0))return false;
+            if(phase==Phase.OPEN&&cursor!=plan().parts.size()||phase==Phase.RESERVED&&cursor!=0)return false;
+            return !active()?crew.isEmpty():phase!=Phase.LOADED||!crew.isEmpty();
+        }
+    }
+    static final class Register {
+        int edition=1,next=1;
+        List<Order> orders=new ArrayList<>();
+        Order find(int id){for(var o:orders)if(o.id==id)return o;return null;}
+        static Register read(CompoundTag root){
+            BookIO.require(root,Tag.TAG_BYTE_ARRAY,"Construction");
+            var bytes=root.getByteArray("Construction");
+            if(bytes.length>1_048_576)throw new IllegalStateException("Oversized building register");
+            var raw=BookIO.json(bytes,1,"next","orders");
+            if(raw.getAsJsonArray("orders").size()>256)throw new IllegalStateException("Too many building orders");
+            for(var o:raw.getAsJsonArray("orders"))BookIO.object(o,"id","edition","site","kind","signer","crew","seal",
+                "turn","x","y","z","hands","budget","parent","revision","cursor","priority","wood","stone","work",
+                "from","block","at","paused","tampered","phase","why");
+            var result=BookIO.JSON.fromJson(raw,Register.class);
+            int last=0;var people=new HashSet<UUID>();
+            for(var o:result.orders){
+                if(o.id<=last||!o.valid()||o.parent!=0&&result.find(o.parent)==null)
+                    throw new IllegalStateException("Bad building order "+o.id);
+                for(var id:o.crew)if(!people.add(id))throw new IllegalStateException("Two building assignments");
+                last=o.id;
+            }
+            if(result.next<=last||result.next>1_000_001)throw new IllegalStateException("Bad building sequence");
+            return result;
+        }
+        void save(CompoundTag root){
+            if(next!=1)root.putByteArray("Construction",BookIO.JSON.toJson(this).getBytes(StandardCharsets.UTF_8));
+        }
+    }
+    final Frontier f;
+    final Register book;
+    final ServerLevel world;
+    final Plots plots;
+    final Expanse.Realm realm;
+    private int cycle;
+    Works(Frontier front){
+        f=front;world=f.world;book=f.ledger.construction;realm=f.sim.realms[0];plots=new Plots(this);
+    }
+    public static List<BlockPos> facilities(ServerLevel world,int house,Kind kind){
+        var f=Watch.border(world);if(f==null||house!=0)return List.of();
+        var b=f.buildings;var result=new ArrayList<BlockPos>();
+        for(var o:b.book.orders)if(o.phase==Phase.OPEN&&o.kind==kind&&!o.tampered&&b.plots.owner(o.draft())==o.site){
+            var plan=o.plan();
+            if(!Watch.loaded(world,plan.entry,8)||!b.plots.usable(o))continue;
+            result.add(kind==Kind.BARRACKS?plan.origin.at(o.parent==0?1:-1,1,1):plan.facility);
+        }
+        return List.copyOf(result);
+    }
+    boolean edited(BlockPos pos){
+        if(pos.equals(plots.removing))return true;
+        for(var o:book.orders)if(!o.closed()&&!o.tampered&&o.cursor!=0&&o.plan().includes(pos)){
+            for(int i=0;i<o.cursor;i++)if(o.plan().parts.get(i).pos().equals(pos)){
+                o.tampered=true;change(o,CHANGED,pos);break;
+            }
+        }
+        return false;
+    }
+    void change(Order o,Reason why,BlockPos at){
+        if(o.why!=why||o.block!=at.asLong()){o.why=why;o.block=at.asLong();o.revision++;}
+        f.ledger.setDirty();
+    }
+    private void phase(Order o,Phase phase){
+        o.phase=phase;o.revision++;o.at=world.getGameTime();
+        change(o,OK,o.draft().anchor());f.changed();
+    }
+    boolean occupied(UUID worker){
+        for(var o:book.orders)if(o.crew.contains(worker))return true;
+        return false;
+    }
+    private LivingEntity worker(UUID id){return world.getEntity(id) instanceof LivingEntity v&&v.isAlive()&&Life.managed(v)?v:null;}
+    private boolean available(LivingEntity v){
+        if(!v.isAlive()||!Parley.civilian(v)||!Life.managed(v)||v.isSleeping()||v.getHealth()<v.getMaxHealth()*.6f||
+            v instanceof Mob m&&m.getTarget()!=null)return false;
+        var home=f.watch.court.map.home(v);
+        return home!=null&&home.house()==0;
+    }
+    List<LivingEntity> candidates(Draft d){
+        var point=d.anchor();
+        var people=new ArrayList<>(world.getEntitiesOfClass(LivingEntity.class,new AABB(point).inflate(110,36,110),
+            v->available(v)&&!occupied(v.getUUID())));
+        people.sort(Comparator.comparingDouble((LivingEntity v)->point.distToCenterSqr(v.position())).thenComparing(Entity::getUUID));
+        return people;
+    }
+    private void release(Order o,boolean carrier){
+        int keep=carrier?1:0;
+        while(o.crew.size()>keep){
+            var v=worker(o.crew.remove(o.crew.size()-1));
+            if(v!=null)Life.release(v);
+        }
+        f.ledger.setDirty();
+    }
+    private int hire(Order o,List<LivingEntity> candidates){
+        for(var v:candidates){
+            if(o.crew.size()>=o.hands)break;
+            if(occupied(v.getUUID())||!available(v))continue;
+            if(Life.assign(v,o.plan().stand,140))o.crew.add(v.getUUID());
+        }
+        return o.crew.size();
+    }
+    Reason draft(ServerPlayer p,Draft d){
+        int site=plots.owner(d);
+        if(site<0)return OUTSIDE;
+        if(book.next>1_000_000||book.orders.size()>=256)return CAPACITY;
+        book.orders.removeIf(o->o.phase==Phase.DRAFT&&o.signer.equals(p.getUUID()));
+        book.orders.add(new Order(d,site,p.getUUID(),Parley.seal(f.watch.court,site),book.next++));
+        f.ledger.setDirty();return OK;
+    }
+    Check validate(ServerPlayer p,Draft d){
+        if(!Parley.orders(f.watch.court,p)||!Court.actual(p))return new Check(DENIED,d.anchor());
+        if(d.cost()>d.budget)return new Check(BUDGET,d.anchor());
+        if(d.kind.town()){
+            if(!Watch.loaded(world,d.anchor(),36))return new Check(UNSEEN,d.anchor());
+            var status=f.sim.pin(f.geo,f.ledger::reserved,d.x,d.z,d.kind.purpose(),d.turn,false);
+            return new Check(switch(status){
+                case READY->OK;case SUPPLIES->SUPPLIES;case PEOPLE->PEOPLE;case LIMIT_REACHED->LIMIT;
+                case WAIT->WAIT;case PREVIOUS->PREVIOUS;case NO_SITE->NO_SITE;default->DENIED;
+            },d.anchor());
+        }
+        var check=plots.inspect(d,null);
+        if(!check.ok())return check;
+        if(book.next>1_000_000||book.orders.size()>=256)return new Check(CAPACITY,d.anchor());
+        if(realm.wood<d.wood()||realm.stone<d.stone())return new Check(STOCK,d.anchor());
+        if(Provision.depot(world,0,d.anchor())==null)return new Check(DEPOT,d.anchor());
+        return new Check(candidates(d).size()<d.hands?LABOUR:OK,d.anchor());
+    }
+    Reason sign(ServerPlayer p,Draft d){
+        var check=validate(p,d);if(!check.ok())return check.reason;
+        if(d.kind.town()){
+            if(f.sim.pin(f.geo,f.ledger::reserved,d.x,d.z,d.kind.purpose(),d.turn,true)!=Expanse.Launch.READY)return STALE;
+            f.reserve();f.changed();return OK;
+        }
+        int site=plots.owner(d);
+        var o=new Order(d,site,p.getUUID(),Parley.seal(f.watch.court,site),book.next);
+        if(hire(o,candidates(d))<o.hands){release(o,false);return LABOUR;}
+        var foreman=worker(o.crew.get(0));
+        if(foreman==null||!plots.permitted(o.plan().parts.get(0),foreman)){release(o,false);return PROTECTED;}
+        if(!realm.reserve(o.ticket(),0,d.wood(),d.stone())){release(o,false);return STOCK;}
+        var depot=Provision.depot(world,0,d.anchor(),o.ticket());
+        if(depot==null){realm.release(o.ticket());release(o,false);return DEPOT;}
+        o.from=depot.asLong();book.next++;
+        book.orders.removeIf(old->old.phase==Phase.DRAFT&&old.signer.equals(p.getUUID()));
+        book.orders.add(o);phase(o,Phase.RESERVED);
+        f.sim.note(0,-1,1,null,"营建令 #"+o.id+"  "+d.anchor().toShortString());
+        return OK;
+    }
+    private boolean authority(Order o){
+        return o.signer.equals(f.watch.court.book.ruler)&&f.sim.accepts()&&!f.watch.court.rebellion()&&
+            o.site==plots.owner(o.draft())&&o.seal==Parley.seal(f.watch.court,o.site);
+    }
+    Reason cancel(Order o){
+        if(o==null||o.closed()||o.phase==Phase.OPEN||o.phase==Phase.RETURNING||o.phase==Phase.REMOVING)return STALE;
+        if(o.phase==Phase.RESERVED)realm.release(o.ticket());
+        o.paused=false;
+        if(o.wood!=0||o.stone!=0){
+            release(o,true);phase(o,Phase.RETURNING);
+        }else{release(o,false);phase(o,Phase.CANCELLED);}
+        return OK;
+    }
+    Reason pause(Order o,boolean value){
+        if(!o.active()||o.phase==Phase.LOST)return STALE;
+        o.paused=value;o.revision++;
+        if(value)release(o,o.phase==Phase.LOADED||o.phase==Phase.RETURNING);
+        change(o,value?PAUSED:OK,o.draft().anchor());return OK;
+    }
+    Reason remove(Order o){
+        if(o==null||o.phase!=Phase.OPEN)return STALE;
+        var ready=plots.removable(o);
+        if(!ready.ok())return ready.reason();
+        if(hire(o,candidates(o.draft()))==0)return LABOUR;
+        phase(o,Phase.REMOVING);return OK;
+    }
+    void death(LivingEntity v){
+        for(var o:book.orders)if(o.crew.contains(v.getUUID())){
+            boolean cargo=v.getUUID().equals(o.crew.get(0))&&(o.phase==Phase.LOADED||o.phase==Phase.RETURNING&&o.from!=0);
+            o.crew.remove(v.getUUID());o.revision++;
+            if(cargo){
+                if(o.wood>0)v.spawnAtLocation(new ItemStack(Items.OAK_LOG,o.wood));
+                if(o.stone>0)v.spawnAtLocation(new ItemStack(Items.COBBLESTONE,o.stone));
+                o.wood=o.stone=0;release(o,false);phase(o,Phase.LOST);
+            }
+            change(o,cargo?DELIVERY:LABOUR,v.blockPosition());
+        }
+    }
+    void step(long tick){
+        if(tick%5!=0||book.orders.isEmpty())return;
+        int size=book.orders.size(),start=Math.floorMod(cycle++,size);
+        // Bounded, rotating slices. A blocked priority job cannot starve
+        // other districts, nor scan their workers every tick.
+        int available=2;
+        // Every fourth slice follows the unweighted queue.
+        boolean ordinary=cycle%4==0;
+        for(int priority=ordinary?0:2;priority>=0&&available>0;priority--)for(int i=0;i<size&&available>0;i++){
+            var o=book.orders.get((start+i)%size);
+            if(!ordinary&&o.priority!=priority||!o.active()||o.paused||o.phase==Phase.LOST)continue;
+            if(o.why!=OK&&tick-o.at<40)continue;
+            if(!authority(o)){change(o,DENIED,o.draft().anchor());continue;}
+            var site=o.draft().anchor();
+            if(!Watch.loaded(world,site,9)){change(o,UNSEEN,site);continue;}
+            if(tick%20==0)world.sendParticles(ParticleTypes.WAX_ON,site.getX()+.5,site.getY()+1,site.getZ()+.5,4,.5,.5,.5,0);
+            available--;o.at=tick;
+            if(f.watch.court.response.unsafe(site)||Watch.nearDragon(world,site,16)){change(o,DANGER,site);continue;}
+            progress(o,tick);
+        }
+    }
+    private static boolean near(LivingEntity v,BlockPos where){
+        return where.distToCenterSqr(v.position())<=10;
+    }
+    private boolean arrive(Order o,LivingEntity v,BlockPos destination){
+        if(v==null||!available(v)||!Life.assign(v,destination,140)){change(o,LABOUR,destination);return false;}
+        if(!near(v,destination)){change(o,ROUTE,destination);return false;}
+        return true;
+    }
+    private void progress(Order o,long tick){
+        var d=o.draft();var plan=o.plan();var site=d.anchor();
+        boolean carrying=o.phase==Phase.LOADED||o.phase==Phase.RETURNING&&o.from!=0;
+        o.crew.removeIf(id->!(carrying&&id.equals(o.crew.get(0)))&&worker(id)==null);
+        if(o.crew.isEmpty()||o.crew.size()<o.hands&&tick%100==0)hire(o,candidates(d));
+        if(o.crew.isEmpty()){change(o,LABOUR,site);return;}
+        var first=worker(o.crew.get(0));
+        if(o.phase==Phase.RETURNING){
+            if(o.from==0){
+                if(!arrive(o,first,plan.stand))return;
+                var nearest=Provision.depot(world,0,site);o.from=nearest==null?0:nearest.asLong();
+                if(o.from==0){change(o,DEPOT,site);return;}
+            }
+            var at=BlockPos.of(o.from);
+            if(!Watch.loaded(world,at,2)){change(o,UNSEEN,at);return;}
+            var gate=plots.gate(at);
+            if(gate==null){change(o,DEPOT,at);return;}
+            if(!arrive(o,first,gate))return;
+            if(!(first instanceof Mob mob)||!Provision.arrived(world,mob,at)){change(o,ROUTE,at);return;}
+            var bay=realm.warehouse.find(o.from);
+            if(bay==null||bay.broken||!world.getBlockState(at).is(Mint.GRANARY.get())){change(o,DEPOT,at);return;}
+            o.wood-=realm.warehouse.put(realm,bay,2,o.wood,o.ticket()+" 退料");
+            o.stone-=realm.warehouse.put(realm,bay,3,o.stone,o.ticket()+" 退料");
+            if(o.wood+o.stone>0){change(o,SHORT,at);return;}
+            release(o,false);phase(o,Phase.CANCELLED);return;
+        }
+        if(o.phase==Phase.RESERVED){
+            var check=plots.inspect(d,o);
+            if(!check.ok()){change(o,check.reason,check.pos);return;}
+            var at=Provision.depot(world,0,site,o.ticket());
+            if(at==null){change(o,DEPOT,site);return;}
+            o.from=at.asLong();
+            var gate=plots.gate(at);
+            if(gate==null){change(o,DEPOT,at);return;}
+            if(!arrive(o,first,gate))return;
+            if(!(first instanceof Mob mob)||!Provision.arrived(world,mob,at)){change(o,ROUTE,at);return;}
+            if(!realm.collect(o.ticket(),"领料")){change(o,HELD,at);return;}
+            o.wood=d.wood();o.stone=d.stone();phase(o,Phase.LOADED);return;
+        }
+        if(o.phase==Phase.LOADED){
+            if(!arrive(o,first,plan.stand))return;
+            o.from=0;phase(o,Phase.WORKING);return;
+        }
+        if(o.phase==Phase.REMOVING){
+            if(!arrive(o,first,plan.stand))return;
+            var check=plots.remove(o);
+            if(!check.ok()){change(o,check.reason,check.pos);return;}
+            if(o.cursor==0){release(o,false);phase(o,Phase.REMOVED);}
+            return;
+        }
+        if(o.phase!=Phase.WORKING)return;
+        int previous=o.cursor;
+        for(var id:List.copyOf(o.crew)){
+            var v=worker(id);
+            if(v==null||!available(v)||!Life.assign(v,plan.stand,140)||!near(v,plan.stand))continue;
+            if(o.cursor<plan.parts.size()){
+                var part=plan.parts.get(o.cursor);
+                var why=plots.place(o,part,v);
+                if(why!=OK){change(o,why,part.pos());return;}
+                v.swing(InteractionHand.MAIN_HAND,true);o.cursor++;o.work++;o.revision++;
+                o.wood=d.wood()-spent(d.wood(),o.cursor,plan.parts.size());
+                o.stone=d.stone()-spent(d.stone(),o.cursor,plan.parts.size());
+                change(o,OK,part.pos());
+            }
+            if(o.cursor==plan.parts.size()){
+                if(!plots.usable(o)){change(o,SERVICE,plan.facility);return;}
+                release(o,false);phase(o,Phase.OPEN);
+                f.sim.note(0,-1,1,null,"营建令 #"+o.id+" 验收启用 "+site.toShortString());return;
+            }
+        }
+        if(previous==o.cursor)change(o,ROUTE,plan.stand);
+    }
+    static int spent(int cost,int cursor,int total){return cursor==0?0:(cost*cursor+total-1)/total;}
+}
