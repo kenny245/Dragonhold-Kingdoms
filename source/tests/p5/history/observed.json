@@ -1,0 +1,320 @@
+{
+  "66a8089": {
+    "buyer": {
+      "dragonkingdoms:copper_coin": 84,
+      "minecraft:bread": 6
+    },
+    "candidate_jar": "15f42456a05d9c46ce7e4d903d2df83a8734450615d37e55f93210ae7e140795",
+    "git": "66a808919a5aab33a64c68516b8c0547ede443ec",
+    "keeper": "c01bc8d6-35f7-4c52-aabc-a51ba1a0555a",
+    "new_market": 6,
+    "occupied_tickets": [
+      [
+        [
+          -920,
+          132,
+          32
+        ],
+        "minecraft:farmer",
+        0
+      ],
+      [
+        [
+          -920,
+          132,
+          38
+        ],
+        "minecraft:home",
+        0
+      ]
+    ],
+    "original_files": 25,
+    "original_jar": "01a129f751e362dd072d48190d3a7900f1d5ccbc8fe0230d099954c540f358c0",
+    "original_manifest": "e7e066f2a2b3cae917ed19fd0b63c00f0bdd31ae01bf79a785588f3860cbe462",
+    "original_market": 3,
+    "people": {
+      "00000000-0001-716f-0000-00011f018be6": {
+        "age": 0,
+        "health": 20.0,
+        "inventory": {},
+        "job": "minecraft:farmer",
+        "kind": "minecraft:villager",
+        "level": 1,
+        "name": "许谷",
+        "offer": {
+          "buy": {
+            "minecraft:wheat": 17
+          },
+          "maximum": 8,
+          "sell": {
+            "minecraft:emerald": 2
+          },
+          "uses": 1,
+          "xp": 5
+        },
+        "position": [
+          -925.5,
+          132.0,
+          32.5
+        ],
+        "xp": 23
+      },
+      "c01bc8d6-35f7-4c52-aabc-a51ba1a0555a": {
+        "age": 0,
+        "health": 13.0,
+        "inventory": {
+          "minecraft:carrot": 7,
+          "minecraft:potato": 11
+        },
+        "job": "minecraft:farmer",
+        "kind": "dragonkingdoms:human",
+        "level": 1,
+        "name": "方晴 · 粮商",
+        "offer": {
+          "buy": {
+            "minecraft:wheat": 19
+          },
+          "maximum": 12,
+          "sell": {
+            "minecraft:emerald": 2
+          },
+          "uses": 2,
+          "xp": 5
+        },
+        "position": [
+          -918.5,
+          132.0,
+          35.5
+        ],
+        "xp": 37
+      }
+    },
+    "preserved_jobs": 1,
+    "previous_jobs": 1,
+    "receipt": "Receipt[id=1, turn=0, site=10, stall=0, owner=3, origin=3, product=buy_bread, lots=2, units=6, debit=16, tax=0, before=12, after=10]",
+    "reopen_epochs": [
+      1,
+      2
+    ],
+    "rollback_verified": true,
+    "source_unchanged": true,
+    "stock_probe": {
+      "bread": 30,
+      "lots": 10,
+      "receipts": 1,
+      "visits": 4
+    }
+  },
+  "c135eb6": {
+    "buyer": {
+      "dragonkingdoms:copper_coin": 84,
+      "minecraft:bread": 6
+    },
+    "candidate_jar": "15f42456a05d9c46ce7e4d903d2df83a8734450615d37e55f93210ae7e140795",
+    "git": "c135eb6d455d224946ccd16f528ca6efca59fd4b",
+    "keeper": "c661556c-998b-4fec-8717-aefa2fb46e88",
+    "new_market": 6,
+    "occupied_tickets": [
+      [
+        [
+          -920,
+          132,
+          32
+        ],
+        "minecraft:farmer",
+        0
+      ],
+      [
+        [
+          -920,
+          132,
+          38
+        ],
+        "minecraft:home",
+        0
+      ]
+    ],
+    "original_files": 25,
+    "original_jar": "3bea800c198117b675d47c98c984b2b25f164c9051a04ac8f4203a80712f9d3a",
+    "original_manifest": "254dcc45c44d6653b161ab786d79431a5dace7d152eab89eae85e44e13bcd777",
+    "original_market": 4,
+    "people": {
+      "00000000-0001-716f-0000-00011f018be6": {
+        "age": 0,
+        "health": 20.0,
+        "inventory": {},
+        "job": "minecraft:farmer",
+        "kind": "minecraft:villager",
+        "level": 1,
+        "name": "许谷",
+        "offer": {
+          "buy": {
+            "minecraft:wheat": 17
+          },
+          "maximum": 8,
+          "sell": {
+            "minecraft:emerald": 2
+          },
+          "uses": 1,
+          "xp": 5
+        },
+        "position": [
+          -925.5,
+          132.0,
+          32.5
+        ],
+        "xp": 23
+      },
+      "c661556c-998b-4fec-8717-aefa2fb46e88": {
+        "age": 0,
+        "health": 13.0,
+        "inventory": {
+          "minecraft:carrot": 7,
+          "minecraft:potato": 11
+        },
+        "job": "minecraft:farmer",
+        "kind": "dragonkingdoms:human",
+        "level": 1,
+        "name": "方晴 · 粮商",
+        "offer": {
+          "buy": {
+            "minecraft:wheat": 19
+          },
+          "maximum": 12,
+          "sell": {
+            "minecraft:emerald": 2
+          },
+          "uses": 2,
+          "xp": 5
+        },
+        "position": [
+          -918.5,
+          132.0,
+          35.5
+        ],
+        "xp": 37
+      }
+    },
+    "preserved_jobs": 1,
+    "previous_jobs": 1,
+    "receipt": "Receipt[id=1, turn=0, site=10, stall=0, owner=3, origin=3, product=buy_bread, lots=2, units=6, debit=16, tax=0, before=12, after=10]",
+    "reopen_epochs": [
+      1,
+      2
+    ],
+    "rollback_verified": true,
+    "source_unchanged": true,
+    "stock_probe": {
+      "bread": 30,
+      "lots": 10,
+      "receipts": 1,
+      "visits": 4
+    }
+  },
+  "f140432": {
+    "buyer": {
+      "dragonkingdoms:copper_coin": 84,
+      "minecraft:bread": 6
+    },
+    "candidate_jar": "15f42456a05d9c46ce7e4d903d2df83a8734450615d37e55f93210ae7e140795",
+    "git": "f14043204ac73dbf81198d5cd32506afb851f38c",
+    "keeper": "cf839509-2e11-49b8-b480-7217cff5c3fc",
+    "new_market": 6,
+    "occupied_tickets": [
+      [
+        [
+          -920,
+          132,
+          32
+        ],
+        "minecraft:farmer",
+        0
+      ],
+      [
+        [
+          -920,
+          132,
+          38
+        ],
+        "minecraft:home",
+        0
+      ]
+    ],
+    "original_files": 25,
+    "original_jar": "743717f1fe41bdb1eeaefdf17c289cf43babad81b868d9113176c1f21e547d87",
+    "original_manifest": "de1f39988a28dbfeb82b6646be2114ebbddb2e4ca96f7a2087ef51da2a201fe4",
+    "original_market": 3,
+    "people": {
+      "00000000-0001-716f-0000-00011f018be6": {
+        "age": 0,
+        "health": 20.0,
+        "inventory": {},
+        "job": "minecraft:farmer",
+        "kind": "minecraft:villager",
+        "level": 1,
+        "name": "许谷",
+        "offer": {
+          "buy": {
+            "minecraft:wheat": 17
+          },
+          "maximum": 8,
+          "sell": {
+            "minecraft:emerald": 2
+          },
+          "uses": 1,
+          "xp": 5
+        },
+        "position": [
+          -925.5,
+          132.0,
+          32.5
+        ],
+        "xp": 23
+      },
+      "cf839509-2e11-49b8-b480-7217cff5c3fc": {
+        "age": 0,
+        "health": 13.0,
+        "inventory": {
+          "minecraft:carrot": 7,
+          "minecraft:potato": 11
+        },
+        "job": "minecraft:farmer",
+        "kind": "dragonkingdoms:human",
+        "level": 1,
+        "name": "方晴 · 粮商",
+        "offer": {
+          "buy": {
+            "minecraft:wheat": 19
+          },
+          "maximum": 12,
+          "sell": {
+            "minecraft:emerald": 2
+          },
+          "uses": 2,
+          "xp": 5
+        },
+        "position": [
+          -918.5,
+          132.0,
+          35.5
+        ],
+        "xp": 37
+      }
+    },
+    "preserved_jobs": 1,
+    "previous_jobs": 0,
+    "receipt": "Receipt[id=1, turn=0, site=10, stall=0, owner=3, origin=3, product=buy_bread, lots=2, units=6, debit=16, tax=0, before=12, after=10]",
+    "reopen_epochs": [
+      1,
+      2
+    ],
+    "rollback_verified": true,
+    "source_unchanged": true,
+    "stock_probe": {
+      "bread": 30,
+      "lots": 10,
+      "receipts": 1,
+      "visits": 4
+    }
+  }
+}
