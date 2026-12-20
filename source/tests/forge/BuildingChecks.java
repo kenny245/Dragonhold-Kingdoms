@@ -232,8 +232,27 @@ final class BuildingChecks {
         s.ok(preview.proof()!=0&&b.desk.handle(s.hero,query.signed(preview.proof())).signed()&&o.seal!=oldSeal,
             "new mandate can take over a commissioned building");
     }
+    void threshold(){
+        // Three blocks from the shelf, two from the gate: the old build
+        // approach could stop here without meeting the depot's reach test.
+        var gate=b.plots.gate(depot);
+        var offset=gate.subtract(depot);
+        arrive(depot.offset(offset.getX()*3,0,offset.getZ()*3));
+        s.ok(gate.distToCenterSqr(worker.position())<=5&&!Provision.arrived(s.w,worker,depot),"outside depot reach but close to gate");
+        var o=sign(plan(Kind.ROAD,-24,1,0));
+        s.tableTime((s.w.getGameTime()/5+1)*5);
+        b.step(s.w.getGameTime());
+        int n=0;
+        while(o.phase==Phase.RESERVED&&n++<320){
+            long now=s.w.getGameTime()+1;
+            s.tableTime(now);s.w.tickNonPassenger(worker);b.step(now);
+        }
+        say("Three-block depot boundary ticks="+n+" phase="+o.phase+" hold="+o.why+" position="+worker.position()+
+            " target="+BlockPos.of(((Human)worker).person.assigned));
+        s.ok(o.phase==Phase.LOADED&&Provision.arrived(s.w,worker,depot),"continued to the visible shelf before pickup");
+    }
     static void run(Scenario s)throws Exception{
-        var x=new BuildingChecks(s);x.signatures();x.placement();x.facilities();x.reports();x.walk();
+        var x=new BuildingChecks(s);x.signatures();x.placement();x.facilities();x.reports();x.walk();x.threshold();
         var tag=x.b.f.ledger.save(new CompoundTag());
         var n=Register.read(tag);s.ok(n.orders.size()==x.b.book.orders.size(),"retained orders");
         var raw=tag.getByteArray("Construction");raw[0]=0;tag.putByteArray("Construction",raw);
