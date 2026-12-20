@@ -80,6 +80,8 @@ public final class Works {
     static final class Register {
         int edition=1,next=1;
         List<Order> orders=new ArrayList<>();
+        List<DistrictPermit> districts=new ArrayList<>();
+        DistrictPermit district(int site){for(var area:districts)if(area.site==site)return area;return null;}
         Order find(int id){for(var o:orders)if(o.id==id)return o;return null;}
         static Register read(CompoundTag root){
             BookIO.require(root,Tag.TAG_BYTE_ARRAY,"Construction");
@@ -91,6 +93,8 @@ public final class Works {
                 "turn","x","y","z","hands","budget","parent","revision","cursor","priority","wood","stone","work",
                 "from","block","at","paused","tampered","phase","why");
             var result=BookIO.JSON.fromJson(raw,Register.class);
+            var sites=new HashSet<Integer>();
+            for(var a:result.districts)if(!a.valid()||!sites.add(a.site))throw new IllegalStateException("Invalid building district");
             int last=0;var people=new HashSet<UUID>();
             for(var o:result.orders){
                 if(o.id<=last||!o.valid()||o.parent!=0&&result.find(o.parent)==null)
@@ -102,7 +106,7 @@ public final class Works {
             return result;
         }
         void save(CompoundTag root){
-            if(next!=1)root.putByteArray("Construction",BookIO.JSON.toJson(this).getBytes(StandardCharsets.UTF_8));
+            if(next!=1||!districts.isEmpty())root.putByteArray("Construction",BookIO.JSON.toJson(this).getBytes(StandardCharsets.UTF_8));
         }
     }
     final Frontier f;
@@ -204,7 +208,8 @@ public final class Works {
         if(Provision.depot(world,0,d.anchor())==null)return new Check(DEPOT,d.anchor());
         return new Check(candidates(d).size()<d.hands?LABOUR:OK,d.anchor());
     }
-    Reason sign(ServerPlayer p,Draft d){
+    Reason sign(ServerPlayer p,Draft d){return sign(p,d,false);}
+    Reason sign(ServerPlayer p,Draft d,boolean local){
         var check=validate(p,d);if(!check.ok())return check.reason;
         if(d.kind.town()){
             if(f.sim.pin(f.geo,f.ledger::reserved,d.x,d.z,d.kind.purpose(),d.turn,true)!=Expanse.Launch.READY)return STALE;
@@ -220,7 +225,7 @@ public final class Works {
         var depot=Provision.depot(world,0,d.anchor(),o.ticket());
         if(depot==null){realm.release(o.ticket());release(o,false);return DEPOT;}
         o.from=depot.asLong();book.next++;
-        book.orders.removeIf(old->old.phase==Phase.DRAFT&&old.signer.equals(p.getUUID()));
+        if(!local)book.orders.removeIf(old->old.phase==Phase.DRAFT&&old.signer.equals(p.getUUID()));
         book.orders.add(o);phase(o,Phase.RESERVED);
         f.sim.note(0,-1,1,null,"营建令 #"+o.id+"  "+d.anchor().toShortString());
         return OK;
@@ -264,6 +269,7 @@ public final class Works {
         }
     }
     void step(long tick){
+        DistrictPermit.step(this,tick);
         if(tick%5!=0||book.orders.isEmpty())return;
         if(tick%40==0)for(var o:book.orders)if(o.phase==Phase.DRAFT&&o.why==UNSEEN){
             var d=o.draft();

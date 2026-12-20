@@ -37,7 +37,7 @@ def required(prefix, keys):
 
 for owner,prefix,method in [('Conversation','talk.','talk'),('Planner','works.','tr'),('Regency','realm.','tr')]:
     required(prefix,re.findall(r'\b'+method+r'\("([^"]+)"\s*[,)]', source('client/'+owner)))
-for group,n in [('realm.tab.',8),('realm.group.',6),('realm.state.',4),('realm.store.',3),('works.tab.',4),
+for group,n in [('realm.tab.',8),('realm.group.',6),('realm.state.',4),('realm.store.',3),('works.tab.',5),
                 ('works.face.',4),('works.policy.',3),('works.rank.',3),('talk.pioneer.',8),('talk.guard.',3)]:
     required(group,range(n))
 required('talk.reply.', values('ParleyWire','Reply'))
@@ -46,7 +46,7 @@ required('works.kind.',values('Works','Kind'))
 required('works.use.',values('Works','Kind'))
 required('works.reason.',values('Works','Reason'))
 required('works.phase.',values('Works','Phase'))
-required('works.confirm.',set(values('BuildingWire','Action'))-{'CLOSE','LIST','PREVIEW'})
+required('works.confirm.',set(values('BuildingWire','Action'))-{'CLOSE','LIST','PREVIEW','AREA'})
 for width,height in [(1280,720),(1920,1080),(854,480),(640,360),(320,240)]:
     for gui in range(1,6):
         if gui>1 and (width//gui<320 or height//gui<240):

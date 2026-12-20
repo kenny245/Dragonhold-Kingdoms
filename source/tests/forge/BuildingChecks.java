@@ -82,6 +82,42 @@ final class BuildingChecks {
             }finally{s.c.book.ruler=old;}
         }finally{wire.release();}
     }
+    void districts(){
+        s.tableTime(s.w.getGameTime()+2);
+        var d=new Draft(Kind.GRANARY,X,Y,Z,0,1,24,0);
+        int flags=1|(1<<(Kind.GRANARY.ordinal()+2));
+        s.ok(DistrictPermit.check(b,d,1|(1<<(Kind.BARRACKS.ordinal()+2)))==DENIED,"no barracks under limited rule");
+        s.ok(DistrictPermit.check(b,new Draft(Kind.HOME,X,Y,Z,0,1,23,0),flags)==BUDGET,"insufficient council funds");
+        s.ok(DistrictPermit.check(b,d,63<<2)==OK,"all six kinds available to a full council");
+        var q=new BuildingWire.Query(11,0,BuildingWire.Action.DISTRICT,0,0,flags,d);
+        var proposal=b.desk.handle(s.hero,q);
+        s.ok(proposal.proof()!=0&&r.wood==48&&b.book.district(0)==null,"an unsigned grant cannot build");
+        var signed=q.signed(proposal.proof());
+        var accepted=b.desk.handle(s.hero,signed);
+        var area=b.book.district(0);
+        s.ok(accepted.signed()&&accepted.policy()==flags&&area!=null&&b.desk.handle(s.hero,signed).equals(accepted),
+            "grant replay is a receipt");
+        var prior=b.book.next;
+        var save=new CompoundTag();b.book.save(save);
+        s.ok(Register.read(save).district(0).mask==2,"local authority survives a save");
+        s.w.setBlock(d.anchor(),Blocks.CHEST.defaultBlockState(),2);
+        var ruler=s.c.book.ruler;
+        s.c.book.ruler=UUID.randomUUID();DistrictPermit.step(b,40);
+        s.ok(b.book.next==prior&&area.hold==DENIED,"unrelated successor cannot start work");
+        s.c.book.ruler=ruler;DistrictPermit.step(b,80);
+        s.ok(area.hold==PRIVATE&&r.wood==48&&b.book.next==prior,"private chest, zero issued");
+        DistrictPermit.step(b,120);
+        var order=b.book.find(prior);
+        s.ok(order!=null&&order.kind==Kind.GRANARY&&order.x==X+10&&order.z==Z&&area.mask==0&&area.balance==0&&
+            r.wood==32&&r.stone==24&&s.w.getBlockState(d.anchor()).is(Blocks.CHEST),"one alternative in approved area "+area.hold);
+        DistrictPermit.step(b,160);
+        s.ok(b.book.next==prior+1&&b.cancel(order)==OK&&r.wood==48&&r.stone==32,"no issue twice, ordinary cancellation");
+        s.w.setBlock(d.anchor(),Blocks.AIR.defaultBlockState(),2);
+        var stop=new BuildingWire.Query(12,0,BuildingWire.Action.DISTRICT,0,0,2,d);
+        var review=b.desk.handle(s.hero,stop);
+        s.ok(b.desk.handle(s.hero,stop.signed(review.proof())).signed()&&b.book.district(0)==null,"return to direct rule");
+        say("District: no unsigned spending, term boundary, whitelist, private plot, real reservation, revoke and reload PASS");
+    }
     void signatures(){
         var d=plan(Kind.GRANARY,0,0,0);
         var q=new BuildingWire.Query(3,0,BuildingWire.Action.SIGN,0,0,0,d);
@@ -371,7 +407,7 @@ final class BuildingChecks {
         say("House and market: unseen claims retained, demolished sites replaced, actual POI claim, occupied room protected, enrolled seller and counter PASS");
     }
     static void run(Scenario s)throws Exception{
-        var x=new BuildingChecks(s);x.signatures();x.placement();x.facilities();x.reports();x.walk();x.threshold();x.newOccupant();
+        var x=new BuildingChecks(s);x.signatures();x.districts();x.placement();x.facilities();x.reports();x.walk();x.threshold();x.newOccupant();
         var tag=x.b.f.ledger.save(new CompoundTag());
         var n=Register.read(tag);s.ok(n.orders.size()==x.b.book.orders.size(),"retained orders");
         var raw=tag.getByteArray("Construction");raw[0]=0;tag.putByteArray("Construction",raw);
