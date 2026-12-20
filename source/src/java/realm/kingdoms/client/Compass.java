@@ -115,9 +115,12 @@ public final class Compass {
                mc.screen instanceof NobleDrawer||mc.screen instanceof Standing||mc.screen instanceof TradeRoads||mc.screen instanceof YardBook)mc.setScreen(null);
         }else if(issue!=null)arrivalGate(issue,mc.player.blockPosition());
         while(inspect.consumeClick()){
-            if(mc.screen==null&&overworld&&mc.hitResult instanceof net.minecraft.world.phys.EntityHitResult hit&&
-                hit.getEntity() instanceof net.minecraft.world.entity.LivingEntity v&&mc.player.distanceToSqr(v)<=36)
-                ParleyWire.look(v.getId(),v.getUUID());
+            if(mc.screen==null&&overworld){
+                if(mc.hitResult instanceof net.minecraft.world.phys.EntityHitResult hit&&
+                    hit.getEntity() instanceof net.minecraft.world.entity.LivingEntity v&&mc.player.distanceToSqr(v)<=36)
+                    ParleyWire.look(v.getId(),v.getUUID());
+                else if(FieldOutline.walking())FieldOutline.moveToAim(mc);
+            }
         }
         while(key.consumeClick()){
             if(mc.screen!=null)continue;
@@ -125,15 +128,15 @@ public final class Compass {
                 mc.player.displayClientMessage(new TextComponent(tr("pending")),true);
                 continue;
             }
-            turn();
-            if(issue.chart().isEmpty()){
-                mc.setScreen(new net.minecraft.client.gui.screens.AlertScreen(()->mc.setScreen(null),
-                    new TextComponent(tr("unavailable")),new TextComponent(restriction(issue))));
-            }else{
-                if(local!=null)last=local.house();
-                if(Screen.hasShiftDown())mc.setScreen(new Almanac(issue,local));
-                else mc.setScreen(new Regency(issue,local));
+            if(FieldOutline.walking()){
+                turn();
+                if(Screen.hasShiftDown()){
+                    FieldOutline.clearWalk();
+                    mc.player.displayClientMessage(new TextComponent(PaperScreen.word("works.walk_cancelled")),true);
+                }else Planner.resumeWalk();
+                continue;
             }
+            openAtlas(mc);
         }
         if(streets!=null&&target!=DISTRICT+streets.site.key())forgetStreet();
         if(!overworld||target<0||issue==null)return;
@@ -189,6 +192,22 @@ public final class Compass {
         if(target>=DISTRICT&&route!=null)return place(streets.site)+" / "+stop(streets.site,route.stop);
         var s=Gazette.client==null?null:Gazette.client.find(target);
         return s==null?"":place(s);
+    }
+    static void openAtlas(Minecraft mc){
+        var issue=Gazette.client;
+        if(mc.player==null||mc.level==null||mc.level.dimension()!=Level.OVERWORLD||issue==null){
+            if(mc.player!=null)mc.player.displayClientMessage(new TextComponent(tr("pending")),true);
+            return;
+        }
+        turn();
+        if(issue.chart().isEmpty()){
+            mc.setScreen(new net.minecraft.client.gui.screens.AlertScreen(()->mc.setScreen(null),
+                new TextComponent(tr("unavailable")),new TextComponent(restriction(issue))));
+        }else{
+            if(local!=null)last=local.house();
+            if(Screen.hasShiftDown())mc.setScreen(new Almanac(issue,local));
+            else mc.setScreen(new Regency(issue,local));
+        }
     }
     static void turn(){
         Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.BOOK_PAGE_TURN,1.18f,.55f));
