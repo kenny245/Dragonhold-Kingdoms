@@ -289,6 +289,16 @@ public final class Expanse {
             layout=continent?latest(builder):0;
         }
         static int latest(int builder){return builder>=1&&builder<=7?1:0;}
+        // An old charter retains independent planning (0). A player-pinned
+        // settlement starts under direct rule (2). Limited rule (1) can
+        // fund only approved basic ranks, until this allowance runs out.
+        public boolean pinned;
+        public int purpose,autonomy,allowance,permittedRanks,commission;
+        public int nextBill(){return stage<1||stage>=6?0:WOOD[stage+1]+ROCK[stage+1];}
+        public boolean permitsRank(){
+            if(occupier!=0||autonomy==0||stage<1||commission==stage+1)return true;
+            return autonomy==1&&stage<4&&(permittedRanks&(1<<(stage+1)))!=0&&nextBill()<=allowance;
+        }
         public int lord; // 0 = administered by the Crown. Never a flag.
         public int seal;
         public Stores local=new Stores();
@@ -384,6 +394,7 @@ public final class Expanse {
         public boolean virgin(){return !surveyed&&made==0&&cursor==0;}
         public boolean awaitingSite(){return frozen&&reroutes>0&&virgin()&&!invalidWork()&&stage>0;}
         public String siteMessage(){
+            if(pinned)return name+"钉选原址 "+x+" / "+z+(frozen?" 受阻，等待复核："+reason:"。");
             return name+(frozen?"原址因"+reason+"不适用，暂无合适地块，原队将继续选址。":"已重新选址，目的地已更新至 "+x+" / "+z+"。");
         }
         public boolean held(int dx,int dz){
@@ -604,8 +615,9 @@ public final class Expanse {
         public final String label;
         Launch(String value){label=value;}
     }
-    private Launch preparation(Realm r){
-        if(!departures(r.id))return r.id==0&&!charter?Launch.UNSIGNED:Launch.BLOCKED;
+    private Launch preparation(Realm r){return preparation(r,false);}
+    private Launch preparation(Realm r,boolean signed){
+        if(!departures(r.id)&&!(signed&&r.id==0&&accepts()))return r.id==0&&!charter&&!signed?Launch.UNSIGNED:Launch.BLOCKED;
         if(r.launches>=CAP||towns.size()>=LIMIT)return Launch.LIMIT_REACHED;
         if(turn<r.next)return Launch.WAIT;
         if(!r.fund(1))return Launch.SUPPLIES;
@@ -631,9 +643,22 @@ public final class Expanse {
         if((next.status==Launch.NO_SITE||next.status==Launch.SCOUTING)&&(r.id!=0||r.launches>0))
             r.next=world.scouting?turn+1:turn+8;
         if(next.status!=Launch.READY)return next.status;
-        var d=next.location;
+        return launch(world,r,next.location,0,0);
+    }
+    // A one-off royal charter is independent of the old automatic charter
+    // switch. It still uses the same supply, population and distance gates.
+    Launch pin(Survey world,IntPredicate veto,int x,int z,int purpose,int facing,boolean sign){
+        if(purpose<1||purpose>3||facing<0||facing>3)return Launch.NO_SITE;
+        var status=preparation(realms[0],true);
+        if(status!=Launch.READY)return status;
+        var found=world.exact(this,x,z,veto);
+        if(found==null)return Launch.NO_SITE;
+        return sign?launch(world,realms[0],found,purpose,facing):Launch.READY;
+    }
+    private Launch launch(Survey world,Realm r,Survey.Discovery d,int purpose,int facing){
         Town t=new Town(r.id,continent);t.id=towns.size()+1;
         assign(world,t,d,r.id);
+        if(purpose!=0){t.pinned=true;t.purpose=purpose;t.autonomy=2;t.azimuth=facing;}
         towns.add(t);r.launches++;
         r.next=turn+12+4*r.launches+dice(world,483+r.id,8)+(r.id==0?(loyalty>=85?-4:loyalty<55?8:0):0);
         travelled++;
@@ -642,6 +667,10 @@ public final class Expanse {
     }
     public String unsuitable(Survey world,Town t,String why,IntPredicate veto){
         if(!t.virgin()||t.invalidWork()||t.awaitingSite()||t.stage<1)return null;
+        if(t.pinned){
+            t.frozen=true;t.reason=why;t.frozenX=t.x;t.frozenY=t.y;t.frozenZ=t.z;
+            return t.name+"原址受阻，等待复核："+why;
+        }
         rejected.add(t.tile());t.reroutes++;t.reason=why;
         if(!relocate(world,t,veto)){
             t.frozen=true;
@@ -652,6 +681,7 @@ public final class Expanse {
     /** Retain the same charter, households, paid rank and work history.
      * A failed search neither rejects another tile nor creates a new party. */
     private boolean relocate(Survey world,Town t,IntPredicate veto){
+        if(t.pinned)return false;
         int main=t.fallen()?t.builder:t.occupier;
         t.relocating=true;
         var d=world.seek(this,main,t.id,veto);
@@ -856,14 +886,18 @@ public final class Expanse {
         if(rank>0&&(nation!=0||loyalty>=42)&&q.grain>34&&t.order>42&&t.residents<rank*2+3&&t.age%4==0){t.residents++;q.issue(2,0,0,"安家 "+t.name);}
         // A paid upgrade retains its rank and construction cursor. Do not
         // reserve another district or spend again while this one is held.
-        if(t.stage>=6||t.expansionPaused())return;
+        if(t.stage>=6||t.expansionPaused()||!t.permitsRank())return;
         int k=t.stage+1;
         if(contest(t.id)!=null||t.order<25){t.waiting=4;return;}
         t.waiting=q.need(k);if(t.waiting!=0){t.stalls++;return;}
         int rate=8+t.residents/3+(t.forest>=9?1:0)+(t.rock>=8?1:0);
         if(nation==0)rate=loyalty>=85?rate+3:loyalty<30?Math.max(1,rate/3):loyalty<55?Math.max(1,rate*2/3):rate;
+        // A founding brief changes work priority, never the stock balance.
+        if(t.purpose==1&&k==2||t.purpose==2&&k==3||t.purpose==3&&k==5)rate+=4;
         t.progress+=rate;
         if(t.progress>=DURATION[k]*10){
+            if(t.occupier==0&&t.autonomy==1&&t.commission!=k)t.allowance-=t.nextBill();
+            t.commission=0;
             q.pay(k);t.progress=0;t.stage=k;t.waiting=0;
             if(k==6)completed++;
             note(nation,-1,1,t,t.name+"筹备"+new String[]{"","","灌溉田庄","伐木场与石作坊","商铺和新民居","城门与哨楼","领主堡"}[k]);
@@ -1192,6 +1226,10 @@ public final class Expanse {
                t.name==null||t.censusNote==null||t.reason==null||t.biome<0||t.biome>=CLIMATES.length||
                !t.validMarch(migrants)||t.preserve.length>64||t.azimuth<0||t.azimuth>3||t.order<0||t.order>100||t.residents<0)
                throw new IllegalStateException("Bad charter "+t.id);
+            if(t.purpose<0||t.purpose>3||t.pinned!=(t.purpose!=0)||t.pinned&&(t.builder!=0||t.reroutes!=0||
+               t.originalX!=t.x||t.originalZ!=t.z)||t.autonomy<0||t.autonomy>2||t.allowance<0||t.allowance>1024||
+               (t.permittedRanks&~28)!=0||t.commission<0||t.commission>6)
+               throw new IllegalStateException("Bad building mandate "+t.id);
             if(t.hauls<0||t.loads==null||t.loads.length!=3)throw new IllegalStateException("Bad stores "+t.id);
             if(t.local==null||!t.local.valid()||t.seal<0||t.fallen()&&!t.local.empty())throw new IllegalStateException("Bad local account "+t.id);
             if(edition<9&&t.lord!=0)t.accounts.grant(turn);

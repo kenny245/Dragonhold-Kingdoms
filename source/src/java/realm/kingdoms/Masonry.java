@@ -86,10 +86,11 @@ final class Masonry {
         String message=front.sim.unsuitable(front.geo,t,cause,front.ledger::reserved);
         if(message==null)return;
         front.reserve();front.watch.court.map.refresh();front.changed();
+        if(t.pinned)return;
         front.announce(t.awaitingSite()?message:"原址遇到"+cause+"，"+message);
     }
     private boolean canTurn(Expanse.Town t){
-        return front.sim.continent&&t.virgin()&&!t.fallen()&&t.preserve.length==0&&!front.ledger.reserved(t.tile());
+        return !t.pinned&&front.sim.continent&&t.virgin()&&!t.fallen()&&t.preserve.length==0&&!front.ledger.reserved(t.tile());
     }
     // Each facing gets a fresh, sliced inspection of the very same charter.
     // The town's saved direction changes only after every column has passed.
@@ -231,6 +232,11 @@ final class Masonry {
     boolean reopen(Expanse.Town t,Charter plan,long now){
         if(!ready(t))return false;
         if(!t.frozen)return true;
+        if(t.pinned&&!t.surveyed){
+            if(now<review.getOrDefault(t.id,0L))return false;
+            review.put(t.id,now+200);
+            t.frozen=false;t.reason="";return true;
+        }
         if(!t.surveyed||t.base<0||t.made<0||t.made>=6||now<review.getOrDefault(t.id,0L))return false;
         review.put(t.id,now+40);
         var tasks=plan.phases.get(t.made+1);

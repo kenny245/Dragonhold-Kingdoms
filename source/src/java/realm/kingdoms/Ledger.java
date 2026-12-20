@@ -313,6 +313,13 @@ final class Ledger extends SavedData {
     boolean fresh(int cx,int cz){return pages.known(wild,cx,cz);}
     boolean reserved(int key){return key<0||occupied.get(key)||claims.any(key);}
     boolean newPlot(Expanse.Town t){
+        if(t.pinned){
+            for(int cx=(t.x-32)>>4;cx<=(t.x+31)>>4;cx++)for(int cz=(t.z-32)>>4;cz<=(t.z+31)>>4;cz++){
+                int tile=Survey.tile(cx<<4,cz<<4);
+                if(tile<0||occupied.get(tile)||!fresh(cx,cz))return false;
+            }
+            return true;
+        }
         if(occupied.get(t.tile()))return false;
         for(int i=-2;i<2;i++)for(int j=-2;j<2;j++)if(!fresh((t.x>>4)+i,(t.z>>4)+j))return false;
         return true;
