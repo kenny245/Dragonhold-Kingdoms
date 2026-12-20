@@ -55,6 +55,7 @@ public final class Compass {
                 ClientRegistry.registerKeyBinding(key);
                 inspect=new KeyMapping("key.dragonkingdoms.inspect",GLFW.GLFW_KEY_K,"key.categories.dragonkingdoms");
                 ClientRegistry.registerKeyBinding(inspect);
+                FieldWheel.registerKeys();
             });
         }
     }

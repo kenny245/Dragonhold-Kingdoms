@@ -16,7 +16,6 @@ import net.minecraftforge.client.event.*;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
-import net.minecraftforge.fml.event.lifecycle.FMLClientSetupEvent;
 import org.lwjgl.glfw.GLFW;
 import realm.kingdoms.*;
 import static realm.kingdoms.Army.*;
@@ -38,15 +37,10 @@ public final class FieldWheel extends Screen {
     private boolean combine;
     private static final int GOLD=0xffffcf67,TEXT=0xffffefd4,OFF=0xffe1c1a5;
     private FieldWheel(boolean hold){super(new TextComponent(words("command")));this.hold=hold;}
-    @Mod.EventBusSubscriber(value=Dist.CLIENT,bus=Mod.EventBusSubscriber.Bus.MOD,modid=Kingdoms.ID)
-    public static final class Setup {
-        @SubscribeEvent public static void ready(FMLClientSetupEvent event){
-            event.enqueueWork(()->{
-                key=new KeyMapping("key.dragonkingdoms.orders",GLFW.GLFW_KEY_V,"key.categories.dragonkingdoms");
-                toggle=new KeyMapping("key.dragonkingdoms.orders_toggle",GLFW.GLFW_KEY_UNKNOWN,"key.categories.dragonkingdoms");
-                ClientRegistry.registerKeyBinding(key);ClientRegistry.registerKeyBinding(toggle);
-            });
-        }
+    static void registerKeys(){
+        key=new KeyMapping("key.dragonkingdoms.orders",GLFW.GLFW_KEY_V,"key.categories.dragonkingdoms");
+        toggle=new KeyMapping("key.dragonkingdoms.orders_toggle",GLFW.GLFW_KEY_UNKNOWN,"key.categories.dragonkingdoms");
+        ClientRegistry.registerKeyBinding(key);ClientRegistry.registerKeyBinding(toggle);
     }
     private static boolean active(Minecraft mc){
         return mc.level!=null&&mc.level.dimension()==Level.OVERWORLD&&mc.player!=null&&mc.player.isAlive()
