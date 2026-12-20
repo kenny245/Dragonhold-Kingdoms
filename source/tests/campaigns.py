@@ -43,7 +43,7 @@ if options.contours:
     layouts=QA/'campaign-centres.csv'
     with layouts.open('w',encoding='utf8',newline='') as dest:
         csv.writer(dest,lineterminator='\n').writerows(before)
-compile_to([src/'CampaignChecks.java'],out,[jar,gson])
+compile_to([src/'CampaignChecks.java',src/'Provisioning.java'],out,[jar,gson])
 data=run([J17,'-Dfile.encoding=UTF-8','-Djava.awt.headless=true','-XX:ActiveProcessorCount=2','-Xmx420M',
           '-cp',os.pathsep.join(map(str,[out,jar,gson])),'realm.kingdoms.CampaignChecks',
           layouts,str(options.maps),str(options.watches)]).stdout
