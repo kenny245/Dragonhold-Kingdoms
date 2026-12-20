@@ -1,4 +1,10 @@
 {
+ "block.dragonkingdoms.granary": "Public granary",
+ "dragonkingdoms.depot.title": "%s · Store %s",
+ "dragonkingdoms.depot.hint": "Shift-click to donate. Shelves are sorted by material and crop. Hoppers cannot access these stores.",
+ "dragonkingdoms.depot.theft": "These stores belong to another realm. Witnesses can report theft.",
+ "dragonkingdoms.depot.closed": "This store is closed or being verified.",
+ "dragonkingdoms.depot.stock": "Bread %s, wheat %s, timber %s, stone %s. Reserved across stores: %s food, %s timber, %s stone.",
  "dragonkingdoms.start.notice": "Recommended world · Seven realms expand across a full continent",
  "dragonkingdoms.start.choose": "Northwind",
  "dragonkingdoms.start.selected": "Undo Northwind",

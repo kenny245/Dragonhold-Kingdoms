@@ -6,6 +6,7 @@ import com.google.gson.Gson;
 public final class StoresChecks {
     private static void check(boolean value){if(!value)throw new AssertionError();}
     public static void main(String[] args){
+        warehouses();
         var s=new Expanse.Stores();
         check(s.accept(1,12,"seed")==12&&s.accept(2,20,"seed")==20&&s.accept(3,16,"seed")==16);
         check(s.reserve("east",8,8,1)&&s.reserve("east",8,8,1));
@@ -24,5 +25,30 @@ public final class StoresChecks {
         for(int i=0;i<20000;i++)check(s.issue(1,0,0,"in transit")&&s.accept(1,1,"delivered")==1);
         check(s.grain==345&&s.history().size()==24&&s.revision()==40009);
         System.out.println("P5 Stores reservation, insufficient stock, partial intake, saved custody, replay and 20,000 handoffs PASS");
+    }
+    private static void warehouses(){
+        var s=new Expanse.Stores();
+        var a=s.warehouse.add(0,1L);var b=s.warehouse.add(0,2L);
+        check(s.warehouse.put(s,a,1,12,"arrival")==12);
+        check(s.warehouse.put(s,b,1,7,"arrival")==7);
+        check(s.grain==19&&s.warehouse.at(s,b,1)==7&&s.warehouse.at(s,a,1)==12);
+        check(s.reserve("project",15,0,0));
+        check(s.warehouse.take(s,b,1,5,"meal",false)==4&&s.held(1)==15);
+        check(s.warehouse.take(s,b,1,4,"requisition",true)==3&&!s.collect("project","stale"));
+        check(s.grain==12&&s.warehouse.at(s,b,1)==0&&s.warehouse.at(s,a,1)==12);
+        check(s.warehouse.put(s,b,1,8,"arrival")==8&&s.issue(15,0,0,"dispatch"));
+        check(s.warehouse.at(s,a,1)==0&&s.warehouse.at(s,b,1)==5);
+        int wheat=Warehouse.WHEAT;
+        check(s.warehouse.put(s,a,wheat,377,"occupied")==377);
+        check(s.warehouse.put(s,a,wheat,12,"first")==7);
+        var gson=new Gson();
+        s=gson.fromJson(gson.toJson(s),Expanse.Stores.class);
+        a=s.warehouse.find(1L);b=s.warehouse.find(2L);
+        check(s.valid()&&s.warehouse.take(s,a,wheat,377,"release",false)==377);
+        check(s.warehouse.put(s,a,wheat,5,"second")==5&&s.warehouse.at(s,a,wheat)==12);
+        check(s.warehouse.destroy(s,a)[wheat]==12&&s.warehouse.at(s,b,1)==5&&s.valid());
+        check(s.warehouse.destroy(s,a)[wheat]==0&&s.warehouse.add(0,1L)==null);
+        check(s.warehouse.destroy(s,b)[1]==5&&s.grain==0&&s.valid());
+        System.out.println("WH-02/04 partial 7+5, restart, two locations, reserved stock and single destruction PASS");
     }
 }

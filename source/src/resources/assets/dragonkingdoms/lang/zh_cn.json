@@ -1,4 +1,10 @@
 {
+ "block.dragonkingdoms.granary": "公粮仓",
+ "dragonkingdoms.depot.title": "%s · 公仓 %s",
+ "dragonkingdoms.depot.hint": "按住 Shift 点入库。按列分粮木石和作物。入库即交公，漏斗不可接入。",
+ "dragonkingdoms.depot.theft": "这是外邦公仓。擅自取物若被目击，可能遭到追捕。",
+ "dragonkingdoms.depot.closed": "公仓未开放或正在核对库存。",
+ "dragonkingdoms.depot.stock": "仓内面包 %s，小麦 %s，木 %s，石 %s。所属仓群已预留粮 %s、木 %s、石 %s。",
  "dragonkingdoms.start.notice": "推荐新世界 · 七国自动拓疆，开局即享完整大陆",
  "dragonkingdoms.start.choose": "龙冠新境 · 推荐",
  "dragonkingdoms.start.selected": "已选新境 · 撤销",

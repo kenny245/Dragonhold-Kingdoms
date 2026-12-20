@@ -1,0 +1,64 @@
+package realm.kingdoms;
+
+import java.util.*;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.entity.*;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.item.*;
+import net.minecraft.world.level.block.*;
+import net.minecraft.world.phys.AABB;
+import static realm.kingdoms.ForgeCheck.say;
+import static realm.kingdoms.FrontierWorld.*;
+import static realm.kingdoms.Warehouse.*;
+
+final class ProvisionChecks {
+    static void run(Scenario s)throws Exception{
+        var x=new FrontierWorld(s);x.prepare(X,Z,4);x.base();x.terrain();
+        var w=x.w;var p=x.hero;var r=x.m.realms[0];
+        var pos=new BlockPos(X-14,Y,Z+1);
+        p.moveTo(X-14+.5,Y,Z+.5,0,0);
+        s.ok(Provision.register(w,0,pos),"register public store");
+        var a=Granary.at(x.f,pos);
+        s.ok(a!=null&&a.reachable(p),"confirmed store access");
+        s.ok(a.store().put(r,a.bay(),WHEAT,12,"shipment")==12,"12 physical wheat");
+        var privateChest=pos.east();
+        w.setBlock(privateChest,Blocks.CHEST.defaultBlockState(),3);
+        s.ok(!Provision.register(w,0,privateChest)&&Granary.at(x.f,privateChest)==null,"private chest excluded");
+        s.ok(w.getBlockEntity(pos)==null,"no parallel inventory or hopper access");
+        var menu=new Granary.Menu(1,p.getInventory(),a);
+        s.ok(menu.getSlot(3).getItem().getCount()==12&&menu.getSlot(3).getItem().is(Items.WHEAT),"see raw wheat");
+        menu.clicked(3,0,ClickType.QUICK_MOVE,p);
+        s.ok(a.count(WHEAT)==0&&p.getInventory().countItem(Items.WHEAT)==12,"withdraw with shift");
+        s.ok(r.grain==80,"wheat never counted as bread");
+        int index=-1;
+        for(int i=54;i<90;i++)if(menu.getSlot(i).getItem().is(Items.WHEAT))index=i;
+        s.ok(index>=54,"player received actual wheat");
+        menu.clicked(index,0,ClickType.QUICK_MOVE,p);
+        s.ok(a.count(WHEAT)==12&&p.getInventory().countItem(Items.WHEAT)==0,"donate with shift");
+        menu.clicked(3,0,ClickType.SWAP,p);
+        s.ok(a.count(WHEAT)==0&&p.getInventory().getItem(0).is(Items.WHEAT),"hotbar transfer");
+        menu.clicked(3,0,ClickType.SWAP,p);
+        s.ok(a.count(WHEAT)==12&&p.getInventory().getItem(0).isEmpty(),"hotbar deposit");
+        menu.clicked(3,1,ClickType.PICKUP,p);
+        s.ok(menu.getCarried().getCount()==6&&a.count(WHEAT)==6,"split real stack");
+        menu.clicked(3,0,ClickType.PICKUP,p);
+        s.ok(menu.getCarried().isEmpty()&&a.count(WHEAT)==12,"return half");
+        r.reserve("order",70,0,0);menu.broadcastChanges();
+        menu.clicked(0,0,ClickType.QUICK_MOVE,p);
+        s.ok(r.physical(BREAD)==16&&r.grain==16&&!r.collect("order","stale"),"withdraw invalidates reservation");
+        s.ok(p.getInventory().countItem(Items.BREAD)==64,"bread 80-64=16");
+        s.ok(r.issue(16,0,0,"army"),"dispatch last 16");
+        menu.clicked(0,0,ClickType.QUICK_MOVE,p);
+        s.ok(p.getInventory().countItem(Items.BREAD)==64&&menu.getSlot(0).getItem().isEmpty(),"stale chest cannot collect twice");
+        p.moveTo(X+10,Y+1,Z,0,0);
+        menu.clicked(3,0,ClickType.QUICK_MOVE,p);
+        s.ok(!menu.stillValid(p)&&a.count(WHEAT)==12,"cannot spend remotely");
+        w.removeBlock(pos,false);
+        int drops=w.getEntitiesOfClass(ItemEntity.class,new AABB(pos).inflate(3)).stream()
+            .filter(it->it.getItem().is(Items.WHEAT)).mapToInt(it->it.getItem().getCount()).sum();
+        s.ok(drops==12&&a.bay().broken&&a.count(WHEAT)==0,"one physical drop on removal");
+        s.ok(!Provision.register(w,0,pos)&&w.getBlockState(privateChest).is(Blocks.CHEST),"replacement cannot restore goods");
+        say("P5 WH-01..03 Forge physical stacks, nearby only, split, hotbar, shift, reservation, no double spend and destruction PASS "+s.checks);
+    }
+}

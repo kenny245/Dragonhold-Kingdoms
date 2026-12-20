@@ -78,7 +78,9 @@ public final class Expanse {
         // the store but is no longer spendable by another order (including meals).
         public int grain,wood,stone,treasury;
         private Map<String,int[]> reserved=new LinkedHashMap<>();
+        private Map<String,Long> collection=new LinkedHashMap<>();
         private long serial;
+        final Warehouse warehouse=new Warehouse();
         private List<String> receipts=new ArrayList<>();
         public long revision(){return serial;}
         public List<String> history(){return Collections.unmodifiableList(receipts);}
@@ -104,7 +106,7 @@ public final class Expanse {
         public boolean issue(int food,int timber,int rock,String reason){
             if(!enough(food,timber,rock)||reason==null||reason.isBlank())return false;
             if((food|timber|rock)==0)return true;
-            grain-=food;wood-=timber;stone-=rock;
+            receive(1,-food);receive(2,-timber);receive(3,-rock);
             record(reason+"  粮 -"+food+" 木 -"+timber+" 石 -"+rock);
             return true;
         }
@@ -127,16 +129,48 @@ public final class Expanse {
             record("预留 "+ticket+"  粮 "+food+" 木 "+timber+" 石 "+rock);
             return true;
         }
+        boolean canCollect(String ticket,Warehouse.Bay bay){
+            int[] need=reserved.get(ticket);
+            if(need==null||bay.broken||!warehouse.bays.contains(bay))return false;
+            for(int i=1;i<=3;i++){
+                int total=need[i-1];
+                for(var e:collection.entrySet())if(e.getValue()==bay.at&&!e.getKey().equals(ticket))
+                    total+=reserved.get(e.getKey())[i-1];
+                if(total>warehouse.at(this,bay,i))return false;
+            }
+            return true;
+        }
+        boolean bind(String ticket,Warehouse.Bay bay){
+            if(!canCollect(ticket,bay))return false;
+            collection.put(ticket,bay.at);return true;
+        }
+        boolean pendingAt(long pos){return collection.containsValue(pos);}
         public boolean collect(String ticket,String reason){
             if(reason==null||reason.isBlank())return false;
+            Long source=collection.get(ticket);
+            if(source!=null){
+                var bay=warehouse.find(source);
+                if(bay==null||!canCollect(ticket,bay))return false;
+                warehouse.collected(bay,reserved.get(ticket));
+                collection.remove(ticket);
+            }
             int[] batch=reserved.remove(ticket);
             if(batch==null)return false;
+            for(int i=1;i<=3;i++)warehouse.reconcile(this,i);
             record(reason+" "+ticket+"  粮 -"+batch[0]+" 木 -"+batch[1]+" 石 -"+batch[2]);
             return true;
+        }
+        void revoke(int item,int count){
+            if(amount(item)>=count)return;
+            for(String ticket:new ArrayList<>(reserved.keySet())){
+                if(reserved.get(ticket)[item-1]>0)release(ticket);
+                if(amount(item)>=count)return;
+            }
         }
         public boolean release(String ticket){
             int[] batch=reserved.remove(ticket);
             if(batch==null)return false;
+            collection.remove(ticket);
             grain+=batch[0];wood+=batch[1];stone+=batch[2];
             record("解订 "+ticket);
             return true;
@@ -160,15 +194,18 @@ public final class Expanse {
             return switch(role){case 1->GRAIN_CAP;case 2->WOOD_CAP;case 3->STONE_CAP;default->GOLD_CAP;}-physical(role);
         }
         void receive(int role,int amount){
+            if(role<1||role>4||amount>room(role)||amount< -amount(role))throw new IllegalStateException("Invalid balance");
             switch(role){
                 case 1->grain+=amount;
                 case 2->wood+=amount;
                 case 3->stone+=amount;
                 default->treasury+=amount;
             }
+            if(amount<0)warehouse.reconcile(this,role);
         }
         boolean valid(){
-            if(serial<0||receipts==null||receipts.size()>24||reserved==null||reserved.size()>1020)return false;
+            if(warehouse==null||serial<0||receipts==null||receipts.size()>24||reserved==null||reserved.size()>1020||
+                collection==null||!reserved.keySet().containsAll(collection.keySet())||collection.containsValue(null))return false;
             for(var entry:reserved.entrySet()){
                 int[] batch=entry.getValue();
                 if(entry.getKey()==null||entry.getKey().isBlank()||entry.getKey().length()>128||
@@ -176,7 +213,7 @@ public final class Expanse {
                 for(int n:batch)if(n<0||n>GRAIN_CAP)return false;
             }
             for(int job=1;job<=4;job++)if(amount(job)<0||room(job)<0)return false;
-            return true;
+            return warehouse.valid(this);
         }
     }
     public static final class Realm extends Stores {
