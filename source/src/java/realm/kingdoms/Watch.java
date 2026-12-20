@@ -36,7 +36,8 @@ public final class Watch {
     int playerCursor,postBudget,settleBudget;
     Frontier frontier;
     final Court court;
-    private final String unavailable;
+    final String unavailable;
+    static Watch running(ServerLevel level){return live!=null&&live.world==level?live:null;}
     static Frontier border(ServerLevel w){return live!=null&&live.world==w?live.frontier:null;}
     static boolean foes(Level world,int a,int b){
         var f=world instanceof ServerLevel w?border(w):null;
@@ -64,6 +65,7 @@ public final class Watch {
         String condition="";
     }
     static void bind(){
+        if(Inspector.ENABLED)Inspector.bind();
         var f=MinecraftForge.EVENT_BUS;
         f.addListener(Watch::tick);f.addListener(Watch::stop);
         f.addListener(Watch::logout);
@@ -119,6 +121,7 @@ public final class Watch {
             com.mojang.logging.LogUtils.getLogger().error("Dragonhold paused; cannot read {}",unavailable);
         }
         if(frontier!=null)Life.outlying(this);
+        if(Inspector.ENABLED)Observation.attach(this);
         patrolRng=new Random(w.getSeed()^w.getGameTime());
     }
     public static boolean validTrade(ServerPlayer player,net.minecraft.world.inventory.MerchantMenu menu){

@@ -45,6 +45,7 @@ public final class ForgeCheck {
                 case "crownHarvest" -> HarvestChecks.run(new Scenario(server,w));
                 case "crownGuild" -> GuildPlay.run(new Scenario(server,w));
                 case "crownFieldStart","crownFieldTravel","crownFieldFinish" -> FarmReturn.run(new Scenario(server,w),phase);
+                case "crownInspect" -> InspectorChecks.run(new Scenario(server,w));
                 case "crownStores" -> ProvisionChecks.run(new Scenario(server,w));
                 case "crownWorks" -> BuildingChecks.run(new Scenario(server,w));
                 case "crownTalk" -> ParleyChecks.run(new Scenario(server,w));

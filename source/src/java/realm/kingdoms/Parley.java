@@ -108,6 +108,7 @@ final class Parley {
         var page=new Page(session,token(),from,v.getId(),v.getUUID(),actions,site,
             at==null?"":clip(at.label(),48),reply,clip(story,200),plan==null?0:plan.given(),plan==null?0:plan.count(),
             plan==null?0:plan.received(),new Tray(p).total(),id);
+        if(Inspector.ENABLED)Observation.reply(page,c.time());
         if(!blocked)visits.put(p,new Visit(page,c.time()+LIFETIME,seal(c,site),plan));
         else visits.remove(p);
         return page;

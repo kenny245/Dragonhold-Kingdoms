@@ -155,6 +155,14 @@ final class Census extends SavedData {
         homes.remove(k);empty.put(k,now);setDirty();
         return true;
     }
+    int unverifiedAt(int site){
+        int count=0;
+        for(int k=settled.nextSetBit(0);k>=0;k=settled.nextSetBit(k+1)){
+            int at=ResidentIndex.fixed(k)?k/ResidentIndex.STRIDE:ResidentIndex.border(k)?Justice.FRONTIER+(k-512)/8:-1;
+            if(at==site&&unknown(k))count++;
+        }
+        return count;
+    }
     boolean unknown(){
         for(int s=settled.nextSetBit(0);s>=0;s=settled.nextSetBit(s+1))
             if((ResidentIndex.fixed(s)||ResidentIndex.border(s))&&unknown(s))return true;
