@@ -72,20 +72,25 @@ def converted(path, expected):
     return out
 
 
-def write_new(path, data):
+def write_new(path, data, *, publish=True):
     path.parent.mkdir(parents=True,exist_ok=True)
+    expected=hashlib.sha256(data).hexdigest()
     if path.exists():
-        if digest(path) != hashlib.sha256(data).hexdigest():
+        if digest(path) != expected:
             raise ValueError('Existing partial file differs: '+str(path))
-        return
+        return path
     temp=path.with_name(path.name+'.p5-writing')
-    with temp.open('xb') as stream:
-        stream.write(data)
-        stream.flush()
-        os.fsync(stream.fileno())
-    if digest(temp)!=hashlib.sha256(data).hexdigest():
-        raise OSError('Copy did not verify: '+str(temp))
+    if not temp.exists():
+        with temp.open('xb') as stream:
+            stream.write(data)
+            stream.flush()
+            os.fsync(stream.fileno())
+    if temp.is_symlink() or not temp.is_file() or digest(temp)!=expected:
+        raise OSError('Incomplete staging file. Keep the original, use a fresh output: '+str(temp))
+    if not publish:
+        return temp
     temp.rename(path)
+    return path
 
 
 def prepare(source, target, stop=None):
@@ -109,8 +114,10 @@ def prepare(source, target, stop=None):
         if (dst/'level.dat').exists():
             raise FileExistsError('Completed copy will not be modified: '+str(dst))
         previous=manifest(dst)
-        if previous.keys()-files.keys():
-            raise FileExistsError('Unexpected files in partial output. Choose a fresh path.')
+        for key in previous.keys()-files.keys():
+            original=key.removesuffix('.p5-writing')
+            if original==key or original not in files or original in previous:
+                raise FileExistsError('Unexpected files in partial output. Choose a fresh path.')
     else:
         dst.mkdir(parents=True)
         write_new(journal,job)
@@ -127,16 +134,26 @@ def prepare(source, target, stop=None):
         write_new(dst/key,data)
         if key in groups and stop=='transferred':
             return
+    # Check the complete unpublished copy, including the staged level header.
+    # A crash at this point leaves no world that can be entered by mistake.
+    staged={}
+    for name in ('level.dat','level.dat_old'):
+        if name in files:
+            staged[name]=write_new(dst/name,(src/name).read_bytes(),publish=False)
+            if digest(staged[name])!=files[name]:
+                raise ValueError('Changed level header during copy')
+    result=audit(dst,level_file=staged['level.dat'])
+    expected={uid:(('human' if row[0]=='ready' else row[0]),*row[1:]) for uid,row in info['people'].items()}
+    if (result['conflicts'] or result['people']!=expected or info['version']!=result['version'] or
+            info['market']!=result['market'] or info['economy']!=result['economy']):
+        raise ValueError('Verification failed before publication. Retain original world.')
     if manifest(src)!=files:
         raise ValueError('Source changed while open, close the game and retry with a fresh target')
     if stop=='verified':
         return
-    write_new(dst/'level.dat',(src/'level.dat').read_bytes())
-    if 'level.dat_old' in files:
-        write_new(dst/'level.dat_old',(src/'level.dat_old').read_bytes())
-    result=audit(dst)
-    if result['conflicts'] or result['counts'].get('ready') or info['economy']!=result['economy']:
-        raise ValueError('Verification failed. Retain original world.')
+    for name in ('level.dat_old','level.dat'):
+        if name in staged and staged[name]!=dst/name:
+            staged[name].rename(dst/name)
     return sum(map(len,groups.values())),result['counts']
 
 
