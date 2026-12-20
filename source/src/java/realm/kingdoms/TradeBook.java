@@ -320,7 +320,7 @@ final class TradeBook {
         if(t.shelf==null)return true;
         var r=t.receipt;
         var key=t.shelf.key();
-        if(key.keeper()!=null&&!stock.traders.containsKey(key.keeper())&&
+        if(key.keeper()!=null&&(!stock.traders.containsKey(key.keeper())||stock.traders.get(key.keeper()).post.isEmpty())&&
             !stock.admit(key.keeper(),"keeper/"+key.keeper(),r.site,r.stall,r.origin,t.shelf.line().services()))return false;
         return stock.covers(key,t.shelf.line(),r.lots,r.debit,r.tax);
     }

@@ -127,7 +127,7 @@ final class Stockroom {
         var existing=traders.get(id);
         UUID prior=posts.get(post);
         if(prior!=null&&!prior.equals(id)){
-            if(existing!=null)return false;
+            if(existing!=null||retired.size()>=MAX_BINS)return false;
             transfer(prior,id,traders.get(prior));return true;
         }
         var shop=existing;
@@ -230,7 +230,11 @@ final class Stockroom {
         Bin bin=key.keeper==null?bins.get(key):personal.getOrDefault(key.keeper,Map.of()).get(origin+"/"+key.id);
         if(bin==null&&key.keeper!=null)bin=bins.get(old);
         if(bin!=null&&bin.origin!=origin)throw new IllegalStateException("Merchandise origin changed");
-        if(bin!=null&&turn<bin.due)return new Shelf(key,bin);
+        if(bin!=null&&turn<bin.due){
+            if(line.kind()!=Kind.ORDER&&bin.shortage!=shortage)
+                bin=new Bin(origin,bin.left,bin.opened,bin.due,shortage);
+            return new Shelf(key,bin);
+        }
         if(line.kind()==Kind.ORDER){
             var fresh=new Shelf(key,new Bin(origin,line.limit(),turn,Math.addExact(turn,term(distance)),shortage));
             // A published order fixes both terms and expiry on observation.
