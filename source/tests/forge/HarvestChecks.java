@@ -127,6 +127,44 @@ final class HarvestChecks {
         say("P5 PRD-01 12 mature wheat natural drops, first cut "+cut+" ticks, all replanted, remaining seed "+a.count(SEED)+
             ", player withdrew "+removed+", baked "+expected+", after one meal "+r.grain);
     }
+    private void reseed(){
+        var w=s.w;var p=new BlockPos(0,y,1);
+        w.removeBlock(depot,false);s.hero.getInventory().clearContent();
+        var r=f.sim.realms[1]=new Expanse.Realm(1);
+        s.ok(Provision.register(w,1,depot),"restored seed store");
+        f.ledger.harvest=new Harvest();
+        plant(p,7);
+        w.setBlock(p.below(),Blocks.FARMLAND.defaultBlockState().setValue(FarmBlock.MOISTURE,7),2);
+        step();step();
+        var l=f.ledger.harvest.carriers.get(worker.getUUID());
+        s.ok(l.goods[WHEAT]==1&&w.getBlockState(p).isAir(),"one cut before interrupted replant");
+        // The frontier ledger was written but the chunk still has the ripe
+        // preimage. Restore only the block, never manufacture a second sack.
+        var saved=f.ledger.save(new net.minecraft.nbt.CompoundTag()).getByteArray("Production");
+        w.setBlock(p,((CropBlock)Blocks.WHEAT).getStateForAge(7),2);
+        var h=f.ledger.harvest=Harvest.read(saved);
+        h.fields.add(3,p,WHEAT);
+        h.land.apply(f,w.getChunk(p.getX()>>4,p.getZ()>>4));
+        l=h.carriers.get(worker.getUUID());
+        s.ok(w.getBlockState(p).isAir()&&l.goods[WHEAT]==1,"ledger ahead of old crop recovered");
+        // Isolate the missing-seed path whether or not the normal harvest
+        // dropped extra seed. The controlled handoff goes to the test player.
+        int seed=l.goods[SEED];
+        if(seed>0){
+            s.hero.getInventory().setItem(10,new ItemStack(Items.WHEAT_SEEDS,seed));
+            l.goods[SEED]=0;
+        }
+        for(int i=0;i<8;i++)step();
+        var a=Granary.at(f,depot);
+        s.ok(w.getBlockState(p).isAir()&&a.count(WHEAT)==1&&a.count(SEED)==0,"no free sowing or duplicate wheat");
+        s.hero.getInventory().setItem(9,new ItemStack(Items.WHEAT_SEEDS));
+        new Granary.Menu(1,s.hero.getInventory(),a).clicked(54,0,ClickType.QUICK_MOVE,s.hero);
+        s.ok(a.count(SEED)==1&&s.hero.getInventory().countItem(Items.WHEAT_SEEDS)==seed,"one donated seed");
+        for(int i=0;i<8&&w.getBlockState(p).isAir();i++)step();
+        s.ok(w.getBlockState(p).is(Blocks.WHEAT)&&w.getBlockState(p).getValue(CropBlock.AGE)==0&&
+            a.count(SEED)==0&&a.count(WHEAT)==1&&h.empty.isEmpty(),"same gap takes one real seed");
+        say("P5 AGR-04 ledger ahead of chunk, no seed, donation, resumed sowing with one loaf input still real PASS");
+    }
     private void protect(){
         var w=s.w;var point=new BlockPos(0,y,-1);
         f.ledger.harvest=new Harvest();plant(point,7);
@@ -145,6 +183,7 @@ final class HarvestChecks {
         var fixture=new HarvestChecks(s);
         for(int take:new int[]{0,3,12})fixture.batch(take,false);
         for(int take:new int[]{0,3})fixture.batch(take,true);
+        fixture.reseed();
         fixture.protect();
     }
 }
