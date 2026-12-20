@@ -1,4 +1,7 @@
 package realm.kingdoms;
+import net.minecraft.world.entity.npc.VillagerData;
+import net.minecraft.world.entity.npc.Villager;
+import net.minecraft.world.entity.Entity;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.ai.village.poi.PoiTypes;
@@ -12,6 +15,12 @@ public final class Scriptorium {
     private static final ResourceLocation SCRIBE=ResourceLocation.tryParse("iceandfire:scribe");
     private static final ResourceLocation DESK=ResourceLocation.tryParse("iceandfire:lectern");
     private Scriptorium(){}
+    /** Both generations can have a profession. A zombie villager also
+     * holds VillagerData, but is never a resident or a keeper. */
+    public static VillagerData profile(Entity actor){
+        if(actor instanceof Human h)return h.getVillagerData();
+        return actor instanceof Villager v?v.getVillagerData():null;
+    }
     public static boolean isScribe(VillagerProfession profession){
         return SCRIBE.equals(BuiltInRegistries.VILLAGER_PROFESSION.getKey(profession));
     }

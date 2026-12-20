@@ -68,7 +68,7 @@ final class Parley {
         if(Human.guard(v))flags|=GUARD;
         if(watchable(v))flags|=CIVIL;
         if(commands(c,p,v,at))flags|=ORDERS;
-        if(civilian(v)&&Commerce.market(c.world).canOffer(c,p,(Villager)v))flags|=TRADE;
+        if(civilian(v)&&Commerce.market(c.world).canOffer(c,p,v))flags|=TRADE;
         return flags;
     }
     private static String clip(String s,int limit){

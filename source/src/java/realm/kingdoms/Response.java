@@ -173,6 +173,8 @@ final class Response {
                 }
                 if(m instanceof Human u&&u.crew())u.relay(next,gate.label());
                 else if(m instanceof Human r&&r.guard())r.order.assign(r,RELAY,next,now+36);
+                else if(m instanceof Human h)
+                    h.getNavigation().moveTo(next.getX()+.5,next.getY(),next.getZ()+.5,1.05);
                 else if(m instanceof AbstractVillager v&&!v.isTrading()){
                     if(v instanceof Villager citizen)citizen.getBrain().setMemoryWithExpiry(MemoryModuleType.WALK_TARGET,
                         new WalkTarget(next,.98f,1),38L);
@@ -322,7 +324,7 @@ final class Response {
         // residents already loaded across the city, in small rotating cohorts.
         var district=s.bell&&s.gate==0?new AABB(-312,world.getMinBuildHeight(),-312,313,world.getMaxBuildHeight(),313):
                 new AABB(s.noise).inflate(radius,30,radius);
-        var bodies=world.getEntitiesOfClass(LivingEntity.class,district,e->e instanceof AbstractVillager&&!Human.guard(e));
+        var bodies=world.getEntitiesOfClass(LivingEntity.class,district,e->Court.citizen(e)&&!Human.guard(e));
         final int offset=rotate*13;
         bodies.sort(Comparator.comparingInt((LivingEntity e)->fresh&&e.isBaby()?0:s.injured.contains(e.getUUID())?1:
                 fresh?2:Math.floorMod(e.getId()*7919-offset*501,257)));
@@ -355,8 +357,8 @@ final class Response {
         rotate++;
     }
     private BlockPos shelter(LivingEntity v,BlockPos origin,boolean serious){
-        if(v instanceof Villager a&&serious){
-            var home=a.getBrain().getMemory(MemoryModuleType.HOME);
+        if(serious&&Scriptorium.profile(v)!=null){
+            var home=v.getBrain().getMemory(MemoryModuleType.HOME);
             if(home.isPresent()){
                 BlockPos bed=home.get().pos();
                 if(bed.distSqr(origin)>=36&&bed.distToCenterSqr(v.position())<22*22&&Watch.loaded(world,bed,8))

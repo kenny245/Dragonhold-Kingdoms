@@ -25,15 +25,12 @@ import net.minecraft.util.Mth;
 import net.minecraftforge.network.NetworkHooks;
 import net.minecraft.network.protocol.Packet;
 
-import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.fml.DistExecutor;
 
-/** One human type. The vanilla villager superclass preserves the exact original
- * inventory, offers, POIs, age, equipment, effects and mod capability hooks.
- * Its job-seeking/harvesting brain is not ticked: only one duty can steer. */
-public final class Human extends Villager implements Uniform {
+/** One registered entity. Switching duty never replaces the body. */
+public final class Human extends HumanBase implements Uniform {
     private static final int WATCH=512, CREW=1024;
     People.Person person;
     long ticket;
@@ -502,7 +499,6 @@ public final class Human extends Villager implements Uniform {
         Life.depart(this);
         super.onRemovedFromWorld();
     }
-    @Override public boolean canBreed(){return false;} // household births own the food and housing checks
     @Override public boolean wantsToPickUp(ItemStack stack){return false;}
     @Override public void addAdditionalSaveData(CompoundTag tag){
         super.addAdditionalSaveData(tag);

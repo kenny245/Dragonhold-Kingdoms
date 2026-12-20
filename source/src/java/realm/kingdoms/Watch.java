@@ -80,7 +80,9 @@ public final class Watch {
         // Arrival is never sufficient evidence to grant a vacant household.
         f.addListener(net.minecraftforge.eventbus.api.EventPriority.LOWEST,false,
             net.minecraftforge.event.entity.EntityJoinLevelEvent.class,e->{
-                if(e.loadedFromDisk()&&e.getLevel() instanceof ServerLevel w&&e.getEntity() instanceof net.minecraft.world.entity.npc.Villager v&&
+                if(!(e.getLevel() instanceof ServerLevel w))return;
+                if(e.getEntity() instanceof Mob mob)CitizenTarget.attach(mob);
+                if(e.loadedFromDisk()&&e.getEntity() instanceof LivingEntity v&&Scriptorium.profile(v)!=null&&
                     ResidentIndex.site(v.getPersistentData())>=3&&live!=null&&live.court!=null&&live.world==w.getServer().overworld())
                     live.book.residence(v);
             });
@@ -221,7 +223,7 @@ public final class Watch {
             }
             if(v instanceof Human human)Life.died(this,human,now);
             if(frontier!=null)frontier.casualty(v,entry.getValue().getSource());
-            else if(v instanceof net.minecraft.world.entity.npc.Villager resident)book.death(resident,now);
+            else if(Scriptorium.profile(v)!=null)book.death(v,now);
         }
     }
     private void dispatch(){

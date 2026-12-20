@@ -12,7 +12,7 @@ import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 
-/** Slot and occupant identities persist independently of chunk visibility. Villager identities, trades and brains remain vanilla. */
+/** Slot and occupant identities persist independently of chunk visibility. */
 final class Census extends SavedData {
     static final String KEY="dragonkingdoms";
     private final BitSet settled=new BitSet();
@@ -43,7 +43,7 @@ final class Census extends SavedData {
         for(int k=start;k<start+ResidentIndex.STRIDE;k++)if(id.equals(homes.get(k)))return k;
         return -1;
     }
-    private int identify(Villager v){
+    private int identify(LivingEntity v){
         int slot=ResidentIndex.slot(v);
         if(slot>=0)return slot;
         var data=v.getPersistentData();
@@ -53,7 +53,7 @@ final class Census extends SavedData {
         return known;
     }
     /** A tag locates the record. Only the current occupant's UUID proves membership. */
-    int residence(Villager v){
+    int residence(LivingEntity v){
         var data=v.getPersistentData();
         if(data.contains("DragonholdLot")){
             String lot=data.getString("DragonholdLot");
@@ -121,7 +121,7 @@ final class Census extends SavedData {
         }
         return status;
     }
-    void adopt(Villager v){
+    void adopt(LivingEntity v){
         if(v.getPersistentData().contains("DragonholdLot")){
             String lot=v.getPersistentData().getString("DragonholdLot");
             if(v.isAlive()&&validAddress(lot)&&lot.startsWith("1/"+ResidentIndex.site(v.getPersistentData())+"/")&&
@@ -136,7 +136,7 @@ final class Census extends SavedData {
             settled.set(slot);homes.put(slot,v.getUUID());empty.remove(slot);setDirty();
         }
     }
-    boolean death(Villager v,long now){
+    boolean death(LivingEntity v,long now){
         if(!v.isDeadOrDying())return false;
         if(v.getPersistentData().contains("DragonholdLot")){
             String lot=v.getPersistentData().getString("DragonholdLot");
@@ -391,7 +391,6 @@ final class Census extends SavedData {
         if(poi.take(station,(a,at)->job.equals(at),job,1).isEmpty()){poi.release(home);return false;}
         v.getBrain().setMemory(MemoryModuleType.HOME,GlobalPos.of(Level.OVERWORLD,home));
         v.getBrain().setMemory(MemoryModuleType.JOB_SITE,GlobalPos.of(Level.OVERWORLD,job));
-        v.refreshBrain(w);
         if(!w.addFreshEntity(v)){poi.release(home);poi.release(job);return false;}
         if(lot!=null)leases.put(lot,new Lease(v.getUUID(),0));
         else{settled.set(slot);homes.put(slot,v.getUUID());empty.remove(slot);}
@@ -402,9 +401,10 @@ final class Census extends SavedData {
     void reconcile(ServerLevel w,Expanse.Town t,Charter plan){
         Site site=Charter.base(t);
         int block=512+t.id*8;
-        var citizens=w.getEntitiesOfClass(Villager.class,new net.minecraft.world.phys.AABB(site.at(0,0,0)).inflate(37));
+        var citizens=w.getEntitiesOfClass(AgeableMob.class,new net.minecraft.world.phys.AABB(site.at(0,0,0)).inflate(37),
+            e->Scriptorium.profile(e)!=null);
         for(var v:citizens){
-            if(!v.isAlive()||v.isBaby()||v.isTrading())continue;
+            if(!v.isAlive()||v.isBaby()||v instanceof Villager trader&&trader.isTrading())continue;
             int slot=v.getPersistentData().getInt("DragonholdSettler");
             if(slot<block||slot>=block+plan.homes.size()||!settled.get(slot))continue;
             var b=plan.homes.get(slot-block).home();
@@ -419,7 +419,7 @@ final class Census extends SavedData {
               ||t.held(work.getX()-t.x,work.getZ()-t.z))continue;
             var role=Scriptorium.profession(b.job(),w.getBlockState(work).getBlock());
             var station=role.heldJobSite();
-            if(v.getVillagerData().getProfession()==role&&PoiTypes.forState(w.getBlockState(work)).filter(station).isPresent()
+            if(Scriptorium.profile(v).getProfession()==role&&PoiTypes.forState(w.getBlockState(work)).filter(station).isPresent()
               &&poi.exists(work,station)&&poi.take(station,(a,at)->work.equals(at),work,1).isPresent())
                 brain.setMemory(MemoryModuleType.JOB_SITE,GlobalPos.of(Level.OVERWORLD,work));
         }
