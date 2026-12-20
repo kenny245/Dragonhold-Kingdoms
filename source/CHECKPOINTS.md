@@ -1,5 +1,9 @@
 # Dragonhold Kingdoms · 正式版与源码记录 / Release and source history
 
+## 正式版 · [v1.3.2](https://github.com/kenny245/Dragonhold-Kingdoms/releases/tag/v1.3.2) · 龙冠魔典与实景营建 / Dragonhold Codex and building previews
+
+合入 [#16](https://github.com/kenny245/Dragonhold-Kingdoms/pull/16) 和 [#17](https://github.com/kenny245/Dragonhold-Kingdoms/pull/17)。两版沿用 1.3.0 的王国账本与通信协议。更新后首次进入会记录个人领书标记。按原游戏版本备份后替换模组即可。[修复、图形复测和回退](RELEASE-1.3.2.md) · [校验清单](../SHA256SUMS)
+
 ## 正式版 · [v1.3.0](https://github.com/kenny245/Dragonhold-Kingdoms/releases/tag/v1.3.0) · 众生 / Living Realms
 
 从 1.2.54 接续战时司法、守军和冰火传说城防。由同一个人承接职业、家庭、工作货物和服役。商铺要进货，离城后的公田仍受劳力、种子和通路约束。新设划区营建与王室钱箱，远征队可护送物资、换将或撤军。[完整验证记录](RELEASE-1.3.md)区分规则、无头 Forge、图形客户端及跨进程恢复。[PR #11](https://github.com/kenny245/Dragonhold-Kingdoms/pull/11) 的中英文词条与界面建议按游戏中的实际条件接入。

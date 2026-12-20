@@ -1,4 +1,4 @@
-"""Dragonhold 1.3.0 optional file picker. All world changes stay in a new sibling folder."""
+"""Dragonhold 1.3.2 optional file picker. All world changes stay in a new sibling folder."""
 from pathlib import Path
 import sys
 
@@ -15,7 +15,7 @@ def main():
     from tkinter import filedialog, messagebox
     window = tk.Tk()
     window.withdraw()
-    title = "龙冠诸国 1.3.0 · Upgrade a world copy"
+    title = "龙冠诸国 1.3.2 · Upgrade a world copy"
     try:
         from prepare_citizens import prepare
         chosen = sys.argv[1] if len(sys.argv) == 2 else filedialog.askdirectory(
