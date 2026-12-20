@@ -237,11 +237,13 @@ public final class SandTable extends AtlasCanvas {
         if(r==null){mid(g,words("no_report"),259,122,300,MUTE);return;}
         people(g);
         btn(g,272,41,32,"‹",false,()->moveReport(-1));
-        mid(g,words("report",r.id(),r.battle()),383,46,148,OakTheme.INK_GOLD);
+        mid(g,r.battle()>0?words("report",r.id(),r.battle()):words("report_only",r.id()),383,46,148,OakTheme.INK_GOLD);
         btn(g,462,41,32,"›",false,()->moveReport(1));
         text(g,words("duty."+r.duty())+" · "+r.objective()+" · "+words("stage."+r.stage()),273,62,219,INK);
         text(g,words("position",r.x(),r.z(),r.last()),273,75,219,MUTE);
-        text(g,words("result."+r.result()),273,88,219,r.result()==Result.DEFEAT?RED:INK);
+        String outcome=r.result()!=Result.READY?words("result."+r.result()):
+            r.stage()==Stage.ASSEMBLY?words("report_muster"):words("report_active");
+        text(g,outcome,273,88,219,r.result()==Result.DEFEAT?RED:INK);
         text(g,words("stockbook",r.issued(),r.held(),r.received(),r.eaten()),273,101,219,MUTE);
         text(g,words("returned",r.lost(),r.given(),r.returned(),r.left()),273,114,219,MUTE);
         int home=0,posted=0,lost=0,injured=0;
