@@ -431,6 +431,121 @@ public final class PeopleVisit {
             case 20 -> finish(true);
         }
     }
+    private static volatile int district=-1, enemy, rationBefore, held, attempt;
+    private static volatile boolean sighted;
+    private static final Set<Integer> checkedSites=new HashSet<>();
+    private static MarchWire.Page table()throws Exception{
+        var property=mc.screen.getClass().getDeclaredField("view");
+        property.setAccessible(true);
+        return (MarchWire.Page)property.get(mc.screen);
+    }
+    // On a fresh COPY of a measurement run, find a naturally founded
+    // frontier settlement. Only the test observer is moved. The UI must obtain
+    // its own visibility, seal, troops, grain and report from the normal channels.
+    private static void lookForTown(ServerPlayer p){
+        var f=Watch.border(p.serverLevel());var m=f.sim;
+        var town=m.towns.stream().filter(t->t.occupier>0&&t.occupier<8&&t.facilities()>=2&&!t.blockedCamp()&&
+            m.contest(t.id)==null&&!checkedSites.contains(t.id)&&
+            m.diplomacy.canDeclare(m,m.diplomacy.preview(m,t.occupier))==Diplomacy.Result.OK)
+            .min(Comparator.comparingDouble(t->Math.hypot(t.x,t.z))).orElseThrow(()->new AssertionError("No eligible natural town"));
+        district=town.id;enemy=town.occupier;checkedSites.add(district);
+        log("Visit actual neutral settlement #"+district+" "+town.name+" "+town.x+","+town.y+","+town.z+" rank="+town.stage);
+        p.getAbilities().mayfly=true;p.getAbilities().flying=true;p.onUpdateAbilities();
+        p.teleportTo(p.serverLevel(),town.x+5.5,town.y+22,town.z+12.5,160f,56f);
+    }
+    private static void campaign()throws Exception{
+        if(step!=2&&ticks>600){shot("failed-war-"+step);throw new AssertionError("stalled campaign step "+step+" "+mc.screen);}
+        if(step==1){
+            if(mc.screen!=null||ticks<100||Gazette.client==null)return;
+            server(PeopleVisit::lookForTown);next(2);return;
+        }
+        if(step==2){
+            if(ticks<180||ticks%15!=0)return;
+            if(!sighted){
+                boolean retry=ticks>=990;
+                server(p->{
+                    var f=Watch.border(p.serverLevel());var t=f.sim.town(district);
+                    // The virtual rank of a virgin town stops counting as soon as its site is surveyed.
+                    sighted=t!=null&&!t.fallen()&&!t.awaitingSite()&&t.occupier==enemy&&
+                        t.made>=2&&!t.blockedCamp();
+                    if(retry||sighted)log("Constructed="+t.made+" hold="+t.hold+" "+t.delayReason());
+                    if(sighted)log("Firsthand arrival #"+district+" turn="+f.sim.turn+" reported="+t.firstVisit+" lastNear="+t.lastNear);
+                    else if(retry)lookForTown(p);
+                });
+                if(retry&&!sighted)ticks=0;
+                return;
+            }
+            shot("01-scout");
+            server(p->{go(p,9.5,71,9.5,0);p.getAbilities().mayfly=p.getAbilities().flying=false;p.onUpdateAbilities();});
+            next(3);return;
+        }
+        if(step==3&&ticks>=160&&mc.screen==null){desk();next(4);return;}
+        if(step==4&&ticks==2)mc.keyboardHandler.keyPress(mc.getWindow().getWindow(),74,38,0,0);
+        if(ticks<12)return;
+        if(step==4&&page("Regency")){key(54);next(5);return;}
+        if(step==5&&page("WarRoom")){shot("02-company");click(376,227,true);next(6);return;}
+        if(!page("SandTable"))return;
+        var view=table();if(view==null)return;
+        switch(step){
+            case 6->{
+                for(int i=0;i<view.places().size();i++)if(view.places().get(i).id()==128+district){
+                    click(65+(i%2)*122,151+i/2*19,true);next(7);return;
+                }
+                if(view.options().page()+1<view.pages()){click(206,248,true);next(6);return;}
+                throw new AssertionError("Witnessed town missing from map");
+            }
+            case 7->{
+                shot("03-known-target");check(view.check()==Expedition.Result.DECLARE,"declaration expected "+view.check());
+                log("Known town "+view.to()+" free="+view.free()+" selected="+view.count()+" quote="+view.reserved()+" stock="+view.stock());
+                server(p->{
+                    var m=Watch.border(p.serverLevel()).sim;
+                    check(!m.foes(0,enemy)&&m.army.marches.isEmpty(),"preview started war");
+                    rationBefore=m.realms[0].held(1);
+                });
+                click(356,240,true);next(8);
+            }
+            case 8->{
+                shot("04-declaration");server(p->check(!Watch.border(p.serverLevel()).sim.foes(0,enemy),"prompt started war"));
+                click(377,217,true);next(9);
+            }
+            case 9->{
+                shot("05-war-only");
+                check(view.feedback()==Expedition.Result.GRANTED&&view.check()==Expedition.Result.READY,
+                    "separate war decision "+view.feedback()+" plan="+view.check()+" buttons="+view.count());
+                server(p->{
+                    var m=Watch.border(p.serverLevel()).sim;
+                    check(m.foes(0,enemy)&&m.diplomacy.declared(enemy)&&m.army.marches.isEmpty()&&m.realms[0].held(1)==rationBefore,
+                        "declaration moved troops or food");
+                });
+                click(354,240,true);next(10);
+            }
+            case 10->{shot("06-muster");click(379,217,true);next(11);}
+            case 11->{
+                if(view.feedback()==Expedition.Result.STALE&&attempt++<2){log("Observed stock change, confirming updated quote");click(353,240,true);next(10);return;}
+                var report=view.report();
+                check(report!=null&&report.stage()==Expedition.Stage.ASSEMBLY&&report.held()>0&&view.people().size()>0,
+                    "live muster failed "+view.feedback()+" "+report);
+                held=report.held();
+                log("signed march #"+report.id()+" members="+view.people().size()+" held="+held+" troops="+
+                    view.people().stream().map(a->a.post()+" "+a.name()).toList());
+                shot("07-mustered");click(360,224,true);next(12);
+            }
+            case 12->{shot("08-recall");click(379,217,true);next(13);}
+            case 13->{
+                var report=view.report();
+                check(report!=null&&report.stage()==Expedition.Stage.CLOSED&&report.left()==0&&report.returned()==held&&
+                    report.eaten()==0&&view.people().stream().allMatch(a->a.fate()==Expedition.Fate.RETURNED),"recall report "+report);
+                log("assembly recall "+report.result()+" returned="+report.returned()+" named="+view.people().size());
+                shot("09-return");
+                server(p->{
+                    var m=Watch.border(p.serverLevel()).sim;
+                    check(m.foes(0,enemy)&&m.realms[0].held(1)==rationBefore,"recall incorrectly ended war or kept rations");
+                });
+                next(14);
+            }
+            case 14->finish(true);
+        }
+    }
     // Visit an ordinary, generated outpost. Only the observer and stimuli
     // are scripted. No unit is summoned, assigned a target or told to move.
     static Site keep;
@@ -649,6 +764,7 @@ public final class PeopleVisit {
                 next(1);mc.createWorldOpenFlows().loadLevel(mc.screen,"Northwind_Seven_1201");return;
             }
             if(mc.player==null||mc.level==null)return;
+            if(mode.equals("campaign")){campaign();return;}
             if(mode.equals("watch")){watch();return;}
             if(mode.equals("supply")){supply();return;}
             if(mode.equals("film")||mode.equals("evening")){film();return;}
