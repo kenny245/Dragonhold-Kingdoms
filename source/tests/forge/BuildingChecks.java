@@ -3,6 +3,8 @@ package realm.kingdoms;
 import java.util.*;
 import java.util.function.Consumer;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.GlobalPos;
+import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.nbt.*;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.npc.Villager;
@@ -322,6 +324,12 @@ final class BuildingChecks {
         return new MilitaryWire.Request(p.id(),p.token(),MilitaryWire.Action.DRAFT,false,0,h.getId(),-1,0,0,
             s.hero.blockPosition(),0,Army.WATCH_RADIUS);
     }
+    private void fillVacancies(){
+        for(int i=0;i<b.book.orders.size()*2;i++){
+            s.tableTime(s.w.getGameTime()+20);
+            Households.place(s.watch);
+        }
+    }
     void newOccupant(){
         var home=b.book.orders.stream().filter(o->o.phase==Phase.OPEN&&o.kind==Kind.HOME).findFirst().orElseThrow();
         var market=b.book.orders.stream().filter(o->o.phase==Phase.OPEN&&o.kind==Kind.MARKET).findFirst().orElseThrow();
@@ -342,17 +350,25 @@ final class BuildingChecks {
             " site="+home.site+"/"+tenant.person.site+" available="+Life.fit(tenant)+
             " near="+s.watch.nearby(home.plan().facility,70)+" usable="+b.plots.usable(home)+
             " loaded="+Watch.loaded(s.w,tenant.blockPosition(),40));
-        for(int i=0;i<b.book.orders.size()*2;i++){
-            s.tableTime(s.w.getGameTime()+20);
-            Households.place(s.watch);
-        }
+        var far=at.east(1536);
+        var brain=tenant.getBrain();
+        brain.setMemory(MemoryModuleType.HOME,GlobalPos.of(s.w.dimension(),far));
+        brain.setMemory(MemoryModuleType.JOB_SITE,GlobalPos.of(s.w.dimension(),far.south()));
+        fillVacancies();
+        s.ok(far.equals(Streets.address(tenant,true))&&far.south().equals(Streets.address(tenant,false))&&
+            !Watch.loaded(s.w,far,1),"unknown facilities are not lost or loaded");
+        var old=at.above(8);
+        s.ok(s.w.isEmptyBlock(old)&&s.w.isEmptyBlock(old.south()),"former facilities absent");
+        brain.setMemory(MemoryModuleType.HOME,GlobalPos.of(s.w.dimension(),old));
+        brain.setMemory(MemoryModuleType.JOB_SITE,GlobalPos.of(s.w.dimension(),old.south()));
+        fillVacancies();
         s.ok(home.plan().facility.equals(Streets.address(tenant,true)),"new bed is claimed by a real resident");
         s.ok(b.plots.removable(home).reason()==IN_USE,"cannot remove occupied room");
         s.ok(tenant.person.workplace==market.id&&market.plan().facility.equals(Streets.address(tenant,false)),"workplace assigned");
         var counter=Counters.find(s.hero,market.plan().facility);
         s.ok(counter!=null&&counter.merchant()==tenant,"constructed stall names its keeper");
         s.ok((Counters.personal(s.c,tenant).services()&Goods.FARM)!=0,"public service follows keeper");
-        say("House and market: actual POI claim, occupied room protected, enrolled seller and counter PASS");
+        say("House and market: unseen claims retained, demolished sites replaced, actual POI claim, occupied room protected, enrolled seller and counter PASS");
     }
     static void run(Scenario s)throws Exception{
         var x=new BuildingChecks(s);x.signatures();x.placement();x.facilities();x.reports();x.walk();x.threshold();x.newOccupant();

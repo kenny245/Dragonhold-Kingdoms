@@ -155,5 +155,55 @@ final class LivingChecks {
         s.w.setDayTime(6000);s.w.updateSkyBrightness();
         say("Evening: designated innkeeper takes night shift, off-duty resident rests PASS");
         ObserverChecks.run(s);
+        sentries(s);
+        HouseholdChecks.run(s);
+        FrontierPostChecks.run(s);
+    }
+    private static void sentries(Scenario s)throws Exception{
+        s.reset();
+        var archer=s.guard(1,Human.RANGER,26,2,2);
+        s.ok(Life.managed(archer)&&archer.arrows==32,"first quiver");
+        var id=archer.getUUID();
+        FieldCommand.shot(archer);
+        archer.discard();s.watch.active.remove(26);
+        s.watch.book.people=Census.read(s.watch.book.save(new net.minecraft.nbt.CompoundTag())).people;
+        var back=s.guard(1,Human.RANGER,26,2,2);
+        boolean kept=Life.managed(back)&&id.equals(back.getUUID())&&back.arrows==31;
+        say("Foreign post after a shot and census roundtrip: "+back.arrows);
+        for(int i=0;i<32;i++)FieldCommand.shot(back);
+        back.discard();s.watch.active.remove(26);
+        var empty=s.guard(1,Human.RANGER,26,2,2);
+        boolean dry=Life.managed(empty)&&id.equals(empty.getUUID())&&!empty.ranged();
+        say("Empty quiver after re-entry: "+empty.arrows);
+
+        s.reset();
+        var sentry=s.guard(1,Human.GUARD,27,2,2);
+        var sky=s.add(EntityType.PHANTOM,2,2);
+        sky.moveTo(2.5,Scenario.Y+7,2.5,0,0);
+        for(int i=0;i<25;i++){s.after(1);s.w.tickNonPassenger(sentry);}
+        s.ok(sentry.getTarget()==sky&&sentry.hasLineOfSight(sky),"sentry initially watching visible flying enemy");
+        var civilian=s.add(EntityType.VILLAGER,6,2);
+        var assailant=s.add(EntityType.WOLF,6,3);
+        var witness=s.add(EntityType.WOLF,5,3);
+        civilian.hurt(DamageSource.mobAttack(assailant),3);
+        for(int i=0;i<45&&assailant.getHealth()==assailant.getMaxHealth();i++){
+            s.after(1);s.w.tickNonPassenger(sentry);
+        }
+        boolean rescue=assailant.getHealth()<assailant.getMaxHealth()&&witness.getHealth()==witness.getMaxHealth();
+        say("Rescue while tracking an unreachable target: "+rescue);
+        s.reset();
+        sentry=s.guard(1,Human.GUARD,28,2,2);
+        sky=s.add(EntityType.PHANTOM,2,2);sky.moveTo(2.5,Scenario.Y+6,2.5,0,0);
+        var intruder=s.add(EntityType.CREEPER,13,2);
+        for(int i=0;i<25;i++){s.after(1);s.w.tickNonPassenger(sentry);}
+        s.ok(sentry.getTarget()==sky,"closer airborne target acquired");
+        for(int i=0;i<195&&intruder.getHealth()==intruder.getMaxHealth();i++){
+            s.after(1);s.w.tickNonPassenger(sentry);
+        }
+        boolean advance=intruder.getHealth()<intruder.getMaxHealth();
+        say("Reachable ground enemy struck after failed pursuit: "+advance);
+        s.ok(kept&&dry,"foreign post cannot refill arrows on reload");
+        s.ok(rescue,"nearby assailant takes precedence over idle hostile");
+        s.ok(advance,"visible unreachable target does not monopolize a sentry");
     }
 }
