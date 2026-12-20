@@ -181,6 +181,7 @@ final class TradeArchive {
                 var keeper=uuid(in);var shop=shop(in);
                 shop.site=in.readInt();shop.post=in.readUTF();
                 if(shop.site< -1||shop.site>255||shop.post.length()>256)throw new IOException("Invalid private shop");
+                if(version>=7)workshop(in,shop);
                 b.stock.readKeeper(keeper,shop);
             }
             for(int i=count(in,Stockroom.MAX_BINS);i>0;i--){
@@ -189,7 +190,58 @@ final class TradeArchive {
                     throw new IOException("Invalid former operator");
             }
         }else b.stock.inherit();
+        var guild=b.stock.guild;
+        guild.lastRun=version>=7?in.readLong():b.clock;
+        if(guild.lastRun<0||guild.lastRun>b.clock)throw new IOException("Invalid shipment clock");
+        for(int i=0;i<guild.offices.length;i++){
+            var office=guild.offices[i];
+            if(version<7){office.owed[i]=b.stock.duties[i];continue;}
+            office.cash=money(in);office.moving=money(in);office.received=money(in);
+            office.from=in.readByte();office.source=in.readByte();
+            if(office.from< -1||office.from>10||office.source< -1||office.source>10||
+                    (office.moving==0)!=(office.from<0)||(office.received==0)!=(office.source<0))
+                throw new IOException("Invalid tax delivery");
+            for(int j=0;j<office.owed.length;j++)office.owed[j]=money(in);
+            if(Arrays.stream(office.owed).sum()!=b.stock.duties[i])throw new IOException("Missing tax source");
+        }
         if(in.readInt()!=(int)checksum.getValue()||in.available()!=0)throw new IOException("Trailing market data");
+    }
+    private static long money(DataInputStream in)throws IOException{
+        long n=in.readLong();
+        if(n<0||n>1L<<48)throw new IOException("Invalid copper balance");
+        return n;
+    }
+    private static void workshop(DataInputStream in,Stockroom.Shop shop)throws IOException{
+        shop.owner=count(in,10);shop.services=count(in,Goods.ALL);shop.stall=count(in,Integer.MAX_VALUE);shop.established=bool(in);
+        if(bool(in)){
+            String id=in.readUTF();
+            var bill=Guild.BILLS.stream().filter(r->r.id().equals(id)).findFirst().orElseThrow();
+            if((shop.services&bill.role())==0)throw new IOException("Wrong craft");
+            shop.work=new Guild.Batch(bill,in.readInt());
+            for(var entry:bill.inputs().entrySet())
+                if(shop.count(entry.getKey())+entry.getValue()>Stockroom.CAPACITY)
+                    throw new IOException("No room to return materials");
+        }
+        if(bool(in)){
+            var c=new Guild.Crate(in.readInt(),in.readInt(),in.readUTF(),in.readInt(),
+                in.readInt(),in.readInt(),in.readInt(),in.readInt(),bool(in));
+            if(shop.room(c.item())<c.units()||Goods.lines(shop.origin).stream().noneMatch(line->
+                    line.kind()==(c.backhaul()?Goods.Kind.SELL:Goods.Kind.BUY)&&line.item().equals(c.item())&&
+                    c.units()%line.count()==0))
+                throw new IOException("Invalid incoming goods");
+            shop.crate=c;
+        }
+    }
+    private static void workshop(DataOutputStream out,Stockroom.Shop shop)throws IOException{
+        out.writeInt(shop.owner);out.writeInt(shop.services);out.writeInt(shop.stall);out.writeBoolean(shop.established);
+        out.writeBoolean(shop.work!=null);
+        if(shop.work!=null){out.writeUTF(shop.work.recipe().id());out.writeInt(shop.work.effort());}
+        var c=shop.crate;
+        out.writeBoolean(c!=null);
+        if(c!=null){
+            out.writeInt(c.supplier());out.writeInt(c.buyer());out.writeUTF(c.item());out.writeInt(c.units());
+            out.writeInt(c.price());out.writeInt(c.tax());out.writeInt(c.remaining());out.writeInt(c.waiting());out.writeBoolean(c.backhaul());
+        }
     }
     private static Stockroom.Shop shop(DataInputStream in)throws IOException{
         var shop=new Stockroom.Shop(count(in,10),in.readLong());
@@ -245,10 +297,16 @@ final class TradeArchive {
         out.writeInt(b.stock.traders.size());
         for(var row:b.stock.traders.entrySet()){
             var shop=row.getValue();
-            uuid(out,row.getKey());shop(out,shop);out.writeInt(shop.site);out.writeUTF(shop.post);
+            uuid(out,row.getKey());shop(out,shop);out.writeInt(shop.site);out.writeUTF(shop.post);workshop(out,shop);
         }
         out.writeInt(b.stock.retired.size());
         for(var prior:b.stock.retired.entrySet()){uuid(out,prior.getKey());out.writeUTF(prior.getValue());}
+        out.writeLong(b.stock.guild.lastRun);
+        for(var office:b.stock.guild.offices){
+            out.writeLong(office.cash);out.writeLong(office.moving);out.writeLong(office.received);
+            out.writeByte(office.from);out.writeByte(office.source);
+            for(long owed:office.owed)out.writeLong(owed);
+        }
         if(data.size()+4>MAX_BYTES)throw new IOException("Market archive full");
         var sum=new CRC32();sum.update(data.toByteArray());out.writeInt((int)sum.getValue());
         Files.createDirectories(b.file.getParent());
