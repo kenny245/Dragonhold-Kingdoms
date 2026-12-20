@@ -158,7 +158,7 @@ public final class Human extends Villager implements Uniform {
         if(e instanceof Human r&&r.guard())return Watch.foes(level,house(),r.house());
         if(e instanceof Player p)return house()!=Crown.WOLVES?order.permitted(this,p)||FieldCommand.combatant(this,p):!p.isCreative()&&!p.isSpectator()
                 &&!p.isPassenger()&&Math.max(Math.abs(p.getX()),Math.abs(p.getZ()))>475;
-        if(house()==Crown.WOLVES||!(e instanceof Mob)||e instanceof net.minecraft.world.entity.npc.AbstractVillager
+        if(house()==Crown.WOLVES||!(e instanceof LivingEntity)||e instanceof net.minecraft.world.entity.npc.AbstractVillager
                 ||super.isAlliedTo(e))return false;
         var court=Watch.court(level);
         if(!hostileMob(e)&&(court==null||!court.attacked(e,house())))return false;

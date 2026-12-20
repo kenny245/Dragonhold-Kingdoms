@@ -87,7 +87,7 @@ final class Court implements Justice.Sink {
             if(!(v.level instanceof ServerLevel w))return;
             var c=Watch.court(w);
             if(c==null||e.getAmount()<=0||!Float.isFinite(e.getAmount()))return;
-            if(citizen(v)&&e.getSource().getEntity() instanceof Mob mob&&!citizen(mob))
+            if(citizen(v)&&e.getSource().getEntity() instanceof LivingEntity mob&&!(mob instanceof net.minecraft.world.entity.player.Player)&&!citizen(mob))
                 c.assaults.add(e);
             else c.damage(v,e.getSource(),e.getAmount());
         });

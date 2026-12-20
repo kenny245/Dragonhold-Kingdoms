@@ -28,7 +28,8 @@ final class Harvest {
     Map<UUID,Load> carriers=new HashMap<>();
     long next=1;
     transient final Fields fields=new Fields();
-    transient final Map<Long,Long> ovens=new HashMap<>();
+    private record Oven(long ticket,long until){}
+    transient final Map<Long,Oven> ovens=new HashMap<>();
     static final int GATHER=0,UNLOAD=1,TAKE=2,BAKE=3,SOW=4;
     private static final String DISPLAY="DragonholdFreight";
     static final class Load {
@@ -90,7 +91,7 @@ final class Harvest {
         if(f.watch.marked)fields.crown();
         for(var t:f.sim.towns)if(t.made>=2&&!t.fallen())fields.charter(f,t);
         fields.survey(f,64);
-        if(f.world.getGameTime()%100==0)ovens.values().removeIf(end->end<=f.world.getGameTime());
+        if(f.world.getGameTime()%100==0)ovens.values().removeIf(o->o.until<=f.world.getGameTime());
         if(!stalls.isEmpty()&&f.world.getGameTime()%20==0)dispatch(f);
     }
     private void dispatch(Frontier f){
@@ -125,6 +126,14 @@ final class Harvest {
         parcel.id=next++;parcel.keeper=v.getUUID();parcel.site=l.site;parcel.house=l.house;
         parcel.units=a.store().take(a.owner(),a.bay(),BREAD,n,l.note(v)+" 交铺 #"+parcel.id,false);
         stalls.add(parcel);
+    }
+    static void putDown(Villager v){
+        var data=v.getPersistentData();
+        if(data.contains(DISPLAY)){
+            if(v.getMainHandItem().is(Item.byId(data.getInt(DISPLAY))))v.setItemInHand(InteractionHand.MAIN_HAND,ItemStack.EMPTY);
+            data.remove(DISPLAY);
+        }
+        data.remove("DragonholdTask");
     }
     private static boolean show(Villager v,Item item,String reason){
         var tag=v.getPersistentData();
@@ -167,33 +176,48 @@ final class Harvest {
         }else Provision.walk(f.world,v,pos);
         return false;
     }
-    /** Choose a loaded bench and a source containing a complete recipe. Do
-     * not take the ingredients until standing at its storage block. */
+    /** Choose a local pair, not the nearest distant employee. A blocked
+     * bakery cannot conscript all the mills on the other side of the city. */
     private boolean bakery(Frontier f,Villager v,Expanse.Stores owner,Load l){
-        var a=Provision.closest(f,owner,v.blockPosition(),WHEAT,false,l.impassable::containsKey);
-        if(a==null||a.count(WHEAT)<3||owner.room(BREAD)<1||a.pos().distSqr(v.blockPosition())>128*128)return false;
-        BlockPos best=null;
+        if(owner.room(BREAD)<1)return false;
         long now=f.world.getGameTime();
-        for(long key:owner.warehouse.mills){
-            var at=BlockPos.of(key);
-            if(key!=l.avoid&&ovens.getOrDefault(key,0L)<=now&&at.distSqr(a.pos())<=128*128&&
-               Provision.bench(f.world,at)&&(best==null||best.distSqr(a.pos())>at.distSqr(a.pos())))best=at;
+        int cost=Integer.MAX_VALUE;
+        BlockPos source=null,oven=null;
+        for(var bay:owner.warehouse.bays){
+            if(bay.broken||bay.site!=l.site||bay.bins[WHEAT]<3||l.impassable.containsKey(bay.at))continue;
+            var at=BlockPos.of(bay.at);
+            double toStore=at.distSqr(v.blockPosition());
+            if(toStore>40*40||!Watch.loaded(f.world,at,1)||!f.world.getBlockState(at).is(Mint.GRANARY.get())||
+                f.watch.court.response.unsafe(at))continue;
+            for(long key:owner.warehouse.mills){
+                var work=BlockPos.of(key);
+                var held=ovens.get(key);
+                if(held!=null&&held.until>now||l.impassable.containsKey(key))continue;
+                double leg=at.distSqr(work);
+                if(leg>40*40||Math.abs(at.getY()-work.getY())>6)continue;
+                int total=(int)(Math.sqrt(toStore)+Math.sqrt(leg));
+                if(total>=cost||!Provision.bench(f.world,work)||f.watch.court.response.unsafe(work))continue;
+                cost=total;source=at;oven=work;
+            }
         }
-        if(best==null)return false;
-        ovens.put(best.asLong(),now+240);
-        l.step=TAKE;l.aim(a.pos());l.source=l.target;l.station=best.asLong();return true;
+        if(oven==null)return false;
+        l.step=TAKE;l.aim(source);l.source=l.target;l.station=oven.asLong();
+        ovens.put(l.station,new Oven(l.ticket,now+80));
+        return true;
     }
     private boolean bake(Frontier f,Villager v,Expanse.Stores owner,Load l){
         var pos=BlockPos.of(l.target);
-        if(!Provision.bench(f.world,BlockPos.of(l.station))){
+        long now=f.world.getGameTime();
+        var held=ovens.get(l.station);
+        if(held!=null&&held.ticket!=l.ticket&&held.until>now||!Provision.bench(f.world,BlockPos.of(l.station))){
             l.step=l.amount()==0?GATHER:UNLOAD;l.target=0;
-            return carry(v,l,"加工台停用，退回余料");
+            return carry(v,l,"加工台不可用，退回余料");
         }
-        ovens.put(l.station,f.world.getGameTime()+240);
+        ovens.put(l.station,new Oven(l.ticket,now+80));
         if(l.step==TAKE){
             show(v,null,"去粮仓领小麦");
             var a=Granary.at(f,pos);
-            if(a==null||a.owner()!=owner||a.count(WHEAT)<3){l.reset();return false;}
+            if(a==null||a.owner()!=owner||a.count(WHEAT)<3){ovens.remove(l.station);l.reset();return false;}
             if(!approach(f,v,l,pos))return true;
             int count=Math.min(4,a.count(WHEAT)/3)*3;
             l.goods[WHEAT]+=a.store().take(owner,a.bay(),WHEAT,count,l.note(v)+" 领料",false);
@@ -231,6 +255,11 @@ final class Harvest {
             if(id==BREAD)restock(f,v,l,a,n);
         }
         if(shipped>0){
+            if(v instanceof Human h&&h.person!=null){
+                long event=f.watch.book.people.next();
+                h.person.body.pleased(event,80);
+                h.person.memory.note(event,f.world.getGameTime(),Memories.Kind.WORK,null,true);
+            }
             v.swing(InteractionHand.MAIN_HAND);
             var r=f.sim.realms[l.house];
             if(l.baked==0){r.harvest+=shipped;r.forage+=shipped;}
@@ -281,6 +310,7 @@ final class Harvest {
             return show(v,null,"目标已变或未获许可，换一处");
         }
         l.target=0;l.cuts++;
+        if(v instanceof Human h&&h.person!=null)h.person.skill=Math.min(1000,h.person.skill+1);
         if(Fields.seed(b.crop)>0)l.plant=b.at.asLong();
         if(l.cuts==1)owner.record(l.note(v)+" "+LABEL[b.crop]+" 首采 "+b.at.toShortString());
         return carry(v,l,"已收 "+l.amount()+" 件");

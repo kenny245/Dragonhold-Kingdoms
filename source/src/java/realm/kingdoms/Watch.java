@@ -409,7 +409,7 @@ public final class Watch {
         if(frontier!=null&&frontier.field.detached(slot))return;
         if(frontier!=null&&h==Crown.WOLVES&&frontier.sim.army.cleared.contains(slot/20))return;
         if(postBudget==0||active.size()>=MAX||active.containsKey(slot)||book.depleted(slot,world.getGameTime())
-            ||!nearby(a,82)||!loaded(world,a,6)||!loaded(world,b,1)||!clear(world,a)||nearDragon(world,a,12))return;
+            ||!nearby(a,82)||!loaded(world,a,6)||!loaded(world,b,1)||!clear(world,a))return;
         // A passer-by on a post must not suppress that whole post or cause a collision.
         for(int[] d:NEAR){
             var here=a.offset(d[0],0,d[1]);
