@@ -50,38 +50,116 @@ final class PlotMap {
         int wx=worldX(a),wz=worldZ(b);zoom=Math.max(0,Math.min(ZOOM.length-1,zoom+delta));
         x+=wx-worldX(a);z+=wz-worldZ(b);dirty=true;
     }
-    private static int tile(int x,int z){
+    private final int[] heights=new int[72*49];
+    private static final int MISSING=Integer.MIN_VALUE;
+    /** WORLD_SURFACE travels in the chunk packet. Generation-only and
+     * server pathfinding heightmaps are not a reliable client data source. */
+    private static int surface(int x,int z){
+        var mc=Minecraft.getInstance();var world=mc.level;
+        if(world==null||!world.hasChunkAt(new BlockPos(x,0,z)))return MISSING;
+        int y=world.getHeight(Heightmap.Types.WORLD_SURFACE,x,z)-1;
+        // A custom generator may have sent a partial or empty heightmap.
+        // Only examine the loaded column around the viewer in this case.
+        if(y<world.getMinBuildHeight()||world.isEmptyBlock(new BlockPos(x,y,z))){
+            int around=mc.player.getBlockY();
+            y=Math.min(world.getMaxBuildHeight()-1,around+36);
+            int bottom=Math.max(world.getMinBuildHeight(),around-36);
+            while(y>=bottom&&world.isEmptyBlock(new BlockPos(x,y,z)))y--;
+            if(y<bottom)return MISSING;
+        }
+        return y;
+    }
+    static int footing(int x,int z){
+        int y=surface(x,z);if(y==MISSING)return y;
         var world=Minecraft.getInstance().level;
-        if(world==null||!world.hasChunkAt(new BlockPos(x,0,z)))return 0xff244348;
-        int y=world.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,x,z)-1;
-        var p=new BlockPos(x,y,z);var s=world.getBlockState(p);
-        if(!s.getFluidState().isEmpty())return 0xff497b91;
-        if(s.is(Blocks.FARMLAND)||s.is(BlockTags.CROPS))return 0xffbe9b4b;
-        if(s.is(Blocks.GRASS_BLOCK)||s.is(Blocks.MOSS_BLOCK))return 0xff618066+(y&3)*0x030303;
-        if(s.is(Blocks.SAND)||s.is(Blocks.GRAVEL)||s.is(Blocks.DIRT_PATH)||s.is(Blocks.STONE_BRICKS))return 0xffbfaa79;
-        if(s.hasBlockEntity()||s.is(BlockTags.BEDS))return 0xffaf5c3e;
-        if(s.is(BlockTags.LOGS))return 0xff355f49;
-        return 0xff797564;
+        var s=world.getBlockState(new BlockPos(x,y,z));
+        return s.is(Blocks.GRASS)||s.is(Blocks.SNOW)||s.is(Blocks.FERN)?y:y+1;
+    }
+    private static int shade(int rgb,int light){
+        int r=Math.min(255,(rgb>>16&255)*light/100);
+        int g=Math.min(255,(rgb>>8&255)*light/100);
+        int b=Math.min(255,(rgb&255)*light/100);
+        return 0xff000000|r<<16|g<<8|b;
+    }
+    private static int tile(int x,int y,int z,int north,int west){
+        if(y==MISSING)return ((x>>4)+(z>>4)&1)==0?0xff254248:0xff29494d;
+        var world=Minecraft.getInstance().level;
+        int color=0;
+        for(int depth=0;depth<5&&color==0;depth++){
+            var p=new BlockPos(x,y-depth,z);var s=world.getBlockState(p);
+            if(s.isAir())continue;
+            color=s.getMapColor(world,p).col;
+            if(!s.getFluidState().isEmpty())color=0x4b91ac;
+            else if(s.is(Blocks.FARMLAND)||s.is(BlockTags.CROPS))color=0xd9ab4f;
+            else if(s.is(Blocks.GRASS_BLOCK)||s.is(Blocks.MOSS_BLOCK)||s.is(Blocks.GRASS))color=0x779c5c;
+            else if(s.is(BlockTags.LEAVES))color=0x386447;
+            else if(s.is(Blocks.DIRT_PATH)||s.is(Blocks.GRAVEL))color=0xc5ac7c;
+            else if(s.is(Blocks.STONE_BRICKS)||s.is(Blocks.SMOOTH_STONE)||s.is(Blocks.ANDESITE))color=0xafaa9b;
+            else if(s.is(Blocks.COBBLESTONE)||s.is(Blocks.COBBLESTONE_SLAB))color=0x8c8b82;
+            else if(s.hasBlockEntity()||s.is(BlockTags.BEDS))color=0xb76d48;
+            else if(s.is(BlockTags.LOGS))color=0x795333;
+            else if(s.is(BlockTags.PLANKS))color=0xb48551;
+        }
+        int delta=(north==MISSING?0:7*(y-north))+(west==MISSING?0:5*(y-west));
+        int light=100+Math.max(-32,Math.min(26,delta))+Math.floorMod(x*13+z*7,5)-2;
+        return shade(color==0?0x857b64:color,light);
     }
     private void terrain(PoseStack g){
         long now=Minecraft.getInstance().level.getGameTime();
         if(dirty||now-painted>=30){
             painted=now;dirty=false;
-            for(int a=0;a<72;a++)for(int b=0;b<49;b++)terrain[b*72+a]=tile(worldX(X+2+a*4),worldZ(Y+2+b*4));
+            for(int b=0;b<49;b++)for(int a=0;a<72;a++){
+                int wx=worldX(X+2+a*4),wz=worldZ(Y+2+b*4),i=b*72+a;
+                int y=heights[i]=surface(wx,wz);
+                terrain[i]=tile(wx,y,wz,b==0?y:heights[i-72],a==0?y:heights[i-1]);
+            }
         }
         for(int b=0;b<49;b++)for(int a=0;a<72;){
             int k=a+1,c=terrain[b*72+a];
             while(k<72&&terrain[b*72+k]==c)k++;
-            ui.rect(g,X+a*4,Y+b*4,4*(k-a),4,c);a=k;
+            ui.rect(g,X+a*4,Y+b*4,Math.min(4*(k-a),W-4*a),Math.min(4,H-4*b),c);a=k;
         }
     }
+    private record Label(int x,int y,int color,String text){}
+    private record Box(int x,int y,int w,int h){
+        boolean overlaps(Box b){return x<=b.x+b.w&&x+w>=b.x&&y<=b.y+b.h&&y+h>=b.y;}
+        boolean inside(){return x>X+1&&y>Y+1&&x+w<X+W-1&&y+h<Y+H-1;}
+    }
+    private final java.util.List<Label> labels=new java.util.ArrayList<>();
+    private final java.util.List<Box> occupied=new java.util.ArrayList<>();
     private void mark(PoseStack g,int wx,int wz,int color,String name){
         int a=screenX(wx),b=screenZ(wz);if(!inside(a,b))return;
-        ui.rect(g,a-2,b-2,5,5,DEEP);ui.rect(g,a-1,b-1,3,3,color);
-        if(a<X+W-40&&b>Y+15&&!name.isEmpty()){
-            ui.rect(g,a+4,b-10,Math.min(75,X+W-a-6),12,0xdc152e30);
-            ui.line(g,name,a+6,b-9,Math.min(70,X+W-a-10),color);
+        ui.rect(g,a-3,b-3,7,7,DEEP);ui.rect(g,a-2,b-2,5,5,color);
+        ui.rect(g,a-1,b-1,3,3,DEEP);
+        occupied.add(new Box(a-4,b-4,9,9));labels.add(new Label(a,b,color,name));
+    }
+    private void label(PoseStack g,Label p){
+        int w=Math.min(93,ui.labelWidth(p.text)+8),h=14;
+        int[] left={p.x+6,p.x-w-6,p.x+6,p.x-w-6,p.x-w/2,p.x-w/2,p.x+7,p.x-w-7,
+            p.x+17,p.x-w-17,p.x+32,p.x-w-32,p.x-w/2,p.x-w/2};
+        int[] top={p.y-7,p.y-7,p.y+6,p.y+6,p.y-21,p.y+7,p.y-19,p.y-19,
+            p.y-7,p.y-7,p.y-7,p.y-7,p.y+18,p.y-32};
+        candidate:for(int i=0;i<left.length;i++){
+            var box=new Box(left[i],top[i],w,h);
+            if(!box.inside())continue;
+            for(var used:occupied)if(box.overlaps(used))continue candidate;
+            occupied.add(box);
+            ui.rect(g,box.x,box.y,w,h,0xe710282c);
+            ui.rect(g,box.x,box.y,1,h,p.color);
+            ui.line(g,p.text,box.x+4,box.y+3,w-7,p.color);
+            return;
         }
+    }
+    private void footprint(PoseStack g,int x0,int z0,int x1,int z1,int color){
+        double unit=ZOOM[zoom];
+        int a=(int)Math.floor(screenX(x0)-unit/2),b=(int)Math.floor(screenZ(z0)-unit/2);
+        int endX=(int)Math.ceil(screenX(x1)+unit/2),endZ=(int)Math.ceil(screenZ(z1)+unit/2);
+        if(endX<X||endZ<Y||a>=X+W||b>=Y+H)return;
+        int left=Math.max(X,a),top=Math.max(Y,b),w=Math.min(endX,X+W)-left,h=Math.min(endZ,Y+H)-top;
+        ui.rect(g,left,top,w,h,0x3c000000|color&0xffffff);
+        ui.frame(g,left,top,w,h,DEEP);
+        if(w>2&&h>2)ui.frame(g,left+1,top+1,w-2,h-2,color);
+        if(w<100&&h<100)occupied.add(new Box(left,top,w,h));
     }
     private void boundary(PoseStack g,int x0,int z0,int x1,int z1,int color){
         int a=screenX(x0),b=screenZ(z0),c=screenX(x1),d=screenZ(z1);
@@ -93,7 +171,7 @@ final class PlotMap {
         if(d==bottom)ui.rect(g,left,bottom,right-left+1,1,color);
     }
     void paint(PoseStack g,Draft draft,BuildingWire.Page page){
-        terrain(g);
+        terrain(g);labels.clear();occupied.clear();
         var gazette=Gazette.client;
         if(gazette!=null)for(var s:gazette.chart())if(s.house()==0||gazette.known(s)){
             int rad=s.envelope();
@@ -109,22 +187,41 @@ final class PlotMap {
         int outline=ok?0xffffdd7e:0xffff9078;
         if(!draft.kind().town()){
             var plan=ui.blueprint();
-            boundary(g,plan.min.getX(),plan.min.getZ(),plan.max.getX(),plan.max.getZ(),outline);
+            footprint(g,plan.min.getX(),plan.min.getZ(),plan.max.getX(),plan.max.getZ(),outline);
             mark(g,plan.entry.getX(),plan.entry.getZ(),PALE,word("works.entry"));
-        }else boundary(g,x-32,z-32,x+31,z+31,outline);
+        }else footprint(g,x-32,z-32,x+31,z+31,outline);
         if(page!=null&&!page.depot().equals(BlockPos.ZERO))mark(g,page.depot().getX(),page.depot().getZ(),GOLD,word("works.store"));
         int a=screenX(x),b=screenZ(z);
         if(inside(a,b)){
             ui.rect(g,Math.max(X,a-5),b,Math.min(a+5,X+W)-Math.max(X,a-5),1,outline);
             ui.rect(g,a,Math.max(Y,b-5),1,Math.min(b+5,Y+H)-Math.max(Y,b-5),outline);
         }
-        if(!ok)mark(g,page.problem().getX(),page.problem().getZ(),0xffffa087,"!");
-        ui.frame(g,X,Y,W,H,BRASS);
-        ui.rect(g,X+5,Y+5,142,15,0xdd132d31);
-        ui.line(g,word("works.north",Math.round(32/ZOOM[zoom])),X+9,Y+9,134,PALE);
-        if(inside(ui.mx,ui.my)){
-            ui.rect(g,X+5,Y+H-20,140,15,0xdd132d31);
-            ui.line(g,"X "+worldX(ui.mx)+"   Z "+worldZ(ui.my),X+9,Y+H-16,132,GOLD);
+        // Reserve symbols and the ruler before fitting text. In a crowd,
+        // important marks remain visible even when secondary labels must go.
+        if(!ok){
+            int px=screenX(page.problem().getX()),pz=screenZ(page.problem().getZ());
+            if(inside(px,pz)){
+                occupied.add(new Box(px-6,pz-7,12,15));
+                ui.rect(g,px-4,pz-6,9,13,0xff70281d);
+                ui.frame(g,px-4,pz-6,9,13,0xffffd09a);
+                ui.rect(g,px,pz-3,1,5,PALE);ui.rect(g,px,pz+3,1,1,PALE);
+            }
         }
+        String north=word("works.north",Math.round(32/ZOOM[zoom]));
+        int ruler=ui.labelWidth(north)+12;
+        occupied.add(new Box(X+4,Y+4,ruler+40,16));
+        ui.rect(g,X+4,Y+4,ruler+40,16,0xe710282c);
+        ui.line(g,north,X+9,Y+8,ruler,PALE);
+        ui.rect(g,X+ruler+2,Y+12,32,1,GOLD);
+        for(int i=0;i<=4;i++)ui.rect(g,X+ruler+2+i*8,Y+10,1,i%2==0?5:3,GOLD);
+        if(inside(ui.mx,ui.my)){
+            String here="X "+worldX(ui.mx)+"   Z "+worldZ(ui.my);
+            int width=ui.labelWidth(here)+11;
+            occupied.add(new Box(X+4,Y+H-20,width,16));
+            ui.rect(g,X+4,Y+H-20,width,16,0xe710282c);
+            ui.line(g,here,X+9,Y+H-16,width-10,GOLD);
+        }
+        for(int i=labels.size()-1;i>=0;i--)label(g,labels.get(i));
+        ui.frame(g,X,Y,W,H,BRASS);
     }
 }

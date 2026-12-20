@@ -6,7 +6,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.levelgen.Heightmap;
 import org.lwjgl.glfw.GLFW;
 import realm.kingdoms.*;
 import static realm.kingdoms.Works.*;
@@ -119,7 +118,7 @@ public final class Planner extends PaperScreen {
     void pin(int x,int z){
         if(tab>=2||draft.parent()!=0||Math.abs((long)x)>29_999_000||Math.abs((long)z)>29_999_000)return;
         int y=draft.y();
-        if(minecraft.level.hasChunkAt(new BlockPos(x,y,z)))y=minecraft.level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,x,z);
+        int surface=PlotMap.footing(x,z);if(surface!=Integer.MIN_VALUE)y=surface;
         edit(draft.kind(),new BlockPos(x,y,z),draft.turn(),draft.hands(),draft.budget(),0);
     }
     private void locate(){
@@ -265,6 +264,7 @@ public final class Planner extends PaperScreen {
         line(g,("X "+draft.x()+"   Y "+draft.y()+"   Z "+draft.z()),11,282,193,GOLD);
         line(g,tr(field?"keys.field":"keys.map"),206,282,324,PALE);
     }
+    int labelWidth(String value){return font.width(value);}
     Building blueprint(){return blueprint;}
     Building ghost(){return field?blueprint:null;}
     BlockPos problem(){return page!=null&&page.result()!=Reason.OK?page.problem():null;}
