@@ -419,6 +419,7 @@
  "dragonkingdoms.works.map": "地图",
  "dragonkingdoms.works.field": "现场预览",
  "dragonkingdoms.works.keys.field": "方向键微调 · R 旋转 · F 看图 · Esc 返回",
+ "dragonkingdoms.works.entry_blocked": "门口没法落脚，转个方向或往旁边挪挪。",
  "dragonkingdoms.works.keys.district": "点选中心 · 拖动平移 · 滚轮缩放 · R 旋转",
  "dragonkingdoms.works.keys.map": "点图选址 · 拖动平移 · 滚轮缩放 · F 现场",
  "dragonkingdoms.works.confirm.sign": "签发后按原址预留用料、征调工人。新镇只派一次斥候，立营时另领 15 份粮。",

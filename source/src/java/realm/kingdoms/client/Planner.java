@@ -156,7 +156,7 @@ public final class Planner extends PaperScreen {
         tab=draft.kind().town()?1:0;last=draft;loadBlueprint();refresh();
     }
     private void primary(PoseStack g,int x,int y,int w,String text,Runnable action){
-        button(g,x,y,w,21,text,true,wait==0?action:null);
+        button(g,x,y,w,21,text,wait==0&&action!=null,wait==0?action:null);
     }
     private void pair(PoseStack g,int y,String text,Runnable less,Runnable more){
         button(g,315,y,23,18,"−",false,less);center(g,text,339,y+5,162,INK);button(g,502,y,23,18,"+",false,more);
@@ -174,7 +174,10 @@ public final class Planner extends PaperScreen {
         else if(Chronicle.current==null)message=tr("inactive");
         else if(page==null)message=cooldown>0?tr("waiting"):tr("retry");
         else if(page.signed())message=tr("issued");
-        else if(page.result()!=Reason.OK)message=label(page.result())+"  "+page.problem().toShortString();
+        else if(page.result()!=Reason.OK){
+            boolean entrance=page.result()==Reason.ROUTE&&page.order()==0&&tab==0;
+            message=(entrance?tr("entry_blocked"):label(page.result()))+"  "+page.problem().toShortString();
+        }
         else if(page.order()>0)message=label(page.hold())+(page.hold()==Reason.OK?"":"  "+page.problem().toShortString());
         else message=label(page.result());
         paragraph(g,message,315,y,210,2,page!=null&&page.result()==Reason.OK?GOOD:BAD);
