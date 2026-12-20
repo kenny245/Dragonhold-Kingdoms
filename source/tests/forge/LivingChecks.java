@@ -143,6 +143,17 @@ final class LivingChecks {
         s.ok(b.getInventory().countItem(Items.BREAD)==1&&mason.getInventory().isEmpty()&&
             b.person.body.energy==290&&b.day.meeting==null&&mason.day.meeting==null,"neighbour helps, no instant nutrition");
         say("MEM: remembered donor, stranger, reciprocal invitation, gift distinct from eating PASS");
+        // Keep the existing inn's night shift independently of housing or appetite.
+        s.w.setDayTime(16000);s.w.updateSkyBrightness();
+        mason.person.body.fatigue=900;mason.person.body.wants();
+        mason.day.inn=mason.blockPosition();mason.day.next=0;
+        s.after(1);s.w.tickNonPassenger(mason);
+        s.ok(!mason.isSleeping()&&mason.day.action==Temper.Act.WORK,"night desk covers sleeping hours");
+        mason.day.inn=null;mason.day.next=0;
+        s.after(1);s.w.tickNonPassenger(mason);
+        s.ok(mason.day.action==Temper.Act.REST,"unassigned resident without a bed can rest");
+        s.w.setDayTime(6000);s.w.updateSkyBrightness();
+        say("Evening: designated innkeeper takes night shift, off-duty resident rests PASS");
         ObserverChecks.run(s);
     }
 }

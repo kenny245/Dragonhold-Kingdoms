@@ -84,6 +84,6 @@ public final class KeeperArchive {
             check(quote(b,A,"buy_bread").bin().left()==6&&quote(b,B,"buy_bread").bin().left()==12,"individual shelf refill");
             check(quote(b,A,"sell_cobblestone").bin().left()==12,"purchase rollover");
         }
-        System.out.println("Legacy market v1/v2/v3 -> v4, two UUIDs, both directions and restock passed");
+        System.out.println("Legacy market v1/v2/v3 -> v6, two UUIDs, both directions and restock passed");
     }
 }

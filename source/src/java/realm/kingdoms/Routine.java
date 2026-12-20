@@ -15,7 +15,7 @@ import static realm.kingdoms.Temper.Act.*;
  * an interruption, but an old path or a seat reservation never does. */
 final class Routine {
     Temper.Act action=WALK, interrupted=WALK;
-    BlockPos spot, danger;
+    BlockPos spot, danger, inn;
     int trip, eating;
     long next, began, routeAt, safeAfter, askAfter, visitUntil, sleepAfter;
     UUID visitor;
@@ -164,11 +164,13 @@ final class Routine {
         int salt=h.getUUID().hashCode();
         next=now+15+Math.floorMod(salt,9);
         int time=Math.floorMod(w.world.getDayTime()+Math.floorMod(salt,1901)-950,24000);
-        boolean night=time>=13200&&time<23000;
+        // An innkeeper's original night shift survives the villager brain handoff.
+        boolean reception=inn!=null&&(w.world.isNight()||w.world.isThundering());
+        boolean night=inn==null?time>=13200&&time<23000:!reception&&time>=300&&time<4400;
         boolean shift=time>=1150&&time<5300||time>=6800&&time<10100;
         var b=h.person.body;
         if(h.isSleeping()){
-            if(now<safeAfter||!night&&!b.sleepy||!h.getSleepingPos().map(p->w.world.getBlockState(p).getBlock() instanceof BedBlock).orElse(false))
+            if(reception||now<safeAfter||!night&&!b.sleepy||!h.getSleepingPos().map(p->w.world.getBlockState(p).getBlock() instanceof BedBlock).orElse(false))
                 h.stopSleeping();
             else return;
         }
@@ -186,6 +188,14 @@ final class Routine {
         }
         if(receive(w,h,now)){
             if(meeting!=null)meeting.cancel(now);
+            return;
+        }
+        if(reception){
+            if(meeting!=null)meeting.cancel(now);
+            set(w,h,WORK,now);
+            if(inn.distToCenterSqr(h.position())>16&&h.getNavigation().isDone())
+                w.streets.walk(w,h,inn,.8,2);
+            else if(b.hungry&&meal(h)!=null)dine(w,h,now);
             return;
         }
         if(meeting!=null&&meeting.step(w,h,now))return;
