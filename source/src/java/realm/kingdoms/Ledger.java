@@ -240,6 +240,22 @@ final class Ledger extends SavedData {
             if(count!=m.outworks.plans.size())throw new IllegalStateException("Unmapped capital permits");
         }
     }
+    /** A baking receipt cannot release merchandise in the independently
+     * saved market before the matching debit can be read from disk. */
+    @Override public void save(java.io.File file){
+        super.save(file);
+        if(harvest.stalls.isEmpty()||harvest.stalls.stream().allMatch(p->p.id<=harvest.durable))return;
+        try{
+            var n=net.minecraft.nbt.NbtIo.readCompressed(file).getCompound("data");
+            var saved=Harvest.read(n.getByteArray("Production"));
+            for(var p:harvest.stalls)if(saved.stalls.stream().noneMatch(r->r.id==p.id&&r.site==p.site&&
+                r.units==p.units&&r.keeper.equals(p.keeper)))return;
+            harvest.durable=saved.durable;
+        }catch(Exception bad){
+            setDirty();
+            com.mojang.logging.LogUtils.getLogger().warn("Bakery shipment awaiting a verified frontier save",bad);
+        }
+    }
     @Override public CompoundTag save(CompoundTag n){
         String history;
         if(rawCursors.isEmpty())history=JSON.toJson(sim);

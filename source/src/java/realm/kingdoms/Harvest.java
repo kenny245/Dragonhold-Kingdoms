@@ -15,7 +15,16 @@ import static realm.kingdoms.Warehouse.*;
  * All transfers share the frontier save with the source and receiving bins. */
 final class Harvest {
     int edition=1;
-    Map<Long,Integer> quarried=new HashMap<>(),empty=new HashMap<>();
+    Map<String,Integer> quarried=new HashMap<>(),empty=new HashMap<>();
+    // One unsold lot per selling post. The trade archive has its own commit
+    // boundary, so a parcel remains unspendable until the source save is proven.
+    static final class Parcel {
+        long id;
+        int site,units,house;
+        UUID keeper;
+    }
+    List<Parcel> stalls=new ArrayList<>();
+    transient long durable;
     Map<UUID,Load> carriers=new HashMap<>();
     long next=1;
     transient final Fields fields=new Fields();
@@ -41,7 +50,7 @@ final class Harvest {
         }
     }
     static Harvest read(byte[] bytes){
-        var raw=BookIO.json(bytes,1,"carriers","quarried","empty","next");
+        var raw=BookIO.json(bytes,1,"carriers","quarried","empty","next","stalls");
         for(var e:raw.getAsJsonObject("carriers").entrySet())
             BookIO.object(e.getValue(),"ticket","site","house","step","goods","work","cuts","baked","source","station","target","plant");
         var book=BookIO.JSON.fromJson(raw,Harvest.class);
@@ -55,6 +64,10 @@ final class Harvest {
                 throw new IllegalStateException("Unknown production task");
             for(int n:load.goods)if(n<0||n>64)throw new IllegalStateException("Invalid cargo");
         }
+        var sites=new HashSet<Integer>();
+        for(var p:book.stalls)if(p.id<=0||p.id>=book.next||p.site<0||p.site>255||!sites.add(p.site)||p.keeper==null||
+            p.house<0||p.house>=8||p.units<1||p.units>64)throw new IllegalStateException("Invalid bakery shipment");
+        book.durable=book.next-1;
         return book;
     }
     boolean delivering(long pos){
@@ -74,6 +87,40 @@ final class Harvest {
         for(var t:f.sim.towns)if(t.made>=2&&!t.fallen())fields.charter(t);
         fields.survey(f,64);
         if(f.world.getGameTime()%100==0)ovens.values().removeIf(end->end<=f.world.getGameTime());
+        if(!stalls.isEmpty()&&f.world.getGameTime()%20==0)dispatch(f);
+    }
+    private void dispatch(Frontier f){
+        var book=Commerce.market(f.world).book;
+        if(book.failed||book.prepared!=null)return;
+        for(var it=stalls.iterator();it.hasNext();){
+            var p=it.next();
+            if(p.id>durable)continue;
+            var shop=book.stock.shops.get(p.site);
+            if(shop==null||shop.received>p.id||shop.received==p.id&&shop.lastBread!=p.units)continue;
+            if(shop.received<p.id){
+                if(book.stock.count(p.site,"bread")>Stockroom.CAPACITY-p.units)continue;
+                if(book.stock.supply(p.site,"bread",p.units)!=p.units)continue;
+                shop.received=p.id;shop.lastBread=p.units;
+                if(!book.saveOrders())return;
+            }
+            it.remove();f.changed();
+        }
+    }
+    private void restock(Frontier f,Villager v,Load l,Granary.Address a,int delivered){
+        if(delivered<1||l.baked==0||a.bay().site!=l.site||a.owner().grain<=1||
+                v.getVillagerData().getProfession()!=VillagerProfession.FARMER||
+                stalls.stream().anyMatch(p->p.site==l.site))return;
+        var book=Commerce.market(f.world).book;
+        var shop=book.stock.shops.get(l.site);
+        if(book.failed||shop==null||shop.count("bread")>=9)return;
+        // The registered farmer here is also an authorised bread seller.
+        // Leave at least one meal for the household that did the work.
+        int n=Math.min(Math.min(a.count(BREAD),a.owner().grain)-1,delivered);
+        if(n<1)return;
+        var parcel=new Parcel();
+        parcel.id=next++;parcel.keeper=v.getUUID();parcel.site=l.site;parcel.house=l.house;
+        parcel.units=a.store().take(a.owner(),a.bay(),BREAD,n,l.note(v)+" 交铺 #"+parcel.id,false);
+        stalls.add(parcel);
     }
     private static boolean show(Villager v,Item item,String reason){
         var tag=v.getPersistentData();
@@ -177,6 +224,7 @@ final class Harvest {
         for(int id:BAYS)if(l.goods[id]>0){
             int n=a.store().put(owner,a.bay(),id,l.goods[id],l.note(v)+" 入仓 "+a.pos().toShortString());
             l.goods[id]-=n;shipped+=n;
+            if(id==BREAD)restock(f,v,l,a,n);
         }
         if(shipped>0){
             v.swing(InteractionHand.MAIN_HAND);
