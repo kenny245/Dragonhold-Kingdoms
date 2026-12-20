@@ -17,13 +17,15 @@ if sys.argv[1:]:
     jars.insert(0,reference)
 out=QA/'scale-classes'
 compile_to([ROOT/'tests/logic'/name for name in ('OldBehaviour.java','ScaleChecks.java')],out,[jars[0],gson])
+compile_to([ROOT/'tests/logic'/name for name in ('Provisioning.java','SuppliedScale.java')],out,[out,jars[-1],gson])
 samples={j:[] for j in jars}
 labels={j:('candidate' if j==jars[-1] else 'reference')+' '+j.name for j in jars}
 for i in range(5):
     for jar in (jars if i%2==0 else reversed(jars)):
         print(labels[jar],'run',i+1,flush=True)
+        entry='SuppliedScale' if jar==jars[-1] else 'ScaleChecks'
         output=run([J17,'-Dfile.encoding=UTF-8','-Djava.awt.headless=true','-XX:ActiveProcessorCount=2','-Xms240M','-Xmx420M',
-            '-cp',os.pathsep.join(map(str,[out,jar,gson])),'realm.kingdoms.ScaleChecks']).stdout
+            '-cp',os.pathsep.join(map(str,[out,jar,gson])),'realm.kingdoms.'+entry]).stdout
         values=re.search(rb'median_us=([.0-9]+) p95_us=([.0-9]+)',output)
         samples[jar].append(tuple(float(q) for q in values.groups()))
 for jar,data in samples.items():
