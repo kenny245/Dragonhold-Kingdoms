@@ -231,7 +231,7 @@ final class Routine {
                 }
             }
             case WORK -> {
-                if(Provision.work(w.world,h))return;
+                if(MarketSupply.work(w,h)||Provision.work(w.world,h))return;
                 var post=Streets.address(h,false);
                 if(post!=null&&post.distToCenterSqr(h.position())>8&&h.getNavigation().isDone())
                     w.streets.walk(w,h,post,speed,2);

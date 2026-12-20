@@ -19,6 +19,7 @@ final class CounterMarket {
     final ServerLevel world;
     final TradeBook book;
     private final Map<UUID,Session> open=new HashMap<>();
+    final Map<UUID,Coffer.Session> drawers=new HashMap<>();
     final Set<UUID> seen=new HashSet<>();
     boolean saved;
     record Session(TradeView view,BlockPos pos,Counter counter,Policy policy,long until,Tray tray,List<Stockroom.Shelf> shelves,boolean direct){
@@ -34,6 +35,7 @@ final class CounterMarket {
     CounterMarket(ServerLevel world){this.world=world;book=new TradeBook(world);}
     Session session(ServerPlayer player){return open.get(player.getUUID());}
     void close(UUID player){
+        drawers.remove(player);
         var old=open.remove(player);
         if(old!=null&&old.direct&&old.counter.merchant() instanceof Human h&&player.equals(h.day.visitor))
             h.day.visitor=null;
@@ -42,6 +44,8 @@ final class CounterMarket {
         open.values().removeIf(session->session.counter.merchant()==seller);
     }
     void expire(ServerPlayer player){
+        var drawer=drawers.get(player.getUUID());
+        if(drawer!=null&&world.getGameTime()>=drawer.until())drawers.remove(player.getUUID());
         var session=session(player);
         if(session!=null&&(!session.inReach(player)||world.getGameTime()>=session.until+VALID_TICKS))
             close(player.getUUID());
@@ -131,7 +135,7 @@ final class CounterMarket {
         if(book.failed)return new Result(FROZEN,null);
         long turn=book.turn(world);var news=routes(player,turn);
         if(!book.saveOrders())return new Result(FROZEN,null);
-        return new Result(OK,new TradeView(token(),token(),true,0,"","",0,0,0,turn,0,0,0,0,0,OK,0,List.of(),news));
+        return new Result(OK,new TradeView(token(),token(),true,0,"","",0,0,0,turn,0,0,0,0,0,OK,0,List.of(),news,List.of()));
     }
     private static ItemStack sample(Goods.Line line){
         if(line.item().isEmpty())return ItemStack.EMPTY;
@@ -184,6 +188,7 @@ final class CounterMarket {
         String post=counter.posting()!=null?"posted/"+keeperId:
             counter.merchant() instanceof net.minecraft.world.entity.npc.Villager v?Life.shop(v):"keeper/"+keeperId;
         if(!book.admit(keeperId,post,counter.site(),counter.stall(),counter.origin(),counter.services()))return new Result(FROZEN,null);
+        MarketSupply.licence(book,counter);
         var tray=new Tray(p);long funds=tray.total(),turn=book.turn(world);
         var policy=Counters.policy(p,counter.owner());
         var profile=profile(p,counter,court,policy);
@@ -203,7 +208,8 @@ final class CounterMarket {
         String keeper=counter.merchant().getName().getString();
         if(keeper.length()>64)keeper=keeper.substring(0,63)+"…";
         var report=new TradeView(session,token(),opening,site,label,keeper,counter.owner(),origin,services,turn,funds,tray.excluded(),
-            profile.score,profile.discount,policy.tariffBasisPoints(),message,missing,rows,news);
+            profile.score,profile.discount,policy.tariffBasisPoints(),message,missing,rows,news,
+            MarketSupply.news(court,book.stock,book.stock.traders.get(keeperId),rows));
         open.put(p.getUUID(),new Session(report,pos.immutable(),counter,policy,court.time()+VALID_TICKS,tray,List.copyOf(shelves),direct));
         return new Result(message,report);
     }

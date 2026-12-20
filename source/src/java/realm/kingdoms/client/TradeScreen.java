@@ -378,7 +378,20 @@ public final class TradeScreen extends Screen {
         button(g,364,202,131,21,(enabled?"":"× ")+action,confirm>0?OakTheme.Tone.COPPER:OakTheme.Tone.EMERALD,enabled,confirm>0);
         if(hit(364,202,131,21))tip=enabled?tr("verify"):refusal(r);
     }
-    private static String refusal(TradeView.Row row){
+    private String freight(TradeView.Row row){
+        for(var load:report.freight())if(load.id().equals(row.id())){
+            String key="freight."+load.reason();
+            return switch(load.reason()){
+                case "coming"->tr(key,AtlasNames.capital(load.source()),load.units(),load.watches());
+                case "delayed"->tr(key,AtlasNames.capital(load.source()),load.units());
+                case "making"->tr(key,load.units());
+                default->tr(key);
+            };
+        }
+        return "";
+    }
+    private String refusal(TradeView.Row row){
+        if(row.reason()==TradeStatus.STOCK&&!freight(row).isEmpty())return freight(row);
         if(row.reason()==TradeStatus.FROZEN&&row.id().equals("horse"))return tr("horse.pending");
         return row.reason().message().getString();
     }
@@ -387,10 +400,13 @@ public final class TradeScreen extends Screen {
         if(confirm>0)return tr("verify");
         if(result==TradeStatus.SPACE&&report.missing()>0)return tr("need_space",report.missing());
         if(result==TradeStatus.BOUGHT||result==TradeStatus.SOLD)return receipt;
+        if(result==TradeStatus.STOCK&&tab!=3&&count()>0)return refusal(row());
         if(result!=TradeStatus.OK)return result.message().getString();
         if(tab==3)return tr("route_hint");
         if(count()==0)return "";
         if(row().reason()!=TradeStatus.OK)return refusal(row());
+        String note=freight(row());
+        if(!note.isEmpty())return note;
         var line=line();
         return switch(line.kind()){
             case HORSE->tr("horse_info");
