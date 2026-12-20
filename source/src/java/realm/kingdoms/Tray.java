@@ -86,9 +86,9 @@ final class Tray {
     private static boolean emerald(ItemStack item){
         return item.is(net.minecraft.world.item.Items.EMERALD)&&!item.hasTag()&&item.getCount()<=64;
     }
-    TradeStatus takeEmeralds(){
-        if(emeralds()<Justice.COST)return GOODS;
-        int due=Justice.COST;
+    TradeStatus takeEmeralds(){return takeEmeralds(Justice.COST);}
+    TradeStatus takeEmeralds(int due){
+        if(due<=0||emeralds()<due)return GOODS;
         for(var stack:after)if(emerald(stack)){
             int n=Math.min(due,stack.getCount());stack.shrink(n);due-=n;
             if(due==0)break;

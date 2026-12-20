@@ -209,9 +209,14 @@ final class Response {
             for(int i=0;i<group.size()/3;i++)reserve.add(group.get(i).slot);
         }
     }
+    private boolean wartime(){
+        for(int h=1;h<8;h++)if(Watch.foes(world,h,Crown.HOME))return true;
+        return false;
+    }
     void assign(long now){
         if(watch.active.isEmpty())return;
-        boolean any=!alarms.isEmpty()||!court.law.people.isEmpty();
+        boolean war=wartime();
+        boolean any=!alarms.isEmpty()||!court.law.people.isEmpty()||war;
         if(!any)return;
         if(now%20==0||!alarms.isEmpty()&&alarms.get(alarms.size()-1).began==now)detail();
         for(var r:watch.active.values()){
@@ -234,7 +239,8 @@ final class Response {
             if(alarm!=null&&alarm.danger&&alarm.bell&&!r.sortie)stay|=alarm.noise.distToCenterSqr(r.position())>60*60;
             ServerPlayer suspect=null;
             int strongest=0;
-            boolean actualThreat=false;
+            boolean actualThreat=false,warFoe=false;
+            boolean kingdomAtWar=r.house()>0&&r.house()<8&&Watch.foes(world,r.house(),Crown.HOME);
             // Knowledge permits recognition, never tracking. Every acquisition checks sight again.
             for(var p:world.players()){
                 if(!Court.actual(p))continue;
@@ -243,26 +249,31 @@ final class Response {
                 boolean direct=alarm!=null&&id.equals(alarm.culprit)&&
                         (alarm.proven&&alarm.local||alarm.officers.contains(r.getUUID()));
                 boolean urgent=direct&&alarm.danger;
-                if(!direct&&level==CLEAR)continue;
-                int score=urgent?6:direct?Math.max(1,level):level;
+                boolean enemyKing=kingdomAtWar;
+                if(!direct&&level==CLEAR&&!enemyKing)continue;
+                int effective=enemyKing?Math.max(level,WANTED):level;
+                int score=urgent?6:direct?Math.max(1,effective):effective;
                 if(score<=strongest)continue;
-                if(r.sortie&&!direct&&level<WANTED)continue;
-                double range=level>=WANTED||urgent?31:level>=EXPEL?22:13;
+                if(r.sortie&&!direct&&effective<WANTED)continue;
+                double range=effective>=WANTED||urgent?31:effective>=EXPEL?22:13;
                 if(!Court.sees(r,p,range))continue;
-                suspect=p;strongest=score;actualThreat=urgent;
+                suspect=p;strongest=score;actualThreat=urgent;warFoe=enemyKing&&level<EXPEL&&!urgent;
             }
             if(suspect!=null){
                 var p=suspect;
                 boolean rebel=r.house()==0&&court.rebellion();
                 boolean hostile=strongest>=EXPEL;
                 boolean holding=stay||r.house()==0&&!rebel;
-                int leash=holding?16:r.sortie?72:strongest==EXPEL?29:48;
-                if(hostile&&(!holding||r.distanceToSqr(p)<=(actualThreat?11*11:7*7))&&GuardOrder.inside(r,p.blockPosition(),leash)){
+                boolean provoked=r.isProvokedBy(p);
+                int engageDist=r.ranged()?(actualThreat||provoked?24:16):(provoked?20:actualThreat?14:9);
+                int leash=holding?Math.max(16,engageDist):r.sortie?72:strongest==EXPEL?29:48;
+                if(hostile&&(!holding||r.distanceToSqr(p)<=engageDist*engageDist)&&GuardOrder.inside(r,p.blockPosition(),leash)){
                     if(!o.hunting()&&now>=talked.getOrDefault(p.getUUID(),OLD)){
-                        court.hint(p,"§c"+Crown.of(r.house()).regiment()+(rebel?"已倒戈！":strongest==WANTED?"认出了你，正在追缉！":"正在拦截你。请离开！"),45);
+                        String warn=rebel?"已倒戈！":warFoe?"视你为交战国君主，正在拦截！":strongest==WANTED?"认出了你，正在追缉！":"正在拦截你。请离开！";
+                        court.hint(p,"§c"+Crown.of(r.house()).regiment()+warn,45);
                         talked.put(p.getUUID(),now+180);
                     }
-                    o.pursue(r,p,now,leash,holding,rebel);continue;
+                    o.pursue(r,p,now,leash,holding,rebel,warFoe);continue;
                 }
                 if(o.hunting())o.lost(r,now);
                 if(holding&&hostile){
@@ -428,6 +439,7 @@ final class Response {
         var f=court.law.peek(p.getUUID(),r.house());
         String msg=null;
         if(r.house()==0&&court.rebellion())msg="大家已经不认这顶王冠了！请先赈济百姓。";
+        else if(r.house()>0&&r.house()<8&&Watch.foes(world,r.house(),Crown.HOME))msg="两国已经开战，别靠过来！";
         else if(r.order.job==INQUIRE)msg="刚才有人呼救。先查清楚是谁动的手。";
         else if(r.order.job==COVER)msg="我留下保护居民，请让孩子们先走。";
         else if(r.order.job==DISSENT)msg="陛下，民心已失，我们不会听令。";

@@ -9,6 +9,7 @@ import net.minecraft.server.level.*;
 import net.minecraft.world.*;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.*;
+import net.minecraft.world.entity.item.PrimedTnt;
 import net.minecraft.world.entity.npc.*;
 import net.minecraft.world.entity.projectile.Projectile;
 import net.minecraft.world.item.*;
@@ -87,7 +88,7 @@ final class Court implements Justice.Sink {
             if(!(v.level instanceof ServerLevel w))return;
             var c=Watch.court(w);
             if(c==null||e.getAmount()<=0||!Float.isFinite(e.getAmount()))return;
-            if(citizen(v)&&e.getSource().getEntity() instanceof LivingEntity mob&&!(mob instanceof net.minecraft.world.entity.player.Player)&&!citizen(mob))
+            if(citizen(v)&&e.getSource().getEntity() instanceof LivingEntity mob&&!(mob instanceof net.minecraft.world.entity.player.Player)&&!citizen(mob)&&attacker(e.getSource())==null)
                 c.assaults.add(e);
             else c.damage(v,e.getSource(),e.getAmount());
         });
@@ -130,12 +131,44 @@ final class Court implements Justice.Sink {
         return !p.isSpectator()&&!p.isCreative()&&p.isAlive()&&!p.isRemoved()&&p.level.dimension()==Level.OVERWORLD;
     }
     static ServerPlayer attacker(DamageSource ds){
-        if(!(ds.getEntity() instanceof ServerPlayer p)||p.isCreative()||p.isSpectator()||
-           p.level.dimension()!=Level.OVERWORLD||"thorns".equals(ds.getMsgId()))return null;
-        var direct=ds.getDirectEntity();
-        if(direct==p)return p;
-        if(direct instanceof Projectile shot&&shot.getOwner()==p)return p;
+        return attributed(ds,null);
+    }
+    static ServerPlayer attributed(DamageSource ds,boolean[] indirect){
+        if("thorns".equals(ds.getMsgId()))return null;
+        Entity source=ds.getEntity();
+        Entity direct=ds.getDirectEntity();
+        if(source instanceof ServerPlayer p){
+            if(!actual(p))return null;
+            if(direct==p||direct instanceof Projectile shot&&shot.getOwner()==p){
+                if(indirect!=null)indirect[0]=false;
+                return p;
+            }
+            if(direct instanceof PrimedTnt||direct instanceof AreaEffectCloud){
+                if(indirect!=null)indirect[0]=true;
+                return p;
+            }
+        }
+        if(source instanceof TamableAnimal pet&&pet.isTame()&&pet.getOwner() instanceof ServerPlayer p&&actual(p)){
+            if(indirect!=null)indirect[0]=true;
+            return p;
+        }
+        if(direct instanceof Projectile shot&&shot.getOwner() instanceof TamableAnimal pet&&pet.isTame()&&pet.getOwner() instanceof ServerPlayer p&&actual(p)){
+            if(indirect!=null)indirect[0]=true;
+            return p;
+        }
+        if(direct instanceof PrimedTnt tnt&&tnt.getOwner() instanceof ServerPlayer p&&actual(p)){
+            if(indirect!=null)indirect[0]=true;
+            return p;
+        }
+        if(direct instanceof AreaEffectCloud cloud&&cloud.getOwner() instanceof ServerPlayer p&&actual(p)){
+            if(indirect!=null)indirect[0]=true;
+            return p;
+        }
         return null;
+    }
+    static boolean isDragon(Entity e){
+        var id=ForgeRegistries.ENTITIES.getKey(e.getType());
+        return id!=null&&id.getNamespace().equals("iceandfire")&&id.getPath().endsWith("_dragon");
     }
     static boolean citizen(Entity e){return e instanceof AbstractVillager;}
     static String job(LivingEntity e){
@@ -144,8 +177,7 @@ final class Court implements Justice.Sink {
     }
     static boolean wildDragon(Entity e){
         if(e instanceof TamableAnimal a&&a.isTame())return false;
-        var id=ForgeRegistries.ENTITIES.getKey(e.getType());
-        return id!=null&&id.getNamespace().equals("iceandfire")&&id.getPath().endsWith("_dragon");
+        return isDragon(e);
     }
     long time(){return world.getGameTime();}
     ServerPlayer player(UUID uuid){
@@ -161,7 +193,15 @@ final class Court implements Justice.Sink {
     static boolean sees(LivingEntity eye,LivingEntity person,double radius){
         if(eye==person)return true;
         double d=eye.distanceToSqr(person);
-        if(d>radius*radius||person.isInvisible()&&d>2.8*2.8)return false;
+        double limit=radius;
+        if(person.isInvisible()){
+            int armor=0;
+            for(var piece:person.getArmorSlots())if(!piece.isEmpty())armor++;
+            boolean armed=!person.getMainHandItem().isEmpty()||!person.getOffhandItem().isEmpty();
+            boolean swinging=person.swinging||person.getLastHurtMob()!=null&&person.tickCount-person.getLastHurtMobTimestamp()<=20;
+            limit=Math.min(radius,2.8+armor*2.5+(armed?2.5:0)+(swinging?4.0:0));
+        }
+        if(d>limit*limit)return false;
         return eye.hasLineOfSight(person);
     }
     /** Only someone already hurting or targeting a protected subject qualifies.
@@ -215,29 +255,42 @@ final class Court implements Justice.Sink {
         if(!citizen(v)||v instanceof Human r&&r.guard()&&r.house()==Crown.WOLVES)return;
         var home=map.home(v);
         if(home==null)return;
-        if(culprit!=null&&validThreat(culprit,home)){
+        if(culprit!=null&&attacker(source)==null&&validThreat(culprit,home)){
             threats.put(culprit.getUUID(),new Threat(home.house(),home.key(),now+600,wildDragon(culprit)));
             return;
         }
-        var p=attacker(source);
+        boolean[] indirect=new boolean[1];
+        var p=attributed(source,indirect);
         if(p==null||p.level!=world)return;
         lastFought.put(p.getUUID(),now);
         var answer=defence.get(v.getUUID());
-        if(v instanceof Human r&&r.guard()&&(answer!=null&&p.getUUID().equals(answer.victim)&&answer.expires>now||
+        boolean serious=isSerious(amount,v.getHealth(),v.getMaxHealth())||v.getHealth()-amount<=0;
+        if(v instanceof Human r&&r.guard()&&(answer!=null&&p.getUUID().equals(answer.victim)&&answer.expires>now&&!serious||
                 r.sortie&&intruder(r)!=null&&!r.order.enforcing(p)))return;
+        // Passive brush from an un-ridden tamed pet/dragon is forgiven unless lethal or serious.
+        Entity proxy=source.getEntity();
+        if(indirect[0]&&proxy instanceof TamableAnimal&&p.getVehicle()!=proxy&&!serious)return;
+        if(v instanceof Human r&&r.guard()){
+            // Wartime combat creates neither a personal case nor a post-truce grudge.
+            if(r.house()>0&&r.house()<8&&Watch.foes(world,r.house(),Crown.HOME)
+                &&(r.campaign!=0||r.sortie||FieldCommand.combatant(r,p)))return;
+            r.provoke(p,now+240);
+        }
         wounded.put(v.getUUID(),now+3L*MINUTE);
         if(v instanceof AbstractVillager)v.getPersistentData().putLong("DragonholdHurtUntil",now+3L*MINUTE);
         var h=hands.get(p.getUUID());
         if(h==null||h.at!=now||source.getDirectEntity()!=p)h=new Hand(now,++handId,false);
-        // Capture sight BEFORE a fatal hit removes a villager, including a ranged attack.
+        // Capture sight BEFORE a fatal hit removes a villager, including ranged or dragon attacks.
+        LivingEntity visibleActor=indirect[0]&&proxy instanceof LivingEntity le&&isDragon(le)?le:p;
+        double sightRange=visibleActor!=p?44:34;
         List<LivingEntity> eyes=new ArrayList<>();
-        if(sees(v,p,34))eyes.add(v);
+        if(sees(v,p,34)||visibleActor!=p&&sees(v,visibleActor,sightRange))eyes.add(v);
         for(LivingEntity e:world.getEntitiesOfClass(LivingEntity.class,v.getBoundingBox().inflate(27,12,27),Court::citizen)){
             if(e==v||!e.isAlive()||e.isSleeping()||e instanceof Human u&&u.guard()&&u.house()!=home.house())continue;
             Place colleague=map.home(e);
             if(colleague==null||colleague.house()!=home.house())continue;
             if(eyes.size()>=24&&!Human.guard(e))continue;
-            if(sees(e,v,27)&&sees(e,p,34))eyes.add(e);
+            if(sees(e,v,27)&&(sees(e,p,34)||visibleActor!=p&&sees(e,visibleActor,sightRange)))eyes.add(e);
         }
         // Snapshot the office before the death batch can replace its holder.
         int monarch=v instanceof Human u&&u.crew()&&u.peer!=0&&watch.frontier!=null&&watch.frontier.audience.current(u)&&
@@ -343,6 +396,7 @@ final class Court implements Justice.Sink {
         if(e.monarch()!=0&&watch.frontier!=null&&(e.type()==Type.WARRANT||e.type()==Type.ARRIVAL)){
             var f=watch.frontier;
             f.sim.realms[e.house()].peers.news(f.sim,e);
+            f.sim.diplomacy.regicide(f.sim,e.house());
             f.changed();
         }
         if(e.type()==Type.WARRANT||e.type()==Type.ASSAULT||e.type()==Type.WARNING)
@@ -421,11 +475,33 @@ final class Court implements Justice.Sink {
         var server=p.getServer();
         return server!=null&&!server.isDedicatedServer()&&server.isSingleplayerOwner(p.getGameProfile());
     }
+    static boolean canSettle(ServerPlayer p,int h){
+        var server=p.getServer();
+        if(server==null)return false;
+        return h>0||server.isDedicatedServer()||owner(p);
+    }
+    /** Restitution must be dispatched from near a peaceful town (friendly/neutral, not at war or sealed). */
+    boolean nearTownForRelief(ServerPlayer p,int targetHouse){
+        long now=time();
+        int px=p.getBlockX(),pz=p.getBlockZ();
+        for(var site:map.sites.values()){
+            if(!map.real(site)||response.sealed(site.key()))continue;
+            if(site.house()>0&&site.house()<8&&Watch.foes(world,site.house(),Crown.HOME))continue;
+            int baseR=map.radii.getOrDefault(site.key(),42);
+            boolean revoltOutskirt=targetHouse==0&&site.house()==0&&rebellion();
+            int reach=baseR+(revoltOutskirt?84:48);
+            long dx=px-site.x(),dz=pz-site.z();
+            boolean close=site.key()==0?Math.max(Math.abs(dx),Math.abs(dz))<=reach:dx*dx+dz*dz<=(long)reach*reach;
+            if(!close)continue;
+            if(revoltOutskirt||law.grade(p.getUUID(),site.house(),site.key(),now)<EXPEL)return true;
+        }
+        return false;
+    }
     // A price is valid for the specific incident and the most recent payment.
     // Replaying an old quote after its cooldown cannot pay a second instalment.
     void pay(ServerPlayer p,int h,int quotedDebt,long stamp){pay(p,h,quotedDebt,stamp,false);}
     void pay(ServerPlayer p,int h,int quotedDebt,long stamp,boolean coin){
-        if(!owner(p)||p.level!=world||!realm(h))return;
+        if(!canSettle(p,h)||p.level!=world||!realm(h))return;
         var ready=Commerce.market(world).book.recover(p,this);
         if(ready!=TradeStatus.OK){p.displayClientMessage(ready.message(),false);return;}
         var f=law.peek(p.getUUID(),h);
@@ -446,6 +522,7 @@ final class Court implements Justice.Sink {
             long end=calmAt(p);refreshAt(end);
             return end>time()?Payment.denied(Advice.COMBAT,Recovery.seconds(end,time())):Payment.denied(Advice.PURSUIT);
         }
+        if(!nearTownForRelief(p,h))return Payment.denied(Advice.TOWN);
         switch(law.relief(p.getUUID(),h,time())){
             case NONE: return Payment.denied(Advice.CLEAR);
             case TESTIMONY: return Payment.denied(Advice.TESTIMONY);
@@ -454,18 +531,25 @@ final class Court implements Justice.Sink {
                 return Payment.denied(Advice.COOLDOWN,Recovery.seconds(due,time()));
             case READY: break;
         }
+        var f=law.peek(p.getUUID(),h);
+        int gemsNeeded=Justice.gemCost(f==null?0:f.debt);
+        int coinsNeeded=Justice.coinCost(f==null?0:f.debt);
         var tray=new Tray(p);
         int count=tray.emeralds();
-        var status=tray.pay(Reputation.COIN_COST);
-        var need=count<COST?new Recovery(Advice.EMERALDS,count):new Recovery(Advice.DONATE);
-        return new Payment(count>=COST,status==TradeStatus.OK,need,status);
+        var status=tray.pay(coinsNeeded);
+        var need=count<gemsNeeded?new Recovery(Advice.EMERALDS,count):new Recovery(Advice.DONATE);
+        return new Payment(count>=gemsNeeded,status==TradeStatus.OK,need,status);
     }
     void relief(ServerPlayer p,int h){relief(p,h,false);}
     private void relief(ServerPlayer p,int h,boolean coin){
         var decision=payment(p,h);
         if(!(coin?decision.coins:decision.allowed)){
             if(coin&&decision.coinStatus!=TradeStatus.UNAVAILABLE)p.displayClientMessage(decision.coinStatus.message(),false);
-            else p.displayClientMessage(new TranslatableComponent("dragonkingdoms.relief.denied",decision.advice.message()),false);
+            else if(decision.advice.kind()==Advice.EMERALDS){
+                var f=law.peek(p.getUUID(),h);
+                p.displayClientMessage(new TranslatableComponent("dragonkingdoms.relief.denied",
+                    new TranslatableComponent("dragonkingdoms.relief.advice.emeralds",Justice.gemCost(f==null?0:f.debt),decision.advice.value())),false);
+            }else p.displayClientMessage(new TranslatableComponent("dragonkingdoms.relief.denied",decision.advice.message()),false);
             update=true;return;
         }
         var result=Commerce.relief(this,p,h,coin);

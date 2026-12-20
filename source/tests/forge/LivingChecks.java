@@ -15,13 +15,22 @@ final class LivingChecks {
         var farm=s.add(EntityType.COW,1,1);
         var wolf=s.add(EntityType.WOLF,1,2);
         s.ok(!r.opponent(person)&&!r.opponent(s.hero)&&!r.opponent(farm)&&!r.opponent(wolf),"peaceful crowd");
-        var creeper=s.add(EntityType.CREEPER,9,0);
-        var witch=s.add(EntityType.WITCH,11,2);
-        s.ok(r.opponent(creeper)&&r.opponent(witch),"hostiles not on the old list");
+        var creeper=s.add(EntityType.CREEPER,9,-3);
+        var archer=s.guard(1,Human.RANGER,22,1,-3);
+        s.ok(!r.opponent(creeper)&&archer.opponent(creeper),"keep melee away from a live fuse");
         float hp=creeper.getHealth();
-        for(int i=0;i<120&&creeper.getHealth()==hp;i++){s.after(1);s.w.tickNonPassenger(r);}
-        s.ok(creeper.getHealth()<hp,"unprovoked guard closed and struck a creeper");
-        creeper.discard();witch.discard();
+        for(int i=0;i<120&&creeper.getHealth()==hp;i++){
+            s.after(1);s.w.tickNonPassenger(archer);
+            for(var arrow:s.w.getEntitiesOfClass(Human.WatchArrow.class,archer.getBoundingBox().inflate(20)))
+                s.w.tickNonPassenger(arrow);
+        }
+        s.ok(creeper.getHealth()<hp&&archer.arrows<32,"bowman really hit the unprovoked creeper");
+        creeper.discard();archer.discard();s.watch.active.remove(22);
+        var witch=s.add(EntityType.WITCH,9,0);
+        hp=witch.getHealth();
+        for(int i=0;i<120&&witch.getHealth()==hp;i++){s.after(1);s.w.tickNonPassenger(r);}
+        s.ok(witch.getHealth()<hp,"unprovoked guard closed and struck a witch");
+        witch.discard();
         r.setTarget(null);
         person.hurt(DamageSource.mobAttack(wolf),2);s.after(1);
         s.ok(r.opponent(wolf),"animal hurt a civilian");
@@ -194,7 +203,7 @@ final class LivingChecks {
         s.reset();
         sentry=s.guard(1,Human.GUARD,28,2,2);
         sky=s.add(EntityType.PHANTOM,2,2);sky.moveTo(2.5,Scenario.Y+6,2.5,0,0);
-        var intruder=s.add(EntityType.CREEPER,13,2);
+        var intruder=s.add(EntityType.HUSK,13,2);
         for(int i=0;i<25;i++){s.after(1);s.w.tickNonPassenger(sentry);}
         s.ok(sentry.getTarget()==sky,"closer airborne target acquired");
         for(int i=0;i<195&&intruder.getHealth()==intruder.getMaxHealth();i++){

@@ -32,8 +32,12 @@ final class TradeBook {
                 tax<0||tax>Math.max(0,debit)||before<0||before>Goods.MAX_LOTS||after<0||after>before)
                 throw new IllegalArgumentException("Invalid trade receipt");
             if(product.equals("relief_coin")||product.equals("relief_gem")){
-                if(lots!=1||site!=0||stall!=0||owner!=origin||!Justice.realm(owner)||before!=0||after!=0||
-                    debit!=(product.equals("relief_coin")?Reputation.COIN_COST:0)||units!=(debit==0?Justice.COST:Reputation.COIN_COST))
+                boolean coin=product.equals("relief_coin");
+                boolean legal=false;
+                for(int debt=0;debt<=Justice.MAX_DEBT;debt++)
+                    if(units==(coin?Justice.coinCost(debt):Justice.gemCost(debt))){legal=true;break;}
+                if(!legal||lots!=1||tax!=0||site!=0||stall!=0||owner!=origin||!Justice.realm(owner)||
+                    before!=0||after!=0||debit!=(coin?units:0))
                     throw new IllegalArgumentException("Invalid relief receipt");
             }else{
                 var line=Goods.get(origin,product);

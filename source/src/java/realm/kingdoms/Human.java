@@ -11,6 +11,10 @@ import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.ai.attributes.*;
 import net.minecraft.world.entity.ai.goal.*;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.animal.AbstractGolem;
+import net.minecraft.world.entity.animal.horse.AbstractHorse;
+import net.minecraft.world.entity.monster.Creeper;
+import net.minecraft.world.entity.monster.piglin.Piglin;
 import net.minecraft.world.entity.projectile.*;
 import net.minecraft.world.item.*;
 import net.minecraft.world.level.*;
@@ -69,7 +73,15 @@ public final class Human extends Villager implements Uniform {
     int slot=-1,campaign,company,member=-1,convoy,rival=-1;
     boolean sortie,arrived,route;
     Human[] party;
-    long orderExpiry;
+    long orderExpiry,provokedUntil;
+    private UUID provokedBy;
+    void provoke(ServerPlayer p,long until){provokedBy=p.getUUID();provokedUntil=until;}
+    boolean isProvokedBy(Player p){return p.getUUID().equals(provokedBy)&&level.getGameTime()<=provokedUntil;}
+    private boolean fieldEnemy(Player p){
+        if(FieldCommand.combatant(this,p))return true;
+        return campaign!=0&&p instanceof ServerPlayer sp&&Court.actual(sp)&&GuardOrder.inside(this,p.blockPosition(),56)
+            &&Court.sees(this,p,34)&&(Watch.foes(level,house(),Crown.HOME)||isProvokedBy(p));
+    }
     int idle,stuck,seek;
     private int skipped,retry;
     int arrows=32;
@@ -158,7 +170,7 @@ public final class Human extends Villager implements Uniform {
     @Override public boolean isAlliedTo(Entity other){
         if(!guard())return super.isAlliedTo(other);
         if(other instanceof Human r&&r.guard())return !Watch.foes(level,house(),r.house());
-        if(other instanceof Player p)return house()!=Crown.WOLVES&&!order.permitted(this,p)&&!FieldCommand.combatant(this,p);
+        if(other instanceof Player p)return house()!=Crown.WOLVES&&!opponent(p);
         return super.isAlliedTo(other);
     }
     // One predicate for acquisition, pursuit, melee and arrows in flight.
@@ -166,35 +178,47 @@ public final class Human extends Villager implements Uniform {
         if(!guard()||!isAlive()||isRemoved()||isSleeping()||isBaby()||person!=null&&!person.current(ticket)||
             e==null||e==this||!e.isAlive()||e.isRemoved()||e.level!=level)return false;
         if(e instanceof Human r&&r.guard())return Watch.foes(level,house(),r.house());
-        if(e instanceof Player p)return house()!=Crown.WOLVES?order.permitted(this,p)||FieldCommand.combatant(this,p):!p.isCreative()&&!p.isSpectator()
-                &&!p.isPassenger()&&Math.max(Math.abs(p.getX()),Math.abs(p.getZ()))>475;
-        if(house()==Crown.WOLVES||!(e instanceof LivingEntity)||e instanceof net.minecraft.world.entity.npc.AbstractVillager
-                ||super.isAlliedTo(e))return false;
+        if(e instanceof Player p)return house()!=Crown.WOLVES?order.permitted(this,p)||fieldEnemy(p):!p.isCreative()&&!p.isSpectator()
+                &&Math.max(Math.abs(p.getX()),Math.abs(p.getZ()))>475&&(ranged()||Math.abs(p.getY()-getY())<=3.5);
+        if(house()==Crown.WOLVES||!(e instanceof Mob threat)||protectedAnimal(e)||super.isAlliedTo(e))return false;
+        // The archer handles a live fuse without bringing it into the crowd.
+        if(e instanceof Creeper&&!ranged())return false;
         var court=Watch.court(level);
-        if(!hostileMob(e)&&(court==null||!court.attacked(e,house())))return false;
+        if(!hostileMob(e)&&(court==null||!court.attacked(e,house()))){
+            var victim=threat.getTarget();
+            if(court==null||!Court.citizen(victim))return false;
+            var home=court.map.home(victim);
+            if(home==null||home.house()!=house())return false;
+        }
         if(!sortie||convoy==0)return true;
         // Keep a moving screen around actual migrants; an unrelated monster in
         // the distance, even on the same road, cannot pull the escort away.
-        if(party==null||distanceToSqr(e)>20*20)return false;
+        boolean dragon=Court.wildDragon(e);
+        if(party==null||distanceToSqr(e)>(dragon?32*32:20*20))return false;
         for(Human civilian:party)if(civilian!=null&&civilian.isAlive()&&!civilian.isRemoved()&&
-            civilian.project==convoy&&civilian.house()==house()&&distanceToSqr(civilian)<=20*20){
-            int r=e instanceof Mob mob&&mob.getTarget()==civilian?14:duty()==CAPTAIN?7:10;
+            civilian.project==convoy&&civilian.house()==house()&&distanceToSqr(civilian)<=24*24){
+            int r=dragon?28:threat.getTarget()==civilian?14:duty()==CAPTAIN?7:10;
             if(civilian.distanceToSqr(e)<=r*r)return true;
         }
         return false;
     }
+    private static boolean protectedAnimal(Entity e){
+        return Court.citizen(e)||e instanceof AbstractGolem||e instanceof TamableAnimal pet&&pet.isTame()
+            ||e instanceof AbstractHorse horse&&horse.isTamed();
+    }
     static boolean hostileMob(Entity e){
-        if(!(e instanceof Mob m)||m instanceof TamableAnimal pet&&pet.isTame())return false;
-        if(m instanceof NeutralMob neutral&&!neutral.isAngry()&&m.getTarget()==null)return false;
-        return m instanceof net.minecraft.world.entity.monster.Enemy||
-            m.getType().getCategory()==MobCategory.MONSTER||Court.wildDragon(e);
+        if(!(e instanceof Mob m)||protectedAnimal(e))return false;
+        if(Court.wildDragon(e))return true;
+        if(m instanceof NeutralMob||m instanceof Piglin)
+            return Court.citizen(m.getTarget())||m.getTarget() instanceof Player;
+        return m instanceof net.minecraft.world.entity.monster.Enemy||m.getType().getCategory()==MobCategory.MONSTER;
     }
     @Override public boolean canAttack(LivingEntity victim){return opponent(victim)&&super.canAttack(victim);}
     @Override public boolean doHurtTarget(Entity victim){return opponent(victim)&&hasLineOfSight(victim)&&super.doHurtTarget(victim);}
     @Override public void setTarget(LivingEntity t){super.setTarget(t!=null&&opponent(t)?t:null);}
     private boolean nearRoute(Entity e){
-        if(e instanceof Player p&&house()!=Crown.WOLVES&&order.permitted(this,p))return true;
-        double leash=sortie?53:27;
+        if(e instanceof Player p&&house()!=Crown.WOLVES)return order.permitted(this,p)||fieldEnemy(p);
+        double leash=Court.wildDragon(e)?44:sortie?53:27;
         return start.distToCenterSqr(e.position())<=leash*leash||end.distToCenterSqr(e.position())<=leash*leash;
     }
     @Override protected void customServerAiStep(){
@@ -207,13 +231,13 @@ public final class Human extends Villager implements Uniform {
             order.lost(this,level.getGameTime());target=getTarget();
         }
         if(FieldCommand.step(this))return;
-        if(target!=null&&(!opponent(target)||distanceToSqr(target)>30*30||!nearRoute(target))){
+        if(target!=null&&(!opponent(target)||distanceToSqr(target)>(Court.wildDragon(target)?38*38:30*30)||!nearRoute(target))){
             setTarget(null);navigation.stop();target=null;
         }
         if(target!=null){
             if((tickCount+getId())%35==0&&!order.hunting()){
                 var path=navigation.getPath();
-                boolean hitting=ranged()?distanceToSqr(target)<=15*15:
+                boolean hitting=ranged()?distanceToSqr(target)<=rangeSquared(target):
                     getLastHurtMob()==target&&tickCount-getLastHurtMobTimestamp()<=35;
                 boolean blocked=!getSensing().hasLineOfSight(target)||
                     !hitting&&(navigation.isDone()||path!=null&&!path.canReach());
@@ -231,13 +255,13 @@ public final class Human extends Villager implements Uniform {
             seek=8+Math.floorMod(getId(),6);
             double rad=sortie?23:22;
             LivingEntity choice=null;
-            double d=rad*rad;
+            double d=Double.MAX_VALUE;
             boolean defending=target!=null;
-            for(var mob:level.getEntitiesOfClass(LivingEntity.class,getBoundingBox().inflate(rad,14,rad),this::opponent)){
+            for(var mob:level.getEntitiesOfClass(LivingEntity.class,getBoundingBox().inflate(28,16,28),this::opponent)){
                 if(mob.getId()==skipped&&tickCount<retry)continue;
                 double check=distanceToSqr(mob);
                 boolean urgent=court.attacked(mob,house());
-                if(check>=rad*rad||defending&&!urgent||urgent==defending&&check>=d)continue;
+                if(check>(Court.wildDragon(mob)?28*28:rad*rad)||defending&&!urgent||urgent==defending&&check>=d)continue;
                 if(nearRoute(mob)&&canAttack(mob)&&getSensing().hasLineOfSight(mob)){
                     choice=mob;d=check;defending=urgent;
                 }
@@ -283,6 +307,9 @@ public final class Human extends Villager implements Uniform {
         }
         return InteractionResult.sidedSuccess(level.isClientSide);
     }
+    private int rangeSquared(LivingEntity t){
+        return Court.wildDragon(t)?26*26:order.hunting()?24*24:15*15;
+    }
     private final class Shoot extends Goal {
         int cool,shift;
         private boolean lane(LivingEntity t){
@@ -314,7 +341,7 @@ public final class Human extends Villager implements Uniform {
             var t=getTarget();
             if(t==null||!opponent(t))return;
             getLookControl().setLookAt(t,32,25);
-            if(distanceToSqr(t)>15*15||!getSensing().hasLineOfSight(t)){
+            if(distanceToSqr(t)>rangeSquared(t)||!getSensing().hasLineOfSight(t)){
                 stopUsingItem();
                 if((tickCount+getId())%21==0)navigation.moveTo(t,1.0);
                 return;
@@ -327,7 +354,8 @@ public final class Human extends Villager implements Uniform {
                 stopUsingItem();cool=21+getRandom().nextInt(12);
                 var arrow=new WatchArrow((ServerLevel)level,Human.this);
                 double x=t.getX()-getX(),z=t.getZ()-getZ(),y=t.getY(.51)-arrow.getY();
-                arrow.shoot(x,y+Math.hypot(x,z)*.15,z,1.58f,3);
+                boolean dragon=Court.wildDragon(t);
+                arrow.shoot(x,y+Math.hypot(x,z)*(dragon?.11:.15),z,dragon?2.15f:1.58f,dragon?2:3);
                 if(!level.addFreshEntity(arrow))return;
                 FieldCommand.shot(Human.this);
                 playSound(SoundEvents.ARROW_SHOOT,.62f,.94f+random.nextFloat()*.13f);
@@ -343,7 +371,7 @@ public final class Human extends Villager implements Uniform {
         }
         @Override protected void onHitBlock(BlockHitResult hit){discard();}
         @Override public boolean shouldBeSaved(){return false;}
-        @Override public void tick(){if(tickCount>52){discard();return;}super.tick();}
+        @Override public void tick(){if(tickCount>76){discard();return;}super.tick();}
     }
 
     // The same entity can execute a court reception, local job or journey.

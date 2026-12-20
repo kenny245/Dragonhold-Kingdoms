@@ -63,6 +63,13 @@ final class ObserverChecks {
         s.ok(calf.getHealth()==before&&arrow.isRemoved(),"arrow discarded on passing bystander");
         s.after(601);
         s.ok(!guard.opponent(cow),"neutral incident expired");
+        var pet=s.add(EntityType.WOLF,1,2);pet.tame(s.hero);
+        var neighbour=s.add(EntityType.VILLAGER,1,3);
+        var cause=DamageSource.mobAttack(pet);
+        neighbour.hurt(cause,1);s.after(1);
+        s.ok(!guard.opponent(pet)&&s.law.peek(s.hero.getUUID(),1)==null,"no punishment for a passive brush");
+        neighbour.invulnerableTime=0;neighbour.hurt(cause,9);s.after(1);
+        s.ok(!guard.opponent(pet)&&s.law.peek(s.hero.getUUID(),1)!=null,"witnessed serious pet attack reaches its owner only");
         say("P5 observer loaded fake tag, local court, walled melee, hostile, neutral retaliation, passing bystander PASS");
         s.reset();
         var v=s.add(Kingdoms.HUMAN.get(),2,0);

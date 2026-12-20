@@ -32,7 +32,8 @@ public final class Diplomacy {
         RELIABLE("此前如期履约"), MERCHANT("君主看重商利"), PEACE("同意和平终止"),
         FATIGUE("久战求和"), MERCY("君主体恤民生"), REST("双方休整"),
         DISTRUST("前约失信，暂不愿再签"), DISTANT("路远，暂难维持商路"),
-        BESIEGED("边地有战事，先保库藏"), RESOLVE("争端尚新，暂不愿罢战"), DECLARED("橙旗正式宣战");
+        BESIEGED("边地有战事，先保库藏"), RESOLVE("争端尚新，暂不愿罢战"),
+        REGICIDE("君主遇害，兴兵问罪"), DECLARED("橙旗正式宣战");
         public final String text;
         Reason(String text){this.text=text;}
         boolean refusal(){return this==REFUSED||this==DISTRUST||this==DISTANT||this==BESIEGED||this==RESOLVE;}
@@ -234,6 +235,14 @@ public final class Diplomacy {
         if(p!=null&&p.low!=0&&p.relation==Relation.NORMAL)
             change(m,p,Relation.HOSTILE,Reason.CLAIM,null,t.name+"出现领地争端");
     }
+    /** Witnessed regicide by Dragonhold's ruler immediately breaks peace and trade. */
+    void regicide(Expanse m,int victimHouse){
+        var p=pair(Crown.HOME,victimHouse);
+        if(p==null||declared(victimHouse))return;
+        p.credit=-2;
+        change(m,p,Relation.HOSTILE,Reason.REGICIDE,Annals.Kind.BREACH,"君主遇害，正式宣战");
+        p.declaration=p.revision;
+    }
     void campaign(int a,int b){
         var p=pair(a,b);
         if(p!=null)p.clashes=Math.min(255,p.clashes+1);
@@ -339,7 +348,10 @@ public final class Diplomacy {
         if(version!=VERSION||next<1||next==Long.MAX_VALUE||pairs.length!=COUNT)
             throw new IllegalStateException("Invalid diplomatic register");
         Set<Long> ids=new HashSet<>();
-        for(int i=0;i<COUNT;i++)if(!valid(m,pairs[i],i,ids))
+        // 1.2.54 recorded a witnessed regicide as a war before declarations had an id.
+            if(m.edition<Expanse.ARMY_EDITION)for(var p:pairs)
+                if(p!=null&&p.low==0&&p.reason==Reason.REGICIDE&&p.relation==Relation.HOSTILE)p.declaration=p.revision;
+            for(int i=0;i<COUNT;i++)if(!valid(m,pairs[i],i,ids))
             throw new IllegalStateException("Invalid bilateral agreement "+i);
         for(var b:m.wars)if(!m.foes(b.attacker,b.defender))
             throw new IllegalStateException("Campaign despite peace "+b.id);

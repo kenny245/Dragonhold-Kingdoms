@@ -124,6 +124,17 @@ final class ArmyWorld extends Farm {
         x.expect(granted.feedback()==Expedition.Result.GRANTED&&granted.check()==Expedition.Result.READY&&
             x.m.foes(0,1)&&x.m.army.marches.isEmpty()&&x.m.realms[0].grain==stock,"declaration does not move troops or food");
         x.expect(sign(page,MarchWire.Action.DECLARE)==granted&&x.m.annals[0].events.size()==1,"declaration replay");
+        var near=x.at(0,0,-2);
+        x.expect(x.watch.spawn(1,1,10022,near,near,true),"wartime patrol");
+        var patrol=x.watch.active.get(10022);
+        var old=x.m.diplomacy.pair(0,1);
+        var player=x.hero;
+        patrol.order.pursue(patrol,player,x.w.getGameTime(),52,false,false,true);
+        x.expect(patrol.opponent(player),"war authorizes detention");
+        old.relation=Diplomacy.Relation.TRUCE;
+        x.expect(!patrol.opponent(player),"war alone cannot license even one arrow after peace");
+        old.relation=Diplomacy.Relation.HOSTILE;
+        patrol.discard();x.watch.active.remove(10022);
         x.m.realms[0].issue(1,0,0,"unrelated withdrawal");
         var changed=sign(granted,MarchWire.Action.ISSUE);
         x.expect(changed.feedback()==Expedition.Result.STALE&&x.m.army.marches.isEmpty(),"stale military quote cannot spend newer stock");

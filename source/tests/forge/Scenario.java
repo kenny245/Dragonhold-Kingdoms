@@ -376,7 +376,7 @@ final class Scenario {
         w.addFreshEntity(d);made.add(d);
         var soldier=guard(1,1,20,4,0);
         var casualty=add(EntityType.VILLAGER,2,0);
-        ok(Court.wildDragon(d)&&!soldier.canAttack(d),"wild dragon recognized but not an automatic target");
+        ok(Court.wildDragon(d)&&soldier.canAttack(d),"wild dragon is a threat before it strikes");
         casualty.hurt(DamageSource.mobAttack(d),5);after(0);
         ok(law.peek(hero.getUUID(),1)==null,"not accused of dragon damage");
         d.setHealth(4);act(d,1000);
