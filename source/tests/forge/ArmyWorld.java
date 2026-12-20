@@ -12,7 +12,54 @@ import static realm.kingdoms.FrontierWorld.*;
 /** Actual watch posts and server pathfinding. No client or player save. */
 final class ArmyWorld extends Farm {
     ArmyWorld(Scenario a)throws Exception{super(a);}
+    private MarchWire.Page sign(MarchWire.Page p,MarchWire.Action action){
+        var q=new MarchWire.Request(p.id(),p.token(),action,p.options());
+        var buf=new FriendlyByteBuf(Unpooled.buffer());
+        try{
+            MarchWire.write(q,buf);
+            x.expect(buf.readableBytes()==44&&q.equals(MarchWire.read(buf)),"fixed campaign intent");
+            var view=x.f.military.marches.request(x.hero,q);
+            x.expect(view!=null,"military desk responded");
+            MarchWire.page(view,buf);
+            int bytes=buf.readableBytes();
+            x.expect(view.equals(MarchWire.decode(buf))&&bytes<MarchWire.MAX_BYTES,"bounded private campaign reply");
+            return view;
+        }finally{buf.release();}
+    }
+    private void signatures()throws Exception{
+        start();x.town.occupier=x.town.builder=0;x.cRefresh();
+        var ground=x.at(-2,0,1);
+        x.expect(x.watch.spawn(0,1,2008,ground,ground,false),"an actual guard for the desk");
+        var other=new Expanse.Town();
+        other.builder=other.occupier=1;other.stage=other.made=2;other.name="Watchford";
+        other.x=X+384;other.y=Y;other.z=Z;other.id=2;other.residents=6;
+        x.m.towns.add(other);
+        int stock=x.m.realms[0].grain;
+        var desk=x.f.military.marches;
+        var options=new MarchWire.Options(129,130,-1,0,1,-1,Expedition.Duty.SIEGE,12,25,0,4,0);
+        var q=new MarchWire.Request(393,0,MarchWire.Action.PREVIEW,options);
+        var page=desk.request(x.hero,q);
+        x.expect(page.check()==Expedition.Result.DECLARE&&!x.m.foes(0,1)&&x.m.realms[0].grain==stock,"preview leaves peace intact "+page.check());
+        var granted=sign(page,MarchWire.Action.DECLARE);
+        x.expect(granted.feedback()==Expedition.Result.GRANTED&&granted.check()==Expedition.Result.READY&&
+            x.m.foes(0,1)&&x.m.army.marches.isEmpty()&&x.m.realms[0].grain==stock,"declaration does not move troops or food");
+        x.expect(sign(page,MarchWire.Action.DECLARE)==granted&&x.m.annals[0].events.size()==1,"declaration replay");
+        x.m.realms[0].issue(1,0,0,"unrelated withdrawal");
+        var changed=sign(granted,MarchWire.Action.ISSUE);
+        x.expect(changed.feedback()==Expedition.Result.STALE&&x.m.army.marches.isEmpty(),"stale military quote cannot spend newer stock");
+        x.pass(1);
+        var campaign=sign(changed,MarchWire.Action.ISSUE);
+        x.expect(campaign.report()!=null&&campaign.report().held()>0&&x.m.army.marches.size()==1,"separate signed muster");
+        x.expect(sign(changed,MarchWire.Action.ISSUE)==campaign&&x.m.army.marches.size()==1,"one deployment per signature");
+        var canceled=sign(campaign,MarchWire.Action.RECALL);
+        x.expect(canceled.report().stage()==Expedition.Stage.CLOSED&&x.m.foes(0,1)&&x.m.realms[0].grain==stock-1,
+            "assembly cancellation returns only held food, retains war");
+        x.saveAndReturn();
+        x.expect(x.m.foes(0,1)&&x.m.army.marches.get(0).stage==Expedition.Stage.CLOSED,"declaration and report reload");
+        say("P5 campaign desk: 44 byte request, separate declaration and issue, replay, stale stock, independent recall and NBT PASS");
+    }
     void march()throws Exception{
+        signatures();
         start();
         x.town.occupier=x.town.builder=0;x.cRefresh();
         var origin=new Expedition.Point(Expedition.Kind.TOWN,1,0,x.town.seal,X,Y,Z,x.town.name);

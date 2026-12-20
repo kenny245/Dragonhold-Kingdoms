@@ -27,9 +27,10 @@ public final class WarRoom extends AtlasCanvas {
     }
     public static void open(Screen back,int entityId,int siteKey){
         var screen=new WarRoom(back,entityId,siteKey);
+        if(siteKey>=0){SandTable.open(screen,siteKey,1);return;}
         Minecraft.getInstance().setScreen(screen);
-        screen.read(0,entityId);
     }
+    @Override protected void init(){super.init();read(page==null?0:page.page(),entity);}
     static long nonce(){long n=UUID.randomUUID().getLeastSignificantBits();return n==0?1:n;}
     static String words(String key,Object... args){return I18n.get("dragonkingdoms.army."+key,args);}
     public static void receive(Page response){
@@ -134,8 +135,9 @@ public final class WarRoom extends AtlasCanvas {
             control(g,396,174,99,words("focus"),false,m.entity()>0?()->FieldWheel.open(m.post(),0):null);
         }
         control(g,291,199,204,words("command"),false,()->FieldWheel.open(-1,1<<(group-1)));
+        control(g,291,220,204,words("plan"),false,()->SandTable.open(this,site,1<<(group-1)));
         String hint=waiting?words("waiting"):words("state."+page.result());
-        text(g,hint,292,229,202,page.result()==Army.State.READY?MINT:RED);
+        text(g,hint,292,239,202,page.result()==Army.State.READY?MINT:RED);
         text(g,words("nearby",Army.RANGE)+"   ·   "+words("send"),18,263,483,MUTE);
     }
     @Override public boolean mouseClicked(double x,double y,int button){

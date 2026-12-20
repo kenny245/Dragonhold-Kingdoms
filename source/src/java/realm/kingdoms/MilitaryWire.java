@@ -13,8 +13,8 @@ import static realm.kingdoms.Army.*;
 /** Private, bounded roll snapshots. The atlas and trading channels never
  * carry individual orders, reserve figures or position evidence. */
 public final class MilitaryWire {
-    private static final SimpleChannel BUS=NetworkRegistry.newSimpleChannel(
-        ResourceLocation.tryParse(Kingdoms.ID+":military"),()->"1","1"::equals,"1"::equals);
+    static final SimpleChannel BUS=NetworkRegistry.newSimpleChannel(
+        ResourceLocation.tryParse(Kingdoms.ID+":military"),()->"2","2"::equals,"2"::equals);
     public static final int ROWS=8;
     private static final int LIMIT=12288;
     public enum Action { VIEW, CLOSE, FIELD, GROUP, PROMOTE, RALLY, BASE, DRAFT, DISMISS }
@@ -31,6 +31,7 @@ public final class MilitaryWire {
                        int focus,boolean draft,List<Member> members,List<Squad> groups,
                        State result,long number,int requested,int heard,String name){}
     static void register(){
+        MarchWire.register(BUS);
         BUS.registerMessage(0,Request.class,MilitaryWire::write,MilitaryWire::read,(q,ctx)->{
             var net=ctx.get();var player=net.getSender();
             if(player!=null)net.enqueueWork(()->{

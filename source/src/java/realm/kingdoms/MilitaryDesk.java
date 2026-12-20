@@ -25,8 +25,9 @@ final class MilitaryDesk {
         boolean nearby;
         LivingEntity person;
     }
-    MilitaryDesk(Frontier f){this.f=f;army=f.sim.army;}
-    void remove(UUID viewer){visits.remove(viewer);}
+    final MarchDesk marches;
+    MilitaryDesk(Frontier f){this.f=f;army=f.sim.army;marches=new MarchDesk(f);}
+    void remove(UUID viewer){visits.remove(viewer);marches.remove(viewer);}
     private static long token(){
         long salt=UUID.randomUUID().getLeastSignificantBits();
         return salt==0?1:salt;
