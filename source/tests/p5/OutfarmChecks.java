@@ -50,8 +50,31 @@ public final class OutfarmChecks {
             else ensure(shipments==0&&wood==0&&rock==0,"no delivery without active crews and a road");
         }
     }
+    private static void bypass(Survey world){
+        var sim=new Expanse();
+        Outfarm.appoint(sim,WORLD,world.hubs);
+        var realm=sim.realms[1];var farm=realm.outfarm;
+        int direct=Survey.tile((farm.x+farm.toX)/2,(farm.z+farm.toZ)/2);
+        farm.step(realm,1,n->false);
+        int due=farm.arrival,j=farm.journey;
+        ensure(due>1&&farm.woodAboard==4,"real wagon");
+        farm.step(realm,2,n->n==direct);
+        ensure(farm.arrival==due+1&&farm.detour,"bypass delay");
+        farm.step(realm,3,n->true);
+        ensure(farm.arrival==due+2&&farm.woodAboard==4,"both roads closed");
+        var gson=new Gson();
+        realm=gson.fromJson(gson.toJson(realm),Realm.class);farm=realm.outfarm;
+        farm.observed=true;
+        for(int i=4;i<=due+3;i++)farm.step(realm,i,n->false);
+        ensure(farm.logs==0&&farm.journey==j&&farm.woodAboard==4,"no receipt through a visible door");
+        farm.observed=false;
+        farm.step(realm,due+4,n->false);
+        farm.step(realm,due+4,n->false);
+        ensure(farm.valid(1,due+4)&&farm.logs==4&&farm.journey==j&&farm.arrival==0,"one signed receipt");
+        System.out.println("Village road: bypass +1, closure +1, restart, wait at visible receiving door, delivered once PASS");
+    }
     public static void main(String[] args)throws Exception{
-        var g=mainland();
+        var g=mainland();bypass(g);
         for(int mode=0;mode<3;mode++)sample(g,mode);
     }
 }

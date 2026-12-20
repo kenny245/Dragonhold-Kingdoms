@@ -25,6 +25,7 @@ final class Fields {
     private final List<Bed> beds=new ArrayList<>();
     private final Map<Long,Bed> byPos=new HashMap<>();
     private final Map<Integer,List<Bed>> plots=new HashMap<>();
+    private final Set<Bed> gaps=new LinkedHashSet<>();
     private final Set<Integer> surveyed=new HashSet<>();
     // Capture routes only around known public fields, not every visited chunk.
     private final Map<Long,Bed> bounds=new HashMap<>();
@@ -167,7 +168,27 @@ final class Fields {
             if(!available(f,b))b.ripe=-1;
             else if(b.ripe<0)b.ripe=now;
             if(b.until<=now)b.assigned=null;
+            if(seed(b.crop)!=0){
+                if(vacant(f,b))gaps.add(b);else gaps.remove(b);
+            }
         }
+    }
+    private boolean vacant(Frontier f,Bed b){
+        return !f.ledger.harvest.empty.isEmpty()&&Watch.loaded(f.world,b.at,1)&&f.world.isEmptyBlock(b.at)&&
+            f.world.getBlockState(b.at.below()).is(Blocks.FARMLAND)&&!f.ledger.claims.at(f.world,b.at)&&
+            f.ledger.harvest.empty.getOrDefault(b.at.toShortString(),0)==b.crop;
+    }
+    Bed sow(Frontier f,int site,Mob worker,int seeds){
+        long now=f.world.getGameTime();
+        Bed best=null;double cost=128*128;
+        for(var b:gaps){
+            if(b.site!=site||(seeds&1<<seed(b.crop))==0||b.retry>now||
+                    b.until>now&&b.assigned!=null&&!b.assigned.equals(worker.getUUID()))continue;
+            double d=b.at.distToCenterSqr(worker.position());
+            if(d<cost&&vacant(f,b)&&!f.watch.court.response.unsafe(b.at)){best=b;cost=d;}
+        }
+        if(best!=null){best.assigned=worker.getUUID();best.until=now+120;}
+        return best;
     }
     Bed assign(Frontier f,int site,int job,Mob v){
         var region=plots.get(site);
@@ -218,7 +239,10 @@ final class Fields {
                 drops.add(new ItemStack(Items.SWEET_BERRIES,2+w.random.nextInt(2)));
             }else drops.addAll(Block.getDrops(old,w,p,null,v,new ItemStack(tool)));
             if(drops.isEmpty()||w.getBlockState(p)!=old||!w.setBlock(p,next,3))return false;
-            if(seed(b.crop)!=0)f.ledger.harvest.empty.put(p.toShortString(),b.crop);
+            if(seed(b.crop)!=0){
+                f.ledger.harvest.empty.put(p.toShortString(),b.crop);
+                f.ledger.harvest.land.changed(f,p,b.crop,-1);
+            }
         }
         for(var stack:drops){
             int kind=Granary.kind(stack);
@@ -250,6 +274,8 @@ final class Fields {
             return false;
         }
         f.ledger.harvest.empty.remove(pos.toShortString());
+        f.ledger.harvest.land.permission(pos,true);
+        f.ledger.harvest.land.changed(f,pos,kind,0);
         carried[seed]--;
         worker.swing(InteractionHand.MAIN_HAND);f.ledger.setDirty();
         return true;
