@@ -30,6 +30,7 @@ final class ProvisionChecks {
         s.ok(menu.getSlot(3).getItem().getCount()==12&&menu.getSlot(3).getItem().is(Items.WHEAT),"see raw wheat");
         var start=x.f.ledger.save(new net.minecraft.nbt.CompoundTag()).copy();
         var oldPlayer=p.getPersistentData().copy();
+        r.record("other bay accepted a delivery");menu.broadcastChanges();
         menu.clicked(3,0,ClickType.QUICK_MOVE,p);
         s.ok(a.count(WHEAT)==0&&p.getInventory().countItem(Items.WHEAT)==12,"withdraw with shift");
         s.ok(r.grain==80,"wheat never counted as bread");
@@ -70,6 +71,30 @@ final class ProvisionChecks {
         p.getInventory().clearContent();p.getPersistentData().put(mark,partial);
         menu.clicked(3,0,ClickType.PICKUP,p);
         s.ok(menu.getCarried().isEmpty()&&a.count(WHEAT)==12,"return half");
+        var previous=p.getPersistentData().getCompound(mark).copy();
+        p.getInventory().setItem(9,new ItemStack(Items.WHEAT,12));
+        menu.clicked(54,0,ClickType.PICKUP,p);
+        menu.clicked(3,0,ClickType.PICKUP,p);
+        s.ok(a.count(WHEAT)==24&&p.getInventory().getItem(9).isEmpty(),"ordinary left-click deposit");
+        var donated=new Frontier(x.watch,w,Ledger.read(x.f.ledger.save(new net.minecraft.nbt.CompoundTag())));
+        p.getPersistentData().put(mark,previous);
+        p.getInventory().setItem(9,new ItemStack(Items.WHEAT,12));
+        s.ok(donated.deposits.recover(p)&&donated.deposits.recover(p)&&p.getInventory().getItem(9).isEmpty()&&
+            Granary.at(donated,pos).count(WHEAT)==24,"rewind before touching the cursor, one donation");
+        previous=p.getPersistentData().getCompound(mark).copy();
+        menu.clicked(3,1,ClickType.PICKUP,p);menu.clicked(54,0,ClickType.PICKUP,p);
+        menu.clicked(3,0,ClickType.PICKUP,p);menu.clicked(55,0,ClickType.PICKUP,p);
+        s.ok(a.count(WHEAT)==0&&p.getInventory().countItem(Items.WHEAT)==24,"two withdrawals");
+        var both=new Frontier(x.watch,w,Ledger.read(x.f.ledger.save(new net.minecraft.nbt.CompoundTag())));
+        p.getInventory().clearContent();p.getPersistentData().put(mark,previous);
+        s.ok(both.deposits.recover(p)&&both.deposits.recover(p)&&p.getInventory().countItem(Items.WHEAT)==24&&
+            p.getInventory().getItem(9).getCount()>=12,"older by two receipts with an intervening cursor placement");
+        int give=0;
+        for(int i=0;i<36&&give<12;i++){
+            var stack=p.getInventory().getItem(i);if(stack.is(Items.WHEAT))give+=stack.split(12-give).getCount();
+        }
+        s.ok(give==12&&a.store().put(r,a.bay(),WHEAT,give,"test shipment")==12,"return half of the two stacks");
+        say("P5 warehouse ordinary left-click deposit, two successive withdrawals and independent ledger revision PASS");
         r.reserve("order",70,0,0);menu.broadcastChanges();
         menu.clicked(0,0,ClickType.QUICK_MOVE,p);
         s.ok(r.physical(BREAD)==16&&r.grain==16&&!r.collect("order","stale"),"withdraw invalidates reservation");

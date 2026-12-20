@@ -1,6 +1,8 @@
 package realm.kingdoms;
 
 import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.IntArrayTag;
+import net.minecraft.nbt.ListTag;
 import net.minecraft.network.chat.TranslatableComponent;
 import net.minecraft.server.level.*;
 import net.minecraft.world.*;
@@ -93,7 +95,7 @@ final class Granary extends Block {
             p.displayClientMessage(new TranslatableComponent("dragonkingdoms.depot.closed"),true);
             return false;
         }
-        if(!a.f.deposits.recover(p)){
+        if(!a.f.deposits.available(a)||!a.f.deposits.recover(p)){
             p.displayClientMessage(new TranslatableComponent("dragonkingdoms.depot.hold"),false);return false;
         }
         var site=a.f.watch.court.map.sites.get(a.bay.site);
@@ -142,6 +144,7 @@ final class Granary extends Block {
         private final Address address;
         private final SimpleContainer shelves=new SimpleContainer(54);
         private long revision=-1;
+        private final ListTag moves=new ListTag();
         Menu(int id,Inventory inventory,Address a){
             super(MenuType.GENERIC_9x6,id);
             address=a;
@@ -180,7 +183,7 @@ final class Granary extends Block {
             super.broadcastChanges();
         }
         @Override public boolean stillValid(Player p){
-            if(!(p instanceof ServerPlayer player)||!address.reachable(player)||!address.f.deposits.ready(player))return false;
+            if(!(p instanceof ServerPlayer player)||!address.reachable(player)||!address.f.deposits.available(address)||!address.f.deposits.ready(player))return false;
             var actual=at(address.f,address.pos());
             return actual!=null&&actual.bay==address.bay&&actual.house==address.house;
         }
@@ -201,14 +204,22 @@ final class Granary extends Block {
                 int delta=total(i)-address.count(i);
                 if(delta==0)continue;
                 int[] after=DepotJournal.snapshot(user,getCarried());
-                if(!journal.commit(address,user,i,delta,before,after)){
+                if(!journal.commit(address,user,i,delta,before,after,moves)){
                     DepotJournal.restore(user,after,before);setCarried(cursor);
                     resetQuickCraft();read();broadcastFullState();
                     user.displayClientMessage(new TranslatableComponent("dragonkingdoms.depot.hold"),false);
                     return;
                 }
+                moves.clear();
                 if(delta<0)address.report(user,-delta);
                 read();return; // Each column accepts one item; one click moves only that type.
+            }
+            int[] after=DepotJournal.snapshot(user,getCarried());
+            if(!java.util.Arrays.equals(before,after)){
+                if(DepotJournal.balanced(before,after,0,0)){
+                    if(moves.size()==16)moves.remove(1); // retain the first stable layout
+                    moves.add(new IntArrayTag(before));
+                }else moves.clear();
             }
             journal.cursor(user,getCarried());
             read();

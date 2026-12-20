@@ -21,6 +21,7 @@ final class DepotJournal {
     private final Frontier f;
     private final Path file;
     private final Set<UUID> disputed=new HashSet<>();
+    private final Set<Long> heldBays=new HashSet<>();
     private final Map<UUID,Long> heads=new HashMap<>(),confirmed=new HashMap<>();
     private final ListTag slips=new ListTag();
     private long serial;
@@ -52,17 +53,29 @@ final class DepotJournal {
                 if(id<=previous||id>serial||kind<1||kind>=GOODS||kind==4||delta==0||Math.abs((long)delta)>capacity(kind)
                     ||!r.hasUUID("Actor")||r.getIntArray("Before").length!=HAND+1||r.getIntArray("After").length!=HAND+1)
                     throw new IOException("Invalid depot receipt");
+                if(!balanced(r.getIntArray("Before"),r.getIntArray("After"),kind,delta))
+                    throw new IOException("Unbalanced warehouse change");
                 var actor=r.getUUID("Actor");
                 if(heads.getOrDefault(actor,0L)!=r.getLong("Prior"))throw new IOException("Missing depot link");
                 heads.put(actor,id);slips.add(r);previous=id;
             }
+            int held=0;
             for(var value:slips){
                 var r=(CompoundTag)value;
-                if(r.getLong("Id")<=f.ledger.transferred)continue;
-                var a=Granary.at(f,BlockPos.of(r.getLong("Bay")));
-                if(a==null||r.getLong("Id")!=f.ledger.transferred+1||!accept(a,r))
-                    throw new IOException("Unconfirmed bay change #"+r.getLong("Id"));
+                long id=r.getLong("Id"),bay=r.getLong("Bay");
+                UUID who=r.getUUID("Actor");
+                if(id<=f.ledger.transferred){
+                    if(!f.ledger.depotHolds.contains(id))continue;
+                }else{
+                    if(id!=f.ledger.transferred+1)throw new IOException("Missing warehouse change");
+                    var a=Granary.at(f,BlockPos.of(bay));
+                    if(a!=null&&!heldBays.contains(bay)&&!disputed.contains(who)&&accept(a,r))continue;
+                    f.ledger.depotHolds.add(id);f.ledger.transferred=id;f.ledger.setDirty();
+                }
+                disputed.add(who);heldBays.add(bay);held++;
+                LOG.error("Preserving disputed depot receipt #{} at {}",id,BlockPos.of(bay));
             }
+            if(held!=f.ledger.depotHolds.size())throw new IOException("Unresolved receipt missing");
             if(f.ledger.transferred!=serial)throw new IOException("Missing warehouse change");
         }catch(Exception bad){stop(bad);}
     }
@@ -92,8 +105,12 @@ final class DepotJournal {
     }
     private boolean accept(Granary.Address a,CompoundTag r){
         int kind=r.getInt("Kind"),delta=r.getInt("Delta");
-        if(a.house()!=r.getInt("House")||a.bay().site!=r.getInt("Site")||a.owner().revision()!=r.getLong("Revision")||
+        // An unrelated delivery at another bay can change the national revision.
+        // Only the local item and the commitments actually at risk are prerequisites.
+        if(a.house()!=r.getInt("House")||a.bay().site!=r.getInt("Site")||
             a.count(kind)!=r.getInt("Stock")||delta>a.room(kind)||-delta>a.count(kind))return false;
+        if(kind<=ROCK&&delta<0&&(a.owner().bound(a.bay().at,kind)!=r.getInt("Bound")||
+            (a.owner().amount(kind)<-delta||r.getInt("Free")<-delta)&&a.owner().amount(kind)!=r.getInt("Free")))return false;
         String why="#"+r.getLong("Id")+" "+a.pos().toShortString()+" · "+r.getString("Name");
         int n=delta<0?a.store().take(a.owner(),a.bay(),kind,-delta,why,true):a.store().put(a.owner(),a.bay(),kind,delta,why);
         if(n!=Math.abs(delta))return false;
@@ -127,20 +144,23 @@ final class DepotJournal {
     }
     private static CompoundTag data(ServerPlayer p){return p.getPersistentData().getCompound(Player.PERSISTED_NBT_TAG);}
     private void mark(ServerPlayer p,long id,int cursor){
-        if(id<=0)return;
-        var d=data(p);var tag=new CompoundTag();
+        if(id<0)return;
+        var d=data(p);
+        if(id==0&&cursor<=0){d.remove(MARK);return;}
+        var tag=new CompoundTag();
         tag.putUUID("World",f.ledger.workforce);tag.putLong("Id",id);
         if(cursor>0)tag.putInt("Hand",cursor);
         d.put(MARK,tag);p.getPersistentData().put(Player.PERSISTED_NBT_TAG,d);
     }
     void cursor(ServerPlayer p,ItemStack stack){
         long id=stamp(data(p));
-        if(id>0)mark(p,id,code(stack));
+        mark(p,id,code(stack));
     }
     private boolean quarantine(ServerPlayer p){
         if(disputed.add(p.getUUID()))LOG.error("Unconfirmed player side of a depot receipt for {}. Preserved {}",p.getUUID(),file);
         return false;
     }
+    boolean available(Granary.Address a){return !heldBays.contains(a.bay().at);}
     boolean ready(ServerPlayer p){
         long id=stamp(data(p));
         return !failed&&!disputed.contains(p.getUUID())&&id>=0&&id<=serial&&heads.getOrDefault(p.getUUID(),0L)==id;
@@ -159,10 +179,7 @@ final class DepotJournal {
             if(!p.getUUID().equals(r.getUUID("Actor"))||r.getLong("Id")<=id)continue;
             if(r.getLong("Prior")!=id)return quarantine(p);
             int[] old=r.getIntArray("Before"),next=r.getIntArray("After");
-            for(int i=0;i<=HAND;i++)if(old[i]!=next[i]){
-                if(bag[i]!=old[i])return quarantine(p);
-                bag[i]=next[i];
-            }
+            if(!settle(bag,old,next,r.getList("Moves",Tag.TAG_INT_ARRAY)))return quarantine(p);
             id=r.getLong("Id");
         }
         if(heads.getOrDefault(p.getUUID(),0L)!=id)return quarantine(p);
@@ -179,18 +196,47 @@ final class DepotJournal {
         restore(p,before,bag);mark(p,id,0);p.inventoryMenu.broadcastChanges();
         return true;
     }
-    boolean commit(Granary.Address a,ServerPlayer p,int kind,int delta,int[] before,int[] after){
-        if(!ready(p))return false;
-        int balance=delta;
+    // Picking up a stack in one's inventory and then depositing it comprises
+    // two clicks. Keep the intervening slot layouts until the next depot change.
+    static boolean balanced(int[] before,int[] after,int kind,int delta){
+        int[] net=new int[GOODS];
+        net[kind]=delta;
         for(int i=0;i<=HAND;i++)if(before[i]!=after[i]){
-            if(before[i]<0||after[i]<0||before[i]!=0&&before[i]/128!=kind||after[i]!=0&&after[i]/128!=kind)return false;
-            balance+=after[i]%128-before[i]%128;
+            int a=before[i],b=after[i];
+            if(a<0||b<0||a>=128*GOODS||b>=128*GOODS)return false;
+            net[a/128]-=a%128;net[b/128]+=b%128;
         }
-        if(balance!=0||delta>a.room(kind)||-delta>a.count(kind))return false;
+        for(int n:net)if(n!=0)return false;
+        return true;
+    }
+    private static boolean settle(int[] bag,int[] old,int[] next,ListTag moves){
+        boolean[] affected=new boolean[HAND+1];
+        for(int i=0;i<=HAND;i++)affected[i]=old[i]!=next[i];
+        for(int j=0;j<moves.size();j++){
+            int[] prior=moves.getIntArray(j);
+            if(prior.length!=old.length||!balanced(prior,old,0,0))return false;
+            for(int i=0;i<=HAND;i++)affected[i]|=old[i]!=prior[i];
+        }
+        for(int j=-1;j<moves.size();j++){
+            int[] start=j<0?old:moves.getIntArray(j);
+            boolean match=true;
+            for(int i=0;i<=HAND;i++)if(affected[i]&&bag[i]!=start[i]){match=false;break;}
+            if(!match)continue;
+            for(int i=0;i<=HAND;i++)if(affected[i])bag[i]=next[i];
+            return true;
+        }
+        return false;
+    }
+    boolean commit(Granary.Address a,ServerPlayer p,int kind,int delta,int[] before,int[] after,ListTag moves){
+        if(!ready(p)||!available(a)||!balanced(before,after,kind,delta)||delta>a.room(kind)||-delta>a.count(kind))return false;
         var r=new CompoundTag();r.putLong("Id",++serial);r.putLong("Prior",stamp(data(p)));r.putUUID("Actor",p.getUUID());
         r.putString("Name",p.getScoreboardName());r.putLong("Bay",a.bay().at);r.putInt("Site",a.bay().site);
         r.putInt("House",a.house());r.putLong("Revision",a.owner().revision());r.putInt("Stock",a.count(kind));
         r.putInt("Kind",kind);r.putInt("Delta",delta);r.putIntArray("Before",before);r.putIntArray("After",after);
+        if(kind<=ROCK){
+            r.putInt("Bound",a.owner().bound(a.bay().at,kind));r.putInt("Free",a.owner().amount(kind));
+        }
+        if(!moves.isEmpty()&&balanced(moves.getIntArray(0),before,0,0))r.put("Moves",moves.copy());
         slips.add(r);
         if(!publish())return false;
         if(!accept(a,r)){stop(new IOException("Warehouse changed during commit"));return false;}
@@ -200,7 +246,7 @@ final class DepotJournal {
     /** Single-player uses level.dat, which can lag behind playerdata. Drop
      * only the part independently confirmed by both saved participants. */
     void saved(ServerPlayer p){
-        if(failed||slips.isEmpty()||!heads.containsKey(p.getUUID()))return;
+        if(failed||slips.isEmpty()||!heads.containsKey(p.getUUID())||disputed.contains(p.getUUID()))return;
         try{
             var root=p.getServer().getWorldPath(LevelResource.ROOT);
             boolean owner=Court.owner(p);
