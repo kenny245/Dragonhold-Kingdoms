@@ -90,6 +90,6 @@ def launch(mode,save):
 
 if __name__=='__main__':
     mode=sys.argv[3] if len(sys.argv)>3 else 'visit'
-    if mode not in ('visit','return','compile','ui','film','supply','evening','watch','outpost','campaign','baseline','measure','compileMeasure'):raise ValueError(mode)
+    if mode not in ('visit','return','compile','ui','film','supply','evening','watch','outpost','campaign','audience','baseline','measure','compileMeasure'):raise ValueError(mode)
     compile_visit('TownVisit' if mode in ('baseline','measure','compileMeasure') else 'PeopleVisit')
     if mode not in ('compile','compileMeasure'):launch(mode,Path(sys.argv[2]).resolve(strict=True))

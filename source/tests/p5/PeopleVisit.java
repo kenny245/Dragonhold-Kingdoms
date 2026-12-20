@@ -431,6 +431,45 @@ public final class PeopleVisit {
             case 20 -> finish(true);
         }
     }
+    /** Visit the two measured fields again, then use both empty-hand gestures
+     * on one actual noble. The ordinary audience is predicted locally. A
+     * crouching visit must leave room for the server's conversation reply. */
+    private static void audience()throws Exception{
+        if(ticks>340){shot("audience-stop-"+step);throw new AssertionError("audience step "+step+" "+mc.screen);}
+        if(step==1&&ticks>100&&mc.screen==null&&Chronicle.current!=null){
+            server(p->go(p,-250.5,71,124.5,119));next(2);
+        }else if(step==2&&ticks>150){
+            shot("01-outer");server(p->go(p,-112.5,71,93.5,90));next(3);
+        }else if(step==3&&ticks>150){
+            shot("02-inner");server(p->go(p,9.5,71,9.5,0));next(4);
+        }else if(step==4&&ticks>95){
+            mc.player.getInventory().selected=8;
+            server(p->{
+                var w=p.serverLevel();
+                var noble=w.getEntitiesOfClass(Human.class,p.getBoundingBox().inflate(96),
+                    h->h.house()==0&&h.role()==Human.NOBLE&&h.peer!=0&&Life.managed(h)).stream()
+                    .min(Comparator.comparingDouble(h->h.distanceToSqr(p))).orElseThrow();
+                followed=noble.getUUID();keeper=noble.getId();
+                log("Meeting "+noble.getName().getString()+" at "+noble.blockPosition());
+                go(p,noble.getX()+.35,noble.getY(),noble.getZ(),90);
+            });next(5);
+        }else if((step==5||step==7)&&ticks>=16){
+            boolean crouch=step==7;
+            var person=mc.level.getEntity(keeper);
+            if(person==null||!person.getUUID().equals(followed)||mc.player.distanceToSqr(person)>20||
+                    mc.player.isShiftKeyDown()!=crouch)return;
+            check(mc.screen==null&&mc.player.getMainHandItem().isEmpty(),"empty hand and no existing screen");
+            mc.gameMode.interact(mc.player,person,InteractionHand.MAIN_HAND);
+            log("Noble interaction crouch="+crouch+" immediate="+(mc.screen==null?"none":mc.screen.getClass().getSimpleName()));
+            next(step+1);
+        }else if(step==6&&ticks>=15&&page("NobleDrawer")){
+            shot("03-noble");key(256);mc.options.keyShift.setDown(true);next(7);
+        }else if(step==8&&ticks>=20&&(page("NobleDrawer")||page("Conversation"))){
+            shot("04-crouch");mc.options.keyShift.setDown(false);
+            check(page("Conversation"),"crouch intercepted by "+mc.screen.getClass().getSimpleName());
+            key(256);next(9);
+        }else if(step==9&&ticks>=15&&mc.screen==null)finish(true);
+    }
     private static volatile int district=-1, enemy, rationBefore, held, attempt;
     private static volatile boolean sighted;
     private static final Set<Integer> checkedSites=new HashSet<>();
@@ -764,6 +803,7 @@ public final class PeopleVisit {
                 next(1);mc.createWorldOpenFlows().loadLevel(mc.screen,"Northwind_Seven_1201");return;
             }
             if(mc.player==null||mc.level==null)return;
+            if(mode.equals("audience")){audience();return;}
             if(mode.equals("campaign")){campaign();return;}
             if(mode.equals("watch")){watch();return;}
             if(mode.equals("supply")){supply();return;}
