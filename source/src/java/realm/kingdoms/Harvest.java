@@ -1,0 +1,262 @@
+package realm.kingdoms;
+
+import java.util.*;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.*;
+import net.minecraft.world.entity.npc.*;
+import net.minecraft.world.item.*;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.phys.Vec3;
+import static realm.kingdoms.Warehouse.*;
+
+/** Persistent custody and work-in-progress, transient path and standing claims.
+ * All transfers share the frontier save with the source and receiving bins. */
+final class Harvest {
+    int edition=1;
+    Map<Long,Integer> quarried=new HashMap<>(),empty=new HashMap<>();
+    Map<UUID,Load> carriers=new HashMap<>();
+    long next=1;
+    transient final Fields fields=new Fields();
+    transient final Map<Long,Long> ovens=new HashMap<>();
+    static final int GATHER=0,UNLOAD=1,TAKE=2,BAKE=3,SOW=4;
+    private static final String DISPLAY="DragonholdFreight";
+    static final class Load {
+        int site,house,step,work,cuts,baked;
+        long ticket,source,station,target,plant,at;
+        final int[] goods=new int[GOODS];
+        transient long blocked,avoid,lastProgress;
+        transient Vec3 last;
+        int amount(){
+            int total=0;for(int count:goods)total+=count;
+            return total;
+        }
+        int first(){for(int i:BAYS)if(goods[i]>0)return i;return 0;}
+        void aim(BlockPos to){target=to.asLong();last=null;work=0;}
+        String note(Villager v){return "#"+ticket+" "+v.getName().getString();}
+        void reset(){
+            step=GATHER;target=source=station=plant=0;last=null;
+            cuts=work=baked=0;
+        }
+    }
+    static Harvest read(byte[] bytes){
+        var raw=BookIO.json(bytes,1,"carriers","quarried","empty","next");
+        for(var e:raw.getAsJsonObject("carriers").entrySet())
+            BookIO.object(e.getValue(),"ticket","site","house","step","goods","work","cuts","baked","source","station","target","plant");
+        var book=BookIO.JSON.fromJson(raw,Harvest.class);
+        if(book.next<=0||book.carriers.size()>8192||book.quarried.size()>4096||book.empty.size()>65536)
+            throw new IllegalStateException("Invalid production book");
+        for(int n:book.quarried.values())if(n<1||n>8)throw new IllegalStateException("Unknown quarry reserve");
+        for(int kind:book.empty.values())if(Fields.seed(kind)==0)throw new IllegalStateException("Unknown seed");
+        for(var load:book.carriers.values()){
+            if(load==null||load.site<0||load.site>255||load.house<0||load.house>7||load.step<0||load.step>SOW||
+                load.ticket<=0||load.ticket>=book.next||load.goods.length!=GOODS||load.goods[0]!=0||load.goods[4]!=0)
+                throw new IllegalStateException("Unknown production task");
+            for(int n:load.goods)if(n<0||n>64)throw new IllegalStateException("Invalid cargo");
+        }
+        return book;
+    }
+    boolean delivering(long pos){
+        for(var l:carriers.values())if(pos==l.target||pos==l.station||pos==l.source)return true;
+        return false;
+    }
+    void died(Frontier f,LivingEntity v){
+        var load=carriers.remove(v.getUUID());
+        if(load==null)return;
+        for(int i:BAYS)if(load.goods[i]>0)Block.popResource(f.world,v.blockPosition(),new ItemStack(Granary.item(i),load.goods[i]));
+        var owner=Provision.owner(f,load.site);
+        if(owner!=null)owner.record("#"+load.ticket+" 遗货 "+v.blockPosition().toShortString()+" 共 "+load.amount());
+        f.changed();
+    }
+    void tick(Frontier f){
+        if(f.watch.marked)fields.crown();
+        for(var t:f.sim.towns)if(t.made>=2&&!t.fallen())fields.charter(t);
+        fields.survey(f,64);
+        if(f.world.getGameTime()%100==0)ovens.values().removeIf(end->end<=f.world.getGameTime());
+    }
+    private static boolean show(Villager v,Item item,String reason){
+        var tag=v.getPersistentData();
+        tag.putString("DragonholdTask",reason);
+        var held=v.getMainHandItem();
+        if(!held.isEmpty()&&(!tag.contains(DISPLAY)||!held.is(Item.byId(tag.getInt(DISPLAY)))))return true;
+        if(item==null){
+            if(tag.contains(DISPLAY)){v.setItemInHand(InteractionHand.MAIN_HAND,ItemStack.EMPTY);tag.remove(DISPLAY);}
+        }else if(!held.is(item)){
+            tag.putInt(DISPLAY,Item.getId(item));
+            v.setItemInHand(InteractionHand.MAIN_HAND,new ItemStack(item));
+            v.setDropChance(EquipmentSlot.MAINHAND,0);
+        }
+        return true;
+    }
+    private static boolean carry(Villager v,Load l,String reason){
+        return show(v,l.first()==0?null:Granary.item(l.first()),reason);
+    }
+    private static int role(Villager v){
+        var p=v.getVillagerData().getProfession();
+        if(p==VillagerProfession.FARMER)return BREAD;
+        if(p==VillagerProfession.FLETCHER)return WOOD;
+        if(p==VillagerProfession.MASON||p==VillagerProfession.TOOLSMITH)return ROCK;
+        if(p==VillagerProfession.BUTCHER)return WHEAT;
+        return 0;
+    }
+    private static boolean approach(Frontier f,Villager v,Load l,BlockPos pos){
+        long now=f.world.getGameTime();
+        if(Provision.arrived(f.world,v,pos)){
+            v.getNavigation().stop();v.getLookControl().setLookAt(pos.getX()+.5,pos.getY()+.5,pos.getZ()+.5);
+            l.last=null;return true;
+        }
+        if(l.last==null||l.last.distanceToSqr(v.position())>.16){l.last=v.position();l.lastProgress=now;}
+        if(now-l.lastProgress>=100){
+            l.avoid=pos.asLong();l.blocked=now+200;l.last=null;l.target=0;
+            var bed=f.ledger.harvest.fields.get(pos);
+            if(bed!=null&&v.getUUID().equals(bed.assigned))f.ledger.harvest.fields.release(bed,l.blocked);
+            if(l.step==TAKE||l.step==BAKE)l.step=l.amount()>0?UNLOAD:GATHER;
+            carry(v,l,"道路受阻，改道或等待通行");v.getNavigation().stop();
+        }else Provision.walk(f.world,v,pos);
+        return false;
+    }
+    /** Choose a loaded bench and a source containing a complete recipe. Do
+     * not take the ingredients until standing at its storage block. */
+    private boolean bakery(Frontier f,Villager v,Expanse.Stores owner,Load l){
+        var a=Provision.closest(f,owner,v.blockPosition(),WHEAT,false,l.avoid);
+        if(a==null||a.count(WHEAT)<3||owner.room(BREAD)<1||a.pos().distSqr(v.blockPosition())>128*128)return false;
+        BlockPos best=null;
+        long now=f.world.getGameTime();
+        for(long key:owner.warehouse.mills){
+            var at=BlockPos.of(key);
+            if(key!=l.avoid&&ovens.getOrDefault(key,0L)<=now&&at.distSqr(a.pos())<=128*128&&
+               Provision.bench(f.world,at)&&(best==null||best.distSqr(a.pos())>at.distSqr(a.pos())))best=at;
+        }
+        if(best==null)return false;
+        ovens.put(best.asLong(),now+240);
+        l.step=TAKE;l.aim(a.pos());l.source=l.target;l.station=best.asLong();return true;
+    }
+    private boolean bake(Frontier f,Villager v,Expanse.Stores owner,Load l){
+        var pos=BlockPos.of(l.target);
+        if(!Provision.bench(f.world,BlockPos.of(l.station))){
+            l.step=l.amount()==0?GATHER:UNLOAD;l.target=0;
+            return carry(v,l,"加工台停用，退回余料");
+        }
+        ovens.put(l.station,f.world.getGameTime()+240);
+        if(l.step==TAKE){
+            show(v,null,"去粮仓领小麦");
+            var a=Granary.at(f,pos);
+            if(a==null||a.owner()!=owner||a.count(WHEAT)<3){l.reset();return false;}
+            if(!approach(f,v,l,pos))return true;
+            int count=Math.min(4,a.count(WHEAT)/3)*3;
+            l.goods[WHEAT]+=a.store().take(owner,a.bay(),WHEAT,count,l.note(v)+" 领料",false);
+            l.step=BAKE;l.aim(BlockPos.of(l.station));
+            return carry(v,l,"送麦到加工台");
+        }
+        carry(v,l,"送麦到加工台");
+        if(!approach(f,v,l,pos))return true;
+        if(l.goods[WHEAT]<3){l.target=0;l.step=UNLOAD;return true;}
+        show(v,Items.WHEAT,"和面烘焙");v.swing(InteractionHand.MAIN_HAND);
+        if(++l.work<3)return true;
+        l.work=0;l.goods[WHEAT]-=3;l.goods[BREAD]++;l.baked++;
+        owner.record(l.note(v)+" 烘焙 "+l.baked+" · 小麦 -3 面包 +1");
+        if(l.goods[WHEAT]<3){l.target=0;l.step=UNLOAD;ovens.remove(l.station);}
+        return carry(v,l,l.step==UNLOAD?"送面包去分餐":"继续烘焙");
+    }
+    private boolean unload(Frontier f,Villager v,Expanse.Stores owner,Load l){
+        l.step=UNLOAD;
+        var a=l.target==0?null:Granary.at(f,BlockPos.of(l.target));
+        if(a==null||a.owner()!=owner||!a.open()){
+            a=null;
+            for(int i:BAYS)if(l.goods[i]>0){
+                a=Provision.closest(f,owner,v.blockPosition(),i,true,l.avoid);
+                if(a!=null)break;
+            }
+            if(a==null)return carry(v,l,"仓满或断路，保管 "+l.amount()+" 件待运");
+            l.aim(a.pos());
+        }
+        carry(v,l,"运往公仓 "+a.pos().toShortString()+" · "+l.amount()+" 件");
+        if(!approach(f,v,l,a.pos()))return true;
+        int shipped=0;
+        for(int id:BAYS)if(l.goods[id]>0){
+            int n=a.store().put(owner,a.bay(),id,l.goods[id],l.note(v)+" 入仓 "+a.pos().toShortString());
+            l.goods[id]-=n;shipped+=n;
+        }
+        if(shipped>0){
+            v.swing(InteractionHand.MAIN_HAND);
+            var r=f.sim.realms[l.house];
+            if(l.baked==0){r.harvest+=shipped;r.forage+=shipped;}
+            f.changed();
+        }else{l.avoid=a.bay().at;l.blocked=f.world.getGameTime()+160;}
+        l.target=0;
+        if(l.amount()==0){
+            carriers.remove(v.getUUID());
+            return show(v,null,"已交公仓 "+shipped+" 件");
+        }
+        return carry(v,l,"已收 "+shipped+" 件，另送余货 "+l.amount()+" 件");
+    }
+    private boolean gather(Frontier f,Villager v,Expanse.Stores owner,Load l,int job){
+        long now=f.world.getGameTime();
+        if(l.plant!=0){
+            var at=BlockPos.of(l.plant);
+            boolean planted=Fields.plant(f,v,at,l.goods);
+            l.plant=0;l.target=0;
+            return show(v,null,planted?"已补种幼苗":"缺种或受阻，留下补种需求");
+        }
+        if(l.amount()>0&&(l.cuts>=12||l.amount()>=54||f.world.getDayTime()%24000>10700))
+            return unload(f,v,owner,l);
+        if(l.amount()==0&&l.target==0&&(job==WHEAT||job==BREAD)&&bakery(f,v,owner,l))
+            return bake(f,v,owner,l);
+        var b=l.target==0?null:fields.get(BlockPos.of(l.target));
+        if(b!=null&&(b.assigned!=null&&!v.getUUID().equals(b.assigned)||b.ripe<0))b=null;
+        if(b==null){
+            if(job==WHEAT){show(v,null,"等候小麦送达");return false;}
+            b=fields.assign(f,l.site,job,v);
+            if(b==null){
+                l.target=0;
+                if(l.amount()>0)return unload(f,v,owner,l);
+                show(v,null,job==BREAD?"巡田，等作物自然成熟":job==WOOD?"等待核准木料":"寻找可采石面");
+                return false;
+            }
+            l.aim(b.at);
+        }
+        b.assigned=v.getUUID();b.until=now+120;
+        Item tool=job==BREAD?Items.STONE_HOE:job==WOOD?Items.IRON_AXE:Items.IRON_PICKAXE;
+        show(v,tool,job==BREAD?"去收"+LABEL[b.crop]:job==WOOD?"采伐许可木料":"前往矿道采石");
+        if(!approach(f,v,l,b.at))return true;
+        if(l.work++<(job==BREAD?1:3)){
+            v.swing(InteractionHand.MAIN_HAND);
+            return show(v,tool,job==BREAD?"收获"+LABEL[b.crop]:job==WOOD?"采伐":"凿石");
+        }
+        if(!fields.harvest(f,b,v,l.goods)){
+            fields.release(b,now+160);l.target=0;
+            return show(v,null,"目标已变或未获许可，换一处");
+        }
+        l.target=0;l.cuts++;
+        if(Fields.seed(b.crop)>0)l.plant=b.at.asLong();
+        if(l.cuts==1)owner.record(l.note(v)+" "+LABEL[b.crop]+" 首采 "+b.at.toShortString());
+        return carry(v,l,"已收 "+l.amount()+" 件");
+    }
+    boolean work(Frontier f,Villager v,int site){
+        var owner=Provision.owner(f,site);
+        int job=role(v);
+        if(owner==null||job==0||v.isBaby()||v.isSleeping()||!v.isAlive()||v.isRemoved()||
+                f.world.isNight()||f.watch.court.response.unsafe(v.blockPosition()))return false;
+        if(site>0&&site<Justice.FRONTIER)for(var place:f.watch.chart.sites)if(place.key()==site)fields.district(place,v.blockPosition());
+        var l=carriers.get(v.getUUID());
+        if(l==null){
+            if(carriers.size()>=8192)return false;
+            l=new Load();l.ticket=next++;l.site=site;l.house=f.watch.court.map.sites.get(site).house();
+            carriers.put(v.getUUID(),l);
+        }
+        if(l.site!=site||l.house!=f.watch.court.map.sites.get(site).house()){
+            if(l.amount()==0){carriers.remove(v.getUUID());return false;}
+            return carry(v,l,"归属改变，等候移交");
+        }
+        long now=f.world.getGameTime();
+        if(now==l.at)return true;
+        if(now>=l.blocked)l.avoid=0;
+        l.at=now;f.ledger.setDirty();
+        return switch(l.step){
+            case UNLOAD->unload(f,v,owner,l);
+            case TAKE,BAKE->bake(f,v,owner,l);
+            default->gather(f,v,owner,l,job);
+        };
+    }
+}
