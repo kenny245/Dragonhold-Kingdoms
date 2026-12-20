@@ -1,5 +1,11 @@
 # 1.3 · 旧世界的迁移和回退
 
+## 使用迁移包
+
+适用 Windows、macOS 和 Linux。准备 Python 3.10 或更新版本和 nbtlib 2.0.4。解压下载的迁移包，在解压目录运行下方命令。如果使用带 Tk 的桌面版 Python，也可以在安装 nbtlib 后双击 tools/choose_world.pyw，选择包含 level.dat 的世界副本。输出目录名会加上 -Dragonhold-1.3，已经完整生成的目录会保留。世界的游戏内显示名沿用原名，请认准新目录。
+
+The upgrade ZIP contains the Python source and the royal roster. Extract it first. Run the commands from its root, or use tools/choose_world.pyw with a Tk-enabled Python after installing nbtlib. The new folder ends in -Dragonhold-1.3. Its display name stays the same.
+
 ## 迁移只在关闭的副本上运行
 
 关闭游戏或服务器，保留原世界、模组、加载器和配置的完整备份。选择正在使用的 Minecraft 分支，解压源码，在 `source` 目录运行。转换器支持 1.18.2 与 1.20.1 各自的世界格式，不能把一个 Minecraft 版本的地图升级成另一个版本。
