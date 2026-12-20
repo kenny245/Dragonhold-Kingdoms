@@ -1,6 +1,6 @@
 # 龙冠诸国 1.3.0 · 从源码复建 / Rebuilding release 1.3.0
 
-[本轮变化与复核](P45.md) · [P4 验收记录](P4-ACCEPTANCE.md) · [第一次远行](P4-PLAY.md) · [检查点](P4.md) · [迁移和回退](P4-MIGRATION.md) · [七国与腹地](P4-CITIES.md) · [交易和恢复](P4-MARKET.md) · [边镇](P4-BORDER.md) · [王廷](DYNASTIES.md) · [图形试验](tests/visits/README.md) · [MIT](LICENSE)
+[P4.5 复核](P45.md) · [P4 验收记录](P4-ACCEPTANCE.md) · [第一次远行](P4-PLAY.md) · [检查点](P4.md) · [P4 迁移](P4-MIGRATION.md) · [七国与腹地](P4-CITIES.md) · [交易和恢复](P4-MARKET.md) · [边镇](P4-BORDER.md) · [王廷](DYNASTIES.md) · [图形试验](tests/visits/README.md) · [MIT](LICENSE)
 
 这里是 **1.18.2 主线**。如需构建 1.20.1 适配版，前往[适配分支](https://github.com/kenny245/Dragonhold-Kingdoms/tree/forge-1.20.1/source)。
 
@@ -162,3 +162,11 @@ CP0 preserves the historical metadata of the original 1.2.1 binary for verificat
 `art/` 内的生成器可在独立目录用 Pillow、NumPy 和 SciPy 运行。直接构建使用已纳入版本管理的资源。更换模组前请退出游戏，备份整个世界。需要回退时使用此前保留的完整世界和对应程序。
 
 The generators in `art/` are optional. Normal builds use the tracked resources. Close Minecraft and copy the entire world before switching versions. A rollback requires a previous copy of both the world and its matching mod.
+
+## 旧世界工具 / World upgrade kit
+
+```powershell
+python -B tools/package_upgrade.py
+```
+
+此命令生成同一份迁移压缩包，无需提供世界文件。解压后按照 README 操作。The ZIP is source only. It contains no player world or game files. See [the copy procedure](P5-13-HISTORY.md) for requirements.

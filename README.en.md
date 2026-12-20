@@ -6,6 +6,10 @@
 
 Follow him to the workshop or call him up for half a day at the gate. When he returns, he still has his injuries, friends, purse and unfinished work. If you run into him in the street, you can trade there.
 
+<img src="images/living-conversation.png" width="49%" alt="A shepherd talking about family"> <img src="images/living-orders.png" width="49%" alt="Field orders in the market square">
+
+[Campaign table](images/living-march.png) · [Royal coffer](images/living-coffer.png) · Screenshots use the custom Dragonhold world and optional shaders.
+
 ## Choose one build
 
 | Minecraft Java | Forge tested | Mod | Source |

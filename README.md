@@ -2,9 +2,13 @@
 
 简体中文 · [English](README.en.md) · [1.3.0 下载](https://github.com/kenny245/Dragonhold-Kingdoms/releases/tag/v1.3.0) · [校验清单](SHA256SUMS) · [反馈问题](https://github.com/kenny245/Dragonhold-Kingdoms/issues)
 
-**今天早上卖铁给你的那位铁匠，傍晚会去哪里？**
+**早上收你粗铁的那位工具匠，傍晚会去哪里？**
 
 你可以跟他走到锻造台，也可以请他去城门值半天岗。等他回来，手上的伤、没做完的活、铺里的货款和他认识的人都还跟着他。隔天走在街上遇到他，直接右击就能买卖。
+
+<img src="images/living-conversation.png" width="49%" alt="和洛麦聊家人"> <img src="images/living-orders.png" width="49%" alt="喷泉广场上的阵前军令轮盘">
+
+[远征沙盘](images/living-march.png) · [王室钱箱](images/living-coffer.png)　截图使用龙冠堡地图与可选光影。
 
 ## 选择一个版本
 
