@@ -72,7 +72,8 @@ def launch(ice=False,phase='full',saved=None):
   # A minimal writer with no Dragonhold code, data, features or registry entries.
   with zipfile.ZipFile(QA/'prior-srg.jar') as prior,zipfile.ZipFile(f,'w') as z:
    for name in prior.namelist():put(z,name,prior.read(name))
-   put(z,'META-INF/mods.toml',b'modLoader="javafml"\nloaderVersion="[40,)"\nlicense="MIT"\n[[mods]]\nmodId="priorworld"\nversion="1"\n')
+   put(z,'META-INF/LICENSE',(ROOT/'LICENSE').read_bytes())
+   put(z,'META-INF/mods.toml',b'modLoader="javafml"\nloaderVersion="[40,)"\nlicense="MITNC-1.0"\n[[mods]]\nmodId="priorworld"\nversion="1"\n')
  else:
   if host:
    with zipfile.ZipFile(source) as original,zipfile.ZipFile(f,'w') as copy:

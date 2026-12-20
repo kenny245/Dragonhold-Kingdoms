@@ -1,6 +1,6 @@
 # 龙冠诸国 · 众生
 
-简体中文 · [English](README.en.md) · [1.3.0 下载](https://github.com/kenny245/Dragonhold-Kingdoms/releases/tag/v1.3.0) · [校验清单](SHA256SUMS) · [反馈问题](https://github.com/kenny245/Dragonhold-Kingdoms/issues)
+简体中文 · [English](README.en.md) · [1.3.0 下载](https://github.com/kenny245/Dragonhold-Kingdoms/releases/tag/v1.3.0) · [校验清单](SHA256SUMS) · [反馈问题](https://github.com/kenny245/Dragonhold-Kingdoms/issues) · [MIT + NO CLAUDE · MITNC-1.0](LICENSE)
 
 **早上收你粗铁的那位工具匠，傍晚会去哪里？**
 
