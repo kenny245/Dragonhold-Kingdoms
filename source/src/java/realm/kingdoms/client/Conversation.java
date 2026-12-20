@@ -69,6 +69,7 @@ public final class Conversation extends PaperScreen {
     // Generated residents may already carry "name · profession" in their
     // display name. Retain the unmodified entity name for checks and tags.
     static String nameOnly(String display,String job){
+        display=net.minecraft.ChatFormatting.stripFormatting(display);
         int end=display.lastIndexOf('·');
         if(end>0&&display.substring(end+1).strip().equalsIgnoreCase(job))return display.substring(0,end).strip();
         return display;
@@ -174,12 +175,14 @@ public final class Conversation extends PaperScreen {
         if(pages>1)button(g,318,136,202,16,talk("continue",textPage+1,pages),false,()->textPage++);
         else rect(g,318,146,202,1,BRASS);
         actions(g);
+        var held=item();
         if(section==2){
             rect(g,10,206,286,59,0xe3291b10);
             paragraph(g,talk("items"),18,214,268,3,PALE);
-            line(g,talk("giving",count,item().getHoverName().getString()),18,251,268,GOLD);
+            if(!held.isEmpty())line(g,talk("giving",count,held.getHoverName().getString()),18,251,268,GOLD);
         }
-        line(g,talk("slot",slot+1,item().getHoverName().getString(),item().getCount()),12,282,358,PALE);
+        String selected=held.isEmpty()?talk("empty_slot",slot+1):talk("slot",slot+1,held.getHoverName().getString(),held.getCount());
+        line(g,selected,12,282,358,PALE);
         line(g,talk("keys"),376,282,155,GOLD);
     }
     @Override public boolean keyPressed(int key,int scan,int mods){

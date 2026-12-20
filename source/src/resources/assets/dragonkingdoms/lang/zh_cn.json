@@ -293,6 +293,7 @@
  "dragonkingdoms.talk.continue": "继续阅读 %s / %s",
  "dragonkingdoms.talk.items": "可送普通食物、种子、鲜花、绿宝石或钱币。用食物换零嘴，用一颗金苹果治疗。赏赐从自己钱袋付。",
  "dragonkingdoms.talk.giving": "选中 %s 件 %s",
+ "dragonkingdoms.talk.empty_slot": "背包第 %s 格为空",
  "dragonkingdoms.talk.slot": "背包 %s 格  ·  %s × %s",
  "dragonkingdoms.talk.keys": "Tab 选项  ·  Esc 返回",
  "dragonkingdoms.talk.reply.greet": "您找我？",
