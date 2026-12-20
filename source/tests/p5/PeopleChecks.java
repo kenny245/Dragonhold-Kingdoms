@@ -45,6 +45,27 @@ public final class PeopleChecks {
         check(memory.recent.size()==1&&player.equals(memory.danger(99).other));
         for(int i=0;i<80;i++)memory.note(i+55,i+120,Memories.Kind.GREETING,new UUID(17,i),true);
         check(memory.recent.size()==24&&memory.friends.size()==16);
+        // Only known parents and evidence count. An address never creates kinship.
+        var parent=back.get(ids.get(20));var other=back.get(ids.get(21));
+        var child=back.get(ids.get(22));var cousin=back.get(ids.get(23));
+        var sibling=back.get(ids.get(24));var elder=back.get(ids.get(25));
+        child.first=parent.id;child.second=other.id;child.home=cousin.home=55;
+        check(!back.closeKin(child,cousin)&&!child.family(cousin));
+        sibling.second=parent.second=elder.id;cousin.first=sibling.id;
+        check(back.closeKin(child,elder)&&back.closeKin(child,sibling)&&back.closeKin(child,cousin));
+        parent.partner=other.id;other.partner=parent.id;
+        check(!back.together(parent,sibling)&&parent.family(other)&&!back.closeKin(parent,other));
+        var remembered=child.memory;
+        remembered.note(300,600,Memories.Kind.GIFT,player,true);
+        check(!remembered.note(301,720,Memories.Kind.GREETING,player,true)&&remembered.find(player).trust==2);
+        for(int i=0;i<48;i++)remembered.note(302+i,1000+700*i,Memories.Kind.GREETING,new UUID(3,i),true);
+        check(remembered.find(player).thanks==2&&remembered.recent(Memories.Kind.GIFT,0));
+        var copy=gson.fromJson(gson.toJson(back),People.class);copy.rebuild();
+        var faded=copy.get(child.id).memory;
+        faded.fade(72600);faded.fade(72600);
+        check(faded.find(player).trust==1&&faded.find(player).last==600);
+        check(remembered.find(player).trust==2&&copy.closeKin(copy.get(child.id),copy.get(cousin.id)));
+        System.out.println("Household continuity, distant kin, unrelated neighbours, directional memory & decay OK");
         System.out.println("300 identities, 55 temporary postings, 22 deaths, 278 survivors. Rebuild, stale callbacks and succession OK");
     }
 }

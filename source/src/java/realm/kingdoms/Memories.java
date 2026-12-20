@@ -5,7 +5,7 @@ import java.util.*;
 /** A personal recollection neither files a case nor proves guilt. Hearsay
  * never carries a suspect, even when the speaker recognised the attacker. */
 final class Memories {
-    enum Kind { GREETING, REST, ASSIST, GIFT, RESCUE, PRAISE, SCOLD, SOOTHE, ALARM, WARNING, HURT, CHILD, WORK }
+    enum Kind { GREETING, REST, ASSIST, GIFT, RESCUE, PRAISE, SCOLD, SOOTHE, ALARM, WARNING, HURT, CHILD, WORK, LESSON, TEACH, RELAY, HUNGER, GAVE }
     static final class Event {
         long id,at;
         Kind kind;
@@ -17,12 +17,31 @@ final class Memories {
     }
     static final class Bond {
         UUID id;
-        long last;
+        long last,faded;
+        void fade(long now){
+            // No calendar time elapses while the game is stopped. Remember the actual meeting date.
+            long from=Math.max(faded,last+48000);
+            if(now-from<24000)return;
+            int days=(int)Math.min(100,(now-from)/24000);
+            faded=from+days*24000L;
+            familiar=Math.max(0,familiar-days);
+            trust-=Integer.signum(trust)*Math.min(Math.abs(trust),days);
+            thanks=Math.max(0,thanks-days);fear=Math.max(0,fear-days);
+        }
         int familiar, trust, thanks, fear;
         Bond(UUID id){this.id=id;}
     }
     final List<Event> recent=new ArrayList<>();
     final List<Bond> friends=new ArrayList<>();
+    void fade(long now){for(var b:friends)b.fade(now);}
+    boolean recent(Kind kind,long after){
+        for(int i=recent.size()-1;i>=0;i--){
+            var e=recent.get(i);
+            if(e.at<after)break;
+            if(e.kind==kind)return true;
+        }
+        return false;
+    }
     Bond find(UUID id){
         for(var b:friends)if(b.id.equals(id))return b;
         return null;
@@ -41,15 +60,28 @@ final class Memories {
             if(direct&&!e.firsthand){e.other=other;e.firsthand=true;e.kind=kind;}
             return false;
         }
-        if(recent.size()==24)recent.remove(0);
+        var b=other==null?null:find(other);
+        // Repeated passing greetings cannot displace a rescue or farm trust.
+        if(kind==Kind.GREETING&&b!=null&&now-b.last<600)return false;
+        if(recent.size()==24){
+            int remove=0;
+            for(int i=0;i<recent.size();i++){
+                var e=recent.get(i);
+                if(e.kind==Kind.GREETING||e.kind==Kind.REST||e.at<now-48000){remove=i;break;}
+            }
+            recent.remove(remove);
+        }
         recent.add(new Event(id,now,kind,other,direct));
         if(other==null||kind==Kind.ALARM||kind==Kind.WARNING)return true;
-        var b=find(other);
         if(b==null){
-            if(friends.size()==16)friends.remove(0);
+            if(friends.size()==16){
+                int remove=0;
+                for(int i=0;i<friends.size();i++)if(friends.get(i).thanks==0&&friends.get(i).fear==0){remove=i;break;}
+                friends.remove(remove);
+            }
             b=new Bond(other);
         }else friends.remove(b);
-        friends.add(b);b.last=now;
+        friends.add(b);b.fade(now);b.last=now;
         b.familiar=Math.min(100,b.familiar+1);
         int change=switch(kind){
             case RESCUE,ASSIST -> 5;

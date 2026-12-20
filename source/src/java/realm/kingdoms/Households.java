@@ -130,6 +130,74 @@ final class Households {
         if(old.dimension()!=world.dimension()||!Watch.loaded(world,old.pos(),1))return false;
         return bed?room(world,h)==null:!HomeCounter.workplace(h,world.getBlockState(old.pos()));
     }
+    /** Meet only real kin in sight. At work a child may watch an adult, never take their job or goods. */
+    static boolean visit(Watch w,Human h,long now,boolean shift,boolean evening){
+        var who=h.person;
+        if(!h.isBaby()&&(!evening||who.partner==null)||now<h.day.familyAfter||!h.getNavigation().isDone())return false;
+        h.day.familyAfter=now+100+Math.floorMod(h.getId(),50);
+        Human best=null;
+        double score=Double.NEGATIVE_INFINITY;
+        boolean learn=h.isBaby()&&shift&&who.lessons<8&&now>=who.studyAfter;
+        for(var other:w.world.getEntitiesOfClass(Human.class,h.getBoundingBox().inflate(22,5,22),
+                o->o!=h&&o.person!=null&&o.person.current(o.ticket)&&o.person.site==who.site&&o.resident()&&
+                    !o.guard()&&o.day.safeAfter<=now&&!o.isSleeping()&&!o.person.body.startled&&o.isAlive())){
+            boolean kin=who.family(other.person);
+            boolean lesson=learn&&teaching(other);
+            if(!kin&&!lesson||!Court.sees(h,other,22))continue;
+            double value=(lesson?900:0)+(kin?400:0)+(other.isBaby()?200:0)-
+                h.distanceToSqr(other)+(other.getUUID().equals(who.teacher)?350:0);
+            if(value>score){score=value;best=other;}
+        }
+        if(best==null)return false;
+        if(h.distanceToSqr(best)>12)
+            return w.streets.walk(w,h,best.blockPosition(),h.isBaby()?.96:.76,2);
+        h.getLookControl().setLookAt(best,30,30);
+        if(learn&&teaching(best)){
+            var job=best.getVillagerData().getProfession();
+            if(who.lessons>0&&h.getVillagerData().getProfession()!=job)return false;
+            var station=Streets.address(best,false);
+            if(who.lessons==0){
+                // Career is settled while underage, before the first shop account can exist.
+                h.setVillagerData(h.getVillagerData().setProfession(job));
+                who.station=station==null?best.blockPosition().asLong():station.asLong();
+            }
+            who.lessons++;who.teacher=best.getUUID();who.studyAfter=now+2400;
+            who.skill=Math.max(who.skill,who.lessons*3);
+            long id=w.book.people.next();
+            who.memory.note(id,now,Memories.Kind.LESSON,who.teacher,true);
+            if(Court.sees(best,h,4))best.person.memory.note(id,now,Memories.Kind.TEACH,who.id,true);
+            h.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
+            w.book.setDirty();return true;
+        }
+        return false;
+    }
+    private static boolean teaching(Human h){
+        var job=h.getVillagerData().getProfession();
+        if(h.isBaby()||job==NONE||job==NITWIT||h.day.action!=Temper.Act.WORK||h.day.visitor!=null)return false;
+        var station=Streets.address(h,false);
+        return h.swinging||station!=null&&station.distToCenterSqr(h.position())<=16;
+    }
+    static String family(Watch w,Human h,boolean zh){
+        var who=h.person;
+        var index=w.book.people;
+        var names=new LinkedHashSet<String>();
+        for(UUID id:new UUID[]{who.first,who.second,who.partner}){
+            var p=index.get(id);
+            if(p!=null&&!p.name.isBlank())names.add(p.name);
+        }
+        for(var p:index.at(who.site))if(who.parentOf(p)&&names.size()<5)names.add(p.name);
+        String line=names.isEmpty()?"":(zh?"我和":"My family includes ")+String.join(zh?"、":", ",names)+(zh?"是一家人。":". ");
+        var teacher=index.get(who.teacher);
+        if(teacher!=null)line+=zh?"我的手艺是跟"+teacher.name+"学的。":"I learned my trade from "+teacher.name+". ";
+        if(!line.isEmpty())return line;
+        var bonds=who.memory.friends;
+        for(int i=bonds.size()-1;i>=0;i--){
+            var b=bonds.get(i);var friend=index.get(b.id);
+            if(friend!=null&&who.memory.trusts(b.id))
+                return zh?"和"+friend.name+"打过几回交道，信得过。":"I know "+friend.name+". I trust them.";
+        }
+        return zh?"家里的事，咱们再熟些再聊吧。":"Let's get to know each other before we talk about family.";
+    }
     static boolean eligible(Human h,long now){
         return h.resident()&&!h.guard()&&h.isAlive()&&!h.isBaby()&&!h.isSleeping()&&h.person!=null&&
             h.person.current(h.ticket)&&h.person.nextFamily<=now&&h.person.sentUntil<=now&&
@@ -158,7 +226,8 @@ final class Households {
         var index=w.book.people;
         long now=world.getGameTime();
         if(a==b||!eligible(a,now)||!eligible(b,now)||a.person.site!=b.person.site||!Court.sees(a,b,4)||
-            a.person.related(b.person)||w.court.response.unsafe(a.blockPosition()))return false;
+            index.closeKin(a.person,b.person)||!index.together(a.person,b.person)||!index.together(b.person,a.person)||
+            w.court.response.unsafe(a.blockPosition()))return false;
         var address=room(world,a);
         if(address==null)return false;
         int site=a.person.site;
@@ -187,6 +256,7 @@ final class Households {
         var who=index.register(baby.getUUID(),"child/"+baby.getUUID(),site,now);
         who.first=a.getUUID();who.second=b.getUUID();who.adult=now+CHILDHOOD;
         who.home=address.asLong();
+        a.person.partner=b.getUUID();b.person.partner=a.getUUID();
         var post=Streets.address(mentor,false);
         if(post!=null)who.station=post.asLong();
         a.person.nextFamily=b.person.nextFamily=now+CHILDHOOD+24000;

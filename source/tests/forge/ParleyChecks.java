@@ -45,6 +45,9 @@ final class ParleyChecks {
         var v=resident(s,2,0,11);var bag=v.getInventory();bag.clearContent();
         var page=Parley.begin(s.c,p,v,0);
         s.ok(page!=null&&page.has(CIVIL)&&!page.has(ORDERS),"managed resident without royal authority");
+        page=step(s,page,Act.FAMILY,Reply.FAMILY);
+        s.ok(!page.story().isBlank()&&!page.story().contains(v.getUUID().toString()),"family question reveals no ids");
+        page=step(s,page,Act.HELP,Reply.HELP);
         page=step(s,page,Act.ENLIST,Reply.NO_AUTHORITY);
         page=step(s,page,Act.COMFORT,Reply.COMFORT);
         page=step(s,page,Act.PRAISE,Reply.WAIT);

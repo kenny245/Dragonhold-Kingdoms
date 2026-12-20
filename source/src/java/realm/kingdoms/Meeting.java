@@ -31,7 +31,7 @@ final class Meeting {
                 o->o!=h&&o.day.meeting==null&&o.day.greetAt<=now&&free(o,now)&&o.person.site==who.site)){
             if(!Court.sees(h,other,9)||!Court.sees(other,h,9))continue;
             var neighbour=other.person;
-            boolean family=who.related(neighbour);
+            boolean family=who.family(neighbour);
             boolean friend=who.memory.trusts(neighbour.id);
             boolean need=who.body.hungry||neighbour.body.hungry||who.body.stress>300||neighbour.body.stress>300;
             int score=who.traits().rate(Act.TALK,who.body,false,false,friend,0);
@@ -91,7 +91,8 @@ final class Meeting {
         var first=a.person;var second=b.person;
         hear(a,b,now);hear(b,a,now);
         var kind=GREETING;
-        if(share(a,b)||share(b,a))kind=ASSIST;
+        boolean helped=share(a,b);
+        if(helped||share(b,a))kind=ASSIST;
         else if(first.body.stress>200||second.body.stress>200){
             kind=SOOTHE;
             first.body.stress=Math.max(0,first.body.stress-40);
@@ -103,8 +104,8 @@ final class Meeting {
         else if(a.day.action==Act.TALK&&b.day.action==Act.TALK&&
             (first.body.tired||second.body.tired))kind=REST;
         long serial=w.book.people.next();
-        first.memory.note(serial,now,kind,second.id,true);
-        second.memory.note(serial,now,kind,first.id,true);
+        first.memory.note(serial,now,helped?GAVE:kind,second.id,true);
+        second.memory.note(serial,now,kind==ASSIST&&!helped?GAVE:kind,first.id,true);
         for(var h:new Human[]{a,b}){
             h.person.body.lonely=Math.max(0,h.person.body.lonely-160);
             if(kind==ASSIST)h.person.body.pleased(serial,120);

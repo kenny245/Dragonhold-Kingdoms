@@ -127,6 +127,34 @@ final class HarvestChecks {
         say("P5 PRD-01 12 mature wheat natural drops, first cut "+cut+" ticks, all replanted, remaining seed "+a.count(SEED)+
             ", player withdrew "+removed+", baked "+expected+", after one meal "+r.grain);
     }
+    private void relay(){
+        var sender=(Human)ParleyChecks.resident(s,0,0,1);
+        var peer=(Human)ParleyChecks.resident(s,1,0,2);
+        peer.setVillagerData(peer.getVillagerData().setProfession(VillagerProfession.LIBRARIAN));
+        s.ok(Life.managed(sender)&&Life.managed(peer),"two real adults");
+        peer.person.memory.note(901,tick,Memories.Kind.GIFT,sender.getUUID(),true);
+        var book=f.ledger.harvest;var original=new Harvest.Load();
+        original.ticket=book.next++;original.site=3;original.house=1;
+        original.goods[WHEAT]=7;original.step=Harvest.UNLOAD;original.target=depot.asLong();
+        book.carriers.put(sender.getUUID(),original);
+        var store=Granary.at(f,depot);int before=store.count(WHEAT);
+        s.tableTime(++tick);
+        var page=Parley.begin(s.c,s.hero,sender,0);
+        peer.day.action=Temper.Act.WORK;
+        page=ParleyChecks.step(s,page,ParleyWire.Act.HELP,ParleyWire.Reply.HELP);
+        s.ok(book.carriers.get(sender.getUUID())==original&&store.count(WHEAT)==before,"busy neighbour leaves original load alone");
+        peer.day.action=Temper.Act.WALK;
+        page=ParleyChecks.step(s,page,ParleyWire.Act.HELP,ParleyWire.Reply.RELAY);
+        s.ok(!book.carriers.containsKey(sender.getUUID())&&book.carriers.get(peer.getUUID())==original&&
+            store.count(WHEAT)==before&&page.story().contains(peer.person.name),"a single ticket moves, no early delivery");
+        var raw=BookIO.JSON.toJson(book).getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        f.ledger.harvest=Harvest.read(raw);
+        s.tableTime(++tick);s.ok(Provision.work(s.w,peer)&&store.count(WHEAT)==before+7,"the volunteer delivers after reload");
+        s.tableTime(++tick);s.ok(!Provision.work(s.w,peer)&&store.count(WHEAT)==before+7,"no cloning or permanent job change");
+        s.ok(store.store().take(store.owner(),store.bay(),WHEAT,7,"relay sample",false)==7&&store.count(WHEAT)==before,
+            "return the fixture to zero wheat so the next farmer needs a crop, not an oven");
+        say("P5 relay: busy refusal, actual transfer, seven wheat through reload to one public receipt PASS");
+    }
     private void protect(){
         var w=s.w;var point=new BlockPos(0,y,-1);
         f.ledger.harvest=new Harvest();plant(point,7);
@@ -145,6 +173,6 @@ final class HarvestChecks {
         var fixture=new HarvestChecks(s);
         for(int take:new int[]{0,3,12})fixture.batch(take,false);
         for(int take:new int[]{0,3})fixture.batch(take,true);
-        fixture.protect();
+        fixture.relay();fixture.protect();
     }
 }

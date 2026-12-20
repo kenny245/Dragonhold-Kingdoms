@@ -35,6 +35,7 @@ final class Harvest {
     static final class Load {
         int site,house,step,work,cuts,baked;
         long ticket,source,station,target,plant,at;
+        UUID carriedFor;
         final int[] goods=new int[GOODS];
         transient long blocked,avoid,lastProgress;
         transient final Map<Long,Long> impassable=new HashMap<>();
@@ -113,7 +114,7 @@ final class Harvest {
         }
     }
     private void restock(Frontier f,Villager v,Load l,Granary.Address a,int delivered){
-        if(delivered<1||l.baked==0||a.bay().site!=l.site||a.owner().grain<=1||
+        if(delivered<1||l.carriedFor!=null||l.baked==0||a.bay().site!=l.site||a.owner().grain<=1||
                 v.getVillagerData().getProfession()!=VillagerProfession.FARMER||
                 stalls.stream().anyMatch(p->p.keeper.equals(v.getUUID())))return;
         var book=Commerce.market(f.world).book;
@@ -317,13 +318,51 @@ final class Harvest {
         if(l.cuts==1)owner.record(l.note(v)+" "+LABEL[b.crop]+" 首采 "+b.at.toShortString());
         return carry(v,l,"已收 "+l.amount()+" 件");
     }
+    // An actual hand-off at arm's reach. Keep the original ticket, destination
+    // and all units together in one ledger. Nothing passes through a player bag.
+    Human relay(Frontier f,Human sender){
+        var load=carriers.get(sender.getUUID());
+        long now=f.world.getGameTime();
+        if(load==null||load.step!=UNLOAD||load.amount()==0||load.plant!=0||load.carriedFor!=null||
+            sender.person.sentUntil>now||sender.guard()||!sender.resident()||sender.isBaby()||f.world.isNight())return null;
+        var at=f.watch.court.map.home(sender);
+        if(at==null||at.key()!=load.site||at.house()!=load.house||f.watch.court.response.unsafe(sender.blockPosition()))return null;
+        var choices=f.world.getEntitiesOfClass(Human.class,sender.getBoundingBox().inflate(4),
+            h->h!=sender&&h.resident()&&!h.guard()&&h.person!=null&&h.person.site==load.site&&Life.fit(h)&&
+            !h.isTrading()&&h.day.visitor==null&&h.day.meeting==null&&h.day.inn==null&&
+            h.person.sentUntil<=now&&h.person.dutyUntil<=now&&h.day.safeAfter<=now&&
+            !h.person.body.hungry&&!h.person.body.tired&&h.day.action==Temper.Act.WALK&&
+            !f.buildings.occupied(h.getUUID())&&!f.watch.court.response.unsafe(h.blockPosition())&&
+            (h.person.family(sender.person)||h.person.memory.trusts(sender.person.id)||h.person.traits().care>=400)&&
+            Court.sees(sender,h,4)&&Court.sees(h,sender,4));
+        choices.sort(Comparator.comparingDouble(h->h.distanceToSqr(sender)));
+        for(var h:choices){
+            var previous=carriers.get(h.getUUID());
+            if(previous!=null&&(previous.amount()!=0||previous.plant!=0||previous.step!=GATHER||previous.target!=0))continue;
+            carriers.remove(sender.getUUID());
+            load.carriedFor=sender.getUUID();
+            load.impassable.clear();load.avoid=load.blocked=load.lastProgress=load.at=0;load.last=null;
+            carriers.put(h.getUUID(),load);
+            putDown(sender);carry(h,load,"接手运货 "+load.amount()+" 件");
+            long event=f.watch.book.people.next();
+            sender.person.memory.note(event,now,Memories.Kind.RELAY,h.getUUID(),true);
+            h.person.memory.note(event,now,Memories.Kind.RELAY,sender.getUUID(),true);
+            h.day.set(f.watch,h,Temper.Act.WORK,now);h.day.next=0;
+            h.swing(InteractionHand.MAIN_HAND);sender.swing(InteractionHand.MAIN_HAND);
+            var owner=Provision.owner(f,load.site);
+            if(owner!=null)owner.record(load.note(sender)+" → "+h.person.name+" "+load.amount());
+            f.watch.book.setDirty();f.changed();
+            return h;
+        }
+        return null;
+    }
     boolean work(Frontier f,Villager v,int site){
         var owner=Provision.owner(f,site);
         int job=role(v);
-        if(owner==null||job==0||v.isBaby()||v.isSleeping()||!v.isAlive()||v.isRemoved()||
+        var l=carriers.get(v.getUUID());
+        if(owner==null||job==0&&(l==null||l.step!=UNLOAD)||v.isBaby()||v.isSleeping()||!v.isAlive()||v.isRemoved()||
                 f.world.isNight()||f.watch.court.response.unsafe(v.blockPosition()))return false;
         if(site>0&&site<Justice.FRONTIER)for(var place:f.watch.chart.sites)if(place.key()==site)fields.district(place,v.blockPosition());
-        var l=carriers.get(v.getUUID());
         if(l==null){
             if(carriers.size()>=8192)return false;
             l=new Load();l.ticket=next++;l.site=site;l.house=f.watch.court.map.sites.get(site).house();

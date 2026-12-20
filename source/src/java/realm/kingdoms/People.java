@@ -23,10 +23,15 @@ final class People {
         Memories memory=new Memories();
         long sentUntil, assigned, dutyUntil, home, station, nextFamily, adult, awayReceipt;
         int workplace;
-        UUID first,second;
+        UUID first,second,partner,teacher;
+        int lessons;
+        long studyAfter;
+        boolean family(Person other){return other.id.equals(partner)||related(other);}
+        boolean parentOf(Person child){return id.equals(child.first)||id.equals(child.second);}
         boolean related(Person other){
-            if(id.equals(other.first)||id.equals(other.second)||other.id.equals(first)||other.id.equals(second))return true;
-            return first!=null&&(first.equals(other.first)||first.equals(other.second)||second.equals(other.first)||second.equals(other.second));
+            return parentOf(other)||other.parentOf(this)||
+                first!=null&&(first.equals(other.first)||first.equals(other.second))||
+                second!=null&&(second.equals(other.first)||second.equals(other.second));
         }
         int skill;
         Integer quiver; // Fixed posts outside the campaign roster.
@@ -48,6 +53,28 @@ final class People {
             return true;
         }
     }
+    // Only recorded lineage counts. Neighbours sharing an address are not relatives.
+    boolean closeKin(Person a,Person b){
+        if(a==b||a.related(b))return true;
+        for(UUID id:new UUID[]{a.first,a.second}){
+            var parent=get(id);
+            if(parent==null)continue;
+            if(parent.related(b))return true;
+            for(UUID other:new UUID[]{b.first,b.second}){
+                var elder=get(other);
+                if(elder!=null&&parent.related(elder))return true;
+            }
+        }
+        for(UUID id:new UUID[]{b.first,b.second}){
+            var parent=get(id);
+            if(parent!=null&&parent.related(a))return true;
+        }
+        return false;
+    }
+    boolean together(Person a,Person b){
+        var old=get(a.partner);
+        return old==null||!old.living()||old==b;
+    }
     Person get(UUID id){return byId.get(id);}
     Person posted(String key){return posts.get(key);}
     List<Person> at(int site){return residents.getOrDefault(site,List.of());}
@@ -56,7 +83,9 @@ final class People {
     long next(){return ++sequence;}
     private void index(Person who){
         if(who.id==null||who.body==null||who.memory==null||who.source==null||who.source.isBlank()||who.epoch<0||who.last<0||
-            who.died< -1||who.handover<0||who.quiver!=null&&(who.quiver<0||who.quiver>32)||
+            who.died< -1||who.handover<0||who.skill<0||who.skill>1000||
+            who.lessons<0||who.lessons>8||who.studyAfter<0||who.id.equals(who.partner)||
+            who.id.equals(who.first)||who.id.equals(who.second)||who.quiver!=null&&(who.quiver<0||who.quiver>32)||
             !Float.isFinite(who.health)||who.health<0||byId.putIfAbsent(who.id,who)!=null)
             throw new IllegalStateException("Invalid or duplicate person "+who.id);
         if(!who.living()){losses.merge(who.source,who.died+12000,Math::max);return;}
