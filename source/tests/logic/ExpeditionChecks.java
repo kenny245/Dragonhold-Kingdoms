@@ -183,7 +183,29 @@ final class ExpeditionChecks {
         require(e.depart(m)&&bins.at(stores,source,1)==42&&!stores.pendingAt(source.at),"picked up once");
         return e;
     }
+    private static void stackedDepots(){
+        for(int direction:new int[]{1,-1}){
+            var m=start();
+            var origin=new Point(Kind.DEPOT,0,0,0,-169,direction>0?13:-19,-29,"Mine");
+            var dest=new Point(Kind.DEPOT,0,0,0,-169,direction>0?-19:13,-29,"Other level");
+            var r=m.realms[0];r.warehouse.add(0,origin.address());r.warehouse.add(0,dest.address());
+            var squad=m.army.roll.values().stream().limit(2).toList();
+            for(var g:squad){g.x=g.homeX=origin.x;g.y=g.homeY=origin.y;g.z=g.homeZ=origin.z;}
+            var q=Expedition.quote(m,OWNER,Duty.ESCORT,origin,dest,null,squad,0,false,false,false,10,25,8,0);
+            require(q.watches==1&&q.food==12&&q.result==Result.READY,"height counts for the ration quote");
+            var e=Expedition.launch(m,q);
+            require(e!=null&&e.depart(m),"depart from actual upper or lower level");
+            e.dockObserved=true;walk(m,1);
+            require(e.handed==0,"horizontal overlap cannot deliver while observed");
+            m=copy(m);walk(m,5);m=copy(m);
+            var result=m.army.reports.get(0);var stores=m.realms[0];
+            require(result.handed==8&&result.returned==4&&stores.grain==60&&
+                stores.warehouse.find(dest.address()).bins[1]==8,"after re-entry, signed delivery and reverse vertical leg once");
+        }
+        System.out.println("Mine depots: both vertical routes, held while observed, re-entry + full food balance PASS");
+    }
     private static void escort(){
+        stackedDepots();
         for(int test=0;test<4;test++){
             var m=start();var e=relief(m);walk(m,1);
             var store=m.realms[0];var target=store.warehouse.find(WARD.address());
