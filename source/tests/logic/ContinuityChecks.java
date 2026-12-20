@@ -54,7 +54,10 @@ final class ContinuityChecks {
             else if(Decree.request(m,t,AID,1,20).apply(m,0).isEmpty())couriers++;
         }
     }
+    private Provisioning supply;
     private void one(Expanse m){
+        if(supply==null)supply=new Provisioning(m,geo,64);
+        supply.deliver(m);
         govern(m);m.advance(geo,k->k%53==8,true);
         for(var t:m.towns){
             if(t.builder==0&&t.occupier>0)throw new AssertionError("lost protected land");
@@ -79,6 +82,8 @@ final class ContinuityChecks {
                 a.peak=Math.max(a.peak,expected.getBytes(StandardCharsets.UTF_8).length);
             }
         }
+        System.out.printf("P5 stress grants=%d changes=%d revocations=%d deaths=%d regencies=%d aid=%d towns=%d%n",
+            a.grants,a.changes,a.revocations,a.royalDeaths,a.regencies,a.couriers,live.towns.size());
         ok(a.grants>10&&a.changes>10&&a.revocations>10&&a.royalDeaths>300&&a.regencies>10&&a.couriers>0,
             "long scenario exercised all mandates");
         ok(live.towns.size()==32&&live.log.size()<=100,"bounded atlas");

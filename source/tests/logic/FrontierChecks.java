@@ -27,6 +27,18 @@ public final class FrontierChecks {
             for(int n=0;n<=old.force;n++){
                 var x=copy(m);var b=x.battle(old.id);b.gone=n;
                 int before=x.realms[b.defender].loss;
+                // Those saves relied on 8 and 5 units of old automatic income.
+                // Compare an unmodified no-supplier replay as well as exactly
+                // the original funded defence, delivered by another owner.
+                var dry=copy(x);
+                dry.advance(geo,k->false,true);
+                if(n==2||n==3){
+                    var post=dry.town(b.destination);
+                    ok(rank(post,b.defender)==2&&post.residents==(turn==154?11:10),"unfunded hold");
+                    ok(dry.realms[b.defender].loss-before==(turn==154?5:3)&&
+                        dry.realms[b.defender].grain==(turn==154?0:54),"no hidden restoration of siege income");
+                }
+                Provisioning.consignment(x.realms[b.defender],turn==154?8:5);
                 x.advance(geo,k->false,true);
                 var t=x.town(b.destination);
                 if(n==2||n==3){
@@ -131,13 +143,15 @@ public final class FrontierChecks {
         r=m.realms[0];var same=held.realms[0];
         ok(r.grain==same.grain&&r.wood==same.wood&&r.stone==same.stone&&r.home==same.home,"no second fee or migration");
         var done=copy(m);var chosen=done.town(1).tile();
-        for(int i=0;i<60;i++)done.advance(geo,k->false,false);
+        var funding=new Provisioning(done,geo);
+        for(int i=0;i<60;i++){funding.deliver(done);done.advance(geo,k->false,false);}
         ok(done.town(1).tile()==chosen&&done.town(1).stage==6&&done.realms[0].launches==1,"stable choice and old paid ranks");
         var many=OldBehaviour.create(geo,1);
         while(many.town(1).stage<1)many.advance(geo,k->false,false);
         many.unsuitable(geo,many.town(1),"断崖",k->true);
         many=copy(many);
-        while(many.turn<1000)many.advance(geo,k->false,false);
+        var settled=new Provisioning(many,geo);
+        while(many.turn<1000){settled.deliver(many);many.advance(geo,k->false,false);}
         ok(many.realms[0].launches==4&&many.towns.stream().filter(a->a.builder==0&&a.stage==6&&!a.frozen).count()==4,
             "1000 watches: original team recovers, other teams continue");
         System.out.println("Fix2 original charter resumed, protected alternatives skipped, all four orange towns at rank 6 PASS");
@@ -161,7 +175,8 @@ public final class FrontierChecks {
                 if(edge==0)ok(t.x==-864&&t.z==-352,"unobstructed starter unchanged");
                 if(edge==1280)ok(t.x==-32&&t.z==-1312,"last local alternative unchanged");
             }
-            while(m.turn<1000)m.advance(geo,used::get,true);
+            var supply=new Provisioning(m,geo);
+            while(m.turn<1000){supply.deliver(m);m.advance(geo,used::get,true);}
             m=copy(m);
             ok(m.realms[0].launches==(edge>3200?0:CAP)&&m.towns.stream().noneMatch(t->used.get(t.tile())),
                 "after 1000 watches and reload, old centre "+edge);
@@ -196,7 +211,8 @@ public final class FrontierChecks {
         while(s.town(1).stage!=1)s.advance(geo,x->false,true);
         var t=s.town(1);t.frozen=t.surveyed=true;t.reason="玩家施工";
         s=copy(s);
-        while(s.turn<1000){s.advance(geo,x->false,true);s.validate();}
+        var supply=new Provisioning(s,geo);
+        while(s.turn<1000){supply.deliver(s);s.advance(geo,x->false,true);s.validate();}
         ok(s.realms[0].launches==4&&s.town(1).frozen,"saved first camp no longer vetoes the kingdom");
         System.out.println("frozen camp at round 1000 launches "+s.realms[0].launches);
     }
@@ -222,7 +238,14 @@ public final class FrontierChecks {
             }
             int prev=m.realms[0].forage;
             m=copy(m);m.advance(geo,k->false,false);
-            ok(m.realms[0].forage>prev,"production continues under pause");
+            ok(m.realms[0].forage==prev,"no passive output under pause");
+            var village=m.town(1);village.made=2;
+            var store=village.local.warehouse.add(Justice.FRONTIER+1,1223);
+            int[] wheat=new int[Warehouse.GOODS];wheat[Warehouse.WHEAT]=1;
+            var harvest=m.load(village,1,wheat,new UUID(1,1),0);
+            ok(harvest!=null&&m.deposit(village,harvest,0,store)&&!m.deposit(village,harvest,0,store)&&
+                village.local.warehouse.at(village.local,store,Warehouse.WHEAT)==1,"one physical harvest");
+            ok(m.realms[0].forage==prev+1,"production continues under pause");
             ok(killed==2||!m.journeys.isEmpty(),"existing voyage retained");
             m=copy(m);m.advance(geo,k->true,false);int paid=killed==1?10:killed==2?0:20;
             ok(m.realms[0].received==paid&&m.journeys.isEmpty(),"actual deposited amount");
@@ -240,7 +263,8 @@ public final class FrontierChecks {
         var m=new Expanse();m.permit(true);m.send(geo,m.realms[0],x->false);m.permit(false);
         for(int i=0;i<90;i++)m.advance(geo,x->false,true);
         ok(m.town(1).stage>1&&m.realms[0].launches==1&&m.journeys.stream().noneMatch(j->j.house==0),"settle already departed wave, no new orange departures");
-        m.permit(true);for(int i=0;i<80;i++)m.advance(geo,x->false,true);
+        var resupply=new Provisioning(m,geo);
+        m.permit(true);for(int i=0;i<80;i++){resupply.deliver(m);m.advance(geo,x->false,true);}
         ok(m.realms[0].launches>1&&m.realms[0].launches<=CAP,"resume normally");
     }
     static void stores(){
@@ -256,6 +280,9 @@ public final class FrontierChecks {
             int extra=switch(role){case 1->r.grain-ref.grain;case 2->r.wood-ref.wood;case 3->r.stone-ref.stone;default->r.treasury-ref.treasury;};
             ok(r.received==extra&&extra>=0&&extra<=20&&r.delivery.contains("入库 "+extra+j.unit()),"actual warehouse capacity");
             ok(other.realms[0].received==0,"empty pickup paid zero");
+            ok(j.signed==extra&&j.carrying()+extra==20&&j.waiting,"unloaded remainder retained");
+            m=copy(m);r=m.realms[0];r.spend(role,20,"release space");m.advance(geo,k->false,false);
+            ok(r.received==20&&m.journeys.isEmpty(),"reopen accepts unclaimed tail exactly once");
         }
         var m=caravan();var j=m.journeys.get(0);
         j.loss(0,13,5,7,8,100);ok(j.reclaim(1,13,225),"cargo recovered");
@@ -424,6 +451,7 @@ public final class FrontierChecks {
         hungry.danger(t,"龙袭",90);hungry.advance(geo,k->false,false);
         ok(t.fallen()&&t.frozen,"desertion leaves the work order intact");
         var patrol=heldSite(2,6);t=patrol.town(1);patrol.turn=25;
+        ok(patrol.realms[2].issue(60,0,0,"controlled demand"),"low supplies create the order");
         patrol.realms[2].nextMission=0;patrol.advance(geo,k->false,false);
         ok(patrol.journeys.isEmpty(),"unbuilt workshop cannot launch a mission");
         t.made=3;patrol.turn=33;patrol.advance(geo,k->false,false);
@@ -448,14 +476,19 @@ public final class FrontierChecks {
             j.loss((n/5)%2,m.turn,j.toX,66,j.toZ,n*1200L);
             if(n%7==0)j.reclaim(1-(n/5)%2,m.turn,n*1200L+60);
         }
-        m.advance(geo,k->(k%359)==107,n%137!=0);
+        // The new finite economy can finish its first campaign before
+        // watch 137. Force one actual in-flight stop in both paired runs.
+        boolean pause=n%137==0||m.withdrawn==0&&!m.wars.isEmpty();
+        m.advance(geo,k->(k%359)==107,!pause);
         if(!m.charter)ok(m.realms[0].launches==before,"pause prevented every new charter");
         if(n%8==0)m.validate();
     }
     static void endurance(){
         var plain=OldBehaviour.create(geo,1);var saved=copy(plain);
+        var liveSupplies=new Provisioning(plain,geo);var savedSupplies=new Provisioning(saved,geo);
         int snapshots=0,peak=0;
         for(int n=1;n<=20000;n++){
+            liveSupplies.deliver(plain);savedSupplies.deliver(saved);
             tick(plain,n);tick(saved,n);
             if(n%47==0||n==20000){
                 saved=copy(saved);snapshots++;
@@ -466,6 +499,7 @@ public final class FrontierChecks {
                 for(var b:saved.wars)ok(b.gone<=b.force&&b.foes<=b.local&&b.chargedA==b.gone&&b.chargedD==b.foes,"invalid losses on long run");
             }
         }
+        System.out.printf("P5 long towns=%d wars=%d fought=%d halted=%d%n",plain.towns.size(),plain.wars.size(),plain.fought,plain.withdrawn);
         ok(plain.towns.size()<=32&&plain.wars.size()<=2&&plain.log.size()<=100&&plain.withdrawn>0,"bounded long run");
         System.out.printf("ENDURANCE 20000 rounds snapshots=%d peakState=%d towns=%d fought=%d halted=%d paid=%d lost=%d%n",
                 snapshots,peak,plain.towns.size(),plain.fought,plain.withdrawn,
