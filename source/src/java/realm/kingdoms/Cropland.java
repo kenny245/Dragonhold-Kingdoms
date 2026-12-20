@@ -53,16 +53,23 @@ final class Cropland {
             throw new IllegalStateException("Invalid field register");
         for(var row:pages.entrySet())if(!row.getKey().equals(Long.toString(row.getValue().key()))||!row.getValue().valid())
             throw new IllegalStateException("Invalid field snapshot "+row.getKey());
-        for(var job:hands.values())if(job!=BREAD&&job!=WHEAT)
+        for(var job:hands.values())if(job!=0&&job!=BREAD&&job!=WHEAT)
             throw new IllegalStateException("Invalid farm duty");
     }
     void permission(BlockPos p,boolean allowed){
         if(allowed)refused.remove(p.asLong());else refused.add(p.asLong());
     }
     void remember(Frontier f,Human h){
-        int job=h.isBaby()?0:Harvest.role(h);
         UUID id=h.getUUID();
-        if(job==BREAD||job==WHEAT){
+        var reason=h.getRemovalReason();
+        // Changing dimension or being taken away is not a normal unload.
+        // Keep the actual cargo but revoke the off-screen work permission.
+        boolean local=reason==null||reason==net.minecraft.world.entity.Entity.RemovalReason.UNLOADED_TO_CHUNK;
+        int job=Harvest.role(h);
+        if(job!=BREAD&&job!=WHEAT)job=0; // A helper may only finish an existing delivery.
+        var bag=f.ledger.harvest.carriers.get(id);
+        if(local&&!h.isBaby()&&!h.isPassenger()&&!h.isVehicle()&&!h.isLeashed()&&
+                (job!=0||bag!=null&&bag.step==Harvest.UNLOAD&&bag.amount()>0)){
             if(!hands.containsKey(id)&&hands.size()>=8192)return;
             if(!Objects.equals(hands.put(id,job),job))f.ledger.setDirty();
         }else if(hands.remove(id)!=null)f.ledger.setDirty();
@@ -267,7 +274,6 @@ final class Cropland {
         if(away.isEmpty())return;
         var production=f.ledger.harvest;
         var workers=new ArrayList<>(hands.keySet());
-        for(var id:production.carriers.keySet())if(!hands.containsKey(id))workers.add(id);
         // Rotate the opening shift so a baker or reaper is not always last.
         Collections.rotate(workers,turn);
         Set<Long> ovens=new HashSet<>();
@@ -282,8 +288,10 @@ final class Cropland {
             if(owner==null)continue;
             var load=production.carriers.get(id);
             if(load!=null&&(load.house!=row.house||load.site!=row.site||load.at>=now))continue;
-            int job=hands.getOrDefault(id,0);
-            if(job==0&&(load.step!=Harvest.UNLOAD||load.amount()==0))continue;
+            int job=hands.get(id);
+            if(job==0&&(load==null||load.step!=Harvest.UNLOAD||load.amount()==0)){
+                hands.remove(id);continue;
+            }
             new FarmShift(f,owner,who,row.house,job).work(load,ovens);
         }
     }
