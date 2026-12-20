@@ -138,7 +138,7 @@ final class Fields {
                 }
             }
     }
-    private boolean available(Frontier f,Bed b){
+    boolean available(Frontier f,Bed b){
         var w=f.world;
         if(!Watch.loaded(w,b.at,1))return false;
         var s=w.getBlockState(b.at);

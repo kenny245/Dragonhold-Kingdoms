@@ -176,6 +176,7 @@ final class Routine {
     }
     void step(Watch w,Human h,long now){
         if(now<next)return;
+        if(Inspector.ENABLED)Observation.street(h,now);
         int salt=h.getUUID().hashCode();
         next=now+15+Math.floorMod(salt,9);
         int time=Math.floorMod(w.world.getDayTime()+Math.floorMod(salt,1901)-950,24000);
@@ -223,6 +224,7 @@ final class Routine {
         if(!shift&&!night&&!b.sleepy&&Meeting.invite(w,h,now))return;
         var selected=choose(h,now,shift,night);
         if(delivering&&selected==WALK&&!h.isBaby())selected=WORK;
+        if(Inspector.ENABLED)Observation.choice(h,shift,night,delivering,selected,now);
         set(w,h,selected,now);
         double speed=b.energy<200||b.pain>=280?.57:.76;
         switch(action){

@@ -115,6 +115,7 @@ public final class MarchWire {
                 .writeBoolean(row.leader).writeBoolean(row.hurt).writeByte(row.fate.ordinal()).writeInt(row.turn);
         }
         require(b.writerIndex()-start<=MAX_BYTES);
+        if(Inspector.ENABLED)Observation.bytes(b.writerIndex()-start);
     }
     static Page decode(FriendlyByteBuf b){
         require(b.readableBytes()<=MAX_BYTES);
