@@ -66,6 +66,13 @@ public final class Conversation extends PaperScreen {
         if(!near()||++age>=(waiting==null?600:120)){onClose();return;}
         if((person.isSleeping()&&page.reply()!=Reply.ASLEEP)||person.hurtTime>0&&page.reply()!=Reply.UNSAFE)onClose();
     }
+    // Generated residents may already carry "name · profession" in their
+    // display name. Retain the unmodified entity name for checks and tags.
+    static String nameOnly(String display,String job){
+        int end=display.lastIndexOf('·');
+        if(end>0&&display.substring(end+1).strip().equalsIgnoreCase(job))return display.substring(0,end).strip();
+        return display;
+    }
     static String role(LivingEntity person){
         if(person.isBaby())return talk("child");
         if(person instanceof Human r&&r.guard())return talk("guard."+r.duty());
@@ -149,16 +156,17 @@ public final class Conversation extends PaperScreen {
     }
     @Override void paint(GuiGraphics g,float partial){
         rect(g,3,37,302,237,0x1810272b);rect(g,305,37,232,237,TEAL);
-        String name=person.getDisplayName().getString();
-        line(g,talk("title")+"  /  "+name,38,15,300,PALE);
-        line(g,talk("coins",page.wallet()),343,15,108,GOLD);
-        button(g,454,10,74,section!=0||page.pending()?talk("back"):talk("leave"),this::back);
-        rect(g,10,45,260,19,0xd7153337);rect(g,10,45,3,19,GOLD);
+        String job=role(person),name=nameOnly(person.getDisplayName().getString(),job);
         String place=page.site()>=0&&page.site()<33&&I18n.exists("dragonkingdoms.atlas.place."+page.site())?
             AtlasNames.tr("place."+page.site()):page.place();
-        line(g,(place.isEmpty()?"":place+"  ·  ")+person.blockPosition().toShortString(),18,51,245,PALE);
+        line(g,talk("title")+(place.isEmpty()?"":"  /  "+place),38,15,300,PALE);
+        line(g,talk("coins",page.wallet()),343,15,108,GOLD);
+        button(g,454,10,74,section!=0||page.pending()?talk("back"):talk("leave"),this::back);
+        String spot=person.blockPosition().toShortString();
+        rect(g,10,45,Math.min(260,font.width(spot)+16),19,0xd7153337);rect(g,10,45,3,19,GOLD);
+        line(g,spot,18,51,245,PALE);
         paper(g,308,40,226,231);
-        line(g,name,318,52,202,INK);line(g,role(person)+(page.has(HURT)?"  /  "+talk("hurt"):""),318,67,202,SOFT);
+        line(g,name,318,52,202,INK);line(g,(name.equals(job)?talk("resident"):job)+(page.has(HURT)?"  /  "+talk("hurt"):""),318,67,202,SOFT);
         rect(g,318,82,202,1,BRASS);
         var lines=font.split(Component.literal(speech()),200);
         int pages=Math.max(1,(lines.size()+3)/4);textPage=Math.floorMod(textPage,pages);

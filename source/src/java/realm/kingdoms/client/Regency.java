@@ -105,7 +105,8 @@ public final class Regency extends PaperScreen {
         button(g,422,162,99,tr("orders"),()->hearing(3));
         button(g,319,189,98,tr("yard"),()->minecraft.setScreen(new YardBook(this)));
         button(g,422,189,99,tr("levy"),()->hearing(2));
-        paragraph(g,tr("hint",Compass.inspect.getTranslatedKeyMessage().getString()),319,222,203,3,SOFT);
+        line(g,tr("inspect",Compass.inspect.getTranslatedKeyMessage().getString()),319,220,203,GOOD);
+        paragraph(g,tr("hint"),319,235,203,2,SOFT);
     }
     private void place(){
         var places=new ArrayList<Integer>();places.add(-1);places.add(0);
@@ -124,6 +125,10 @@ public final class Regency extends PaperScreen {
         index=Math.floorMod(index+step,(page.total()+SIZE-1)/SIZE);row=0;page=null;clearFocus();load();
     }
     private static String occupation(Row r){return I18n.exists(r.job())?I18n.get(r.job()):tr("group."+r.group());}
+    private static String personLabel(Row r){
+        String role=occupation(r),name=Conversation.nameOnly(r.name(),role);
+        return name.equalsIgnoreCase(role)?name:name+"  ·  "+role;
+    }
     private void records(GuiGraphics g){
         boolean people=book==Book.PEOPLE;
         if(people){
@@ -137,7 +142,7 @@ public final class Regency extends PaperScreen {
         if(page.rows().isEmpty())paragraph(g,tr(!page.allowed()&&!people?"public":"empty"),24,91,255,5,SOFT);
         for(int i=0;i<page.rows().size();i++){
             var data=page.rows().get(i);int n=i;
-            String text=people?occupation(data)+"  ·  "+data.name():
+            String text=people?personLabel(data):
                 book==Book.STORES?tr("store."+data.status())+"  ·  "+data.where().toShortString():data.name();
             button(g,20,77+25*i,270,22,(i==row?"> ":"")+text,i==row,()->row=n);
         }
@@ -148,7 +153,7 @@ public final class Regency extends PaperScreen {
     }
     private void person(GuiGraphics g,Row r){
         if(r!=null){
-            paragraph(g,r.name(),319,54,201,2,INK);
+            paragraph(g,Conversation.nameOnly(r.name(),occupation(r)),319,54,201,2,INK);
             line(g,occupation(r)+"    /    "+tr("state."+r.status()),319,85,201,SOFT);
             line(g,place(r.first()),319,101,201,SOFT);
             line(g,r.where().toShortString(),319,117,201,INK);
@@ -172,7 +177,9 @@ public final class Regency extends PaperScreen {
             if(r!=null&&book==Book.STORES){
                 line(g,tr("store."+r.status()),319,83,201,SOFT);
                 line(g,r.where().toShortString(),319,100,201,INK);
-                paragraph(g,tr("stored",r.first(),r.second(),r.third(),r.extra()),319,120,201,3,SOFT);
+                line(g,tr("food",r.first(),r.extra()),319,118,201,INK);
+                line(g,tr("materials",r.second(),r.third()),319,133,201,INK);
+                line(g,tr("stored"),319,148,201,SOFT);
                 button(g,319,163,202,tr("track"),()->{Compass.point(r.where(),tr("stores"));minecraft.setScreen(null);});
             }else if(r!=null)paragraph(g,r.name(),319,85,201,9,INK);
         }else paragraph(g,tr("public"),319,55,200,5,SOFT);
