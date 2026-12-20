@@ -1,6 +1,6 @@
 # 龙冠诸国 1.3.0 · Forge 1.20.1 适配版 / Forge 1.20.1 port
 
-[双版本下载 / Downloads](https://github.com/kenny245/Dragonhold-Kingdoms/releases/tag/v1.3.0) · [主线 1.18.2 / Mainline](https://github.com/kenny245/Dragonhold-Kingdoms/tree/v1.3.0/source) · [SHA-256](../SHA256SUMS) · [交易](P5-COMMERCE.md) · [升级与回退](P5-13-HISTORY.md) · [MIT](LICENSE)
+[双版本下载 / Downloads](https://github.com/kenny245/Dragonhold-Kingdoms/releases/tag/v1.3.0) · [主线 1.18.2 / Mainline](https://github.com/kenny245/Dragonhold-Kingdoms/tree/v1.3.0/source) · [SHA-256](../SHA256SUMS) · [交易](P5-COMMERCE.md) · [升级与回退](P5-13-HISTORY.md) · [MITNC-1.0](LICENSE)
 
 本分支构建 1.20.1 适配版。检出标签 `v1.3.0-forge-1.20.1` 即可取得本版源码。GitHub 自动生成的 `v1.3.0` 源码包对应 1.18.2 主线。两版共享商业账 7、拓境账 21 及人物、农业、营建和军事规则。1.20.1 在地形装饰阶段通过方块实体数据初始化招牌和集市告示。
 

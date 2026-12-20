@@ -121,7 +121,7 @@
 
 ## 参与开发
 
-**代码、测试、建筑蓝图、原创贴图、勘测输入及生成脚本均已按 [MIT 许可](LICENSE) 开放。** [源码与复建步骤](source/README.md) · [检查点与回归记录](source/CHECKPOINTS.md)
+**代码、测试、建筑蓝图、原创贴图、勘测输入及生成脚本均已按 [MITNC-1.0 许可](LICENSE) 开放。** [源码与复建步骤](source/README.md) · [检查点与回归记录](source/CHECKPOINTS.md)
 
 当前维护版本为 1.3.0。历史标签保留用于源码追溯。Minecraft、Forge 与其他第三方作品仍按各自许可使用。
 
