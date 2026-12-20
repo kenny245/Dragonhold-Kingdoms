@@ -76,7 +76,7 @@ public final class Expedition {
             health=role==0?32:24;arrows=role==2?32:0;
         }
         boolean serving(){return fate==Fate.SERVING||fate==Fate.POSTED;}
-        boolean fit(){return serving()&&health>8;}
+        boolean fit(){return serving()&&Army.fit(role,health);}
         boolean valid(){
             return person!=null&&name!=null&&name.length()<=64&&role>=0&&role<3&&group>=0&&group<=GROUPS&&
                 arrows>=0&&arrows<=32&&fate!=null&&Float.isFinite(health)&&health>=0&&health<=32&&
@@ -230,7 +230,7 @@ public final class Expedition {
         if(fate==Fate.RETURNED){
             g.mission=0;
             if(entry.injured)g.restUntil=m.turn+DAY;
-            g.state=g.health>8&&!entry.injured?State.READY:State.WOUNDED;
+            g.state=Army.fit(g.role,g.health)&&!entry.injured?State.READY:State.WOUNDED;
         }else if(fate==Fate.POSTED)g.state=State.ARRIVED;
     }
     void kill(Expanse m,UUID who,boolean witnessed){
@@ -258,8 +258,8 @@ public final class Expedition {
 
     void sync(Expanse m,Guard g){
         var row=person(g.person);if(row==null||!row.serving())return;
+        if(g.health<row.health||!Army.fit(g.role,g.health))row.injured=true;
         row.health=g.health;row.arrows=g.arrows;
-        if(g.health<=8)row.injured=true;
         g.seen=m.turn+1;observed=m.turn+1;
         if(row==members.get(leader)){x=g.x;y=g.y;z=g.z;}
         var b=m.battle(battle);
@@ -370,7 +370,7 @@ public final class Expedition {
         return goal;
     }
     private int pace(Guard g){
-        int speed=g.health<=8?SPEED/2:SPEED;
+        int speed=Army.fit(g.role,g.health)?SPEED:SPEED/2;
         if(starved>0||g.state==State.TIRED||g.state==State.HUNGRY)speed/=2;
         return speed;
     }

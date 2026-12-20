@@ -24,7 +24,7 @@ final class Routine {
     Body.Effort doing(Human h){
         if(h.isSleeping()||action==SLEEP&&h.person!=null&&h.person.home!=0&&
                 BlockPos.of(h.person.home).distToCenterSqr(h.position())<=12)return Body.Effort.SLEEP;
-        if(h.getTarget()!=null||action==COVER)return Body.Effort.SPRINT;
+        if(h.getTarget()!=null||action==COVER&&!h.guard())return Body.Effort.SPRINT;
         if(!h.getNavigation().isDone())return Body.Effort.WALK;
         if(h.crew()&&h.swinging||action==WORK&&h.swinging)return Body.Effort.WORK;
         if(h.guard()||h.crew())return Body.Effort.REST;
@@ -119,6 +119,11 @@ final class Routine {
                     point.store().take(owner,point.bay(),Warehouse.BREAD,1,Life.name(h)+" 岗哨领餐",false)==1){
                 h.getInventory().addItem(new ItemStack(Items.BREAD));w.frontier.changed();
                 Life.capture(w,h);
+            }else if(point!=null&&!w.frontier.field.detached(h.slot)&&h.slot<3000&&
+                Math.floorMod(now/2400+h.slot,5)==0&&h.getNavigation().isDone()&&
+                point.pos().distToCenterSqr(h.position())<24*24){
+                // Stagger breaks and let the normal sentry search interrupt this walk.
+                Provision.walk(w.world,h,point.pos());
             }
         }
     }

@@ -183,7 +183,7 @@ final class MarchDesk {
         }else{
             for(var g:q.selected.stream().limit(SIZE).toList())
                 people.add(new Soldier(g.post,g.name,g.role,g.group,(int)Math.ceil(g.health),g.arrows,
-                    g.person.equals(plan.leader),g.health<=8,Fate.SERVING,0));
+                    g.person.equals(plan.leader),!Army.fit(g.role,g.health),Fate.SERVING,0));
             visit.sequence=-1;
         }
         visit.plan=plan;visit.issued=f.world.getGameTime();visit.declaration=q.declaration;
