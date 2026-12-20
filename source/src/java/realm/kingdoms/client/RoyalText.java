@@ -80,6 +80,7 @@ final class RoyalText {
             case REFUSED->"Dragonhold declined";
             case EXPIRED->"Agreement expired";
             case BREACH->"Pact broken under an embargo";
+            case DECLARED->"Orange formally declared war";
             case CLAIM->"Dispute over resettled lands";
             case FOOD->"Grain shortage";
             case NEAR->"The route is short";
@@ -140,6 +141,7 @@ final class RoyalText {
             case TRUCE->words("停战生效","Ceasefire signed");
             case EXPIRE->words("条约期满","Agreement expired");
             case BREACH->words("违约禁运","Embargo imposed");
+            case WAR->words("橙旗宣战","Orange declared war");
         };
         if(e.other()>=0)text+=" · "+realm(e.other());
         if(!e.name().isEmpty())text+=" · "+e.name();

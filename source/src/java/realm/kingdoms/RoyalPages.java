@@ -88,7 +88,7 @@ public final class RoyalPages {
     }
     private static boolean active(Expanse m,Query q,Annals.Event e){
         return switch(e.kind){
-            case RENEW,TRADE,TRUCE,BREACH->m.revision(q.house,e.other)==e.value;
+            case RENEW,TRADE,TRUCE,BREACH,WAR->m.revision(q.house,e.other)==e.value;
             case REGENCY,DEPUTY->{
                 var line=m.realms[q.house].peers.line;
                 yield line.until>m.turn&&line.until==e.value&&line.regent==e.who;

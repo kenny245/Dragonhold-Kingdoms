@@ -17,7 +17,7 @@ public final class RoyalWire {
     private RoyalWire(){}
     static final int LIMIT=4096;
     private static final SimpleChannel BUS=NetworkRegistry.newSimpleChannel(
-        ResourceLocation.tryParse(Kingdoms.ID+":royal"),()->"1","1"::equals,"1"::equals);
+        ResourceLocation.tryParse(Kingdoms.ID+":royal"),()->"2","2"::equals,"2"::equals);
     record Signature(long id,long token,Action action){}
     private record Close(long id){}
 

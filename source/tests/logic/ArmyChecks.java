@@ -11,7 +11,52 @@ public final class ArmyChecks {
         try{m.validate();throw new AssertionError("damaged roll accepted");}
         catch(IllegalStateException rejected){}
     }
+    private static Expanse target(int owner){
+        var m=new Expanse();m.turn=31;
+        var t=new Expanse.Town();t.id=1;t.x=1312;t.z=800;t.stage=6;t.order=55;
+        t.builder=t.occupier=owner;t.name="边镇";t.residents=8;t.forest=12;t.rock=12;t.soil=12;t.water=4;
+        m.towns.add(t);
+        for(var r:m.realms){r.next=500;r.peace=r.id==1?0:500;}
+        return m;
+    }
+    private static void diplomacy(){
+        var map=new Survey(3,List.of(),List.of(new Survey.Hub(1,1024,800,60,0)));
+        var peaceful=target(0);peaceful.develop(map,k->false,true);
+        check(peaceful.wars.isEmpty()&&!peaceful.foes(0,1),"automatic office cannot declare for the owner");
+        var m=target(0);var d=m.diplomacy;
+        var order=d.preview(m,1);
+        check(d.preview(m,10)==null&&d.declare(m,null)==Diplomacy.Result.OUTSIDE,"independent camp outside table");
+        check(d.declare(m,order)==Diplomacy.Result.OK&&d.declare(m,order)==Diplomacy.Result.STALE&&
+            d.declared(1)&&m.wars.isEmpty()&&m.annals[0].events.size()==1&&m.annals[1].events.size()==1,
+            "one declaration, two histories, no deployment");
+        var bare=FrontierChecks.copy(m);bare.realms[1].men=1;
+        bare.develop(map,k->false,true);check(bare.wars.isEmpty(),"no army, no counter");
+        var hungry=FrontierChecks.copy(m);hungry.realms[1].grain=0;
+        hungry.develop(map,k->false,true);check(hungry.wars.isEmpty(),"no supply, no counter");
+        m.develop(map,k->false,true);
+        m=FrontierChecks.copy(m);
+        check(m.wars.size()==1&&m.wars.get(0).attacker==1&&m.wars.get(0).defender==0,"legal counter after reload");
+        var old=FrontierChecks.copy(m);old.edition=20;bad(old);
+        var invalid=FrontierChecks.copy(m);invalid.wars.get(0).attacker=-1;bad(invalid);
+        invalid=FrontierChecks.copy(m);invalid.wars.get(0).defender=8;bad(invalid);
+        invalid=FrontierChecks.copy(m);invalid.wars.get(0).attacker=0;bad(invalid);
+        var offensive=target(1);
+        var d2=offensive.diplomacy;d2.declare(offensive,d2.preview(offensive,1));
+        var b=new Expanse.Battle();b.id=1;b.attacker=0;b.defender=1;b.destination=1;
+        b.start=31;b.arrival=36;b.finish=40;b.force=4;b.local=5;
+        offensive.wars.add(b);offensive.nextWar=2;offensive=FrontierChecks.copy(offensive);
+        check(offensive.wars.get(0).attacker==0,"legal orange offence survives reload");
+        m=target(0);d=m.diplomacy;m.realms[1].grain=10;
+        check(d.initiative(m,map,1,0,Diplomacy.Action.OPEN)&&
+            d.declare(m,d.preview(m,1))==Diplomacy.Result.BUSY,"letter blocks declaration");
+        var pair=d.pair(0,1);
+        check(d.sign(m,new Diplomacy.Order(1,Diplomacy.Action.ACCEPT,m.turn,pair.revision,
+            m.realms[1].peers.ruler,pair.pending.id))==Diplomacy.Result.OK&&
+            d.declare(m,d.preview(m,1))==Diplomacy.Result.INVALID&&!m.foes(0,1),"must end trade separately");
+        System.out.println("Army: declaration, independent faction, pending and trade, zero on both sides, old validation and counter requirements pass");
+    }
     public static void main(String[] args){
+        diplomacy();
         var m=new Expanse();
         var a=m.army;
         for(int i=0;i<10;i++)a.enlist(new UUID(7,i),i,i<4?1:2,i,64,8,24);

@@ -865,7 +865,7 @@ public final class Expanse {
             int ax=0,az=0,best=24,range=0;
             Town target=null;
             for(Town victim:towns){
-                if(victim.facilities()<2||victim.occupier<=0||victim.builder==0||victim.peace>turn||
+                if(victim.facilities()<2||victim.occupier<0||victim.occupier==0&&!diplomacy.declared(a)||victim.peace>turn||
                    !foes(a,victim.occupier)||contested(victim.occupier)||contested(a))continue;
                 int closest=reach+1,sx=0,sz=0;
                 for(Hub h:geo.hubs)if(h.house()==a){
@@ -1131,7 +1131,9 @@ public final class Expanse {
         Set<UUID> migrants=new HashSet<>();
         for(var battle:wars){
             if(battle.id<=0||battle.destination<=0||battle.destination>towns.size()||battle.attacker==battle.defender||
-               battle.attacker<=0||battle.attacker>7||battle.defender<=0||battle.defender>7||battle.arrival<=battle.start||
+               battle.attacker<0||battle.attacker>7||battle.defender<0||battle.defender>7||battle.arrival<=battle.start||
+               (battle.attacker==0||battle.defender==0)&&(edition<ARMY_EDITION||!diplomacy.declared(battle.attacker+battle.defender)
+                   ||town(battle.destination)==null||town(battle.destination).occupier!=battle.defender)||
                battle.posts< -1||battle.posts>battle.local||battle.chargedA<0||battle.chargedA>battle.gone||
                battle.chargedD<0||battle.chargedD>battle.foes||
                 battle.finish<battle.arrival||!unique.add(battle.id))throw new IllegalStateException("Bad campaign");

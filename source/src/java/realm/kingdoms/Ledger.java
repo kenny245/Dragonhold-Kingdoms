@@ -78,6 +78,7 @@ final class Ledger extends SavedData {
         for(var b:warehouse.getAsJsonArray("bays"))BookIO.object(b,"at","site","bins","broken");
     }
     private static void military(com.google.gson.JsonObject raw){
+        for(var p:raw.getAsJsonObject("diplomacy").getAsJsonArray("pairs"))BookIO.object(p,"declaration");
         var army=BookIO.object(raw.get("army"),"version","revision","next","roll","companies");
         var guards=army.getAsJsonObject("roll");
         if(guards.size()>10+5*Expanse.LIMIT||army.getAsJsonArray("companies").size()!=Army.GROUPS)
