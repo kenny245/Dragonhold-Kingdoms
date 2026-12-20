@@ -19,7 +19,7 @@ final class Observations {
                 int total=0,civilian=0,guard=0,worker=0,blockEntities=0,nearby=0;
                 for(var e:w.getAllEntities()){
                     total++;
-                    if(e instanceof Villager)civilian++;
+                    if(e instanceof Villager||e instanceof Human h&&h.resident()&&!h.guard())civilian++;
                     if(Human.guard(e))guard++;
                     if(Human.crew(e))worker++;
                 }
@@ -58,7 +58,8 @@ final class Observations {
                 var id=f.watch.book.tenant(site,slot);
                 if(id==null)continue;
                 known++;
-                if(f.world.getEntity(id) instanceof Villager v&&v.isAlive())visible++;
+                var actor=f.world.getEntity(id);
+                if(Scriptorium.profile(actor)!=null&&actor.isAlive())visible++;
             }
             var realm=f.sim.realms[site.house()];
             district=" site="+site.key()+" designed="+lots+" leased="+known+" present="+visible+

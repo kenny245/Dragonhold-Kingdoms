@@ -4,7 +4,7 @@ import java.util.*;
 import java.nio.file.Files;
 import net.minecraft.nbt.*;
 import net.minecraft.world.entity.*;
-import net.minecraft.world.entity.npc.Villager;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.*;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraftforge.common.MinecraftForge;
@@ -16,7 +16,7 @@ import static realm.kingdoms.FrontierWorld.*;
 /** Same server, real Nether level, saved identities, real Forge death events. */
 final class LossAndWork extends Capital {
     LossAndWork(Scenario a){super(a);}
-    private Villager away(Villager v)throws Exception{
+    private LivingEntity away(LivingEntity v)throws Exception{
         var other=x.a.server.getLevel(Level.NETHER);
         other.getChunk(0,0);
         for(var field:net.minecraft.server.level.ServerLevel.class.getDeclaredFields())
@@ -27,7 +27,7 @@ final class LossAndWork extends Capital {
                 manager.tick();
             }
         var n=new CompoundTag();v.save(n);v.discard();
-        var visitor=EntityType.VILLAGER.create(other);visitor.load(n);visitor.moveTo(3,70,3,0,0);
+        var visitor=(LivingEntity)v.getType().create(other);visitor.load(n);visitor.moveTo(3,70,3,0,0);
         x.expect(other.addFreshEntity(visitor)&&other.getEntity(v.getUUID())==visitor,"same resident in Nether");
         return visitor;
     }
@@ -36,7 +36,7 @@ final class LossAndWork extends Capital {
         for(int i=0;i<list.size();i++)if(list.getCompound(i).getInt("Slot")==id)return list.getCompound(i);
         throw new AssertionError("missing home "+id);
     }
-    private void post(Villager v,boolean cancel){
+    private void post(LivingEntity v,boolean cancel){
         var ev=new LivingDeathEvent(v,DamageSource.OUT_OF_WORLD);
         MinecraftForge.EVENT_BUS.post(ev);if(cancel)ev.setCanceled(true);
     }

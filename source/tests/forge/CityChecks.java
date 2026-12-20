@@ -4,7 +4,8 @@ import java.util.*;
 import java.nio.file.*;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.*;
-import net.minecraft.world.entity.npc.Villager;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.server.level.TicketType;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.entity.*;
@@ -140,14 +141,14 @@ final class CityChecks {
                 x.w.getChunk(address.getX()>>4,address.getZ()>>4);
                 restore(x,address,uuid);
             }else x.awaitEntity("tenant",()->x.w.getEntity(uuid)!=null);
-            var v=(Villager)x.w.getEntity(uuid);
+            var v=(Human)x.w.getEntity(uuid);
             x.verify(v.getPersistentData().getString("DragonholdLot").equals(c.lots.get(i).key(p)),"street address");
             if(!reopening){
                 v.setVillagerXp(23);
-                if(!v.getOffers().isEmpty())v.getOffers().get(0).increaseUses();
+                v.getInventory().setItem(7,new ItemStack(Items.EMERALD,2));
             }
             roster.add(c.lots.get(i).key(p)+" "+v.getUUID()+" "+v.getVillagerXp()+" "+
-                    (v.getOffers().isEmpty()?0:v.getOffers().get(0).getUses()));
+                    v.getInventory().getItem(7).getCount());
             x.verify(!x.watch.book.house(x.w,p,home,i),"no second tenant");
         }
         say("City leases "+p.key()+" new="+enrolled+" occupants="+roster.size()+" local merchants="+near.size());
