@@ -102,5 +102,29 @@ final class LivingChecks {
         a.invulnerableTime=0;float hpBefore=a.getHealth();
         a.hurt(DamageSource.GENERIC,3);s.after(1);
         s.ok(a.getHealth()<hpBefore&&Life.pain(a)>0,"pain tracks real damage");
+        var c=s.c;var watch=s.watch;
+        s.ok(Life.managed(b)&&Life.managed(mason),"two actual residents");
+        var home=new net.minecraft.core.BlockPos(3,Scenario.Y,1);
+        var head=net.minecraft.world.level.block.Blocks.BLUE_BED.defaultBlockState().setValue(
+            net.minecraft.world.level.block.BedBlock.PART,net.minecraft.world.level.block.state.properties.BedPart.HEAD);
+        b.getBrain().setMemory(net.minecraft.world.entity.ai.memory.MemoryModuleType.HOME,
+                net.minecraft.core.GlobalPos.of(s.w.dimension(),home));
+        b.getInventory().addItem(new ItemStack(Items.BREAD,2));
+        s.ok(!Households.birth(watch,b,mason),"no home, no birth");
+        s.w.setBlock(home.south(),head.setValue(net.minecraft.world.level.block.BedBlock.PART,
+            net.minecraft.world.level.block.state.properties.BedPart.FOOT),2);
+        s.w.setBlock(home,head,2);
+        s.ok(!Households.birth(watch,b,mason),"no provisions, no birth");
+        mason.getInventory().addItem(new ItemStack(Items.BREAD,2));
+        s.ok(Households.birth(watch,b,mason),"two fed adults with housing");
+        s.ok(!Households.birth(watch,b,mason)&&mason.getInventory().isEmpty()&&b.getInventory().isEmpty(),"one birth and one charge");
+        var child=watch.book.people.at(3).stream().filter(e->e.first!=null).findFirst().orElseThrow();
+        var baby=(Human)s.w.getEntity(child.id);
+        s.ok(baby.isBaby()&&child.related(mason.person)&&Counters.personal(c,baby)==null&&!Life.enlist(baby,600),
+            "child follows family, does not enlist or trade");
+        var original=baby.getUUID();baby.setAge(-1);
+        s.after(1);s.w.tickNonPassenger(baby);
+        s.ok(original.equals(baby.getUUID())&&!baby.isBaby()&&Counters.personal(c,baby)!=null,"adult apprentice keeps own identity");
+        say("Families: no room/no provisions/paid birth/kinship/no child work/age boundary PASS");
     }
 }

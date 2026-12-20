@@ -252,6 +252,7 @@ public final class Watch {
         if(world.players().isEmpty())return;
         book.index.check(world,book);
         if(marked){
+            Households.settle(this);
             for(int i=0;i<INNER.length;i++){
                 int[] f=INNER[i];
                 var a=new BlockPos(f[1],f[2],f[3]);
