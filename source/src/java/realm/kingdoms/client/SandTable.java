@@ -100,11 +100,13 @@ public final class SandTable extends AtlasCanvas {
         }else if(select==2)via=via==point.id()?-1:point.id();
         else{
             target=point.id();
+            boolean oldDepot=view.from()!=null&&view.from().kind()==Kind.DEPOT;
+            if((point.kind()==Kind.DEPOT)!=oldDepot&&point.kind()!=Kind.SUPPLY){source=-1;leader=-1;}
             flags&=~STATION;
             duty=switch(point.kind()){
                 case TOWN->point.owner()==0?Duty.RELIEF:Duty.SIEGE;
                 case CAMP->Duty.RAID;
-                case SUPPLY->Duty.ESCORT;
+                case SUPPLY,DEPOT->Duty.ESCORT;
                 case BARRACKS->Duty.GARRISON;
                 case ROAD->Duty.PATROL;
                 default->Duty.MARCH;
@@ -158,7 +160,7 @@ public final class SandTable extends AtlasCanvas {
             var p=view.places().get(i);
             int which=select==1?source:select==2?via:target;
             btn(g,16+(i%2)*122,144+(i/2)*19,117,place(p),which==p.id(),
-                select==1&&!p.supply()||select==2&&(p.owner()!=0||p.kind()==Kind.SUPPLY)?null:()->choose(p));
+                select==1&&!p.supply()||select==2&&(p.owner()!=0||p.kind()==Kind.SUPPLY||p.kind()==Kind.DEPOT)?null:()->choose(p));
         }
         btn(g,16,241,82,words("prev"),false,page<=0?null:()->{page--;refresh();});
         mid(g,(page+1)+" / "+view.pages(),136,246,67,INK);
@@ -209,7 +211,7 @@ public final class SandTable extends AtlasCanvas {
             btn(g,384,143,109,words("retreat",retreat),false,()->{retreat=retreat>=75?25:retreat+25;refresh();});
             btn(g,273,163,106,words((flags&ENGAGE)!=0?"engage":"defend"),(flags&ENGAGE)!=0,()->flip(ENGAGE));
             if(duty==Duty.ESCORT)
-                btn(g,384,163,109,words("payload",payload),false,()->{payload=payload>=48?12:payload+12;refresh();});
+                btn(g,384,163,109,words("payload",payload),false,()->{payload=payload>=48?3:payload==3?6:payload==6?12:payload+12;refresh();});
             else btn(g,384,163,109,words("remain"),(flags&STATION)!=0,()->flip(STATION));
         }else{
             text(g,words("waypoint",place(view.via())),273,94,220,MUTE);

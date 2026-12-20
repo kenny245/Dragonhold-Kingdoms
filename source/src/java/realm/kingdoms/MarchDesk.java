@@ -76,7 +76,19 @@ final class MarchDesk {
         for(var e:army.marches)if(!e.counter()&&e.stage!=Stage.CLOSED&&e.stage!=Stage.HOMEBOUND){
             add(out,256+e.id,new Point(Kind.SUPPLY,e.id,0,e.sequence,e.x,e.y,e.z,"#"+e.id),e.last,false);
         }
+        depots(out,0,0,m.realms[0]);
+        for(var t:m.towns)if(t.occupier==0&&t.lord==0&&!t.fallen()&&t.made>=2)depots(out,t.id,t.seal,t.local);
         return out;
+    }
+    private void depots(List<Location> places,int town,int seal,Expanse.Stores store){
+        int key=0x40000000+town*100;
+        for(var bay:store.warehouse.bays){
+            key++;
+            if(bay.broken)continue;
+            var at=BlockPos.of(bay.at);
+            var point=new Point(Kind.DEPOT,town,0,seal,at.getX(),at.getY(),at.getZ(),at.toShortString());
+            add(places,key,point,m.turn,true);
+        }
     }
     private static Location find(List<Location> options,int id){
         for(var place:options)if(place.place.id()==id)return place;
@@ -92,6 +104,9 @@ final class MarchDesk {
         if(options.source()==-1){
             int best=Integer.MAX_VALUE;
             for(var place:points)if(place.place.supply()){
+                boolean depot=target!=null&&target.point.kind==Kind.DEPOT;
+                if(depot!=(place.point.kind==Kind.DEPOT)||depot&&
+                    (place==target||place.point.available(m)<=options.payload()))continue;
                 int distance=Survey.dist(actor.getBlockX(),actor.getBlockZ(),place.point.x,place.point.z);
                 if(distance<best){source=place;best=distance;}
             }
@@ -100,7 +115,7 @@ final class MarchDesk {
         var groups=new ArrayList<>(Collections.nCopies(Army.GROUPS,0));
         int free=0,risk=0;
         if(source!=null&&source.place.supply()){
-            int origin=source.point.kind==Kind.TOWN?source.point.key:0;
+            int origin=source.point.district();
             for(var g:army.roll.values())if(g.town()==origin&&!g.detached()&&!army.pending.containsKey(g.person)&&
                 f.field.eligibility(actor,g,false,false)==Army.State.READY){
                 free++;
@@ -118,7 +133,7 @@ final class MarchDesk {
         plan.result=Result.UNSEEN;
         Diplomacy.Declaration declaration=null;
         int stock=0;
-        if(source!=null&&source.place.supply())stock=warehouse(m,source.point).grain;
+        if(source!=null&&source.place.supply())stock=source.point.available(m);
         if(target!=null&&source!=null&&source.place.supply()&&(via!=null||options.via()<0)){
             int strength=0;
             if(target.point.kind==Kind.CAMP){
