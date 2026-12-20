@@ -1,10 +1,12 @@
 package realm.kingdoms.client;
 
 import java.util.*;
+import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.network.chat.TextComponent;
+import net.minecraft.world.item.ItemStack;
 import org.lwjgl.glfw.GLFW;
 
 /** Scaled parchment controls for the court and the person standing in front of us. */
@@ -79,17 +81,66 @@ abstract class PaperScreen extends Screen {
     }
     void button(PoseStack g,int x,int y,int w,String label,Runnable action){button(g,x,y,w,20,label,false,action);}
     void region(int x,int y,int w,int h,Runnable action){buttons.add(new Button(x,y,w,h,action));}
+    boolean framed(){return true;}
+    void hudPanel(PoseStack g,int x,int y,int w,int h){
+        rect(g,x,y,w,h,0xd81f150e);
+        frame(g,x,y,w,h,0xff5a3d24);
+        rect(g,x+1,y+1,w-2,1,0x55d8aa64);
+    }
+    void pill(PoseStack g,int x,int y,int w,int h,String label,boolean selected,boolean accent,Runnable action){
+        boolean enabled=action!=null;
+        boolean chosen=enabled&&focus==buttons.size(),hot=enabled&&hit(x,y,w,h);
+        if(enabled)buttons.add(new Button(x,y,w,h,action));
+        int bg=!enabled?0x9e1a130e:accent?(hot||chosen?0xe82d6b47:0xdd225236):selected?(hot||chosen?0xe86e4320:0xe0583418):(hot||chosen?0xe53b2719:0xd4261a11);
+        int border=!enabled?0x88443528:accent?0xff6bc28c:(selected||hot||chosen)?0xffe2b468:0xff6b4b2d;
+        rect(g,x,y,w,h,bg);
+        frame(g,x,y,w,h,border);
+        if(selected||hot||chosen)rect(g,x+1,y+1,2,h-2,accent?0xff9ff0ba:GOLD);
+        int ink=!enabled?0xff948474:accent?0xfff2ffe9:(selected||hot||chosen)?0xfffff1d0:0xfff0dfc0;
+        center(g,label,x+5,y+(h-8)/2,w-10,ink);
+    }
+    void pillLeft(PoseStack g,int x,int y,int w,int h,String prefix,String label,String suffix,boolean highlight,Runnable action){
+        boolean enabled=action!=null;
+        boolean chosen=enabled&&focus==buttons.size(),hot=enabled&&hit(x,y,w,h);
+        if(enabled)buttons.add(new Button(x,y,w,h,action));
+        boolean active=hot||chosen||highlight;
+        int bg=!enabled?0x991a130e:active?0xe8422b1b:0xd4221710;
+        int border=!enabled?0x88443528:active?0xffe5b869:0xff5d4026;
+        rect(g,x,y,w,h,bg);
+        frame(g,x,y,w,h,border);
+        if(active)rect(g,x+1,y+1,3,h-2,GOLD);
+        int lx=x+7;
+        if(!prefix.isEmpty()){
+            font.draw(g,prefix,lx,y+(h-8)/2,active?GOLD:0xffb89464);
+            lx+=font.width(prefix)+4;
+        }
+        int rightPad=suffix.isEmpty()?6:font.width(suffix)+10;
+        int ink=!enabled?0xff8c7d6e:active?0xfffff4da:0xfff2e3c8;
+        line(g,label,lx,y+(h-8)/2,Math.max(8,x+w-rightPad-lx),ink);
+        if(!suffix.isEmpty())font.draw(g,suffix,x+w-font.width(suffix)-6,y+(h-8)/2,active?GOLD:0xffc29c68);
+    }
+    void itemIcon(PoseStack g,ItemStack stack,int x,int y){
+        if(stack.isEmpty())return;
+        var matrix=RenderSystem.getModelViewStack();
+        matrix.pushPose();matrix.mulPoseMatrix(g.last().pose());RenderSystem.applyModelViewMatrix();
+        itemRenderer.renderAndDecorateFakeItem(stack,x,y);
+        matrix.popPose();RenderSystem.applyModelViewMatrix();
+    }
+    void hint(String text){if(text!=null&&!text.isEmpty())tip=text;}
     abstract void paint(PoseStack g,float partial);
     @Override public void render(PoseStack g,int mouseX,int mouseY,float partial){
         mx=px(mouseX);my=py(mouseY);buttons.clear();tip="";
         g.pushPose();g.translate(ox,oy,0);g.scale(scale,scale,1);
-        frame(g,0,0,W,H,OakTheme.OAK_OUTLINE);
-        frame(g,1,1,W-2,H-2,OakTheme.OAK_HI);frame(g,2,2,W-4,H-4,DEEP);
-        rect(g,3,3,W-6,34,OAK);rect(g,3,H-26,W-6,23,DEEP);
-        rect(g,3,4,W-6,1,OakTheme.OAK_HI);
-        for(int x:new int[]{4,W-9})for(int y:new int[]{5,H-11})OakTheme.rivet(g,x,y);
-        rect(g,3,36,W-6,1,BRASS);rect(g,3,H-26,W-6,1,BRASS);
-        crown(g,11,8);paint(g,partial);
+        if(framed()){
+            frame(g,0,0,W,H,OakTheme.OAK_OUTLINE);
+            frame(g,1,1,W-2,H-2,OakTheme.OAK_HI);frame(g,2,2,W-4,H-4,DEEP);
+            rect(g,3,3,W-6,34,OAK);rect(g,3,H-26,W-6,23,DEEP);
+            rect(g,3,4,W-6,1,OakTheme.OAK_HI);
+            for(int x:new int[]{4,W-9})for(int y:new int[]{5,H-11})OakTheme.rivet(g,x,y);
+            rect(g,3,36,W-6,1,BRASS);rect(g,3,H-26,W-6,1,BRASS);
+            crown(g,11,8);
+        }
+        paint(g,partial);
         OakTheme.tooltip(g,font,mx,my,W,H,tip);
         g.popPose();
     }

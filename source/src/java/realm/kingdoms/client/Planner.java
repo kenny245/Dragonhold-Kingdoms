@@ -6,13 +6,15 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.*;
 import org.lwjgl.glfw.GLFW;
 import realm.kingdoms.*;
 import static realm.kingdoms.Works.*;
 import static realm.kingdoms.BuildingWire.*;
 
-/** A map click is always a draft edit. Only the seal on a separately
- * reviewed, server-bound page can change a plot, allowance or reservation. */
+/** MineColonies-inspired 3D build tool for town plots, with one-click toggle to
+ * the top-down PlotMap for frontier founding, district zoning and work orders. */
 public final class Planner extends PaperScreen {
     private static Draft last;
     private final Screen back;
@@ -21,28 +23,41 @@ public final class Planner extends PaperScreen {
     private Page page;
     private Query query;
     private int tab,order,wait,age,cooldown,town,mode=2,mask=28;
-    private boolean field;
+    private boolean field=true;
     private int zoning=1,projects=3;
     boolean district(){return tab==4;}
     private boolean plotting(){return tab<2||district();}
+    private boolean field3d(){return tab==0&&field;}
+    @Override boolean framed(){return !field3d();}
     private int grant(){return zoning==2?0:zoning==0?63:projects&~(1<<Kind.BARRACKS.ordinal());}
     private Building blueprint;
     private static String tr(String k,Object... args){return word("works."+k,args);}
     private static String label(Enum<?> key){return tr((key instanceof Kind?"kind.":key instanceof Reason?"reason.":"phase.")+key.name().toLowerCase(Locale.ROOT));}
-    static void reset(){last=null;}
+    static void reset(){last=null;FieldOutline.clearWalk();}
     static void open(Screen back,BlockPos focus){
         var mc=Minecraft.getInstance();if(mc.player==null||mc.level==null)return;
+        FieldOutline.clearWalk();
         var at=focus!=null?focus:mc.player.blockPosition().relative(mc.player.getDirection(),9);
+        int y=PlotMap.footing(at.getX(),at.getZ());
+        if(y!=Integer.MIN_VALUE)at=new BlockPos(at.getX(),y,at.getZ());
         var start=focus==null&&last!=null?last:new Draft(Kind.GRANARY,at.getX(),at.getY(),at.getZ(),0,1,48,0);
-        mc.setScreen(new Planner(back,start));
+        mc.setScreen(new Planner(back,start,!start.kind().town()));
+    }
+    static void resumeWalk(){
+        var mc=Minecraft.getInstance();if(mc.player==null||mc.level==null||!FieldOutline.walking())return;
+        var d=FieldOutline.walkDraft();var b=FieldOutline.walkBack();
+        FieldOutline.clearWalk();
+        mc.setScreen(new Planner(b,d,true));
     }
     static void orders(Screen back){
         open(back,null);
         if(Minecraft.getInstance().screen instanceof Planner p)p.tab(2);
     }
-    private Planner(Screen back,Draft d){
+    private Planner(Screen back,Draft d,boolean start3d){
         super(tr("title"));this.back=back;draft=d;
-        map=new PlotMap(this,d.anchor());tab=d.kind().town()?1:0;loadBlueprint();
+        map=new PlotMap(this,d.anchor());tab=d.kind().town()?1:0;
+        field=tab==0&&start3d;
+        loadBlueprint();
     }
     private void loadBlueprint(){blueprint=draft.kind().town()?null:draft.plan();}
     @Override protected void init(){super.init();if(query==null)refresh();}
@@ -81,7 +96,7 @@ public final class Planner extends PaperScreen {
     public static void receive(Page incoming){
         if(!(Minecraft.getInstance().screen instanceof Planner p)||p.query==null||p.query.id()!=incoming.query())return;
         p.page=incoming;p.wait=p.age=0;p.clearFocus();
-        if(incoming.signed()&&p.tab<2&&incoming.order()>0){p.tab=2;p.order=incoming.order();}
+        if(incoming.signed()&&p.tab<2&&incoming.order()>0){p.tab=2;p.field=false;p.order=incoming.order();}
         if(p.tab==2&&incoming.order()>0){
             p.order=incoming.order();p.draft=incoming.draft();p.loadBlueprint();p.map.center(p.draft.anchor());
         }
@@ -90,7 +105,7 @@ public final class Planner extends PaperScreen {
     }
     private void tab(int next){
         if(plotting())last=draft;
-        field=false;tab=next;
+        field=next==0;tab=next;
         if(next<2){
             if(last!=null)draft=last;
             if(next==1&&!draft.kind().town())kind(Kind.FARM);
@@ -124,6 +139,12 @@ public final class Planner extends PaperScreen {
         if(minecraft.level.isOutsideBuildHeight(p))return;
         edit(draft.kind(),p,draft.turn(),draft.hands(),draft.budget(),0);map.center(p);
     }
+    private void stepView(int forward,int right){
+        if(!plotting()||draft.parent()!=0||minecraft.player==null)return;
+        var dir=minecraft.player.getDirection();
+        var side=dir.getClockWise();
+        move(dir.getStepX()*forward+side.getStepX()*right,0,dir.getStepZ()*forward+side.getStepZ()*right);
+    }
     void pin(int x,int z){
         if(!plotting()||draft.parent()!=0||Math.abs((long)x)>29_999_000||Math.abs((long)z)>29_999_000)return;
         int y=draft.y();
@@ -134,6 +155,25 @@ public final class Planner extends PaperScreen {
         if(draft.parent()!=0)return;
         var at=minecraft.player.blockPosition().relative(minecraft.player.getDirection(),10);
         pin(at.getX(),at.getZ());map.center(draft.anchor());
+    }
+    private void aimGround(){
+        if(draft.parent()!=0||minecraft.player==null||minecraft.level==null)return;
+        var hit=minecraft.player.pick(48,0,false);
+        if(hit instanceof BlockHitResult b&&hit.getType()==HitResult.Type.BLOCK){
+            var at=b.getBlockPos();
+            var s=minecraft.level.getBlockState(at);
+            int y=s.is(Blocks.GRASS)||s.is(Blocks.SNOW)||s.is(Blocks.FERN)?at.getY():at.getY()+1;
+            edit(draft.kind(),new BlockPos(at.getX(),y,at.getZ()),draft.turn(),draft.hands(),draft.budget(),0);
+            map.center(draft.anchor());
+            return;
+        }
+        locate();
+    }
+    private void walkAround(){
+        if(!field3d()||draft.kind().town())return;
+        last=draft;
+        FieldOutline.startWalk(draft,back);
+        minecraft.setScreen(null);
     }
     private void track(){
         Compass.point(blueprint==null?draft.anchor():blueprint.stand,label(draft.kind())+" "+draft.anchor().toShortString());
@@ -153,7 +193,7 @@ public final class Planner extends PaperScreen {
     private void reopen(boolean upgrade){
         int parent=upgrade?order:draft.parent();
         draft=new Draft(draft.kind(),draft.x(),draft.y(),draft.z(),draft.turn(),draft.hands(),draft.budget(),parent);
-        tab=draft.kind().town()?1:0;last=draft;loadBlueprint();refresh();
+        tab=draft.kind().town()?1:0;field=tab==0;last=draft;loadBlueprint();refresh();
     }
     private void primary(PoseStack g,int x,int y,int w,String text,Runnable action){
         button(g,x,y,w,21,text,wait==0&&action!=null,wait==0?action:null);
@@ -168,25 +208,112 @@ public final class Planner extends PaperScreen {
         }
         button(g,450,10,78,tr("back"),this::onClose);
     }
-    private void status(PoseStack g,int y){
-        String message;
-        if(wait>0)message=tr("waiting");
-        else if(Chronicle.current==null)message=tr("inactive");
-        else if(page==null)message=cooldown>0?tr("waiting"):tr("retry");
-        else if(page.signed())message=tr("issued");
-        else if(page.result()!=Reason.OK){
+    private String statusText(){
+        if(wait>0)return tr("waiting");
+        if(Chronicle.current==null)return tr("inactive");
+        if(page==null)return cooldown>0?tr("waiting"):tr("retry");
+        if(page.signed())return tr("issued");
+        if(page.result()!=Reason.OK){
             boolean entrance=page.result()==Reason.ROUTE&&page.order()==0&&tab==0;
-            message=(entrance?tr("entry_blocked"):label(page.result()))+"  "+page.problem().toShortString();
+            return (entrance?tr("entry_blocked"):label(page.result()))+"  "+page.problem().toShortString();
         }
-        else if(page.order()>0)message=label(page.hold())+(page.hold()==Reason.OK?"":"  "+page.problem().toShortString());
-        else message=label(page.result());
-        paragraph(g,message,315,y,210,2,page!=null&&page.result()==Reason.OK?GOOD:BAD);
+        if(page.order()>0)return label(page.hold())+(page.hold()==Reason.OK?"":"  "+page.problem().toShortString());
+        return label(page.result());
+    }
+    private void status(PoseStack g,int y){
+        paragraph(g,statusText(),315,y,210,2,page!=null&&page.result()==Reason.OK?GOOD:BAD);
     }
     private String cost(){return tr("cost",draft.wood(),draft.stone(),draft.budget());}
     private void stock(PoseStack g,int y){
         if(page==null)return;
         line(g,tr("stock",page.stockWood(),page.stockStone(),page.heldWood(),page.heldStone()),315,y,210,SOFT);
     }
+
+    /** Unobstructed MineColonies-style 3D build toolbar: top quick selector +
+     * bottom camera-relative spatial dock + centered confirmation modal. */
+    private void paint3d(PoseStack g){
+        // 1. Top floating nav strip
+        hudPanel(g,14,6,512,24);
+        line(g,tr("title"),22,14,68,GOLD);
+        for(int i=0;i<5;i++){
+            int next=i;
+            pill(g,94+i*71,9,68,18,tr("tab."+i),i==tab,false,()->tab(next));
+        }
+        pill(g,456,9,64,18,tr("back"),false,false,this::onClose);
+
+        // 2. Direct building type quick-select strip (or expansion badge)
+        if(!review()){
+            hudPanel(g,14,33,512,22);
+            if(draft.parent()==0){
+                int count=Kind.FARM.ordinal(); // 7 civic kinds: HOME..ROAD
+                int bw=(500-(count-1)*3)/count;
+                for(int i=0;i<count;i++){
+                    var k=Kind.values()[i];
+                    int bx=20+i*(bw+3);
+                    if(hit(bx,36,bw,16))hint(tr("use."+k.name().toLowerCase(Locale.ROOT)));
+                    pill(g,bx,36,bw,16,label(k),draft.kind()==k,false,()->kind(k));
+                }
+            }else{
+                line(g,tr("expand")+"  ·  "+label(draft.kind())+"  ·  "+
+                    tr("use."+draft.kind().name().toLowerCase(Locale.ROOT)),22,40,496,GOLD);
+            }
+        }
+
+        // 3. Centered compact confirmation modal over live 3D ghost
+        if(review()){
+            int cx=140,cy=46,cw=260,ch=200;
+            rect(g,cx-2,cy-2,cw+4,ch+4,OakTheme.OAK_OUTLINE);
+            paper(g,cx,cy,cw,ch);
+            confirmationAt(g,cx+16,cy+14,cw-32,ch-28);
+            return;
+        }
+
+        // 4. Bottom MineColonies compact floating dock (cleanly above vanilla hotbar)
+        int dx=14,dy=215,dw=512,dh=59;
+        hudPanel(g,dx,dy,dw,dh);
+
+        // Row 1: live buildability status + cost vs stock + elevation/facing/coords
+        boolean ok=page!=null&&page.result()==Reason.OK;
+        String liveStatus=ok?"✓ "+tr("ok_short"):statusText();
+        line(g,liveStatus,dx+8,dy+5,232,ok?0xff7ef0a6:wait>0||page==null?GOLD:0xffff8a7a);
+        String mat=page==null?cost():tr("stock_short",draft.wood(),page.stockWood(),draft.stone(),page.stockStone());
+        boolean shortMat=page!=null&&(draft.wood()>page.stockWood()||draft.stone()>page.stockStone());
+        line(g,mat,dx+244,dy+5,134,shortMat?0xffff8a7a:0xfff4e3c2);
+        String geo="Y "+draft.y()+" · "+tr("face."+draft.turn())+"  ("+draft.x()+", "+draft.z()+")";
+        line(g,geo,dx+382,dy+5,124,0xffd7be98);
+
+        // Row 2: camera-relative D-pad, Y elevation, rotate, aim-to-ground, walk-around, 2D map toggle
+        boolean fixed=draft.parent()!=0;
+        int r2=dy+19;
+        pill(g,dx+8,r2,30,17,"↑"+tr("fwd"),false,false,fixed?null:()->stepView(1,0));
+        pill(g,dx+40,r2,30,17,"↓"+tr("bwd"),false,false,fixed?null:()->stepView(-1,0));
+        pill(g,dx+72,r2,30,17,"←"+tr("left"),false,false,fixed?null:()->stepView(0,-1));
+        pill(g,dx+104,r2,30,17,"→"+tr("right"),false,false,fixed?null:()->stepView(0,1));
+        pill(g,dx+140,r2,24,17,"Y+",false,false,fixed?null:()->move(0,1,0));
+        pill(g,dx+166,r2,24,17,"Y−",false,false,fixed?null:()->move(0,-1,0));
+        pill(g,dx+196,r2,64,17,tr("rotate"),false,false,fixed?null:this::rotate);
+        pill(g,dx+263,r2,58,17,tr("aim"),false,false,fixed?null:this::aimGround);
+        pill(g,dx+324,r2,58,17,tr("walk"),false,false,this::walkAround);
+        pill(g,dx+385,r2,56,17,tr("map")+" [F]",false,false,()->field=false);
+        pill(g,dx+444,r2,60,17,tr("inspect"),false,false,this::refresh);
+
+        // Row 3: crew, budget, save draft, confirm build (emerald accent!)
+        int r3=dy+39;
+        pill(g,dx+8,r3,18,16,"−",false,false,()->adjust(-1,0));
+        center(g,tr("hands_short",draft.hands()),dx+27,r3+4,46,0xfff2e3c8);
+        pill(g,dx+74,r3,18,16,"+",false,false,()->adjust(1,0));
+
+        pill(g,dx+100,r3,18,16,"−",false,false,()->adjust(0,-4));
+        center(g,tr("budget_short",draft.budget()),dx+119,r3+4,52,0xfff2e3c8);
+        pill(g,dx+172,r3,18,16,"+",false,false,()->adjust(0,4));
+
+        if(blueprint!=null){
+            line(g,blueprint.width()+"×"+blueprint.depth()+" · "+blueprint.parts.size(),dx+198,r3+4,88,0xffbda686);
+        }
+        pill(g,dx+296,r3,64,16,tr("file"),false,false,()->request(Action.FILE,0));
+        pill(g,dx+364,r3,140,16,"✓ "+tr("review"),false,ok,ok&&wait==0?()->request(Action.SIGN,0):null);
+    }
+
     private void plan(PoseStack g){
         boolean fixed=draft.parent()!=0;
         pair(g,49,(fixed?tr("expand")+" ":"")+label(draft.kind()),()->cycle(-1),()->cycle(1));
@@ -271,70 +398,75 @@ public final class Planner extends PaperScreen {
         primary(g,420,237,105,tr(zoning==2?"reclaim":"grant"),
             zoning==2&&!existing?null:()->request(Action.DISTRICT,zoning|grant()<<2));
     }
-    private void confirmation(PoseStack g){
+    private void confirmationAt(PoseStack g,int x,int y,int w,int h){
         var a=page.action();
-        line(g,tr("review")+"  /  "+(district()?tr("tab.4"):label(draft.kind())),315,55,210,INK);
-        line(g,draft.anchor().toShortString()+"  "+tr("face."+draft.turn()),315,74,210,SOFT);
+        line(g,tr("review")+"  /  "+(district()?tr("tab.4"):label(draft.kind())),x,y,w,INK);
+        line(g,draft.anchor().toShortString()+"  "+tr("face."+draft.turn()),x,y+17,w,SOFT);
         if(district()){
-            line(g,tr("current",tr("policy."+zoning),draft.budget()),315,94,210,INK);
+            line(g,tr("current",tr("policy."+zoning),draft.budget()),x,y+36,w,INK);
             var list=new StringJoiner(" / ");
             for(int i=0;i<6;i++)if((grant()&(1<<i))!=0)list.add(label(Kind.values()[i]));
-            paragraph(g,list.toString(),315,110,210,3,SOFT);
+            paragraph(g,list.toString(),x,y+52,w,3,SOFT);
         }else if(tab==3){
             var t=Chronicle.current.town(town);
-            if(t!=null)line(g,t.name+"  "+tr("policy."+mode)+"  "+tr("limit",draft.budget()),315,94,210,INK);
+            if(t!=null)line(g,t.name+"  "+tr("policy."+mode)+"  "+tr("limit",draft.budget()),x,y+36,w,INK);
         }else{
-            line(g,cost(),315,94,210,INK);stock(g,110);
-            if(page.order()>0)line(g,"#"+page.order()+"  "+tr("cargo",page.timber(),page.rock(),page.priority()+1),315,126,210,SOFT);
+            line(g,cost(),x,y+36,w,INK);
+            if(page!=null)line(g,tr("stock",page.stockWood(),page.stockStone(),page.heldWood(),page.heldStone()),x,y+52,w,SOFT);
+            if(page.order()>0)line(g,"#"+page.order()+"  "+tr("cargo",page.timber(),page.rock(),page.priority()+1),x,y+68,w,SOFT);
         }
-        paragraph(g,district()&&zoning==2?tr("stop_district"):tr("confirm."+a.name().toLowerCase(Locale.ROOT)),315,147,210,6,
+        paragraph(g,district()&&zoning==2?tr("stop_district"):tr("confirm."+a.name().toLowerCase(Locale.ROOT)),x,y+86,w,5,
             a==Action.REMOVE||a==Action.CANCEL?BAD:GOOD);
-        button(g,315,234,101,tr("edit"),wait==0?this::refresh:null);
-        primary(g,420,234,105,tr("seal"),this::confirm);
+        int bw=(w-8)/2;
+        button(g,x,y+h-21,bw,21,tr("edit"),false,wait==0?this::refresh:null);
+        primary(g,x+bw+8,y+h-21,w-bw-8,tr("seal"),this::confirm);
     }
     @Override void paint(PoseStack g,float partial){
+        if(field3d()){paint3d(g);return;}
         header(g);rect(g,302,37,235,237,OAK);paper(g,305,40,229,230);
-        if(field)rect(g,3,37,299,237,0x16122828);
-        else{rect(g,3,37,299,237,OAK);map.paint(g,draft,page);}
+        rect(g,3,37,299,237,OAK);map.paint(g,draft,page);
         if(!review()){
             button(g,10,244,39,"−",()->map.zoom(-1));button(g,52,244,39,"+",()->map.zoom(1));
             if(plotting()){
                 button(g,94,244,62,tr("here"),this::locate);button(g,159,244,59,tr("rotate"),this::rotate);
             }
-            if(!district())button(g,221,244,74,tr(field?"map":"field"),()->field=!field);
+            if(tab==0)button(g,221,244,74,tr("field"),()->field=true);
         }
-        if(review())confirmation(g);else if(tab==2)orders(g);else if(tab==3)policy(g);else if(district())district(g);else plan(g);
+        if(review())confirmationAt(g,315,55,210,200);
+        else if(tab==2)orders(g);else if(tab==3)policy(g);else if(district())district(g);else plan(g);
         line(g,("X "+draft.x()+"   Y "+draft.y()+"   Z "+draft.z()),11,282,193,GOLD);
-        line(g,tr(district()?"keys.district":field?"keys.field":"keys.map"),206,282,324,PALE);
+        line(g,tr(district()?"keys.district":"keys.map"),206,282,324,PALE);
     }
     int labelWidth(String value){return font.width(value);}
     Building blueprint(){return blueprint;}
-    Building ghost(){return field?blueprint:null;}
+    Building ghost(){return field3d()?blueprint:null;}
     BlockPos problem(){return page!=null&&page.result()!=Reason.OK?page.problem():null;}
     @Override public boolean mouseClicked(double x,double y,int button){
         int a=px(x),b=py(y);
-        if(!review()&&!field&&map.begin(a,b,button))return true;
+        if(!review()&&!field3d()&&map.begin(a,b,button))return true;
         return super.mouseClicked(x,y,button);
     }
     @Override public boolean mouseDragged(double x,double y,int b,double dx,double dy){
-        if(map.drag(px(x),py(y)))return true;return super.mouseDragged(x,y,b,dx,dy);
+        if(!field3d()&&map.drag(px(x),py(y)))return true;return super.mouseDragged(x,y,b,dx,dy);
     }
     @Override public boolean mouseReleased(double x,double y,int b){
-        if(map.end(px(x),py(y)))return true;return super.mouseReleased(x,y,b);
+        if(!field3d()&&map.end(px(x),py(y)))return true;return super.mouseReleased(x,y,b);
     }
     @Override public boolean mouseScrolled(double x,double y,double delta){
-        if(!review()&&delta!=0&&px(x)<302){map.zoom(delta>0?1:-1);return true;}
+        if(!review()&&!field3d()&&delta!=0&&px(x)<302){map.zoom(delta>0?1:-1);return true;}
         return super.mouseScrolled(x,y,delta);
     }
     @Override public boolean keyPressed(int k,int scan,int mods){
         if(Compass.key!=null&&Compass.key.matches(k,scan)){onClose();return true;}
         if(!review()&&plotting())switch(k){
-            case GLFW.GLFW_KEY_LEFT-> {move(-1,0,0);return true;}
-            case GLFW.GLFW_KEY_RIGHT-> {move(1,0,0);return true;}
-            case GLFW.GLFW_KEY_UP-> {move(0,0,-1);return true;}
-            case GLFW.GLFW_KEY_DOWN-> {move(0,0,1);return true;}
+            case GLFW.GLFW_KEY_LEFT-> {if(field3d())stepView(0,-1);else move(-1,0,0);return true;}
+            case GLFW.GLFW_KEY_RIGHT-> {if(field3d())stepView(0,1);else move(1,0,0);return true;}
+            case GLFW.GLFW_KEY_UP-> {if(field3d())stepView(1,0);else move(0,0,-1);return true;}
+            case GLFW.GLFW_KEY_DOWN-> {if(field3d())stepView(-1,0);else move(0,0,1);return true;}
+            case GLFW.GLFW_KEY_PAGE_UP-> {move(0,1,0);return true;}
+            case GLFW.GLFW_KEY_PAGE_DOWN-> {move(0,-1,0);return true;}
             case GLFW.GLFW_KEY_R-> {rotate();return true;}
-            case GLFW.GLFW_KEY_F-> {if(!district())field=!field;return true;}
+            case GLFW.GLFW_KEY_F-> {if(tab==0)field=!field;return true;}
         }
         return super.keyPressed(k,scan,mods);
     }
