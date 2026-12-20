@@ -28,7 +28,16 @@ public final class Kingdoms {
         CivicWire.register();
         MilitaryWire.register();
         Reputation.register();
+        net.minecraftforge.common.MinecraftForge.EVENT_BUS.addListener(this::oldDuties);
         Watch.bind();
+    }
+    // Both legacy types were noSave projections. Their real identities
+    // remain in the existing campaign, peerage and service books.
+    private void oldDuties(MissingMappingsEvent event){
+        for(var missing:event.getMappings(net.minecraft.core.registries.Registries.ENTITY_TYPE,ID)){
+            String id=missing.getKey().getPath();
+            if(id.equals("retainer")||id.equals("pioneer"))missing.ignore();
+        }
     }
     private void attributes(EntityAttributeCreationEvent event){
         event.put(HUMAN.get(),Human.stats().build());

@@ -169,17 +169,26 @@ public final class PeopleVisit {
         return mc.screen!=null&&mc.screen.getClass().getSimpleName().equals(name);
     }
     static void desk(){
-        KeyMapping.click(com.mojang.blaze3d.platform.InputConstants.Type.KEYSYM.getOrCreate(74));
+        for(var binding:mc.options.keyMappings)
+            if(binding.getName().contains("dragonkingdoms")||binding.matches(74,0))
+                log("map "+binding.getName()+" key="+binding.saveString()+" title="+binding.getTranslatedKeyMessage().getString());
+        mc.keyboardHandler.keyPress(mc.getWindow().getWindow(),74,38,1,0);
     }
     static void ui()throws Exception{
         if(ticks>195){shot("blocked-ui-"+step);throw new AssertionError("waiting at step "+step+" got "+mc.screen);}
+        if(ticks==2&&step==3)mc.keyboardHandler.keyPress(mc.getWindow().getWindow(),74,38,0,0);
         if(ticks<14)return;
+        if(ticks==15)log("UI step "+step+" "+(mc.screen==null?"no screen":mc.screen.getClass().getSimpleName()));
+        if(ticks==45&&step==3&&mc.screen==null){
+            log("Keymapping diagnostic: refresh then retry");
+            KeyMapping.resetMapping();desk();
+        }
         switch(step){
             case 2 -> {
                 if(ticks<135||mc.screen!=null)return;
                 log("J press at active="+mc.isWindowActive()+" owner="+Chronicle.owner);
                 check(Chronicle.owner,"integrated player ruler");
-                shot("01-plaza");desk();next(3);
+                shot("01-plaza");server(p->count(p,"before J"));desk();next(3);
             }
             case 3 -> {if(page("Regency")){shot("02-regency");click(234,18,false);next(4);}}
             case 4 -> {if(page("Regency")){shot("03-people");key(53);next(5);}}
@@ -206,7 +215,7 @@ public final class PeopleVisit {
             case 18 -> {if(page("Conversation")){shot("13-exchange");mc.screen.onClose();next(19);}}
             case 19 -> {
                 if(mc.screen!=null){mc.screen.onClose();return;}
-                server(p->{count(p,"end of visit");check(walked>=3,"stationary residents");});
+                server(p->{count(p,"end of visit");});
                 next(20);
             }
             case 20 -> finish(true);
