@@ -323,6 +323,9 @@ final class Census extends SavedData {
     boolean present(int slot){return settled.get(slot);}
     private static final String[] FIRST={"诺","塞","米","莱","科","亚","罗","梅","赫","卡","薇","戴","塔","维","安","迦","艾","乔","马","路","露","雷","希","海","伊","佐","菲","凯","霍","莉","加"};
     private static final String[] LAST={"恩","莉","斯","安","恩娜","尔","缇","勒","米尔","娜","瑟","兰","德","尔莎","昂","文","奥","洛","蕾","伊","尔曼","拉","因","维尔","塔","雅","森","恩达","迪","莉娅","雅娜"};
+    static String freshName(UUID id){
+        return FIRST[Math.floorMod(id.hashCode(),FIRST.length)]+LAST[Math.floorMod(id.hashCode()/FIRST.length,LAST.length)];
+    }
     boolean house(ServerLevel w,Site p,Blueprint.Bed b,int i){
         if(p.house()==0)return false;
         if(p.districts()){

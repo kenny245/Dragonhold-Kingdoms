@@ -42,6 +42,7 @@ final class Life {
         }
         if(who.last>0)who.body.advance(w.world.getGameTime()-who.last,Body.Effort.IDLE,true);
         who.last=w.world.getGameTime();
+        if(who.adult>0&&h.isBaby())h.setAge((int)Math.max(-Households.CHILDHOOD,Math.min(0,who.last-who.adult)));
         who.health=h.getHealth();
         h.day.next=who.last+Math.floorMod(h.getId(),19);
         w.book.setDirty();

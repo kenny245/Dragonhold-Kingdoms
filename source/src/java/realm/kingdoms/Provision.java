@@ -193,7 +193,7 @@ public final class Provision {
     private static Granary.Address meal(ServerLevel w,Villager v){
         var f=Watch.border(w);
         if(f==null||!v.isAlive()||v.isRemoved()||w!=v.level)return null;
-        var s=owner(f,f.watch.court.map.localResident(v));
+        var s=owner(f,f.watch.court.map.residence(v));
         if(s==null||s.grain<1)return null;
         return closest(f,s,v.blockPosition(),BREAD,false,0);
     }

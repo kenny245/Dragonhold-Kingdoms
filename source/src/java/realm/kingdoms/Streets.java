@@ -74,7 +74,7 @@ final class Streets {
      * A failed route returns control to the next decision, never teleports. */
     boolean walk(Watch w,Human h,BlockPos aim,double speed,int reach){
         long now=w.world.getGameTime();
-        if(now<h.day.routeAt||!permit(now))return false;
+        if(now<h.day.routeAt||!permit(now)||!Watch.loaded(w.world,h.blockPosition(),40))return false;
         h.day.routeAt=now+36+Math.floorMod(h.getId(),19);
         var origin=h.blockPosition();
         int salt=h.getUUID().hashCode()+h.day.trip++*31;

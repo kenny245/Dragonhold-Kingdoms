@@ -11,6 +11,7 @@ final class People {
     private transient final Map<UUID,Person> byId=new HashMap<>();
     private transient final Map<String,Person> posts=new HashMap<>();
     private transient final Map<Integer,List<Person>> residents=new HashMap<>();
+    private transient final Map<String,Long> losses=new HashMap<>();
 
     static final class Person {
         UUID id;
@@ -19,7 +20,12 @@ final class People {
         long epoch, last, position, died=-1;
         String belongings;
         Body body=new Body();
-        long sentUntil, assigned, dutyUntil, home, station;
+        long sentUntil, assigned, dutyUntil, home, station, nextFamily, adult, awayReceipt;
+        UUID first,second;
+        boolean related(Person other){
+            if(id.equals(other.first)||id.equals(other.second)||other.id.equals(first)||other.id.equals(second))return true;
+            return first!=null&&(first.equals(other.first)||first.equals(other.second)||second.equals(other.first)||second.equals(other.second));
+        }
         int skill;
         transient Temper traits;
         Temper traits(){if(traits==null)traits=new Temper(id);return traits;}
@@ -42,19 +48,20 @@ final class People {
     Person get(UUID id){return byId.get(id);}
     Person posted(String key){return posts.get(key);}
     List<Person> at(int site){return residents.getOrDefault(site,List.of());}
+    boolean vacant(String source,long now){return !posts.containsKey(source)&&now>=losses.getOrDefault(source,0L);}
     int count(){return byId.size();}
     long next(){return ++sequence;}
     private void index(Person who){
         if(who.id==null||who.source==null||who.source.isBlank()||who.epoch<0||who.last<0||
             who.died< -1||!Float.isFinite(who.health)||who.health<0||byId.putIfAbsent(who.id,who)!=null)
             throw new IllegalStateException("Invalid or duplicate person "+who.id);
-        if(!who.living())return;
+        if(!who.living()){losses.merge(who.source,who.died+12000,Math::max);return;}
         if(posts.putIfAbsent(who.source,who)!=null)throw new IllegalStateException("Duplicate duty "+who.source);
         if(who.site>=0)residents.computeIfAbsent(who.site,k->new ArrayList<>()).add(who);
     }
     void rebuild(){
         if(edition!=1||records==null||sequence<0)throw new IllegalStateException("Unsupported population register");
-        byId.clear();posts.clear();residents.clear();
+        byId.clear();posts.clear();residents.clear();losses.clear();
         for(var who:records)index(who);
     }
     /** Only call after checking the real owner in the relevant roster. */
@@ -64,12 +71,15 @@ final class People {
         if(posted(source)!=null)return null;
         var who=new Person();
         who.id=id;who.source=source;who.site=site;who.last=now;
+        who.body.energy=690+Math.floorMod(id.hashCode(),260);
+        who.body.fatigue=45+Math.floorMod(id.hashCode()/13,180);
+        who.body.lonely=160+Math.floorMod(id.hashCode()/101,520);
         index(who);records.add(who);
         return who;
     }
     boolean death(Person who,long ticket,long now){
         if(!who.leave(ticket))return false;
-        who.health=0;who.died=now;posts.remove(who.source,who);
+        who.health=0;who.died=now;posts.remove(who.source,who);losses.put(who.source,now+12000);
         if(who.site>=0)residents.get(who.site).remove(who);
         return true;
     }

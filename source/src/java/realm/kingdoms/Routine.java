@@ -20,7 +20,8 @@ final class Routine {
     long next, began, routeAt, safeAfter, askAfter, visitUntil, sleepAfter;
     UUID visitor;
     Body.Effort doing(Human h){
-        if(h.isSleeping())return Body.Effort.SLEEP;
+        if(h.isSleeping()||action==SLEEP&&h.person!=null&&h.person.home!=0&&
+                BlockPos.of(h.person.home).distToCenterSqr(h.position())<=12)return Body.Effort.SLEEP;
         if(h.getTarget()!=null||action==COVER)return Body.Effort.SPRINT;
         if(!h.getNavigation().isDone())return Body.Effort.WALK;
         if(h.crew()&&h.swinging||action==WORK&&h.swinging)return Body.Effort.WORK;
@@ -74,7 +75,14 @@ final class Routine {
     private void dine(Watch w,Human h,long now){
         var item=meal(h);
         if(item==null){
-            askAfter=now+240;return;
+            var bread=new ItemStack(Items.BREAD);
+            if(h.getInventory().canAddItem(bread)&&Provision.hasMeal(w.world,h)&&now-began<800){
+                if(Provision.takeMeal(w.world,h)){
+                    var left=h.getInventory().addItem(bread);
+                    if(!left.isEmpty())h.spawnAtLocation(left);
+                }
+            }else askAfter=now+300;
+            return;
         }
         if(eating++==0){
             h.swing(InteractionHand.MAIN_HAND);return;
@@ -91,6 +99,13 @@ final class Routine {
     private boolean bedtime(Watch w,Human h,long now){
         var bed=Streets.address(h,true);
         if(bed==null||!Watch.loaded(w.world,bed,1))return false;
+        if(h.person.home!=0){
+            // Night workers have a rest point, children share a room, neither takes another person's bed.
+            if(bed.distToCenterSqr(h.position())>12){
+                return !h.getNavigation().isDone()||w.streets.walk(w,h,bed,.8,2);
+            }
+            return true;
+        }
         var state=w.world.getBlockState(bed);
         if(!(state.getBlock() instanceof BedBlock)||state.getValue(BedBlock.PART)!=BedPart.HEAD||state.getValue(BedBlock.OCCUPIED))
             return false;
@@ -102,7 +117,7 @@ final class Routine {
     private Temper.Act choose(Human h,long now,boolean shift,boolean night){
         var b=h.person.body;
         if(now<safeAfter||b.startled)return COVER;
-        if(b.hungry&&now>=askAfter)return EAT;
+        if((b.hungry||eating>0)&&now>=askAfter)return EAT;
         if((night||b.sleepy)&&now>=sleepAfter)return SLEEP;
         if(b.tired||b.pain>=500||night)return REST;
         if(h.person.sentUntil>now)return BUILD;
@@ -162,7 +177,12 @@ final class Routine {
                     w.streets.walk(w,h,post,speed,2);
                 else if(post==null||now-began>200)stroll(w,h,now,speed);
             }
-            case WALK -> stroll(w,h,now,h.isBaby()?.96:speed);
+            case WALK -> {
+                if(h.isBaby()&&h.person.first!=null&&w.world.getEntity(h.person.first) instanceof Human parent&&
+                        h.distanceToSqr(parent)>64&&h.getNavigation().isDone())
+                    w.streets.walk(w,h,parent.blockPosition(),.99,2);
+                else stroll(w,h,now,h.isBaby()?.96:speed);
+            }
             default -> {}
         }
     }
