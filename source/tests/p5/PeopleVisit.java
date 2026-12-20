@@ -23,7 +23,7 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import realm.kingdoms.client.TradeScreen;
 
-/** Disposable client check. Only hidden.py adds these classes to its own copy of the mod. */
+/** Disposable client check. Only visit.py adds these classes to its own copy of the mod. */
 @Mod.EventBusSubscriber(modid=Kingdoms.ID,value=Dist.CLIENT)
 public final class PeopleVisit {
     static final Minecraft mc=Minecraft.getInstance();
@@ -359,6 +359,207 @@ public final class PeopleVisit {
             case 20 -> finish(true);
         }
     }
+    // Visit an ordinary, generated outpost. Only the observer and stimuli
+    // are scripted. No unit is summoned, assigned a target or told to move.
+    static Site keep;
+    static int arrowsAfter;
+    static volatile boolean posted;
+    static boolean readyAtGate(int wait){
+        if(posted){posted=false;return true;}
+        if(ticks>wait&&ticks%23==0)server(p->{
+            var c=Watch.court(p.serverLevel());
+            var post=c.watch.landmarks.inspect(keep);
+            posted=post.valid()&&!post.partial()&&c.watch.active.values().stream().anyMatch(g->
+                g.slot/20==keep.key()&&g.duty()==Human.RANGER&&g.person!=null&&g.isAlive())
+                &&p.serverLevel().getEntitiesOfClass(Human.class,p.getBoundingBox().inflate(46),
+                    h->h.resident()&&h.person!=null&&h.person.site==keep.key()).size()>=1;
+        });
+        return false;
+    }
+    static UUID bowman;
+    static void approach(ServerPlayer p){
+        var at=keep.at(-1,1,23);
+        go(p,at.getX()+.5,at.getY(),at.getZ()+.5,180+90*keep.turn());
+    }
+    static Human bow(ServerPlayer p){
+        var c=Watch.court(p.serverLevel());
+        var watch=c.watch;
+        var at=watch.landmarks.inspect(keep);
+        log("Post "+keep.label()+" "+keep.waypoint()+" "+at+" guards="+watch.active.values().stream()
+            .filter(g->g.house()==keep.house()).map(g->g.slot+"/"+g.getName().getString()+" at "+g.blockPosition()).toList());
+        return watch.active.values().stream().filter(g->g.slot/20==keep.key()&&g.duty()==Human.RANGER).findFirst().orElseThrow();
+    }
+    static BlockPos openSpot(ServerLevel w,int x,int z){
+        for(int d:new int[]{0,1,-1,2,-2,3,-3}){
+            var q=keep.at(x,1,z+d);
+            if(Streets.floor(w,q)&&w.getEntitiesOfClass(LivingEntity.class,new net.minecraft.world.phys.AABB(q)).isEmpty())return q;
+        }
+        throw new AssertionError("blocked test position "+x+" "+z);
+    }
+    static void outpost()throws Exception{
+        if(step==20){
+            mc.options.hideGui=true;
+            server(p->{
+                var c=Watch.court(p.serverLevel());
+                keep=c.watch.chart.sites.stream().filter(a->a.house()==1&&a.type()==Site.KEEP).findFirst().orElseThrow();
+                log("Travel to "+keep);approach(p);
+            });next(21);
+        }else if(step==21&&mc.screen==null&&readyAtGate(160)){
+            shot("14-outpost");
+            server(p->{
+                sentry=bow(p);bowman=sentry.getUUID();
+                var w=p.serverLevel();
+                var spot=openSpot(w,0,25);
+                raider=placeMob(w,EntityType.CREEPER,spot);
+                log("Ranger "+bowman+" arrows="+sentry.arrows+" visible target="+sentry.hasLineOfSight(raider)+" at "+spot);
+                check(raider.getTarget()==null&&sentry.opponent(raider),"unprovoked threat");
+            });next(22);
+        }else if(step==22&&ticks>168){
+            server(p->{
+                check(foeHit&&raider.getHealth()<raider.getMaxHealth(),"no actual defence hit");
+                if(raider.isAlive())raider.discard();
+                var w=p.serverLevel();
+                var at=keep.at(0,1,14);
+                go(p,at.getX()+.5,at.getY(),at.getZ()+.5,180+90*keep.turn());
+                attacker=placeMob(w,EntityType.COW,openSpot(w,0,7));
+                passer=placeMob(w,EntityType.COW,openSpot(w,0,4));
+            });next(23);
+        }else if(step==23&&ticks>42){
+            shot("15-quiet");
+            server(p->{
+                var w=p.serverLevel();
+                var victim=w.getEntitiesOfClass(Human.class,p.getBoundingBox().inflate(46),
+                    h->h.resident()&&!h.guard()&&h.isAlive()&&h.person!=null&&h.person.site==keep.key())
+                    .stream().min(Comparator.comparingDouble(h->h.distanceToSqr(attacker))).orElseThrow();
+                check(attacker.getHealth()==attacker.getMaxHealth()&&passer.getHealth()==passer.getMaxHealth(),"animals initially safe");
+                log("Controlled injury to resident "+victim.getName().getString()+" "+victim.blockPosition()+" by "+attacker.blockPosition());
+                check(victim.hurt(w.damageSources().mobAttack(attacker),2),"registered injury");
+            });next(24);
+        }else if(step==24&&ticks>140){
+            shot("16-rescue");
+            server(p->{
+                log("Rescue hit="+animalHit+" bystander HP="+passer.getHealth()+" archer arrows="+sentry.arrows);
+                check(animalHit&&attacker.getHealth()<attacker.getMaxHealth()&&passer.isAlive()&&passer.getHealth()==passer.getMaxHealth(),"only assailant hit");
+                // The bowman patrols the opposite gate. Place a second
+                // threat within his actual arc, well away from the first test.
+                var w=p.serverLevel();
+                var a=sentry.start;var b=sentry.end;
+                var dest=a.distSqr(sentry.blockPosition())>b.distSqr(sentry.blockPosition())?a:b;
+                var direction=Direction.getNearest(dest.getX()-sentry.getBlockX(),0,dest.getZ()-sentry.getBlockZ());
+                BlockPos spot=null;
+                for(int n=8;n>=4;n--){
+                    var along=sentry.blockPosition().relative(direction,n);
+                    if(Streets.floor(w,along)&&w.getEntitiesOfClass(LivingEntity.class,new net.minecraft.world.phys.AABB(along)).isEmpty()){
+                        spot=along;break;
+                    }
+                }
+                check(spot!=null,"clear patrol lane");
+                foeHit=false;
+                raider=placeMob(w,EntityType.CREEPER,spot);
+                log("Second gate "+sentry.blockPosition()+" -> "+spot+" distance="+sentry.distanceTo(raider)+
+                    " seen="+sentry.hasLineOfSight(raider)+" enemy="+sentry.opponent(raider));
+                var eye=sentry.blockPosition().relative(direction,2).relative(direction.getClockWise(),4);
+                if(Streets.floor(w,eye))go(p,eye.getX()+.5,eye.getY(),eye.getZ()+.5,direction.getCounterClockWise().toYRot());
+            });next(28);
+        }else if(step==28&&ticks>195){
+            shot("17-after-combat");
+            server(p->{
+                arrowsAfter=sentry.arrows;
+                log("Archer test fired="+(32-arrowsAfter)+" HP="+raider.getHealth()+" hit="+foeHit+" target="+sentry.getTarget());
+                check(arrowsAfter<32&&foeHit&&raider.getHealth()<raider.getMaxHealth(),"outpost archer actually fired");
+                if(raider.isAlive())raider.discard();
+                go(p,9.5,71,9.5,0);
+            });next(25);
+        }else if(step==25&&ticks>135){
+            server(p->{check(sentry.isRemoved(),"left active radius");approach(p);});next(26);
+        }else if(step==26&&mc.screen==null&&readyAtGate(100)){
+            server(p->{
+                var again=bow(p);
+                log("Returned "+again.getUUID()+" quiver="+again.arrows+" expected="+arrowsAfter);
+                check(again!=sentry&&bowman.equals(again.getUUID())&&arrowsAfter==again.arrows,"identity and arrows across streaming");
+            });next(27);
+        }else if(step==27&&ticks>10)finish(true);
+    }
+    // Controlled threats on the archive's unmodified streets. Never steer guards.
+    private static Mob raider,attacker,passer;
+    private static Human sentry;
+    private static boolean foeHit,animalHit;
+    static Mob placeMob(ServerLevel w,EntityType<? extends Mob> type,int x,int z){
+        return placeMob(w,type,new BlockPos(x,71,z));
+    }
+    static Mob placeMob(ServerLevel w,EntityType<? extends Mob> type,BlockPos spot){
+        var v=type.create(w);
+        v.setNoAi(true);v.setPersistenceRequired();
+        v.moveTo(spot.getX()+.5,spot.getY(),spot.getZ()+.5,40,0);
+        check(w.addFreshEntity(v),"test mob added");
+        return v;
+    }
+    @SubscribeEvent public static void damaged(net.minecraftforge.event.entity.living.LivingDamageEvent e){
+        if(!(mode.equals("watch")||mode.equals("outpost"))||e.getAmount()<=0)return;
+        var source=e.getSource().getEntity();
+        if(!(source instanceof Human h)||!h.guard()){
+            if(e.getEntity()==raider||e.getEntity()==attacker||e.getEntity()==passer)
+                log("Third party hit "+e.getEntity().getName().getString()+" from "+source+" amount="+e.getAmount());
+            return;
+        }
+        if(e.getEntity()==raider)foeHit=true;
+        if(e.getEntity()==attacker)animalHit=true;
+        log("Actual watch strike "+h.getName().getString()+" -> "+e.getEntity().getName().getString()+" amount="+e.getAmount());
+    }
+    static void watch()throws Exception{
+        if(step==1&&mc.screen==null&&ticks>80&&Gazette.client!=null){
+            mc.options.hideGui=true;
+            server(p->p.teleportTo(p.serverLevel(),23.5,71,7.5,162,7));next(2);
+        }else if(step==2&&ticks>90){
+            server(p->{
+                var w=p.serverLevel();var c=Watch.court(w);
+                sentry=c.watch.active.get(3);
+                check(sentry!=null&&sentry.guard()&&sentry.isAlive()&&sentry.getTarget()==null,"east post on watch");
+                log("Guard at "+sentry.blockPosition()+" original HP="+sentry.getHealth());
+            });next(3);
+        }else if(step==3&&ticks>12){record("sentries");next(4);}
+        else if(step==4&&ticks>25){
+            server(p->{
+                var w=p.serverLevel();
+                int x=sentry.getBlockX()<=20?24:17;
+                // Iron golems on this street can kill a witch before a sentry gets a swing.
+                raider=placeMob(w,EntityType.CREEPER,x,0);
+                check(raider.getTarget()==null&&sentry.opponent(raider),"passive hostile recognised");
+                log("Unprovoked creeper "+raider.blockPosition()+" at "+sentry.distanceTo(raider)+" blocks");
+            });next(5);
+        }else if(step==5&&ticks>0&&ticks<=115&&ticks%20==0){
+            server(p->log("Sentry at "+sentry.blockPosition()+" target="+(sentry.getTarget()==raider)+
+                " enemyHP="+raider.getHealth()+" visible="+sentry.hasLineOfSight(raider)+
+                " alive="+raider.isAlive()+" attack="+sentry.canAttack(raider)));
+        }else if(step==5&&ticks>115){
+            server(p->{
+                check(foeHit&&raider.getHealth()<raider.getMaxHealth(),"hostile was struck");
+                if(raider.isAlive())raider.discard();
+                var w=p.serverLevel();
+                int x=sentry.getBlockX()<=20?23:18;
+                attacker=placeMob(w,EntityType.COW,x,1);
+                passer=placeMob(w,EntityType.COW,x+2,-1);
+                check(!sentry.opponent(attacker)&&!sentry.opponent(passer),"innocent animals");
+            });next(6);
+        }else if(step==6&&ticks>35){
+            server(p->{
+                var w=p.serverLevel();
+                check(attacker.getHealth()==attacker.getMaxHealth()&&passer.getHealth()==passer.getMaxHealth(),"both untouched before incident");
+                var victim=w.getEntitiesOfClass(Human.class,sentry.getBoundingBox().inflate(15),u->u.resident()&&!u.guard()&&u.isAlive())
+                    .stream().findFirst().orElse(sentry);
+                log("Test animal hurt "+victim.getName().getString()+" at "+victim.blockPosition());
+                check(victim.hurt(w.damageSources().mobAttack(attacker),3),"real damage event");
+            });next(7);
+        }else if(step==7&&ticks>126){
+            cut();
+            server(p->{
+                check(animalHit&&attacker.getHealth()<attacker.getMaxHealth(),"actual defence strike");
+                check(passer.isAlive()&&passer.getHealth()==passer.getMaxHealth()&&
+                    !sentry.opponent(passer)&&!sentry.opponent(p),"bystanders safe");
+                log("First strike="+foeHit+" retaliation="+animalHit+" bystander="+passer.getHealth());
+            });next(8);
+        }else if(step==8&&ticks>10)finish(true);
+    }
     @SubscribeEvent public static void tick(TickEvent.ClientTickEvent e){
         if(e.phase!=TickEvent.Phase.END||finished)return;
         try{
@@ -376,8 +577,14 @@ public final class PeopleVisit {
                 next(1);mc.createWorldOpenFlows().loadLevel(mc.screen,"Northwind_Seven_1201");return;
             }
             if(mc.player==null||mc.level==null)return;
+            if(mode.equals("watch")){watch();return;}
             if(mode.equals("supply")){supply();return;}
             if(mode.equals("film")||mode.equals("evening")){film();return;}
+            if(mode.equals("outpost")){
+                if(step==1&&mc.screen==null&&ticks>95&&Gazette.client!=null)next(20);
+                if(step>=20)outpost();
+                return;
+            }
             if(mode.equals("ui")&&step>=2){ui();return;}
             if(step==1&&mc.screen==null&&ticks>70&&Gazette.client!=null){
                 server(p->{go(p,9.5,71,9.5,0);});next(2);

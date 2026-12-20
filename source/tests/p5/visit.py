@@ -60,7 +60,7 @@ def launch(mode,save):
         if chr(36)+'{' in v:raise ValueError(v)
         return v.replace('\\','/')
     args=['-Ddk.sandbox='+desk.as_posix(),'-Ddk.stage='+mode,'-Xms384M','-Xmx3744M','-XX:ActiveProcessorCount=3','-Dfile.encoding=UTF-8','-Dfml.earlyprogresswindow=false','-Dforge.logging.console.level=info','-Djava.net.preferIPv4Stack=true','-Dhttps.proxyHost=127.0.0.1','-Dhttps.proxyPort=9','-Dhttp.proxyHost=127.0.0.1','-Dhttp.proxyPort=9','-Dsun.net.client.defaultConnectTimeout=1600','-Dsun.net.client.defaultReadTimeout=1600']
-    if mode=='film':
+    if mode in ('film','watch'):
         import imageio_ffmpeg
         args+=['-Drealm.encoder='+Path(imageio_ffmpeg.get_ffmpeg_exe()).as_posix(),'-Drealm.media='+desk.as_posix()]
     args+=[expand(x) for x in j['arguments']['jvm'] if isinstance(x,str)]
@@ -81,6 +81,6 @@ def launch(mode,save):
 
 if __name__=='__main__':
     mode=sys.argv[3] if len(sys.argv)>3 else 'visit'
-    if mode not in ('visit','return','compile','ui','film','supply','evening'):raise ValueError(mode)
+    if mode not in ('visit','return','compile','ui','film','supply','evening','watch','outpost'):raise ValueError(mode)
     compile_visit()
     if mode!='compile':launch(mode,Path(sys.argv[2]).resolve(strict=True))
