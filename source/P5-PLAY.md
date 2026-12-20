@@ -34,6 +34,8 @@
 | V | 点按切队，按住打开军令轮盘。中心松手、右键或 Esc 取消。可在按键设置里重绑 |
 | 轮盘 1 至 9 | 跟随、驻守、前往、攻击、保护、列阵、自由交战、撤退、解除。指定目标后按提示确认 |
 
+面对贵族，空手右击查看王廷名册里的个人资料，潜行空手右击和他本人交谈。需要向封地送粮时，在当地拿着小麦或面包潜行右击领主。
+
 在营建页找一块平地，先放粮仓草稿。私箱、作物、道路或生物挡路时，处理原址或另选地块。新房间只向没有对应认领、能实际到达的在册居民开放。工人、扶养、商铺和远征会竞争有限物资。没有确认授权时不会代橙旗开战。宣战、出征、撤军、停战彼此独立。王都受到保护，绯狼营地不占国家外交席位。
 
 ## 当街遇见一个人
@@ -50,7 +52,7 @@
 
 ## 带队出门
 
-军事页选人编队。操练会改善服从表现，疲惫、受伤和目睹阵亡会影响行动。撤退时健康盾卫会靠近伤员掩护，队长可以稳住见得到他的队友。去远征沙盘选两个公仓可发护粮令，出发仓、收货仓、护卫口粮和运抵的余粮分别记账。战书只改变两国关系。发兵、召回、谈停战分别确认。详见[军务](P5-ARMY.md)。
+军事页选人编队。操练会改善服从表现，疲惫、受伤和目睹阵亡会影响行动。撤退时健康盾卫会靠近伤员掩护，队长可以稳住见得到他的队友。去远征沙盘选两个公仓可发护粮令，出发仓、收货仓、护卫口粮和运抵的余粮分别记账。围城要先到场，等边镇的两级设施实际完工。仍在打地基的营地受保护。先[下战书](../images/living-declare.png)，再另签出征令。对照同一张军报里的[集结](../images/living-muster.png)和[召回](../images/living-recall.png)，能逐人核对去向与退回的口粮。要停战还得另行交涉。详见[军务](P5-ARMY.md)。
 
 ## 旧世界和回退
 
@@ -75,6 +77,6 @@ Both builds target Java 17. Use Forge 40.3.12 with Minecraft 1.18.2 or Forge 47.
 
 Open **J** for the kingdom, **Shift + J** for the previous atlas, **K** to speak, and **T** in a trade to talk to its keeper. Hold **V** for orders. In the planner, **R** rotates a site and **F** previews it in the world. Check key bindings if another mod uses these defaults.
 
-Meet each licensed keeper in person, even away from the original counter. Personal purses, stock and quotas are separate. Help a carrier by asking nearby neighbours to take the load. Children can learn by watching a real worker. The economy page lists royal stores, receipts, spendable copper and remittances in transit. Use a capital granary with an empty hand while sneaking for the coffer. A district permit funds at most one building of each selected type inside its 33 × 33 area. Local lords remain subject to the town’s authority. Use **J → Military** for formations, supply escorts and campaign reports.
+Meet each licensed keeper in person, even away from the original counter. Personal purses, stock and quotas are separate. Help a carrier by asking nearby neighbours to take the load. Children can learn by watching a real worker. The economy page lists royal stores, receipts, spendable copper and remittances in transit. Use a capital granary with an empty hand while sneaking for the coffer. A district permit funds at most one building of each selected type inside its 33 × 33 area. Local lords remain subject to the town’s authority. Use **J → Military** for formations, supply escorts and campaign reports. A siege requires a known town with two completed stages. Recall and truce are separate decisions. With an empty hand, right-click a noble for the court profile or sneak and right-click to talk.
 
-For old worlds, shut down the game, keep a full backup and run the two commands above on a **copy** using Python 3.10+ and nbtlib 2.0.4. Inspect the report before converting. Keep unresolved records and the original files. To roll back, restore the entire pre-upgrade world and matching dependencies. Progress made after conversion will be lost. This is a development build. Some historical, interruption, client and third-party compatibility cases remain unverified.
+For old worlds, shut down the game, keep a full backup and run the two commands above on a **copy** using Python 3.10+ and nbtlib 2.0.4. Inspect the report before converting. Keep unresolved records and the original files. To roll back, restore the entire pre-upgrade world and matching dependencies. Progress made after conversion will be lost. See the [1.3.0 release checks](RELEASE-1.3.md) for tested versions and limits on interruptions, multiplayer and third-party compatibility.
