@@ -3,7 +3,7 @@ No implicit instance, world discovery, or writes to the supplied directory.
 """
 from collections import Counter
 from pathlib import Path
-import argparse, io, json, re, struct, uuid, zlib
+import argparse, gzip, io, json, re, struct, uuid, zlib
 try:
     import nbtlib as nbt
 except ModuleNotFoundError as missing:
@@ -17,7 +17,25 @@ VILLAGER = "minecraft:villager"
 MARKET_EDITION = 7
 
 
+def read_book(path):
+    """Force the gzip trailer just like BookIO.checkEnvelope. nbtlib
+    finishes on TAG_End even when the compressed file is truncated."""
+    try:
+        with path.open('rb') as raw:
+            if raw.peek(2)[:2] != b'\x1f\x8b':
+                return nbt.File.parse(raw)
+            with gzip.GzipFile(fileobj=raw) as stream:
+                book = nbt.File.parse(stream)
+                if stream.read(1):
+                    raise ValueError('Trailing NBT in '+path.name)
+                return book
+    except (gzip.BadGzipFile, EOFError, zlib.error) as error:
+        raise ValueError('Incomplete or corrupt '+path.name) from error
+
+
 def identifier(tag):
+    if not isinstance(tag, nbt.IntArray) or len(tag) != 4:
+        raise ValueError('Expected UUID in four NBT integers')
     return str(uuid.UUID(bytes=struct.pack(">4i", *tag)))
 
 
@@ -104,10 +122,14 @@ def register(world):
         for line in ROSTER.read_text(encoding='utf8').splitlines():
             roster[line.split()[0]] = ('royal', 0)
     if file.exists():
-        book = nbt.load(file)['data']
+        book = read_book(file)['data']
         if ('DistrictEdition' in book or 'Lots' in book) and (
                 not isinstance(book.get('DistrictEdition'), nbt.Int) or int(book['DistrictEdition']) != 1):
             raise ValueError('Unknown district edition')
+        # Java's Census requires every numbered household to be set in Beds.
+        beds = book.get('Beds')
+        if not isinstance(beds, nbt.LongArray):
+            raise ValueError('Missing household index')
         claimed = set()
         for lot in (*book.get('Residents', ()), *book.get('Lots', ())):
             if ('Address' in lot) == ('Slot' in lot) or ('Resident' in lot) == ('Vacant' in lot):
@@ -121,6 +143,8 @@ def register(world):
                 if not isinstance(lot['Slot'], nbt.Int) or not 0 <= int(lot['Slot']) < 776:
                     raise ValueError('Invalid numbered home')
                 i = int(lot['Slot'])
+                if i//64 >= len(beds) or not int(beds[i//64]) & (1 << (i%64)):
+                    raise ValueError('Household missing from index '+str(i))
                 if 'Resident' in lot and not (36 <= i < 512 or 520 <= i < 776 and (i-512) % 8 < 6):
                     raise ValueError('Unsupported occupied slot '+str(i))
                 slot = ('home/'+str(i), i//12 if i < 512 else 128+(i-512)//8)
@@ -148,7 +172,9 @@ def proven(tag, key):
         return (str(tag.get('id')) == HUMAN and
                 not any(k in data for k in ('DragonholdSettler','DragonholdHome','DragonholdLot','DragonholdSite')))
     if address == 'royal':
-        return not any(k in data for k in ('DragonholdSettler','DragonholdHome','DragonholdLot'))
+        return (not any(k in data for k in ('DragonholdSettler','DragonholdHome','DragonholdLot'))
+                and ('DragonholdSite' not in data or
+                     isinstance(data['DragonholdSite'], nbt.Int) and int(data['DragonholdSite']) == 0))
     # nbtlib 2.x formats str(Int(120)) as 'Int(120)'. Convert actual NBT
     # integer tags only, without accepting text that happens to look numeric.
     if site >= 128:
@@ -161,6 +187,10 @@ def proven(tag, key):
     if address.startswith('lot/'):
         return ('DragonholdHome' not in data and isinstance(data.get('DragonholdLot'), nbt.String)
                 and address == 'lot/'+str(data['DragonholdLot']))
+    # Old fixed villagers may have the site only. Like Census.identify,
+    # use it only after the exact UUID was found in that site's numbered roll.
+    if 'DragonholdHome' not in data:
+        return address.startswith('home/') and 'DragonholdLot' not in data
     slot = data.get('DragonholdHome')
     return (isinstance(slot, nbt.Int) and 'DragonholdLot' not in data and address == 'home/'+str(int(slot)))
 
@@ -182,10 +212,17 @@ def market(world):
 
 
 def audit(world, *, level_file=None):
-    version = int(nbt.load(level_file or world/'level.dat')['Data']['DataVersion'])
+    header = read_book(level_file or world/'level.dat')['Data']
+    version = int(header['DataVersion'])
     if version not in (2975, 3465):
         raise ValueError(f'Expected 1.18.2 or 1.20.1, got data version {version}')
+    if ((world/'data/dragonhold.guard').is_file()
+            and header.get('WorldGenSettings',{}).get('seed') != -5377699103830758403):
+        raise ValueError('The royal roster does not match this world seed')
     roster = register(world)
+    court = world/'data/dragonkingdoms_justice.dat'
+    if court.exists():
+        read_book(court)
     rows, seen, conflicts = {}, {}, []
     for file in sorted(world.rglob("entities/r.*.*.mca")):
         rel = file.relative_to(world).as_posix()
@@ -219,8 +256,8 @@ def audit(world, *, level_file=None):
     sim_file = world/'data/dragonkingdoms_frontier.dat'
     economy = {}
     if sim_file.exists():
-        sim = json.loads(nbt.load(sim_file)['data']['History'].tobytes())
-        if sim['edition'] > 21:
+        sim = json.loads(read_book(sim_file)['data']['History'].tobytes())
+        if type(sim['edition']) is not int or not 2 <= sim['edition'] <= 21:
             raise ValueError('Unknown frontier edition')
         economy = dict(edition=sim['edition'], turn=sim['turn'],
                        realms=[{k:r[k] for k in ('id','grain','wood','stone','men')} | {'coins':r['treasury']} for r in sim['realms']],
