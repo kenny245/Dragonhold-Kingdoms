@@ -13,12 +13,12 @@ import static realm.kingdoms.Expanse.*;
 class ThroneWorld extends Capital {
     ThroneWorld(Scenario a){super(a);}
     Peerage peers(){return x.m.realms[1].peers;}
-    List<Pioneer> court(){
-        var result=new ArrayList<Pioneer>();
-        for(Entity e:x.w.getAllEntities())if(e instanceof Pioneer p&&p.peer!=0&&p.isAlive()&&!p.isRemoved())result.add(p);
+    List<Human> court(){
+        var result=new ArrayList<Human>();
+        for(Entity e:x.w.getAllEntities())if(e instanceof Human p&&p.crew()&&p.peer!=0&&p.isAlive()&&!p.isRemoved())result.add(p);
         return result;
     }
-    Pioneer person(int id){
+    Human person(int id){
         return court().stream().filter(n->n.peer==id).findFirst().orElseThrow(()->new AssertionError("unseated "+id));
     }
     void bind()throws Exception{
@@ -77,7 +77,7 @@ class ThroneWorld extends Capital {
                 m.advance(OldWorld.geo(),k->true,false);x.f.audience.pulse();
             }
             x.expect(peers().ruler!=0&&peers().line.until==0&&m.turn==23&&t.age==3,"one successor, no lost watch");
-            x.expect(person(peers().ruler).role()==Pioneer.KING&&court().stream().filter(p->p.role()==Pioneer.KING).count()==1,"only one body");
+            x.expect(person(peers().ruler).role()==Human.KING&&court().stream().filter(p->p.role()==Human.KING).count()==1,"only one body");
             x.expect(m.log.stream().filter(l->l.text.contains("即位")).count()==1,"one accession after reload");
             x.expect(t.accounts.tax.received==10&&t.accounts.aid.received==20&&t.relief==1,"one delivery each");
             say("P3 CP6 "+phase+" sole monarch "+peers().ruler+", tax 10, relief 20, age 3, 8 residents");

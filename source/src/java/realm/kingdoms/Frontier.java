@@ -24,8 +24,12 @@ final class Frontier {
     final Survey geo;
     final Labour workers;
     final Masonry works;
+    final Works buildings;
+    final DepotJournal deposits;
     final Causeway causeway;
     final Muster muster;
+    final FieldCommand field;
+    final MilitaryDesk military;
     final Audience audience;
     final YardWorks yards;
     final RoyalDesk royal;
@@ -51,9 +55,11 @@ final class Frontier {
             ledger.setDirty();
         }
         workers=new Labour(this);works=new Masonry(this);causeway=new Causeway(this);muster=new Muster(this);
-        audience=new Audience(this);royal=new RoyalDesk(this);
+        audience=new Audience(this);royal=new RoyalDesk(this);field=new FieldCommand(this);military=new MilitaryDesk(this);
         knownHeir=sim.realms[0].peers.line.heir;
         yards=new YardWorks(this);
+        buildings=new Works(this);
+        deposits=new DepotJournal(this);
         reserve();
     }
     static Convoys routes(List<Site> sites){
@@ -120,6 +126,7 @@ final class Frontier {
     static void touched(LevelAccessor level,BlockPos pos,net.minecraft.world.level.block.state.BlockState before,boolean breaking){
         if(!(level instanceof ServerLevel w)||w.dimension()!=Level.OVERWORLD)return;
         var f=Watch.border(w);if(f==null||before==null)return;
+        if(f.buildings.edited(pos))return;
         int x=pos.getX(),z=pos.getZ();
         int cx=Math.floorDiv(x,64)*64+32,cz=Math.floorDiv(z,64)*64+32;
         if(!f.sim.continent&&!Survey.inRange(cx,cz)&&(Math.max(Math.abs(x),Math.abs(z))<700||Math.max(Math.abs(x),Math.abs(z))>3990))return;
@@ -130,13 +137,17 @@ final class Frontier {
     }
     void recordDeaths(Set<LivingEntity> confirmed){
         muster.recordDeaths(confirmed);
+        field.deaths(confirmed);
         workers.migrantDeaths(confirmed);
         audience.deaths(confirmed);
     }
     /** The court has checked final death state after any totem or cancellation. */
     void casualty(LivingEntity body,DamageSource source){
-        if(body instanceof Pioneer p)workers.casualty(p);
-        if(body instanceof net.minecraft.world.entity.npc.Villager v)lostHome(v);
+        buildings.death(body);
+        if(body instanceof Human p&&p.crew())workers.casualty(p);
+        // A civilian enlisted for a shift keeps the household. Death on
+        // watch must open that vacancy, not charge a second garrison post.
+        if(body instanceof net.minecraft.world.entity.npc.Villager v&&(!(v instanceof Human h)||h.resident()))lostHome(v);
         if(body.level()!=world)return;
         var cause=source.getEntity();
         if(cause==null)return;
@@ -144,7 +155,7 @@ final class Frontier {
         if(name==null||!"iceandfire".equals(name.getNamespace())||!name.getPath().endsWith("_dragon"))return;
         for(Town t:sim.towns){
             if(Survey.dist(t.x,t.z,body.getBlockX(),body.getBlockZ())<54&&
-                (body instanceof Retainer||body instanceof Pioneer||body instanceof net.minecraft.world.entity.npc.Villager)){
+                body instanceof net.minecraft.world.entity.npc.Villager){
                 sim.danger(t,"龙袭",36);changed();
             }
         }
@@ -257,7 +268,11 @@ final class Frontier {
             sim.remainder-=PERIOD;
             int count=sim.towns.size(),captures=sim.taken,falls=sim.deserted,last=sim.claimed,before=sim.completed;
             int oldDepartures=sim.emigrants;
+            field.beforeTurn();
+            Provision.gates(this);
             sim.advance(geo,ledger::reserved,watch.wildEnabled());
+            ledger.harvest.land.step(this);
+            field.effects();
             muster.recall();workers.recall();
             watch.court.map.refresh();
             if(sim.emigrants>oldDepartures){
@@ -281,11 +296,13 @@ final class Frontier {
         if((stamp%100)==0)ledger.setDirty();
         if(world.players().isEmpty())return;
         yards.step(stamp);
+        buildings.step(stamp);
         buildNext(stamp);
     }
     void checkMarches(){
         muster.remember();
-        if(!sim.wars.isEmpty()){
+        field.remember();
+        if(!sim.wars.isEmpty()||!sim.army.marches.isEmpty()){
             if(!watch.wildEnabled()&&sim.standDown(world.getDifficulty()==net.minecraft.world.Difficulty.PEACEFUL?"和平":"停战")){
                 muster.recall();announce("战事中止，生还者归队。军费与损失见战局。");changed();
             }
@@ -328,12 +345,55 @@ final class Frontier {
             break;
         }
     }
+    // When only the gate is visible, verify this patrol against its own
+    // finished paving and colours without touching any other part of town.
+    private boolean localPost(Town t,Charter plan,Site site,Blueprint.Post post,BlockPos a,BlockPos b){
+        if(!Landmarks.post(world,a,b)||!publicGround(t,a)||!publicGround(t,b))return false;
+        boolean start=false,end=false;
+        for(var floor:plan.surfaces){
+            if(floor.x()==post.x()&&floor.z()==post.z())start=world.getBlockState(a.below()).is(floor.state().getBlock());
+            if(floor.x()==post.toX()&&floor.z()==post.toZ())end=world.getBlockState(b.below()).is(floor.state().getBlock());
+            if(start&&end)break;
+        }
+        if(!start||!end)return false;
+        for(var emblem:plan.emblems){
+            if(!(emblem.state().getBlock() instanceof net.minecraft.world.level.block.WallBannerBlock))continue;
+            int dx=emblem.x()-post.x(),dz=emblem.z()-post.z();
+            if(dx*dx+dz*dz>12*12)continue;
+            var flag=site.at(emblem.x(),emblem.y(),emblem.z());
+            if(!Watch.loaded(world,flag,0)||t.held(flag.getX()-t.x,flag.getZ()-t.z)||ledger.claims.at(world,flag))continue;
+            var id=ForgeRegistries.BLOCKS.getKey(world.getBlockState(flag).getBlock());
+            if(id!=null&&id.getNamespace().equals("minecraft")&&id.getPath().equals(Crown.of(t.occupier).dye()+"_wall_banner"))return true;
+        }
+        return false;
+    }
+    private boolean publicGround(Town t,BlockPos at){
+        return !t.held(at.getX()-t.x,at.getZ()-t.z)&&!ledger.claims.obstructs(world,at,at.getY()-1,at.getY()+1);
+    }
+    private void guardPosts(Town t,Charter plan,Site site,boolean partial){
+        if(partial&&(!t.claimed||t.relocating||t.invalidWork()||t.paint!=t.occupier||!Charter.validCursor(t)))return;
+        for(int ix=0;ix<plan.posts.size();ix++){
+            var post=plan.posts.get(ix);
+            if(post.rank()>t.made)continue;
+            int slot=2000+t.id*8+ix;
+            var sentry=post.station();
+            var a=site.at(sentry.x(),sentry.floor()+1,sentry.z());
+            var b=site.at(sentry.toX(),sentry.floor()+1,sentry.toZ());
+            if(partial&&(watch.postBudget==0||watch.active.containsKey(slot)||!localPost(t,plan,site,sentry,a,b)))continue;
+            if(muster.usable(t,ix))watch.garrison(t.occupier,sentry.role(),slot,a,b);
+        }
+    }
     void pulse(){
+        field.pulse();
         workers.clear();
         for(Town t:sim.towns){
             if(t.stage<=0){workers.road(t);continue;}
-            if(!t.surveyed||t.made<1||!near(new BlockPos(t.x,t.base,t.z),92)||!works.safeCell(t))continue;
+            if(!t.surveyed||t.made<1||!near(new BlockPos(t.x,t.base,t.z),92))continue;
             Charter plan=Charter.plan(t);
+            if(!works.safeCell(t)){
+                if(!t.fallen())guardPosts(t,plan,Charter.base(t),true);
+                continue;
+            }
             if(!t.invalidWork())works.recolor(t,plan);
             if(t.fallen())continue;
             Site site=Charter.base(t);
@@ -347,16 +407,7 @@ final class Frontier {
             String state=watch.book.condition(t.id);
             if(t.households!=count||!state.equals(t.censusNote)){t.households=count;t.censusNote=state;changed();}
             if(t.made>=2&&(previous+t.id)%5==0)watch.book.reconcile(world,t,plan);
-            ix=0;
-            for(var p:plan.posts){
-                var sentry=p.station();
-                if(p.rank()<=t.made&&muster.usable(t,ix)){
-                    var s=site.at(sentry.x(),sentry.floor()+1,sentry.z());
-                    var e=site.at(sentry.toX(),sentry.floor()+1,sentry.toZ());
-                    watch.garrison(t.occupier,sentry.role(),2000+t.id*8+ix,s,e);
-                }
-                ix++;
-            }
+            guardPosts(t,plan,site,false);
             if(!t.invalidWork()&&!watch.court.stopped(t)){
                 if(sim.contest(t.id)==null)Counters.duty(watch,t,site,plan);
                 workers.collect(t,plan);
@@ -375,8 +426,8 @@ final class Frontier {
         dirty=false;
     }
     void send(ServerPlayer p){Chronicle.send(p,this);}
-    void remove(UUID uuid){synced.remove(uuid);royal.remove(uuid);}
-    boolean obsolete(Retainer unit){
+    void remove(UUID uuid){synced.remove(uuid);royal.remove(uuid);military.remove(uuid);deposits.leave(uuid);}
+    boolean obsolete(Human unit){
         return muster.released(unit)||muster.ended(unit)||
             unit.campaign==0&&unit.route&&unit.orderExpiry<=world.getGameTime();
     }

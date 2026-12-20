@@ -96,7 +96,7 @@ final class TerrainMods {
         say("Orange charter "+town.id+" at "+town.ax+","+town.az+" toward "+town.x+","+town.z+
             " paid for "+town.residents+" households, tick="+observed+" delegates="+party);
         test.verify(party.stream().noneMatch(Objects::isNull)&&new HashSet<>(party).size()==3,"three representatives at departure");
-        test.awaitEntity("settlers",()->party.stream().allMatch(id->w.getEntity(id) instanceof Pioneer p&&
+        test.awaitEntity("settlers",()->party.stream().allMatch(id->w.getEntity(id) instanceof Human p&&p.crew()&&
             p.project==town.id&&p.house()==0&&p.isAlive()));
         test.settle(town.due-m.turn);
         f.workers.recall();

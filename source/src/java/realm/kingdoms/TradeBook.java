@@ -19,7 +19,7 @@ import static realm.kingdoms.TradeStatus.*;
  * without a durable receipt, nor an auto-retry of an external service.
  */
 final class TradeBook {
-    static final int EDITION=4,RECEIPTS=64,TAIL=128,ACCOUNTS=256;
+    static final int EDITION=7,RECEIPTS=64,TAIL=128,ACCOUNTS=256;
     static final String NAME="dragonkingdoms_market.dat";
     private static final String MARK="DragonholdTrade";
     private static final org.slf4j.Logger LOG=com.mojang.logging.LogUtils.getLogger();
@@ -31,9 +31,16 @@ final class TradeBook {
                 lots<1||lots>Goods.MAX_LOTS||units<1||units>6400||debit< -23_040_000||debit>23_040_000||
                 tax<0||tax>Math.max(0,debit)||before<0||before>Goods.MAX_LOTS||after<0||after>before)
                 throw new IllegalArgumentException("Invalid trade receipt");
-            if(product.equals("relief_coin")||product.equals("relief_gem")){
-                if(lots!=1||site!=0||stall!=0||owner!=origin||!Justice.realm(owner)||before!=0||after!=0||
-                    debit!=(product.equals("relief_coin")?Reputation.COIN_COST:0)||units!=(debit==0?Justice.COST:Reputation.COIN_COST))
+            if(product.equals("coffer")){
+                if(lots!=1||site!=0||stall!=0||owner!=0||origin!=0||units!=1||debit==0||
+                        tax!=0||before!=0||after!=0)throw new IllegalArgumentException("Invalid coffer transfer");
+            }else if(product.equals("relief_coin")||product.equals("relief_gem")){
+                boolean coin=product.equals("relief_coin");
+                boolean legal=false;
+                for(int debt=0;debt<=Justice.MAX_DEBT;debt++)
+                    if(units==(coin?Justice.coinCost(debt):Justice.gemCost(debt))){legal=true;break;}
+                if(!legal||lots!=1||tax!=0||site!=0||stall!=0||owner!=origin||!Justice.realm(owner)||
+                    before!=0||after!=0||debit!=(coin?units:0))
                     throw new IllegalArgumentException("Invalid relief receipt");
             }else{
                 var line=Goods.get(origin,product);
@@ -42,6 +49,7 @@ final class TradeBook {
             }
         }
         boolean relief(){return product.startsWith("relief_");}
+        boolean coffer(){return product.equals("coffer");}
     }
     record Case(int debt,long stamp,long paid){
         Case {
@@ -53,7 +61,7 @@ final class TradeBook {
         Ticket {
             if(previous<0||previous>=receipt.id||edits.isEmpty()||edits.size()>Wallet.SIZE||
                 edits.stream().map(Tray.Edit::slot).distinct().count()!=edits.size()||
-                receipt.relief()!=(relief!=null)||receipt.relief()!=(shelf==null))
+                receipt.relief()!=(relief!=null)||(receipt.relief()||receipt.coffer())!=(shelf==null))
                 throw new IllegalArgumentException("Invalid trade ticket");
             var line=shelf==null?null:shelf.line();
             if((horse!=null)!=(line!=null&&line.kind()==Goods.Kind.HORSE)||
@@ -95,7 +103,7 @@ final class TradeBook {
     TradeBook(ServerLevel world){this(archive(world));}
     TradeBook(Path path){
         file=path;
-        if(Files.notExists(file,LinkOption.NOFOLLOW_LINKS))return;
+        if(Files.notExists(file,LinkOption.NOFOLLOW_LINKS)){stock.opening();return;}
         exists=true;
         try{TradeArchive.load(this);written=stock.revision();onOpening=sequence;}
         catch(Exception bad){disable(bad);}
@@ -232,6 +240,7 @@ final class TradeBook {
             Ticket t=prepared;
             if(saved==t.id()||t.relief!=null&&paid(court,t)){
                 if((t.horse!=null||t.bed!=null)&&!externalKnown(player,t))return quarantine(id,"Unverified external delivery");
+                if(!covered(t))return quarantine(id,"Unconfirmed physical stock");
                 promote(t);changed=true;
             }else if(t.horse!=null||t.bed!=null)return quarantine(id,"Interrupted external service");
         }
@@ -307,7 +316,28 @@ final class TradeBook {
             flush();
         }catch(Exception problem){LOG.warn("Retaining trade receipts until next verified save in {}",file,problem);}
     }
+    boolean admit(UUID keeper,String post,int site,int stall,int origin,int services){
+        if(failed||prepared!=null)return false;
+        if(post==null||post.isBlank())post="keeper/"+keeper;
+        var previous=stock.operator(post);
+        if(previous!=null&&!previous.equals(keeper))for(var ticket:disputed.values())
+            if(ticket.shelf!=null&&previous.equals(ticket.shelf.key().keeper()))return false;
+        return stock.admit(keeper,post,site,stall,origin,services);
+    }
+    private boolean covered(Ticket t){
+        if(t.shelf==null)return !t.receipt.coffer()||stock.guild.coversCash(t.receipt.debit);
+        var r=t.receipt;
+        var key=t.shelf.key();
+        if(key.keeper()!=null&&(!stock.traders.containsKey(key.keeper())||stock.traders.get(key.keeper()).post.isEmpty())&&
+            !stock.admit(key.keeper(),"keeper/"+key.keeper(),r.site,r.stall,r.origin,t.shelf.line().services()))return false;
+        return stock.covers(key,t.shelf.line(),r.lots,r.debit,r.tax);
+    }
     private void promote(Ticket t){
+        if(t.receipt.coffer())stock.guild.moveCash(t.receipt.debit);
+        if(t.shelf!=null){
+            var r=t.receipt;
+            stock.settle(t.shelf.key(),r.owner,t.shelf.line(),r.lots,r.debit,r.tax);
+        }
         if(t.shelf!=null&&t.shelf.line().limited())stock.store(t.shelf.take(t.receipt.lots));
         if(recent.size()>=RECEIPTS)recent.removeFirst();
         if(t.horse!=null)mounts.put(t.horse,new Handover(t.player,t.receipt));
@@ -324,6 +354,7 @@ final class TradeBook {
         if(!t.player.equals(p.getUUID())||t.previous!=head(t.player)||t.id()!=next()||
             prepared!=null||!tray.matches(p)||!tray.changes().equals(t.edits))return INVENTORY;
         if(held(t.shelf,t.receipt.stall)||awaitingHorse(t.player,t.shelf,t.receipt.stall))return FROZEN;
+        if(!covered(t))return STOCK;
         if(!TradeArchive.fits(t))return UNSUPPORTED;
         if(pending.size()>=TAIL)saved(p,court);
         if(pending.size()>=TAIL||!checkpoint.containsKey(t.player)&&checkpoint.size()>=ACCOUNTS)return CHECKPOINT;

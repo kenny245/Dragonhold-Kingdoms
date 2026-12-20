@@ -32,7 +32,9 @@ public final class FrontierBook extends Screen {
     float scale;
     private String tip="";
     final List<Town> view=new ArrayList<>();
-    public FrontierBook(){super(Component.literal(ui("frontier")));}
+    private final Screen source;
+    public FrontierBook(){this(null);}
+    FrontierBook(Screen source){super(Component.literal(ui("frontier")));this.source=source;}
     public static void reset(){realm=0;place=0;}
     @Override protected void init(){
         scale=Math.min(2.65f,Math.min((width-8)/(float)W,(height-8)/(float)H));
@@ -437,6 +439,7 @@ public final class FrontierBook extends Screen {
         g.pose().popPose();
     }
     private void back(){
+        if(source!=null){turn();minecraft.setScreen(source);return;}
         if(Gazette.client!=null){last=realm;turn();minecraft.setScreen(new Almanac(Gazette.client));}
         else onClose();
     }

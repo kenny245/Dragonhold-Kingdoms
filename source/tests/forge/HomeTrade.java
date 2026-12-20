@@ -271,6 +271,8 @@ final class HomeTrade {
         next.getBrain().setMemory(MemoryModuleType.JOB_SITE,GlobalPos.of(Level.OVERWORLD,SECOND));
         vendor.getBrain().setMemory(MemoryModuleType.JOB_SITE,GlobalPos.of(Level.OVERWORLD,FIRST));
         s.ok(wallet()==0&&count(Items.PAPER)==312&&market.book.recent.isEmpty(),"all denials preserve stock and wallet");
+        s.ok(market.book.stock.destination(vendor.getUUID()).equals(vendor.getUUID())&&
+            !market.book.stock.traders.containsKey(next.getUUID()),"a rejected click never transfers the shop to the temporary claimant");
         say("HOME detach, repost, replace frame/table/worker, age, seat boundary, bed-independent job PASS");
         trade(FIRST,"sell_paper",12,SOLD,()->{});
         trade(FIRST,"sell_feather",8,SOLD,()->{});

@@ -97,7 +97,7 @@ public final class Peerage {
         }
         public String attitude(){return "忠诚 "+loyalty+"    信任 "+trust+"    畏惧 "+fear;}
         public String recall(){
-            if(memories.isEmpty())return "尚无亲历记录";
+            if(memories.isEmpty())return "还没怎么打过交道";
             return memories.get(memories.size()-1).describe();
         }
         void remember(int turn,Deed deed,int peer){
@@ -214,7 +214,7 @@ public final class Peerage {
         }
     }
     public String sovereign(int house){
-        if(house==Crown.HOME)return "玩家君主 · 存档主人";
+        if(house==Crown.HOME)return "龙冠国王";
         if(ruler!=0)return find(ruler).name();
         return line.regent==0?"王室摄政":find(line.regent).name()+"摄政";
     }

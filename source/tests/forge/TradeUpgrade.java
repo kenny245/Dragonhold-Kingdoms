@@ -11,16 +11,16 @@ final class TradeUpgrade {
         var f=s.law.peek(player.getUUID(),HOUSE);
         if(phase.equals("crownTradeUpgrade")){
             verify(s);
-            player.getInventory().items.set(4,new ItemStack(Mint.SILVER.get(),8));
+            player.getInventory().items.set(4,new ItemStack(Mint.SILVER.get(),12));
             s.tableTime(PAID+Justice.AFTER_PAYMENT-1);
             s.c.pay(player,HOUSE,2,PAID,true);
-            s.ok(f.debt==2&&new Tray(player).total()==800,"old cooldown preserved");
+            s.ok(f.debt==2&&new Tray(player).total()==1200,"old cooldown preserved");
             s.tableTime(PAID+Justice.AFTER_PAYMENT);
             s.c.pay(player,HOUSE,2,PAID,true);
             s.c.pay(player,HOUSE,2,PAID,false);
             s.ok(f.debt==1&&new Tray(player).total()==0&&new Tray(player).emeralds()==16,"one new coin relief");
             save(s);
-            say("MIG-01 new version read old case, kept cooldown and charged exactly 800 copper");
+            say("MIG-01 new version read old case, kept cooldown and charged exactly 1200 copper");
         }else{
             var book=Commerce.market(s.w).book;
             s.ok(book.recover(player,s.c)==TradeStatus.OK&&book.recent.size()==1&&book.pending.isEmpty(),"one payment survives restart");

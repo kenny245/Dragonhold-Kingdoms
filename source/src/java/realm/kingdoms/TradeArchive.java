@@ -160,12 +160,111 @@ final class TradeArchive {
             }
         }else for(var t:b.pending)if(t.horse()!=null)
             b.mounts.put(t.horse(),new Handover(t.player(),t.receipt()));
+        if(version>=5){
+            for(int i=count(in,256);i>0;i--){
+                int site=count(in,255);
+                if(b.stock.shops.put(site,shop(in))!=null)throw new IOException("Duplicate public desk");
+            }
+            for(int i=0;i<b.stock.duties.length;i++){
+                long money=in.readLong();
+                if(money<0||money>1L<<48)throw new IOException("Invalid tax escrow");
+                b.stock.duties[i]=money;
+            }
+        }
+        if(version>=6){
+            for(int h=0;h<=10;h++){
+                var grant=shop(in);
+                if(grant.origin!=h)throw new IOException("Missing regional manifest");
+                b.stock.grants.put(h,grant);
+            }
+            for(int i=count(in,Stockroom.MAX_BINS);i>0;i--){
+                var keeper=uuid(in);var shop=shop(in);
+                shop.site=in.readInt();shop.post=in.readUTF();
+                if(shop.site< -1||shop.site>255||shop.post.length()>256)throw new IOException("Invalid private shop");
+                if(version>=7)workshop(in,shop);
+                b.stock.readKeeper(keeper,shop);
+            }
+            for(int i=count(in,Stockroom.MAX_BINS);i>0;i--){
+                var prior=uuid(in);String post=in.readUTF();
+                if(b.stock.traders.containsKey(prior)||b.stock.operator(post)==null||b.stock.retired.put(prior,post)!=null)
+                    throw new IOException("Invalid former operator");
+            }
+        }else b.stock.inherit();
+        var guild=b.stock.guild;
+        guild.lastRun=version>=7?in.readLong():b.clock;
+        if(guild.lastRun<0||guild.lastRun>b.clock)throw new IOException("Invalid shipment clock");
+        for(int i=0;i<guild.offices.length;i++){
+            var office=guild.offices[i];
+            if(version<7){office.owed[i]=b.stock.duties[i];continue;}
+            office.cash=money(in);office.moving=money(in);office.received=money(in);
+            office.from=in.readByte();office.source=in.readByte();
+            if(office.from< -1||office.from>10||office.source< -1||office.source>10||
+                    (office.moving==0)!=(office.from<0)||(office.received==0)!=(office.source<0))
+                throw new IOException("Invalid tax delivery");
+            for(int j=0;j<office.owed.length;j++)office.owed[j]=money(in);
+            if(Arrays.stream(office.owed).sum()!=b.stock.duties[i])throw new IOException("Missing tax source");
+        }
         if(in.readInt()!=(int)checksum.getValue()||in.available()!=0)throw new IOException("Trailing market data");
+    }
+    private static long money(DataInputStream in)throws IOException{
+        long n=in.readLong();
+        if(n<0||n>1L<<48)throw new IOException("Invalid copper balance");
+        return n;
+    }
+    private static void workshop(DataInputStream in,Stockroom.Shop shop)throws IOException{
+        shop.owner=count(in,10);shop.services=count(in,Goods.ALL);shop.stall=count(in,Integer.MAX_VALUE);shop.established=bool(in);
+        if(bool(in)){
+            String id=in.readUTF();
+            var bill=Guild.BILLS.stream().filter(r->r.id().equals(id)).findFirst().orElseThrow();
+            if((shop.services&bill.role())==0)throw new IOException("Wrong craft");
+            shop.work=new Guild.Batch(bill,in.readInt());
+            for(var entry:bill.inputs().entrySet())
+                if(shop.count(entry.getKey())+entry.getValue()>Stockroom.CAPACITY)
+                    throw new IOException("No room to return materials");
+        }
+        if(bool(in)){
+            int supplier=in.readInt(),buyer=in.readInt();String item=in.readUTF();
+            int units=in.readInt(),price=in.readInt(),tax=in.readInt(),remaining=in.readInt(),waiting=in.readInt();
+            var c=new Guild.Crate(supplier,buyer,item,units,price,tax,remaining,waiting,bool(in),remaining==0?in.readLong():0);
+            if(shop.room(c.item())<c.units()||Goods.lines(shop.origin).stream().noneMatch(line->
+                    line.kind()==(c.backhaul()?Goods.Kind.SELL:Goods.Kind.BUY)&&line.item().equals(c.item())&&
+                    c.units()%line.count()==0))
+                throw new IOException("Invalid incoming goods");
+            shop.crate=c;
+        }
+    }
+    private static void workshop(DataOutputStream out,Stockroom.Shop shop)throws IOException{
+        out.writeInt(shop.owner);out.writeInt(shop.services);out.writeInt(shop.stall);out.writeBoolean(shop.established);
+        out.writeBoolean(shop.work!=null);
+        if(shop.work!=null){out.writeUTF(shop.work.recipe().id());out.writeInt(shop.work.effort());}
+        var c=shop.crate;
+        out.writeBoolean(c!=null);
+        if(c!=null){
+            out.writeInt(c.supplier());out.writeInt(c.buyer());out.writeUTF(c.item());out.writeInt(c.units());
+            out.writeInt(c.price());out.writeInt(c.tax());out.writeInt(c.remaining());out.writeInt(c.waiting());out.writeBoolean(c.backhaul());
+            if(c.remaining()==0)out.writeLong(c.depot());
+        }
+    }
+    private static Stockroom.Shop shop(DataInputStream in)throws IOException{
+        var shop=new Stockroom.Shop(count(in,10),in.readLong());
+        shop.received=in.readLong();shop.lastBread=count(in,64);
+        if(shop.received<0||shop.cash<0||shop.cash>1L<<48)throw new IOException("Invalid till");
+        for(int i=count(in,256);i>0;i--){
+            String item=in.readUTF();
+            if(item.isEmpty()||item.length()>96||shop.goods.put(item,count(in,1<<24))!=null)
+                throw new IOException("Invalid merchandise");
+        }
+        return shop;
+    }
+    private static void shop(DataOutputStream out,Stockroom.Shop shop)throws IOException{
+        out.writeInt(shop.origin);out.writeLong(shop.cash);out.writeLong(shop.received);out.writeInt(shop.lastBread);
+        out.writeInt(shop.goods.size());
+        for(var item:shop.goods.entrySet()){out.writeUTF(item.getKey());out.writeInt(item.getValue());}
     }
     // A Windows scanner can briefly hold the previous file without delete
     // sharing. Retry only an intact, unpublished temp, never fall back to a
     // destructive rewrite. The entire retry delay is bounded to 15 ms.
-    private static void publish(Path temp,Path target)throws IOException{
+    static void publish(Path temp,Path target)throws IOException{
         for(int attempt=0;;attempt++)try{
             Files.move(temp,target,StandardCopyOption.ATOMIC_MOVE,StandardCopyOption.REPLACE_EXISTING);
             return;
@@ -192,6 +291,23 @@ final class TradeArchive {
         out.writeInt(b.mounts.size());
         for(var delivery:b.mounts.entrySet()){
             uuid(out,delivery.getKey());uuid(out,delivery.getValue().buyer());receipt(out,delivery.getValue().receipt());
+        }
+        out.writeInt(b.stock.shops.size());
+        for(var row:b.stock.shops.entrySet()){out.writeInt(row.getKey());shop(out,row.getValue());}
+        for(long money:b.stock.duties)out.writeLong(money);
+        for(int h=0;h<=10;h++)shop(out,b.stock.grants.get(h));
+        out.writeInt(b.stock.traders.size());
+        for(var row:b.stock.traders.entrySet()){
+            var shop=row.getValue();
+            uuid(out,row.getKey());shop(out,shop);out.writeInt(shop.site);out.writeUTF(shop.post);workshop(out,shop);
+        }
+        out.writeInt(b.stock.retired.size());
+        for(var prior:b.stock.retired.entrySet()){uuid(out,prior.getKey());out.writeUTF(prior.getValue());}
+        out.writeLong(b.stock.guild.lastRun);
+        for(var office:b.stock.guild.offices){
+            out.writeLong(office.cash);out.writeLong(office.moving);out.writeLong(office.received);
+            out.writeByte(office.from);out.writeByte(office.source);
+            for(long owed:office.owed)out.writeLong(owed);
         }
         if(data.size()+4>MAX_BYTES)throw new IOException("Market archive full");
         var sum=new CRC32();sum.update(data.toByteArray());out.writeInt((int)sum.getValue());

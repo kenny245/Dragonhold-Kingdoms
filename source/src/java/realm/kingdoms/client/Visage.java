@@ -40,20 +40,20 @@ public final class Visage<T extends Mob> extends MobRenderer<T, Citizen<T>> {
     }
     private static ResourceLocation texture(String s){return ResourceLocation.tryParse(Kingdoms.ID+":textures/folk/"+s+".png");}
     static int face(Mob e){
-        if(e instanceof Uniform u)return u.visage();
+        if(e instanceof Uniform u&&u.duty()>=0)return u.visage();
         var uuid=e.getUUID();
         var face=LOCALS.get(uuid);
         return face==null?Math.floorMod(uuid.hashCode(),12):face;
     }
     static Job job(Mob e){
-        if(e instanceof Pioneer p)return switch(p.role()){
-            case Pioneer.NOBLE->Job.SCRIBE;
-            case Pioneer.KING->Job.CLERIC;
-            case Pioneer.SCOUT->Job.CARTOGRAPHER;
-            case Pioneer.PORTER->Job.LEATHERWORKER;
-            case Pioneer.CARPENTER->Job.TOOLSMITH;
-            case Pioneer.FARMHAND->Job.FARMER;
-            case Pioneer.LOGGER->Job.FLETCHER;
+        if(e instanceof Human p&&p.crew())return switch(p.role()){
+            case Human.NOBLE->Job.SCRIBE;
+            case Human.KING->Job.CLERIC;
+            case Human.SCOUT->Job.CARTOGRAPHER;
+            case Human.PORTER->Job.LEATHERWORKER;
+            case Human.CARPENTER->Job.TOOLSMITH;
+            case Human.FARMHAND->Job.FARMER;
+            case Human.LOGGER->Job.FLETCHER;
             default->Job.MASON;
         };
         if(e.isBaby())return Job.CHILD;
@@ -84,18 +84,17 @@ public final class Visage<T extends Mob> extends MobRenderer<T, Citizen<T>> {
     }
     @SubscribeEvent
     public static void renderers(EntityRenderersEvent.RegisterRenderers ev){
-        ev.registerEntityRenderer(Kingdoms.RETAINER.get(),Visage<Retainer>::new);
-        ev.registerEntityRenderer(Kingdoms.PIONEER.get(),Visage<Pioneer>::new);
+        ev.registerEntityRenderer(Kingdoms.HUMAN.get(),Visage<Human>::new);
         ev.registerEntityRenderer(EntityType.VILLAGER,Visage<Villager>::new);
         ev.registerEntityRenderer(EntityType.WANDERING_TRADER,Visage<WanderingTrader>::new);
     }
     @Override public ResourceLocation getTextureLocation(T e){
-        if(e instanceof Uniform u)return COLOURS[u.house()][u.duty()][u.visage()];
+        if(e instanceof Uniform u&&u.duty()>=0)return COLOURS[u.house()][u.duty()][u.visage()];
         return CLOTHES[job(e).ordinal()][face(e)];
     }
     @Override protected void scale(T e,PoseStack pose,float delta){
-        float h=(e instanceof Uniform ? 1.01f : .977f+(face(e)%4)*.0085f);
-        float w=(e instanceof Uniform ? 1.01f : (face(e)%2==0?.98f:.925f));
+        float h=(Human.guard(e) ? 1.01f : .977f+(face(e)%4)*.0085f);
+        float w=(Human.guard(e) ? 1.01f : (face(e)%2==0?.98f:.925f));
         pose.scale(w,h,w);
         shadowRadius=e.isBaby()?.24f:.44f;
     }

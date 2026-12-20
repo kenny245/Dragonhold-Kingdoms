@@ -1,0 +1,155 @@
+package realm.kingdoms;
+
+import java.util.*;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.npc.Villager;
+import static realm.kingdoms.Army.*;
+import static realm.kingdoms.Army.State.*;
+import static realm.kingdoms.MilitaryWire.*;
+
+/** A short-lived signature fixes the displayed roster and the actor.
+ * Each mutation consumes that signature. An exact network retry returns
+ * its original receipt without issuing a second order. */
+final class MilitaryDesk {
+    private final Frontier f;
+    private final Army army;
+    private final Map<UUID,Session> visits=new HashMap<>();
+    private static final class Session {
+        ServerPlayer owner;
+        Page page;
+        Request last;
+        int revision,reads;
+        long issued,tick;
+        boolean nearby;
+        LivingEntity person;
+        int seat;long seal;
+    }
+    final MarchDesk marches;
+    MilitaryDesk(Frontier f){this.f=f;army=f.sim.army;marches=new MarchDesk(f);}
+    void remove(UUID viewer){visits.remove(viewer);marches.remove(viewer);}
+    private static long token(){
+        long salt=UUID.randomUUID().getLeastSignificantBits();
+        return salt==0?1:salt;
+    }
+    private Page empty(Request q,State why){
+        var s=new Squad(0,0,0,0,0,false,false);
+        return new Page(q.id(),token(),0,0,1,0,0,0,0,-1,false,List.of(),Collections.nCopies(GROUPS,s),why,0,0,0,"");
+    }
+    private LivingEntity meeting(ServerPlayer p,int id){
+        if(id<=0||!(f.world.getEntity(id) instanceof LivingEntity e)||!e.isAlive()||!Court.sees(p,e,6))return null;
+        if(e instanceof Human r&&r.guard()&&r.slot>=0)return r.house()==0?r:null;
+        if(!(e instanceof Human v)||!v.resident()||!Life.managed(v)||v.person.site<0)return null;
+        var home=f.watch.court.map.home(v);
+        return home!=null&&home.house()==0?e:null;
+    }
+    Page request(ServerPlayer player,Request q){
+        UUID who=player.getUUID();
+        if(!f.field.allowed(player)){remove(who);return empty(q,DENIED);}
+        var s=visits.computeIfAbsent(who,key->new Session());
+        if(s.owner!=player){s.owner=player;s.page=null;s.last=null;s.person=null;}
+        if(q.action()==Action.CLOSE){
+            if(s.page!=null&&s.page.id()==q.id())remove(who);
+            return null;
+        }
+        long now=f.world.getGameTime();
+        if(now!=s.tick){s.reads=0;s.tick=now;}
+        if(++s.reads>8)return null;
+        if(q.action()==Action.VIEW){
+            s.last=null;s.nearby=q.nearby();s.person=meeting(player,q.target());
+            var home=s.person==null?null:f.watch.court.map.home(s.person);
+            s.seat=home==null?-1:home.key();s.seal=Parley.seal(f.watch.court,s.seat);
+            return display(s,q,null);
+        }
+        if(s.page==null||s.page.id()!=q.id()||s.nearby!=q.nearby())return empty(q,STALE);
+        if(q.equals(s.last))return s.page;
+        if(q.token()!=s.page.token()||now-s.issued>500||s.revision!=army.revision)
+            return display(s,q,new FieldCommand.Receipt(0,0,0,STALE,""));
+        s.last=q;
+        var result=act(s,q);
+        return display(s,q,result);
+    }
+    private FieldCommand.Receipt act(Session s,Request q){
+        var p=s.owner;
+        var g=army.roll.get(q.post());
+        boolean shown=g!=null&&s.page.members().stream().anyMatch(m->m.post()==q.post());
+        boolean ok=false;
+        State state=INVALID;
+        switch(q.action()){
+            case FIELD->{
+                if(q.value()>=Task.values().length||q.post()>=0&&!shown)break;
+                var choice=new ArrayList<Guard>();
+                for(var member:army.roll.values()){
+                    if(q.post()>=0?member==g:member.group>0&&(q.groups()&(1<<(member.group-1)))!=0)choice.add(member);
+                }
+                if(choice.isEmpty())break;
+                return f.field.issue(p,choice,Task.values()[q.value()],q.mark(),q.target(),q.radius(),q.facing());
+            }
+            case GROUP,PROMOTE->{
+                if(!shown)break;
+                state=f.field.eligibility(p,g,false,false);
+                if(state!=READY)break;
+                ok=army.arrange(g,q.value(),q.action()==Action.PROMOTE);
+                if(!ok)state=BUSY;
+            }
+            case RALLY,BASE->{
+                if(q.value()<1||q.value()>GROUPS||!f.field.safeMark(p,q.mark()))break;
+                var c=army.companies[q.value()-1];
+                if(q.action()==Action.RALLY){c.assembly=q.mark().asLong();c.hasAssembly=true;}
+                else{c.defence=q.mark().asLong();c.hasDefence=true;}
+                army.revision++;ok=true;
+            }
+            case DRAFT,DISMISS->{
+                if(!s.page.draft()||s.person==null||s.person!=meeting(p,s.person.getId()))break;
+                var reply=Parley.duty(f.watch.court,p,s.person,s.seat,s.seal,q.action()==Action.DRAFT,true);
+                ok=reply==ParleyWire.Reply.ENLISTED||reply==ParleyWire.Reply.DISMISSED;
+                state=reply==ParleyWire.Reply.NO_AUTHORITY?DENIED:BUSY;
+                if(ok)army.revision++;
+            }
+            default->{}
+        }
+        if(ok)f.changed();
+        return new FieldCommand.Receipt(0,0,0,ok?READY:state,"");
+    }
+    private Page display(Session s,Request q,FieldCommand.Receipt feedback){
+        var p=s.owner;
+        f.field.remember();
+        var members=new ArrayList<Member>();
+        var groups=new ArrayList<Squad>();
+        int[] sizes=new int[GROUPS],can=new int[GROUPS],near=new int[GROUPS];
+        int busy=0,free=0,focus=-1,selectedPage=-1;
+        for(var g:army.roll.values()){
+            var r=f.field.live(g);
+            State here=f.field.eligibility(p,g,true,false),ready=f.field.eligibility(p,g,false,false);
+            if(g.detached())busy++;
+            if(ready==READY&&!g.detached())free++;
+            if(g.group>0){
+                int i=g.group-1;sizes[i]++;
+                if(ready==READY&&!g.detached())can[i]++;
+                if(here==READY)near[i]++;
+            }
+            if(q.nearby()&&(r==null||r.distanceToSqr(p)>RANGE*RANGE))continue;
+            if(s.person!=null&&r==s.person){focus=g.post;selectedPage=members.size()/ROWS;}
+            String name=g.name.isBlank()?"#"+g.post:g.name;
+            var eligibility=q.nearby()?here:ready;
+            State status=eligibility!=READY?eligibility:g.state;
+            members.add(new Member(g.post,r==null?-1:r.getId(),name,g.role,g.group,g.leader,(int)Math.ceil(g.health),
+                g.arrows,g.x,g.z,g.order==null?null:g.order.task,status,eligibility,g.receipt,g.mission,
+                g.training,f.field.resolve(g,p),g.rallied,g.refusal==null?READY:g.refusal.reason,g.refusal==null?0:g.refusal.resolve));
+        }
+        for(int i=0;i<GROUPS;i++){
+            var c=army.companies[i];
+            groups.add(new Squad(sizes[i],can[i],near[i],c.assembly,c.defence,c.hasAssembly,c.hasDefence));
+        }
+        int pages=q.nearby()?1:Math.max(1,(members.size()+ROWS-1)/ROWS);
+        int page=Math.min(pages-1,Math.max(0,selectedPage>=0?selectedPage:q.page()));
+        int from=page*ROWS,to=q.nearby()?members.size():Math.min(members.size(),from+ROWS);
+        s.issued=f.world.getGameTime();s.revision=army.revision;
+        var note=feedback==null?new FieldCommand.Receipt(0,0,0,READY,""):feedback;
+        s.page=new Page(q.id(),token(),f.sim.turn,page,pages,army.roll.size(),free,busy,f.sim.realms[0].grain,
+            focus,s.person!=null&&Parley.watchable(s.person),List.copyOf(members.subList(from,to)),List.copyOf(groups),
+            note.reason(),note.number(),note.requested(),note.heard(),note.name());
+        return s.page;
+    }
+}

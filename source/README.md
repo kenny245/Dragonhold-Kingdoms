@@ -1,10 +1,12 @@
-# 龙冠诸国 1.2.54 · Forge 1.20.1 适配版 / Forge 1.20.1 port
+# 龙冠诸国 1.3.0 · Forge 1.20.1 适配版 / Forge 1.20.1 port
 
-[双版本下载 / Downloads](https://github.com/kenny245/Dragonhold-Kingdoms/releases/tag/v1.2.54) · [主线 1.18.2 / Mainline](https://github.com/kenny245/Dragonhold-Kingdoms/tree/v1.2.54/source) · [SHA-256](../SHA256SUMS) · [交易](P4-MARKET.md) · [升级与回退](P4-MIGRATION.md) · [MIT](LICENSE)
+[双版本下载 / Downloads](https://github.com/kenny245/Dragonhold-Kingdoms/releases/tag/v1.3.0) · [主线 1.18.2 / Mainline](https://github.com/kenny245/Dragonhold-Kingdoms/tree/v1.3.0/source) · [SHA-256](../SHA256SUMS) · [交易](P5-COMMERCE.md) · [升级与回退](P5-13-HISTORY.md) · [MITNC-1.0](LICENSE)
 
-本分支构建 1.20.1 适配版。发布页中的适配版源码链接指向该版本的确切提交。GitHub 自动生成的 `v1.2.54` 源码包对应 1.18.2 主线。两版共用战时敌意、全敌对生物城防、冰火镇民标签、司法与商业规则，使用商业账本 4、商铺协议 5、声望通道 5、王廷通道 2。1.20.1 在地形装饰阶段通过方块实体数据初始化招牌和集市告示。
+本分支构建 1.20.1 适配版。检出标签 `v1.3.0-forge-1.20.1` 即可取得本版源码。GitHub 自动生成的 `v1.3.0` 源码包对应 1.18.2 主线。两版共享商业账 7、拓境账 21 及人物、农业、营建和军事规则。1.20.1 在地形装饰阶段通过方块实体数据初始化招牌和集市告示。
 
-This branch builds the 1.20.1 port. Use the port commit linked from the release to rebuild this JAR. The automatic source archive for `v1.2.54` tracks the 1.18.2 mainline. Both builds share the wartime hostility, universal hostile-mob defense, Ice and Fire villager tag, justice and shop rules, using market ledger edition 4, shop protocol 5, accord protocol 5 and royal protocol 2. Town generation on 1.20.1 initializes signs through block entity data.
+This branch builds the 1.20.1 port. Use the port commit linked from the release to rebuild this JAR. The automatic source archive for `v1.3.0` tracks the 1.18.2 mainline. Both builds use market edition 7, frontier edition 21 and the same population, production, government and campaign rules. Town generation on 1.20.1 initializes signs through block entity data.
+
+[众生 · 游玩 / Play](P5-PLAY.md) · [本版验证 / Release checks](RELEASE-1.3.md) · [生产与物流](P5-RETURN.md) · [营建](P5-COURT.md) · [军务](P5-ARMY.md) · [诊断](P5-DIAGNOSTICS.md) · [迁移与回退 / Migration](P5-13-HISTORY.md)
 
 ## 在干净环境中构建 / Clean build
 
@@ -32,7 +34,7 @@ Get-ChildItem -LiteralPath .build -File -Filter 'DragonholdKingdoms-*.jar' | Get
 Compare the release in `source/.build` with `SHA256SUMS` in the repository root. Building leaves your instance and worlds untouched.
 
 ```powershell
-$jar = '.\.build\DragonholdKingdoms-1.2.54-forge-1.20.1.jar'
+$jar = '.\.build\DragonholdKingdoms-1.3.0-forge-1.20.1.jar'
 $file = Split-Path -Leaf $jar
 $expected = ((Get-Content -LiteralPath ../SHA256SUMS | Where-Object { $_.EndsWith("  $file") }) -split '\s+')[0]
 if ((Get-FileHash -LiteralPath $jar -Algorithm SHA256).Hash -ne $expected) { throw 'JAR mismatch' }
@@ -53,3 +55,11 @@ python -B tests/economy.py
 上述命令检查重映射后的引用、商业账本升级与职业货架。复建与静态检查只需本地依赖，不需要个人存档。其余主线游戏场景和历史文档保留用于对照，其中的 1.18.2 运行指令只适用于主线。详见[版本记录](CHECKPOINTS.md)。
 
 This command checks remapped references with ASM. Building and checking links require no player save. The historical gameplay fixtures still target 1.18.2. Run those scenarios on the mainline only. See the [verification record](CHECKPOINTS.md).
+
+## 旧世界工具 / World upgrade kit
+
+```powershell
+python -B tools/package_upgrade.py
+```
+
+此命令生成同一份迁移压缩包，无需提供世界文件。解压后按照 README 操作。The ZIP is source only. It contains no player world or game files. See [the copy procedure](P5-13-HISTORY.md) for requirements.

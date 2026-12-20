@@ -40,11 +40,19 @@ public final class CampaignChecks {
             long seed=Long.parseLong(row[1]);
             Survey geo=survey(seed,row[9]);
             var m=new Expanse();m.continent=true;m.permit(true);
+            var supplies=new Provisioning(m,geo);
+            // This CSV records the seven capitals only. Give each the same
+            // synthetic, finite rural holding without moving survey landmarks.
+            var holdings=new ArrayList<>(geo.hubs);
+            for(var hub:geo.hubs)if(hub.house()>0)
+                holdings.add(new Survey.Hub(hub.house(),hub.x()+(hub.x()<0?480:-480),hub.z(),39,1));
+            Outfarm.appoint(m,new UUID(42,seed),holdings);
             int maximum=0,longest=0,far=0;
             int[] stages=new int[5],revivals=new int[Expanse.LIMIT+1];
             int last=0,gap=0,capture=0,hostile=0,foreign=0,protectedRebuilds=0;
             for(int i=1;i<=watches;i++){
                 int fought=m.fought,taken=m.taken,rebuilt=m.recovered;
+                supplies.deliver(m);
                 m.advance(geo,k->false,true);
                 if(m.fought>fought){
                     stages[i<=1000?0:i<=5000?1:i<=10000?2:i<=15000?3:4]+=m.fought-fought;

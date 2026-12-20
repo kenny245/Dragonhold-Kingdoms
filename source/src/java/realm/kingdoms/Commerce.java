@@ -5,6 +5,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.*;
 import net.minecraft.world.*;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.entity.animal.horse.Horse;
@@ -56,9 +57,13 @@ final class Commerce {
         }
     }
     private static CounterMarket current;
+    static TradeBook existing(ServerLevel world){return current!=null&&current.world==world?current.book:null;}
     static CounterMarket market(ServerLevel world){
         if(current==null||current.world!=world)current=new CounterMarket(world);
         return current;
+    }
+    static void suspend(Villager seller){
+        if(current!=null&&current.world==seller.level())current.suspend(seller);
     }
     static void register(){
         TradeView.register();
@@ -70,7 +75,7 @@ final class Commerce {
         bus.addListener(EventPriority.NORMAL,false,PlayerEvent.PlayerChangedDimensionEvent.class,Commerce::close);
         bus.addListener(EventPriority.NORMAL,false,PlayerEvent.Clone.class,Commerce::close);
         bus.addListener(EventPriority.NORMAL,false,LevelEvent.Save.class,e->{
-            if(current!=null&&current.world==e.getLevel())current.saved=true;
+            if(current!=null&&current.world==e.getLevel()){current.book.saveOrders();current.saved=true;}
         });
         bus.addListener(EventPriority.LOWEST,false,EntityJoinLevelEvent.class,e->{
             if(e.loadedFromDisk()&&e.getEntity() instanceof Horse horse)witness(horse);
@@ -109,37 +114,41 @@ final class Commerce {
         var court=Watch.court(p.level());if(court==null)return;
         var m=market(court.world);var id=p.getUUID();
         if(m.seen.add(id)){
+            if(court.watch.frontier!=null&&!court.watch.frontier.deposits.recover(p))
+                p.displayClientMessage(Component.translatable("dragonkingdoms.depot.hold"),false);
             var result=m.book.recover(p,court);
             if(result!=OK)p.displayClientMessage(result.message(),false);
         }
+        if(court.time()%40==0)MarketSupply.step(court,m.book);
         if(m.saved){
             m.saved=false;
-            for(var other:m.world.players())m.book.saved(other,court);
+            for(var other:m.world.players()){
+                m.book.saved(other,court);
+                if(court.watch.frontier!=null)court.watch.frontier.deposits.saved(other);
+            }
         }
         if(!Court.actual(p)||p.containerMenu!=p.inventoryMenu||p.isSleeping())m.close(id);
         else m.expire(p);
     }
     static boolean resident(Court court,PlayerInteractEvent.EntityInteract event,ServerPlayer p,Villager seller){
-        int key=court.map.localResident(seller);
+        int key=court.map.residence(seller);
         if(key<0)return false;
-        // Court has first refusal on petitions and aid. Consume both hands so
-        // a closed shop, sneaking or an off-hand retry cannot open MerchantMenu.
         event.setCanceled(true);event.setCancellationResult(InteractionResult.SUCCESS);
-        if(event.getHand()!=InteractionHand.MAIN_HAND||p.isShiftKeyDown())return true;
+        if(event.getHand()!=InteractionHand.MAIN_HAND)return true;
         if(!Court.actual(p)){p.displayClientMessage(WORLD.message(),true);return true;}
+        if(seller.getType()==EntityType.VILLAGER)court.watch.migrationHint(p);
+        if(!p.isShiftKeyDown()&&offer(court,p,seller))return true;
+        if(Life.managed(seller))Parley.open(court,p,seller);
+        else if(!p.isShiftKeyDown())p.displayClientMessage(Component.translatable("dragonkingdoms.market.no_shop"),true);
+        return true;
+    }
+    static boolean offer(Court court,ServerPlayer p,LivingEntity seller){
+        if(!(seller instanceof Villager v))return false;
         var market=market(p.serverLevel());
         market.close(p.getUUID());
-        var pos=Counters.assigned(court.watch,key,seller);
-        if(pos==null){
-            p.displayClientMessage(Component.translatable(key==0?"dragonkingdoms.market.home_job":"dragonkingdoms.market.no_shop"),true);
-            return true;
-        }
-        var counter=Counters.findResident(p,pos);
-        if(counter==null||counter.site()!=key||counter.merchant()!=seller){
-            p.displayClientMessage(key==0&&counter==null?Component.translatable("dragonkingdoms.market.home_job"):CLOSED.message(),true);
-            return true;
-        }
-        deliver(p,market.openResident(p,pos,counter));
+        var counter=Counters.personal(court,v);
+        if(counter==null)return false;
+        deliver(p,market.openResident(p,seller.blockPosition(),counter));
         return true;
     }
     private static void open(PlayerInteractEvent.RightClickBlock event){
@@ -152,7 +161,7 @@ final class Commerce {
         event.setCanceled(true);event.setCancellationResult(InteractionResult.SUCCESS);
         if(event.getHand()!=InteractionHand.MAIN_HAND)return;
         var seller=counter.merchant();
-        if(counter.site()!=0||seller instanceof Villager v&&Watch.court(p.level()).map.localResident(v)==0){
+        if(counter.site()!=0||seller instanceof Villager v&&Watch.court(p.level()).map.residence(v)==0){
             if(!Counters.inTown(Watch.court(p.level()),counter))
                 p.displayClientMessage(CLOSED.message(),true);
             else p.displayClientMessage(Component.translatable("dragonkingdoms.market.keeper",
@@ -181,9 +190,30 @@ final class Commerce {
         }
         if(session==null||session.view().session()!=action.session()){TradeView.end(action.session(),MENU).send(p);return;}
         if(action.token()!=session.view().token()){p.displayClientMessage(EXPIRED.message(),false);return;}
+        if(action.choice()==TradeView.TALK){
+            var seller=session.counter().merchant();
+            if(seller instanceof Human){
+                TradeStatus why;
+                if(!seller.isAlive()||seller.isRemoved())why=CLOSED;
+                else if(!session.inReach(p)||!p.hasLineOfSight(seller)||seller.isInvisibleTo(p))why=DISTANCE;
+                else if(market.world.getGameTime()>=session.until())why=EXPIRED;
+                else if(Parley.fromShop(p,seller,action.session()))return;
+                else why=MENU;
+                market.close(p.getUUID());
+                TradeView.end(action.session(),why).send(p);return;
+            }
+            // An opt-in vanilla cartographer has a counter but no kingdom
+            // conversation. Revalidate the counter without spending anything.
+            action=new TradeView.Request(action.session(),action.token(),TradeView.REFRESH,0);
+        }
         var pos=session.pos();
         Counter active=null;
-        if(session.inReach(p))active=session.direct()?Counters.findResident(p,pos):Counters.find(p,pos);
+        if(session.inReach(p)){
+            if(session.direct()&&session.counter().merchant() instanceof Villager seller){
+                var court=Watch.court(p.level());
+                if(court!=null)active=Counters.personal(court,seller);
+            }else active=Counters.find(p,pos);
+        }
         var result=market.act(p,action,active);
         if(result.view()==null)TradeView.end(action.session(),result.status()).send(p);
         else deliver(p,result);

@@ -1,0 +1,3 @@
+# Preserve the published bytes on Windows checkouts as in source/.gitattributes.
+/LICENSE -text
+/SHA256SUMS -text

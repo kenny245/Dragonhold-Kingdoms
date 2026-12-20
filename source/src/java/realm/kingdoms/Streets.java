@@ -1,0 +1,108 @@
+package realm.kingdoms;
+
+import java.util.*;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.ai.memory.MemoryModuleType;
+import net.minecraft.world.level.block.Blocks;
+
+/** Local destinations for people who are actually present. No chunk tickets.
+ * Only one visitor claims a standing place. Path requests are staggered. */
+final class Streets {
+    private record Stay(UUID id,long until){}
+    private final Map<BlockPos,Stay> seats=new HashMap<>();
+    private long tick;
+    private int routes;
+    int paths, denied;
+    private static final int[][] SQUARES={
+        {-20,23},{19,23},{11,34},{-11,34},{9,11},{-9,11},{0,2},{44,1},{-44,1},
+        {-70,1},{70,1},{-35,57},{35,57},{10,75},{-10,75},{-53,83},{53,83},
+        {-74,83},{74,83},{-115,81},{-97,116},{100,81},{105,104},{12,125},{-12,125},
+        {-162,-19},{-120,-25},{112,-17},{137,-17},{-248,124},{-275,95},{-228,156}
+    };
+    void release(Human h){
+        var who=h.day.spot;
+        if(who==null)return;
+        var stay=seats.get(who);
+        if(stay!=null&&stay.id.equals(h.getUUID()))seats.remove(who);
+        h.day.spot=null;
+    }
+    private boolean permit(long now){
+        if(now!=tick){
+            routes=0;tick=now;
+            if(now%80==0||seats.size()>512)seats.values().removeIf(s->s.until<now);
+        }
+        if(routes>=6){denied++;return false;}
+        routes++;paths++;
+        return true;
+    }
+    static boolean floor(ServerLevel world,BlockPos p){
+        if(!Watch.loaded(world,p,1))return false;
+        if(Watch.clear(world,p))return true;
+        return world.getBlockState(p.below()).is(Blocks.DIRT_PATH)&&world.isEmptyBlock(p)&&world.isEmptyBlock(p.above());
+    }
+    /** The work position and home come from the character, not the nearest house. */
+    static BlockPos address(Human h,boolean bed){
+        long pos=bed?h.person.home:h.person.station;
+        if(pos!=0)return BlockPos.of(pos);
+        var key=bed?MemoryModuleType.HOME:MemoryModuleType.JOB_SITE;
+        var at=h.getBrain().getMemory(key).orElse(null);
+        return at!=null&&at.dimension()==h.level().dimension()?at.pos():null;
+    }
+    private static BlockPos plaza(Watch w,Human h,int salt){
+        var origin=h.blockPosition();
+        int site=h.person.site;
+        if(site==0&&w.marked&&Math.abs(origin.getY()-71)<4){
+            for(int i=0;i<SQUARES.length;i++){
+                var a=SQUARES[Math.floorMod(salt+i,SQUARES.length)];
+                var p=new BlockPos(a[0],71,a[1]);
+                double d=p.distSqr(origin);
+                if(d>36&&d<=38*38&&floor(w.world,p))return p;
+            }
+        }
+        for(var place:w.chart.sites)if(place.key()==site&&place.districts()){
+            var shops=CityPlan.of(place).shops;
+            for(int i=0;i<shops.size();i++){
+                var point=shops.get(Math.floorMod(salt+i,shops.size()));
+                var at=point.feet(place);
+                if(point.phase()==0&&at.distSqr(origin)<40*40&&floor(w.world,at))return at;
+            }
+        }
+        return null;
+    }
+    /** Search only loaded feet next to a desk, bed, or public destination.
+     * A failed route returns control to the next decision, never teleports. */
+    boolean walk(Watch w,Human h,BlockPos aim,double speed,int reach){
+        long now=w.world.getGameTime();
+        if(now<h.day.routeAt||!permit(now)||!Watch.loaded(w.world,h.blockPosition(),40))return false;
+        h.day.routeAt=now+36+Math.floorMod(h.getId(),19);
+        var origin=h.blockPosition();
+        int salt=h.getUUID().hashCode()+h.day.trip++*31;
+        boolean stroll=aim==null;
+        if(stroll&&(salt&3)!=0)aim=plaza(w,h,salt);
+        if(aim==null)aim=origin;
+        double distance=Math.sqrt(origin.distSqr(aim));
+        if(distance>23)aim=BlockPos.containing(origin.getX()+(aim.getX()-origin.getX())*21/distance,
+            origin.getY(),origin.getZ()+(aim.getZ()-origin.getZ())*21/distance);
+        for(int i=0;i<12;i++){
+            double angle=(salt%113+i*2.4);
+            int r=stroll?i%7+4:Math.min(reach,(i+3)/4);
+            int dx=(int)Math.round(Math.cos(angle)*r),dz=(int)Math.round(Math.sin(angle)*r);
+            var point=aim.offset(dx,0,dz);
+            if(!floor(w.world,point)){
+                if(floor(w.world,point.above()))point=point.above();
+                else if(floor(w.world,point.below()))point=point.below();else continue;
+            }
+            if(!Watch.loaded(w.world,point,5)||w.court.response.unsafe(point))continue;
+            var occupied=seats.get(point);
+            if(occupied!=null&&occupied.until>now&&!occupied.id.equals(h.getUUID()))continue;
+            if(stroll&&origin.distSqr(point)<9)continue;
+            if(!h.getNavigation().moveTo(point.getX()+.5,point.getY(),point.getZ()+.5,speed))return false;
+            release(h);
+            h.day.spot=point.immutable();
+            seats.put(h.day.spot,new Stay(h.getUUID(),now+180));
+            return true;
+        }
+        return false;
+    }
+}

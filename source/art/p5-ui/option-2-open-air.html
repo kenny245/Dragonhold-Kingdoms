@@ -1,0 +1,1080 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>方案 2：轻雾原野 · 无遮挡沉浸极简版 — 《龙冠诸国》P5「众生」UI 原型</title>
+<style>
+  :root {
+    --glass: rgba(250, 244, 230, 0.88);
+    --glass-strong: rgba(252, 247, 236, 0.94);
+    --glass-dark: rgba(28, 20, 14, 0.78);
+    --copper: #c96f34;
+    --copper-hi: #f2a968;
+    --copper-line: rgba(169, 98, 45, 0.48);
+    --ink: #241911;
+    --ink-soft: #54402f;
+    --ink-mute: #766048;
+    --emerald: #1c7040;
+    --crimson: #b02a22;
+    --sky: #1c6094;
+    --gold: #9a520c;
+  }
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0; height: 100%; overflow: hidden;
+    font-family: "Microsoft YaHei UI", "PingFang SC", "Noto Sans SC", system-ui, sans-serif;
+    color: var(--ink);
+    background: #1a241b;
+  }
+
+  /* Panoramic bright sunlit Minecraft vista (always visible >= 70%) */
+  .vista {
+    position: fixed; inset: 0; z-index: 0;
+    background:
+      radial-gradient(circle at 76% 18%, rgba(255, 247, 204, 0.85) 0%, rgba(255, 235, 170, 0.16) 20%, transparent 44%),
+      linear-gradient(180deg, #5e9ed8 0%, #8ec4eb 35%, #cbe5df 50%, #71a84c 50%, #5b903a 74%, #446f2b 100%);
+  }
+  .vista::before {
+    content: ""; position: absolute; inset: 0; pointer-events: none;
+    background-image:
+      linear-gradient(90deg, rgba(255,255,255,0.035) 1px, transparent 1px),
+      linear-gradient(rgba(0,0,0,0.04) 1px, transparent 1px);
+    background-size: 36px 36px;
+  }
+  .vista-horizon {
+    position: absolute; left: 0; right: 0; top: 36%; height: 120px; pointer-events: none;
+    background:
+      linear-gradient(#8a847a, #706b62) 6% 12px / 70px 108px no-repeat,
+      linear-gradient(#9b9488, #807a70) 10% 0 / 26px 120px no-repeat,
+      linear-gradient(#6b4c31, #4f3621) 18% 54px / 88px 66px no-repeat,
+      linear-gradient(#d3a84a, #b58a33) 30% 82px / 340px 38px no-repeat,
+      linear-gradient(#4c7b34, #386124) 72% 30px / 68px 90px no-repeat,
+      linear-gradient(#3f6a29, #2f521e) 81% 14px / 82px 106px no-repeat;
+    opacity: 0.78;
+  }
+  .vista-river {
+    position: absolute; top: 50%; bottom: 0; left: 66%; width: 92px; pointer-events: none;
+    background: linear-gradient(90deg, rgba(44,111,158,0.86), rgba(82,163,214,0.92), rgba(44,111,158,0.86));
+    transform: skewX(-16deg);
+    border-left: 4px solid rgba(139,115,82,0.7);
+    border-right: 4px solid rgba(139,115,82,0.7);
+  }
+  .vista-bridge {
+    position: absolute; top: 62%; left: 60%; width: 146px; height: 44px; pointer-events: none;
+    background: repeating-linear-gradient(90deg, #8e5f36 0 14px, #684222 14px 17px);
+    border-top: 3px solid #3a2311; border-bottom: 3px solid #3a2311;
+    box-shadow: 0 8px 16px rgba(0,0,0,0.28);
+  }
+
+  /* Subtle floating glass shell */
+  .shell {
+    position: relative; z-index: 2;
+    height: 100vh; width: 100vw;
+    display: grid; grid-template-rows: auto 1fr;
+  }
+
+  /* Ultra-slim floating top ribbon */
+  .float-top {
+    margin: 10px 16px 0;
+    padding: 7px 14px;
+    background: var(--glass-dark);
+    backdrop-filter: blur(10px);
+    border: 1.5px solid rgba(242, 169, 104, 0.45);
+    border-radius: 10px;
+    color: #fff6e4;
+    display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px;
+    box-shadow: 0 6px 22px rgba(15,10,6,0.34);
+  }
+  .ft-brand { display: flex; align-items: center; gap: 9px; }
+  .ft-brand img { width: 28px; height: 28px; image-rendering: pixelated; border: 1.5px solid var(--copper-hi); border-radius: 5px; background: #26180f; padding: 2px; }
+  .ft-title { font-size: 13.5px; font-weight: 800; color: #ffefc8; }
+  .ft-motto { font-size: 11px; color: #dcc59e; }
+
+  .pill-nav { display: flex; gap: 5px; flex-wrap: wrap; }
+  .pnav-btn {
+    cursor: pointer; border: 1px solid rgba(255,235,198,0.25);
+    background: rgba(255,248,232,0.08); color: #f6e8ca;
+    padding: 5px 11px; border-radius: 999px; font-size: 12px; font-weight: 700;
+    transition: all 0.14s ease;
+  }
+  .pnav-btn:hover { background: rgba(255,248,232,0.18); color: #fff; }
+  .pnav-btn.active {
+    background: linear-gradient(180deg, #f7dfb0 0%, #e4bc72 100%);
+    color: var(--ink); border-color: #fff4d6; font-weight: 800;
+  }
+
+  .ft-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .hud-readout { font-family: Consolas, monospace; font-size: 12px; color: #ffeac1; background: rgba(0,0,0,0.32); padding: 4px 9px; border-radius: 999px; }
+  .copy-btn {
+    cursor: pointer; border: 1.5px solid var(--copper-hi); border-radius: 999px;
+    background: var(--glass-strong); color: var(--ink);
+    padding: 4px 11px; font-size: 12px; font-weight: 800;
+  }
+  .copy-btn.old-mode { background: #2a3940; color: #b9e8f5; border-color: #6b93a1; }
+
+  /* Toast safely top-center below header */
+  .toast-wrap { position: fixed; top: 66px; left: 50%; transform: translateX(-50%); z-index: 95; pointer-events: none; max-width: min(620px, 90vw); }
+  .toast {
+    background: rgba(26, 18, 12, 0.92); color: #fff4dd; backdrop-filter: blur(8px);
+    border: 1.5px solid var(--copper-hi); border-radius: 999px;
+    padding: 8px 18px; font-size: 12.5px; font-weight: 700;
+    box-shadow: 0 8px 24px rgba(0,0,0,0.38);
+    opacity: 0; transform: translateY(-8px); transition: all 0.2s ease;
+  }
+  .toast.show { opacity: 1; transform: translateY(0); }
+  .toast.danger { border-color: #ef6d63; background: rgba(74,18,14,0.94); color: #ffdedb; }
+
+  /* Frosted vellum cards & buttons */
+  .glass-card {
+    background: var(--glass); backdrop-filter: blur(12px);
+    border: 1.5px solid var(--copper-line);
+    border-radius: 12px;
+    box-shadow: 0 10px 30px rgba(22,14,8,0.28), inset 0 1px 0 rgba(255,255,255,0.75);
+  }
+  .glass-card.warn { background: rgba(252, 232, 226, 0.93); border-color: rgba(196,76,65,0.7); }
+  .glass-card.tip { background: rgba(232, 247, 233, 0.93); border-color: rgba(58,145,86,0.7); }
+
+  .gbtn {
+    cursor: pointer; font-family: inherit; font-size: 12px; font-weight: 800;
+    padding: 6px 12px; border-radius: 8px;
+    border: 1.5px solid rgba(90,62,38,0.45);
+    background: rgba(255,252,244,0.92); color: var(--ink);
+    transition: all 0.12s ease;
+  }
+  .gbtn:hover:not(:disabled) { filter: brightness(1.06); transform: translateY(-1px); }
+  .gbtn:not(.primary):not(.emerald):not(.danger):hover:not(:disabled) { background: #fff; border-color: var(--copper); }
+  .gbtn:disabled { opacity: 0.45; cursor: not-allowed; }
+  .gbtn.primary { background: linear-gradient(180deg, #df8842 0%, #bd5f25 100%); color: #fff; border-color: #843d14; }
+  .gbtn.emerald { background: linear-gradient(180deg, #3ea162 0%, #267744 100%); color: #fff; border-color: #164f2b; }
+  .gbtn.danger { background: linear-gradient(180deg, #d65348 0%, #a52d24 100%); color: #fff; border-color: #661711; }
+  .gbtn.sm { padding: 4px 9px; font-size: 11.5px; }
+
+  .tag {
+    display: inline-flex; align-items: center; gap: 4px; padding: 2px 8px;
+    border-radius: 999px; font-size: 11px; font-weight: 800;
+    background: rgba(120,86,52,0.14); color: var(--ink-soft);
+  }
+  .tag.green { background: rgba(45,146,80,0.18); color: var(--emerald); }
+  .tag.red { background: rgba(194,54,45,0.18); color: var(--crimson); }
+  .tag.gold { background: rgba(214,138,34,0.2); color: var(--gold); }
+  .tag.sky { background: rgba(42,124,186,0.18); color: var(--sky); }
+
+  /* Scenes */
+  .stage { position: relative; overflow: hidden; padding: 12px 16px 14px; }
+  .scene { display: none; position: relative; width: 100%; height: 100%; }
+  .scene.active { display: flex; flex-direction: column; justify-content: space-between; }
+
+  /* ==================== SCENE 1: OPEN-AIR RPG BOTTOM STRIP ==================== */
+  .open-field-layer { position: relative; flex: 1; min-height: 220px; }
+  .world-hint-pill {
+    display: inline-flex; align-items: center; gap: 8px;
+    background: var(--glass-dark); color: #fff3da; backdrop-filter: blur(8px);
+    padding: 6px 13px; border-radius: 999px; font-size: 12px; font-weight: 700;
+    border: 1px solid rgba(242,169,104,0.4);
+  }
+  .world-npc {
+    position: absolute; cursor: pointer; display: flex; flex-direction: column; align-items: center; gap: 5px;
+    transition: transform 0.16s ease;
+  }
+  .world-npc:hover { transform: translateY(-5px); }
+  .world-npc .orb {
+    width: 58px; height: 58px; border-radius: 50%; display: grid; place-items: center; font-size: 28px;
+    background: var(--glass-strong); border: 2.5px solid rgba(255,255,255,0.85);
+    box-shadow: 0 8px 20px rgba(0,0,0,0.34);
+  }
+  .world-npc.selected .orb {
+    border-color: var(--copper-hi); background: #fff3d2;
+    box-shadow: 0 0 0 4px rgba(242,169,104,0.45), 0 10px 24px rgba(0,0,0,0.4);
+  }
+  .world-npc .plate {
+    background: var(--glass-dark); color: #fff4de; padding: 3px 10px; border-radius: 999px;
+    font-size: 11.5px; font-weight: 800; border: 1px solid rgba(242,169,104,0.5); white-space: nowrap;
+  }
+  .world-npc.hostile .orb { background: rgba(94,20,16,0.92); border-color: #ff8e85; }
+  .world-npc.hostile .plate { background: rgba(112,22,18,0.92); border-color: #ff8e85; }
+
+  /* Bottom RPG Dialogue Strip (~26% height, keeping 74% open sky & meadow!) */
+  .rpg-strip {
+    display: grid; grid-template-columns: 230px 1fr 290px; gap: 14px; align-items: center;
+    padding: 13px 16px;
+  }
+  .rpg-id { display: flex; gap: 10px; align-items: center; border-right: 1px solid rgba(110,80,50,0.22); padding-right: 12px; }
+  .rpg-ava { width: 52px; height: 52px; border-radius: 12px; display: grid; place-items: center; font-size: 28px; background: #fff8e6; border: 2px solid var(--copper); flex: 0 0 auto; }
+  .rpg-quote { font-size: 14px; line-height: 1.65; font-weight: 600; color: var(--ink); }
+  .rpg-actions { display: flex; flex-wrap: wrap; gap: 6px; justify-content: flex-end; }
+  .memory-popover {
+    position: absolute; right: 0; bottom: calc(100% + 10px); width: min(440px, 90vw);
+    padding: 12px 14px; display: none; z-index: 15;
+  }
+  .memory-popover.open { display: block; }
+
+  /* ==================== SCENE 2: EDGE-DOCKED BUILD + SLIDE-OVER 8 TABS ==================== */
+  .nav8-ribbon {
+    align-self: center; display: flex; gap: 5px; flex-wrap: wrap; justify-content: center;
+    padding: 6px 10px; background: var(--glass); backdrop-filter: blur(10px);
+    border-radius: 999px; border: 1.5px solid var(--copper-line);
+    box-shadow: 0 6px 20px rgba(0,0,0,0.22);
+  }
+  .n8-pill {
+    cursor: pointer; border: none; background: transparent; color: var(--ink-soft);
+    padding: 5px 11px; border-radius: 999px; font-size: 12px; font-weight: 800;
+  }
+  .n8-pill:hover { background: rgba(169,98,45,0.12); color: var(--ink); }
+  .n8-pill.active { background: var(--copper); color: #fff; }
+
+  .holo-grid-wrap {
+    align-self: center; width: min(760px, 94vw);
+    padding: 10px; border-radius: 14px;
+    background: rgba(26, 20, 14, 0.42); backdrop-filter: blur(4px);
+    border: 1.5px dashed rgba(255, 240, 198, 0.72);
+  }
+  .holo-grid { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
+  .htile {
+    cursor: pointer; min-height: 56px; padding: 5px 6px; border-radius: 8px;
+    display: flex; flex-direction: column; justify-content: space-between;
+    font-size: 11px; font-weight: 800; border: 1.5px solid rgba(255,255,255,0.25);
+    transition: transform 0.1s ease;
+  }
+  .htile:hover { transform: translateY(-2px); }
+  .htile.open { background: rgba(118, 184, 78, 0.76); color: #12290a; }
+  .htile.river { background: rgba(54, 138, 194, 0.78); color: #eef9ff; }
+  .htile.farmland { background: rgba(214, 171, 68, 0.82); color: #2f1f06; }
+  .htile.private { background: rgba(196, 114, 72, 0.86); color: #fff6ee; }
+  .htile.steep { background: rgba(126, 120, 112, 0.8); color: #f6f4ef; }
+  .htile.unexplored { background: rgba(45, 58, 48, 0.84); color: #cedbcf; }
+  .htile.road { background: rgba(186, 165, 125, 0.82); color: #2a1d0f; }
+  .htile.oldbarn { background: rgba(138, 92, 54, 0.86); color: #fff4df; }
+  .htile.built { background: rgba(246, 212, 124, 0.94); color: #26180d; border: 2px solid #9a520c; }
+  .htile.sel-ok { outline: 3px solid #42ff8c; box-shadow: 0 0 12px rgba(66,255,140,0.65); }
+  .htile.sel-bad { outline: 3px solid #ff584d; box-shadow: 0 0 12px rgba(255,88,77,0.65); }
+  .htile small { font-size: 9.5px; opacity: 0.9; font-weight: 600; }
+
+  .build-dock {
+    padding: 11px 15px; display: flex; flex-direction: column; gap: 8px;
+  }
+  .dock-row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+
+  .slide-drawer {
+    position: absolute; top: 56px; right: 0; bottom: 0; width: min(470px, 92vw);
+    padding: 14px 16px; overflow-y: auto; display: none; flex-direction: column; gap: 10px; z-index: 10;
+  }
+  .slide-drawer.open { display: flex; }
+
+  /* ==================== SCENE 3: TRUE 360° RADIAL PIE WHEEL ==================== */
+  .wheel-scene-top {
+    display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px;
+  }
+  .radial-stage {
+    position: relative; flex: 1; display: grid; place-items: center; min-height: 360px;
+  }
+  .radial-svg {
+    position: relative; z-index: 5;
+    width: min(440px, 56vh); height: min(440px, 56vh);
+    filter: drop-shadow(0 12px 28px rgba(15,10,6,0.42));
+    user-select: none;
+  }
+  .wheel-sector { cursor: pointer; transition: filter 0.12s ease; }
+  .wheel-sector path {
+    fill: rgba(250, 243, 226, 0.88);
+    stroke: rgba(140, 82, 36, 0.72);
+    stroke-width: 1.8;
+    transition: fill 0.12s ease, transform 0.12s ease;
+  }
+  .wheel-sector:hover path { fill: rgba(255, 246, 214, 0.97); }
+  .wheel-sector.active path {
+    fill: rgba(242, 198, 108, 0.97);
+    stroke: #8f420f; stroke-width: 2.6;
+  }
+  .wheel-sector text { pointer-events: none; fill: var(--ink); font-family: "Microsoft YaHei UI", sans-serif; }
+
+  .sq-token {
+    position: absolute; z-index: 1; transition: left 0.45s ease, top 0.45s ease;
+    background: var(--glass-dark); color: #fff4dc; border: 1.5px solid var(--copper-hi);
+    border-radius: 999px; padding: 4px 10px; font-size: 11.5px; font-weight: 800;
+    pointer-events: none;
+  }
+  .sq-token.sel { border-color: #6df29e; box-shadow: 0 0 12px rgba(72,226,128,0.45); }
+
+  /* ==================== SCENE 4: FULL-BLEED MAP + FLOATING CARDS ==================== */
+  .exp-bg-map {
+    position: absolute; inset: 0; border-radius: 14px; overflow: hidden;
+    border: 2px solid var(--copper-line); box-shadow: 0 10px 30px rgba(0,0,0,0.35);
+  }
+  .exp-bg-map img.fullmap { width: 100%; height: 100%; object-fit: cover; display: block; filter: saturate(0.95) contrast(1.02); }
+  .exp-overlay {
+    position: relative; z-index: 3; height: 100%;
+    display: grid; grid-template-columns: 1.05fr 0.95fr; gap: 14px; padding: 14px;
+    pointer-events: none;
+  }
+  .exp-left-col, .exp-right-col {
+    display: flex; flex-direction: column; justify-content: space-between; gap: 10px;
+    pointer-events: none; min-height: 0;
+  }
+  .exp-left-col > *, .exp-right-col > * { pointer-events: auto; }
+  .map-floating-pins { position: relative; flex: 1; min-height: 190px; pointer-events: auto; }
+  .fpin {
+    position: absolute; transform: translate(-50%, -50%); cursor: pointer;
+    background: var(--glass-strong); backdrop-filter: blur(8px);
+    border: 2px solid #593920; border-radius: 999px;
+    padding: 5px 11px; display: inline-flex; align-items: center; gap: 6px;
+    font-size: 12px; font-weight: 800; color: var(--ink);
+    box-shadow: 0 6px 16px rgba(0,0,0,0.34); white-space: nowrap;
+  }
+  .fpin img { width: 18px; height: 18px; image-rendering: pixelated; }
+  .fpin.active { background: #fce2a6; border-color: #9a470e; box-shadow: 0 0 0 3px rgba(242,169,104,0.6), 0 8px 18px rgba(0,0,0,0.4); }
+
+  .branch-pills { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+  .bpill {
+    cursor: pointer; text-align: left; padding: 7px 9px; border-radius: 8px;
+    background: rgba(255,252,245,0.85); border: 1.5px solid rgba(110,80,50,0.35);
+    font-size: 11.5px;
+  }
+  .bpill.active { background: #fbe1a5; border-color: #9e4b12; }
+
+  .rtable { width: 100%; border-collapse: collapse; font-size: 11.5px; margin-top: 6px; }
+  .rtable th, .rtable td { padding: 5px 6px; border-bottom: 1px solid rgba(110,80,50,0.2); text-align: left; }
+
+  /* Modal */
+  .modal-bg {
+    position: fixed; inset: 0; z-index: 90; background: rgba(16,10,6,0.58); backdrop-filter: blur(4px);
+    display: none; place-items: center; padding: 16px;
+  }
+  .modal-bg.open { display: grid; }
+
+  @media (max-width: 1020px) {
+    .rpg-strip { grid-template-columns: 1fr; }
+    .rpg-id { border-right: none; border-bottom: 1px solid rgba(110,80,50,0.2); padding: 0 0 8px; }
+    .rpg-actions { justify-content: flex-start; }
+    .exp-overlay { grid-template-columns: 1fr; overflow-y: auto; height: auto; max-height: 100%; }
+    .exp-left-col, .exp-right-col { justify-content: flex-start; }
+  }
+</style>
+</head>
+<body>
+<div class="vista">
+  <div class="vista-horizon"></div>
+  <div class="vista-river"></div>
+  <div class="vista-bridge"></div>
+</div>
+
+<div class="toast-wrap"><div id="toast" class="toast"></div></div>
+
+<div class="shell">
+  <header class="float-top">
+    <div class="ft-brand">
+      <img id="crestImg" alt="龙冠徽记" />
+      <div>
+        <div class="ft-title">方案 2 · 轻雾原野（无遮挡沉浸极简版） <span style="opacity:.7;font-weight:500;">— 70%+ 开放 3D 视野</span></div>
+        <div class="ft-motto" id="mottoText">龙翼之下，万家灯火。</div>
+      </div>
+    </div>
+
+    <nav class="pill-nav">
+      <button class="pnav-btn active" data-scene="talk">① 底部 RPG 交谈</button>
+      <button class="pnav-btn" data-scene="build">② 实景营建 &amp; 8 入口抽屉</button>
+      <button class="pnav-btn" data-scene="wheel">③ 360° 准星环形军令轮盘</button>
+      <button class="pnav-btn" data-scene="expedition">④ 全屏舆图远征与战报</button>
+    </nav>
+
+    <div class="ft-right">
+      <span class="hud-readout" id="hudReadout">🪙420 · 🥖3 · 🪵48 · 🪨32 · 🎒60粮</span>
+      <button id="copyToggle" class="copy-btn">✨ 新版活人文案</button>
+    </div>
+  </header>
+
+  <main class="stage">
+    <!-- ==================== SCENE 1: BOTTOM RPG STRIP ==================== -->
+    <section id="scene-talk" class="scene active">
+      <div class="open-field-layer">
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+          <div class="world-hint-pill">🌿 开放原野视野（74% 屏幕无遮挡）· 点画面中的人物直接当面交谈</div>
+          <button class="gbtn danger sm" id="emptyTestBtn">测试：模拟搬空粮仓断供</button>
+        </div>
+
+        <div class="world-npc selected" data-npc="yueqinghe" style="left:18%; top:46%;">
+          <div class="orb">🌾</div>
+          <div class="plate">月青禾 · 东田麦农</div>
+        </div>
+        <div class="world-npc" data-npc="suwanhe" style="left:41%; top:62%;">
+          <div class="orb">🥖</div>
+          <div class="plate">苏晚禾 · 面包铺店主</div>
+        </div>
+        <div class="world-npc" data-npc="shiheng" style="left:60%; top:36%;">
+          <div class="orb">📐</div>
+          <div class="plate">石衡 · 营造官</div>
+        </div>
+        <div class="world-npc" data-npc="adou" style="left:30%; top:28%;">
+          <div class="orb">🪁</div>
+          <div class="plate">阿豆 · 西街孩童</div>
+        </div>
+        <div class="world-npc hostile" id="hostileBtn" style="left:79%; top:56%;">
+          <div class="orb">🐺</div>
+          <div class="plate">绯狼斥候（测试敌对右键）</div>
+        </div>
+      </div>
+
+      <div class="glass-card rpg-strip" style="position:relative;">
+        <div class="memory-popover glass-card" id="memPop">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+            <strong style="font-size:12.5px;color:var(--gold);">📖 亲历记忆账本（事实先于台词）</strong>
+            <button class="gbtn sm" id="closeMemBtn">收起</button>
+          </div>
+          <ul id="memList" style="margin:0;padding-left:18px;font-size:12px;line-height:1.6;color:var(--ink-soft);"></ul>
+          <div id="nextDayHint" style="margin-top:6px;font-size:12px;font-weight:800;color:var(--emerald);"></div>
+        </div>
+
+        <div class="rpg-id">
+          <div class="rpg-ava" id="rpgAva">🌾</div>
+          <div style="min-width:0;">
+            <div style="font-weight:900;font-size:14px;" id="rpgName">月青禾</div>
+            <div style="font-size:11.5px;color:var(--ink-mute);" id="rpgRole">东田麦农 · 好感 +18</div>
+            <div style="margin-top:5px;display:flex;gap:5px;flex-wrap:wrap;">
+              <span class="tag gold" id="rpgEnergy">精力 58%</span>
+              <span class="tag" id="rpgBag">小麦 16 捆</span>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <div style="margin-bottom:4px;display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+            <span class="tag red" id="rpgStatus"></span>
+            <span style="font-size:11.5px;color:var(--ink-mute);" id="rpgLoc"></span>
+          </div>
+          <div class="rpg-quote" id="rpgQuote"></div>
+        </div>
+
+        <div class="rpg-actions" id="rpgActions"></div>
+      </div>
+    </section>
+
+    <!-- ==================== SCENE 2: HOLOGRAM BUILD + SLIDE DRAWER ==================== -->
+    <section id="scene-build" class="scene">
+      <div class="nav8-ribbon" id="nav8Ribbon"></div>
+
+      <div class="holo-grid-wrap" id="holoWrap">
+        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:7px;color:#fff6de;font-size:12px;font-weight:800;flex-wrap:wrap;gap:6px;">
+          <span>🧭 东田实景透视选址（绿色草地可直接预览，绝不动你私宅与箱子）</span>
+          <span id="holoStockBadge" style="font-family:Consolas,monospace;">🪵木料 48 · 🪨石料 32</span>
+        </div>
+        <div class="holo-grid" id="holoGrid"></div>
+      </div>
+
+      <div class="glass-card build-dock" id="buildDock"></div>
+
+      <!-- Slide-over drawer for the other 7 Kingdom entries -->
+      <aside class="glass-card slide-drawer" id="slideDrawer"></aside>
+    </section>
+
+    <!-- ==================== SCENE 3: TRUE 360° RADIAL PIE WHEEL ==================== -->
+    <section id="scene-wheel" class="scene">
+      <div class="wheel-scene-top">
+        <div class="glass-card" style="padding:7px 12px;display:flex;align-items:center;gap:7px;flex-wrap:wrap;">
+          <span style="font-size:12px;font-weight:800;">⚔️ 受令小队：</span>
+          <div id="wheelSquadPills" style="display:flex;gap:5px;flex-wrap:wrap;"></div>
+        </div>
+        <div class="glass-card" style="padding:7px 12px;display:flex;align-items:center;gap:8px;">
+          <button class="gbtn sm" id="wheelLowRationBtn">模拟口粮见底</button>
+          <span class="tag gold" id="wheelRationTag">口粮充足</span>
+        </div>
+      </div>
+
+      <div class="radial-stage" id="radialStage">
+        <div id="wheelTokens"></div>
+        <svg class="radial-svg" id="radialSvg" viewBox="0 0 460 460" aria-label="360度环形军令轮盘"></svg>
+      </div>
+
+      <div class="glass-card" style="padding:10px 16px;display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;">
+        <div style="flex:1;min-width:260px;">
+          <div style="font-size:12px;font-weight:800;color:var(--gold);" id="wheelVoiceLine"></div>
+          <div style="font-size:13px;font-weight:800;margin-top:2px;" id="wheelReceiptLine"></div>
+        </div>
+        <span class="tag sky">准星中心 360° 轮盘 · 快捷键 1~9</span>
+      </div>
+    </section>
+
+    <!-- ==================== SCENE 4: FULL-BLEED MAP EXPEDITION ==================== -->
+    <section id="scene-expedition" class="scene">
+      <div class="exp-bg-map">
+        <img class="fullmap" id="expMapBg" alt="北境战区地图" />
+      </div>
+      <div class="exp-overlay">
+        <div class="exp-left-col">
+          <div class="glass-card" style="padding:9px 13px;display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
+            <strong style="font-size:13.5px;">🗺️ 北境远征舆图（点据点切换目标）</strong>
+            <span class="tag" id="expDipTag">金穗王国：中立通商</span>
+          </div>
+
+          <div class="map-floating-pins">
+            <button class="fpin active" data-target="orangebay" style="left:26%; top:34%;">
+              <img id="fpOrange" alt="" /> 橙湾枫田 · 本国驰援
+            </button>
+            <button class="fpin" data-target="wolfcamp" style="left:68%; top:26%;">
+              <img id="fpWolf" alt="" /> 狼牙营地 · 匪寨讨伐
+            </button>
+            <button class="fpin" data-target="wheatford" style="left:62%; top:76%;">
+              <img id="fpWheat" alt="" /> 麦溪渡 · 金穗王国
+            </button>
+          </div>
+
+          <div class="glass-card" id="expTargetCard" style="padding:11px 14px;"></div>
+        </div>
+
+        <div class="exp-right-col">
+          <div class="glass-card" id="expActionCard" style="padding:12px 14px;"></div>
+
+          <div class="glass-card" style="padding:11px 14px;overflow-y:auto;">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;flex-wrap:wrap;gap:6px;">
+              <strong style="font-size:12.5px;">📋 军粮精算与逐人点名（60 / 52 / 40 / 43）</strong>
+              <span class="tag gold" id="expRationRemainTag" style="font-family:Consolas,monospace;">实存 60/60</span>
+            </div>
+            <div class="branch-pills" id="expBranchPills"></div>
+            <div id="expRosterWrap" style="margin-top:8px;"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- Independent War Declaration Modal -->
+<div class="modal-bg" id="warModal">
+  <div class="glass-card" style="width:min(500px,94vw);padding:16px 18px;">
+    <h3 style="margin:0 0 8px;color:var(--crimson);font-size:15px;">📜 独立签发战书确认 — 金穗王国</h3>
+    <div id="warModalText" style="font-size:13px;line-height:1.65;font-weight:700;margin-bottom:10px;"></div>
+    <div style="background:rgba(196,76,65,0.1);border:1px solid rgba(196,76,65,0.4);border-radius:8px;padding:9px 11px;font-size:12px;line-height:1.6;margin-bottom:12px;">
+      • 下书后仅正式进入交战状态，<strong>绝不自动发兵</strong>。<br/>
+      • 清溪下游通商将立即中断，金穗守军 2 日内可能反攻东田。
+    </div>
+    <div style="display:flex;justify-content:flex-end;gap:8px;">
+      <button class="gbtn" id="cancelWarBtn">再斟酌一下</button>
+      <button class="gbtn danger" id="confirmWarBtn">🔥 盖印正式宣战</button>
+    </div>
+  </div>
+</div>
+
+<script src="p5-data.js"></script>
+<script>
+(function () {
+  const D = window.P5_DATA;
+  const S = {
+    scene: "talk",
+    oldCopy: false,
+    npcId: "yueqinghe",
+    npcFed: false,
+    npcReply: null,
+    memOpen: false,
+    kingdomTab: "build",
+    bpId: "granary",
+    selectedTile: "1-3",
+    rotation: 0,
+    buildStage: "idle",
+    wood: D.initialState.wood,
+    stone: D.initialState.stone,
+    treasury: D.initialState.treasury,
+    playerBread: D.initialState.playerBread,
+    shopBread: D.initialState.shopBread,
+    granaryEmpty: false,
+    autonomy: "direct",
+    selectedSquads: new Set(["shield"]),
+    activeOrder: "move",
+    lowRation: false,
+    targetId: "orangebay",
+    commandMode: "royal",
+    warDeclared: false,
+    dispatched: false,
+    branchId: "victory_injured"
+  };
+
+  const t = (o) => (typeof o === "string" ? o : (S.oldCopy ? o.old : o.human));
+  const dirs = ["朝北 ↑", "朝东 →", "朝南 ↓", "朝西 ←"];
+
+  let toastTimer = null;
+  function showToast(msg, danger) {
+    const el = document.getElementById("toast");
+    el.textContent = msg;
+    el.className = "toast show" + (danger ? " danger" : "");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove("show"), 3200);
+  }
+
+  function updateHeader() {
+    document.getElementById("crestImg").src = D.meta.crest;
+    document.getElementById("mottoText").textContent = t(D.meta.motto);
+    const br = D.expeditionBranches.find(b => b.id === S.branchId);
+    const rem = S.dispatched ? br.remain : D.initialState.armyRations;
+    document.getElementById("hudReadout").textContent =
+      `🪙${S.treasury} · 🥖${S.playerBread} · 🪵${S.wood} · 🪨${S.stone} · 🎒${rem}粮`;
+    const btn = document.getElementById("copyToggle");
+    btn.textContent = S.oldCopy ? "🤖 旧式工程师腔" : "✨ 新版活人文案";
+    btn.classList.toggle("old-mode", S.oldCopy);
+  }
+
+  function switchScene(sc) {
+    S.scene = sc;
+    document.querySelectorAll(".scene").forEach(el => el.classList.toggle("active", el.id === "scene-" + sc));
+    document.querySelectorAll(".pnav-btn").forEach(b => b.classList.toggle("active", b.dataset.scene === sc));
+    renderAll();
+  }
+
+  /* ==================== SCENE 1 ==================== */
+  function renderTalk() {
+    const npc = D.npcs.find(n => n.id === S.npcId);
+    document.querySelectorAll(".world-npc[data-npc]").forEach(el => {
+      el.classList.toggle("selected", el.dataset.npc === S.npcId);
+    });
+    document.getElementById("rpgAva").textContent = npc.avatar;
+    document.getElementById("rpgName").textContent = npc.name;
+    document.getElementById("rpgRole").textContent = `${npc.role} · ${npc.relation}`;
+    const en = (npc.id === "yueqinghe" && S.npcFed) ? 86 : npc.energy;
+    document.getElementById("rpgEnergy").textContent = `精力 ${en}%`;
+    document.getElementById("rpgEnergy").className = "tag " + (en >= 75 ? "green" : "gold");
+    document.getElementById("rpgBag").textContent =
+      npc.id === "suwanhe" ? `柜存面包 ${S.granaryEmpty ? 1 : S.shopBread} 批` : npc.bag.split("（")[0];
+    document.getElementById("rpgLoc").textContent = npc.location;
+
+    let st = t(npc.status);
+    let tone = "gold";
+    if (S.granaryEmpty && (npc.id === "yueqinghe" || npc.id === "suwanhe")) {
+      st = S.oldCopy ? "粮仓实存归零 · 停炉" : "粮仓见底 · 炉火已停"; tone = "red";
+    } else if (S.buildStage === "built" && npc.id === "yueqinghe") {
+      st = S.oldCopy ? "新粮仓就近收储生效" : "东田新仓落成 · 干劲十足"; tone = "green";
+    }
+    document.getElementById("rpgStatus").textContent = st;
+    document.getElementById("rpgStatus").className = "tag " + tone;
+
+    let speech = S.npcReply ? t(S.npcReply) : t(npc.greeting);
+    if (!S.npcReply) {
+      if (S.granaryEmpty && npc.greetingAfterEmpty) speech = t(npc.greetingAfterEmpty);
+      else if (S.buildStage === "built" && npc.greetingAfterGranary) speech = t(npc.greetingAfterGranary);
+    }
+    document.getElementById("rpgQuote").textContent = `「${speech}」`;
+
+    const act = document.getElementById("rpgActions");
+    act.innerHTML = "";
+    if (npc.id === "yueqinghe") {
+      const b = document.createElement("button");
+      b.className = "gbtn primary";
+      b.disabled = S.npcFed || S.playerBread <= 0;
+      b.textContent = S.npcFed ? "✅ 已送热面包" : `🍞 递面包(包余${S.playerBread})`;
+      b.onclick = () => {
+        S.playerBread -= 1; S.npcFed = true; S.npcReply = npc.giftReply;
+        showToast(S.oldCopy ? "已扣除面包 ×1 并记录记忆。" : "月青禾接过热面包啃了两口，精神一下子足了！");
+        renderAll();
+      };
+      act.appendChild(b);
+    }
+    if (npc.canBuyBread) {
+      const b = document.createElement("button");
+      b.className = "gbtn emerald";
+      const avail = S.granaryEmpty ? 1 : S.shopBread;
+      b.textContent = `🥖 买面包(${npc.breadPrice}银 · 剩${avail})`;
+      b.onclick = () => {
+        if (S.granaryEmpty) { showToast("炉子凉了，这是昨晚留的最后一块！", true); return; }
+        S.treasury -= npc.breadPrice; S.shopBread -= 1; S.playerBread += 1;
+        showToast("热乎面包到手！口袋里沉甸甸的。");
+        renderAll();
+      };
+      act.appendChild(b);
+    }
+    npc.topics.forEach(tp => {
+      const b = document.createElement("button");
+      b.className = "gbtn";
+      b.textContent = "💬 " + t(tp.label);
+      b.onclick = () => { S.npcReply = tp.reply; renderTalk(); };
+      act.appendChild(b);
+      if (tp.actionHint) {
+        const j = document.createElement("button");
+        j.className = "gbtn primary sm";
+        j.textContent = "➡️ " + tp.actionHint;
+        j.onclick = () => {
+          if (tp.actionHint.includes("选址")) { S.kingdomTab = "build"; switchScene("build"); }
+          else switchScene("expedition");
+        };
+        act.appendChild(j);
+      }
+    });
+
+    const memBtn = document.createElement("button");
+    memBtn.className = "gbtn sm";
+    memBtn.textContent = S.memOpen ? "📖 收起记忆" : "📖 查亲历记忆";
+    memBtn.onclick = () => { S.memOpen = !S.memOpen; renderTalk(); };
+    act.appendChild(memBtn);
+
+    document.getElementById("memPop").classList.toggle("open", S.memOpen);
+    const mems = [...npc.memories];
+    if (npc.id === "yueqinghe" && S.npcFed) mems.unshift("陛下今天在东田递来一块热面包");
+    if (npc.id === "yueqinghe" && S.buildStage === "built") mems.unshift("东田边起了一座新粮仓，省去背麦过河");
+    document.getElementById("memList").innerHTML = mems.map(m => `<li>${m}</li>`).join("");
+    document.getElementById("nextDayHint").textContent = (npc.id === "yueqinghe" && S.npcFed) ? t(npc.nextDayPreview) : "";
+    document.getElementById("emptyTestBtn").textContent = S.granaryEmpty ? "恢复：补满粮仓" : "测试：模拟搬空粮仓断供";
+  }
+
+  /* ==================== SCENE 2: HOLOGRAM BUILD & 8-TAB DRAWER ==================== */
+  function renderBuild() {
+    const navEl = document.getElementById("nav8Ribbon");
+    navEl.innerHTML = D.navTabs.map(tab => `
+      <button class="n8-pill ${S.kingdomTab === tab.id ? "active" : ""}" data-ktab="${tab.id}">
+        ${tab.icon} ${S.oldCopy ? tab.oldLabel.slice(0, 4) : tab.label}
+      </button>
+    `).join("");
+    navEl.querySelectorAll(".n8-pill").forEach(b => {
+      b.onclick = () => { S.kingdomTab = b.dataset.ktab; renderBuild(); };
+    });
+
+    const bp = D.blueprints.find(b => b.id === S.bpId);
+    const tile = D.eastFieldGrid.find(g => g.id === S.selectedTile);
+    const canPlace = tile.type === "open" && S.buildStage === "idle";
+    document.getElementById("holoStockBadge").textContent = `🪵木料 ${S.wood} · 🪨石料 ${S.stone}`;
+
+    const gridEl = document.getElementById("holoGrid");
+    gridEl.innerHTML = D.eastFieldGrid.map(g => {
+      const isSel = g.id === S.selectedTile;
+      const isBuilt = S.buildStage === "built" && isSel;
+      let cls = "htile " + (isBuilt ? "built" : g.type);
+      if (isSel && !isBuilt) cls += (g.type === "open" ? " sel-ok" : " sel-bad");
+      return `<div class="${cls}" data-tile="${g.id}"><div>${isBuilt ? "🏠 新" + bp.name : g.label}</div><small>${isBuilt ? "已落成" : g.sub}</small></div>`;
+    }).join("");
+    gridEl.querySelectorAll("[data-tile]").forEach(el => {
+      el.onclick = () => { if (S.buildStage === "idle") { S.selectedTile = el.dataset.tile; renderBuild(); } };
+    });
+
+    let msg = "";
+    if (S.buildStage === "idle") {
+      msg = tile.type === "open"
+        ? (S.oldCopy ? `预览不消耗材料，盖印后实存预留木${bp.wood}石${bp.stone}。` : `✅ ${tile.label}（${dirs[S.rotation]}）平坦合适：现在只看样子不扣料，盖印才领 ${bp.wood} 木 ${bp.stone} 石。`)
+        : "⛔ " + t(D.tileConflicts[tile.type]);
+    } else if (S.buildStage === "reserved") {
+      msg = `🪵 已盖印预留 ${bp.wood} 木 ${bp.stone} 石（库余 ${S.wood}/${S.stone}）。尚未动土，可全额撤令退回 48/32！`;
+    } else if (S.buildStage === "partial") {
+      msg = `🔨 施工 60%（已耗 ${bp.partialWoodUsed} 木 ${bp.partialStoneUsed} 石）！半途撤令退未用料 → 38 木 / 27 石。`;
+    } else {
+      msg = `🎉 东田新${bp.name}已完工！月青禾与全城粮链已自动同步。`;
+    }
+
+    const dock = document.getElementById("buildDock");
+    dock.className = "glass-card build-dock" + (tile.type !== "open" && S.buildStage === "idle" ? " warn" : (S.buildStage === "built" ? " tip" : ""));
+    dock.innerHTML = `
+      <div class="dock-row">
+        <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+          ${D.blueprints.map(b => `
+            <button class="gbtn sm ${S.bpId === b.id ? "primary" : ""}" data-bp="${b.id}" ${S.buildStage !== "idle" ? "disabled" : ""}>
+              ${S.oldCopy ? b.oldName : b.name} (🪵${b.wood} 🪨${b.stone})
+            </button>
+          `).join("")}
+          <button class="gbtn sm" id="rotBtn">🔄 [R] ${dirs[S.rotation]}</button>
+        </div>
+        <div style="display:flex;gap:5px;align-items:center;flex-wrap:wrap;">
+          <span style="font-size:11.5px;font-weight:800;color:var(--ink-mute);">城镇自治：</span>
+          ${D.autonomyTiers.map(a => `
+            <button class="gbtn sm ${S.autonomy === a.id ? "emerald" : ""}" data-auto="${a.id}">${a.name}</button>
+          `).join("")}
+        </div>
+      </div>
+      <div class="dock-row">
+        <div style="font-size:12.5px;font-weight:700;flex:1;">${msg}</div>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          ${S.buildStage === "idle" ? `<button class="gbtn primary" id="sealBtn" ${canPlace ? "" : "disabled"}>🔏 盖印动工 (${bp.wood}木/${bp.stone}石)</button>` : ""}
+          ${S.buildStage === "reserved" ? `
+            <button class="gbtn emerald" id="advBtn">🔨 推进 60%</button>
+            <button class="gbtn danger" id="cancel0Btn">↩️ 未动工撤令 (→48/32)</button>
+          ` : ""}
+          ${S.buildStage === "partial" ? `
+            <button class="gbtn emerald" id="doneBtn">🎉 完工验收</button>
+            <button class="gbtn danger" id="cancel60Btn">↩️ 半途撤令 (→38/27)</button>
+          ` : ""}
+          ${S.buildStage === "built" ? `<button class="gbtn" id="resetBtn">🔄 重置演示</button>` : ""}
+        </div>
+      </div>
+    `;
+
+    dock.querySelectorAll("[data-bp]").forEach(b => b.onclick = () => { S.bpId = b.dataset.bp; renderBuild(); });
+    dock.querySelectorAll("[data-auto]").forEach(b => b.onclick = () => { S.autonomy = b.dataset.auto; showToast("城镇自治已切至：" + D.autonomyTiers.find(x => x.id === S.autonomy).name); renderBuild(); });
+    const rot = dock.querySelector("#rotBtn"); if (rot) rot.onclick = () => { S.rotation = (S.rotation + 1) % 4; renderBuild(); };
+    const seal = dock.querySelector("#sealBtn"); if (seal) seal.onclick = () => { S.wood -= bp.wood; S.stone -= bp.stone; S.buildStage = "reserved"; showToast(`盖印动工！实扣 ${bp.wood}木/${bp.stone}石，库余 ${S.wood}/${S.stone}`); renderAll(); };
+    const adv = dock.querySelector("#advBtn"); if (adv) adv.onclick = () => { S.buildStage = "partial"; renderAll(); };
+    const c0 = dock.querySelector("#cancel0Btn"); if (c0) c0.onclick = () => { S.wood += bp.wood; S.stone += bp.stone; S.buildStage = "idle"; showToast("未动工全额撤令，木石已恢复 48 / 32！"); renderAll(); };
+    const c60 = dock.querySelector("#cancel60Btn"); if (c60) c60.onclick = () => { S.wood += (bp.wood - bp.partialWoodUsed); S.stone += (bp.stone - bp.partialStoneUsed); S.buildStage = "idle"; showToast(`半途撤令退未用料，库余变为 ${S.wood} / ${S.stone}！`); renderAll(); };
+    const dn = dock.querySelector("#doneBtn"); if (dn) dn.onclick = () => { S.buildStage = "built"; S.npcReply = null; showToast("🎉 东田新粮仓落成！"); renderAll(); };
+    const rs = dock.querySelector("#resetBtn"); if (rs) rs.onclick = () => { S.wood = D.initialState.wood; S.stone = D.initialState.stone; S.buildStage = "idle"; renderAll(); };
+
+    // Slide-over drawer for the other 7 tabs (keeps left 58% open!)
+    const drawer = document.getElementById("slideDrawer");
+    const isOtherTab = S.kingdomTab !== "build";
+    drawer.classList.toggle("open", isOtherTab);
+    if (isOtherTab) {
+      const tabObj = D.navTabs.find(x => x.id === S.kingdomTab);
+      drawer.innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <strong style="font-size:15px;">${tabObj.icon} ${t(tabObj.title)}</strong>
+          <button class="gbtn sm" id="closeDrawerBtn">返回实景营建</button>
+        </div>
+        <div style="font-size:12.5px;color:var(--ink-soft);line-height:1.6;">${t(tabObj.lead)}</div>
+        <div style="border-top:1px solid rgba(110,80,50,0.2);padding-top:10px;display:flex;flex-direction:column;gap:8px;">
+          ${S.kingdomTab === "economy" ? `
+            <div class="tag ${S.granaryEmpty ? "red" : "green"}">${S.granaryEmpty ? "粮仓被搬空 · 下游断供" : "四环实存链运转正常"}</div>
+            <div style="font-size:12.5px;line-height:1.8;">
+              🌾 东田麦堆：<strong>${D.initialState.wheatField} 捆</strong><br/>
+              🏚️ 城内粮仓：<strong>${S.granaryEmpty ? 0 : (S.buildStage === "built" ? 42 : 24)} 捆</strong><br/>
+              ⚙️ 石磨坊面粉：<strong>${S.granaryEmpty ? 0 : 12} 袋</strong><br/>
+              🥖 城南面包铺：<strong>${S.granaryEmpty ? 1 : S.shopBread} 批</strong>
+            </div>
+            <button class="gbtn danger sm" id="drawerEmptyBtn">${S.granaryEmpty ? "补满粮仓小麦" : "模拟搬空粮仓测试断供"}</button>
+          ` : S.kingdomTab === "diplomacy" ? `
+            <div style="display:flex;align-items:center;gap:10px;">
+              <img src="${D.meta.seals.goldgrain}" style="width:32px;height:32px;image-rendering:pixelated;" alt="" />
+              <div><strong>金穗王国（麦溪渡）</strong><br/><span class="tag ${S.warDeclared ? "red" : "green"}">${S.warDeclared ? "正式交战中" : "中立通商"}</span></div>
+            </div>
+            <button class="gbtn danger" id="drawerWarBtn" ${S.warDeclared ? "disabled" : ""}>${S.warDeclared ? "已签发战书" : "📜 独立签发宣战书"}</button>
+          ` : `
+            <div style="font-size:12.5px;line-height:1.7;">
+              • 国库现银：<strong>${S.treasury} 银币</strong><br/>
+              • 龙脊城常住臣民：<strong>42 人</strong>（月青禾、苏晚禾、石衡等均在城中）<br/>
+              • 东门守军：<strong>10 人</strong>（盾卫 4 · 弓手 3 · 常备哨 3）<br/>
+              • 军库口粮：<strong>60 份</strong>（支持远征精算）
+            </div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              <button class="gbtn primary sm" id="jumpTalkBtn">去当面交谈</button>
+              <button class="gbtn primary sm" id="jumpWheelBtn">开 360° 军令轮盘</button>
+              <button class="gbtn primary sm" id="jumpExpBtn">开远征舆图</button>
+            </div>
+          `}
+        </div>
+      `;
+      drawer.querySelector("#closeDrawerBtn").onclick = () => { S.kingdomTab = "build"; renderBuild(); };
+      const de = drawer.querySelector("#drawerEmptyBtn"); if (de) de.onclick = toggleEmpty;
+      const dw = drawer.querySelector("#drawerWarBtn"); if (dw) dw.onclick = openWarModal;
+      const jt = drawer.querySelector("#jumpTalkBtn"); if (jt) jt.onclick = () => switchScene("talk");
+      const jw = drawer.querySelector("#jumpWheelBtn"); if (jw) jw.onclick = () => switchScene("wheel");
+      const je = drawer.querySelector("#jumpExpBtn"); if (je) je.onclick = () => switchScene("expedition");
+    }
+  }
+
+  /* ==================== SCENE 3: TRUE 360° RADIAL PIE WHEEL ==================== */
+  function polar(cx, cy, r, deg) {
+    const rad = (deg * Math.PI) / 180;
+    return [cx + r * Math.cos(rad), cy + r * Math.sin(rad)];
+  }
+  function sectorPath(cx, cy, rIn, rOut, a0, a1) {
+    const [x1, y1] = polar(cx, cy, rOut, a0);
+    const [x2, y2] = polar(cx, cy, rOut, a1);
+    const [x3, y3] = polar(cx, cy, rIn, a1);
+    const [x4, y4] = polar(cx, cy, rIn, a0);
+    return `M ${x1.toFixed(1)} ${y1.toFixed(1)} A ${rOut} ${rOut} 0 0 1 ${x2.toFixed(1)} ${y2.toFixed(1)} L ${x3.toFixed(1)} ${y3.toFixed(1)} A ${rIn} ${rIn} 0 0 0 ${x4.toFixed(1)} ${y4.toFixed(1)} Z`;
+  }
+
+  function renderWheel() {
+    const sqEl = document.getElementById("wheelSquadPills");
+    sqEl.innerHTML = D.squads.map(sq => `
+      <button class="gbtn sm ${S.selectedSquads.has(sq.id) ? "primary" : ""}" data-sq="${sq.id}">
+        ${sq.icon} ${sq.name}(${sq.count})
+      </button>
+    `).join("") + `<button class="gbtn sm" id="wAllBtn">可调7人</button>`;
+
+    sqEl.querySelectorAll("[data-sq]").forEach(b => {
+      b.onclick = () => {
+        const id = b.dataset.sq;
+        if (S.selectedSquads.has(id) && S.selectedSquads.size > 1) S.selectedSquads.delete(id);
+        else S.selectedSquads.add(id);
+        if (id === "gate" && S.selectedSquads.has("gate")) showToast("注意：已选东门留守常备哨，调离将空出城门岗位！", true);
+        renderWheel();
+      };
+    });
+    document.getElementById("wAllBtn").onclick = () => { S.selectedSquads = new Set(["shield", "archer"]); renderWheel(); };
+
+    const ord = D.fieldOrders.find(o => o.id === S.activeOrder);
+    const svg = document.getElementById("radialSvg");
+    const cx = 230, cy = 230, rIn = 78, rOut = 214, step = 40;
+
+    let html = "";
+    D.fieldOrders.forEach((o, i) => {
+      const startDeg = -110 + i * step + 1.2;
+      const endDeg = -110 + (i + 1) * step - 1.2;
+      const midDeg = (startDeg + endDeg) / 2;
+      const [lx, ly] = polar(cx, cy, 150, midDeg);
+      const isAct = o.id === S.activeOrder;
+      const label = S.oldCopy ? o.label.old.replace("指令：", "") : o.label.human;
+      html += `
+        <g class="wheel-sector ${isAct ? "active" : ""}" data-ord="${o.id}">
+          <path d="${sectorPath(cx, cy, rIn, rOut, startDeg, endDeg)}" />
+          <text x="${lx.toFixed(1)}" y="${(ly - 6).toFixed(1)}" text-anchor="middle" font-size="20">${o.icon}</text>
+          <text x="${lx.toFixed(1)}" y="${(ly + 14).toFixed(1)}" text-anchor="middle" font-size="11.5" font-weight="800">${label}</text>
+        </g>
+      `;
+    });
+
+    // Center crosshair hub
+    html += `
+      <circle cx="${cx}" cy="${cy}" r="68" fill="rgba(28,20,14,0.88)" stroke="#f2a968" stroke-width="2.5" />
+      <line x1="${cx - 10}" y1="${cy - 28}" x2="${cx + 10}" y2="${cy - 28}" stroke="rgba(255,244,218,0.5)" stroke-width="1.5" />
+      <line x1="${cx}" y1="${cy - 38}" x2="${cx}" y2="${cy - 18}" stroke="rgba(255,244,218,0.5)" stroke-width="1.5" />
+      <text x="${cx}" y="${cy + 4}" text-anchor="middle" fill="#ffefc8" font-size="15" font-weight="800">${ord.icon} ${t(ord.label)}</text>
+      <text x="${cx}" y="${cy + 24}" text-anchor="middle" fill="#dcc59e" font-size="11">${ord.short}</text>
+    `;
+    svg.innerHTML = html;
+
+    svg.querySelectorAll(".wheel-sector").forEach(g => {
+      g.onclick = () => { S.activeOrder = g.dataset.ord; renderWheel(); };
+    });
+
+    // Floating squad markers around the edge of 3D vista
+    document.getElementById("wheelTokens").innerHTML = D.squads.map((sq, idx) => {
+      const sel = S.selectedSquads.has(sq.id);
+      const x = sel ? Math.min(86, Math.max(8, ord.targetPos.x + (idx - 0.5) * 7)) : sq.x;
+      const y = sel ? Math.min(82, Math.max(12, ord.targetPos.y - 10 + (idx - 0.5) * 6)) : sq.y - 8;
+      return `<div class="sq-token ${sel ? "sel" : ""}" style="left:${x}%;top:${y}%;">${sq.icon} ${sq.name}</div>`;
+    }).join("");
+
+    document.getElementById("wheelVoiceLine").textContent = `📣 队长应答：「${t(ord.voice)}」`;
+    document.getElementById("wheelReceiptLine").textContent = S.lowRation
+      ? (S.oldCopy ? "口粮耗尽：队伍移速与士气受限。" : "⚠️ 何川急报：队里口粮见底了，请早点派补给或吹号回撤！")
+      : `📋 实时回执：${t(ord.receipt)}`;
+
+    document.getElementById("wheelRationTag").textContent = S.lowRation ? "口粮见底！" : "口粮充足";
+    document.getElementById("wheelRationTag").className = "tag " + (S.lowRation ? "red" : "gold");
+    document.getElementById("wheelLowRationBtn").textContent = S.lowRation ? "恢复口粮" : "模拟口粮见底";
+  }
+
+  /* ==================== SCENE 4: FULL-BLEED MAP EXPEDITION ==================== */
+  function renderExpedition() {
+    document.getElementById("expMapBg").src = D.meta.worldMap;
+    document.getElementById("fpOrange").src = D.meta.seals.dragonhold;
+    document.getElementById("fpWolf").src = D.meta.seals.bandit;
+    document.getElementById("fpWheat").src = D.meta.seals.goldgrain;
+    document.querySelectorAll(".fpin").forEach(p => p.classList.toggle("active", p.dataset.target === S.targetId));
+
+    const target = D.expeditionTargets.find(x => x.id === S.targetId);
+    const days = target.daysOut + target.daysOp + target.daysBack;
+    const blocked = target.needsWar && !S.warDeclared;
+
+    const dipTag = document.getElementById("expDipTag");
+    dipTag.textContent = S.warDeclared ? "金穗王国：🔥 正式交战中" : "金穗王国：🤝 中立通商";
+    dipTag.className = "tag " + (S.warDeclared ? "red" : "green");
+
+    document.getElementById("expTargetCard").innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;">
+        <strong style="font-size:14px;">${target.name} · ${target.faction}</strong>
+        <span class="tag ${blocked ? "red" : "green"}">${target.needsWar && S.warDeclared ? "已宣战 · 可出兵" : target.tag}</span>
+      </div>
+      <div style="font-size:12.5px;line-height:1.55;margin:6px 0;">${t(target.desc)}</div>
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
+        <span style="font-size:11.5px;color:var(--crimson);font-weight:700;">⚠️ ${target.risk}</span>
+        <div style="display:flex;gap:5px;">
+          <button class="gbtn sm ${S.commandMode === "royal" ? "primary" : ""}" id="mRoyalBtn">👑 亲征</button>
+          <button class="gbtn sm ${S.commandMode === "delegate" ? "primary" : ""}" id="mDelBtn">🎖️ 委任沈昭</button>
+        </div>
+      </div>
+    `;
+    document.getElementById("mRoyalBtn").onclick = () => { S.commandMode = "royal"; renderExpedition(); };
+    document.getElementById("mDelBtn").onclick = () => { S.commandMode = "delegate"; renderExpedition(); };
+
+    const actCard = document.getElementById("expActionCard");
+    if (blocked) {
+      actCard.className = "glass-card warn";
+      actCard.innerHTML = `
+        <div style="font-weight:800;font-size:13px;color:var(--crimson);">🛑 须先对金穗王国独立签发战书</div>
+        <div style="font-size:12px;margin:5px 0 9px;line-height:1.5;">${S.oldCopy ? "宣战独立确认，不自动派兵。" : "下了战书就会正式开战（还没发兵，点兵另行签发）。"}</div>
+        <button class="gbtn danger" id="openWarExpBtn">📜 签发独立战书</button>
+      `;
+      actCard.querySelector("#openWarExpBtn").onclick = openWarModal;
+    } else {
+      actCard.className = "glass-card tip";
+      actCard.innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+          <div>
+            <div style="font-weight:800;font-size:13px;color:var(--emerald);">✅ ${S.commandMode === "royal" ? "国王亲征" : "委任队长沈昭"} → ${target.name}</div>
+            <div style="font-size:12px;margin-top:2px;">出征 4 人 / 留守 6 人 · 预计耗粮 <strong>${4 * days} 份</strong>（实存 60 份）</div>
+          </div>
+          <button class="gbtn primary" id="goExpBtn">${S.dispatched ? "⚔️ 已出征" : "🚩 点兵出征"}</button>
+        </div>
+      `;
+      actCard.querySelector("#goExpBtn").onclick = () => {
+        S.dispatched = true;
+        showToast(`大军开赴${target.name}！下方可验算全部 4 个军粮与点名分支。`);
+        renderAll();
+      };
+    }
+
+    const br = D.expeditionBranches.find(b => b.id === S.branchId);
+    document.getElementById("expRationRemainTag").textContent = `实存 ${br.remain}/60`;
+    const bpEl = document.getElementById("expBranchPills");
+    bpEl.innerHTML = D.expeditionBranches.map(b => `
+      <button class="bpill ${S.branchId === b.id ? "active" : ""}" data-br="${b.id}">
+        <div style="font-weight:800;">${b.label}</div>
+        <div style="font-size:10.5px;color:var(--gold);font-family:Consolas,monospace;">耗 ${b.cost} → 结余 ${b.remain}/60</div>
+      </button>
+    `).join("");
+    bpEl.querySelectorAll("[data-br]").forEach(btn => {
+      btn.onclick = () => { S.branchId = btn.dataset.br; S.dispatched = true; renderAll(); };
+    });
+
+    document.getElementById("expRosterWrap").innerHTML = `
+      <div style="font-size:12px;line-height:1.55;font-weight:700;margin-bottom:5px;">「${t(br.headline)}」</div>
+      <table class="rtable">
+        <thead><tr><th>姓名</th><th>状态</th><th>归营记录</th></tr></thead>
+        <tbody>
+          ${br.roster.map(r => `
+            <tr>
+              <td><strong>${r.name}</strong></td>
+              <td><span class="tag ${r.tone === "ok" ? "green" : (r.tone === "warn" ? "gold" : "red")}">${r.state}</span></td>
+              <td>${r.note}</td>
+            </tr>
+          `).join("")}
+        </tbody>
+      </table>
+    `;
+  }
+
+  function toggleEmpty() {
+    S.granaryEmpty = !S.granaryEmpty;
+    S.npcReply = null;
+    showToast(S.granaryEmpty ? "⚠️ 大粮仓被搬空，磨坊与面包铺已断供！" : "✅ 粮仓补满小麦，全城恢复烘烤！", S.granaryEmpty);
+    renderAll();
+  }
+  function openWarModal() {
+    document.getElementById("warModalText").textContent = S.oldCopy
+      ? "确认对金穗王国执行独立宣战事务？本操作不会自动派兵。"
+      : "陛下请三思：盖印后便与金穗王国正式开战！这道文书只下战书、不会自动发兵，点兵出征需您另行签发。";
+    document.getElementById("warModal").classList.add("open");
+  }
+
+  function renderAll() {
+    updateHeader();
+    renderTalk();
+    renderBuild();
+    renderWheel();
+    renderExpedition();
+  }
+
+  document.querySelectorAll(".pnav-btn").forEach(b => b.onclick = () => switchScene(b.dataset.scene));
+  document.getElementById("copyToggle").onclick = () => { S.oldCopy = !S.oldCopy; renderAll(); };
+  document.querySelectorAll(".world-npc[data-npc]").forEach(el => {
+    el.onclick = () => { S.npcId = el.dataset.npc; S.npcReply = null; renderTalk(); };
+  });
+  document.getElementById("hostileBtn").onclick = () => {
+    showToast(S.oldCopy ? "敌对实体拒绝交互，战斗未中断。" : "🐺 绯狼斥候喝骂：「少废话，把钱袋和粮食留下！」（战斗不暂停）", true);
+  };
+  document.getElementById("emptyTestBtn").onclick = toggleEmpty;
+  document.getElementById("closeMemBtn").onclick = () => { S.memOpen = false; renderTalk(); };
+  document.getElementById("wheelLowRationBtn").onclick = () => { S.lowRation = !S.lowRation; renderWheel(); };
+  document.querySelectorAll(".fpin").forEach(p => p.onclick = () => { S.targetId = p.dataset.target; renderExpedition(); });
+  document.getElementById("cancelWarBtn").onclick = () => document.getElementById("warModal").classList.remove("open");
+  document.getElementById("confirmWarBtn").onclick = () => {
+    S.warDeclared = true;
+    document.getElementById("warModal").classList.remove("open");
+    showToast("🔥 战书已签发！与金穗正式开战（尚未发兵，点兵另行签发）。", true);
+    renderAll();
+  };
+
+  window.addEventListener("keydown", (e) => {
+    if (S.scene === "build" && (e.key === "r" || e.key === "R")) { S.rotation = (S.rotation + 1) % 4; renderBuild(); }
+    if (S.scene === "wheel" && e.key >= "1" && e.key <= "9") {
+      const o = D.fieldOrders[Number(e.key) - 1]; if (o) { S.activeOrder = o.id; renderWheel(); }
+    }
+  });
+
+  renderAll();
+})();
+</script>
+</body>
+</html>

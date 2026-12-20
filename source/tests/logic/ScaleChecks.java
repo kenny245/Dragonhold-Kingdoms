@@ -9,6 +9,9 @@ import java.util.zip.GZIPOutputStream;
 /** Compiles against the public 1.2.2 API and runs unchanged against both JARs.
  * Measure only the strategic watch. No Minecraft classes, graphics or disk IO. */
 public final class ScaleChecks {
+    // The same harness also runs against the old comparison JAR. Only the
+    // P5 entrypoint binds external suppliers to the new stores.
+    static java.util.function.BiFunction<Expanse,Survey,Runnable> source=(m,g)->()->{};
     static final Gson G=new Gson();
     private static int[] measure(Expanse m)throws Exception{
         var bytes=G.toJson(m).getBytes(StandardCharsets.UTF_8);
@@ -19,9 +22,11 @@ public final class ScaleChecks {
     public static void main(String[] args)throws Exception{
         var g=OldBehaviour.survey();
         var warm=OldBehaviour.create(g,1);
-        for(int n=0;n<4000;n++)warm.advance(g,k->false,true);
+        var initial=source.apply(warm,g);
+        for(int n=0;n<4000;n++){initial.run();warm.advance(g,k->false,true);}
         measure(warm);
         var m=OldBehaviour.create(g,1);
+        var supply=source.apply(m,g);
         long[] batches=new long[200];
         // Optional attribution only. Counter reads happen outside the measured
         // watch loop. On Windows the CPU timer can have coarse tick resolution.
@@ -34,7 +39,7 @@ public final class ScaleChecks {
             long gc=diagnose?collectors.stream().mapToLong(java.lang.management.GarbageCollectorMXBean::getCollectionTime).sum():0;
             long thread=diagnose?cpu.getCurrentThreadCpuTime():0;
             long start=System.nanoTime();
-            for(int i=0;i<100;i++)m.advance(g,k->false,true);
+            for(int i=0;i<100;i++){supply.run();m.advance(g,k->false,true);}
             batches[block]=System.nanoTime()-start;
             if(diagnose){
                 cpuTime+=cpu.getCurrentThreadCpuTime()-thread;

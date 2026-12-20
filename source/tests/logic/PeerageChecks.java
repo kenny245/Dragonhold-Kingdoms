@@ -38,7 +38,8 @@ final class PeerageChecks {
         ok(host.men==15&&host.men==active.realms[2].men,"fort still supports the national roster after a grant");
         ok(local.local.wood==40,"one timber for maintenance, no future castle income");
         var world=OldBehaviour.create(FrontierChecks.geo,1);
-        for(int i=0;i<1000;i++)world.advance(FrontierChecks.geo,k->false,true);
+        var supply=new Provisioning(world,FrontierChecks.geo);
+        for(int i=0;i<1000;i++){supply.deliver(world);world.advance(FrontierChecks.geo,k->false,true);}
         world.validate();
         long count=world.towns.stream().filter(s->s.lord!=0).count();
         ok(count>0&&world.towns.stream().noneMatch(s->s.builder==0&&s.lord!=0),"only neighbours appoint automatically");

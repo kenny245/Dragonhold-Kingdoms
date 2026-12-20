@@ -37,6 +37,12 @@ public final class ForgeCheck {
             if(phase.startsWith("crownPriorMarket"))PriorMarket.run(new Scenario(server,w),phase);
             else if(phase.startsWith("crownTrade"))TradeWorld.run(new Scenario(server,w),phase);
             else switch(phase){
+                case "living" -> LivingChecks.run(new Scenario(server,w));
+                case "crownMine" -> MineChecks.run(new Scenario(server,w));
+                case "crownHarvest" -> HarvestChecks.run(new Scenario(server,w));
+                case "crownStores" -> ProvisionChecks.run(new Scenario(server,w));
+                case "crownWorks" -> BuildingChecks.run(new Scenario(server,w));
+                case "crownTalk" -> ParleyChecks.run(new Scenario(server,w));
                 case "discoveries" -> DiscoveryChecks.run(w);
                 case "homeTrade","homeTradeice","homeTradeBack" -> HomeTrade.run(new Scenario(server,w),phase);
                 case "cityAssets" -> CityChecks.assets();

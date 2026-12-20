@@ -21,6 +21,7 @@ final class Census extends SavedData {
     private final Map<Integer,Integer> generations=new HashMap<>();
     final ResidentIndex index=new ResidentIndex();
     final ShopSites shops=new ShopSites();
+    People people=new People();
     // A district address is independent of numeric legacy and migrant slots.
     private record Lease(UUID person,long lost){}
     private final Map<String,Lease> leases=new TreeMap<>();
@@ -83,7 +84,7 @@ final class Census extends SavedData {
             UUID id=e.getKey();
             // A partial live set (for instance a dimension still loading)
             // can establish presence, but cannot establish a vacancy.
-            if(!snapshot.archived.contains(id))certain=false;
+            if(!snapshot.archived.contains(id)){certain=false;continue;}
             int k=registered(key,id);
             if(k<0)k=hint.resolve(site,beds);
             if(k<0||!settled.get(k)||empty.containsKey(k)||homes.containsKey(k)&&!id.equals(homes.get(k))){
@@ -154,13 +155,23 @@ final class Census extends SavedData {
         homes.remove(k);empty.put(k,now);setDirty();
         return true;
     }
+    int unverifiedAt(int site){
+        int count=0;
+        for(int k=settled.nextSetBit(0);k>=0;k=settled.nextSetBit(k+1)){
+            int at=ResidentIndex.fixed(k)?k/ResidentIndex.STRIDE:ResidentIndex.border(k)?Justice.FRONTIER+(k-512)/8:-1;
+            if(at==site&&unknown(k))count++;
+        }
+        return count;
+    }
     boolean unknown(){
         for(int s=settled.nextSetBit(0);s>=0;s=settled.nextSetBit(s+1))
             if((ResidentIndex.fixed(s)||ResidentIndex.border(s))&&unknown(s))return true;
         return false;
     }
-    void completeIndex(Map<Integer,UUID> living){
+    void completeIndex(Map<Integer,UUID> living){completeIndex(living,Set.of());}
+    void completeIndex(Map<Integer,UUID> living,Set<Integer> unresolved){
         for(int k=settled.nextSetBit(520);k>=0;k=settled.nextSetBit(k+1)){
+            if(unresolved.contains(k)){unverified=true;continue;}
             if(!ResidentIndex.border(k)||homes.containsKey(k)||empty.containsKey(k))continue;
             if(living.containsKey(k))homes.put(k,living.get(k));
             else empty.put(k,0L);
@@ -252,6 +263,17 @@ final class Census extends SavedData {
         var roster=BookIO.list(tag,"Readers",Tag.TAG_COMPOUND);
         for(int i=0;i<roster.size();i++)d.welcomed.add(roster.getCompound(i).getUUID("Id"));
         d.loadResidents(tag);
+        if(tag.contains("People")){
+            BookIO.require(tag,Tag.TAG_BYTE_ARRAY,"People");
+            var data=BookIO.json(tag.getByteArray("People"),1,"records","sequence");
+            for(var entry:data.getAsJsonArray("records")){
+                var p=BookIO.object(entry,"id","source","site","epoch","last","died","health","body","memory");
+                BookIO.object(p.get("body"),"energy","stamina","fatigue","pain","shock","stress","reward","lonely");
+                BookIO.object(p.get("memory"),"friends","recent");
+            }
+            d.people=BookIO.JSON.fromJson(data,People.class);
+            d.people.rebuild();
+        }
         if(tag.contains("DistrictEdition")||tag.contains("Lots")){
             BookIO.require(tag,Tag.TAG_INT,"DistrictEdition");
             var lots=BookIO.list(tag,"Lots",Tag.TAG_COMPOUND);
@@ -290,6 +312,7 @@ final class Census extends SavedData {
         tag.putInt("DistrictEdition",1);
         tag.put("Lots",lots);
         shops.write(tag);
+        tag.putByteArray("People",BookIO.JSON.toJson(people).getBytes(java.nio.charset.StandardCharsets.UTF_8));
         return tag;
     }
     long visited(){return seen.isEmpty()?0L:seen.toLongArray()[0];}
@@ -313,6 +336,9 @@ final class Census extends SavedData {
     boolean present(int slot){return settled.get(slot);}
     private static final String[] FIRST={"诺","塞","米","莱","科","亚","罗","梅","赫","卡","薇","戴","塔","维","安","迦","艾","乔","马","路","露","雷","希","海","伊","佐","菲","凯","霍","莉","加"};
     private static final String[] LAST={"恩","莉","斯","安","恩娜","尔","缇","勒","米尔","娜","瑟","兰","德","尔莎","昂","文","奥","洛","蕾","伊","尔曼","拉","因","维尔","塔","雅","森","恩达","迪","莉娅","雅娜"};
+    static String freshName(UUID id){
+        return FIRST[Math.floorMod(id.hashCode(),FIRST.length)]+LAST[Math.floorMod(id.hashCode()/FIRST.length,LAST.length)];
+    }
     boolean house(ServerLevel w,Site p,Blueprint.Bed b,int i){
         if(p.house()==0)return false;
         if(p.districts()){
@@ -345,7 +371,7 @@ final class Census extends SavedData {
            PoiTypes.forState(w.getBlockState(job)).filter(station).isEmpty())return false;
         var poi=w.getPoiManager();
         if(!poi.existsAtPosition(PoiTypes.HOME,home)||!poi.exists(job,station))return false;
-        var v=EntityType.VILLAGER.create(w);
+        var v=Human.create(w);
         if(v==null)return false;
         v.moveTo(pos.getX()+.5,pos.getY(),pos.getZ()+.5,p.turn()*90,0);
         v.setVillagerData(new VillagerData(VillagerType.byBiome(w.getBiome(pos)),role,1));

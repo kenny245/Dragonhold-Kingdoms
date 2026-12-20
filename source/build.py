@@ -7,7 +7,7 @@ LIB=Path(os.environ.get("MC_HOME",ROOT.parent/'.minecraft')).resolve()/'librarie
 MC=LIB.parent
 ID=os.environ.get('DK_INSTANCE','1.20.1-Forge-Dragonhold')
 INST=MC/'versions'/ID
-VERSION='1.2.54'
+VERSION='1.3.0'
 JAR='DragonholdKingdoms-'+VERSION+'-forge-1.20.1.jar'
 JDK=Path(os.environ['JAVA_HOME'])/'bin' if os.environ.get('JAVA_HOME') else Path()
 MCP='1.20.1-20230612.114412'
@@ -229,7 +229,7 @@ def validate(jar):
         if not {'CourtPrice','LocalGossip','SurfaceSpacing','TradeCheck','VillageSites','StreetCover'}.issubset(mixins['mixins']):raise ValueError('Missing runtime hooks')
         if ('version="'+VERSION+'"') not in z.read('META-INF/mods.toml').decode():raise ValueError('Wrong release version')
         for c in ('Court','Justice','CourtBook','Reputation','Response','GuardOrder','Quote','Market','Territory',
-                  'mixin/CourtPrice','mixin/LocalGossip','mixin/TradeCheck','Mandate','client/Standing','BookIO','Chronicle','Charter','Expanse','Watch','Ledger','Masonry','Causeway','Pioneer','Labour','Frontier','Muster','Claims','ResidentIndex','Census','Landmarks','Retainer','client/FrontierBook'):
+                  'mixin/CourtPrice','mixin/LocalGossip','mixin/TradeCheck','Mandate','client/Standing','BookIO','Chronicle','Charter','Expanse','Watch','Ledger','Masonry','Causeway','People','Labour','Frontier','Muster','Claims','ResidentIndex','Census','Landmarks','Human','client/FrontierBook'):
             if f'realm/kingdoms/{c}.class' not in files:raise ValueError('Missing '+c)
         if 'assets/dragonkingdoms/textures/gui/marches.png' not in files:raise ValueError('Missing regional chart')
     print('Verified 11 flags, 24 original sites, 814 terrain tiles, 8 progressive towns, 84 identities and 348 outfits')

@@ -1,13 +1,13 @@
 modLoader="javafml"
 loaderVersion="[47,48)"
-license="MIT"
+license="MITNC-1.0"
 [[mods]]
 modId="dragonkingdoms"
 version="@VERSION@"
 displayName="龙冠诸国 | Dragonhold Kingdoms"
 authors="Dragonhold"
-description='''Seven crowns, three free companies and the orange banner of Dragonhold.
-山海之间，诸城各有其旗。见证、报信、追捕、赈济与橙旗民心。创建世界可选「龙冠新境」，默认地形开启生成结构。J 打开图志，Tab 看拓境，R 查看声望。'''
+description='''Living Realms · Meet the people of seven crowns. Follow a harvest from the fields to the stalls, govern your towns and lead an expedition. J opens the realm, K starts a conversation, V commands your company.
+众生 · 晨起下田，暮归成家。走进七国的市集，跟一趟粮车，或带队出征。J 王国总览，K 当面交谈，V 阵前军令。旧世界请先备份，用 1.3 迁移工具生成副本。'''
 [[dependencies.dragonkingdoms]]
 modId="minecraft"
 mandatory=true

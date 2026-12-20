@@ -9,7 +9,7 @@ public final class Expanse {
     public static final int OPEN=0,DRAGON=1,OBSTRUCTED=2,PRIVATE=3,ALARM=4,SIEGE=5,CREW=6,TERRAIN=7,UNLOADED=8,INVALID_WORK=9,UNCERTAIN=10;
     public static final String UNCERTAIN_REASON="保护记录不足，暂无法核实";
     public static final int PERIOD=1200, DAY=20, CAP=4, LIMIT=32, FIRST_EDITION=2,
-        GOVERNMENT_EDITION=20, EDITION=GOVERNMENT_EDITION;
+        GOVERNMENT_EDITION=20, ARMY_EDITION=21, EDITION=ARMY_EDITION;
     public static final String[] RANK={"移民队","营地","农庄","工坊","村镇","关寨","城堡"};
     public static final String[] WORK={"移民抵达","设营","垦田","建工坊","筑民居","修城防","建城堡"};
     public static final String[] SEASONS={"播种季","盛夏","丰收季","霜降季"};
@@ -27,6 +27,7 @@ public final class Expanse {
     public Realm[] realms=new Realm[8];
     Annals[] annals=new Annals[8];
     Diplomacy diplomacy=new Diplomacy();
+    Army army=new Army();
     public List<Town> towns=new ArrayList<>();
     public List<Battle> wars=new ArrayList<>();
     public List<Journey> journeys=new ArrayList<>();
@@ -74,14 +75,140 @@ public final class Expanse {
     /** Royal and local public stores use the same costs, capacity and units. */
     public static class Stores {
         private static final int GRAIN_CAP=350,WOOD_CAP=340,STONE_CAP=330,GOLD_CAP=550;
+        // Public balances are available units. A reservation is still physically in
+        // the store but is no longer spendable by another order (including meals).
         public int grain,wood,stone,treasury;
-        public boolean empty(){return grain==0&&wood==0&&stone==0&&treasury==0;}
+        private Map<String,int[]> reserved=new LinkedHashMap<>();
+        private Map<String,Long> collection=new LinkedHashMap<>();
+        private long serial;
+        final Warehouse warehouse=new Warehouse();
+        private List<String> receipts=new ArrayList<>();
+        public long revision(){return serial;}
+        public List<String> history(){return Collections.unmodifiableList(receipts);}
+        void record(String reason){
+            if(receipts.size()>=24)receipts.remove(0);
+            receipts.add(++serial+" "+reason);
+        }
+        public boolean empty(){return grain==0&&wood==0&&stone==0&&treasury==0&&reserved.isEmpty();}
         public String balance(){return "粮 "+grain+"  木 "+wood+"  石 "+stone+"  金 "+treasury;}
         public int amount(int role){
             return switch(role){case 1->grain;case 2->wood;case 3->stone;default->treasury;};
         }
+        public int held(int role){
+            int total=0;
+            if(role>=1&&role<=3)for(int[] batch:reserved.values())total+=batch[role-1];
+            return total;
+        }
+        public int physical(int role){return amount(role)+held(role);}
+        boolean reservedRations(String ticket,int amount){
+            return amount>0&&Arrays.equals(reserved.get(ticket),new int[]{amount,0,0});
+        }
+        private boolean enough(int food,int timber,int rock){
+            return food>=0&&timber>=0&&rock>=0&&food<=grain&&timber<=wood&&rock<=stone;
+        }
+        /** One server-thread transaction. A failed withdrawal never mutates a slot. */
+        public boolean issue(int food,int timber,int rock,String reason){
+            if(!enough(food,timber,rock)||reason==null||reason.isBlank())return false;
+            if((food|timber|rock)==0)return true;
+            receive(1,-food);receive(2,-timber);receive(3,-rock);
+            record(reason+"  粮 -"+food+" 木 -"+timber+" 石 -"+rock);
+            return true;
+        }
+        /** Returns actual intake. The sender must keep the entire unaccepted tail. */
+        public int accept(int role,int count,String reason){
+            if(role<1||role>4||count<=0||reason==null||reason.isBlank())return 0;
+            int accepted=Math.min(room(role),count);
+            if(accepted<=0)return 0;
+            receive(role,accepted);
+            record(reason+"  "+"粮木石金".charAt(role-1)+" +"+accepted);
+            return accepted;
+        }
+        public boolean reserve(String ticket,int food,int timber,int rock){
+            if(ticket==null||ticket.isBlank()||ticket.length()>128)return false;
+            int[] batch={food,timber,rock},prior=reserved.get(ticket);
+            if(prior!=null)return Arrays.equals(prior,batch);
+            if((food|timber|rock)==0||!enough(food,timber,rock))return false;
+            grain-=food;wood-=timber;stone-=rock;
+            reserved.put(ticket,batch);
+            record("预留 "+ticket+"  粮 "+food+" 木 "+timber+" 石 "+rock);
+            return true;
+        }
+        boolean canCollect(String ticket,Warehouse.Bay bay){
+            int[] need=reserved.get(ticket);
+            if(need==null||bay.broken||!warehouse.bays.contains(bay))return false;
+            for(int i=1;i<=3;i++){
+                int total=need[i-1];
+                for(var e:collection.entrySet())if(e.getValue()==bay.at&&!e.getKey().equals(ticket))
+                    total+=reserved.get(e.getKey())[i-1];
+                if(total>warehouse.at(this,bay,i))return false;
+            }
+            return true;
+        }
+        boolean bind(String ticket,Warehouse.Bay bay){
+            if(!canCollect(ticket,bay))return false;
+            collection.put(ticket,bay.at);return true;
+        }
+        List<String> claimsAt(long pos){
+            return collection.entrySet().stream().filter(e->e.getValue()==pos).limit(12).map(Map.Entry::getKey).toList();
+        }
+        String reservation(String ticket){
+            return reserved.containsKey(ticket)?Arrays.toString(reserved.get(ticket)):"-";
+        }
+        boolean pendingAt(long pos){return collection.containsValue(pos);}
+        public boolean collect(String ticket,String reason){
+            if(reason==null||reason.isBlank())return false;
+            Long source=collection.get(ticket);
+            if(source!=null){
+                var bay=warehouse.find(source);
+                if(bay==null||!canCollect(ticket,bay))return false;
+                warehouse.collected(bay,reserved.get(ticket));
+                collection.remove(ticket);
+            }
+            int[] batch=reserved.remove(ticket);
+            if(batch==null)return false;
+            for(int i=1;i<=3;i++)warehouse.reconcile(this,i);
+            record(reason+" "+ticket+"  粮 -"+batch[0]+" 木 -"+batch[1]+" 石 -"+batch[2]);
+            return true;
+        }
+        int bound(long bay,int item){
+            int units=0;
+            for(var e:collection.entrySet())if(e.getValue()==bay)units+=reserved.get(e.getKey())[item-1];
+            return units;
+        }
+        void revoke(long bay,int item,int count,int remaining){
+            // A forced local removal first displaces that depot's orders,
+            // then any unsecured promises. Other bound depots keep their goods.
+            int excess=bound(bay,item)-remaining;
+            if(excess>0)for(String ticket:new ArrayList<>(collection.keySet())){
+                if(collection.get(ticket)!=bay)continue;
+                int units=reserved.get(ticket)[item-1];
+                if(units==0)continue;
+                release(ticket);
+                if((excess-=units)<=0)break;
+            }
+            if(amount(item)>=count)return;
+            for(String ticket:new ArrayList<>(reserved.keySet())){
+                if(!collection.containsKey(ticket)&&reserved.get(ticket)[item-1]>0)release(ticket);
+                if(amount(item)>=count)return;
+            }
+        }
+        public boolean release(String ticket){
+            int[] batch=reserved.remove(ticket);
+            if(batch==null)return false;
+            collection.remove(ticket);
+            grain+=batch[0];wood+=batch[1];stone+=batch[2];
+            record("解订 "+ticket);
+            return true;
+        }
         boolean fund(int step){return grain>=FOOD[step]+6&&wood>=WOOD[step]&&stone>=ROCK[step];}
-        void pay(int step){grain-=FOOD[step];wood-=WOOD[step];stone-=ROCK[step];}
+        void pay(int step){
+            if(!issue(FOOD[step],WOOD[step],ROCK[step],WORK[step]))throw new IllegalStateException("Unfunded plan");
+        }
+        void spend(int role,int quantity,String reason){
+            if(role<1||role>4||quantity<0||quantity>amount(role))throw new IllegalStateException("Invalid withdrawal");
+            if(quantity==0)return;
+            receive(role,-quantity);record(reason+"  "+"粮木石金".charAt(role-1)+" -"+quantity);
+        }
         public int need(int step){
             if(grain<FOOD[step]+6)return 1;
             if(wood<WOOD[step])return 2;
@@ -89,23 +216,29 @@ public final class Expanse {
             return 0;
         }
         int room(int role){
-            return switch(role){case 1->GRAIN_CAP-grain;case 2->WOOD_CAP-wood;case 3->STONE_CAP-stone;default->GOLD_CAP-treasury;};
+            return switch(role){case 1->GRAIN_CAP;case 2->WOOD_CAP;case 3->STONE_CAP;default->GOLD_CAP;}-physical(role);
         }
         void receive(int role,int amount){
+            if(role<1||role>4||amount>room(role)||amount< -amount(role))throw new IllegalStateException("Invalid balance");
             switch(role){
                 case 1->grain+=amount;
                 case 2->wood+=amount;
                 case 3->stone+=amount;
                 default->treasury+=amount;
             }
-        }
-        void trim(){
-            grain=clip(grain,0,GRAIN_CAP);wood=clip(wood,0,WOOD_CAP);stone=clip(stone,0,STONE_CAP);
-            treasury=clip(treasury,0,GOLD_CAP);
+            if(amount<0)warehouse.reconcile(this,role);
         }
         boolean valid(){
+            if(warehouse==null||serial<0||receipts==null||receipts.size()>24||reserved==null||reserved.size()>1020||
+                collection==null||!reserved.keySet().containsAll(collection.keySet())||collection.containsValue(null))return false;
+            for(var entry:reserved.entrySet()){
+                int[] batch=entry.getValue();
+                if(entry.getKey()==null||entry.getKey().isBlank()||entry.getKey().length()>128||
+                    batch==null||batch.length!=3||(batch[0]|batch[1]|batch[2])==0)return false;
+                for(int n:batch)if(n<0||n>GRAIN_CAP)return false;
+            }
             for(int job=1;job<=4;job++)if(amount(job)<0||room(job)<0)return false;
-            return true;
+            return warehouse.valid(this);
         }
     }
     public static final class Realm extends Stores {
@@ -113,6 +246,7 @@ public final class Expanse {
         public int foodNet,woodNet,rockNet,forage,harvest,levy,loss,explored,nextMission,missions,received,damaged,lostCrews;
         public String delivery="";
         public Peerage peers;
+        public final Outfarm outfarm=new Outfarm();
         // Gson must run field initializers when loading a pre-1.2.1 treasury.
         private Realm(){}
         Realm(int type){
@@ -121,21 +255,30 @@ public final class Expanse {
             stone=45+(id==2||id==7?18:0);men=13+id%3;home=30+id%6;
             treasury=42;next=(id+1)%4;
         }
-        @Override void trim(){
-            super.trim();men=clip(men,0,45);home=clip(home,12,48);
+        private int lastFood=-1,lastWood,lastStone;
+        void closeWatch(){
+            men=clip(men,0,45);home=clip(home,12,48);
+            if(lastFood>=0){foodNet=grain-lastFood;woodNet=wood-lastWood;rockNet=stone-lastStone;}
+            else foodNet=woodNet=rockNet=0;
+            lastFood=grain;lastWood=wood;lastStone=stone;
         }
     }
     /** At most one open lot per local trade. The last receipt stays until
      * that trade works again. Workers are temporary views of these lots. */
     public static final class LocalLoad {
-        private static final int UNITS=2;
+        private static final int LEGACY_UNITS=2;
         public enum State { EMPTY, IN_TRANSIT, FULL, RECEIVED, LOST }
         public int job,source=-1,owner=-1,amount;
+        int[] cargo;
+        int signed,planted;
+        long replant;
+        UUID carrier;
+        int aboard(){return cargo==null?amount-signed:Arrays.stream(cargo).sum();}
         public State state=State.EMPTY;
         private LocalLoad(){}
         LocalLoad(int job){this.job=job;}
         LocalLoad(int job,int house){
-            this(job);source=owner=house;amount=UNITS;state=State.IN_TRANSIT;
+            this(job);source=owner=house;amount=LEGACY_UNITS;state=State.IN_TRANSIT;
         }
         public boolean pending(){return state==State.IN_TRANSIT||state==State.FULL;}
         public boolean needsTransfer(int crown){return pending()&&owner!=crown;}
@@ -152,7 +295,13 @@ public final class Expanse {
         boolean valid(int lane,Town t){
             if(job!=lane||state==null)return false;
             if(state==State.EMPTY)return source==-1&&owner==-1&&amount==0;
-            return amount==UNITS&&source>=0&&source<8&&owner>=0&&owner<8&&
+            if(cargo!=null){
+                if(cargo.length!=Warehouse.GOODS||carrier==null||signed<0||signed>amount||amount<1||amount>128||
+                    cargo[0]!=0||cargo[4]!=0)return false;
+                for(int n:cargo)if(n<0||n>64)return false;
+                if(planted<0||planted>1||aboard()+signed+planted!=amount||pending()&&aboard()==0||state==State.RECEIVED&&aboard()!=0)return false;
+            }else if(amount!=LEGACY_UNITS)return false;
+            return source>=0&&source<8&&owner>=0&&owner<8&&
                 t.made>=(job==1?2:3)&&(!pending()||!t.fallen())&&(state!=State.RECEIVED||t.hauls>0);
         }
     }
@@ -165,6 +314,16 @@ public final class Expanse {
             layout=continent?latest(builder):0;
         }
         static int latest(int builder){return builder>=1&&builder<=7?1:0;}
+        // An old charter retains independent planning (0). A player-pinned
+        // settlement starts under direct rule (2). Limited rule (1) can
+        // fund only approved basic ranks, until this allowance runs out.
+        public boolean pinned;
+        public int purpose,autonomy,allowance,permittedRanks,commission;
+        public int nextBill(){return stage<1||stage>=6?0:WOOD[stage+1]+ROCK[stage+1];}
+        public boolean permitsRank(){
+            if(occupier!=0||autonomy==0||stage<1||commission==stage+1)return true;
+            return autonomy==1&&stage<4&&(permittedRanks&(1<<(stage+1)))!=0&&nextBill()<=allowance;
+        }
         public int lord; // 0 = administered by the Crown. Never a flag.
         public int seal;
         public Stores local=new Stores();
@@ -260,6 +419,7 @@ public final class Expanse {
         public boolean virgin(){return !surveyed&&made==0&&cursor==0;}
         public boolean awaitingSite(){return frozen&&reroutes>0&&virgin()&&!invalidWork()&&stage>0;}
         public String siteMessage(){
+            if(pinned)return name+"钉选原址 "+x+" / "+z+(frozen?" 受阻，等待复核："+reason:"。");
             return name+(frozen?"原址因"+reason+"不适用，暂无合适地块，原队将继续选址。":"已重新选址，目的地已更新至 "+x+" / "+z+"。");
         }
         public boolean held(int dx,int dz){
@@ -278,9 +438,11 @@ public final class Expanse {
         private int interpolate(int a,int b,int now){return stage>0?b:a+(b-a)*clip(now-turns,0,Math.max(1,due-turns))/Math.max(1,due-turns);}
         public int people(){return fallen()?0:residents;}
         public int provision(){return 20+4*people();}
+        int fieldLoss,garrison;
+        boolean fieldControl;
         public int standing(){
             int rank=facilities();
-            return rank==0?0:Math.max(0,rank+order/25-(detached()?1:0));
+            return rank==0?0:garrison+(fieldControl?0:Math.max(0,rank+order/25-(detached()?1:0)-fieldLoss));
         }
         public boolean detached(){return service!=null&&service.away;}
         public int zone(){
@@ -292,7 +454,7 @@ public final class Expanse {
             if(awaitingSite())return "待改址 · 原址";
             if(stage<1)return label(stage);
             int rank=facilities();
-            if(!surveyed&&rank>0)return "远方推演 · "+label(rank);
+            if(!surveyed&&rank>0)return "远地来报 · "+label(rank);
             String built=rank==0?"尚未设营":"已建"+label(rank);
             return rank<stage?built+" · 计划"+label(stage):built;
         }
@@ -300,7 +462,8 @@ public final class Expanse {
     /** Two named positions on each expedition. Absence of the local proxy is never a death. */
     public static final class Journey {
         public int id,house,role,base,fromX,fromZ,toX,toZ,start,arrival,finish,amount;
-        public int lostMask,load=-1,salvaged;
+        public int lostMask,load=-1,salvaged,supplier=-1,signed;
+        public boolean waiting;
         public int cargoX,cargoY,cargoZ;
         public long claimUntil;
         public float[] vitality=new float[2];
@@ -311,7 +474,7 @@ public final class Expanse {
         public int carrying(){
             if(survivors()==0)return 0;
             int all=Math.max(0,load<0?amount:load);
-            return survivors()==2||salvaged!=0?all:all/2;
+            return Math.max(0,(survivors()==2||salvaged!=0?all:all/2)-signed);
         }
         public boolean loss(int slot,int turn,int x,int y,int z,long now){
             if(!alive(slot))return false;
@@ -337,6 +500,7 @@ public final class Expanse {
      * the vanguard. At the gate the rear ranks may replace them, never a dead slot.
      * Old 'field' flags recorded appearances, not casualties, and are intentionally ignored. */
     public static final class Battle {
+        int marchId,provisions,lastWitness=-1;
         public int id,attacker,defender,destination,x,z,start,arrival,finish,force,local,gone,foes;
         public int[] deadMask=new int[2];
         public float[] vitality=new float[32];
@@ -344,6 +508,7 @@ public final class Expanse {
         public long[] lastAt;
         public int chargedA,chargedD,posts=-1,civilians,woodUsed=-1,stoneUsed=-1;
         public String costLine(){
+            if(attacker==0&&marchId>0)return "随军粮 "+provisions;
             return "粮20 金7"+(woodUsed<0?"":(" 木"+woodUsed+" 石"+stoneUsed));
         }
         public boolean reserveCalled;
@@ -479,8 +644,9 @@ public final class Expanse {
         public final String label;
         Launch(String value){label=value;}
     }
-    private Launch preparation(Realm r){
-        if(!departures(r.id))return r.id==0&&!charter?Launch.UNSIGNED:Launch.BLOCKED;
+    private Launch preparation(Realm r){return preparation(r,false);}
+    private Launch preparation(Realm r,boolean signed){
+        if(!departures(r.id)&&!(signed&&r.id==0&&accepts()))return r.id==0&&!charter&&!signed?Launch.UNSIGNED:Launch.BLOCKED;
         if(r.launches>=CAP||towns.size()>=LIMIT)return Launch.LIMIT_REACHED;
         if(turn<r.next)return Launch.WAIT;
         if(!r.fund(1))return Launch.SUPPLIES;
@@ -506,9 +672,22 @@ public final class Expanse {
         if((next.status==Launch.NO_SITE||next.status==Launch.SCOUTING)&&(r.id!=0||r.launches>0))
             r.next=world.scouting?turn+1:turn+8;
         if(next.status!=Launch.READY)return next.status;
-        var d=next.location;
+        return launch(world,r,next.location,0,0);
+    }
+    // A one-off royal charter is independent of the old automatic charter
+    // switch. It still uses the same supply, population and distance gates.
+    Launch pin(Survey world,IntPredicate veto,int x,int z,int purpose,int facing,boolean sign){
+        if(purpose<1||purpose>3||facing<0||facing>3)return Launch.NO_SITE;
+        var status=preparation(realms[0],true);
+        if(status!=Launch.READY)return status;
+        var found=world.exact(this,x,z,veto);
+        if(found==null)return Launch.NO_SITE;
+        return sign?launch(world,realms[0],found,purpose,facing):Launch.READY;
+    }
+    private Launch launch(Survey world,Realm r,Survey.Discovery d,int purpose,int facing){
         Town t=new Town(r.id,continent);t.id=towns.size()+1;
         assign(world,t,d,r.id);
+        if(purpose!=0){t.pinned=true;t.purpose=purpose;t.autonomy=2;t.azimuth=facing;}
         towns.add(t);r.launches++;
         r.next=turn+12+4*r.launches+dice(world,483+r.id,8)+(r.id==0?(loyalty>=85?-4:loyalty<55?8:0):0);
         travelled++;
@@ -517,6 +696,10 @@ public final class Expanse {
     }
     public String unsuitable(Survey world,Town t,String why,IntPredicate veto){
         if(!t.virgin()||t.invalidWork()||t.awaitingSite()||t.stage<1)return null;
+        if(t.pinned){
+            t.frozen=true;t.reason=why;t.frozenX=t.x;t.frozenY=t.y;t.frozenZ=t.z;
+            return t.name+"原址受阻，等待复核："+why;
+        }
         rejected.add(t.tile());t.reroutes++;t.reason=why;
         if(!relocate(world,t,veto)){
             t.frozen=true;
@@ -527,6 +710,7 @@ public final class Expanse {
     /** Retain the same charter, households, paid rank and work history.
      * A failed search neither rejects another tile nor creates a new party. */
     private boolean relocate(Survey world,Town t,IntPredicate veto){
+        if(t.pinned)return false;
         int main=t.fallen()?t.builder:t.occupier;
         t.relocating=true;
         var d=world.seek(this,main,t.id,veto);
@@ -557,11 +741,20 @@ public final class Expanse {
     boolean canCollect(Town t){
         return town(t.id)==t&&!t.invalidWork()&&!t.fallen()&&t.made>=2&&active(t.occupier)&&contest(t.id)==null;
     }
-    /** Called on the server thread after a successful cut. A new lot replaces
-     * only a closed receipt. Stale references (even from before a reload) fail. */
+    /** Historical two-unit waybill constructor retained for upgrade fixtures.
+     * Production always calls load with the actual stacks returned by the cut. */
     LocalLoad harvested(Town t,int job){
         if(!canCollect(t)||job<1||job>3||job>1&&t.made<3||t.loads[job-1].pending())return null;
         return t.loads[job-1]=new LocalLoad(job,t.occupier);
+    }
+    LocalLoad load(Town t,int job,int[] actual,UUID carrier,long replant){
+        if(!canCollect(t)||job<1||job>3||job>1&&t.made<3||t.loads[job-1].pending()||
+                actual.length!=Warehouse.GOODS||carrier==null)return null;
+        int n=Arrays.stream(actual).sum();
+        if(n<1||n>128)return null;
+        var lot=new LocalLoad(job,t.occupier);
+        lot.cargo=actual;lot.carrier=carrier;lot.amount=n;lot.replant=replant;
+        return t.loads[job-1]=lot;
     }
     private boolean handling(Town t,LocalLoad lot,int carrier){
         return canCollect(t)&&carrier==t.occupier&&lot!=null&&lot.pending()&&t.loads[lot.job-1]==lot;
@@ -573,8 +766,23 @@ public final class Expanse {
         note(carrier,from,2,t,t.name+"交接"+lot.goods()+"，"+flag(from)+"移交"+flag(carrier)+"，待入库");
         return true;
     }
-    boolean deposit(Town t,LocalLoad lot,int carrier){
+    boolean deposit(Town t,LocalLoad lot,int carrier,Warehouse.Bay target){
         if(!handling(t,lot,carrier)||lot.needsTransfer(carrier))return false;
+        if(lot.cargo==null)return deposit(t,lot,carrier);
+        var shelf=t.local.warehouse;
+        if(!shelf.bays.contains(target)||target.broken||target.site!=Justice.FRONTIER+t.id)return false;
+        int n=0;
+        for(int i:Warehouse.BAYS)if(lot.cargo[i]>0){
+            int received=shelf.put(t.local,target,i,lot.cargo[i],t.name+" 采运 "+lot.carrier);
+            n+=received;lot.cargo[i]-=received;
+        }
+        lot.signed+=n;realms[carrier].harvest+=n;realms[carrier].forage+=n;
+        if(lot.aboard()>0){lot.state=LocalLoad.State.FULL;return false;}
+        lot.state=LocalLoad.State.RECEIVED;t.hauls++;
+        return true;
+    }
+    boolean deposit(Town t,LocalLoad lot,int carrier){
+        if(!handling(t,lot,carrier)||lot.needsTransfer(carrier)||lot.cargo!=null)return false;
         var r=stores(t);
         if(r.room(lot.job)<lot.amount){
             if(lot.state!=LocalLoad.State.FULL){
@@ -583,7 +791,7 @@ public final class Expanse {
             }
             return false;
         }
-        r.receive(lot.job,lot.amount);
+        r.accept(lot.job,lot.amount,t.name+" 采运");
         if(lot.job==1)Petition.checkRations(t);
         t.hauls++;realms[carrier].harvest+=lot.amount;lot.state=LocalLoad.State.RECEIVED;
         if(lot.source!=carrier)note(carrier,lot.source,2,t,t.name+"交接物资入库，"+flag(carrier)+"收下"+lot.goods());
@@ -591,6 +799,9 @@ public final class Expanse {
     }
     void occupy(Town t,int next){
         if(t.occupier==next)return;
+        for(var e:army.marches)if(e.stage==Expedition.Stage.ASSEMBLY&&e.origin.kind==Expedition.Kind.TOWN&&
+            e.origin.key==t.id)e.withdraw(this,Expedition.Result.CHANGED);
+        army.captured.remove(t.id);t.fieldControl=false;t.garrison=t.fieldLoss=0;
         if(t.occupier>=0&&next>=0){
             annals[t.occupier].town(turn,t,Annals.Kind.LOST,next);
             annals[next].town(turn,t,Annals.Kind.WON,t.occupier);
@@ -603,53 +814,19 @@ public final class Expanse {
         for(var lot:t.loads)if(lot.needsTransfer(next))
             note(next,lot.owner,2,t,t.name+"易主，"+flag(lot.owner)+"的"+lot.goods()+"待移交"+flag(next));
     }
-    int afterMaintenance(int output,int forts,boolean timber){
-        int left=output-(timber?forts:forts/2);
-        return turn>125?Math.max(0,left-forts*2):left;
-    }
-    private void economy(Survey geo,Realm r){
+    /** No work or receipt means no increase. New households and recruits
+     * still cost food. Named residents eat at the actual store, not per watch. */
+    private void economy(Realm r){
         if(!active(r.id))return;
-        int q=r.id;
-        int pop=people(q);
-        int phase=(turn/40)%4;
-        int farms=0,wood=0,quarry=0,estates=0,forts=0,earn=0;
-        int climate=noise(geo.seed+2671L*q+31337L*(turn/13),10);
-        int season=phase==2?135:phase==3?70:100;
+        int q=r.id,forts=0;
         for(Town t:towns)if(t.occupier==q){
-            int rank=t.facilities();
-            int grain=rank>=2?1+(t.soil+t.water)/5:0;
-            int logs=rank>=3?1+t.forest/5:0,stone=rank>=3?1+t.rock/5:0;
-            int gold=Math.max(0,rank-3);
-            if(rank>=5)forts++;
-            if(t.lord!=0){
-                pop-=t.residents;
-                Manors.upkeep(this,t,grain*season/100,logs,stone,gold,climate==0&&turn>32);
-                continue;
-            }
-            Manors.remit(this,t);
-            farms+=grain;wood+=logs;quarry+=stone;earn+=gold;
-            if(rank>=5)estates++;
+            if(t.facilities()>=5)forts++;
+            if(t.lord==0)Manors.remit(this,t);
         }
-        // Alternating weather and harvests. A famine consumes stores before damaging a village.
-        int growth=10+(q==3?2:0)+farms;
-        if(q==0)growth+=loyalty>=85?2:loyalty<55?-2:0;
-        int net=growth*season/100-pop/7-r.men/10-estates-1;
-        if(climate==0&&turn>32)net-=8+farms/2;
-        r.foodNet=net;
-        r.woodNet=afterMaintenance(3+wood+((q==1||q==4)?2:0),estates,true);
-        r.rockNet=afterMaintenance(2+quarry+((q==2||q==7)?2:0),estates,false);
-        if(q==0){
-            if(loyalty>=85){r.woodNet++;r.rockNet++;}
-            else if(loyalty<55){
-                r.woodNet=Math.max(0,r.woodNet-1);
-                r.rockNet=Math.max(0,r.rockNet-1);
-            }
-        }
-        r.grain+=net;r.wood+=r.woodNet;r.stone+=r.rockNet;
-        r.forage+=Math.max(0,growth)+r.woodNet+r.rockNet;r.treasury+=earn+(turn%2==0?1:0);
-        if((q!=0||loyalty>=42&&!rebelling())&&r.grain>60&&turn%3==q%3&&r.home<44){r.home++;r.grain-=2;}
+        if((q!=0||loyalty>=42&&!rebelling())&&r.grain>60&&turn%3==q%3&&r.home<44&&
+                r.issue(2,0,0,"王都安家"))r.home++;
         if(r.men<14+3*forts&&r.grain>=35&&r.treasury>0&&turn%2==0){
-            r.men++;r.grain-=2;r.treasury--;r.levy++;
+            r.issue(2,0,0,"募兵口粮");r.spend(4,1,"军饷");r.men++;r.levy++;
         }
         if(r.grain<=0){
             if(r.low++==0)note(q,-1,4,null,flag(q)+"粮仓见底，边村开始限粮");
@@ -657,18 +834,6 @@ public final class Expanse {
         }else if(r.low>0&&r.grain>15){
             r.low=0;note(q,-1,2,null,flag(q)+"补足冬粮，恢复供给");
         }
-        if((turn+q)%5==0&&r.treasury>=6){
-            int trade=0;
-            if(r.grain<43){r.grain+=15;trade=1;}
-            else if(r.wood<27){r.wood+=13;trade=2;}
-            else if(r.stone<28){r.stone+=12;trade=3;}
-            if(trade>0){
-                r.treasury-=6;r.trade++;shipments++;
-                if(r.trade==1||r.low>0||r.trade%8==0)
-                    note(q,Crown.MARKET,2,null,"靛帆商队向"+flag(q)+"运送"+(trade==1?"粮食":trade==2?"木料":"石料"));
-            }
-        }
-        r.trim();
     }
     /** Each expedition belongs to one charter. Accept a tick's confirmed
      * seats once, independently of which entity happened to die first. */
@@ -695,7 +860,7 @@ public final class Expanse {
                 if(score>best){chosen=q.id;best=score;}
             }
             if(chosen<0)return;
-            Realm q=realms[chosen];q.grain-=30;q.wood-=26;q.stone-=16;q.home-=4;
+            Realm q=realms[chosen];q.issue(30,26,16,"重建 "+t.name);q.home-=4;
             t.occupier=chosen;t.order=52;t.residents=4;t.grainDebt=0;t.blight=0;t.peace=turn+24;t.scorched=false;
             t.paint=-2;t.revival++;recovered++;
             annals[chosen].town(turn,t,Annals.Kind.REBUILT,-1);
@@ -734,11 +899,11 @@ public final class Expanse {
         if(q.grain<6){t.grainDebt++;t.order-=6;if(t.grainDebt%3==0)t.residents--;}
         else{t.grainDebt=Math.max(0,t.grainDebt-1);if(contest(t.id)==null&&t.blight==0)t.order+=q.grain>35?2:1;}
         if(t.age>48&&dice(geo,576+t.id,420)==1){
-            t.blight=7;t.order-=20;q.grain-=20;q.trim();
+            t.blight=7;t.order-=20;q.issue(Math.min(20,q.grain),0,0,"灾损 "+t.name);
             note(nation,-1,4,t,t.name+"收成不佳，开始赈济");
         }
         if(t.order<40&&q.grain>55&&q.treasury>=10&&turn%6==t.id%6){
-            q.grain-=14;q.treasury-=8;t.order+=14;t.relief++;
+            q.issue(14,0,0,"赈济 "+t.name);q.spend(4,8,"赈济 "+t.name);t.order+=14;t.relief++;
             if(t.relief<=1)note(nation,Crown.CHAPEL,2,t,"白羽修会为"+t.name+"送来药品");
         }
         if(t.order<=0||t.residents<=0){
@@ -750,23 +915,30 @@ public final class Expanse {
             annals[nation].town(turn,t,Annals.Kind.RECOVERED,-1);
         }
         int rank=t.facilities();
-        if(rank>0&&(nation!=0||loyalty>=42)&&q.grain>34&&t.order>42&&t.residents<rank*2+3&&t.age%4==0){t.residents++;q.grain-=2;}
+        if(rank>0&&(nation!=0||loyalty>=42)&&q.grain>34&&t.order>42&&t.residents<rank*2+3&&t.age%4==0){t.residents++;q.issue(2,0,0,"安家 "+t.name);}
         // A paid upgrade retains its rank and construction cursor. Do not
         // reserve another district or spend again while this one is held.
-        if(t.stage>=6||t.expansionPaused())return;
+        if(t.stage>=6||t.expansionPaused()||!t.permitsRank())return;
         int k=t.stage+1;
         if(contest(t.id)!=null||t.order<25){t.waiting=4;return;}
         t.waiting=q.need(k);if(t.waiting!=0){t.stalls++;return;}
         int rate=8+t.residents/3+(t.forest>=9?1:0)+(t.rock>=8?1:0);
         if(nation==0)rate=loyalty>=85?rate+3:loyalty<30?Math.max(1,rate/3):loyalty<55?Math.max(1,rate*2/3):rate;
+        // A founding brief changes work priority, never the stock balance.
+        if(t.purpose==1&&k==2||t.purpose==2&&k==3||t.purpose==3&&k==5)rate+=4;
         t.progress+=rate;
         if(t.progress>=DURATION[k]*10){
+            if(t.occupier==0&&t.autonomy==1&&t.commission!=k)t.allowance-=t.nextBill();
+            t.commission=0;
             q.pay(k);t.progress=0;t.stage=k;t.waiting=0;
             if(k==6)completed++;
             note(nation,-1,1,t,t.name+"筹备"+new String[]{"","","灌溉田庄","伐木场与石作坊","商铺和新民居","城门与哨楼","领主堡"}[k]);
         }
     }
     private void desert(Town t,int nation,String why){
+        for(var e:army.marches)if(e.stage==Expedition.Stage.ASSEMBLY&&e.origin.kind==Expedition.Kind.TOWN&&
+            e.origin.key==t.id)e.withdraw(this,Expedition.Result.CHANGED);
+        army.captured.remove(t.id);t.fieldControl=false;t.garrison=t.fieldLoss=0;
         note(nation,-1,4,t,t.name+"因"+why+"降旗");
         Writ.changeFlag(this,t);
         t.accounts.recall(this,t);t.accounts.end(this,t);
@@ -792,12 +964,14 @@ public final class Expanse {
         for(int k=0;k<7;k++){
             int a=1+(first+k-1)%7;
             Realm r=realms[a];
-            if(r.peace>turn||r.men<9||r.grain<34||r.treasury<9||count(a)>6)continue;
+            int free=r.men-army.mobilized(a);
+            if(r.peace>turn||free<9||r.grain<34||r.treasury<9||count(a)>6)continue;
             int ax=0,az=0,best=24,range=0;
             Town target=null;
             for(Town victim:towns){
-                if(victim.facilities()<2||victim.occupier<=0||victim.builder==0||victim.peace>turn||
-                   !foes(a,victim.occupier)||contested(victim.occupier)||contested(a))continue;
+                if(victim.facilities()<2||victim.occupier<0||victim.occupier==0&&!diplomacy.declared(a)||victim.peace>turn||
+                   !foes(a,victim.occupier)||contested(victim.occupier)||contested(a)||army.targeted(victim.id)||
+                   victim.occupier==0&&army.marches.size()>=Expedition.MAX_ACTIVE)continue;
                 int closest=reach+1,sx=0,sz=0;
                 for(Hub h:geo.hubs)if(h.house()==a){
                     int d=dist(h.x(),h.z(),victim.x,victim.z);
@@ -816,13 +990,14 @@ public final class Expanse {
             if(target==null)continue;
             var b=new Battle();b.id=nextWar++;b.attacker=a;b.defender=target.occupier;b.destination=target.id;
             b.x=ax;b.z=az;b.start=turn;b.arrival=turn+ASSEMBLY+range/MARCH;b.finish=b.arrival+SIEGE_DURATION;
-            b.force=Math.min(r.men,Math.min(17,5+r.men/2));r.grain-=20;r.treasury-=7;
+            b.force=Math.min(free,Math.min(17,5+free/2));r.spend(4,7,"军费 "+target.name);
             // The local roll includes the standing town watch as well as royal levies.
             b.local=Math.min(15,realms[b.defender].men/3+target.standing());
             b.woodUsed=Math.min(12,r.wood);b.stoneUsed=Math.min(8,r.stone);
-            r.wood-=b.woodUsed;r.stone-=b.stoneUsed;
+            r.issue(20,b.woodUsed,b.stoneUsed,"远征 "+target.name);
             r.peace=turn+23+dice(geo,a+666,12);target.peace=b.finish+33;
             wars.add(b);fought++;
+            if(b.defender==0)Expedition.retaliation(this,b,target);
             diplomacy.campaign(a,b.defender);
             note(a,b.defender,3,target,flag(a)+"攻"+target.name+"，支出"+b.costLine()+" · "+target.development());
             break;
@@ -837,7 +1012,7 @@ public final class Expanse {
         if(a>0){debit(realms[b.attacker],a);b.chargedA=b.gone;}
         if(d>0){debit(realms[b.defender],d);b.chargedD=b.foes;}
     }
-    private static void debit(Realm r,int count){r.men=Math.max(0,r.men-count);r.loss+=count;}
+    static void debit(Realm r,int count){r.men=Math.max(0,r.men-count);r.loss+=count;}
     public boolean casualty(Battle b,int side,int index){
         if(b==null||b!=battle(b.id)||side<0||side>1||!b.loss(side,index))return false;
         account(b);
@@ -865,6 +1040,8 @@ public final class Expanse {
     /** A truce settles only the two signatories' active campaigns. Costs
      * already paid and confirmed losses remain charged on the original roll. */
     void standDown(int a,int b){
+        for(var e:army.marches)if(e.duty==Expedition.Duty.SIEGE&&e.underway()&&
+            (e.house==a&&e.goal.owner==b||e.house==b&&e.goal.owner==a))e.withdraw(this,Expedition.Result.PEACE);
         for(var it=wars.iterator();it.hasNext();){
             var battle=it.next();
             if(battle.attacker==a&&battle.defender==b||battle.attacker==b&&battle.defender==a){
@@ -874,13 +1051,18 @@ public final class Expanse {
         }
     }
     public boolean standDown(String why){
-        if(wars.isEmpty())return false;
+        boolean recalled=false;
+        for(var e:army.marches)if(e.underway()&&e.stage!=Expedition.Stage.HOMEBOUND){
+            e.withdraw(this,Expedition.Result.PEACE);recalled=true;
+        }
+        if(wars.isEmpty())return recalled;
         for(var b:wars)withdraw(b,town(b.destination),why);
         wars.clear();return true;
     }
     private void resolve(Survey geo){
         for(Iterator<Battle> it=wars.iterator();it.hasNext();){
             Battle b=it.next();Town t=town(b.destination);
+            if(b.marchId!=0)continue;
             b.normalize();account(b);
             if(!foes(b.attacker,b.defender)){
                 withdraw(b,t,"双方停战");it.remove();continue;
@@ -917,7 +1099,7 @@ public final class Expanse {
                 summary=t.name+"战后荒废";
             }else if(fire>shield){
                 occupy(t,b.attacker);t.paint=-2;t.order=Math.min(42,t.order);t.peace=turn+39;t.progress=0;
-                int cargo=Math.min(Math.min(18,d.grain),Math.max(0,a.room(1)));d.grain-=cargo;a.grain+=cargo;
+                int cargo=Math.min(Math.min(18,d.grain),Math.max(0,a.room(1)));d.issue(cargo,0,0,"失守 "+t.name);a.accept(1,cargo,"易帜 "+t.name);
                 if(cargo>0)note(b.attacker,b.defender,2,t,t.name+"易主，"+flag(b.attacker)+"接收守方粮食 "+cargo);
                 taken++;summary=t.name+"易帜，"+flag(b.attacker)+"进驻";
             }else{
@@ -925,7 +1107,7 @@ public final class Expanse {
                 if(!routed){
                     var payer=stores(t);
                     int rock=Math.min(15,payer.stone),wood=Math.min(10,payer.wood);
-                    payer.stone-=rock;payer.wood-=wood;
+                    payer.issue(0,wood,rock,"修缮 "+t.name);
                     note(b.attacker,b.defender,2,t,t.name+"修缮，守方支出木 "+wood+" 石 "+rock);
                 }
                 summary=flag(b.defender)+"守住"+t.name+(routed?"，来军尽失":"");
@@ -941,16 +1123,41 @@ public final class Expanse {
         realms[j.house].delivery=lastDelivery;
         note(j.house,-1,2,t,lastDelivery);
     }
-    private void deliver(Journey j,Town t){
+    private boolean deliver(Journey j,Town t){
         Realm r=realms[j.house];
         int aboard=j.carrying();
-        int paid=Math.max(0,Math.min(aboard,r.room(j.role)));
-        r.receive(j.role,paid);
-        if(paid>0){r.missions++;r.received+=paid;}
+        int paid=r.accept(j.role,aboard,"旅队 #"+j.id+" "+t.name);
+        if(paid>0){
+            if(j.signed==0)r.missions++;
+            j.signed+=paid;r.received+=paid;
+        }
+        if(j.carrying()>0){
+            if(!j.waiting||paid>0)freight(j,t,"入库 "+paid+j.unit()+"，仓满暂存 "+j.carrying()+j.unit());
+            j.waiting=true;return false;
+        }
         if(j.lostMask!=0)r.damaged++;
         String condition=j.salvaged!=0?"接回遗货":j.survivors()==1?"折损一人":aboard==0?"空返":"归来";
-        freight(j,t,condition+"，入库 "+paid+j.unit()+(paid<aboard?"（仓满）":""));
+        freight(j,t,condition+"，入库 "+paid+j.unit());
+        return true;
     }
+    // The return load belongs to a second, real supplier. An old dispatch
+    // without a confirmed outbound purchase cannot mint its forecast cargo.
+    private void load(Journey j,IntPredicate veto){
+        j.load=0;
+        if(j.supplier<0||j.supplier==j.house||!permitted(j.house,j.supplier,j.role==1)||
+            veto.test(tile((j.fromX+j.toX)/2,(j.fromZ+j.toZ)/2)))return;
+        var buyer=realms[j.house];var seller=realms[j.supplier];
+        int lots=Math.min(Math.min(buyer.treasury,seller.room(4)),Math.min(j.amount,
+            Math.max(0,seller.amount(j.role)-floor(j.role)))/3);
+        if(lots<=0)return;
+        String event="旅队 #"+j.id+" "+flag(j.supplier)+" → "+flag(j.house);
+        seller.spend(j.role,3*lots,event);
+        buyer.spend(4,lots,event);
+        seller.accept(4,lots,event);
+        j.load=3*lots;
+        buyer.trade++;shipments++;
+    }
+    private static int floor(int role){return role==1?48:role==2?32:24;}
     private void voyage(Survey geo,IntPredicate veto){
         for(var i=journeys.iterator();i.hasNext();){
             Journey j=i.next();var t=town(j.base);
@@ -958,38 +1165,36 @@ public final class Expanse {
                 realms[j.house].lostCrews++;freight(j,t,"全队遇难，未交货");i.remove();continue;
             }
             if(t==null||t.occupier!=j.house){
-                freight(j,t,"因驻地陷落撤离，未入库");i.remove();continue;
+                freight(j,t,"因驻地陷落撤离，损失 "+Math.max(0,j.load-j.signed)+j.unit());i.remove();continue;
             }
-            if(turn>=j.arrival&&j.load<0)j.load=veto.test(tile(j.toX,j.toZ))?0:j.amount;
-            if(turn<j.finish)continue;
-            deliver(j,t);
-            i.remove();
+            if(turn>=j.arrival&&j.load<0)load(j,veto);
+            if(turn>=j.finish&&deliver(j,t))i.remove();
         }
         if(turn<21)return;
         Realm r=realms[turn%8];
-        if(!departures(r.id)||r.nextMission>turn||r.grain<12||journeys.stream().anyMatch(j->j.house==r.id))return;
+        if(!departures(r.id)||r.nextMission>turn||r.grain<3||r.treasury<1||
+            journeys.stream().anyMatch(j->j.house==r.id))return;
         var starts=towns.stream().filter(t->t.occupier==r.id&&t.facilities()>=3&&contest(t.id)==null).toList();
         if(starts.isEmpty())return;
         Town home=starts.get(dice(geo,r.id+57,starts.size()));
-        int need=r.grain<98?1:r.stone<80?3:r.wood<100?2:1+dice(geo,r.id+29,4);
-        int best=-1,tested=0;
-        Cell goal=null;
-        outer:for(Cell c:geo.cells){
-            int d=dist(c.x(),c.z(),home.x,home.z);
-            if(d<160||d>660||veto.test(c.key())||rejected.contains(c.key()))continue;
-            for(var t:towns)if(dist(c.x(),c.z(),t.x,t.z)<90)continue outer;
-            int value=switch(need){case 1->c.soil()+c.water();case 2->c.forest();case 3->c.rock();default->c.water()+7;};
-            int score=value*3+dice(geo,c.key()+home.id,26)-c.slope();
-            tested++;
-            if(score>best){goal=c;best=score;}
+        int need=r.grain<24?1:r.wood<26?2:r.stone<18?3:0;
+        if(need==0)return;
+        Hub goal=null;
+        int nearest=Integer.MAX_VALUE;
+        for(Hub h:geo.hubs){
+            if(h.type()!=0||h.house()>=8||h.house()==r.id||!permitted(r.id,h.house(),need==1)||
+                realms[h.house()].amount(need)<floor(need)+3||realms[h.house()].room(4)<1||
+                veto.test(tile((home.x+h.x())/2,(home.z+h.z())/2)))continue;
+            int distance=dist(home.x,home.z,h.x(),h.z());
+            if(distance<nearest){goal=h;nearest=distance;}
         }
         if(goal==null)return;
-        r.explored+=tested;
         Journey j=new Journey();j.id=nextJourney++;
-        j.house=r.id;j.base=home.id;j.start=turn;j.fromX=home.x;j.fromZ=home.z;j.toX=goal.x();j.toZ=goal.z();j.role=need;
-        j.amount=6+best/5;j.arrival=turn+1+dist(j.fromX,j.fromZ,j.toX,j.toZ)/280;
+        j.house=r.id;j.base=home.id;j.start=turn;j.fromX=home.x;j.fromZ=home.z;
+        j.toX=goal.x();j.toZ=goal.z();j.supplier=goal.house();j.role=need;
+        j.amount=Math.min(18,3*Math.min(6,r.treasury));j.arrival=turn+1+nearest/280;
         j.finish=turn+2*(j.arrival-turn);journeys.add(j);
-        r.nextMission=j.finish+5+dice(geo,814+r.id,8);r.grain-=3;
+        r.nextMission=j.finish+5+dice(geo,814+r.id,8);r.issue(3,0,0,"旅队 #"+j.id+" 行粮");
     }
     public void advance(Survey geo,IntPredicate veto,boolean allowWar){
         var revivals=develop(geo,veto,allowWar);
@@ -1011,7 +1216,7 @@ public final class Expanse {
             if(t.service!=null)t.service.step(this,t);
         }
         migration();
-        for(Realm r:realms)economy(geo,r);
+        for(Realm r:realms){r.outfarm.step(r,turn,veto);economy(r);}
         for(Town t:towns){
             boolean fallen=t.fallen();
             settle(geo,t);
@@ -1022,6 +1227,7 @@ public final class Expanse {
             if(t.stage>=1&&!t.fallen()&&(t.lord!=0||t.focus!=Development.AUTO))Development.work(this,t);
             Petition.checkRations(t);
         }
+        Expedition.advance(this,allowWar);
         if(allowWar)resolve(geo);else standDown("停战");
         mobilize(geo,allowWar);
         retrySite(geo,veto);
@@ -1031,7 +1237,7 @@ public final class Expanse {
             if(send(geo,realms[h],veto))break;
         }
         voyage(geo,veto);
-        for(Realm r:realms)r.trim();
+        for(Realm r:realms)r.closeWatch();
         return revivals==null?List.of():revivals;
     }
     public void validate(){
@@ -1042,7 +1248,9 @@ public final class Expanse {
         Set<UUID> migrants=new HashSet<>();
         for(var battle:wars){
             if(battle.id<=0||battle.destination<=0||battle.destination>towns.size()||battle.attacker==battle.defender||
-               battle.attacker<=0||battle.attacker>7||battle.defender<=0||battle.defender>7||battle.arrival<=battle.start||
+               battle.attacker<0||battle.attacker>7||battle.defender<0||battle.defender>7||battle.arrival<=battle.start||
+               (battle.attacker==0||battle.defender==0)&&(edition<ARMY_EDITION||!diplomacy.declared(battle.attacker+battle.defender)
+                   ||town(battle.destination)==null||town(battle.destination).occupier!=battle.defender)||
                battle.posts< -1||battle.posts>battle.local||battle.chargedA<0||battle.chargedA>battle.gone||
                battle.chargedD<0||battle.chargedD>battle.foes||
                 battle.finish<battle.arrival||!unique.add(battle.id))throw new IllegalStateException("Bad campaign");
@@ -1056,7 +1264,9 @@ public final class Expanse {
                j.house<0||j.house>7||j.role<1||j.role>4||j.amount<0||j.load< -1||
                 j.arrival<=j.start||j.finish<=j.arrival||j.vitality==null||j.vitality.length!=2||
                 (j.lostMask&~3)!=0||j.load>j.amount)throw new IllegalStateException("Bad caravan");
-            if(j.load<0&&turn>=j.arrival)j.load=j.amount;
+            if(j.signed<0||j.signed>Math.max(0,j.load)||j.supplier< -1||j.supplier>=8||j.supplier==j.house||j.supplier>=0&&j.role==4)
+                throw new IllegalStateException("Invalid supplier");
+            if(j.load<0&&turn>=j.arrival&&j.supplier<0)j.load=0;
         }
         unique.clear();
         for(Town t:towns){
@@ -1067,6 +1277,10 @@ public final class Expanse {
                t.name==null||t.censusNote==null||t.reason==null||t.biome<0||t.biome>=CLIMATES.length||
                !t.validMarch(migrants)||t.preserve.length>64||t.azimuth<0||t.azimuth>3||t.order<0||t.order>100||t.residents<0)
                throw new IllegalStateException("Bad charter "+t.id);
+            if(t.purpose<0||t.purpose>3||t.pinned!=(t.purpose!=0)||t.pinned&&(t.builder!=0||t.reroutes!=0||
+               t.originalX!=t.x||t.originalZ!=t.z)||t.autonomy<0||t.autonomy>2||t.allowance<0||t.allowance>1024||
+               (t.permittedRanks&~28)!=0||t.commission<0||t.commission>6)
+               throw new IllegalStateException("Bad building mandate "+t.id);
             if(t.hauls<0||t.loads==null||t.loads.length!=3)throw new IllegalStateException("Bad stores "+t.id);
             if(t.local==null||!t.local.valid()||t.seal<0||t.fallen()&&!t.local.empty())throw new IllegalStateException("Bad local account "+t.id);
             if(edition<9&&t.lord!=0)t.accounts.grant(turn);
@@ -1085,7 +1299,7 @@ public final class Expanse {
         }
         for(int i=0;i<realms.length;i++){
             Realm r=realms[i];
-            if(r==null||r.id!=i||r.launches<0||r.launches>CAP||r.men<0||r.treasury<0||r.delivery==null||
+            if(r==null||!r.valid()||r.outfarm==null||!r.outfarm.valid(i,turn)||r.id!=i||r.launches<0||r.launches>CAP||r.men<0||r.treasury<0||r.delivery==null||
                 Math.min(r.grain,Math.min(r.wood,r.stone))<0)throw new IllegalStateException("Economy "+i);
             if(edition<6)r.peers=new Peerage(i);
             if(edition<GOVERNMENT_EDITION)for(var n:r.peers.members){
@@ -1112,6 +1326,7 @@ public final class Expanse {
         }
         if(edition<GOVERNMENT_EDITION)diplomacy=Diplomacy.legacy(this);
         diplomacy.validate(this);
+        army.validate(this);
         edition=EDITION;
     }
 }

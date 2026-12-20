@@ -20,10 +20,15 @@ final class Ledger extends SavedData {
     final BitSet occupied=new BitSet(128*128);
     final LandPages pages=new LandPages();
     final Claims claims=new Claims(this);
+    Works.Register construction=new Works.Register();
     Expanse sim=new Expanse();
+    Harvest harvest=new Harvest();
+    UUID workforce=UUID.randomUUID();
+    long transferred;
+    final Set<Long> depotHolds=new HashSet<>();
     Terrain terrain; // Optional generator journal lives outside P3 history.
     static Ledger get(ServerLevel w){
-        return BookIO.open(w,KEY,tag->{
+        Ledger result=BookIO.open(w,KEY,tag->{
             Ledger ledger=read(tag,Site.chart(w).sites);
             if(ledger.terrain!=null&&ledger.terrain.seed!=w.getSeed())throw new IllegalStateException("Mismatched terrain seed");
             if(ledger.sim.towns.stream().anyMatch(Expanse.Town::invalidWork)){
@@ -31,6 +36,11 @@ final class Ledger extends SavedData {
             }
             return ledger;
         },Ledger::new);
+        if(result!=null){
+            var hubs=Site.chart(w).sites.stream().map(s->new Survey.Hub(s.house(),s.x(),s.z(),s.envelope(),s.type())).toList();
+            if(Outfarm.appoint(result.sim,result.workforce,hubs))result.setDirty();
+        }
+        return result;
     }
     /** Required before Gson constructs a fresh object with default values.
      * New records with a missing list must not look like an older book. */
@@ -65,17 +75,81 @@ final class Ledger extends SavedData {
             for(var p:a.getAsJsonArray("periods"))BookIO.object(p,"first","reigns","events");
         }
     }
+    private static void stock(com.google.gson.JsonObject store){
+        var sheet=BookIO.object(store,"serial","warehouse","receipts","reserved","collection");
+        var warehouse=BookIO.object(sheet.get("warehouse"),"bays","mills");
+        for(var b:warehouse.getAsJsonArray("bays"))BookIO.object(b,"at","site","bins","broken");
+    }
+    private static void military(com.google.gson.JsonObject raw){
+        for(var p:raw.getAsJsonObject("diplomacy").getAsJsonArray("pairs"))BookIO.object(p,"declaration");
+        var army=BookIO.object(raw.get("army"),"version","revision","next","roll","companies",
+            "nextMarch","marches","reports","pending","cleared","captured");
+        for(var event:army.getAsJsonObject("pending").entrySet())
+            BookIO.object(event.getValue(),"receipt","meals","post","health");
+        for(var list:List.of("marches","reports"))for(var expedition:army.getAsJsonArray(list)){
+            var e=BookIO.object(expedition,"id","battle","house","turn","last","opened","finished","days","elapsed","watches",
+                "x","y","z","leader","threshold","radius","opposition","initial","held","spent","handed","lost","returned",
+                "received","payload","completed","contact","starved","defence","sent","due","sequence","arrival","observed",
+                "absent","duty","stage","origin","goal","result","personal","station","attack","passed","homeVia","members");
+            for(var point:List.of("origin","goal","via","diversion","change"))if(e.has(point))
+                BookIO.object(e.get(point),"kind","key","owner","seal","x","y","z","name");
+            if(e.has("order"))Expedition.Signal.valueOf(e.get("order").getAsString());
+            var seats=e.getAsJsonArray("members");
+            if(seats.size()>Expedition.SIZE)throw new IllegalStateException("Overfull expedition");
+            for(var entry:seats)BookIO.object(entry,"person","name","post","role","group","arrows","health","fate","injured","confirmed");
+        }
+        var guards=army.getAsJsonObject("roll");
+        if(guards.size()>10+5*Expanse.LIMIT||army.getAsJsonArray("companies").size()!=Army.GROUPS)
+            throw new IllegalStateException("Invalid military register size");
+        for(var c:army.getAsJsonArray("companies"))BookIO.object(c,"assembly","defence","hasAssembly","hasDefence");
+        for(var row:guards.entrySet()){
+            var g=BookIO.object(row.getValue(),"person","post","role","group","homeX","homeY","homeZ","x","y","z",
+                "health","arrows","mission","leader","state","receipt","name","seen","restUntil","patrol");
+            if(g.has("order"))BookIO.object(g.get("order"),"number","issuer","task","x","y","z","facing","radius","index","issued");
+        }
+    }
     static Ledger read(CompoundTag n){return read(n,null);}
     static Ledger read(CompoundTag n,List<Site> sites){
         var data=new Ledger();
         BookIO.require(n,Tag.TAG_BYTE_ARRAY,"History");
+        if(n.contains("SupplyFormat")){
+            BookIO.require(n,Tag.TAG_INT,"SupplyFormat");
+            if(n.getInt("SupplyFormat")!=1||!n.hasUUID("Workforce")||!n.contains("Production",Tag.TAG_BYTE_ARRAY))
+                throw new IllegalStateException("Missing or unknown production records");
+        }
+        if(n.contains("Transferred")){
+            BookIO.require(n,Tag.TAG_LONG,"Transferred");
+            data.transferred=n.getLong("Transferred");
+            for(var id:n.getLongArray("DepotHolds")){
+                if(id<=0||id>data.transferred)throw new IllegalStateException("Invalid held receipt");
+                data.depotHolds.add(id);
+            }
+            if(data.transferred<0)throw new IllegalStateException("Invalid warehouse receipt number");
+        }
+        if(n.contains("Workforce")){
+            if(!n.hasUUID("Workforce"))throw new IllegalStateException("Invalid production namespace");
+            data.workforce=n.getUUID("Workforce");
+        }
+        if(n.contains("Production")){
+            BookIO.require(n,Tag.TAG_BYTE_ARRAY,"Production");
+            data.harvest=Harvest.read(n.getByteArray("Production"));
+        }
         BookIO.require(n,Tag.TAG_LONG_ARRAY,"FirstGrowth","Private");
         var raw=BookIO.json(n.getByteArray("History"),Expanse.FIRST_EDITION,Expanse.EDITION,
             "turn","clock","remainder","charter","realms","towns","wars","journeys","log","rejected","nextWar");
-        for(var r:raw.getAsJsonArray("realms"))BookIO.object(r,"id","grain","wood","stone","men","home","launches","treasury");
+        for(var r:raw.getAsJsonArray("realms")){
+            var realm=BookIO.object(r,"id","grain","wood","stone","men","home","launches","treasury");
+            if(n.contains("SupplyFormat")){
+                stock(realm);
+                BookIO.object(realm.get("outfarm"),"crew","active","district","x","z","toX","toZ","growth","planted",
+                    "seeds","wheat","loaves","wood","rock","trees","stone","initialTrees","initialStone","mill","last",
+                    "journey","arrival","foodAboard","woodAboard","rockAboard","due","cut","baked","eaten","received","logs","blocks");
+            }
+        }
         // The two older releases predate precise edits and per-member rosters.
         // A partial *new* record cannot safely use their migration defaults.
         int edition=raw.get("edition").getAsInt();
+        if(edition>=Expanse.ARMY_EDITION)military(raw);
         if(edition>=18){
             var projects=BookIO.object(raw.get("outworks"),"plans").getAsJsonArray("plans");
             for(var yard:projects)BookIO.object(yard,"house","number","total","signature","x","y","z","seen","paid",
@@ -128,7 +202,8 @@ final class Ledger extends SavedData {
             if(edition>=6)BookIO.object(t,"lord");
             if(edition>=8){
                 BookIO.object(t,"seal");
-                BookIO.object(t.get("local"),"grain","wood","stone","treasury");
+                var local=BookIO.object(t.get("local"),"grain","wood","stone","treasury");
+                if(n.contains("SupplyFormat"))stock(local);
             }
             if(edition>=9){
                 var accounts=BookIO.object(t.get("accounts"),"rate","next","owed","exempt","notice");
@@ -183,6 +258,7 @@ final class Ledger extends SavedData {
         }
         for(var b:raw.getAsJsonArray("wars")){
             BookIO.object(b,"id","attacker","defender","destination","start","arrival","finish","force","local","gone","foes");
+            if(edition>=Expanse.ARMY_EDITION)BookIO.object(b,"marchId","provisions","lastWitness");
             if(roster)BookIO.object(b,"chargedA","chargedD","posts","deadMask","vitality");
         }
         for(var j:raw.getAsJsonArray("journeys")){
@@ -206,6 +282,7 @@ final class Ledger extends SavedData {
         data.occupied.or(BitSet.valueOf(n.getLongArray("Private")));
         if(data.wild.length()>512*512||data.occupied.length()>128*128)throw new IllegalStateException("Invalid land bitmap");
         data.claims.read(n,edition>=5);
+        if(n.contains("Construction"))data.construction=Works.Register.read(n);
         if(n.contains("Terrain")||data.sim.continent){
             BookIO.require(n,Tag.TAG_COMPOUND,"Terrain");
             data.terrain=Terrain.read(n.getCompound("Terrain"));
@@ -235,6 +312,22 @@ final class Ledger extends SavedData {
             if(count!=m.outworks.plans.size())throw new IllegalStateException("Unmapped capital permits");
         }
     }
+    /** A baking receipt cannot release merchandise in the independently
+     * saved market before the matching debit can be read from disk. */
+    @Override public void save(java.io.File file){
+        super.save(file);
+        if(harvest.stalls.isEmpty()||harvest.stalls.stream().allMatch(p->p.id<=harvest.durable))return;
+        try{
+            var n=net.minecraft.nbt.NbtIo.readCompressed(file).getCompound("data");
+            var saved=Harvest.read(n.getByteArray("Production"));
+            for(var p:harvest.stalls)if(saved.stalls.stream().noneMatch(r->r.id==p.id&&r.site==p.site&&
+                r.units==p.units&&r.keeper.equals(p.keeper)))return;
+            harvest.durable=saved.durable;
+        }catch(Exception bad){
+            setDirty();
+            com.mojang.logging.LogUtils.getLogger().warn("Bakery shipment awaiting a verified frontier save",bad);
+        }
+    }
     @Override public CompoundTag save(CompoundTag n){
         String history;
         if(rawCursors.isEmpty())history=JSON.toJson(sim);
@@ -248,10 +341,15 @@ final class Ledger extends SavedData {
             history=tree.toString();
         }
         n.putByteArray("History",history.getBytes(StandardCharsets.UTF_8));
+        n.putInt("SupplyFormat",1);n.putUUID("Workforce",workforce);
+        if(transferred!=0)n.putLong("Transferred",transferred);
+        if(!depotHolds.isEmpty())n.putLongArray("DepotHolds",depotHolds.stream().mapToLong(Long::longValue).sorted().toArray());
+        n.putByteArray("Production",JSON.toJson(harvest).getBytes(StandardCharsets.UTF_8));
         n.putLongArray("FirstGrowth",wild.toLongArray());
         n.putLongArray("Private",occupied.toLongArray());
         pages.save(n);
         claims.save(n);
+        construction.save(n);
         if(terrain!=null)n.put("Terrain",terrain.save());
         if(!original.isEmpty())n.putString("CursorOriginal",original);
         return n;
@@ -261,6 +359,13 @@ final class Ledger extends SavedData {
     boolean fresh(int cx,int cz){return pages.known(wild,cx,cz);}
     boolean reserved(int key){return key<0||occupied.get(key)||claims.any(key);}
     boolean newPlot(Expanse.Town t){
+        if(t.pinned){
+            for(int cx=(t.x-32)>>4;cx<=(t.x+31)>>4;cx++)for(int cz=(t.z-32)>>4;cz<=(t.z+31)>>4;cz++){
+                int tile=Survey.tile(cx<<4,cz<<4);
+                if(tile<0||occupied.get(tile)||!fresh(cx,cz))return false;
+            }
+            return true;
+        }
         if(occupied.get(t.tile()))return false;
         for(int i=-2;i<2;i++)for(int j=-2;j<2;j++)if(!fresh((t.x>>4)+i,(t.z>>4)+j))return false;
         return true;

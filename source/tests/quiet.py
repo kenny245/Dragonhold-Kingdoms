@@ -5,7 +5,7 @@ from pathlib import Path
 from types import SimpleNamespace
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT))
-from build import JDK,LIB,FORGE,CACHE,INST,JAR,setup,remap,put,ID,CLASSPATH
+from build import JDK,LIB,FORGE,MCP,CACHE,INST,JAR,setup,remap,put,ID,CLASSPATH
 QA=CACHE/'checks'
 J17=Path(os.environ['DK_JAVA17_HOME'])/'bin'/'java.exe' if os.environ.get('DK_JAVA17_HOME') else JDK/'java.exe'
 WIN_FLAGS=sp.CREATE_NO_WINDOW|sp.BELOW_NORMAL_PRIORITY_CLASS
@@ -72,7 +72,8 @@ def launch(ice=False,phase='full',saved=None):
   # A minimal writer with no Dragonhold code, data, features or registry entries.
   with zipfile.ZipFile(QA/'prior-srg.jar') as prior,zipfile.ZipFile(f,'w') as z:
    for name in prior.namelist():put(z,name,prior.read(name))
-   put(z,'META-INF/mods.toml',b'modLoader="javafml"\nloaderVersion="[40,)"\nlicense="MIT"\n[[mods]]\nmodId="priorworld"\nversion="1"\n')
+   put(z,'META-INF/LICENSE',(ROOT/'LICENSE').read_bytes())
+   put(z,'META-INF/mods.toml',b'modLoader="javafml"\nloaderVersion="[40,)"\nlicense="MITNC-1.0"\n[[mods]]\nmodId="priorworld"\nversion="1"\n')
  else:
   if host:
    with zipfile.ZipFile(source) as original,zipfile.ZipFile(f,'w') as copy:
@@ -110,7 +111,7 @@ def launch(ice=False,phase='full',saved=None):
   '-Dfile.encoding=UTF-8','-Dfml.earlyprogresswindow=false','-Dforge.logging.console.level=warn','-Djava.net.preferIPv4Stack=true',
   '-Dsun.net.client.defaultConnectTimeout=2300','-Dsun.net.client.defaultReadTimeout=2300','-Dcheck.where='+scene.as_posix(),'-Dcheck.ice='+str(ice).lower()]
  args+=[expand(x)for x in j['arguments']['jvm'] if type(x)==str]
- args+=[j['mainClass'],'--launchTarget','dragonholdchecks','--gameDir',scene.as_posix(),'--fml.mcVersion','1.18.2','--fml.forgeVersion','40.3.12','--fml.forgeGroup','net.minecraftforge','--fml.mcpVersion','20220404.173914']
+ args+=[j['mainClass'],'--launchTarget','dragonholdchecks','--gameDir',scene.as_posix(),'--fml.mcVersion',FORGE.split('-')[0],'--fml.forgeVersion',FORGE.split('-')[1],'--fml.forgeGroup','net.minecraftforge','--fml.mcpVersion',MCP.split('-')[1]]
  assert j['mainClass']=='cpw.mods.bootstraplauncher.BootstrapLauncher' and args[args.index('--launchTarget')+1]=='dragonholdchecks' and not any(x=='forgeclient'for x in args)
  (scene/'verify.args').write_text('\n'.join('"'+x+'"'for x in args),encoding='utf-8')
  out=scene/'Check.log'
@@ -211,7 +212,7 @@ if __name__=='__main__':
   'books':[('guard0','guard1','guard2'),('all0',),('noBackup0',)],
   'sites':[('sites0','sites1','sites2')]
  }
- single={'terrainControl','crownDesk','worldCampaigns','crownTrade','crownTradeWalk','cityAssets','discoveries','worldSpacing','worldWoodland','worldSurface','worldCitySky','worldGrid','worldBaseline','worldSlope','worldProfile','worldSlices','worldTerrain','full','scale','atlas','yielding','royals','crownLand','crownTax','crownWrits','crownService','regicide','crownPlayer',
+ single={'crownTradePair','crownWorks','crownTalk','crownMine','crownHarvest','crownStores','living','terrainControl','crownDesk','worldCampaigns','crownTrade','crownTradeWalk','cityAssets','discoveries','worldSpacing','worldWoodland','worldSurface','worldCitySky','worldGrid','worldBaseline','worldSlope','worldProfile','worldSlices','worldTerrain','full','scale','atlas','yielding','royals','crownLand','crownTax','crownWrits','crownService','regicide','crownPlayer',
          'crownReview','capitalFresh','capitalBeds','capitalTravel','towns','claims','notices','ownerOrders',
          'netherBorder','auditSites','walls','routes','crew','cargo','types','loss','border','homeTrade','compile'}
  args=[arg for arg in sys.argv[1:] if arg not in ('ice','reuse')] or ['full']

@@ -7,15 +7,18 @@ QA.mkdir(exist_ok=True,parents=True)
 gson=next(p for p in CLASSPATH if p.name.startswith('gson-'))
 out=QA/'rules'
 src=ROOT/'src/java/realm/kingdoms'
-model=('Justice','Crown','Survey','LandGrid','Geography','Convoys','Outworks','Expanse','Mandate','Peerage','Manors','Accounts','Decree',
-       'Writ','Development','Petition','Service','Succession','Annals','Diplomacy')
+model=('Justice','Crown','Survey','LandGrid','Geography','Convoys','Outworks','Expanse','Warehouse','Outfarm','Mandate','Peerage','Manors','Accounts','Decree',
+       'Writ','Development','Petition','Service','Succession','Annals','Diplomacy','Army','Expedition')
 compile_to([src/(n+'.java') for n in model]+sorted((ROOT/'tests/logic').glob('*.java')),out,[gson])
+run([J17,'-Dfile.encoding=UTF-8','-Djava.awt.headless=true','-XX:ActiveProcessorCount=2','-Xmx128M','-cp',os.pathsep.join(map(str,[out,gson,ROOT/'src/resources'])),'realm.kingdoms.ArmyChecks'])
 run([J17,'-Dfile.encoding=UTF-8','-Djava.awt.headless=true','-XX:ActiveProcessorCount=2','-Xmx350M','-cp',os.pathsep.join(map(str,[out,gson,ROOT/'src/resources'])),'realm.kingdoms.RuleChecks'])
 
 run([J17,'-Djava.awt.headless=true','-XX:ActiveProcessorCount=2','-Xmx250M','-cp',os.pathsep.join(map(str,[out,gson,ROOT/'src/resources'])),'realm.kingdoms.GeographyChecks'])
 
 run([J17,'-Djava.awt.headless=true','-XX:ActiveProcessorCount=2','-Xmx265M','-cp',os.pathsep.join(map(str,[out,gson,ROOT/'src/resources'])),'realm.kingdoms.ConvoyChecks'])
 run([J17,'-Djava.awt.headless=true','-XX:ActiveProcessorCount=2','-Xmx265M','-cp',os.pathsep.join(map(str,[out,gson,ROOT/'src/resources'])),'realm.kingdoms.YardRules'])
+
+run([J17,'-Dfile.encoding=UTF-8','-Djava.awt.headless=true','-XX:ActiveProcessorCount=2','-Xmx250M','-cp',os.pathsep.join(map(str,[out,gson,ROOT/'src/resources'])),'realm.kingdoms.PlanChecks'])
 
 # Fixed battle inputs keep the two defended towns reproducible without old game binaries.
 cases=ROOT/'tests/logic/sieges'

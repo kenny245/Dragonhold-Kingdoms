@@ -16,7 +16,7 @@ import static realm.kingdoms.Decree.Action.*;
 public final class Council extends Screen {
     private record Button(int x,int y,int w,int h,Runnable click){}
     private final List<Button> buttons=new ArrayList<>();
-    private final FrontierBook back;
+    private final Screen back;
     private int house,town,person,ox,oy,mx,my,tab,confirm;
     private static final int LEVY=50,SUPPORT_GRAIN=20;
     private int focus=-1;
@@ -29,8 +29,8 @@ public final class Council extends Screen {
     private float scale;
     private String tip="";
 
-    Council(FrontierBook back,int realm,int place){this(back,realm,place,0,0);}
-    Council(FrontierBook back,int realm,int place,int member,int initialTab){
+    Council(Screen back,int realm,int place){this(back,realm,place,0,0);}
+    Council(Screen back,int realm,int place,int member,int initialTab){
         super(Component.literal(ui("court.title")));
         this.back=back;house=realm;town=place;person=member;tab=initialTab;
     }
@@ -141,7 +141,7 @@ public final class Council extends Screen {
             case "务农"->RoyalText.words("重点种田","Farm");
             case "通商"->RoyalText.words("重点通商","Trade");
             case "防务"->RoyalText.words("加强城防","Defend");
-            case "暂无待裁事项"->RoyalText.words("城里一切安稳，眼下没有急事","All quiet — no petitions");
+            case "城里安稳，眼下没有急事"->RoyalText.words("城里一切安稳，眼下没有急事","All quiet — no petitions");
             case "镇民申诉 · 征粮已影响口粮"->RoyalText.words("百姓告状：征粮太重，快吃不上饭了","Townsfolk appeal: levy cut into rations");
             case "缺粮，请求赈济"->RoyalText.words("城里缺粮，请求王城拉一把","Short on food — asking for grain");
             case "工程缺木，请求调拨"->RoyalText.words("建城缺木头，请求调拨一批","Short on timber for building");
@@ -229,7 +229,7 @@ public final class Council extends Screen {
         }
         if(town!=0)button(g,19,230,166,ui(target==128+town?"court.cancel":"court.track"),
             target==128+town?OakTheme.Tone.COPPER:OakTheme.Tone.SKY,target==128+town,()->{
-            if(back!=null)back.guide(town);
+            if(back instanceof FrontierBook atlas)atlas.guide(town);
             else{target=target==128+town?-1:128+town;turn();}
         });
     }
