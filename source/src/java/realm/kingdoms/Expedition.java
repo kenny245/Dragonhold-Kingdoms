@@ -30,7 +30,8 @@ public final class Expedition {
             this.kind=kind;this.key=key;this.owner=owner;this.seal=seal;
             this.x=x;this.y=y;this.z=z;this.name=name;
         }
-        int distance(Point q){return Survey.dist(x,z,q.x,q.z);}
+        int distance(Point q){return distance(q.x,q.y,q.z);}
+        int distance(int ox,int oy,int oz){return leg(x,y,z,ox,oy,oz);}
         // BlockPos.asLong, also used by the game-independent Warehouse register.
         long address(){return ((long)x&0x3ffffff)<<38|((long)z&0x3ffffff)<<12|(y&0xfff);}
         Stores depot(Expanse m){return key==0?m.realms[0]:m.town(key).local;}
@@ -123,6 +124,11 @@ public final class Expedition {
                 stock==p.stock&&food==p.food&&payload==p.payload&&watches==p.watches&&radius==p.radius&&
                 threshold==p.threshold&&opposition==p.opposition&&royal==p.royal&&station==p.station&&attack==p.attack;
         }
+    }
+    /** A march needs both horizontal and vertical progress. Stacked mine
+     * depots are distinct stops even when the atlas draws one point. */
+    private static int leg(int x,int y,int z,int tx,int ty,int tz){
+        return Math.max(Survey.dist(x,z,tx,tz),Math.abs(y-ty));
     }
     static int travel(int distance){return (distance+SPEED-1)/SPEED;}
     static Stores warehouse(Expanse m,Point from){
@@ -350,7 +356,7 @@ public final class Expedition {
             order==Signal.RECALL||next!=Signal.RECALL&&stage==Stage.STATION)return false;
         if(next==Signal.LEAD&&!local)return false;
         if(next==Signal.DIVERT&&(point==null||!point.current(m)||point.owner!=0||point.kind==Kind.SUPPLY||point.kind==Kind.DEPOT||
-            stage!=Stage.OUTBOUND||travel(Survey.dist(x,z,point.x,point.z))+travel(point.distance(goal))+
+            stage!=Stage.OUTBOUND||travel(point.distance(x,y,z))+travel(point.distance(goal))+
                 travel(goal.distance(origin))>supply()*DAY/Math.max(1,left())))return false;
         sent=m.turn;due=m.turn+(local||stage==Stage.ASSEMBLY?0:Math.max(1,Survey.dist(x,z,origin.x,origin.z)/1200));
         order=next;change=point;sequence++;
@@ -473,7 +479,7 @@ public final class Expedition {
             if(g==null){result=Result.UNCONFIRMED;continue;}
             boolean house=returningToPost()&&origin.current(m);
             int tx=house?g.homeX:destination.x,tz=house?g.homeZ:destination.z,ty=house?g.homeY:destination.y;
-            int dist=Survey.dist(g.x,g.z,tx,tz);
+            int dist=leg(g.x,g.y,g.z,tx,ty,tz);
             if(g.seen<m.turn&&dist>0){
                 int step=pace(g);
                 if(g.edge>0)step=Math.min(step,g.edge);
@@ -481,14 +487,14 @@ public final class Expedition {
                     // Stragglers follow the last known captain, never the
                     // king's teleport destination or an unseen future leg.
                     tx=x;ty=y;tz=z;
-                    dist=Survey.dist(g.x,g.z,tx,tz);
+                    dist=leg(g.x,g.y,g.z,tx,ty,tz);
                     step=Math.min(step,Math.max(0,dist-60));
                 }
                 if(handoff&&dockObserved)step=Math.min(step,Math.max(0,dist-32));
                 double part=Math.min(1,step/(double)Math.max(1,dist));
                 g.x+=(int)Math.round((tx-g.x)*part);g.z+=(int)Math.round((tz-g.z)*part);
-                if(part==1)g.y=ty;
-                dist=personal&&stage==Stage.OUTBOUND?Survey.dist(g.x,g.z,destination.x,destination.z):Survey.dist(g.x,g.z,tx,tz);
+                g.y+=(int)Math.round((ty-g.y)*part);
+                dist=personal&&stage==Stage.OUTBOUND?destination.distance(g.x,g.y,g.z):leg(g.x,g.y,g.z,tx,ty,tz);
                 if(g.state!=State.TIRED&&g.state!=State.HUNGRY)g.state=State.MARCHING;
             }
             if(e==members.get(leader)){x=g.x;y=g.y;z=g.z;}
@@ -728,7 +734,7 @@ public final class Expedition {
             if(!next(m).current(m)){withdraw(m,Result.CHANGED);return;}
             if(result==Result.WAIT||result==Result.RESTING||result==Result.BLOCKED)result=Result.READY;
             if(!personal&&ready()*100<members.size()*threshold){withdraw(m,Result.DEFEAT);return;}
-            int home=travel(Survey.dist(x,z,origin.x,origin.z));
+            int home=travel(origin.distance(x,y,z));
             if((supply()-payload)*DAY<left()*(home+elapsed%DAY+DAY))result=Result.NEED_SUPPLY;
             if(march(m,next(m)))arrive(m);
         }else if(stage==Stage.CONTACT)contact(m);

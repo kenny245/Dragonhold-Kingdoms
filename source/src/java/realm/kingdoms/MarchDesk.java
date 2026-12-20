@@ -107,7 +107,7 @@ final class MarchDesk {
                 boolean depot=target!=null&&target.point.kind==Kind.DEPOT;
                 if(depot!=(place.point.kind==Kind.DEPOT)||depot&&
                     (place==target||place.point.available(m)<=options.payload()))continue;
-                int distance=Survey.dist(actor.getBlockX(),actor.getBlockZ(),place.point.x,place.point.z);
+                int distance=place.point.distance(actor.getBlockX(),actor.getBlockY(),actor.getBlockZ());
                 if(distance<best){source=place;best=distance;}
             }
         }
