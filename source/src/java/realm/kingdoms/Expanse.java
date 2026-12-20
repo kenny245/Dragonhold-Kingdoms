@@ -441,7 +441,7 @@ public final class Expanse {
     /** Two named positions on each expedition. Absence of the local proxy is never a death. */
     public static final class Journey {
         public int id,house,role,base,fromX,fromZ,toX,toZ,start,arrival,finish,amount;
-        public int lostMask,load=-1,salvaged,supplier=-1;
+        public int lostMask,load=-1,salvaged,supplier=-1,signed;
         public boolean waiting;
         public int cargoX,cargoY,cargoZ;
         public long claimUntil;
@@ -453,7 +453,7 @@ public final class Expanse {
         public int carrying(){
             if(survivors()==0)return 0;
             int all=Math.max(0,load<0?amount:load);
-            return survivors()==2||salvaged!=0?all:all/2;
+            return Math.max(0,(survivors()==2||salvaged!=0?all:all/2)-signed);
         }
         public boolean loss(int slot,int turn,int x,int y,int z,long now){
             if(!alive(slot))return false;
@@ -755,7 +755,7 @@ public final class Expanse {
             int received=shelf.put(t.local,target,i,lot.cargo[i],t.name+" 采运 "+lot.carrier);
             n+=received;lot.cargo[i]-=received;
         }
-        lot.signed+=n;realms[carrier].harvest+=n;
+        lot.signed+=n;realms[carrier].harvest+=n;realms[carrier].forage+=n;
         if(lot.aboard()>0){lot.state=LocalLoad.State.FULL;return false;}
         lot.state=LocalLoad.State.RECEIVED;t.hauls++;
         return true;
@@ -1105,12 +1105,15 @@ public final class Expanse {
     private boolean deliver(Journey j,Town t){
         Realm r=realms[j.house];
         int aboard=j.carrying();
-        if(r.room(j.role)<aboard){
-            if(!j.waiting)freight(j,t,"仓满暂存 "+aboard+j.unit());
+        int paid=r.accept(j.role,aboard,"旅队 #"+j.id+" "+t.name);
+        if(paid>0){
+            if(j.signed==0)r.missions++;
+            j.signed+=paid;r.received+=paid;
+        }
+        if(j.carrying()>0){
+            if(!j.waiting||paid>0)freight(j,t,"入库 "+paid+j.unit()+"，仓满暂存 "+j.carrying()+j.unit());
             j.waiting=true;return false;
         }
-        int paid=r.accept(j.role,aboard,"旅队 #"+j.id+" "+t.name);
-        if(paid>0){r.missions++;r.received+=paid;}
         if(j.lostMask!=0)r.damaged++;
         String condition=j.salvaged!=0?"接回遗货":j.survivors()==1?"折损一人":aboard==0?"空返":"归来";
         freight(j,t,condition+"，入库 "+paid+j.unit());
@@ -1141,7 +1144,7 @@ public final class Expanse {
                 realms[j.house].lostCrews++;freight(j,t,"全队遇难，未交货");i.remove();continue;
             }
             if(t==null||t.occupier!=j.house){
-                freight(j,t,"因驻地陷落撤离，损失 "+Math.max(0,j.load)+j.unit());i.remove();continue;
+                freight(j,t,"因驻地陷落撤离，损失 "+Math.max(0,j.load-j.signed)+j.unit());i.remove();continue;
             }
             if(turn>=j.arrival&&j.load<0)load(j,veto);
             if(turn>=j.finish&&deliver(j,t))i.remove();
@@ -1240,7 +1243,7 @@ public final class Expanse {
                j.house<0||j.house>7||j.role<1||j.role>4||j.amount<0||j.load< -1||
                 j.arrival<=j.start||j.finish<=j.arrival||j.vitality==null||j.vitality.length!=2||
                 (j.lostMask&~3)!=0||j.load>j.amount)throw new IllegalStateException("Bad caravan");
-            if(j.supplier< -1||j.supplier>=8||j.supplier==j.house||j.supplier>=0&&j.role==4)
+            if(j.signed<0||j.signed>Math.max(0,j.load)||j.supplier< -1||j.supplier>=8||j.supplier==j.house||j.supplier>=0&&j.role==4)
                 throw new IllegalStateException("Invalid supplier");
             if(j.load<0&&turn>=j.arrival&&j.supplier<0)j.load=0;
         }

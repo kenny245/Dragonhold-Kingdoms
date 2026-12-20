@@ -46,7 +46,9 @@ final class PolicyChecks {
         var covered=EnumSet.noneOf(Decree.Action.class);
         for(int seed=7901;seed<7905;seed++){
             var random=new Random(seed);var m=OldBehaviour.create(geo,1);
+            var supply=new Provisioning(m,geo);
             for(int step=0;step<8000;step++){
+                supply.deliver(m);
                 m.advance(geo,k->false,true);
                 // This mixed fixture includes completed, surveyed towns so a
                 // summons can be issued. No guard may depart without a live post.

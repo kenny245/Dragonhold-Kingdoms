@@ -121,6 +121,23 @@ final class WritChecks {
             t.made=focus.rank;Development.work(m,t);Development.work(m,t);
             ok(money.equals(t.local.balance())&&t.progressLocal==2,"work precedes credit");
             m=copy(m);t=m.town(1);Development.work(m,t);
+            if(focus==Development.FARM||focus==Development.TRADE){
+                ok(money.equals(t.local.balance())&&t.progressLocal==0&&!t.lastJob.isEmpty(),"a request is not a receipt "+focus);
+                var source=new Stores();
+                if(focus==Development.FARM){
+                    var shelf=source.warehouse.add(0,333);
+                    ok(source.warehouse.put(source,shelf,Warehouse.BREAD,4,"fixture bakery")==4,"real food");
+                    int load=source.warehouse.take(source,shelf,Warehouse.BREAD,4,"dispatch",false);
+                    ok(load==4&&t.local.accept(1,load,"farm delivery")==4&&source.empty()&&t.local.grain==114,"confirmed food once");
+                }else{
+                    ok(source.accept(4,6,"buyer budget")==6,"real buyer");
+                    int before=t.local.treasury;
+                    ok(t.local.issue(4,0,0,"shipment")&&source.accept(1,4,"received")==4,"goods moved");
+                    source.spend(4,6,"payment");
+                    ok(t.local.accept(4,6,"sale")==6&&t.local.treasury==before+6&&source.treasury==0&&
+                        t.local.grain+source.grain==110,"both ends settle");
+                }
+            }
             ok(!money.equals(t.local.balance())&&t.progressLocal==0&&!t.lastJob.isEmpty(),"one receipt "+focus);
         }
         System.out.println("P3 CP5 neighbour relief, rescinded promise, farm, trade and local defences PASS");
