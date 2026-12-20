@@ -57,7 +57,7 @@ public final class CoinDesk extends PaperScreen {
     @Override void paint(GuiGraphics g,float partial){
         line(g,tr("title"),42,16,166,GOLD);line(g,page.at().toShortString(),219,16,246,PALE);
         button(g,504,10,23,"×",this::onClose);
-        rect(g,3,37,W-6,237,TEAL);
+        rect(g,3,37,W-6,237,OAK);
         paper(g,10,42,240,225);paper(g,256,42,274,225);
         line(g,tr("available",page.cash()),23,57,214,INK);
         line(g,tr("wallet",page.wallet()),23,78,214,GOOD);

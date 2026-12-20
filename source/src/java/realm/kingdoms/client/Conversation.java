@@ -155,7 +155,7 @@ public final class Conversation extends PaperScreen {
         else onClose();
     }
     @Override void paint(GuiGraphics g,float partial){
-        rect(g,3,37,302,237,0x1810272b);rect(g,305,37,232,237,TEAL);
+        rect(g,3,37,302,237,0x1810272b);rect(g,305,37,232,237,OAK);
         String job=role(person),name=nameOnly(person.getDisplayName().getString(),job);
         String place=page.site()>=0&&page.site()<33&&I18n.exists("dragonkingdoms.atlas.place."+page.site())?
             AtlasNames.tr("place."+page.site()):page.place();
@@ -163,7 +163,7 @@ public final class Conversation extends PaperScreen {
         line(g,talk("coins",page.wallet()),343,15,108,GOLD);
         button(g,454,10,74,section!=0||page.pending()?talk("back"):talk("leave"),this::back);
         String spot=person.blockPosition().toShortString();
-        rect(g,10,45,Math.min(260,font.width(spot)+16),19,0xd7153337);rect(g,10,45,3,19,GOLD);
+        rect(g,10,45,Math.min(260,font.width(spot)+16),19,0xdb382414);rect(g,10,45,3,19,GOLD);
         line(g,spot,18,51,245,PALE);
         paper(g,308,40,226,231);
         line(g,name,318,52,202,INK);line(g,(name.equals(job)?talk("resident"):job)+(page.has(HURT)?"  /  "+talk("hurt"):""),318,67,202,SOFT);
@@ -175,7 +175,7 @@ public final class Conversation extends PaperScreen {
         else rect(g,318,146,202,1,BRASS);
         actions(g);
         if(section==2){
-            rect(g,10,206,286,59,0xe310282c);
+            rect(g,10,206,286,59,0xe3291b10);
             paragraph(g,talk("items"),18,214,268,3,PALE);
             line(g,talk("giving",count,item().getHoverName().getString()),18,251,268,GOLD);
         }

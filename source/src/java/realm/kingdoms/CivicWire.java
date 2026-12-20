@@ -19,7 +19,7 @@ import net.minecraftforge.network.simple.SimpleChannel;
 public final class CivicWire {
     private CivicWire(){}
     private static final SimpleChannel BUS=NetworkRegistry.newSimpleChannel(
-        ResourceLocation.tryParse(Kingdoms.ID+":civic"),()->"2","2"::equals,"2"::equals);
+        ResourceLocation.tryParse(Kingdoms.ID+":civic"),()->"3","3"::equals,"3"::equals);
     private static final Map<ServerPlayer,Long> opened=new WeakHashMap<>();
     public static final int SIZE=6;
     public enum Book { OVERVIEW,PEOPLE,STORES,RECEIPTS }
@@ -38,15 +38,42 @@ public final class CivicWire {
             require(name.length()<=120&&job.length()<=56&&group>=0&&group<=5&&status>=0&&status<=4);
         }
     }
-    public record Page(long id,boolean allowed,int total,int active,int blocked,int grain,int wood,int stone,int residents,int young,List<Row> rows){
+    public record Flow(int field,int wheat,int mill,int bread,long cash,long due,long moving,int loads,int source,long received){
+        static final Flow EMPTY=new Flow(0,0,0,0,0,0,0,0,-1,0);
+        public Flow {
+            require(field>=0&&wheat>=0&&mill>=0&&bread>=0&&cash>=0&&due>=0&&moving>=0&&loads>=0&&
+                source>=-1&&source<=10&&received>=0);
+        }
+        static Flow tally(Frontier f){
+            var r=f.sim.realms[0];var market=Coffer.balance(f.world);
+            int field=0,mill=0,wheat=0;
+            for(var bay:r.warehouse.bays)if(!bay.broken)wheat+=r.warehouse.at(r,bay,Warehouse.WHEAT);
+            for(var cargo:f.ledger.harvest.carriers.values())if(cargo.house==0){
+                if(cargo.step==Harvest.BAKE)mill+=cargo.goods[Warehouse.WHEAT];
+                else field+=cargo.goods[Warehouse.WHEAT];
+            }
+            return new Flow(field,wheat,mill,market.bread(),market.cash(),market.due(),market.moving(),
+                market.loads(),market.source(),market.received());
+        }
+        void write(FriendlyByteBuf b){
+            b.writeInt(field).writeInt(wheat).writeInt(mill).writeInt(bread);
+            b.writeLong(cash).writeLong(due).writeLong(moving).writeInt(loads).writeByte(source).writeLong(received);
+        }
+        static Flow read(FriendlyByteBuf b){
+            return new Flow(b.readInt(),b.readInt(),b.readInt(),b.readInt(),b.readLong(),b.readLong(),b.readLong(),
+                b.readInt(),b.readByte(),b.readLong());
+        }
+    }
+    public record Page(long id,boolean allowed,int total,int active,int blocked,int grain,int wood,int stone,int residents,int young,Flow flow,List<Row> rows){
         public Page {
             require(id!=0&&total>=0&&total<=24576&&active>=0&&active<=256&&blocked>=0&&blocked<=active&&
                 grain>=0&&stone>=0&&wood>=0&&residents>=0&&residents<=65535&&young>=0&&young<=residents&&rows.size()<=SIZE);
+            require(allowed||Flow.EMPTY.equals(flow));
             rows=List.copyOf(rows);
         }
         void write(FriendlyByteBuf b){
             b.writeLong(id).writeBoolean(allowed).writeShort(total).writeShort(active).writeShort(blocked);
-            b.writeShort(grain).writeShort(wood).writeShort(stone).writeShort(residents).writeShort(young).writeByte(rows.size());
+            b.writeShort(grain).writeShort(wood).writeShort(stone).writeShort(residents).writeShort(young);flow.write(b);b.writeByte(rows.size());
             for(var r:rows){
                 b.writeUtf(r.name,480);b.writeUtf(r.job,224);b.writeBlockPos(r.where);
                 b.writeInt(r.entity).writeByte(r.group).writeByte(r.status);
@@ -59,11 +86,12 @@ public final class CivicWire {
             int total=b.readUnsignedShort(),active=b.readUnsignedShort(),blocked=b.readUnsignedShort();
             int grain=b.readUnsignedShort(),wood=b.readUnsignedShort(),stone=b.readUnsignedShort();
             int residents=b.readUnsignedShort(),young=b.readUnsignedShort();
+            var flow=Flow.read(b);
             int count=b.readUnsignedByte();require(count<=SIZE);
             var rows=new ArrayList<Row>();
             for(int i=0;i<count;i++)rows.add(new Row(b.readUtf(120),b.readUtf(56),b.readBlockPos(),b.readInt(),
                 b.readUnsignedByte(),b.readUnsignedByte(),b.readInt(),b.readInt(),b.readInt(),b.readInt()));
-            require(!b.isReadable());return new Page(id,allowed!=0,total,active,blocked,grain,wood,stone,residents,young,rows);
+            require(!b.isReadable());return new Page(id,allowed!=0,total,active,blocked,grain,wood,stone,residents,young,flow,rows);
         }
     }
     private static void require(boolean value){if(!value)throw new IllegalArgumentException("Invalid civic report");}
@@ -144,7 +172,8 @@ public final class CivicWire {
                     v.getId(),group(v),state,home==null?-1:home.key(),0,0,0));
             }
         }
-        return new Page(q.id,owner,total,active,blocked,grain,wood,stone,residents,young,rows);
+        var flow=owner&&q.book!=Book.PEOPLE?Flow.tally(f):Flow.EMPTY;
+        return new Page(q.id,owner,total,active,blocked,grain,wood,stone,residents,young,flow,rows);
     }
     static void register(){
         BUS.registerMessage(0,Query.class,Query::write,Query::read,(q,ctx)->{

@@ -448,7 +448,7 @@ public final class Expanse {
             if(awaitingSite())return "待改址 · 原址";
             if(stage<1)return label(stage);
             int rank=facilities();
-            if(!surveyed&&rank>0)return "远方推演 · "+label(rank);
+            if(!surveyed&&rank>0)return "远地来报 · "+label(rank);
             String built=rank==0?"尚未设营":"已建"+label(rank);
             return rank<stage?built+" · 计划"+label(stage):built;
         }

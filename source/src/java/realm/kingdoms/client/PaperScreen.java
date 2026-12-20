@@ -10,8 +10,8 @@ import org.lwjgl.glfw.GLFW;
 /** Scaled parchment controls for the court and the person standing in front of us. */
 abstract class PaperScreen extends Screen {
     static final int W=540,H=300;
-    static final int TEAL=0xff163337,DEEP=0xff10282c,GOLD=0xffedc179,BRASS=0xffaa8048,
-        PAPER=0xfff4e7c8,PALE=0xfffff4d8,INK=0xff352d23,SOFT=0xff705537,GOOD=0xff285b4a,BAD=0xff972e22;
+    static final int OAK=OakTheme.OAK_MID,DEEP=OakTheme.OAK_DARK,GOLD=OakTheme.BTN_GOLD,BRASS=OakTheme.COPPER,
+        PAPER=OakTheme.VELLUM,PALE=OakTheme.BTN_TEXT,INK=OakTheme.INK,SOFT=OakTheme.INK_SOFT,GOOD=OakTheme.INK_EMERALD,BAD=OakTheme.INK_CRIMSON;
     record Button(int x,int y,int w,int h,Runnable action){
         boolean contains(int a,int b){return a>=x&&a<x+w&&b>=y&&b<y+h;}
     }
@@ -39,7 +39,8 @@ abstract class PaperScreen extends Screen {
         rect(g,x,y,w,1,color);rect(g,x,y+h-1,w,1,color);rect(g,x,y,1,h,color);rect(g,x+w-1,y,1,h,color);
     }
     void paper(GuiGraphics g,int x,int y,int w,int h){
-        rect(g,x,y,w,h,PAPER);frame(g,x,y,w,h,BRASS);frame(g,x+3,y+3,w-6,h-6,0xffceba90);
+        OakTheme.card(g,x,y,w,h,PAPER,OakTheme.BORDER_DARK);
+        frame(g,x+3,y+3,w-6,h-6,0xffceba90);
     }
     void line(GuiGraphics g,String text,int x,int y,int w,int color){
         if(text.isEmpty()||w<1)return;
@@ -70,10 +71,11 @@ abstract class PaperScreen extends Screen {
         boolean enabled=action!=null;
         boolean chosen=enabled&&focus==buttons.size(),hot=enabled&&hit(x,y,w,h);
         if(enabled)buttons.add(new Button(x,y,w,h,action));
-        rect(g,x,y,w,h,!enabled?0xffd7cab0:selected?0xff714326:hot||chosen?0xffffe6ab:PALE);
-        frame(g,x,y,w,h,selected?BRASS:0xffc3a777);
+        var tone=selected?OakTheme.Tone.OAK:OakTheme.Tone.CREAM;
+        int ink=OakTheme.bevelButton(g,x,y,w,h,tone,hot||chosen,false,enabled||selected);
+        if(selected)rect(g,x+2,y+h-3,w-4,2,BRASS);
         if(chosen)frame(g,x+2,y+2,w-4,h-4,selected?GOLD:GOOD);
-        center(g,label,x+4,y+(h-9)/2,w-8,!enabled?SOFT:selected?PALE:INK);
+        center(g,label,x+4,y+(h-9)/2,w-8,ink);
     }
     void button(GuiGraphics g,int x,int y,int w,String label,Runnable action){button(g,x,y,w,20,label,false,action);}
     void region(int x,int y,int w,int h,Runnable action){buttons.add(new Button(x,y,w,h,action));}
@@ -81,8 +83,11 @@ abstract class PaperScreen extends Screen {
     @Override public void render(GuiGraphics g,int mouseX,int mouseY,float partial){
         mx=px(mouseX);my=py(mouseY);buttons.clear();tip="";
         g.pose().pushPose();g.pose().translate(ox,oy,0);g.pose().scale(scale,scale,1);
-        frame(g,0,0,W,H,BRASS);frame(g,1,1,W-2,H-2,DEEP);frame(g,2,2,W-4,H-4,GOLD);
-        rect(g,3,3,W-6,34,TEAL);rect(g,3,H-26,W-6,23,TEAL);
+        frame(g,0,0,W,H,OakTheme.OAK_OUTLINE);
+        frame(g,1,1,W-2,H-2,OakTheme.OAK_HI);frame(g,2,2,W-4,H-4,DEEP);
+        rect(g,3,3,W-6,34,OAK);rect(g,3,H-26,W-6,23,DEEP);
+        rect(g,3,4,W-6,1,OakTheme.OAK_HI);
+        for(int x:new int[]{4,W-9})for(int y:new int[]{5,H-11})OakTheme.rivet(g,x,y);
         rect(g,3,36,W-6,1,BRASS);rect(g,3,H-26,W-6,1,BRASS);
         crown(g,11,8);paint(g,partial);
         OakTheme.tooltip(g,font,mx,my,W,H,tip);

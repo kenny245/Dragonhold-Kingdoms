@@ -17,6 +17,7 @@ public final class Regency extends PaperScreen {
     private Query pending;
     private int tab,index,row,site=-1,group,age,waiting=-1;
     private Book book=Book.OVERVIEW;
+    private boolean till;
     private static String tr(String k,Object... args){return word("realm."+k,args);}
     Regency(Gazette issue,Site local){
         super(tr("tab.0"));atlas=new Almanac(issue,local).returnTo(this);
@@ -46,7 +47,7 @@ public final class Regency extends PaperScreen {
         if(key!=0)atlas.keyPressed(key,0,0);
     }
     private void change(Book next){
-        book=next;index=row=0;page=null;clearFocus();load();
+        till=false;book=next;index=row=0;page=null;clearFocus();load();
     }
     private void select(int selected){
         if(selected>=5&&Chronicle.current==null){legacy(GLFW.GLFW_KEY_TAB);return;}
@@ -108,8 +109,13 @@ public final class Regency extends PaperScreen {
         boolean yards=m!=null&&!m.outworks.plans.isEmpty();
         button(g,319,189,98,tr(yards?"yard":"no_yard"),yards?()->minecraft.setScreen(new YardBook(this)):null);
         button(g,422,189,99,tr("levy"),()->hearing(2));
-        line(g,tr("inspect",Compass.inspect.getTranslatedKeyMessage().getString()),319,220,203,GOOD);
-        paragraph(g,tr("hint"),319,235,203,2,SOFT);
+        if(page!=null&&page.allowed()){
+            grain(g,318,215,204,page.flow());
+            region(318,214,204,46,()->select(4));
+        }else{
+            line(g,tr("inspect",Compass.inspect.getTranslatedKeyMessage().getString()),319,220,203,GOOD);
+            paragraph(g,tr("hint"),319,235,203,2,SOFT);
+        }
     }
     private void place(){
         var places=new ArrayList<Integer>();places.add(-1);places.add(0);
@@ -138,10 +144,12 @@ public final class Regency extends PaperScreen {
             button(g,20,50,132,place(site),this::place);
             button(g,156,50,134,tr("group."+group),()->{group=(group+1)%6;change(Book.PEOPLE);});
         }else{
-            button(g,20,50,132,20,tr("stores"),book==Book.STORES,()->change(Book.STORES));
-            button(g,156,50,134,20,tr("receipts"),book==Book.RECEIPTS,()->change(Book.RECEIPTS));
+            button(g,20,50,85,20,tr("stores"),!till&&book==Book.STORES,()->change(Book.STORES));
+            button(g,109,50,86,20,tr("receipts"),!till&&book==Book.RECEIPTS,()->change(Book.RECEIPTS));
+            button(g,199,50,91,20,tr("coffer"),till,()->{till=true;clearFocus();load();});
         }
         if(page==null){line(g,tr("loading"),24,90,250,SOFT);return;}
+        if(!people&&till&&page.allowed()){treasury(g);return;}
         if(page.rows().isEmpty())paragraph(g,tr(!page.allowed()&&!people?"public":"empty"),24,91,255,5,SOFT);
         for(int i=0;i<page.rows().size();i++){
             var data=page.rows().get(i);int n=i;
@@ -173,6 +181,33 @@ public final class Regency extends PaperScreen {
         button(g,422,214,99,tr("orders"),()->hearing(3));
         line(g,tr("roll"),319,246,201,SOFT);
     }
+    /** Four different physical counts. None is added to the spendable meal balance. */
+    private void grain(GuiGraphics g,int x,int y,int width,Flow flow){
+        int[] n={flow.field(),flow.wheat(),flow.mill(),flow.bread()};
+        int step=width/4;
+        for(int i=0;i<n.length;i++){
+            int a=x+i*step;
+            OakTheme.card(g,a,y,step-4,39,i==3?0xffe2ead2:0xfff8ebcc,OakTheme.BORDER_WARM);
+            center(g,tr("node."+i),a+2,y+7,step-8,SOFT);
+            center(g,""+n[i],a+2,y+22,step-8,i==3?GOOD:INK);
+            if(i<3)line(g,">",a+step-4,y+15,6,OakTheme.INK_GOLD);
+        }
+    }
+    private void treasury(GuiGraphics g){
+        var flow=page.flow();
+        line(g,tr("cash",flow.cash()),21,86,262,GOOD);
+        OakTheme.divider(g,21,103,261);
+        line(g,tr("due",flow.due()),21,115,262,INK);
+        line(g,tr("moving",flow.moving()),21,133,262,INK);
+        line(g,tr("loads",flow.loads()),21,151,262,INK);
+        if(flow.source()>=0)line(g,tr("received",AtlasNames.realm(flow.source()),flow.received()),21,169,262,SOFT);
+        paragraph(g,tr("coffer_tip"),21,199,260,4,SOFT);
+        line(g,tr("bread_route"),319,55,201,INK);
+        grain(g,318,75,204,flow);
+        paragraph(g,tr("chain"),319,124,201,5,SOFT);
+        button(g,319,206,201,tr("stores"),()->change(Book.STORES));
+        button(g,319,232,201,tr("receipts"),()->change(Book.RECEIPTS));
+    }
     private void economy(GuiGraphics g,Row r){
         if(page.allowed()){
             line(g,tr("held",page.grain(),page.wood(),page.stone()),319,55,202,INK);
@@ -191,7 +226,7 @@ public final class Regency extends PaperScreen {
         button(g,319,235,202,tr("trade"),()->legacy(GLFW.GLFW_KEY_G));
     }
     @Override void paint(GuiGraphics g,float partial){
-        rect(g,3,37,W-6,237,TEAL);
+        rect(g,3,37,W-6,237,OAK);
         for(int i=0;i<8;i++){
             int item=i;
             button(g,37+i*59,9,57,22,tr("tab."+i),tab==i,()->select(item));
@@ -200,7 +235,8 @@ public final class Regency extends PaperScreen {
         paper(g,10,41,290,228);paper(g,307,41,223,228);
         if(tab==0)overview(g);else records(g);
         line(g,tr(Chronicle.owner?"owner":"guest"),14,282,144,GOLD);
-        line(g,tr("keys"),164,282,365,PALE);
+        int hover=hit(37,9,472,22)?(mx-37)/59:-1;
+        line(g,hover>=0?tr("about."+hover):tr("keys"),164,282,365,PALE);
     }
     @Override public boolean keyPressed(int k,int scan,int mods){
         if(Compass.key!=null&&Compass.key.matches(k,scan)){minecraft.setScreen(null);return true;}
@@ -210,7 +246,7 @@ public final class Regency extends PaperScreen {
         if(k==GLFW.GLFW_KEY_M||k==GLFW.GLFW_KEY_G||k==GLFW.GLFW_KEY_H||k==GLFW.GLFW_KEY_C||
            k==GLFW.GLFW_KEY_L||k==GLFW.GLFW_KEY_B){legacy(k);return true;}
         if(k==GLFW.GLFW_KEY_UP||k==GLFW.GLFW_KEY_DOWN){focusStep(k==GLFW.GLFW_KEY_UP?-1:1);return true;}
-        if(tab!=0&&(k==GLFW.GLFW_KEY_LEFT||k==GLFW.GLFW_KEY_RIGHT)){turnPage(k==GLFW.GLFW_KEY_LEFT?-1:1);return true;}
+        if(tab!=0&&!till&&(k==GLFW.GLFW_KEY_LEFT||k==GLFW.GLFW_KEY_RIGHT)){turnPage(k==GLFW.GLFW_KEY_LEFT?-1:1);return true;}
         return super.keyPressed(k,scan,mods);
     }
 }
