@@ -120,26 +120,21 @@ final class Commerce {
         else m.expire(p);
     }
     static boolean resident(Court court,PlayerInteractEvent.EntityInteract event,ServerPlayer p,Villager seller){
-        int key=court.map.localResident(seller);
+        int key=court.map.residence(seller);
         if(key<0)return false;
-        // Court has first refusal on petitions and aid. Consume both hands so
-        // a closed shop, sneaking or an off-hand retry cannot open MerchantMenu.
         event.setCanceled(true);event.setCancellationResult(InteractionResult.SUCCESS);
         if(event.getHand()!=InteractionHand.MAIN_HAND||p.isShiftKeyDown())return true;
         if(!Court.actual(p)){p.displayClientMessage(WORLD.message(),true);return true;}
+        if(!offer(court,p,seller))p.displayClientMessage(Component.translatable("dragonkingdoms.market.no_shop"),true);
+        return true;
+    }
+    static boolean offer(Court court,ServerPlayer p,LivingEntity seller){
+        if(!(seller instanceof Villager v))return false;
         var market=market(p.serverLevel());
         market.close(p.getUUID());
-        var pos=Counters.assigned(court.watch,key,seller);
-        if(pos==null){
-            p.displayClientMessage(Component.translatable(key==0?"dragonkingdoms.market.home_job":"dragonkingdoms.market.no_shop"),true);
-            return true;
-        }
-        var counter=Counters.findResident(p,pos);
-        if(counter==null||counter.site()!=key||counter.merchant()!=seller){
-            p.displayClientMessage(key==0&&counter==null?Component.translatable("dragonkingdoms.market.home_job"):CLOSED.message(),true);
-            return true;
-        }
-        deliver(p,market.openResident(p,pos,counter));
+        var counter=Counters.personal(court,v);
+        if(counter==null)return false;
+        deliver(p,market.openResident(p,seller.blockPosition(),counter));
         return true;
     }
     private static void open(PlayerInteractEvent.RightClickBlock event){
@@ -183,7 +178,12 @@ final class Commerce {
         if(action.token()!=session.view().token()){p.displayClientMessage(EXPIRED.message(),false);return;}
         var pos=session.pos();
         Counter active=null;
-        if(session.inReach(p))active=session.direct()?Counters.findResident(p,pos):Counters.find(p,pos);
+        if(session.inReach(p)){
+            if(session.direct()&&session.counter().merchant() instanceof Villager seller){
+                var court=Watch.court(p.level());
+                if(court!=null)active=Counters.personal(court,seller);
+            }else active=Counters.find(p,pos);
+        }
         var result=market.act(p,action,active);
         if(result.view()==null)TradeView.end(action.session(),result.status()).send(p);
         else deliver(p,result);

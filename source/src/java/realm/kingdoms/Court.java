@@ -38,6 +38,7 @@ final class Court implements Justice.Sink {
     private final List<Blow> blows=new ArrayList<>();
     private final Map<UUID,Hand> hands=new HashMap<>();
     private final Map<UUID,Threat> threats=new HashMap<>();
+    private final List<LivingDamageEvent> assaults=new ArrayList<>();
     private record Retaliation(UUID victim,long expires){}
     private final Map<UUID,Retaliation> defence=new HashMap<>();
     private final Map<UUID,Long> lastFought=new HashMap<>();
@@ -83,7 +84,11 @@ final class Court implements Justice.Sink {
         bus.addListener(EventPriority.LOWEST,false,LivingDamageEvent.class,e->{
             LivingEntity v=e.getEntity();
             if(!(v.level() instanceof ServerLevel w))return;
-            var c=Watch.court(w);if(c!=null&&e.getAmount()>0&&Float.isFinite(e.getAmount()))c.damage(v,e.getSource(),e.getAmount());
+            var c=Watch.court(w);
+            if(c==null||e.getAmount()<=0||!Float.isFinite(e.getAmount()))return;
+            if(citizen(v)&&e.getSource().getEntity() instanceof Mob mob&&!citizen(mob))
+                c.assaults.add(e);
+            else c.damage(v,e.getSource(),e.getAmount());
         });
         bus.addListener(EventPriority.LOWEST,false,LivingDeathEvent.class,e->{
             var v=e.getEntity();if(!(v.level() instanceof ServerLevel w))return;
@@ -173,9 +178,27 @@ final class Court implements Justice.Sink {
         if(site==null||!validThreat(e,site))return null;
         return new Threat(site.house(),site.key(),time()+160,wildDragon(e));
     }
+    boolean attacked(Entity mob,int house){
+        var known=threats.get(mob.getUUID());
+        return known!=null&&known.house==house&&known.until>=time();
+    }
+    // At tick end the damage event is final. Even a normally peaceful animal
+    // can become a local threat, without declaring its owner or species guilty.
+    private void defend(){
+        for(var event:assaults){
+            if(event.isCanceled()||event.getAmount()<=0)continue;
+            var victim=event.getEntity();
+            var source=event.getSource().getEntity();
+            var home=map.home(victim);
+            if(source==null||home==null||source==victim||home.house()==Crown.WOLVES)continue;
+            threats.put(source.getUUID(),new Threat(home.house(),home.key(),time()+600,wildDragon(source)));
+            for(var r:watch.active.values())if(r.house()==home.house()&&r.distanceToSqr(victim)<26*26)r.seek=0;
+        }
+        assaults.clear();
+    }
     boolean validThreat(Entity mob,Place target){
         if(mob instanceof Retainer r)return Watch.foes(world,r.house(),target.house());
-        return Retainer.hostileMob(mob)||wildDragon(mob);
+        return Retainer.hostileMob(mob)||attacked(mob,target.house());
     }
     private void damage(LivingEntity v,DamageSource source,float amount){
         Entity culprit=source.getEntity();long now=time();
@@ -445,6 +468,7 @@ final class Court implements Justice.Sink {
     void step(){
         long now=time();
         if(now%20==0&&map.refresh())update=true;
+        if(!assaults.isEmpty())defend();
         if(!deaths.isEmpty()||!blows.isEmpty())settle();
         if(!world.players().isEmpty()&&now%5==0){
             if(law.advance(now,map.sites.values(),this))dirty();

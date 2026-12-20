@@ -209,12 +209,17 @@ final class CounterChecks {
         data.putInt("DragonholdHome",3*ResidentIndex.STRIDE+11);
         ok(!s.interact(local).isCanceled(),"unconfirmed address has no authority");
         s.watch.book.adopt(local);
-        ok(s.interact(local).isCanceled()&&shop.session(p)==null,"registered resident without a shop");
+        var face=Counters.personal(s.c,local);
+        ok(face!=null&&face.merchant()==local&&face.services()==Goods.FARMER,"registered professional, no workstation");
+        ok(shop.openResident(p,local.blockPosition(),face).status()==OK,"opens at home");
         ok(recipe.createTag().equals(before)&&local.getVillagerXp()==18,"retain stored offers and XP");
         local.moveTo(31.5,Scenario.Y,.5,0,0);s.pos(30,0);
-        ok(!s.interact(local).isCanceled(),"outside the registered settlement");
-        local.setTradingPlayer(p);local.openTradingScreen(p,local.getDisplayName(),1);
-        ok(p.containerMenu instanceof net.minecraft.world.inventory.MerchantMenu,"emerald menu outside");
+        ok(s.c.map.localResident(local)<0&&s.c.map.residence(local)==3,"outside the registered settlement");
+        var prior=shop.session(p).view();
+        var result=shop.act(p,new TradeView.Request(prior.session(),prior.token(),TradeView.REFRESH,0),
+            Counters.personal(s.c,local));
+        ok(result.status()==OK&&result.view().services()==Goods.FARMER,"same professional after crossing boundary");
+        shop.close(p.getUUID());
         local.moveTo(2.5,Scenario.Y,.5,0,0);s.pos(0,0);
         s.c.market.clean();
         ok(p.containerMenu==p.inventoryMenu&&local.getTradingPlayer()==null,"no emerald menu on return");

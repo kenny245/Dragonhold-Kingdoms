@@ -20,7 +20,7 @@ final class Market {
     Market(Court court){this.court=court;}
     private boolean denied(ServerPlayer p,AbstractVillager v,Place at){
         // An existing emerald menu must also close if its owner returns to town.
-        if(v instanceof Villager resident&&court.map.localResident(resident)>=0)return true;
+        if(v instanceof Villager resident&&court.map.residence(resident)>=0)return true;
         String reason;
         if(court.response.sealed(at.key())||court.response.frightened(v,at))reason="§e市集暂歇，居民正在避难。";
         else if(court.law.grade(p.getUUID(),at.house(),at.key(),court.time())>=REFUSE)
