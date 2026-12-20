@@ -82,13 +82,20 @@ def proven(tag, key):
     data = tag.get('ForgeData', {})
     if address == 'royal':
         return not any(k in data for k in ('DragonholdSettler','DragonholdHome','DragonholdLot'))
+    # nbtlib 2.x formats str(Int(120)) as 'Int(120)'. Convert actual NBT
+    # integer tags only, without accepting text that happens to look numeric.
     if site >= 128:
-        return address == 'home/'+str(data.get('DragonholdSettler', -1))
-    if int(data.get('DragonholdSite', -1)) != site:
+        slot = data.get('DragonholdSettler')
+        return (isinstance(slot, nbt.Int) and 'DragonholdHome' not in data and 'DragonholdLot' not in data
+                and address == 'home/'+str(int(slot)))
+    if ('DragonholdSettler' in data or not isinstance(data.get('DragonholdSite'), nbt.Int)
+            or int(data['DragonholdSite']) != site):
         return False
     if address.startswith('lot/'):
-        return address == 'lot/'+str(data.get('DragonholdLot', ''))
-    return address == 'home/'+str(data.get('DragonholdHome', -1))
+        return ('DragonholdHome' not in data and isinstance(data.get('DragonholdLot'), nbt.String)
+                and address == 'lot/'+str(data['DragonholdLot']))
+    slot = data.get('DragonholdHome')
+    return (isinstance(slot, nbt.Int) and 'DragonholdLot' not in data and address == 'home/'+str(int(slot)))
 
 
 def audit(world):
