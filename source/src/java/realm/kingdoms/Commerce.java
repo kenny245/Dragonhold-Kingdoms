@@ -73,7 +73,7 @@ final class Commerce {
         bus.addListener(EventPriority.NORMAL,false,PlayerEvent.PlayerChangedDimensionEvent.class,Commerce::close);
         bus.addListener(EventPriority.NORMAL,false,PlayerEvent.Clone.class,Commerce::close);
         bus.addListener(EventPriority.NORMAL,false,WorldEvent.Save.class,e->{
-            if(current!=null&&current.world==e.getWorld())current.saved=true;
+            if(current!=null&&current.world==e.getWorld()){current.book.saveOrders();current.saved=true;}
         });
         bus.addListener(EventPriority.LOWEST,false,EntityJoinWorldEvent.class,e->{
             if(e.loadedFromDisk()&&e.getEntity() instanceof Horse horse)witness(horse);
@@ -117,6 +117,7 @@ final class Commerce {
             var result=m.book.recover(p,court);
             if(result!=OK)p.displayClientMessage(result.message(),false);
         }
+        if(court.time()%40==0)MarketSupply.step(court,m.book);
         if(m.saved){
             m.saved=false;
             for(var other:m.world.players()){

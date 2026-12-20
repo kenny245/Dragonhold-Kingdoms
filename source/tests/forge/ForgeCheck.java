@@ -43,6 +43,7 @@ public final class ForgeCheck {
                 case "living" -> LivingChecks.run(new Scenario(server,w));
                 case "crownMine" -> MineChecks.run(new Scenario(server,w));
                 case "crownHarvest" -> HarvestChecks.run(new Scenario(server,w));
+                case "crownGuild" -> GuildPlay.run(new Scenario(server,w));
                 case "crownStores" -> ProvisionChecks.run(new Scenario(server,w));
                 case "crownWorks" -> BuildingChecks.run(new Scenario(server,w));
                 case "crownTalk" -> ParleyChecks.run(new Scenario(server,w));
