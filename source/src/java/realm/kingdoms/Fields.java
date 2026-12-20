@@ -26,6 +26,11 @@ final class Fields {
     private final Map<Long,Bed> byPos=new HashMap<>();
     private final Map<Integer,List<Bed>> plots=new HashMap<>();
     private final Set<Integer> surveyed=new HashSet<>();
+    // Capture routes only around known public fields, not every visited chunk.
+    private final Map<Long,Bed> bounds=new HashMap<>();
+    private final Map<Long,List<Bed>> strips=new HashMap<>();
+    Bed nearby(long chunk){return bounds.get(chunk);}
+    List<Bed> strip(long chunk){return strips.getOrDefault(chunk,List.of());}
     private int cursor;
     private static int kind(BlockState s){
         if(s.is(Blocks.WHEAT))return WHEAT;
@@ -54,6 +59,16 @@ final class Fields {
         var bed=new Bed(site,at.immutable(),crop);
         beds.add(bed);byPos.put(at.asLong(),bed);
         plots.computeIfAbsent(site,k->new ArrayList<>()).add(bed);
+        if(seed(crop)==0)return;
+        int x=at.getX()>>4,z=at.getZ()>>4;
+        long key=net.minecraft.world.level.ChunkPos.asLong(x,z);
+        var row=strips.computeIfAbsent(key,k->new ArrayList<>());
+        if(row.isEmpty()){
+            for(int dx=-2;dx<=2;dx++)for(int dz=-2;dz<=2;dz++)
+                bounds.putIfAbsent(net.minecraft.world.level.ChunkPos.asLong(x+dx,z+dz),bed);
+            bounds.put(key,bed);
+        }
+        row.add(bed);
     }
     private void polders(int x,int z,int rows,int depth,int crop){
         for(int row=0;row<rows;row++)for(int dx=0;dx<8;dx++)for(int i=0;i<depth;i++){
@@ -183,10 +198,12 @@ final class Fields {
     boolean harvest(Frontier f,Bed b,Mob v,int[] cargo){
         var w=f.world;var p=b.at;
         if(!Provision.arrived(w,v,p)||!available(f,b)||f.ledger.claims.at(w,p)||
-                b.assigned!=null&&!v.getUUID().equals(b.assigned)||cargo[b.crop]>48||
-                !ForgeEventFactory.getMobGriefingEvent(w,v))return false;
+                b.assigned!=null&&!v.getUUID().equals(b.assigned)||cargo[b.crop]>48)return false;
         var old=w.getBlockState(p);
-        if(!old.canEntityDestroy(w,p,v)||!ForgeEventFactory.onEntityDestroyBlock(v,p,old)||w.getBlockState(p)!=old)return false;
+        boolean allowed=ForgeEventFactory.getMobGriefingEvent(w,v)&&old.canEntityDestroy(w,p,v)&&
+            ForgeEventFactory.onEntityDestroyBlock(v,p,old);
+        if(seed(b.crop)!=0)f.ledger.harvest.land.permission(p,allowed);
+        if(!allowed||w.getBlockState(p)!=old)return false;
         var tool=b.crop==ROCK?Items.IRON_PICKAXE:b.crop==WOOD?Items.IRON_AXE:Items.STONE_HOE;
         var drops=new ArrayList<ItemStack>();
         if(b.crop==ROCK){
@@ -229,6 +246,7 @@ final class Fields {
         if(!w.setBlock(pos,state,3))return false;
         if(ForgeEventFactory.onBlockPlace(worker,before,Direction.UP)||w.getBlockState(pos)!=state){
             if(w.getBlockState(pos)==state)before.restore(true,false);
+            f.ledger.harvest.land.permission(pos,false);
             return false;
         }
         f.ledger.harvest.empty.remove(pos.toShortString());
