@@ -80,14 +80,28 @@ final class Ledger extends SavedData {
     }
     private static void military(com.google.gson.JsonObject raw){
         for(var p:raw.getAsJsonObject("diplomacy").getAsJsonArray("pairs"))BookIO.object(p,"declaration");
-        var army=BookIO.object(raw.get("army"),"version","revision","next","roll","companies");
+        var army=BookIO.object(raw.get("army"),"version","revision","next","roll","companies",
+            "nextMarch","marches","reports","pending","cleared","captured");
+        for(var event:army.getAsJsonObject("pending").entrySet())
+            BookIO.object(event.getValue(),"receipt","meals","post","health");
+        for(var list:List.of("marches","reports"))for(var expedition:army.getAsJsonArray(list)){
+            var e=BookIO.object(expedition,"id","battle","house","turn","last","opened","finished","days","elapsed","watches",
+                "x","y","z","leader","threshold","radius","opposition","initial","held","spent","handed","lost","returned",
+                "received","payload","completed","contact","starved","defence","sent","due","sequence","arrival","observed",
+                "absent","duty","stage","origin","goal","result","personal","station","attack","passed","homeVia","members");
+            for(var point:List.of("origin","goal","via","diversion","change"))if(e.has(point))
+                BookIO.object(e.get(point),"kind","key","owner","seal","x","y","z","name");
+            var seats=e.getAsJsonArray("members");
+            if(seats.size()>Expedition.SIZE)throw new IllegalStateException("Overfull expedition");
+            for(var entry:seats)BookIO.object(entry,"person","name","post","role","group","arrows","health","fate","injured","confirmed");
+        }
         var guards=army.getAsJsonObject("roll");
         if(guards.size()>10+5*Expanse.LIMIT||army.getAsJsonArray("companies").size()!=Army.GROUPS)
             throw new IllegalStateException("Invalid military register size");
         for(var c:army.getAsJsonArray("companies"))BookIO.object(c,"assembly","defence","hasAssembly","hasDefence");
         for(var row:guards.entrySet()){
             var g=BookIO.object(row.getValue(),"person","post","role","group","homeX","homeY","homeZ","x","y","z",
-                "health","arrows","mission","leader","state","receipt","name");
+                "health","arrows","mission","leader","state","receipt","name","seen","restUntil","patrol");
             if(g.has("order"))BookIO.object(g.get("order"),"number","issuer","task","x","y","z","facing","radius","index","issued");
         }
     }

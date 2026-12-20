@@ -407,6 +407,7 @@ public final class Watch {
     }
     void garrison(int h,int role,int slot,BlockPos a,BlockPos b){
         if(frontier!=null&&frontier.field.detached(slot))return;
+        if(frontier!=null&&h==Crown.WOLVES&&frontier.sim.army.cleared.contains(slot/20))return;
         if(postBudget==0||active.size()>=MAX||active.containsKey(slot)||book.depleted(slot,world.getGameTime())
             ||!nearby(a,82)||!loaded(world,a,6)||!loaded(world,b,1)||!clear(world,a)||nearDragon(world,a,12))return;
         // A passer-by on a post must not suppress that whole post or cause a collision.

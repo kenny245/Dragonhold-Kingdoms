@@ -264,7 +264,9 @@ final class Frontier {
             sim.remainder-=PERIOD;
             int count=sim.towns.size(),captures=sim.taken,falls=sim.deserted,last=sim.claimed,before=sim.completed;
             int oldDepartures=sim.emigrants;
+            field.beforeTurn();
             sim.advance(geo,ledger::reserved,watch.wildEnabled());
+            field.effects();
             muster.recall();workers.recall();
             watch.court.map.refresh();
             if(sim.emigrants>oldDepartures){
@@ -294,7 +296,7 @@ final class Frontier {
     void checkMarches(){
         muster.remember();
         field.remember();
-        if(!sim.wars.isEmpty()){
+        if(!sim.wars.isEmpty()||!sim.army.marches.isEmpty()){
             if(!watch.wildEnabled()&&sim.standDown(world.getDifficulty()==net.minecraft.world.Difficulty.PEACEFUL?"和平":"停战")){
                 muster.recall();announce("战事中止，生还者归队。军费与损失见战局。");changed();
             }

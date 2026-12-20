@@ -12,6 +12,45 @@ import static realm.kingdoms.FrontierWorld.*;
 /** Actual watch posts and server pathfinding. No client or player save. */
 final class ArmyWorld extends Farm {
     ArmyWorld(Scenario a)throws Exception{super(a);}
+    void march()throws Exception{
+        start();
+        x.town.occupier=x.town.builder=0;x.cRefresh();
+        var origin=new Expedition.Point(Expedition.Kind.TOWN,1,0,x.town.seal,X,Y,Z,x.town.name);
+        var goal=new Expedition.Point(Expedition.Kind.ROAD,1,0,0,X+Expanse.DAY*2*Expedition.SPEED,Y,Z,"Road");
+        for(int i=0;i<4;i++){
+            var ground=x.at(-4,0,i*2-3);
+            x.expect(x.watch.spawn(0,1,2008+i,ground,ground,false),"post "+i);
+        }
+        x.m.realms[0].grain=60;
+        x.f.field.remember();
+        var army=x.m.army;
+        var q=Expedition.quote(x.m,x.hero.getUUID(),Expedition.Duty.MARCH,origin,goal,null,
+            new ArrayList<>(army.roll.values()),2008,false,false,true,12,25,0,0);
+        var e=Expedition.launch(x.m,q);
+        x.expect(e!=null&&q.food==20&&x.m.realms[0].grain==40&&x.m.realms[0].physical(1)==60,
+            "same warehouse protected until provisioning "+q.result);
+        var who=e.members.stream().map(row->row.person).toList();
+        int id=e.id;
+        x.saveAndReturn();
+        e=x.m.army.mission(id);
+        x.expect(e!=null&&e.held==20&&e.depart(x.m)&&!e.depart(x.m)&&x.m.realms[0].physical(1)==40,"one real collection");
+        x.hero.moveTo(.5,Y,.5,0,0);
+        for(int i=0;i<20;i++){
+            x.m.turn++;Expedition.advance(x.m,true);x.f.field.effects();
+        }
+        x.saveAndReturn();e=x.m.army.mission(id);
+        x.expect(e!=null&&e.spent==4&&e.supply()==16&&e.signal(x.m,Expedition.Signal.RECALL,null,true)&&
+            e.stage==Expedition.Stage.HOMEBOUND&&e.left()==4,"same people in transit");
+        x.saveAndReturn();e=x.m.army.mission(id);
+        for(int i=0;i<22;i++){
+            x.m.turn++;Expedition.advance(x.m,true);x.f.field.effects();
+        }
+        x.expect(e.stage==Expedition.Stage.CLOSED&&e.spent==8&&e.returned==12&&x.m.realms[0].grain==52,"actual ledger after recall "+e.stage+" "+e.spent+" "+e.returned);
+        x.saveAndReturn();
+        x.expect(x.m.army.reports.get(0).members.stream().map(row->row.person).toList().equals(who)&&
+            x.m.army.roll.values().stream().noneMatch(Army.Guard::detached),"four names back after reload");
+        say("P5 march: live posts 4, ledger reserve 20, one collection, transit/reverse/rejoin NBT, 8 spent + 12 returned = 52 PASS");
+    }
     private void wire(Guard g){
         var desk=x.f.military;
         var p=x.hero;

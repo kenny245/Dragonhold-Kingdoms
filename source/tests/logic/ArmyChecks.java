@@ -57,6 +57,7 @@ public final class ArmyChecks {
     }
     public static void main(String[] args){
         diplomacy();
+        ExpeditionChecks.run();
         var m=new Expanse();
         var a=m.army;
         for(int i=0;i<10;i++)a.enlist(new UUID(7,i),i,i<4?1:2,i,64,8,24);

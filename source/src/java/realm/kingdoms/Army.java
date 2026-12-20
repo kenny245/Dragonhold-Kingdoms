@@ -29,6 +29,7 @@ public final class Army {
         String name="";
         int post,role,group,homeX,homeY,homeZ,x,y,z,arrows;
         long patrol;
+        int seen=-1,restUntil;
         float health;
         int mission;
         boolean leader;
@@ -37,6 +38,7 @@ public final class Army {
         long receipt;
         transient long retry,checked;
         transient State reported;
+        transient Order route;
         transient int stalls;
         boolean detached(){return order!=null||mission!=0;}
         int town(){return post>=2000?(post-2000)/8:0;}
@@ -58,6 +60,79 @@ public final class Army {
     long next=1;
     final Map<Integer,Guard> roll=new LinkedHashMap<>();
     final Company[] companies=new Company[GROUPS];
+    int nextMarch=1;
+    Expedition.Point capital;
+    final List<Expedition> marches=new ArrayList<>(),reports=new ArrayList<>();
+    final Set<Integer> cleared=new LinkedHashSet<>(),captured=new LinkedHashSet<>();
+    static final class Effect {
+        long receipt;
+        int meals,post;
+        float health;
+    }
+    final Map<UUID,Effect> pending=new LinkedHashMap<>();
+    void effect(UUID who,float health,int meals,int post){
+        var e=pending.computeIfAbsent(who,k->new Effect());
+        e.health=health;e.meals+=meals;e.post=post;e.receipt=next++;
+    }
+    Expedition mission(int id){
+        if(id>0)for(var e:marches)if(e.id==id)return e;
+        return null;
+    }
+    boolean targeted(int town){
+        for(var e:marches)if(e.duty==Expedition.Duty.SIEGE&&e.goal.key==town&&e.underway()&&
+            e.stage!=Expedition.Stage.HOMEBOUND)return true;
+        return false;
+    }
+    boolean raiding(int key){
+        for(var e:marches)if(e.duty==Expedition.Duty.RAID&&e.goal.key==key&&e.underway())return true;
+        return false;
+    }
+    int mobilized(int house){
+        int count=0;
+        for(var e:marches)if(e.house==house)count+=e.left();
+        return count;
+    }
+    void refresh(Expanse sim){
+        for(var town:sim.towns){
+            town.fieldLoss=0;town.garrison=0;town.fieldControl=captured.contains(town.id);
+        }
+        for(var g:roll.values()){
+            if(g.restUntil>0&&g.restUntil<=sim.turn&&g.health>8){
+                g.restUntil=0;if(g.state==State.WOUNDED)g.state=State.READY;
+            }
+            if(g.town()>0&&g.detached()){
+                var t=sim.town(g.town());if(t!=null&&t.occupier==0)t.fieldLoss++;
+            }
+        }
+        for(var e:marches)if(e.stage==Expedition.Stage.STATION&&e.goal.kind==Expedition.Kind.TOWN){
+            var t=sim.town(e.goal.key);if(t!=null&&t.occupier==e.house)t.garrison+=e.ready();
+        }
+    }
+    void validateMissions(Expanse sim){
+        if(nextMarch<1||nextMarch==Integer.MAX_VALUE||marches.size()>Expedition.MAX_ACTIVE||
+            reports.size()>Expedition.REPORTS||pending.size()>256||capital!=null&&
+            (!capital.valid(sim)||capital.kind!=Expedition.Kind.CAPITAL||capital.owner!=0))
+            throw new IllegalStateException("Invalid expedition book");
+        var unique=new HashSet<Integer>();
+        var active=new HashSet<UUID>();
+        for(var e:marches){
+            if(e==null||!unique.add(e.id))throw new IllegalStateException("Duplicate expedition");
+            e.validate(sim,active,false);
+        }
+        for(var e:reports){
+            if(e==null||!unique.add(e.id))throw new IllegalStateException("Duplicate expedition report");
+            e.validate(sim,active,true);
+        }
+        for(var g:roll.values())if(g.mission!=0&&(mission(g.mission)==null||!active.contains(g.person)))
+            throw new IllegalStateException("Unassigned expedition guard");
+        for(var b:sim.wars)if(b.marchId!=0&&(mission(b.marchId)==null||mission(b.marchId).battle!=b.id))
+            throw new IllegalStateException("Unassigned siege");
+        for(var e:pending.values())if(e==null||e.receipt<=0||e.receipt>=next||e.meals<0||
+            !Float.isFinite(e.health)||e.health<0||e.health>32)throw new IllegalStateException("Invalid return receipt");
+        for(var n:cleared)if(n<30||n>32)throw new IllegalStateException("Invalid camp");
+        for(var n:captured)if(sim.town(n)==null)throw new IllegalStateException("Invalid garrison");
+        refresh(sim);
+    }
     Army(){Arrays.setAll(companies,i->new Company());}
     Guard find(UUID who){
         for(var g:roll.values())if(g.person.equals(who))return g;
@@ -114,5 +189,6 @@ public final class Army {
             if(g==null||row.getKey()!=g.post||!g.valid(sim,next)||!persons.add(g.person)||g.leader&&!leaders.add(g.group))
                 throw new IllegalStateException("Invalid military post "+row.getKey());
         }
+        validateMissions(sim);
     }
 }

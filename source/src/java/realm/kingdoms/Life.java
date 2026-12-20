@@ -265,4 +265,24 @@ final class Life {
         else line=zh?"我出来走走，看看街上有谁。":"I am out for a walk to see who is about.";
         return first+line;
     }
+
+    /** The military ledger owns supplies and the battle. Only transfer the
+     * already established result to a person after their local body has left. */
+    static boolean away(net.minecraft.server.level.ServerLevel world,java.util.UUID id,float hp,int meals,long receipt){
+        var c=Watch.court(world);
+        if(c==null||world.getEntity(id)!=null)return false;
+        var index=c.watch.book.people;
+        var who=index.get(id);
+        if(who==null)who=index.register(id,"army/"+id,-1,c.time());
+        if(who==null||who.present)return false;
+        if(!who.living()||receipt<=who.awayReceipt)return true;
+        who.body.advance(c.time()-who.last,Body.Effort.WALK,true);
+        who.last=c.time();who.awayReceipt=receipt;
+        if(who.health>hp)who.body.hurt(who.health-hp,24);
+        who.health=hp;
+        for(int i=0;i<meals&&who.body.energy<1000;i++)who.body.meal(index.next());
+        if(hp<=0)index.death(who,who.arrive(),c.time());
+        c.watch.book.setDirty();
+        return true;
+    }
 }

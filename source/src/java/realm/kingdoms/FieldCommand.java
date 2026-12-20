@@ -26,6 +26,10 @@ final class FieldCommand {
         var g=army.roll.get(post);
         return g!=null&&g.detached();
     }
+    boolean away(Human r){
+        var g=army.roll.get(r.slot);
+        return g!=null&&g.mission>0&&g.person.equals(r.getUUID());
+    }
     private boolean occupied(Guard g){
         var town=f.sim.town(g.town());
         return town!=null&&town.detached()&&town.service.post==g.post%8;
@@ -62,11 +66,21 @@ final class FieldCommand {
     private static BlockPos last(Guard g){return new BlockPos(g.x,g.y,g.z);}
     private static BlockPos anchor(Order o){return new BlockPos(o.x,o.y,o.z);}
     void deaths(Set<LivingEntity> bodies){
-        for(var body:bodies)if(body instanceof Human r&&r.guard()&&r.house()==0){
+        for(var body:bodies)if(body instanceof Human r&&r.guard()){
+            if(r.house()==Crown.WOLVES&&!r.sortie&&r.slot>=0){
+                for(var e:army.marches)if(e.duty==Expedition.Duty.RAID&&e.goal.key==r.slot/20&&
+                    e.stage==Expedition.Stage.CONTACT&&e.opposition>0){
+                    e.opposition--;e.observed=f.sim.turn+1;f.changed();
+                }
+            }
+            if(r.house()!=0)continue;
             var g=army.find(r.getUUID());
             if(g==null||f.watch.active.get(r.slot)!=r)continue;
+            var e=army.mission(g.mission);
+            if(e!=null)e.kill(f.sim,g.person,true);
             army.dismiss(g);f.changed();
         }
+        army.refresh(f.sim);
     }
     private void remember(Human r,Guard g){
         int x=r.getBlockX(),y=r.getBlockY(),z=r.getBlockZ();
@@ -79,6 +93,8 @@ final class FieldCommand {
             if(name.length()>64)name=name.substring(0,64);
             if(!name.equals(g.name)){g.name=name;f.ledger.setDirty();}
         }
+        var mission=army.mission(g.mission);
+        if(mission!=null)mission.sync(f.sim,g);
     }
     void remember(){
         for(var r:f.watch.active.values()){
@@ -89,9 +105,15 @@ final class FieldCommand {
     }
     private void project(Guard g){
         var pos=last(g);
-        if(f.watch.postBudget<=0||!f.near(pos,83)||!Watch.loaded(world,pos,4)||world.getEntity(g.person)!=null)return;
-        for(int i=0;i<9;i++){
-            var q=i==0?pos:pos.offset(i%3-1,0,i/3-1);
+        if(f.watch.postBudget<=0||!f.near(pos,83)||!Watch.loaded(world,pos,6)||world.getEntity(g.person)!=null||
+            army.pending.containsKey(g.person))return;
+        if(g.mission!=0&&g.seen<f.sim.turn){
+            var floor=f.watch.surface(g.x,g.z);
+            if(floor!=null)pos=floor;
+        }
+        for(int i=0;i<50;i++){
+            var q=i==0?pos:pos.offset((i-1)%7-3,0,(i-1)/7-3);
+            if(g.mission!=0&&f.near(q,3))continue;
             if(!Watch.clear(world,q)||!world.getEntitiesOfClass(LivingEntity.class,new AABB(q).inflate(.12),
                 e->e.isAlive()&&!e.isSpectator()).isEmpty())continue;
             if(f.watch.spawn(0,g.role,g.post,q,BlockPos.of(g.patrol),false))f.watch.postBudget--;
@@ -100,7 +122,63 @@ final class FieldCommand {
         g.state=BLOCKED;
     }
     private record Tally(int total,int done,Guard problem){}
+    void beforeTurn(){
+        for(var e:army.marches){
+            if(e.counter()||!e.underway())continue;
+            var issuer=world.getServer().getPlayerList().getPlayer(e.actor);
+            if(issuer!=null&&issuer.level==world&&!f.allowed(issuer)||f.watch.court.rebellion()){
+                e.withdraw(f.sim,Expedition.Result.RIGHTS);continue;
+            }
+            if(e.personal){
+                boolean present=allowed(issuer)&&Survey.dist(e.x,e.z,issuer.getBlockX(),issuer.getBlockZ())<=64;
+                e.absent=present?0:Math.max(e.absent,1);
+            }
+            for(var person:e.members)if(person.serving()){
+                var g=army.roll.get(person.post);
+                if(g==null)continue;
+                // Keep the near end of a road reserved while its projection
+                // waits for a safe space or an execution slot.
+                if(f.near(last(g),84)||army.pending.containsKey(g.person))g.seen=f.sim.turn+1;
+            }
+        }
+    }
+    void effects(){
+        if(army.pending.isEmpty())return;
+        for(var it=army.pending.entrySet().iterator();it.hasNext();){
+            var event=it.next();var who=event.getKey();var fact=event.getValue();
+            var body=world.getEntity(who);
+            if(body instanceof Human r&&r.guard()&&r.isAlive()&&r.slot==fact.post&&fact.health>0){
+                if(!Life.managed(r))continue;
+                if(fact.receipt>r.person.awayReceipt){
+                    for(int i=0;i<fact.meals;i++)Life.meal(r);
+                    r.person.awayReceipt=fact.receipt;
+                    f.watch.book.setDirty();
+                }
+            }else if(!Life.away(world,who,fact.health,fact.meals,fact.receipt))continue;
+            if(fact.health<=0)f.watch.book.loss(fact.post,world.getGameTime());
+            it.remove();f.ledger.setDirty();
+        }
+    }
+    private Order column(Guard g,Expedition e){
+        var o=g.route;
+        if(o==null)g.route=o=new Order();
+        var destination=e.next(f.sim);
+        o.issuer=e.actor;o.target=null;o.task=Task.MOVE;o.radius=e.radius;
+        o.x=destination.x;o.y=destination.y;o.z=destination.z;
+        o.index=Math.max(0,e.members.indexOf(e.person(g.person)));
+        if(e.stage==Expedition.Stage.HOMEBOUND){
+            o.task=Task.RETREAT;
+            if(!e.homeVia&&e.result!=Expedition.Result.FALLBACK){
+                o.x=g.homeX;o.y=g.homeY;o.z=g.homeZ;o.index=0;
+            }
+        }else if(e.stage==Expedition.Stage.OUTBOUND&&e.personal){
+            o.task=Task.FOLLOW;o.target=e.actor;
+        }else if(e.stage==Expedition.Stage.CONTACT||e.stage==Expedition.Stage.STATION)
+            o.task=e.attack?Task.ENGAGE:Task.HOLD;
+        return o;
+    }
     void pulse(){
+        effects();
         var notes=new LinkedHashMap<Long,Tally>();
         var changes=new HashSet<Long>();
         for(var g:List.copyOf(army.roll.values())){
@@ -150,8 +228,11 @@ final class FieldCommand {
     State eligibility(ServerPlayer p,Guard g,boolean near,boolean release){
         if(!ours(g))return CHANGED;
         if(occupied(g))return SUMMONED;
-        if(g.mission!=0)return AWAY;
-        if(g.town()>0&&f.sim.contest(g.town())!=null)return RESERVE;
+        if(g.restUntil>f.sim.turn&&!release)return WOUNDED;
+        var campaign=army.mission(g.mission);
+        if(g.mission!=0&&(!near||campaign==null||!campaign.personal||
+            !campaign.actor.equals(p.getUUID())||campaign.stage==Expedition.Stage.HOMEBOUND))return AWAY;
+        if(!near&&g.town()>0&&f.sim.contest(g.town())!=null)return RESERVE;
         var r=live(g);
         if(r==null)return near?REMOTE:g.ready()?READY:WOUNDED;
         if(r.order.job!=GuardOrder.Job.POST)return LAWFUL;
@@ -193,6 +274,9 @@ final class FieldCommand {
             if(why==READY&&(task==Task.ATTACK&&(!r.opponent(who)||!f.watch.wildEnabled())||
                 task==Task.PROTECT&&r==who))why=INVALID;
             if(why!=READY){reason=why;name=g.name;continue;}
+            if(task==Task.RELEASE&&g.mission>0){
+                stop(r);g.order=null;g.retry=0;g.receipt=number;count++;continue;
+            }
             var o=new Order();
             o.number=number;o.issuer=p.getUUID();o.task=task;o.facing=facing;o.radius=radius;
             o.issued=world.getGameTime();o.target=person?who.getUUID():null;
@@ -203,7 +287,7 @@ final class FieldCommand {
             r.setTarget(null);r.stopUsingItem();r.getNavigation().stop();r.getLookControl().setLookAt(p,38,26);
             count++;
         }
-        if(count>0){army.next++;army.revision++;f.changed();}
+        if(count>0){army.next++;army.revision++;army.refresh(f.sim);f.changed();}
         return new Receipt(count==0?0:number,chosen.size(),count,reason,name);
     }
 
@@ -212,15 +296,19 @@ final class FieldCommand {
         var f=Watch.border(world);
         if(f==null)return false;
         var g=f.sim.army.roll.get(r.slot);
-        if(g==null||g.order==null||!r.getUUID().equals(g.person))return false;
-        f.field.move(r,g,g.order);return true;
+        if(g==null||!g.detached()||!r.getUUID().equals(g.person))return false;
+        var mission=f.sim.army.mission(g.mission);
+        var command=g.order;
+        if(mission!=null&&(command==null||!mission.personal))command=f.field.column(g,mission);
+        if(command==null)return false;
+        f.field.move(r,g,command);return true;
     }
     private static void stop(Human r){
         r.setTarget(null);r.stopUsingItem();r.getNavigation().stop();
     }
     private void release(Human r,Guard g,State state){
         stop(r);g.order=null;g.state=state;g.stalls=0;g.retry=0;r.idle=8;
-        army.revision++;f.ledger.setDirty();
+        army.revision++;army.refresh(f.sim);f.ledger.setDirty();
     }
     private LivingEntity threat(Human r,Order o,BlockPos where){
         if(o.task==Task.RETREAT||o.task==Task.RELEASE||!f.watch.wildEnabled())return null;
@@ -244,12 +332,12 @@ final class FieldCommand {
     }
     private void move(Human r,Guard g,Order o){
         long now=world.getGameTime();
-        if(!ours(g)||f.watch.court.rebellion()){
+        if(g.mission==0&&(!ours(g)||f.watch.court.rebellion())){
             release(r,g,CHANGED);return;
         }
         if(r.isOnFire()||r.isInLava()){g.state=UNSAFE;return;}
         var owner=world.getServer().getPlayerList().getPlayer(o.issuer);
-        if(owner!=null&&owner.level==world&&!f.allowed(owner)){release(r,g,CHANGED);return;}
+        if(g.mission==0&&owner!=null&&owner.level==world&&!f.allowed(owner)){release(r,g,CHANGED);return;}
         var condition=body(r);
         if(condition!=READY&&o.task!=Task.RETREAT&&o.task!=Task.RELEASE){
             if(g.state!=condition)stop(r);

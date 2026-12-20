@@ -1,0 +1,125 @@
+package realm.kingdoms;
+
+import java.util.*;
+import static realm.kingdoms.Expedition.*;
+import static realm.kingdoms.FrontierChecks.copy;
+
+/** The four independent branches in §12.7 share only the initial state.
+ * Geography is derived from the travel rate and the effective watch length. */
+final class ExpeditionChecks {
+    private static final UUID OWNER=new UUID(5,8);
+    private static final Point HOME=new Point(Kind.CAPITAL,0,0,0,0,70,0,"Home");
+    private static final Point ROAD=new Point(Kind.ROAD,1,0,0,2*Expanse.DAY*SPEED,70,0,"Road");
+    private static void require(boolean b,String why){if(!b)throw new AssertionError(why);}
+    private static Expanse start(){
+        var m=new Expanse();m.realms[0].grain=60;
+        for(int i=0;i<10;i++){
+            var g=m.army.enlist(new UUID(7,i+1),i,i>=4&&i<7?2:1,0,70,0,24);
+            m.army.arrange(g,i<4?1:i<7?2:3,false);g.name="Sentry "+i;
+        }
+        m.realms[0].men=10;return m;
+    }
+    private static Plan plan(Expanse m,int count,Duty type,Point to){
+        return Expedition.quote(m,OWNER,type,HOME,to,null,m.army.roll.values().stream().limit(count).toList(),
+            0,false,false,true,12,25,0,0);
+    }
+    private static Expedition issue(Expanse m,int count){
+        var q=plan(m,count,Duty.MARCH,ROAD);
+        require(q.result==Result.READY&&q.food==5*count&&q.days==5,"derived five-day quote "+q.result);
+        var march=Expedition.launch(m,q);
+        require(march!=null&&Expedition.launch(m,q)==null&&m.realms[0].grain==60-count*5,"unique reservation");
+        require(plan(m,count,Duty.MARCH,ROAD).result==Result.OCCUPIED,"no double enlistment");
+        return march;
+    }
+    private static void walk(Expanse m,int watches){
+        for(int i=0;i<watches;i++){
+            m.turn++;
+            Expedition.advance(m,true);
+            Expedition.advance(m,true);
+        }
+    }
+    private static void check(Expanse m,int stock,int spent,int returned,int dead,int resting){
+        m=copy(m);
+        var e=m.army.reports.get(0);
+        require(m.army.marches.isEmpty()&&e.stage==Stage.CLOSED,"closed report");
+        require(e.spent==spent&&e.returned==returned&&e.supply()==0&&m.realms[0].grain==stock,
+            "ration arithmetic "+e.spent+"/"+e.returned+"/"+m.realms[0].grain);
+        require(m.army.roll.size()==10-dead&&m.realms[0].loss==dead&&m.realms[0].men==10-dead&&
+            m.army.roll.values().stream().filter(g->g.ready()&&!g.detached()).count()==10-dead-resting,"roll balance");
+        require(e.members.stream().filter(v->v.fate==Fate.RETURNED).count()==4-dead&&
+            e.members.stream().filter(v->v.fate==Fate.FALLEN).count()==dead,"report names");
+        System.out.println("P5 ration audit stock="+stock+" eaten="+spent+" returned="+returned+" fallen="+dead+" resting="+resting);
+    }
+    private static void rations(){
+        var m=start();var e=issue(m,4);
+        e.signal(m,Signal.RECALL,null,true);walk(m,1);check(m,60,0,20,0,0);
+        m=start();e=issue(m,4);
+        e.depart(m);walk(m,Expanse.DAY);
+        m=copy(m);e=m.army.mission(1);e.signal(m,Signal.RECALL,null,true);
+        require(e.stage==Stage.HOMEBOUND&&e.left()==4&&e.supply()==16,"recall starts real return");
+        walk(m,Expanse.DAY);check(m,52,8,12,0,0);
+        m=start();e=issue(m,4);e.depart(m);
+        walk(m,Expanse.DAY*2);
+        e.members.get(2).injured=true;e.members.get(2).health=15;m.army.roll.get(2).health=15;
+        m=copy(m);walk(m,Expanse.DAY*3);check(m,40,20,0,0,1);
+        walk(m,Expanse.DAY);
+        require(m.army.roll.get(2).ready()&&m.army.roll.get(2).health==15,"rest does not invent health");
+        m=start();e=issue(m,4);e.depart(m);walk(m,Expanse.DAY*2);
+        var captain=e.members.get(0).person;e.kill(m,captain,false);e.kill(m,captain,false);
+        require(e.leader!=0&&e.relieved&&e.supply()==12,"one succession and no lost pooled rations");
+        m=copy(m);walk(m,Expanse.DAY*3);check(m,43,17,3,1,0);
+    }
+    private static void race(){
+        var m=start();var quote=plan(m,7,Duty.MARCH,ROAD);
+        require(m.realms[0].issue(26,0,0,"food for civilians")&&Expedition.launch(m,quote)==null&&
+            plan(m,7,Duty.MARCH,ROAD).result==Result.NO_FOOD,"civilian withdrawal expires quote");
+        m=start();var e=issue(m,7);require(!m.realms[0].issue(26,0,0,"late civilian")&&m.realms[0].grain==25,
+            "cannot consume reserved food twice");
+        e.depart(m);walk(m,20);e.lost=3;e.signal(m,Signal.RECALL,null,true);
+        m.realms[0].accept(1,350,"full store");
+        walk(m,20);
+        require(e.stage==Stage.HOMEBOUND&&e.supply()==18&&e.left()==0,"warehouse refuses tail, no duplicate men");
+        m.realms[0].issue(18,0,0,"make room");walk(m,2);
+        require(e.stage==Stage.CLOSED&&e.returned==18&&e.spent==14&&e.lost==3,"one delayed intake");
+        m=start();e=issue(m,4);e.depart(m);
+        for(int i=0;i<100;i++){
+            var g=m.army.roll.get(0);g.seen=m.turn+1;
+            int before=g.x;walk(m,1);require(g.x==before,"visible body did not receive remote movement");
+            m=copy(m);
+        }
+        System.out.println("P5 supply race, partial intake, lost rations and 100 observed handoffs pass");
+    }
+    private static Expanse siege(){
+        var m=start();m.turn=2;
+        var t=new Expanse.Town();t.x=800;t.z=800;t.id=1;t.name="Border";t.builder=t.occupier=1;
+        t.stage=t.made=2;t.residents=8;t.order=49;t.surveyed=true;
+        m.towns.add(t);m.realms[1].men=0;
+        var town=new Point(Kind.TOWN,1,1,0,t.x,70,t.z,t.name);
+        require(plan(m,7,Duty.SIEGE,town).result==Result.DECLARE,"independent declaration gate");
+        m.diplomacy.declare(m,m.diplomacy.preview(m,1));
+        var q=Expedition.quote(m,OWNER,Duty.SIEGE,HOME,town,null,m.army.roll.values().stream().limit(7).toList(),
+            0,false,true,true,12,25,0,0);
+        var e=Expedition.launch(m,q);require(e!=null&&e.depart(m),"siege is paid "+q.result);
+        walk(m,q.watches);
+        require(e.stage==Stage.CONTACT&&m.wars.size()==1&&e.battle!=0&&m.taken==0,"contact precedes change");
+        return copy(m);
+    }
+    private static void combat(){
+        var m=siege();int balance=m.realms[0].grain;
+        var e=m.army.mission(1);
+        e.observed=m.turn+1;
+        e.kill(m,e.members.get(2).person,true);walk(m,1);
+        require(e.left()==6&&e.members.stream().filter(row->row.injured).count()==0&&m.realms[0].loss==1,
+            "no second field casualty");
+        m=copy(m);walk(m,19);m=copy(m);
+        require(m.taken==1&&m.town(1).occupier==0&&m.town(1).standing()>0&&
+            m.army.mission(1).stage==Stage.STATION&&m.realms[0].grain==balance,"only stationed soldiers, no grain prize");
+        m=siege();m.standDown(0,1);m=copy(m);
+        require(m.wars.isEmpty()&&m.army.mission(1).stage==Stage.HOMEBOUND&&m.town(1).occupier==1,"withdraw retains journey");
+        walk(m,20);require(m.army.marches.isEmpty()&&m.taken==0,"no delayed occupation");
+        m=siege();int loss=m.realms[0].loss;m.standDown("peaceful");m.standDown("peaceful");
+        walk(m,20);require(m.army.marches.isEmpty()&&m.realms[0].loss==loss,"global peace is idempotent");
+        System.out.println("P5 siege: one witnessed loss, no remote replay, stationed control, no national grain prize, truce and return pass");
+    }
+    static void run(){rations();race();combat();}
+}
