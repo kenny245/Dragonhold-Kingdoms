@@ -229,8 +229,9 @@ public final class Conversation extends PaperScreen {
         }
         if(pages>1)pill(g,sx+sw-78,sy+sh-19,72,15,talk("continue",textPage+1,pages),false,false,()->textPage++);
 
-        // Subtle quiet key hint
-        center(g,talk("short_keys"),sx,275,sw,0xccdbc7a8);
+        // Keep hints beside the actions, clear of the survival HUD.
+        hudPanel(g,18,5,152,17);
+        center(g,talk("short_keys"),22,9,144,0xffdbc7a8);
     }
     @Override public boolean keyPressed(int key,int scan,int mods){
         if(Compass.key!=null&&Compass.key.matches(key,scan)){onClose();return true;}

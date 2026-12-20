@@ -235,8 +235,9 @@ public final class FieldWheel extends Screen {
     }
     @Override public void render(GuiGraphics g,int mouseX,int mouseY,float dt){
         if(!active(minecraft))return;
-        int cx=width/2,cy=height/2+3;
-        int rx=Math.min(132,width/2-40),ry=Math.min(108,height/2-48);
+        // Leave the survival HUD visible, including armour, food and the hotbar.
+        int cx=width/2,cy=height/2-10;
+        int rx=Math.min(132,width/2-40),ry=Math.min(108,height/2-61);
         for(int i=0;i<11;i++){
             boolean on=i==8?post>=0:i==9?combine:i==10?groups==255:(groups&(1<<i))!=0;
             int x=bar()+cell()*i;
@@ -254,7 +255,7 @@ public final class FieldWheel extends Screen {
         label(g,minecraft,caption,cx,28,269,TEXT);
         hover=-1;
         double dx=(mouseX-cx)/(double)rx,dy=(mouseY-cy)/(double)ry;
-        if(mouseY>39&&mouseY<height-27&&dx*dx+dy*dy>.16){
+        if(mouseY>39&&mouseY<height-66&&dx*dx+dy*dy>.16){
             double angle=Math.atan2(dx,-dy);
             hover=Math.floorMod((int)Math.round(angle*9/(2*Math.PI)),9);
         }
@@ -274,8 +275,10 @@ public final class FieldWheel extends Screen {
             label(g,minecraft,(i+1)+" "+words("task."+Task.values()[i]),x,y-4,61,hot?GOLD:TEXT);
         }
         label(g,minecraft,words("cancel"),cx,cy-5,Math.min(118,rx),OFF);
-        label(g,minecraft,aim().title,cx,height-26,202,GOLD);
-        label(g,minecraft,words("send"),cx,height-12,300,TEXT);
+        int target=Math.min(202,(width-16)/3);
+        int help=Math.min(300,width-16-target);
+        label(g,minecraft,aim().title,cx-help/2-2,height-61,target,GOLD);
+        label(g,minecraft,words("send"),cx+target/2+2,height-61,help,TEXT);
     }
     private void release(){
         if(!minecraft.isWindowActive()||hover<0)onClose();

@@ -83,7 +83,7 @@ public final class WarRoom extends AtlasCanvas {
         boolean enabled=run!=null;
         boolean selected=active||enabled&&focus==keys.size();
         if(enabled)keys.add(run);
-        button(g,x,y,w,title,title,selected,run);
+        button(g,x,y,w,title,"",selected,run);
     }
     private static String point(long key,boolean known){
         var p=BlockPos.of(key);
@@ -98,7 +98,7 @@ public final class WarRoom extends AtlasCanvas {
         OakTheme.card(g,14,37,263,214);
         text(g,words("formation"),21,44,209,OakTheme.INK_GOLD);
         right(g,(page.page()+1)+" / "+page.pages(),269,44,38,MUTE);
-        int y=57;
+        int y=55;
         for(var m:page.members()){
             boolean key=keys.size()==focus;
             OakTheme.row(g,19,y,253,22,post==m.post(),key||hit(19,y,253,22),y%4==1,OakTheme.COPPER_DARK);
@@ -109,11 +109,11 @@ public final class WarRoom extends AtlasCanvas {
             right(g,words("state."+m.state()),267,y+3,88,m.eligibility()==Army.State.READY?MINT:RED);
             right(g,m.x()+"   "+m.z(),267,y+13,88,MUTE);
             Runnable pick=()->select(m);
-            area(19,y,253,22,m.name(),pick);keys.add(pick);y+=22;
+            area(19,y,253,22,"",pick);keys.add(pick);y+=22;
         }
         if(page.members().isEmpty())mid(g,words("empty"),145,115,242,MUTE);
-        control(g,19,231,120,words("prev"),false,!waiting&&page.page()>0?()->read(page.page()-1,-1):null);
-        control(g,150,231,120,words("next"),false,!waiting&&page.page()+1<page.pages()?()->read(page.page()+1,-1):null);
+        control(g,19,232,120,words("prev"),false,!waiting&&page.page()>0?()->read(page.page()-1,-1):null);
+        control(g,150,232,120,words("next"),false,!waiting&&page.page()+1<page.pages()?()->read(page.page()+1,-1):null);
         OakTheme.card(g,284,37,219,214);
         var m=chosen();
         text(g,words("group",group),292,44,112,OakTheme.INK_GOLD);
@@ -147,8 +147,9 @@ public final class WarRoom extends AtlasCanvas {
         }
         control(g,291,199,204,words("command"),false,()->FieldWheel.open(-1,1<<(group-1)));
         control(g,291,220,204,words("plan"),false,()->SandTable.open(this,site,1<<(group-1)));
-        String hint=waiting?words("waiting"):words("state."+page.result());
-        text(g,hint,292,239,202,page.result()==Army.State.READY?MINT:RED);
+        // READY is also the default successful page response, not a soldier's availability.
+        if(waiting)text(g,words("waiting"),292,239,202,MUTE);
+        else if(page.result()!=Army.State.READY)text(g,words("state."+page.result()),292,239,202,RED);
         String detail=words("nearby",Army.RANGE)+"   ·   "+words("send");
         if(m!=null&&!page.draft()&&m.resolve()>=0){
             detail=words("nerve",m.training(),m.resolve())+(m.rallied()?"   ·   "+words("rallied"):"");

@@ -435,7 +435,7 @@ public final class Planner extends PaperScreen {
         if(review())confirmationAt(g,315,55,210,200);
         else if(tab==2)orders(g);else if(tab==3)policy(g);else if(district())district(g);else plan(g);
         line(g,("X "+draft.x()+"   Y "+draft.y()+"   Z "+draft.z()),11,282,193,GOLD);
-        line(g,tr(district()?"keys.district":"keys.map"),206,282,324,PALE);
+        line(g,tr(district()?"keys.district":tab==0?"keys.field":"keys.map"),206,282,324,PALE);
     }
     int labelWidth(String value){return font.width(value);}
     Building blueprint(){return blueprint;}

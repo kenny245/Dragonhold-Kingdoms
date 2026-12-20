@@ -738,8 +738,11 @@ public final class Expanse {
         t.ravaged=turn;t.trauma+=amount;t.scorched=true;
         drakes++;note(t.occupier,-1,4,t,t.name+"遭"+cause+"，守备受损");
     }
+    boolean hasFarm(Town t){
+        return town(t.id)==t&&!t.invalidWork()&&!t.fallen()&&t.made>=2&&active(t.occupier);
+    }
     boolean canCollect(Town t){
-        return town(t.id)==t&&!t.invalidWork()&&!t.fallen()&&t.made>=2&&active(t.occupier)&&contest(t.id)==null;
+        return hasFarm(t)&&contest(t.id)==null;
     }
     /** Historical two-unit waybill constructor retained for upgrade fixtures.
      * Production always calls load with the actual stacks returned by the cut. */

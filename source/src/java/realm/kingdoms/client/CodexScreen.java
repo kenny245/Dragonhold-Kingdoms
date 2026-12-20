@@ -40,7 +40,8 @@ public final class CodexScreen extends PaperScreen {
         clearFocus();
     }
     private String keyLabel(KeyMapping mapping,String fallback){
-        if(mapping==null||mapping.isUnbound())return fallback;
+        if(mapping==null)return fallback;
+        if(mapping.isUnbound())return tr("bound_none");
         return mapping.getTranslatedKeyMessage().getString();
     }
     private String findKey(String id,String fallback){

@@ -64,8 +64,8 @@ final class RoyalText {
                 "Ceasefire for "+Diplomacy.TRUCE+" watches. Basic shops reopen at "+TRUCE_DUTY+"% duty.");
             case DECLINE->words("婉拒这份提案，双方 "+COOLDOWN+" 轮内暂不再提此事。",
                 "Decline the offer. Neither side can propose it again for "+COOLDOWN+" watches.");
-            case EMBARGO->words("立刻撕毁通商约并交恶！两国商店禁运、守卫可能爆发冲突（你的主城与龙冠领地仍受保护）。",
-                "Tear up the pact immediately! Trade stops and guards may clash (your Dragonhold lands stay safe).");
+            case EMBARGO->words("立刻撕毁通商约并交恶！两国商店禁运、守卫可能爆发冲突（禁运本身不会授权边镇反攻）。",
+                "Tear up the pact immediately! Trade stops and guards may clash (an embargo alone does not allow counterattacks).");
             case ACCEPT->throw new IllegalArgumentException("Display the specific terms");
         };
     }

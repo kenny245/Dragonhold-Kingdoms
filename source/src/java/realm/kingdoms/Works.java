@@ -172,10 +172,15 @@ public final class Works {
         }
         f.ledger.setDirty();
     }
+    // Until pickup the materials are still on site. A worker trying to
+    // sleep can yield this trip, but cargo in transit belongs to its carrier.
+    private static boolean restingBeforePickup(Order o,LivingEntity worker){
+        return o.phase==Phase.RETURNING&&o.from==0&&worker instanceof Human h&&h.person.body.sleepy;
+    }
     private int hire(Order o,List<LivingEntity> candidates){
         for(var v:candidates){
             if(o.crew.size()>=o.hands)break;
-            if(occupied(v.getUUID())||!available(v))continue;
+            if(occupied(v.getUUID())||!available(v)||restingBeforePickup(o,v))continue;
             if(Life.assign(v,o.plan().stand,140))o.crew.add(v.getUUID());
         }
         return o.crew.size();
@@ -313,6 +318,7 @@ public final class Works {
         var d=o.draft();var plan=o.plan();var site=d.anchor();
         boolean carrying=o.phase==Phase.LOADED||o.phase==Phase.RETURNING&&o.from!=0;
         o.crew.removeIf(id->!(carrying&&id.equals(o.crew.get(0)))&&worker(id)==null);
+        if(!o.crew.isEmpty()&&restingBeforePickup(o,worker(o.crew.get(0))))release(o,false);
         if(o.crew.isEmpty()||o.crew.size()<o.hands&&tick%100==0)hire(o,candidates(d));
         if(o.crew.isEmpty()){change(o,LABOUR,site);return;}
         var first=worker(o.crew.get(0));

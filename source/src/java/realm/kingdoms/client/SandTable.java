@@ -77,7 +77,7 @@ public final class SandTable extends AtlasCanvas {
         if(waiting)action=null;
         boolean keyboard=action!=null&&keys.size()==focus;
         if(action!=null)keys.add(action);
-        button(g,x,y,w,text,text,tone,selected||keyboard,action);
+        button(g,x,y,w,text,"",tone,selected||keyboard,action);
     }
     private void tab(int next){
         mode=next;confirm=null;offset=0;focus=-1;
@@ -183,7 +183,7 @@ public final class SandTable extends AtlasCanvas {
             right(g,words("fate."+s.fate())+(s.turn()>0?" · "+s.turn():""),250,y+12,102,INK);
             if(mode!=2&&!waiting){
                 Runnable pick=()->{leader=s.post();refresh();};
-                keys.add(pick);area(17,y,238,21,title,pick);
+                keys.add(pick);area(17,y,238,21,"",pick);
             }
         }
         btn(g,16,241,82,words("prev"),false,offset==0?null:()->offset--);
@@ -265,7 +265,7 @@ public final class SandTable extends AtlasCanvas {
         btn(g,273,190,220,words("divert",place(view.via())),false,
             r.stage()==Stage.OUTBOUND&&view.via()!=null?()->sign(Action.DIVERT):null);
         btn(g,273,215,220,words("recall"),false,OakTheme.Tone.CRIMSON,active?()->{confirm=Action.RECALL;focus=-1;}:null);
-        text(g,words("no_peace"),273,240,220,MUTE);
+        if(active&&r.duty()==Duty.SIEGE)text(g,words("no_peace"),273,240,220,MUTE);
     }
     private void confirm(GuiGraphics g){
         boolean war=confirm==Action.DECLARE,recall=confirm==Action.RECALL;
@@ -280,7 +280,7 @@ public final class SandTable extends AtlasCanvas {
             text(g,words("war_scope"),29,144,455,INK);
             text(g,words("war_effect"),29,164,455,INK);
         }else if(recall){
-            text(g,words("no_peace"),29,112,455,RED);
+            if(view.report()!=null&&view.report().duty()==Duty.SIEGE)text(g,words("no_peace"),29,112,455,RED);
             text(g,words("refund"),29,135,455,INK);
         }else{
             text(g,words("muster",view.count(),view.leave())+" · "+words("travel",view.travel()),29,105,455,INK);
