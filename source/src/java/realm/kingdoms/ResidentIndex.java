@@ -123,12 +123,22 @@ final class ResidentIndex {
         if(pending==null||!pending.isDone())return;
         try{
             var old=pending.get();
+            var loaded=new ArrayList<Villager>();
+            var unresolved=new HashSet<Integer>();
             for(var dim:world.getServer().getAllLevels())
                 for(var e:dim.getAllEntities())if(e instanceof Villager v&&v.isAlive()&&
-                    (v.getType()==net.minecraft.world.entity.EntityType.VILLAGER||v instanceof Human))old.loaded(v);
-            book.completeIndex(old.settlers);
+                    (v.getType()==net.minecraft.world.entity.EntityType.VILLAGER||v instanceof Human)){
+                    int k=slot(v);
+                    if(border(k)&&!v.getUUID().equals(old.settlers.get(k)))unresolved.add(k);
+                    old.loaded(v);
+                    if(site(v.getPersistentData())>=3)loaded.add(v);
+                }
+            book.completeIndex(old.settlers,unresolved);
             for(Site place:Site.chart(world).sites)if(place.house()!=0)
                 book.completeSite(place,old,world.getGameTime());
+            // A site-only 1.2.0 record regains the fixed slot only after
+            // the archived identity agrees with the original bed or job.
+            for(var v:loaded)book.residence(v);
         }catch(InterruptedException ex){Thread.currentThread().interrupt();}
         catch(ExecutionException|CancellationException ex){book.unverified=true;}
         finally{pending=null;deaths.clear();}

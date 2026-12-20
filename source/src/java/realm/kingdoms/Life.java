@@ -42,7 +42,12 @@ final class Life {
     private static People.Person identify(Watch w,Human h){
         var index=w.book.people;
         var known=index.get(h.getUUID());
-        if(known!=null)return known.living()?known:null;
+        if(known!=null){
+            // A detached garrison post and an off-map work crew are not
+            // vacancies that an on-disk civilian body may take over.
+            if(!known.living()||known.source.startsWith("outfarm/")||(known.site>=0)!=h.resident())return null;
+            return known;
+        }
         int key=h.resident()?w.court.map.residence(h):-1;
         if(h.resident()&&key<0)return null;
         String source=h.source;

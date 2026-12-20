@@ -84,7 +84,7 @@ final class Census extends SavedData {
             UUID id=e.getKey();
             // A partial live set (for instance a dimension still loading)
             // can establish presence, but cannot establish a vacancy.
-            if(!snapshot.archived.contains(id))certain=false;
+            if(!snapshot.archived.contains(id)){certain=false;continue;}
             int k=registered(key,id);
             if(k<0)k=hint.resolve(site,beds);
             if(k<0||!settled.get(k)||empty.containsKey(k)||homes.containsKey(k)&&!id.equals(homes.get(k))){
@@ -160,8 +160,10 @@ final class Census extends SavedData {
             if((ResidentIndex.fixed(s)||ResidentIndex.border(s))&&unknown(s))return true;
         return false;
     }
-    void completeIndex(Map<Integer,UUID> living){
+    void completeIndex(Map<Integer,UUID> living){completeIndex(living,Set.of());}
+    void completeIndex(Map<Integer,UUID> living,Set<Integer> unresolved){
         for(int k=settled.nextSetBit(520);k>=0;k=settled.nextSetBit(k+1)){
+            if(unresolved.contains(k)){unverified=true;continue;}
             if(!ResidentIndex.border(k)||homes.containsKey(k)||empty.containsKey(k))continue;
             if(living.containsKey(k))homes.put(k,living.get(k));
             else empty.put(k,0L);
