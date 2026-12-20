@@ -486,6 +486,8 @@
  "dragonkingdoms.realm.group.3": "兵士",
  "dragonkingdoms.realm.group.4": "贵族",
  "dragonkingdoms.realm.group.5": "儿童",
+ "dragonkingdoms.realm.state.4": "临时守备",
+ "dragonkingdoms.realm.residents": "王城已建档 %s 人 · 幼童 %s",
  "dragonkingdoms.realm.state.0": "在场",
  "dragonkingdoms.realm.state.1": "睡眠",
  "dragonkingdoms.realm.state.2": "受伤",

@@ -19,7 +19,7 @@ import net.minecraftforge.network.simple.SimpleChannel;
 public final class CivicWire {
     private CivicWire(){}
     private static final SimpleChannel BUS=NetworkRegistry.newSimpleChannel(
-        ResourceLocation.tryParse(Kingdoms.ID+":civic"),()->"1","1"::equals,"1"::equals);
+        ResourceLocation.tryParse(Kingdoms.ID+":civic"),()->"2","2"::equals,"2"::equals);
     private static final Map<ServerPlayer,Long> opened=new WeakHashMap<>();
     public static final int SIZE=6;
     public enum Book { OVERVIEW,PEOPLE,STORES,RECEIPTS }
@@ -38,15 +38,15 @@ public final class CivicWire {
             require(name.length()<=120&&job.length()<=56&&group>=0&&group<=5&&status>=0&&status<=4);
         }
     }
-    public record Page(long id,boolean allowed,int total,int active,int blocked,int grain,int wood,int stone,List<Row> rows){
+    public record Page(long id,boolean allowed,int total,int active,int blocked,int grain,int wood,int stone,int residents,int young,List<Row> rows){
         public Page {
             require(id!=0&&total>=0&&total<=24576&&active>=0&&active<=256&&blocked>=0&&blocked<=active&&
-                grain>=0&&stone>=0&&wood>=0&&rows.size()<=SIZE);
+                grain>=0&&stone>=0&&wood>=0&&residents>=0&&residents<=65535&&young>=0&&young<=residents&&rows.size()<=SIZE);
             rows=List.copyOf(rows);
         }
         void write(FriendlyByteBuf b){
             b.writeLong(id).writeBoolean(allowed).writeShort(total).writeShort(active).writeShort(blocked);
-            b.writeShort(grain).writeShort(wood).writeShort(stone).writeByte(rows.size());
+            b.writeShort(grain).writeShort(wood).writeShort(stone).writeShort(residents).writeShort(young).writeByte(rows.size());
             for(var r:rows){
                 b.writeUtf(r.name,480);b.writeUtf(r.job,224);b.writeBlockPos(r.where);
                 b.writeInt(r.entity).writeByte(r.group).writeByte(r.status);
@@ -58,11 +58,12 @@ public final class CivicWire {
             long id=b.readLong();int allowed=b.readUnsignedByte();require(allowed<=1);
             int total=b.readUnsignedShort(),active=b.readUnsignedShort(),blocked=b.readUnsignedShort();
             int grain=b.readUnsignedShort(),wood=b.readUnsignedShort(),stone=b.readUnsignedShort();
+            int residents=b.readUnsignedShort(),young=b.readUnsignedShort();
             int count=b.readUnsignedByte();require(count<=SIZE);
             var rows=new ArrayList<Row>();
             for(int i=0;i<count;i++)rows.add(new Row(b.readUtf(120),b.readUtf(56),b.readBlockPos(),b.readInt(),
                 b.readUnsignedByte(),b.readUnsignedByte(),b.readInt(),b.readInt(),b.readInt(),b.readInt()));
-            require(!b.isReadable());return new Page(id,allowed!=0,total,active,blocked,grain,wood,stone,rows);
+            require(!b.isReadable());return new Page(id,allowed!=0,total,active,blocked,grain,wood,stone,residents,young,rows);
         }
     }
     private static void require(boolean value){if(!value)throw new IllegalArgumentException("Invalid civic report");}
@@ -107,7 +108,14 @@ public final class CivicWire {
         boolean owner=f!=null&&f.allowed(p)&&p.getUUID().equals(c.book.ruler);
         int active=0,blocked=0,begin=q.index*SIZE,total=0,grain=0,wood=0,stone=0;
         var rows=new ArrayList<Row>();
+        int residents=0,young=0;
         if(owner){
+            // Count confirmed living citizens independently of the currently
+            // loaded people list. A visitor or a projected patrol is not a resident.
+            for(var person:c.watch.book.people.at(0)){
+                residents++;
+                if(person.adult>c.time())young++;
+            }
             for(var o:f.buildings.book.orders)if(o.active()){
                 active++;if(o.paused||o.why!=Works.Reason.OK)blocked++;
             }
@@ -130,12 +138,13 @@ public final class CivicWire {
             var visible=people(c,p,q,owner);total=Math.min(24576,visible.size());
             for(int i=begin;i<Math.min(total,begin+SIZE);i++){
                 var v=visible.get(i);var home=c.map.home(v);
-                int state=v.isSleeping()?1:v.getHealth()<v.getMaxHealth()?2:f!=null&&f.buildings.occupied(v.getUUID())?3:0;
+                int state=v.isSleeping()?1:v.getHealth()<v.getMaxHealth()?2:f!=null&&f.buildings.occupied(v.getUUID())?3:
+                    v instanceof Human h&&h.guard()&&h.resident()?4:0;
                 rows.add(new Row(shortName(v.getDisplayName().getString(),64),shortName(role(v),56),v.blockPosition(),
                     v.getId(),group(v),state,home==null?-1:home.key(),0,0,0));
             }
         }
-        return new Page(q.id,owner,total,active,blocked,grain,wood,stone,rows);
+        return new Page(q.id,owner,total,active,blocked,grain,wood,stone,residents,young,rows);
     }
     static void register(){
         BUS.registerMessage(0,Query.class,Query::write,Query::read,(q,ctx)->{
