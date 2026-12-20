@@ -1,0 +1,306 @@
+{
+  "unit": "ns",
+  "samples": {
+    "baseline": [
+      {
+        "elapsed_ms": 599960,
+        "trace": [
+          "tick=600 day=2523 position=BlockPos{x=9, y=71, z=9} population=98 nonVillager=14 chunks=2295 alive=true heapMiB=1743",
+          "tick=1800 day=3723 position=BlockPos{x=9, y=71, z=9} population=98 nonVillager=14 chunks=2295 alive=true heapMiB=1898",
+          "tick=3000 day=4923 position=BlockPos{x=9, y=71, z=9} population=98 nonVillager=14 chunks=2295 alive=true heapMiB=1955",
+          "tick=4200 day=6123 position=BlockPos{x=9, y=71, z=9} population=98 nonVillager=14 chunks=2295 alive=true heapMiB=1934",
+          "tick=5400 day=7323 position=BlockPos{x=-113, y=71, z=93} population=81 nonVillager=1 chunks=2726 alive=true heapMiB=1902",
+          "tick=6600 day=8523 position=BlockPos{x=-113, y=71, z=93} population=81 nonVillager=1 chunks=2726 alive=true heapMiB=1982",
+          "tick=7800 day=9723 position=BlockPos{x=-251, y=71, z=124} population=72 nonVillager=0 chunks=3072 alive=true heapMiB=1945",
+          "tick=9000 day=10923 position=BlockPos{x=-251, y=71, z=124} population=72 nonVillager=0 chunks=3072 alive=true heapMiB=1969",
+          "tick=10200 day=12123 position=BlockPos{x=-171, y=13, z=-27} population=72 nonVillager=0 chunks=2596 alive=true heapMiB=1966",
+          "tick=11400 day=13323 position=BlockPos{x=-171, y=13, z=-27} population=72 nonVillager=0 chunks=2596 alive=true heapMiB=1882",
+          "tick=12600 day=14523 position=BlockPos{x=9, y=71, z=9} population=98 nonVillager=14 chunks=2295 alive=true heapMiB=1970",
+          "tick=13800 day=15723 position=BlockPos{x=9, y=71, z=9} population=98 nonVillager=14 chunks=2295 alive=true heapMiB=2026"
+        ],
+        "saved_bytes": {
+          "total": 43880857,
+          "ledgers": {
+            "dragonkingdoms.dat": 460,
+            "dragonkingdoms_frontier.dat": 10187,
+            "dragonkingdoms_justice.dat": 187
+          }
+        },
+        "server": {
+          "n": 12000,
+          "p50": 11728900,
+          "p95": 19563300,
+          "p99": 27082600,
+          "worst": 121456200,
+          "over50ms": 12,
+          "over100ms": 2
+        },
+        "frame": {
+          "n": 17917,
+          "p50": 33202000,
+          "p95": 37327300,
+          "p99": 39016300,
+          "worst": 139885300,
+          "over50ms": 10,
+          "over100ms": 1
+        },
+        "max_displacement_in_blocks": 0.0
+      },
+      {
+        "elapsed_ms": 599964,
+        "trace": [
+          "tick=600 day=2507 position=BlockPos{x=9, y=71, z=9} population=98 nonVillager=14 chunks=2295 alive=true heapMiB=1794",
+          "tick=1800 day=3707 position=BlockPos{x=9, y=71, z=9} population=98 nonVillager=14 chunks=2295 alive=true heapMiB=1972",
+          "tick=3000 day=4907 position=BlockPos{x=9, y=71, z=9} population=98 nonVillager=14 chunks=2295 alive=true heapMiB=1801",
+          "tick=4200 day=6107 position=BlockPos{x=9, y=71, z=9} population=98 nonVillager=14 chunks=2295 alive=true heapMiB=1892",
+          "tick=5400 day=7307 position=BlockPos{x=-113, y=71, z=93} population=81 nonVillager=1 chunks=2726 alive=true heapMiB=1790",
+          "tick=6600 day=8507 position=BlockPos{x=-113, y=71, z=93} population=81 nonVillager=1 chunks=2726 alive=true heapMiB=1950",
+          "tick=7800 day=9707 position=BlockPos{x=-251, y=71, z=124} population=75 nonVillager=0 chunks=3072 alive=true heapMiB=1795",
+          "tick=9000 day=10907 position=BlockPos{x=-251, y=71, z=124} population=75 nonVillager=0 chunks=3072 alive=true heapMiB=1887",
+          "tick=10200 day=12107 position=BlockPos{x=-171, y=13, z=-27} population=75 nonVillager=0 chunks=2596 alive=true heapMiB=2030",
+          "tick=11400 day=13307 position=BlockPos{x=-171, y=13, z=-27} population=75 nonVillager=0 chunks=2596 alive=true heapMiB=2023",
+          "tick=12600 day=14507 position=BlockPos{x=9, y=71, z=9} population=98 nonVillager=14 chunks=2295 alive=true heapMiB=2015",
+          "tick=13800 day=15707 position=BlockPos{x=9, y=71, z=9} population=98 nonVillager=14 chunks=2295 alive=true heapMiB=2071"
+        ],
+        "saved_bytes": {
+          "total": 43860348,
+          "ledgers": {
+            "dragonkingdoms.dat": 460,
+            "dragonkingdoms_frontier.dat": 10186,
+            "dragonkingdoms_justice.dat": 187
+          }
+        },
+        "server": {
+          "n": 12000,
+          "p50": 11502800,
+          "p95": 18670100,
+          "p99": 26569000,
+          "worst": 126610100,
+          "over50ms": 8,
+          "over100ms": 1
+        },
+        "frame": {
+          "n": 17915,
+          "p50": 33204300,
+          "p95": 37297500,
+          "p99": 38760700,
+          "worst": 134748500,
+          "over50ms": 15,
+          "over100ms": 1
+        },
+        "max_displacement_in_blocks": 0.0
+      },
+      {
+        "elapsed_ms": 599960,
+        "trace": [
+          "tick=600 day=2500 position=BlockPos{x=9, y=71, z=9} population=98 nonVillager=14 chunks=2295 alive=true heapMiB=1743",
+          "tick=1800 day=3700 position=BlockPos{x=9, y=71, z=9} population=98 nonVillager=14 chunks=2295 alive=true heapMiB=2219",
+          "tick=3000 day=4900 position=BlockPos{x=9, y=71, z=9} population=98 nonVillager=14 chunks=2295 alive=true heapMiB=2274",
+          "tick=4200 day=6100 position=BlockPos{x=9, y=71, z=9} population=98 nonVillager=14 chunks=2295 alive=true heapMiB=2177",
+          "tick=5400 day=7300 position=BlockPos{x=-113, y=71, z=93} population=81 nonVillager=1 chunks=2726 alive=true heapMiB=2250",
+          "tick=6600 day=8500 position=BlockPos{x=-113, y=71, z=93} population=81 nonVillager=1 chunks=2726 alive=true heapMiB=2115",
+          "tick=7800 day=9700 position=BlockPos{x=-251, y=71, z=124} population=76 nonVillager=0 chunks=3072 alive=true heapMiB=2155",
+          "tick=9000 day=10900 position=BlockPos{x=-251, y=71, z=124} population=76 nonVillager=0 chunks=3072 alive=true heapMiB=1905",
+          "tick=10200 day=12100 position=BlockPos{x=-171, y=13, z=-27} population=76 nonVillager=0 chunks=2596 alive=true heapMiB=2080",
+          "tick=11400 day=13300 position=BlockPos{x=-171, y=13, z=-27} population=76 nonVillager=0 chunks=2596 alive=true heapMiB=1838",
+          "tick=12600 day=14500 position=BlockPos{x=9, y=71, z=9} population=98 nonVillager=14 chunks=2295 alive=true heapMiB=2372",
+          "tick=13800 day=15700 position=BlockPos{x=9, y=71, z=9} population=98 nonVillager=14 chunks=2295 alive=true heapMiB=2391"
+        ],
+        "saved_bytes": {
+          "total": 43860346,
+          "ledgers": {
+            "dragonkingdoms.dat": 460,
+            "dragonkingdoms_frontier.dat": 10187,
+            "dragonkingdoms_justice.dat": 187
+          }
+        },
+        "server": {
+          "n": 12000,
+          "p50": 11793900,
+          "p95": 19273900,
+          "p99": 27606900,
+          "worst": 124041600,
+          "over50ms": 11,
+          "over100ms": 1
+        },
+        "frame": {
+          "n": 17905,
+          "p50": 33453100,
+          "p95": 36460900,
+          "p99": 38054900,
+          "worst": 131434300,
+          "over50ms": 18,
+          "over100ms": 1
+        },
+        "max_displacement_in_blocks": 0.0
+      }
+    ],
+    "measure": [
+      {
+        "elapsed_ms": 599959,
+        "trace": [
+          "tick=600 day=2546 position=BlockPos{x=9, y=71, z=9} population=106 nonVillager=0 chunks=2295 alive=true heapMiB=2376",
+          "tick=1800 day=3746 position=BlockPos{x=9, y=71, z=9} population=106 nonVillager=0 chunks=2295 alive=true heapMiB=2330",
+          "tick=3000 day=4946 position=BlockPos{x=9, y=71, z=9} population=106 nonVillager=0 chunks=2295 alive=true heapMiB=1758",
+          "tick=4200 day=6146 position=BlockPos{x=9, y=71, z=9} population=106 nonVillager=0 chunks=2295 alive=true heapMiB=2520",
+          "tick=5400 day=7346 position=BlockPos{x=-113, y=71, z=93} population=98 nonVillager=0 chunks=2726 alive=true heapMiB=2441",
+          "tick=6600 day=8546 position=BlockPos{x=-113, y=71, z=94} population=98 nonVillager=0 chunks=2726 alive=true heapMiB=2326",
+          "tick=7800 day=9746 position=BlockPos{x=-251, y=71, z=124} population=108 nonVillager=0 chunks=3072 alive=true heapMiB=1939",
+          "tick=9000 day=10946 position=BlockPos{x=-251, y=71, z=124} population=108 nonVillager=0 chunks=3072 alive=true heapMiB=1881",
+          "tick=10200 day=12146 position=BlockPos{x=-171, y=13, z=-27} population=120 nonVillager=0 chunks=2596 alive=true heapMiB=2552",
+          "tick=11400 day=13346 position=BlockPos{x=-171, y=13, z=-27} population=121 nonVillager=0 chunks=2596 alive=true heapMiB=2526",
+          "tick=12600 day=14546 position=BlockPos{x=9, y=71, z=9} population=135 nonVillager=0 chunks=2295 alive=true heapMiB=2102",
+          "tick=13800 day=15746 position=BlockPos{x=9, y=71, z=9} population=135 nonVillager=0 chunks=2295 alive=true heapMiB=1952"
+        ],
+        "saved_bytes": {
+          "total": 43990818,
+          "ledgers": {
+            "dragonkingdoms.dat": 19650,
+            "dragonkingdoms_frontier.dat": 26648,
+            "dragonkingdoms_justice.dat": 187,
+            "dragonkingdoms_market.dat": 8119
+          }
+        },
+        "server": {
+          "n": 12000,
+          "p50": 10492500,
+          "p95": 16907600,
+          "p99": 27077300,
+          "worst": 194067500,
+          "over50ms": 17,
+          "over100ms": 3
+        },
+        "frame": {
+          "n": 17878,
+          "p50": 33477500,
+          "p95": 37001900,
+          "p99": 39694700,
+          "worst": 272257100,
+          "over50ms": 61,
+          "over100ms": 4
+        },
+        "max_displacement_in_blocks": 1.0
+      },
+      {
+        "elapsed_ms": 599964,
+        "trace": [
+          "tick=600 day=2543 position=BlockPos{x=9, y=71, z=9} population=106 nonVillager=0 chunks=2295 alive=true heapMiB=1446",
+          "tick=1800 day=3743 position=BlockPos{x=9, y=71, z=9} population=106 nonVillager=0 chunks=2295 alive=true heapMiB=2040",
+          "tick=3000 day=4943 position=BlockPos{x=9, y=71, z=9} population=106 nonVillager=0 chunks=2295 alive=true heapMiB=2177",
+          "tick=4200 day=6143 position=BlockPos{x=9, y=71, z=9} population=106 nonVillager=0 chunks=2295 alive=true heapMiB=1857",
+          "tick=5400 day=7343 position=BlockPos{x=-113, y=71, z=93} population=96 nonVillager=0 chunks=2726 alive=true heapMiB=2247",
+          "tick=6600 day=8543 position=BlockPos{x=-114, y=71, z=93} population=96 nonVillager=0 chunks=2726 alive=true heapMiB=2456",
+          "tick=7800 day=9743 position=BlockPos{x=-251, y=71, z=124} population=104 nonVillager=0 chunks=3072 alive=true heapMiB=2495",
+          "tick=9000 day=10943 position=BlockPos{x=-251, y=71, z=124} population=104 nonVillager=0 chunks=3072 alive=true heapMiB=1960",
+          "tick=10200 day=12143 position=BlockPos{x=-171, y=13, z=-27} population=111 nonVillager=0 chunks=2596 alive=true heapMiB=2679",
+          "tick=11400 day=13343 position=BlockPos{x=-171, y=13, z=-27} population=112 nonVillager=0 chunks=2596 alive=true heapMiB=2732",
+          "tick=12600 day=14543 position=BlockPos{x=9, y=71, z=9} population=129 nonVillager=0 chunks=2295 alive=true heapMiB=2214",
+          "tick=13800 day=15743 position=BlockPos{x=9, y=71, z=9} population=129 nonVillager=0 chunks=2295 alive=true heapMiB=1949"
+        ],
+        "saved_bytes": {
+          "total": 43997028,
+          "ledgers": {
+            "dragonkingdoms.dat": 17784,
+            "dragonkingdoms_frontier.dat": 26542,
+            "dragonkingdoms_justice.dat": 187,
+            "dragonkingdoms_market.dat": 8117
+          }
+        },
+        "server": {
+          "n": 12000,
+          "p50": 9828500,
+          "p95": 14681000,
+          "p99": 19206500,
+          "worst": 152454400,
+          "over50ms": 4,
+          "over100ms": 1
+        },
+        "frame": {
+          "n": 17916,
+          "p50": 33434600,
+          "p95": 36593200,
+          "p99": 38007800,
+          "worst": 125325500,
+          "over50ms": 17,
+          "over100ms": 1
+        },
+        "max_displacement_in_blocks": 1.0
+      },
+      {
+        "elapsed_ms": 599959,
+        "trace": [
+          "tick=600 day=2539 position=BlockPos{x=9, y=71, z=9} population=106 nonVillager=0 chunks=2295 alive=true heapMiB=2063",
+          "tick=1800 day=3739 position=BlockPos{x=9, y=71, z=9} population=106 nonVillager=0 chunks=2295 alive=true heapMiB=2063",
+          "tick=3000 day=4939 position=BlockPos{x=9, y=71, z=9} population=106 nonVillager=0 chunks=2295 alive=true heapMiB=1262",
+          "tick=4200 day=6139 position=BlockPos{x=9, y=71, z=9} population=106 nonVillager=0 chunks=2295 alive=true heapMiB=1563",
+          "tick=5400 day=7339 position=BlockPos{x=-113, y=71, z=93} population=97 nonVillager=0 chunks=2726 alive=true heapMiB=1305",
+          "tick=6600 day=8539 position=BlockPos{x=-113, y=71, z=91} population=97 nonVillager=0 chunks=2726 alive=true heapMiB=2255",
+          "tick=7800 day=9739 position=BlockPos{x=-251, y=71, z=124} population=108 nonVillager=0 chunks=3072 alive=true heapMiB=1318",
+          "tick=9000 day=10939 position=BlockPos{x=-251, y=71, z=124} population=108 nonVillager=0 chunks=3072 alive=true heapMiB=1390",
+          "tick=10200 day=12139 position=BlockPos{x=-171, y=13, z=-26} population=117 nonVillager=0 chunks=2596 alive=true heapMiB=1303",
+          "tick=11400 day=13339 position=BlockPos{x=-171, y=13, z=-26} population=118 nonVillager=0 chunks=2596 alive=true heapMiB=2151",
+          "tick=12600 day=14539 position=BlockPos{x=9, y=71, z=9} population=129 nonVillager=0 chunks=2295 alive=true heapMiB=2449",
+          "tick=13800 day=15739 position=BlockPos{x=9, y=71, z=9} population=129 nonVillager=0 chunks=2295 alive=true heapMiB=1394"
+        ],
+        "saved_bytes": {
+          "total": 44021979,
+          "ledgers": {
+            "dragonkingdoms.dat": 18179,
+            "dragonkingdoms_frontier.dat": 26534,
+            "dragonkingdoms_justice.dat": 187,
+            "dragonkingdoms_market.dat": 8117
+          }
+        },
+        "server": {
+          "n": 12000,
+          "p50": 9829500,
+          "p95": 15105000,
+          "p99": 21378400,
+          "worst": 140603000,
+          "over50ms": 4,
+          "over100ms": 1
+        },
+        "frame": {
+          "n": 17909,
+          "p50": 33469200,
+          "p95": 36583900,
+          "p99": 38422500,
+          "worst": 128595100,
+          "over50ms": 22,
+          "over100ms": 1
+        },
+        "max_displacement_in_blocks": 2.0
+      }
+    ]
+  },
+  "medians": {
+    "baseline": {
+      "server": {
+        "p50": 11728900,
+        "p95": 19273900,
+        "p99": 27082600,
+        "worst": 124041600
+      },
+      "frame": {
+        "p50": 33204300,
+        "p95": 37297500,
+        "p99": 38760700,
+        "worst": 134748500
+      }
+    },
+    "measure": {
+      "server": {
+        "p50": 9829500,
+        "p95": 15105000,
+        "p99": 21378400,
+        "worst": 152454400
+      },
+      "frame": {
+        "p50": 33469200,
+        "p95": 36593200,
+        "p99": 38422500,
+        "worst": 128595100
+      }
+    }
+  }
+}

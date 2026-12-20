@@ -27,7 +27,11 @@ def capture(desk):
     raw = {k: [int(x) for x in (desk/(k+'.ns')).read_text().splitlines()] for k in ('server','frame')}
     if len(raw['server'])!=12000 or not raw['frame'] or min(map(min,raw.values()))<1:
         raise ValueError('Incomplete measurements')
-    return mode, positions, dict(elapsed_ms=wall, trace=samples, **{k:summary(v) for k,v in raw.items()}), raw
+    world = desk/'saves/Northwind_Seven_1201'
+    saved = dict(total=sum(p.stat().st_size for p in world.rglob('*') if p.is_file()),
+                 ledgers={p.name:p.stat().st_size for p in sorted((world/'data').glob('dragonkingdoms*.dat'))})
+    return mode, positions, dict(elapsed_ms=wall, trace=samples, saved_bytes=saved,
+                                  **{k:summary(v) for k,v in raw.items()}), raw
 
 
 def compare(inputs, out):
@@ -56,7 +60,7 @@ def compare(inputs, out):
         medians[name] = {part: {q:statistics.median(row[part][q] for row in rows)
                                  for q in ('p50','p95','p99','worst')} for part in ('server','frame')}
     report = dict(unit='ns', samples=measures, medians=medians)
-    (out/'timing.json').write_text(json.dumps(report,indent=2)+'\n','utf8')
+    (out/'timing.json').write_bytes((json.dumps(report,indent=2)+'\n').encode('utf8'))
     print(json.dumps(medians))
 
 

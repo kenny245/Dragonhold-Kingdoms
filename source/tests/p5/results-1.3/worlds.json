@@ -1,0 +1,89 @@
+{
+  "before_bytes": {
+    "baseline": {
+      "ledgers": {
+        "dragonkingdoms_frontier.dat": 2472
+      },
+      "total": 42490817
+    },
+    "measure": {
+      "ledgers": {
+        "dragonkingdoms_frontier.dat": 2472
+      },
+      "total": 42503663
+    }
+  },
+  "instrument": "97c846a9f7ab96f2ffa43918273a6f63ee75ff814077fe5de5496b342e31e56a",
+  "jar": [
+    "3ad1d9c58846d637504566677ca312ed36329c99e35697e16a48dbd5eba2b05b",
+    "e9a5a35f1305cc9f81ac78f225a78e2b77a1f3365b1f14d9238a98474a37ef02"
+  ],
+  "worlds": [
+    {
+      "born": 7,
+      "carried_wheat": 63,
+      "confirmed_city": 131,
+      "contacts": 92,
+      "fields": {
+        "current": 5815,
+        "harvests": 284,
+        "pending_projection": 77,
+        "refused": 0,
+        "registered": 5892,
+        "wheat_harvests": 183
+      },
+      "humans_on_disk": 137,
+      "meals": 52,
+      "newcomers": 46,
+      "originals_present": 84,
+      "registered_originals": 84,
+      "seen_lessons": 2,
+      "stored_wheat": 72,
+      "turn": 13
+    },
+    {
+      "born": 1,
+      "carried_wheat": 69,
+      "confirmed_city": 125,
+      "contacts": 83,
+      "fields": {
+        "current": 5804,
+        "harvests": 256,
+        "pending_projection": 91,
+        "refused": 0,
+        "registered": 5895,
+        "wheat_harvests": 180
+      },
+      "humans_on_disk": 131,
+      "meals": 65,
+      "newcomers": 46,
+      "originals_present": 84,
+      "registered_originals": 84,
+      "seen_lessons": 0,
+      "stored_wheat": 72,
+      "turn": 13
+    },
+    {
+      "born": 2,
+      "carried_wheat": 61,
+      "confirmed_city": 126,
+      "contacts": 82,
+      "fields": {
+        "current": 5803,
+        "harvests": 258,
+        "pending_projection": 90,
+        "refused": 0,
+        "registered": 5893,
+        "wheat_harvests": 175
+      },
+      "humans_on_disk": 132,
+      "meals": 63,
+      "newcomers": 46,
+      "originals_present": 84,
+      "registered_originals": 84,
+      "seen_lessons": 1,
+      "stored_wheat": 66,
+      "turn": 13
+    }
+  ]
+}
