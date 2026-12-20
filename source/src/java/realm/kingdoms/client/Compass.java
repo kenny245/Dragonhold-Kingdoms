@@ -110,14 +110,25 @@ public final class Compass {
                mc.screen instanceof NobleDrawer||mc.screen instanceof Standing||mc.screen instanceof TradeRoads||mc.screen instanceof YardBook)mc.setScreen(null);
         }else if(issue!=null)arrivalGate(issue,mc.player.blockPosition());
         while(inspect.consumeClick()){
-            if(mc.screen==null&&overworld&&mc.hitResult instanceof net.minecraft.world.phys.EntityHitResult hit&&
-                hit.getEntity() instanceof net.minecraft.world.entity.LivingEntity v&&mc.player.distanceToSqr(v)<=36)
-                ParleyWire.look(v.getId(),v.getUUID());
+            if(mc.screen==null&&overworld){
+                if(mc.hitResult instanceof net.minecraft.world.phys.EntityHitResult hit&&
+                    hit.getEntity() instanceof net.minecraft.world.entity.LivingEntity v&&mc.player.distanceToSqr(v)<=36)
+                    ParleyWire.look(v.getId(),v.getUUID());
+                else if(FieldOutline.walking())FieldOutline.moveToAim(mc);
+            }
         }
         while(key.consumeClick()){
             if(mc.screen!=null)continue;
             if(!overworld||issue==null){
                 mc.player.displayClientMessage(Component.literal(tr("pending")),true);
+                continue;
+            }
+            if(FieldOutline.walking()){
+                turn();
+                if(Screen.hasShiftDown()){
+                    FieldOutline.clearWalk();
+                    mc.player.displayClientMessage(Component.literal(PaperScreen.word("works.walk_cancelled")),true);
+                }else Planner.resumeWalk();
                 continue;
             }
             turn();
