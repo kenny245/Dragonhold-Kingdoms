@@ -136,15 +136,7 @@ public final class Compass {
                 }else Planner.resumeWalk();
                 continue;
             }
-            turn();
-            if(issue.chart().isEmpty()){
-                mc.setScreen(new net.minecraft.client.gui.screens.AlertScreen(()->mc.setScreen(null),
-                    new TextComponent(tr("unavailable")),new TextComponent(restriction(issue))));
-            }else{
-                if(local!=null)last=local.house();
-                if(Screen.hasShiftDown())mc.setScreen(new Almanac(issue,local));
-                else mc.setScreen(new Regency(issue,local));
-            }
+            openAtlas(mc);
         }
         if(streets!=null&&target!=DISTRICT+streets.site.key())forgetStreet();
         if(!overworld||target<0||issue==null)return;
@@ -200,6 +192,22 @@ public final class Compass {
         if(target>=DISTRICT&&route!=null)return place(streets.site)+" / "+stop(streets.site,route.stop);
         var s=Gazette.client==null?null:Gazette.client.find(target);
         return s==null?"":place(s);
+    }
+    static void openAtlas(Minecraft mc){
+        var issue=Gazette.client;
+        if(mc.player==null||mc.level==null||mc.level.dimension()!=Level.OVERWORLD||issue==null){
+            if(mc.player!=null)mc.player.displayClientMessage(new TextComponent(tr("pending")),true);
+            return;
+        }
+        turn();
+        if(issue.chart().isEmpty()){
+            mc.setScreen(new net.minecraft.client.gui.screens.AlertScreen(()->mc.setScreen(null),
+                new TextComponent(tr("unavailable")),new TextComponent(restriction(issue))));
+        }else{
+            if(local!=null)last=local.house();
+            if(Screen.hasShiftDown())mc.setScreen(new Almanac(issue,local));
+            else mc.setScreen(new Regency(issue,local));
+        }
     }
     static void turn(){
         Minecraft.getInstance().getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.BOOK_PAGE_TURN,1.18f,.55f));
