@@ -1,5 +1,8 @@
 package realm.kingdoms;
 import java.util.*;
+import java.io.*;
+import java.nio.charset.StandardCharsets;
+import java.util.zip.GZIPInputStream;
 import static realm.kingdoms.Expanse.*;
 
 public final class DefenceCases {
@@ -27,15 +30,20 @@ public final class DefenceCases {
         if(m.wars.size()!=1)throw new AssertionError("controlled muster");
         return m.wars.get(0).local;
     }
+    static BufferedReader load(String path)throws IOException{
+        return new BufferedReader(new InputStreamReader(new GZIPInputStream(new FileInputStream(path)),StandardCharsets.UTF_8));
+    }
     public static void main(String[] args)throws Exception{
         geo=OldBehaviour.survey();
         int plan3=levy(3,2),plan6=levy(6,2),built6=levy(6,6);
         if(plan3!=plan6||built6<=plan3)throw new AssertionError("levy "+plan3+"/"+plan6+"/"+built6);
         System.out.println("Fix3 candidate levy planned3="+plan3+" planned6="+plan6+" built6="+built6);
-        var world=OldBehaviour.create(geo,0);
         int total=0,diff=0,flips=0,changed=0;
         boolean witness=false;
-        for(int tick=1;tick<=2000;tick++){
+        try(var cases=load(args[0])){
+          for(String row;(row=cases.readLine())!=null;){
+            var world=OldBehaviour.json.fromJson(row,Expanse.class);
+            int tick=world.turn+1;
             for(int i=0;i<world.wars.size();i++){
                 var b=world.wars.get(i);if(b.finish!=tick)continue;
                 var low=resolve(world,i,3,2,true,b.gone);var high=resolve(world,i,6,2,true,b.gone);
@@ -59,14 +67,15 @@ public final class DefenceCases {
                         " planned3="+low.order+" planned6="+high.order+" built6="+built.order+" remote="+distant.order);
                 }
             }
-            // Keep the 236 historical direct-rule decisions paired under the original economy.
-            world.develop(geo,k->false,true);
+          }
         }
         if(!witness||total!=236||flips!=0||diff!=0)throw new AssertionError("unexpected paired audit");
         System.out.println("Fix3 candidate decisions="+total+" different outcomes="+diff+" capture-to-hold="+flips+" monotonic="+changed);
-        var autonomous=OldBehaviour.create(geo,0);
         int paired=0,fiefs=0;
-        for(int tick=1;tick<=2000;tick++){
+        try(var cases=load(args[1])){
+          for(String row;(row=cases.readLine())!=null;){
+            var autonomous=OldBehaviour.json.fromJson(row,Expanse.class);
+            int tick=autonomous.turn+1;
             for(int i=0;i<autonomous.wars.size();i++){
                 var b=autonomous.wars.get(i);if(b.finish!=tick)continue;
                 var low=resolve(autonomous,i,3,2,true,b.gone);var high=resolve(autonomous,i,6,2,true,b.gone);
@@ -74,9 +83,23 @@ public final class DefenceCases {
                 if(autonomous.town(b.destination).lord!=0)fiefs++;
                 paired++;
             }
-            autonomous.advance(geo,k->false,true);
+          }
         }
         if(fiefs==0)throw new AssertionError("never attacked a fief");
         System.out.println("P3 autonomous siege pairs="+paired+" fiefs="+fiefs+" differences=0");
+        var current=OldBehaviour.create(geo,0);
+        Outfarm.appoint(current,new UUID(7,42),geo.hubs);
+        int actual=0;
+        for(int tick=1;tick<=2000;tick++){
+            for(int i=0;i<current.wars.size();i++){
+                var b=current.wars.get(i);if(b.finish!=tick)continue;
+                if(!resolve(current,i,3,2,true,b.gone).equals(resolve(current,i,6,2,true,b.gone)))
+                    throw new AssertionError("unbuilt benefit under real supply at "+tick);
+                actual++;
+            }
+            current.advance(geo,k->false,true);
+        }
+        if(actual==0)throw new AssertionError("no campaigns with staffed villages");
+        System.out.println("P5 independently funded campaign pairs="+actual+" differences=0");
     }
 }
