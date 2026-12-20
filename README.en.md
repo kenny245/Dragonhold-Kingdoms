@@ -1,25 +1,29 @@
 # Dragonhold Kingdoms · Living Realms
 
-[简体中文](README.md) · English · [Get 1.3.0](https://github.com/kenny245/Dragonhold-Kingdoms/releases/tag/v1.3.0) · [Checksums](SHA256SUMS) · [Report an issue](https://github.com/kenny245/Dragonhold-Kingdoms/issues) · [MIT + NO CLAUDE · MITNC-1.0](LICENSE)
+[简体中文](README.md) · English · [Get 1.3.2](https://github.com/kenny245/Dragonhold-Kingdoms/releases/tag/v1.3.2) · [Checksums](SHA256SUMS) · [Report an issue](https://github.com/kenny245/Dragonhold-Kingdoms/issues) · [MIT + NO CLAUDE · MITNC-1.0](LICENSE)
 
 **Where does the smith go after you sell him iron?**
 
 Follow him to the workshop or call him up for half a day at the gate. When he returns, he still has his injuries, friends, purse and unfinished work. If you run into him in the street, you can trade there.
 
-<img src="images/living-conversation.png" width="49%" alt="A shepherd talking about family"> <img src="images/living-orders.png" width="49%" alt="Field orders in the market square">
+<img src="images/talk-132.png" width="49%" alt="A resident explaining the work at hand"> <img src="images/living-orders.png" width="49%" alt="Field orders in the market square">
 
 [Campaign table](images/living-march.png) · [Royal coffer](images/living-coffer.png) · Screenshots use the custom Dragonhold world and optional shaders.
+
+**New in 1.3.2**　Read your current controls in the [Dragonhold Codex](images/codex-132-en.png). Press **K** to talk, choose a numbered reply or [walk around a proposed building](images/works-132.png) before signing the order. [Release notes and checks](source/RELEASE-1.3.2.md)
 
 ## Choose one build
 
 | Minecraft Java | Forge tested | Mod | Source |
 | --- | --- | --- | --- |
-| 1.18.2 mainline | 40.3.12 | [Get JAR](https://github.com/kenny245/Dragonhold-Kingdoms/releases/download/v1.3.0/DragonholdKingdoms-1.3.0-forge-1.18.2.jar) | [1.18.2](https://github.com/kenny245/Dragonhold-Kingdoms/tree/v1.3.0/source) |
-| 1.20.1 port | 47.4.23 | [Get JAR](https://github.com/kenny245/Dragonhold-Kingdoms/releases/download/v1.3.0/DragonholdKingdoms-1.3.0-forge-1.20.1.jar) | [1.20.1](https://github.com/kenny245/Dragonhold-Kingdoms/tree/v1.3.0-forge-1.20.1/source) |
+| 1.18.2 mainline | 40.3.12 | [Get JAR](https://github.com/kenny245/Dragonhold-Kingdoms/releases/download/v1.3.2/DragonholdKingdoms-1.3.2-forge-1.18.2.jar) | [1.18.2](https://github.com/kenny245/Dragonhold-Kingdoms/tree/v1.3.2/source) |
+| 1.20.1 port | 47.4.23 | [Get JAR](https://github.com/kenny245/Dragonhold-Kingdoms/releases/download/v1.3.2/DragonholdKingdoms-1.3.2-forge-1.20.1.jar) | [1.20.1](https://github.com/kenny245/Dragonhold-Kingdoms/tree/v1.3.2-forge-1.20.1/source) |
 
 Use Java 17. Put just the matching JAR in the instance’s `mods` folder. Start with default terrain and structures enabled. Choose your seed or try Northwind, `-5377699103830758403`. Seven kingdoms expand on their own. You decide when the Orange Banner sets out. The custom Dragonhold castle and its original population require their own map. Ice and Fire and shaders are separate downloads.
 
-**Before upgrading, back up the entire world and its original mods.** Quit the game, unpack the [world upgrade tool](https://github.com/kenny245/Dragonhold-Kingdoms/releases/download/v1.3.0/DragonholdKingdoms-1.3.0-world-upgrade.zip) and run it against a closed copy. Enter the newly converted copy and retain the original. The tool acts on documented residents and preserves the Minecraft version. Restore the complete pre-upgrade backup and old mod set to roll back. [Migration instructions](source/P5-13-HISTORY.md)
+**Already on a converted 1.3.0 world?** Quit, back up the whole world and mods, and replace the Dragonhold JAR for the same Minecraft version. Keep your configuration. No further conversion is needed. Each player receives one Codex on first login. Craft a replacement with a book and a feather.
+
+**Coming from 1.2.x or earlier?** Make a full backup, then unpack the [world upgrade tool](https://github.com/kenny245/Dragonhold-Kingdoms/releases/download/v1.3.2/DragonholdKingdoms-1.3.2-world-upgrade.zip) and run it against a closed copy. Enter the newly converted copy and retain the original. The tool acts on documented residents and preserves the Minecraft version. Restore the complete pre-upgrade backup and old mod set to roll back. [Migration instructions](source/P5-13-HISTORY.md)
 
 ## Follow a harvest
 
@@ -34,7 +38,7 @@ Open **J → Economy** for stores, receipts, taxes in transit and spendable copp
 | Meet a resident | **K** to inspect. Right-click a shopkeeper to trade. **T** switches to conversation |
 | Open the realm | **J**, then **1–8**. **Shift + J** opens the previous atlas |
 | Expand or appoint local rulers | **J → Tab** or the court shortcuts |
-| Preview a blueprint | **R** rotates it. **F** toggles the in-world outline |
+| Preview a blueprint | **R** rotates the plan, **F** switches views. In Walk mode, aim and press **K** to move the plan, **J** to review or **Shift + J** to leave |
 | Issue orders | Form companies in Military. Tap **V** to cycle, hold to choose and return to centre to cancel |
 | Lead or delegate an expedition | Open the campaign map. Declaration, muster, recall and truce are separate decisions |
 | Check standing | **J → R**. Restitution requires a peaceful settlement nearby |
@@ -43,7 +47,7 @@ Guards defend civilians, remember witnessed losses and help the wounded retreat.
 
 **Scope** · Designed primarily for single-player. Remote farming covers verified, reachable, irrigated open-air wheat, carrots, potatoes and beetroot on the same level. Local mining, logging and construction still need the actual site. Long journeys use finite freight capacity and cargo records. Network, dimension and third-party mod combinations have limited coverage.
 
-[First day](source/P5-PLAY.md#english-quick-start) · [Commerce](source/P5-COMMERCE.md) · [Remote farms](source/P5-RETURN.md) · [Army](source/P5-ARMY.md) · [Build](source/README.md) · [Release checks](source/RELEASE-1.3.md)
+[First day](source/P5-PLAY.md#english-quick-start) · [Commerce](source/P5-COMMERCE.md) · [Remote farms](source/P5-RETURN.md) · [Army](source/P5-ARMY.md) · [Build](source/README.md) · [Release checks](source/RELEASE-1.3.2.md)
 
 ## More to explore
 
@@ -121,7 +125,7 @@ A visit to a fief and a second request for more time. The isolated client tests 
 
 **The mod source, tests, original textures, building plans, terrain inputs and generators are available under the [MITNC-1.0 license](LICENSE).** [Build from source](source/README.md) · [Checkpoint and test records](source/CHECKPOINTS.md)
 
-The maintained release is 1.3.0. Earlier source tags remain available for reference. Minecraft, Forge and third-party works retain their own licenses.
+The maintained release is 1.3.2. Earlier source tags remain available for reference. Minecraft, Forge and third-party works retain their own licenses.
 
 Issues and pull requests are welcome. Include the version, steps from a known starting state, expected result and actual result. Please leave out account information, private configuration and personal worlds.
 

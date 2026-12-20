@@ -1,12 +1,16 @@
-# 龙冠诸国 1.3.0 · 众生
+# 龙冠诸国 1.3.2 · 众生
 
 适用版本为 Minecraft Java 1.18.2 / Forge 40.3.12 与 Minecraft Java 1.20.1 / Forge 47.4.23，均使用 Java 17。同一实例只放对应版本的一份龙冠诸国。联机两端需要匹配的构建。此次以单人和集成服务器为主。
 
+## 从 1.3.0 更新
+
+已经迁移到众生的世界无需再次转换。退出游戏，备份原世界和模组，按原 Minecraft 版本替换一份 JAR。第一次进世界，每名玩家会收到一本龙冠魔典。背包放不下时留意脚边，丢失后可用一本书和一根羽毛合成。右击翻开，数字 1–6 选章，左右方向键翻页，右下角能打开王国总览。
+
 ## 进入世界
 
-* 新建世界时保留默认地形、生成结构。橙旗由你发令。使用定制龙冠堡时按照[旧档说明](P5-13-HISTORY.md)先转换旧世界的完整副本。
+* 新建世界时保留默认地形、生成结构。橙旗由你发令。从 1.2.x 或更早版本带入定制龙冠堡时，按照[旧档说明](P5-13-HISTORY.md)先转换旧世界的完整副本。
 * 新境推荐种子为 `-5377699103830758403`。种子不包含手工主城和原城住户。只有带王城标志的模板在对应建筑、地面及落脚点通过核验后才会入驻新工人。
-* 旧世界需要先离线核对和转换。普通村民、流浪商人和未经证实的住户保留原样。只对完整副本操作，留好对应版本的全部模组、配置和原世界。
+* 首次迁移到众生时，先离线核对和转换旧世界。普通村民、流浪商人和未经证实的住户保留原样。只对完整副本操作，留好对应版本的全部模组、配置和原世界。
 
 ## 一条适合第一天的路线
 
@@ -30,13 +34,13 @@
 | J，数字 1 至 8 | 总览、帝国地图、营建、臣民、经济、军事、外交、王室 |
 | 潜行 + J | 直接打开旧图志。总览中 Tab 进拓境，R 查司法与声望 |
 | K，交易时 T | 查看人物，或从买卖切到当面交谈 |
-| 营建页 R / F | 旋转蓝图，切到实地轮廓。验地、预留、现场领料和完工分别结算 |
+| 营建页 R / F | 城内营建默认显示实景蓝图。R 旋转，F 切换实景与地图。箭头相对视角移动，Page Up / Page Down 调高低 |
 | V | 点按切队，按住打开军令轮盘。中心松手、右键或 Esc 取消。可在按键设置里重绑 |
 | 轮盘 1 至 9 | 跟随、驻守、前往、攻击、保护、列阵、自由交战、撤退、解除。指定目标后按提示确认 |
 
 面对贵族，空手右击查看王廷名册里的个人资料，潜行空手右击和他本人交谈。需要向封地送粮时，在当地拿着小麦或面包潜行右击领主。
 
-在营建页找一块平地，先放粮仓草稿。私箱、作物、道路或生物挡路时，处理原址或另选地块。新房间只向没有对应认领、能实际到达的在册居民开放。工人、扶养、商铺和远征会竞争有限物资。没有确认授权时不会代橙旗开战。宣战、出征、撤军、停战彼此独立。王都受到保护，绯狼营地不占国家外交席位。
+在营建页找一块平地，先放粮仓草稿。选「自由走动」绕到侧面看门和台阶。瞄准方块按 K 移动新建蓝图，J 返回核对，Shift + J 退出踏勘。扩建沿用原址。实际动工还需盖印。私箱、作物、道路或生物挡路时，处理原址或另选地块。新房间只向没有对应认领、能实际到达的在册居民开放。工人、扶养、商铺和远征会竞争有限物资。没有确认授权时不会代橙旗开战。宣战、出征、撤军、停战彼此独立。王都受到保护，绯狼营地不占国家外交席位。
 
 ## 当街遇见一个人
 
@@ -54,7 +58,7 @@
 
 军事页选人编队。操练会改善服从表现，疲惫、受伤和目睹阵亡会影响行动。撤退时健康盾卫会靠近伤员掩护，队长可以稳住见得到他的队友。去远征沙盘选两个公仓可发护粮令，出发仓、收货仓、护卫口粮和运抵的余粮分别记账。围城要先到场，等边镇的两级设施实际完工。仍在打地基的营地受保护。先[下战书](../images/living-declare.png)，再另签出征令。对照同一张军报里的[集结](../images/living-muster.png)和[召回](../images/living-recall.png)，能逐人核对去向与退回的口粮。要停战还得另行交涉。详见[军务](P5-ARMY.md)。
 
-## 旧世界和回退
+## 从 1.2.x 等早期版本迁移和回退
 
 在源码的 `source` 目录下，用安装了 `nbtlib 2.0.4` 的 Python 3.10 或更新版本运行。这里的输入必须是**已经关服的整份副本**，输出为与原目录分离、尚不存在的新目录。
 
@@ -75,8 +79,8 @@ python -B tools/prepare_citizens.py "D:/Sandbox/Before" "D:/Sandbox/P5"
 
 Both builds target Java 17. Use Forge 40.3.12 with Minecraft 1.18.2 or Forge 47.4.23 with 1.20.1. Install only the matching JAR in a separate profile. The custom Dragonhold map starts with 84 registered residents. It requires a separate map file.
 
-Open **J** for the kingdom, **Shift + J** for the previous atlas, **K** to speak, and **T** in a trade to talk to its keeper. Hold **V** for orders. In the planner, **R** rotates a site and **F** previews it in the world. Check key bindings if another mod uses these defaults.
+Open **J** for the kingdom, **Shift + J** for the previous atlas, **K** to speak, and **T** in a trade to talk to its keeper. Hold **V** for orders. In the planner, **R** rotates a site and **F** switches between map and 3D views. Choose Walk to inspect the plan, **K** to move it to your aim, **J** to return or **Shift + J** to leave. Check key bindings if another mod uses these defaults.
 
 Meet each licensed keeper in person, even away from the original counter. Personal purses, stock and quotas are separate. Help a carrier by asking nearby neighbours to take the load. Children can learn by watching a real worker. The economy page lists royal stores, receipts, spendable copper and remittances in transit. Use a capital granary with an empty hand while sneaking for the coffer. A district permit funds at most one building of each selected type inside its 33 × 33 area. Local lords remain subject to the town’s authority. Use **J → Military** for formations, supply escorts and campaign reports. A siege requires a known town with two completed stages. Recall and truce are separate decisions. With an empty hand, right-click a noble for the court profile or sneak and right-click to talk.
 
-For old worlds, shut down the game, keep a full backup and run the two commands above on a **copy** using Python 3.10+ and nbtlib 2.0.4. Inspect the report before converting. Keep unresolved records and the original files. To roll back, restore the entire pre-upgrade world and matching dependencies. Progress made after conversion will be lost. See the [1.3.0 release checks](RELEASE-1.3.md) for tested versions and limits on interruptions, multiplayer and third-party compatibility.
+Right-click the Codex and press **1–6** for a chapter. If your world already runs Living Realms 1.3.0, quit, back up the world and mods and replace the matching JAR. For pre-1.3 worlds, shut down the game, keep a full backup and run the two commands above on a **copy** using Python 3.10+ and nbtlib 2.0.4. Inspect the report before converting. Keep unresolved records and the original files. To roll back, restore the entire pre-upgrade world and matching dependencies. Progress made after conversion will be lost. See the [1.3.2 release checks](RELEASE-1.3.2.md) for tested versions and limits on interruptions, multiplayer and third-party compatibility.

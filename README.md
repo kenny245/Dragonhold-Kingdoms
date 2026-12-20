@@ -1,25 +1,29 @@
 # 龙冠诸国 · 众生
 
-简体中文 · [English](README.en.md) · [1.3.0 下载](https://github.com/kenny245/Dragonhold-Kingdoms/releases/tag/v1.3.0) · [校验清单](SHA256SUMS) · [反馈问题](https://github.com/kenny245/Dragonhold-Kingdoms/issues) · [MIT + NO CLAUDE · MITNC-1.0](LICENSE)
+简体中文 · [English](README.en.md) · [1.3.2 下载](https://github.com/kenny245/Dragonhold-Kingdoms/releases/tag/v1.3.2) · [校验清单](SHA256SUMS) · [反馈问题](https://github.com/kenny245/Dragonhold-Kingdoms/issues) · [MIT + NO CLAUDE · MITNC-1.0](LICENSE)
 
 **早上收你粗铁的那位工具匠，傍晚会去哪里？**
 
 你可以跟他走到锻造台，也可以请他去城门值半天岗。等他回来，手上的伤、没做完的活、铺里的货款和他认识的人都还跟着他。隔天走在街上遇到他，直接右击就能买卖。
 
-<img src="images/living-conversation.png" width="49%" alt="和洛麦聊家人"> <img src="images/living-orders.png" width="49%" alt="喷泉广场上的阵前军令轮盘">
+<img src="images/talk-132.png" width="49%" alt="当面询问居民的工作"> <img src="images/living-orders.png" width="49%" alt="喷泉广场上的阵前军令轮盘">
 
 [远征沙盘](images/living-march.png) · [王室钱箱](images/living-coffer.png)　截图使用龙冠堡地图与可选光影。
+
+**1.3.2**　[翻开龙冠魔典](images/codex-132.png)查看当前按键。遇到居民，按 **K** 就能边看着他边聊。在 [实景营建](images/works-132.png) 里绕着图纸走一圈，再决定大门朝哪开。[本次修复与实测](source/RELEASE-1.3.2.md)
 
 ## 选择一个版本
 
 | Minecraft Java | Forge 验证环境 | 模组文件 | 源码 |
 | --- | --- | --- | --- |
-| 1.18.2 主线 | 40.3.12 | [下载 JAR](https://github.com/kenny245/Dragonhold-Kingdoms/releases/download/v1.3.0/DragonholdKingdoms-1.3.0-forge-1.18.2.jar) | [1.18.2](https://github.com/kenny245/Dragonhold-Kingdoms/tree/v1.3.0/source) |
-| 1.20.1 适配版 | 47.4.23 | [下载 JAR](https://github.com/kenny245/Dragonhold-Kingdoms/releases/download/v1.3.0/DragonholdKingdoms-1.3.0-forge-1.20.1.jar) | [1.20.1](https://github.com/kenny245/Dragonhold-Kingdoms/tree/v1.3.0-forge-1.20.1/source) |
+| 1.18.2 主线 | 40.3.12 | [下载 JAR](https://github.com/kenny245/Dragonhold-Kingdoms/releases/download/v1.3.2/DragonholdKingdoms-1.3.2-forge-1.18.2.jar) | [1.18.2](https://github.com/kenny245/Dragonhold-Kingdoms/tree/v1.3.2/source) |
+| 1.20.1 适配版 | 47.4.23 | [下载 JAR](https://github.com/kenny245/Dragonhold-Kingdoms/releases/download/v1.3.2/DragonholdKingdoms-1.3.2-forge-1.20.1.jar) | [1.20.1](https://github.com/kenny245/Dragonhold-Kingdoms/tree/v1.3.2-forge-1.20.1/source) |
 
 两版都用 Java 17。把对应的一份 JAR 放进实例的 `mods` 目录。新世界保留默认地形和生成结构，种子可自定，推荐新境种子为 `-5377699103830758403`。七个邻国会自行拓境，橙旗由你决定何时出发。定制龙冠堡、原城居民、冰火传说和光影需要各自的地图或模组。
 
-**从旧版升级请先备份整个世界和原模组。** 退出游戏，下载并解压[旧世界迁移工具](https://github.com/kenny245/Dragonhold-Kingdoms/releases/download/v1.3.0/DragonholdKingdoms-1.3.0-world-upgrade.zip)，对已经关闭的世界副本运行。进入新生成的副本，保留原档。工具只处理有户籍证据的住户，原版村庄和身份未明的住户不会因为地处城内而被改写。转换器不改变 Minecraft 版本。回退时恢复升级前的整份备份和旧模组。[中文与英文操作说明](source/P5-13-HISTORY.md)
+**从已转换的 1.3.0 更新**　退出游戏，备份完整世界和原模组，替换同一 Minecraft 版本的龙冠诸国 JAR 即可。保留原来的配置和世界，无需重跑迁移。首次进入会收到一本龙冠魔典，遗失后可用书和羽毛合成。
+
+**从 1.2.x 等早期版本升级**　备份后下载并解压[旧世界迁移工具](https://github.com/kenny245/Dragonhold-Kingdoms/releases/download/v1.3.2/DragonholdKingdoms-1.3.2-world-upgrade.zip)，对已经关闭的世界副本运行。进入新生成的副本，保留原档。工具只处理有户籍证据的住户，原版村庄和身份未明的住户不会因为地处城内而被改写。转换器不改变 Minecraft 版本。回退时恢复升级前的整份备份和旧模组。[中文与英文操作说明](source/P5-13-HISTORY.md)
 
 ## 从一袋小麦认识这座城
 
@@ -33,10 +37,10 @@
 
 | 想做什么 | 从这里开始 |
 | --- | --- |
-| 找人、问话、送礼、换物、治疗 | **K** 查看眼前的人。店主右击直达交易页，按 **T** 转交谈 |
+| 找人、问话、送礼、换物、治疗 | **K** 与眼前的人交谈，按数字选择。店主右击直达交易页，按 **T** 转交谈 |
 | 查看八个王国入口 | **J** 打开总览，数字 **1–8** 切页。**Shift + J** 回旧图志 |
 | 派拓荒队、处理请愿和分封 | **J → Tab** 查看拓境，或在总览进入王廷 |
-| 预览施工 | 营建页用 **R** 旋转、**F** 切换现场轮廓。施工前可核对用料和位置 |
+| 预览施工 | 城内营建默认显示实景蓝图。**R** 旋转，**F** 切地图。自由走动时用 **K** 移到准星，**J** 返回核对，**Shift + J** 退出踏勘 |
 | 编队与阵前命令 | **J → 军事** 分组，轻按 **V** 切队，长按 **V** 选择军令，移回中心取消 |
 | 亲征、委任、驰援或撤军 | 军事页进入远征沙盘。宣战后另行点兵，撤军与停战分别下令 |
 | 声望与赔礼 | **J → R** 查看。托人送赔礼要靠近平静城镇，金额随未结重案变化 |
@@ -45,7 +49,7 @@
 
 **游玩边界**　主要面向单人游戏。远处公田只推进已核验、能走通的同层湿润耕地，覆盖小麦、胡萝卜、马铃薯和甜菜。林矿及需要现场判断的放块、拆除仍等人到场。商行按有货源和运力的路线运输，长途段不生成另一份可拾取的货。对战、跨维与其他模组的全部组合尚未穷尽。
 
-[第一天的路线](source/P5-PLAY.md) · [职业和货目](source/P5-COMMERCE.md) · [远田与重进](source/P5-RETURN.md) · [军令与军粮](source/P5-ARMY.md) · [王位与领主](source/DYNASTIES.md) · [构建](source/README.md) · [本版验收](source/RELEASE-1.3.md)
+[第一天的路线](source/P5-PLAY.md) · [职业和货目](source/P5-COMMERCE.md) · [远田与重进](source/P5-RETURN.md) · [军令与军粮](source/P5-ARMY.md) · [王位与领主](source/DYNASTIES.md) · [构建](source/README.md) · [本版验收](source/RELEASE-1.3.2.md)
 
 ## 继续探索
 
@@ -123,7 +127,7 @@
 
 **代码、测试、建筑蓝图、原创贴图、勘测输入及生成脚本均已按 [MITNC-1.0 许可](LICENSE) 开放。** [源码与复建步骤](source/README.md) · [检查点与回归记录](source/CHECKPOINTS.md)
 
-当前维护版本为 1.3.0。历史标签保留用于源码追溯。Minecraft、Forge 与其他第三方作品仍按各自许可使用。
+当前维护版本为 1.3.2。历史标签保留用于源码追溯。Minecraft、Forge 与其他第三方作品仍按各自许可使用。
 
 欢迎通过 Issue 或 Pull Request 提交有相同起点的复现步骤，写明预期、实际结果和版本。请勿提交含账号、私密配置或个人世界的文件。
 
