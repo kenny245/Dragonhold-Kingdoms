@@ -36,6 +36,10 @@ final class Harvest {
         long ticket,source,station,target,plant,at;
         final int[] goods=new int[GOODS];
         transient long blocked,avoid,lastProgress;
+        transient final Map<Long,Long> impassable=new HashMap<>();
+        void avoid(long pos,long now){
+            avoid=pos;blocked=now+240;impassable.put(pos,blocked);
+        }
         transient Vec3 last;
         int amount(){
             int total=0;for(int count:goods)total+=count;
@@ -155,7 +159,7 @@ final class Harvest {
         }
         if(l.last==null||l.last.distanceToSqr(v.position())>.16){l.last=v.position();l.lastProgress=now;}
         if(now-l.lastProgress>=100){
-            l.avoid=pos.asLong();l.blocked=now+200;l.last=null;l.target=0;
+            l.avoid(pos.asLong(),now);l.last=null;l.target=0;
             var bed=f.ledger.harvest.fields.get(pos);
             if(bed!=null&&v.getUUID().equals(bed.assigned))f.ledger.harvest.fields.release(bed,l.blocked);
             if(l.step==TAKE||l.step==BAKE)l.step=l.amount()>0?UNLOAD:GATHER;
@@ -166,7 +170,7 @@ final class Harvest {
     /** Choose a loaded bench and a source containing a complete recipe. Do
      * not take the ingredients until standing at its storage block. */
     private boolean bakery(Frontier f,Villager v,Expanse.Stores owner,Load l){
-        var a=Provision.closest(f,owner,v.blockPosition(),WHEAT,false,l.avoid);
+        var a=Provision.closest(f,owner,v.blockPosition(),WHEAT,false,l.impassable::containsKey);
         if(a==null||a.count(WHEAT)<3||owner.room(BREAD)<1||a.pos().distSqr(v.blockPosition())>128*128)return false;
         BlockPos best=null;
         long now=f.world.getGameTime();
@@ -212,7 +216,7 @@ final class Harvest {
         if(a==null||a.owner()!=owner||!a.open()){
             a=null;
             for(int i:BAYS)if(l.goods[i]>0){
-                a=Provision.closest(f,owner,v.blockPosition(),i,true,l.avoid);
+                a=Provision.closest(f,owner,v.blockPosition(),i,true,l.impassable::containsKey);
                 if(a!=null)break;
             }
             if(a==null)return carry(v,l,"仓满或断路，保管 "+l.amount()+" 件待运");
@@ -231,7 +235,7 @@ final class Harvest {
             var r=f.sim.realms[l.house];
             if(l.baked==0){r.harvest+=shipped;r.forage+=shipped;}
             f.changed();
-        }else{l.avoid=a.bay().at;l.blocked=f.world.getGameTime()+160;}
+        }else{l.avoid(a.bay().at,f.world.getGameTime());}
         l.target=0;
         if(l.amount()==0){
             carriers.remove(v.getUUID());
@@ -247,7 +251,7 @@ final class Harvest {
             l.plant=0;l.target=0;
             return show(v,null,planted?"已补种幼苗":"缺种或受阻，留下补种需求");
         }
-        if(l.amount()>0&&(l.cuts>=12||l.amount()>=54||f.world.getDayTime()%24000>10700))
+        if(l.amount()>0&&(l.cuts>=(job==BREAD?12:1)||l.amount()>=54||f.world.getDayTime()%24000>10700))
             return unload(f,v,owner,l);
         if(l.amount()==0&&l.target==0&&(job==WHEAT||job==BREAD)&&bakery(f,v,owner,l))
             return bake(f,v,owner,l);
@@ -268,7 +272,7 @@ final class Harvest {
         Item tool=job==BREAD?Items.STONE_HOE:job==WOOD?Items.IRON_AXE:Items.IRON_PICKAXE;
         show(v,tool,job==BREAD?"去收"+LABEL[b.crop]:job==WOOD?"采伐许可木料":"前往矿道采石");
         if(!approach(f,v,l,b.at))return true;
-        if(l.work++<(job==BREAD?1:3)){
+        if(l.work++<(job==BREAD?1:2)){
             v.swing(InteractionHand.MAIN_HAND);
             return show(v,tool,job==BREAD?"收获"+LABEL[b.crop]:job==WOOD?"采伐":"凿石");
         }
@@ -300,6 +304,7 @@ final class Harvest {
         long now=f.world.getGameTime();
         if(now==l.at)return true;
         if(now>=l.blocked)l.avoid=0;
+        if(!l.impassable.isEmpty())l.impassable.values().removeIf(until->until<=now);
         l.at=now;f.ledger.setDirty();
         return switch(l.step){
             case UNLOAD->unload(f,v,owner,l);

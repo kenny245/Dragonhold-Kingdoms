@@ -186,13 +186,23 @@ public final class Provision {
         return BlockPos.of(nearest.at);
     }
     static Granary.Address closest(Frontier f,Expanse.Stores owner,BlockPos origin,int item,boolean needsRoom,long avoid){
+        return closest(f,owner,origin,item,needsRoom,pos->pos==avoid);
+    }
+    static Granary.Address closest(Frontier f,Expanse.Stores owner,BlockPos origin,int item,boolean needsRoom,java.util.function.LongPredicate avoid){
         Granary.Address best=null;
         double cost=Double.MAX_VALUE;
         for(var b:owner.warehouse.bays){
-            if(b.broken||b.at==avoid)continue;
+            if(b.broken||avoid.test(b.at))continue;
             var pos=BlockPos.of(b.at);
+            // Branch stores in the signed mine and timber stands are for
+            // that work area. A blocked farmhouse is no reason to send a
+            // sack of grain through a forest or down a mine shaft.
+            if(item!=0&&f.watch.marked&&b.site==0){
+                if(pos.getY()<32&&item!=ROCK)continue;
+                if(pos.getY()>=32&&pos.getX()<-225&&pos.getZ()<60&&item!=WOOD)continue;
+            }
             double distance=pos.distSqr(origin);
-            if(distance>=cost||Math.abs(pos.getY()-origin.getY())>24||!Watch.loaded(f.world,pos,1))continue;
+            if(distance>=cost||distance>144*144||Math.abs(pos.getY()-origin.getY())>24||!Watch.loaded(f.world,pos,1))continue;
             if(item!=0&&(needsRoom?owner.warehouse.room(owner,b,item):owner.warehouse.at(owner,b,item))<=0)continue;
             if(!f.world.getBlockState(pos).is(Mint.GRANARY.get())||f.watch.court.response.unsafe(pos))continue;
             var place=f.watch.court.map.sites.get(b.site);
@@ -235,16 +245,50 @@ public final class Provision {
         return true;
     }
     static boolean arrived(ServerLevel w,Mob v,BlockPos target){
-        return target.distToCenterSqr(v.position())<=6.25&&Watch.loaded(w,target,1)&&Granary.visible(w,v,target);
+        return target.distToCenterSqr(v.position())<=6.25&&Watch.loaded(w,target,1)&&
+            !v.blockPosition().equals(target.above())&&Granary.visible(w,v,target);
     }
     /** Vanilla navigation builds a square region around the actor, including
      * an eight-block margin. Refuse to ask it for unexplored chunks. */
     static boolean walk(ServerLevel w,Mob v,BlockPos target){
         var nav=v.getNavigation();
-        if(!nav.isDone()&&nav.getPath()!=null&&nav.getPath().getTarget().equals(target))return true;
+        if(!nav.isDone()&&nav.getPath()!=null&&nav.getPath().getTarget().distSqr(target)<=7)return true;
         int margin=(int)v.getAttributeValue(Attributes.FOLLOW_RANGE)+8;
-        if(!Watch.loaded(w,v.blockPosition(),margin)||!Watch.loaded(w,target,1))return false;
-        var path=nav.createPath(target,1);
+        if(!Watch.loaded(w,target,2))return false;
+        boolean full=Watch.loaded(w,v.blockPosition(),margin);
+        // Actors near a simulation border often still have a complete local
+        // corridor. Bound the pathfinding search itself to loaded chunks.
+        int range=Math.min(24,margin-8);
+        if(!full){
+            while(range>=8&&!Watch.loaded(w,v.blockPosition(),range+8))range-=8;
+            if(range<8)return false;
+        }
+        // A solid target makes GroundPathNavigation search upward to the
+        // first air block (often the roof, or the surface above a mine).
+        // Search *standing positions* with a line of sight to the work.
+        var stands=new LinkedHashSet<BlockPos>();
+        for(int dy:new int[]{0,-1,1,-2})for(int dx=-2;dx<=2;dx++)for(int dz=-2;dz<=2;dz++){
+            if(dx==0&&dz==0&&dy!=0||dx*dx+dz*dz>5)continue;
+            var feet=target.offset(dx,dy,dz);
+            var base=w.getBlockState(feet.below());
+            if(base.is(Mint.GRANARY.get()))continue;
+            boolean field=base.is(Blocks.FARMLAND)||base.is(Blocks.DIRT_PATH);
+            if(!field&&!Watch.clear(w,feet))continue;
+            if(field&&(!w.getBlockState(feet).getCollisionShape(w,feet).isEmpty()||
+               !w.getBlockState(feet.above()).getCollisionShape(w,feet.above()).isEmpty()))continue;
+            var stand=Vec3.atBottomCenterOf(feet).add(0,field?-.0625:0,0);
+            // Vanilla navigation may stop just inside a block. Leave
+            // clearance for that stopping tolerance and the actor's width.
+            if(target.distToCenterSqr(stand)>4.30||!Granary.visible(w,v,stand.add(0,v.getEyeHeight(),0),target))continue;
+            stands.add(feet);
+        }
+        if(stands.isEmpty())return false;
+        if(full){
+            var path=nav.createPath(stands,0);
+            return path!=null&&path.getNodeCount()>1&&nav.moveTo(path,.85);
+        }
+        var nearest=stands.stream().min(Comparator.comparingDouble(p->p.distToCenterSqr(v.position()))).orElseThrow();
+        var path=nav.createPath(nearest,0,range);
         return path!=null&&path.getNodeCount()>1&&nav.moveTo(path,.85);
     }
     static boolean work(ServerLevel w,Villager v){

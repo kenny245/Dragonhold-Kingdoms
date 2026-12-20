@@ -80,7 +80,9 @@ final class Granary extends Block {
         return null;
     }
     static boolean visible(ServerLevel world,LivingEntity who,BlockPos point){
-        var eye=who.getEyePosition();
+        return visible(world,who,who.getEyePosition(),point);
+    }
+    static boolean visible(ServerLevel world,LivingEntity who,Vec3 eye,BlockPos point){
         var hit=world.clip(new ClipContext(eye,Vec3.atCenterOf(point),ClipContext.Block.COLLIDER,ClipContext.Fluid.NONE,who));
         return hit.getType()==HitResult.Type.MISS||hit.getBlockPos().equals(point);
     }
