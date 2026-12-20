@@ -7,7 +7,6 @@ import net.minecraft.server.level.*;
 import net.minecraft.world.*;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.entity.animal.horse.Horse;
 import net.minecraftforge.event.entity.EntityJoinWorldEvent;
 import net.minecraftforge.event.entity.living.LivingDeathEvent;
@@ -62,7 +61,7 @@ final class Commerce {
         if(current==null||current.world!=world)current=new CounterMarket(world);
         return current;
     }
-    static void suspend(Villager seller){
+    static void suspend(Human seller){
         if(current!=null&&current.world==seller.level)current.suspend(seller);
     }
     static void register(){
@@ -130,7 +129,7 @@ final class Commerce {
         if(!Court.actual(p)||p.containerMenu!=p.inventoryMenu||p.isSleeping())m.close(id);
         else m.expire(p);
     }
-    static boolean resident(Court court,PlayerInteractEvent.EntityInteract event,ServerPlayer p,Villager seller){
+    static boolean resident(Court court,PlayerInteractEvent.EntityInteract event,ServerPlayer p,LivingEntity seller){
         int key=court.map.residence(seller);
         if(key<0)return false;
         event.setCanceled(true);event.setCancellationResult(InteractionResult.SUCCESS);
@@ -143,10 +142,9 @@ final class Commerce {
         return true;
     }
     static boolean offer(Court court,ServerPlayer p,LivingEntity seller){
-        if(!(seller instanceof Villager v))return false;
         var market=market(p.getLevel());
         market.close(p.getUUID());
-        var counter=Counters.personal(court,v);
+        var counter=Counters.personal(court,seller);
         if(counter==null)return false;
         deliver(p,market.openResident(p,seller.blockPosition(),counter));
         return true;
@@ -161,7 +159,7 @@ final class Commerce {
         event.setCanceled(true);event.setCancellationResult(InteractionResult.SUCCESS);
         if(event.getHand()!=InteractionHand.MAIN_HAND)return;
         var seller=counter.merchant();
-        if(counter.site()!=0||seller instanceof Villager v&&Watch.court(p.level).map.residence(v)==0){
+        if(counter.site()!=0||Watch.court(p.level).map.residence(seller)==0){
             if(!Counters.inTown(Watch.court(p.level),counter))
                 p.displayClientMessage(CLOSED.message(),true);
             else p.displayClientMessage(new TranslatableComponent("dragonkingdoms.market.keeper",
@@ -209,9 +207,9 @@ final class Commerce {
         var pos=session.pos();
         Counter active=null;
         if(session.inReach(p)){
-            if(session.direct()&&session.counter().merchant() instanceof Villager seller){
+            if(session.direct()){
                 var court=Watch.court(p.level);
-                if(court!=null)active=Counters.personal(court,seller);
+                if(court!=null)active=Counters.personal(court,session.counter().merchant());
             }else active=Counters.find(p,pos);
         }
         var result=market.act(p,action,active);

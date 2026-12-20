@@ -6,13 +6,13 @@ import java.nio.file.attribute.BasicFileAttributes;
 import java.util.*;
 import java.util.concurrent.*;
 import java.util.zip.*;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.nbt.*;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.level.Level;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.level.dimension.DimensionType;
 import net.minecraft.world.level.storage.LevelResource;
 
@@ -35,7 +35,7 @@ final class ResidentIndex {
     static int site(CompoundTag data){
         return data.contains("DragonholdSite",Tag.TAG_INT)?data.getInt("DragonholdSite"):-1;
     }
-    static int slot(Villager v){
+    static int slot(LivingEntity v){
         var data=v.getPersistentData();
         if(data.contains("DragonholdLot"))return -1;
         if(data.contains("DragonholdSettler",Tag.TAG_INT)){
@@ -86,7 +86,7 @@ final class ResidentIndex {
                 disputed.add(key);disputed.add(old.key);
             }
         }
-        void loaded(Villager v){
+        void loaded(LivingEntity v){
             var data=v.getPersistentData();
             if(site(data)<3)return;
             var brain=v.getBrain();
@@ -123,10 +123,10 @@ final class ResidentIndex {
         if(pending==null||!pending.isDone())return;
         try{
             var old=pending.get();
-            var loaded=new ArrayList<Villager>();
+            var loaded=new ArrayList<LivingEntity>();
             var unresolved=new HashSet<Integer>();
             for(var dim:world.getServer().getAllLevels())
-                for(var e:dim.getAllEntities())if(e instanceof Villager v&&v.isAlive()&&
+                for(var e:dim.getAllEntities())if(e instanceof LivingEntity v&&v.isAlive()&&
                     (v.getType()==net.minecraft.world.entity.EntityType.VILLAGER||v instanceof Human)){
                     int k=slot(v);
                     if(border(k)&&!v.getUUID().equals(old.settlers.get(k)))unresolved.add(k);

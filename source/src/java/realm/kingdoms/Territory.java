@@ -66,17 +66,17 @@ final class Territory {
         return p.key()==0?Math.max(Math.abs(dx),Math.abs(dz))<=r:dx*dx+dz*dz<=r*r;
     }
     /** Neither a local bed nor walking through the gates makes a visitor a resident. */
-    int residence(Villager v){
+    int residence(LivingEntity v){
         if(v instanceof Human h){
             if(!h.resident()||h.guard()||!h.isAlive()||h.isRemoved())return -1;
             var owner=h.person!=null?h.person:watch.book.people.get(h.getUUID());
             if(owner!=null&&(!owner.living()||owner.dutyUntil>watch.world.getGameTime()))return -1;
             if(h.person!=null)return h.person.current(h.ticket)&&h.person.id.equals(h.getUUID())?h.person.site:-1;
             if(owner!=null&&owner.present)return -1;
-        }
+        }else if(!(v instanceof Villager))return -1;
         return watch.marked&&royals.contains(v.getUUID())?0:watch.book.residence(v);
     }
-    int localResident(Villager v){
+    int localResident(LivingEntity v){
         int key=residence(v);
         return key>=0&&inSettlement(key,v)?key:-1;
     }
@@ -117,13 +117,13 @@ final class Territory {
             if(t!=null&&t.house()==p.house()&&real(t))return t;
             return nearest(p.house(),x,z);
         }
-        if(!(who instanceof AbstractVillager v))return null;
-        if(v instanceof Villager person){
+        if(!Court.citizen(who))return null;
+        if(who instanceof Human||who instanceof Villager){
             // Tags identify a possible record, never a court. An unverified
             // visitor remains under the ordinary local jurisdiction.
-            int registered=residence(person);
+            int registered=residence(who);
             if(registered>=0)return sites.get(registered);
-            var bed=person.getBrain().getMemory(MemoryModuleType.HOME);
+            var bed=who.getBrain().getMemory(MemoryModuleType.HOME);
             if(bed.isPresent()&&bed.get().dimension()==Level.OVERWORLD){
                 var a=bed.get().pos();
                 var site=at(a.getX(),a.getZ());

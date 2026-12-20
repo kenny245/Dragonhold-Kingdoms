@@ -16,7 +16,7 @@ final class Meeting {
         a.day.meeting=b.day.meeting=this;
     }
     private static boolean free(Human h,long now){
-        if(!h.resident()||h.guard()||!h.isAlive()||h.isRemoved()||h.isSleeping()||h.isTrading()||h.person==null||
+        if(!h.resident()||h.guard()||!h.isAlive()||h.isRemoved()||h.isSleeping()||h.person==null||
             !h.person.current(h.ticket)||h.day.visitor!=null&&h.day.visitUntil>now||h.day.safeAfter>now||h.person.sentUntil>now)return false;
         var d=h.day;
         return !h.person.body.startled&&d.eating==0&&d.action!=Act.BUILD&&d.action!=Act.COVER&&d.action!=Act.WORK;

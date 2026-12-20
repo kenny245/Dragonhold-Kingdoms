@@ -97,8 +97,8 @@ final class Court implements Justice.Sink {
             // Only residents take their home record across dimensions.
             // Keep interactions, combat reports and alerts local to the overworld.
             var main=w.getServer().overworld();
-            if(w!=main&&!(v instanceof Villager resident&&(ResidentIndex.slot(resident)>=0||
-                ResidentIndex.site(resident.getPersistentData())>=3)))return;
+            if(w!=main&&!(Scriptorium.profile(v)!=null&&(ResidentIndex.slot(v)>=0||
+                ResidentIndex.site(v.getPersistentData())>=3)))return;
             var c=Watch.court(main);
             if(c==null||c.watch.retired(v))return;
             // A duplicate that is cancelled later must not replace a valid
@@ -170,7 +170,7 @@ final class Court implements Justice.Sink {
         var id=ForgeRegistries.ENTITIES.getKey(e.getType());
         return id!=null&&id.getNamespace().equals("iceandfire")&&id.getPath().endsWith("_dragon");
     }
-    static boolean citizen(Entity e){return e instanceof AbstractVillager;}
+    static boolean citizen(Entity e){return e instanceof Human||e instanceof AbstractVillager;}
     static String job(LivingEntity e){
         return e instanceof Human r&&r.guard()?(r.duty()==0?"旗尉":r.duty()==2?"弓手":"卫士"):
                 e instanceof Human p&&p.crew()?Human.ROLES[p.role()]:e.isBaby()?"幼童":e instanceof WanderingTrader?"商人":"居民";
@@ -277,7 +277,7 @@ final class Court implements Justice.Sink {
             r.provoke(p,now+240);
         }
         wounded.put(v.getUUID(),now+3L*MINUTE);
-        if(v instanceof AbstractVillager)v.getPersistentData().putLong("DragonholdHurtUntil",now+3L*MINUTE);
+        if(citizen(v))v.getPersistentData().putLong("DragonholdHurtUntil",now+3L*MINUTE);
         var h=hands.get(p.getUUID());
         if(h==null||h.at!=now||source.getDirectEntity()!=p)h=new Hand(now,++handId,false);
         // Capture sight BEFORE a fatal hit removes a villager, including ranged or dragon attacks.
@@ -309,7 +309,7 @@ final class Court implements Justice.Sink {
         UUID uid=v.getUUID();
         if(law.silence(uid))dirty();
         if(v instanceof Human p&&p.crew()&&p.role()==Human.SCOUT&&attacker(source)==null&&realm(p.house()))book.missing(p.house(),time());
-        if(v instanceof AbstractVillager&&!Human.guard(v))return;
+        if(citizen(v)&&!Human.guard(v))return;
         ServerPlayer rescuer=attacker(source);if(rescuer==null)return;
         var threat=intruder(v);
         if(threat==null)return;
@@ -417,7 +417,7 @@ final class Court implements Justice.Sink {
         var place=map.home(target);
         if(!target.isAlive())return;
         if(place==null||!actual(p)){
-            if(target instanceof Villager v&&Commerce.resident(this,ev,p,v))return;
+            if(Commerce.resident(this,ev,p,target))return;
             if(actual(p)&&target instanceof Human h)talk(ev,p,h);
             return;
         }
@@ -426,7 +426,7 @@ final class Court implements Justice.Sink {
             if(target instanceof Human u&&u.crew()&&u.peer!=0&&f.audience.donate(p,u)){
                 ev.setCanceled(true);ev.setCancellationResult(InteractionResult.SUCCESS);return;
             }
-            if(target instanceof Villager&&!Human.guard(target)&&!Human.crew(target)&&p.getMainHandItem().isEmpty()&&f.allowed(p)&&!response.frightened(target,place)){
+            if(Scriptorium.profile(target)!=null&&!Human.guard(target)&&!Human.crew(target)&&p.getMainHandItem().isEmpty()&&f.allowed(p)&&!response.frightened(target,place)){
                 var t=f.sim.town(place.key()-FRONTIER);
                 if(t!=null&&Petition.current(f.sim,t)==Petition.APPEAL){
                     chat(p,"「陛下，"+t.name+"征粮太重，百姓快吃不上饭了！」（右键领主，或按 J 在总览点「请愿与王令」处理）");
@@ -454,7 +454,7 @@ final class Court implements Justice.Sink {
             else hint(p,"§a递上了面包，伤员缓过气来了！",25);
             return;
         }
-        if(target instanceof Villager v&&Commerce.resident(this,ev,p,v))return;
+        if(Commerce.resident(this,ev,p,target))return;
         if(target instanceof Human h)talk(ev,p,h);
         else if(target instanceof AbstractVillager v)market.meet(ev,p,v,place);
     }
