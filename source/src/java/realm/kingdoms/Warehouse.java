@@ -25,6 +25,20 @@ final class Warehouse {
     }
     final List<Bay> bays=new ArrayList<>();
     final Set<Long> mills=new LinkedHashSet<>();
+    final Set<Long> endowed=new LinkedHashSet<>();
+    int opening=-1;
+    /** One named serving station may receive one share of the existing
+     * balance. An intact unloaded or retired address never gets it again. */
+    int allot(Stores owner,Bay bay,int share){
+        if(share<1||share>80||!bays.contains(bay)||bay.broken||!endowed.add(bay.at))return 0;
+        if(opening<0)opening=Math.min(80,owner.grain);
+        var source=primary();
+        if(source==bay||owner.pendingAt(source.at))return 0;
+        int n=Math.min(share*opening/80,Math.min(owner.grain,at(owner,source,BREAD)));
+        if(n<=0)return 0;
+        bay.bins[BREAD]+=n;
+        return n;
+    }
     Bay find(long pos){
         for(var b:bays)if(b.at==pos)return b;
         return null;
@@ -99,7 +113,8 @@ final class Warehouse {
         return dropped;
     }
     boolean valid(Stores owner){
-        if(bays==null||bays.size()>96||mills==null||mills.size()>96)return false;
+        if(bays==null||bays.size()>96||mills==null||mills.size()>96||endowed==null||endowed.size()>96||
+            opening< -1||opening>80)return false;
         Set<Long> occupied=new HashSet<>();
         for(var bay:bays){
             if(bay==null||!occupied.add(bay.at)||bay.site<0||bay.site>255||bay.bins==null||

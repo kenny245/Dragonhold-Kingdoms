@@ -73,36 +73,46 @@ public final class Provision {
         if(mills.size()<96&&mills.add(pos.asLong()))f.changed();
         return mills.contains(pos.asLong());
     }
+    /** Split inherited meals, never issue a second founding balance.
+     * Normal construction registers empty branches through register(). */
+    private static void initial(Frontier f,BlockPos pos,int share){
+        var r=f.sim.realms[0];
+        if(r.warehouse.find(pos.asLong())!=null||!install(f,r,0,pos))return;
+        int n=r.warehouse.allot(r,r.warehouse.find(pos.asLong()),share);
+        if(n>0)r.record("期初分仓 → "+pos.toShortString()+" 面包 "+n);
+    }
     private static void crown(Frontier f){
         if(!f.watch.marked)return;
         var w=f.world;
         var r=f.sim.realms[0];
-        // Existing orange-canopied bakery at the public fountain. Keep the
-        // old chest, counter and cake; use the empty outer end of the stand.
+        // The public bakery keeps the largest share. Check the authored
+        // canopy and stall, never adopt the adjacent chest or counter.
         var market=new BlockPos(-21,71,22);
         if(Watch.loaded(w,market,4)&&w.getBlockState(market.above(3)).is(Blocks.ORANGE_WOOL)&&
            w.getBlockState(market.west()).is(Blocks.SPRUCE_PLANKS)&&w.getBlockState(market.below()).is(Blocks.SPRUCE_PLANKS))
-            install(f,r,0,market);
+            initial(f,market,34);
         if(mill(w,0,new BlockPos(-229,71,154))||mill(w,0,new BlockPos(-233,71,154)))
-            install(f,r,0,ORCHARD);
+            initial(f,ORCHARD,14);
         mill(w,0,new BlockPos(-197,71,144));mill(w,0,new BlockPos(-197,71,148));
         var bed=new BlockPos(-114,70,97);
         if(Watch.loaded(w,bed,0)&&w.getBlockState(bed).is(Blocks.FARMLAND)){
-            install(f,r,0,INNER);
+            initial(f,INNER,12);
             var table=INNER.south(2);
             if(Watch.loaded(w,table,1)&&w.isEmptyBlock(table)&&Watch.clear(w,table)&&!f.ledger.claims.at(w,table)&&
                     !r.warehouse.mills.contains(table.asLong())&&w.getEntitiesOfClass(LivingEntity.class,new AABB(table)).isEmpty())
                 w.setBlock(table,Blocks.CRAFTING_TABLE.defaultBlockState(),3);
             mill(w,0,table);
         }
+        if(mill(w,0,new BlockPos(112,71,-32)))initial(f,new BlockPos(110,71,-19),4);
+        if(mill(w,0,new BlockPos(-113,71,-19)))initial(f,new BlockPos(-113,71,-24),2);
         for(int y:new int[]{13,-19,-51})for(int sign:new int[]{-1,1}){
             var marker=new BlockPos(-160+16*sign,y+3,-27);
             if(Watch.loaded(w,marker,0)&&w.getBlockState(marker).is(Blocks.SHROOMLIGHT))
-                install(f,r,0,new BlockPos(-160+9*sign,y,-29));
+                initial(f,new BlockPos(-160+9*sign,y,-29),2);
         }
         for(var at:List.of(new BlockPos(-263,69,28),new BlockPos(-231,71,-33))){
             if(Watch.loaded(w,at,2)&&w.getBlockState(at.offset(-1,0,-1)).is(net.minecraft.tags.BlockTags.LOGS))
-                install(f,r,0,at);
+                initial(f,at,1);
         }
     }
     /** The signed blueprint, not the mere presence of a chest, authorises
@@ -202,8 +212,15 @@ public final class Provision {
             // that work area. A blocked farmhouse is no reason to send a
             // sack of grain through a forest or down a mine shaft.
             if(item!=0&&f.watch.marked&&b.site==0){
-                if(pos.getY()<32&&item!=ROCK)continue;
-                if(pos.getY()>=32&&pos.getX()<-225&&pos.getZ()<60&&item!=WOOD)continue;
+                boolean mine=pos.getY()<32&&(pos.getX()==-169||pos.getX()==-151)&&pos.getZ()==-29;
+                boolean timber=pos.equals(new BlockPos(-263,69,28))||pos.equals(new BlockPos(-231,71,-33));
+                if(mine||timber){
+                    if(!needsRoom&&item==BREAD){
+                        if(Math.abs(pos.getY()-origin.getY())>4||pos.distSqr(origin)>20*20)continue;
+                    }else if(mine?item!=ROCK:item!=WOOD)continue;
+                }
+                if(needsRoom&&(pos.equals(new BlockPos(110,71,-19))||pos.equals(new BlockPos(-113,71,-24))||
+                        pos.equals(new BlockPos(-21,71,22)))&&item!=BREAD)continue;
             }
             double distance=pos.distSqr(origin);
             if(distance>=cost||distance>144*144||Math.abs(pos.getY()-origin.getY())>24||!Watch.loaded(f.world,pos,1))continue;
@@ -227,14 +244,19 @@ public final class Provision {
         if(f==null||!v.isAlive()||v.isRemoved()||w!=v.level())return null;
         var s=owner(f,f.watch.court.map.residence(v));
         if(s==null||s.grain<1)return null;
-        return closest(f,s,v.blockPosition(),BREAD,false,0);
+        var data=v.getPersistentData();
+        long avoid=data.getLong("MealRouteRetry")>w.getGameTime()?data.getLong("MealRoute"):0;
+        return closest(f,s,v.blockPosition(),BREAD,false,avoid);
     }
     static boolean hasMeal(ServerLevel w,Villager v){return meal(w,v)!=null;}
     static boolean takeMeal(ServerLevel w,Villager v){
         var a=meal(w,v);
         if(a==null)return false;
         if(!arrived(w,v,a.pos())){
-            walk(w,v,a.pos());
+            if(!walk(w,v,a.pos())&&v.isOnGround()){
+                v.getPersistentData().putLong("MealRoute",a.bay().at);
+                v.getPersistentData().putLong("MealRouteRetry",w.getGameTime()+180);
+            }
             return false;
         }
         if(a.store().take(a.owner(),a.bay(),BREAD,1,v.getName().getString()+" 领餐",false)!=1)return false;
@@ -243,8 +265,11 @@ public final class Provision {
     }
     static boolean household(ServerLevel w,Villager v,int portions){
         var a=meal(w,v);
-        if(a==null||portions<=0||a.count(BREAD)<portions||a.owner().grain<portions)return false;
-        a.store().take(a.owner(),a.bay(),BREAD,portions,v.getName().getString()+" 育儿",false);
+        // Birth grants may use a local surplus only. Keep a serving reserve
+        // for the present residents and never draw from a remote district.
+        if(a==null||portions<=0||a.count(BREAD)-portions<4||a.owner().grain-portions<24||
+            a.pos().distToCenterSqr(v.position())>36*36)return false;
+        if(a.store().take(a.owner(),a.bay(),BREAD,portions,v.getName().getString()+" 育儿",false)!=portions)return false;
         a.f().changed();
         return true;
     }
