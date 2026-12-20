@@ -1,6 +1,6 @@
 modLoader="javafml"
 loaderVersion="[40,41)"
-license="MIT"
+license="MITNC-1.0"
 [[mods]]
 modId="dragonkingdoms"
 version="@VERSION@"

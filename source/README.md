@@ -1,6 +1,6 @@
 # 龙冠诸国 1.2.54 · 从源码复建 / Rebuilding release 1.2.54
 
-[本轮变化与复核](P45.md) · [P4 验收记录](P4-ACCEPTANCE.md) · [第一次远行](P4-PLAY.md) · [检查点](P4.md) · [迁移和回退](P4-MIGRATION.md) · [七国与腹地](P4-CITIES.md) · [交易和恢复](P4-MARKET.md) · [边镇](P4-BORDER.md) · [王廷](DYNASTIES.md) · [图形试验](tests/visits/README.md) · [MIT](LICENSE)
+[本轮变化与复核](P45.md) · [P4 验收记录](P4-ACCEPTANCE.md) · [第一次远行](P4-PLAY.md) · [检查点](P4.md) · [迁移和回退](P4-MIGRATION.md) · [七国与腹地](P4-CITIES.md) · [交易和恢复](P4-MARKET.md) · [边镇](P4-BORDER.md) · [王廷](DYNASTIES.md) · [图形试验](tests/visits/README.md) · [MITNC-1.0](LICENSE)
 
 这里是 **1.18.2 主线**。如需构建 1.20.1 适配版，前往[适配分支](https://github.com/kenny245/Dragonhold-Kingdoms/tree/forge-1.20.1/source)。
 
@@ -148,12 +148,12 @@ python -B tests/branch_upgrade.py $compat $crown
 
 ## 范围与许可 / Scope and license
 
-本目录包含模组运行代码、Mixin、客户端、全部打包资源、原创美术与建筑生成脚本、数值勘测输入、构建工具和回归测试。项目作者发布的这些原创内容均采用 MIT 许可。地图输入为数值数组，`people.txt` 是 84 名游戏村民的外观索引。这里不包含真实玩家世界、登录信息、Minecraft 本体、第三方模组或启动器缓存。
+本目录包含模组运行代码、Mixin、客户端、全部打包资源、原创美术与建筑生成脚本、数值勘测输入、构建工具和回归测试。项目作者发布的这些原创内容均采用 MITNC-1.0 许可。地图输入为数值数组，`people.txt` 是 84 名游戏村民的外观索引。这里不包含真实玩家世界、登录信息、Minecraft 本体、第三方模组或启动器缓存。
 
-The MIT license covers this project's original code, tests, build tools, resource generators, authored assets and documentation. Third-party works retain their own licenses. The numerical terrain inputs contain no player saves. The 84 identifiers in `people.txt` identify villager entities. Obtain Minecraft, Forge and optional mods separately.
+The MITNC-1.0 license covers this project's original code, tests, build tools, resource generators, authored assets and documentation. Third-party works retain their own licenses. The numerical terrain inputs contain no player saves. The 84 identifiers in `people.txt` identify villager entities. Obtain Minecraft, Forge and optional mods separately.
 
-为逐字节重现历史成品，CP0 原样保留了 1.2.1 内部的历史声明。作者对本次公开的原创内容明确授予 MIT 许可，历史包内的旧声明不限制这份授权。
-CP0 preserves the historical metadata of the original 1.2.1 binary for verification. The MIT grant for the original project materials published here applies despite the earlier notice in that snapshot.
+为逐字节重现历史成品，CP0 原样保留了 1.2.1 内部的历史声明。作者对本次公开的原创内容明确授予 MITNC-1.0 许可，历史包内的旧声明不限制这份授权。
+CP0 preserves the historical metadata of the original 1.2.1 binary for verification. The MITNC-1.0 grant for the original project materials published here applies despite the earlier notice in that snapshot.
 
 ## 资源与恢复 / Assets and recovery
 

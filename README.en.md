@@ -173,7 +173,7 @@ The 1.18.2 build supports optional integration with Ice and Fire 2.1.13 and Cita
 
 ## Contributing
 
-**The mod source, tests, original textures, building plans, terrain inputs and generators are available under the [MIT license](LICENSE).** [Build from source](source/README.md) · [Checkpoint and test records](source/CHECKPOINTS.md)
+**The mod source, tests, original textures, building plans, terrain inputs and generators are available under the [MITNC-1.0 license](LICENSE).** [Build from source](source/README.md) · [Checkpoint and test records](source/CHECKPOINTS.md)
 
 The maintained release is 1.2.54. Earlier source tags remain available for reference. Minecraft, Forge and third-party works retain their own licenses.
 
