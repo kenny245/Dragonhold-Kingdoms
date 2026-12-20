@@ -9,7 +9,7 @@ public final class Expanse {
     public static final int OPEN=0,DRAGON=1,OBSTRUCTED=2,PRIVATE=3,ALARM=4,SIEGE=5,CREW=6,TERRAIN=7,UNLOADED=8,INVALID_WORK=9,UNCERTAIN=10;
     public static final String UNCERTAIN_REASON="保护记录不足，暂无法核实";
     public static final int PERIOD=1200, DAY=20, CAP=4, LIMIT=32, FIRST_EDITION=2,
-        GOVERNMENT_EDITION=20, EDITION=GOVERNMENT_EDITION;
+        GOVERNMENT_EDITION=20, ARMY_EDITION=21, EDITION=ARMY_EDITION;
     public static final String[] RANK={"移民队","营地","农庄","工坊","村镇","关寨","城堡"};
     public static final String[] WORK={"移民抵达","设营","垦田","建工坊","筑民居","修城防","建城堡"};
     public static final String[] SEASONS={"播种季","盛夏","丰收季","霜降季"};
@@ -27,6 +27,7 @@ public final class Expanse {
     public Realm[] realms=new Realm[8];
     Annals[] annals=new Annals[8];
     Diplomacy diplomacy=new Diplomacy();
+    Army army=new Army();
     public List<Town> towns=new ArrayList<>();
     public List<Battle> wars=new ArrayList<>();
     public List<Journey> journeys=new ArrayList<>();
@@ -1202,6 +1203,7 @@ public final class Expanse {
         }
         if(edition<GOVERNMENT_EDITION)diplomacy=Diplomacy.legacy(this);
         diplomacy.validate(this);
+        army.validate(this);
         edition=EDITION;
     }
 }

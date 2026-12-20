@@ -77,6 +77,18 @@ final class Ledger extends SavedData {
         var warehouse=BookIO.object(sheet.get("warehouse"),"bays","mills");
         for(var b:warehouse.getAsJsonArray("bays"))BookIO.object(b,"at","site","bins","broken");
     }
+    private static void military(com.google.gson.JsonObject raw){
+        var army=BookIO.object(raw.get("army"),"version","revision","next","roll","companies");
+        var guards=army.getAsJsonObject("roll");
+        if(guards.size()>10+5*Expanse.LIMIT||army.getAsJsonArray("companies").size()!=Army.GROUPS)
+            throw new IllegalStateException("Invalid military register size");
+        for(var c:army.getAsJsonArray("companies"))BookIO.object(c,"assembly","defence","hasAssembly","hasDefence");
+        for(var row:guards.entrySet()){
+            var g=BookIO.object(row.getValue(),"person","post","role","group","homeX","homeY","homeZ","x","y","z",
+                "health","arrows","mission","leader","state","receipt","name");
+            if(g.has("order"))BookIO.object(g.get("order"),"number","issuer","task","x","y","z","facing","radius","index","issued");
+        }
+    }
     static Ledger read(CompoundTag n){return read(n,null);}
     static Ledger read(CompoundTag n,List<Site> sites){
         var data=new Ledger();
@@ -109,6 +121,7 @@ final class Ledger extends SavedData {
         // The two older releases predate precise edits and per-member rosters.
         // A partial *new* record cannot safely use their migration defaults.
         int edition=raw.get("edition").getAsInt();
+        if(edition>=Expanse.ARMY_EDITION)military(raw);
         if(edition>=18){
             var projects=BookIO.object(raw.get("outworks"),"plans").getAsJsonArray("plans");
             for(var yard:projects)BookIO.object(yard,"house","number","total","signature","x","y","z","seen","paid",
