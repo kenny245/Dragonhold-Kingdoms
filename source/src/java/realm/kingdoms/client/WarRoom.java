@@ -149,7 +149,12 @@ public final class WarRoom extends AtlasCanvas {
         control(g,291,220,204,words("plan"),false,()->SandTable.open(this,site,1<<(group-1)));
         String hint=waiting?words("waiting"):words("state."+page.result());
         text(g,hint,292,239,202,page.result()==Army.State.READY?MINT:RED);
-        text(g,words("nearby",Army.RANGE)+"   ·   "+words("send"),18,263,483,MUTE);
+        String detail=words("nearby",Army.RANGE)+"   ·   "+words("send");
+        if(m!=null&&!page.draft()&&m.resolve()>=0){
+            detail=words("nerve",m.training(),m.resolve())+(m.rallied()?"   ·   "+words("rallied"):"");
+            if(m.refusal()!=Army.State.READY)detail+="   ·   "+words("declined",m.refusalResolve(),words("state."+m.refusal()));
+        }
+        text(g,detail,18,263,483,MUTE);
     }
     @Override public boolean mouseClicked(double x,double y,int button){
         if(button>1&&Compass.key!=null&&Compass.key.matchesMouse(button)){onClose();return true;}

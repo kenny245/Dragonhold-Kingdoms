@@ -203,7 +203,54 @@ final class ArmyWorld extends Farm {
             say("P5 field request=42 bytes, two-person receipt="+bytes+" bytes, duplicate and late intent rejected");
         }finally{b.release();}
     }
+    private void discipline()throws Exception{
+        start();x.town.occupier=x.town.builder=0;x.cRefresh();
+        x.hero.moveTo(X+.5,Y,Z+.5,0,0);
+        for(int i=0;i<4;i++){
+            var at=x.at(i==3?26:1+i*2,0,0);
+            x.expect(x.watch.spawn(0,i==0?0:1,2008+i,at,at,false),"watch member "+i);
+        }
+        var field=x.f.field;var roll=x.m.army.roll;
+        var leader=roll.get(2008);var friend=roll.get(2009);var victim=roll.get(2010);
+        var captain=field.live(leader);var soldier=field.live(friend);var casualty=field.live(victim);
+        var absent=field.live(roll.get(2011));
+        for(var h:List.of(captain,soldier,casualty,absent))x.expect(Life.managed(h),"registered guard");
+        field.remember();
+        var together=List.of(leader,friend);
+        var spot=x.at(1,0,0);
+        x.expect(field.issue(x.hero,together,Task.FORM,spot,-1,8,2).heard()==2,"captain and shield drill");
+        FieldCommand.step(captain);FieldCommand.step(soldier);
+        x.pass(201);field.pulse();field.pulse();
+        x.expect(leader.training==1&&friend.training==1&&friend.rallied,"two present, one exercise "+leader.state+"/"+friend.state);
+        var b=soldier.person.body;
+        b.stamina=80;b.wants();
+        x.expect(field.issue(x.hero,List.of(friend),Task.MOVE,spot,-1,8,1).reason()==State.TIRED,"fatigue is not a wound");
+        b.advance(1200,Body.Effort.REST,true);
+        x.expect(!b.tired&&field.eligibility(x.hero,friend,true,false)==State.READY,"fresh enough after rest");
+        b.energy=100;b.wants();
+        x.expect(field.issue(x.hero,List.of(friend),Task.HOLD,spot,-1,8,1).heard()==1&&
+            friend.order.x==soldier.getBlockX(),"a hungry guard holds his own ground");
+        b.energy=800;b.wants();
+        soldier.setHealth(6);
+        var base=x.at(-10,0,0);
+        x.expect(field.issue(x.hero,together,Task.RETREAT,base,-1,10,0).heard()==2,"wounded member may evacuate");
+        field.pulse();FieldCommand.step(captain);
+        x.expect(leader.ward==friend&&leader.state==State.COVERING&&captain.isUsingItem(),"real shield covers wounded neighbour");
+        soldier.setHealth(24);
+        var name=casualty.person.name;
+        x.kill(casualty);
+        x.expect(b.shock>=600&&Life.news(soldier,x.hero,x.watch.court).contains(name),"visible loss remembered by name");
+        x.expect(absent.person.body.shock==0&&absent.person.memory.recent.stream().noneMatch(e->e.kind==Memories.Kind.FALLEN),
+            "absent soldier never inherited a witness statement");
+        int shock=b.shock;field.pulse();int steadied=b.shock;field.pulse();
+        x.expect(steadied<shock&&b.shock==steadied&&friend.rallied,"one rally per pulse");
+        x.expect(field.issue(x.hero,List.of(friend),Task.RELEASE,null,-1,8,1).heard()==1,"disengage");
+        FieldCommand.step(soldier);
+        x.expect(friend.order==null,"no inherited retreat");
+        say("P5.5 discipline: real drill, distinct fatigue, hold, covered withdrawal, local witness, absent control, rally PASS");
+    }
     void field()throws Exception{
+        discipline();
         start();
         x.town.occupier=x.town.builder=0;x.cRefresh();
         var p=x.hero;p.moveTo(X+.5,Y,Z+.5,0,0);

@@ -55,8 +55,33 @@ public final class ArmyChecks {
             d.declare(m,d.preview(m,1))==Diplomacy.Result.INVALID&&!m.foes(0,1),"must end trade separately");
         System.out.println("Army: declaration, independent faction, pending and trade, zero on both sides, old validation and counter requirements pass");
     }
+    private static void discipline(){
+        var m=new Expanse();
+        var g=m.army.enlist(new UUID(74,1),0,1,0,64,0,24);
+        int shaken=g.resolve(500,500,72,0,840,400,0);
+        check(g.accept(Army.Task.ATTACK,shaken,false,840,0,1)==Army.State.SHAKEN&&
+            g.accept(Army.Task.ATTACK,shaken,false,840,0,2)==Army.State.SHAKEN,"retry cannot reroll fear");
+        check(g.accept(Army.Task.HOLD,shaken,false,840,0,3)==Army.State.READY,"ordinary defence is still obeyed");
+        m=FrontierChecks.copy(m);g=m.army.roll.get(0);
+        check(g.refusal.shock==840&&g.refusal.reason==Army.State.SHAKEN&&g.refusal.time==2,"refusal evidence survives");
+        g.rallied=true;
+        int rallied=g.resolve(500,500,72,0,840,400,0);
+        check(rallied==shaken+16&&g.accept(Army.Task.ATTACK,rallied,false,840,0,4)==Army.State.SHAKEN,"nearby captain improves morale");
+        for(int n=1;n<=10;n++)check(g.drill(n*Expanse.PERIOD)&&!g.drill(n*Expanse.PERIOD+1),"one actual exercise");
+        int trained=g.resolve(500,500,72,0,840,400,0);
+        check(!g.drill(11*Expanse.PERIOD)&&g.accept(Army.Task.ATTACK,trained,false,840,0,5)==Army.State.READY&&
+            g.accept(Army.Task.ATTACK,trained,true,840,0,6)==Army.State.SHAKEN,"experience steadies an ordinary charge");
+        g.rallied=false;
+        int mistrust=g.resolve(500,500,40,-15,0,0,0);
+        check(g.accept(Army.Task.ATTACK,mistrust,false,0,-15,7)==Army.State.DISTRUST,"refusal separates trust from wounds");
+        check(FrontierChecks.copy(m).army.roll.get(0).training==10,"training survives");
+        m.army.dismiss(g);
+        var replacement=m.army.enlist(new UUID(74,2),0,1,0,64,0,24);
+        check(replacement.refusal==null&&replacement.training==0,"a replacement never inherits a veteran's history");
+        System.out.println("Army: stable decisions, role morale, shock, trust, drill, refusal history, replacement pass");
+    }
     public static void main(String[] args){
-        diplomacy();
+        diplomacy();discipline();
         ExpeditionChecks.run();
         var m=new Expanse();
         var a=m.army;
