@@ -41,77 +41,142 @@ final class Stockroom {
         }
         Shelf take(int lots){return new Shelf(key,bin.take(lots));}
     }
-    // Quotas belong to the keeper, but the actual merchandise and till
-    // remain at the selling post. This table is never reset by a new term.
-    static final int CAPACITY=4096;
+    /** An authorised keeper owns one till and one stock of goods, even
+     * away from the original desk. Only a public order uses the site till.
+     * Initial allocations leave finite regional stores, never a quote. */
+    static final int CAPACITY=4096,STAKE=480;
     static final class Shop {
         final int origin;
         long cash,received;
         int lastBread;
+        int site=-1;
+        String post="";
         final Map<String,Integer> goods=new LinkedHashMap<>();
         Shop(int origin,long cash){this.origin=origin;this.cash=cash;}
         int count(String item){return goods.getOrDefault(item,0);}
     }
-    final Map<Integer,Shop> shops=new LinkedHashMap<>();
-    final long[] duties=new long[11]; // copper held by collecting authority, not spending gold
+    final Map<Integer,Shop> shops=new LinkedHashMap<>(),grants=new LinkedHashMap<>();
+    final Map<UUID,Shop> traders=new LinkedHashMap<>();
+    final Map<UUID,String> retired=new LinkedHashMap<>();
+    private final Map<UUID,Map<String,Bin>> personal=new HashMap<>();
+    private final Map<String,UUID> posts=new HashMap<>();
+    final long[] duties=new long[11];
     private final Map<Key,Bin> bins=new LinkedHashMap<>();
-    /** This is a finite founding manifest, fixed before any stock request.
-     * Replacements inherit the same shop. Neither opening a desk nor moving
-     * a proprietor can create articles. New frontier posts draw from here. */
+    /** The per-origin founding allocation exists before the first offer.
+     * A charter may draw only the goods actually sold by this profession. */
     void opening(){
-        if(!shops.isEmpty())throw new IllegalStateException("Market already endowed");
-        for(int h=0;h<=10;h++)for(int type=0;type<(h>0&&h<=7?3:1);type++){
-            var shop=new Shop(h,type==0?2400:600);
-            for(var line:Goods.lines(h))if(line.kind()==Kind.BUY){
-                int lots=type==0?line.limit():Math.min(3,line.limit());
-                shop.goods.put(line.item(),line.count()*lots);
-            }
-            shops.put(h*3+type,shop);
+        if(!grants.isEmpty())throw new IllegalStateException("Market already endowed");
+        for(int h=0;h<=10;h++){
+            int posts=h==0?160:h<=7?96:32;
+            var store=new Shop(h,(long)posts*STAKE);
+            for(var line:Goods.lines(h))if(line.kind()==Kind.BUY)
+                store.goods.put(line.item(),posts*line.limit()*line.count());
+            grants.put(h,store);
+            // The public desk funds orders only. Private bids never draw here.
+            shops.putIfAbsent(h*3,new Shop(h,2400));
         }
         revision++;
     }
-    /** Migrate only sale balances recorded on the previous shelf. Quotas
-     * for services, bids and orders are neither items nor cash on hand. */
     void inherit(){
+        boolean pooled=!shops.isEmpty();
+        opening();
         for(var entry:bins.entrySet()){
             var key=entry.getKey();var bin=entry.getValue();
             var line=Goods.get(bin.origin,key.id);
-            var shop=shops.computeIfAbsent(key.site,k->new Shop(bin.origin,0));
+            var shop=key.keeper==null?shops.computeIfAbsent(key.site,k->new Shop(bin.origin,0)):
+                traders.computeIfAbsent(key.keeper,k->new Shop(bin.origin,0));
             if(line.kind()==Kind.BUY){
-                int count=bin.left*line.count();
-                shop.goods.merge(line.item(),count,Math::addExact);
+                // Keep explicit zeroes. No untouched line, service or bid
+                // constitutes a second surviving stack of this merchandise.
+                int n=bin.left*line.count();
+                if(pooled&&key.keeper!=null){
+                    var prior=shops.get(key.site);
+                    n=prior==null?0:Math.min(n,prior.count(line.item()));
+                    if(n>0)prior.goods.put(line.item(),prior.count(line.item())-n);
+                }
+                shop.goods.merge(line.item(),n,Math::min);
             }
         }
         revision++;
     }
-    boolean found(int site,int origin){
-        if(site<128||site>255||shops.containsKey(site)||origin<0||origin>=8)return false;
-        var parent=shops.get(origin*3);
-        if(parent==null)return false;
-        var shop=new Shop(origin,Math.min(parent.cash,160));
-        parent.cash-=shop.cash;
-        for(var line:Goods.lines(origin))if(line.kind()==Kind.BUY){
-            int before=parent.count(line.item());
-            int n=before>=line.count()*2?line.count():0;
-            if(n>0){parent.goods.put(line.item(),before-n);shop.goods.put(line.item(),n);}
+    void readKeeper(UUID id,Shop shop){
+        if(traders.putIfAbsent(id,shop)!=null||!shop.post.isEmpty()&&posts.putIfAbsent(shop.post,id)!=null)
+            throw new IllegalStateException("Duplicate shop identity");
+    }
+    private void transfer(UUID prior,UUID keeper,Shop shop){
+        retired.put(prior,shop.post);traders.remove(prior);traders.put(keeper,shop);
+        var quota=personal.remove(prior);if(quota!=null)personal.put(keeper,quota);
+        posts.put(shop.post,keeper);
+        var moved=new LinkedHashMap<Key,Bin>();
+        for(var it=bins.entrySet().iterator();it.hasNext();){
+            var entry=it.next();var key=entry.getKey();
+            if(!prior.equals(key.keeper))continue;
+            moved.put(new Key(key.site,PERSONAL,key.id,keeper),entry.getValue());
+            it.remove();
         }
-        shops.put(site,shop);revision++;return true;
+        bins.putAll(moved);revision++;
     }
-    int count(int site,String item){
-        var shop=shops.get(site);return shop==null?0:shop.count(item);
+    UUID operator(String post){return posts.get(post);}
+    UUID destination(UUID original){
+        String former=retired.get(original);
+        return former==null?original:operator(former);
     }
-    int supply(int site,String item,int offered){
-        var shop=shops.get(site);
+    boolean admit(UUID id,String post,int site,int stall,int origin,int services){
+        if(id==null||retired.containsKey(id)||post==null||post.isBlank()||post.length()>256||
+                origin<0||origin>=11||site<0||site>255||stall<0||services<1||services>Goods.ALL)return false;
+        var existing=traders.get(id);
+        UUID prior=posts.get(post);
+        if(prior!=null&&!prior.equals(id)){
+            if(existing!=null)return false;
+            transfer(prior,id,traders.get(prior));return true;
+        }
+        var shop=existing;
+        if(shop==null){
+            if(traders.size()>=MAX_BINS)return false;
+            shop=new Shop(origin,0);traders.put(id,shop);
+        }
+        var pool=grants.get(origin);
+        boolean founder=!post.startsWith("child/")&&pool!=null;
+        if(shop.post.isEmpty()){
+            shop.post=post;posts.put(post,id);shop.site=site;
+            if(founder){
+                long allotment=Math.min(pool.cash,STAKE);
+                pool.cash-=allotment;shop.cash+=allotment;
+            }
+            revision++;
+        }
+        if(!founder||shop.post.startsWith("child/"))return true;
+        for(var line:Goods.lines(origin)){
+            if(line.kind()!=Kind.BUY||!Goods.offered(line,services,site,origin)||shop.goods.containsKey(line.item()))continue;
+            int count=line.limit()*line.count();
+            var old=bins.get(legacy(site,stall,line));
+            if(old!=null)count=Math.min(count,old.left*line.count());
+            var legacy=old==null?null:shops.get(site);
+            boolean unclaimed=legacy!=null&&legacy.goods.containsKey(line.item());
+            var source=unclaimed?legacy:pool;
+            int sold=Math.min(source.count(line.item()),count);
+            if(unclaimed&&source.count(line.item())==sold)source.goods.remove(line.item());
+            else if(sold>0)source.goods.put(line.item(),source.count(line.item())-sold);
+            shop.goods.put(line.item(),sold);revision++;
+        }
+        return true;
+    }
+    Shop holder(int site,UUID person){return person==null?shops.get(site):traders.get(person);}
+    int count(int site,UUID person,String item){
+        var shop=holder(site,person);return shop==null?0:shop.count(item);
+    }
+    int supply(UUID person,String item,int offered){
+        var shop=traders.get(person);
         if(offered<1||shop==null)return 0;
         int units=Math.min(offered,CAPACITY-shop.count(item));
         if(units<=0)return 0;
         shop.goods.merge(item,units,Math::addExact);revision++;
         return units;
     }
-    int sellable(int site,Line line,int limit,int unit){
+    int sellable(Key key,Line line,int limit,int unit){
         if(line.kind()==Kind.CHANGE)return limit;
-        var shop=shops.get(site);
-        if(shop==null)return line.kind()==Kind.BUY||line.bid()?0:limit;
+        var shop=holder(key.site,key.keeper);
+        if(shop==null)return 0;
         if(line.kind()==Kind.BUY)return Math.min(limit,shop.count(line.item())/line.count());
         if(line.bid()){
             int room=Math.max(0,CAPACITY-shop.count(line.item()))/line.count();
@@ -119,18 +184,18 @@ final class Stockroom {
         }
         return limit;
     }
-    boolean covers(int site,Line line,int lots,int debit,int tax){
+    boolean covers(Key key,Line line,int lots,int debit,int tax){
         if(line.kind()==Kind.CHANGE)return debit==0&&tax==0;
-        var shop=shops.get(site);
+        var shop=holder(key.site,key.keeper);
         if(shop==null)return false;
         int n=line.units(lots);
         if(line.bid())return debit<0&&tax==0&&shop.cash>=-(long)debit&&shop.count(line.item())<=CAPACITY-n;
         return debit>=tax&&tax>=0&&(line.kind()!=Kind.BUY||shop.count(line.item())>=n);
     }
-    void settle(int site,int owner,Line line,int lots,int debit,int tax){
-        if(!covers(site,line,lots,debit,tax))throw new IllegalStateException("Unfunded market transfer");
+    void settle(Key key,int owner,Line line,int lots,int debit,int tax){
+        if(!covers(key,line,lots,debit,tax))throw new IllegalStateException("Unfunded market transfer");
         if(line.kind()==Kind.CHANGE)return;
-        var shop=shops.get(site);
+        var shop=holder(key.site,key.keeper);
         if(line.kind()==Kind.BUY||line.bid())
             shop.goods.merge(line.item(),(line.bid()?1:-1)*line.units(lots),Math::addExact);
         shop.cash=Math.addExact(shop.cash,(long)debit-tax);
@@ -143,7 +208,11 @@ final class Stockroom {
     void store(Shelf shelf){
         if(!shelf.line().limited())throw new IllegalArgumentException("Exchange has no inventory");
         if(!bins.containsKey(shelf.key)&&bins.size()>=MAX_BINS)throw new IllegalStateException("Stock capacity");
-        bins.put(shelf.key,shelf.bin);revision++;
+        bins.put(shelf.key,shelf.bin);
+        if(shelf.key.keeper!=null)personal.computeIfAbsent(shelf.key.keeper,k->new HashMap<>())
+            .merge(shelf.bin.origin+"/"+shelf.key.id,shelf.bin,(a,b)->
+                a.opened>b.opened||a.opened==b.opened&&a.left<b.left?a:b);
+        revision++;
     }
     /** Distance in blocks. Allow a sustained two blocks/second (up to
      * 120 per watch), then double travel time and add loading/wayfinding. */
@@ -158,7 +227,7 @@ final class Stockroom {
         Key key=line.kind()==Kind.ORDER?old:new Key(site,PERSONAL,line.id(),keeper);
         // A keeper's first sale inherits the old remainder at this desk. Never
         // debit that shared snapshot again. The same keeper cannot reset by moving.
-        Bin bin=bins.get(key);
+        Bin bin=key.keeper==null?bins.get(key):personal.getOrDefault(key.keeper,Map.of()).get(origin+"/"+key.id);
         if(bin==null&&key.keeper!=null)bin=bins.get(old);
         if(bin!=null&&bin.origin!=origin)throw new IllegalStateException("Merchandise origin changed");
         if(bin!=null&&turn<bin.due)return new Shelf(key,bin);

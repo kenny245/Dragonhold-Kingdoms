@@ -22,6 +22,7 @@ final class TradeWorld {
     private void clear(){p.getInventory().clearContent();}
     static void run(Scenario s,String phase)throws Exception{
         if(phase.startsWith("crownTradeUpgrade")){TradeUpgrade.run(s,phase);return;}
+        if(phase.equals("crownTradePair")){new CounterChecks(s).pair();return;}
         if(phase.startsWith("crownTradeWalk")){CounterChecks.run(s);return;}
         if(phase.startsWith("crownTradeHorse")||phase.startsWith("crownTradeRoom")){new CounterChecks(s).serviceCut(phase);return;}
         var check=new TradeWorld(s);

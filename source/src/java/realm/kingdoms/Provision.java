@@ -164,8 +164,6 @@ public final class Provision {
             }
             for(var site:f.watch.chart.sites)if(site.house()!=0&&f.watch.nearby(site.waypoint(),site.envelope()*2+64))city(f,site);
             for(var t:f.sim.towns)if(!t.fallen()&&t.made>=2&&Watch.loaded(w,Charter.base(t).at(0,1,0),0)){
-                var shop=Commerce.market(w).book;
-                if(!shop.failed&&shop.stock.found(Justice.FRONTIER+t.id,t.builder))shop.saveOrders();
                 border(f,t);
             }
         }
