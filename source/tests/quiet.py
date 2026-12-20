@@ -5,7 +5,7 @@ from pathlib import Path
 from types import SimpleNamespace
 ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT))
-from build import JDK,LIB,FORGE,CACHE,INST,JAR,setup,remap,put,ID,CLASSPATH
+from build import JDK,LIB,FORGE,MCP,CACHE,INST,JAR,setup,remap,put,ID,CLASSPATH
 QA=CACHE/'checks'
 J17=Path(os.environ['DK_JAVA17_HOME'])/'bin'/'java.exe' if os.environ.get('DK_JAVA17_HOME') else JDK/'java.exe'
 WIN_FLAGS=sp.CREATE_NO_WINDOW|sp.BELOW_NORMAL_PRIORITY_CLASS
@@ -110,7 +110,7 @@ def launch(ice=False,phase='full',saved=None):
   '-Dfile.encoding=UTF-8','-Dfml.earlyprogresswindow=false','-Dforge.logging.console.level=warn','-Djava.net.preferIPv4Stack=true',
   '-Dsun.net.client.defaultConnectTimeout=2300','-Dsun.net.client.defaultReadTimeout=2300','-Dcheck.where='+scene.as_posix(),'-Dcheck.ice='+str(ice).lower()]
  args+=[expand(x)for x in j['arguments']['jvm'] if type(x)==str]
- args+=[j['mainClass'],'--launchTarget','dragonholdchecks','--gameDir',scene.as_posix(),'--fml.mcVersion','1.18.2','--fml.forgeVersion','40.3.12','--fml.forgeGroup','net.minecraftforge','--fml.mcpVersion','20220404.173914']
+ args+=[j['mainClass'],'--launchTarget','dragonholdchecks','--gameDir',scene.as_posix(),'--fml.mcVersion',FORGE.split('-')[0],'--fml.forgeVersion',FORGE.split('-')[1],'--fml.forgeGroup','net.minecraftforge','--fml.mcpVersion',MCP.split('-')[1]]
  assert j['mainClass']=='cpw.mods.bootstraplauncher.BootstrapLauncher' and args[args.index('--launchTarget')+1]=='dragonholdchecks' and not any(x=='forgeclient'for x in args)
  (scene/'verify.args').write_text('\n'.join('"'+x+'"'for x in args),encoding='utf-8')
  out=scene/'Check.log'
