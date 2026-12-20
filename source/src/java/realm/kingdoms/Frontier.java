@@ -268,6 +268,7 @@ final class Frontier {
             int oldDepartures=sim.emigrants;
             field.beforeTurn();
             sim.advance(geo,ledger::reserved,watch.wildEnabled());
+            ledger.harvest.land.step(this);
             field.effects();
             muster.recall();workers.recall();
             watch.court.map.refresh();

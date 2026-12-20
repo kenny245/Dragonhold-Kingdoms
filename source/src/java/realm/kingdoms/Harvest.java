@@ -14,7 +14,8 @@ import static realm.kingdoms.Warehouse.*;
 /** Persistent custody and work-in-progress, transient path and standing claims.
  * All transfers share the frontier save with the source and receiving bins. */
 final class Harvest {
-    int edition=1;
+    int edition=2;
+    final Cropland land=new Cropland();
     Map<String,Integer> quarried=new HashMap<>(),empty=new HashMap<>();
     // One unsold lot per selling post. The trade archive has its own commit
     // boundary, so a parcel remains unspendable until the source save is proven.
@@ -42,6 +43,10 @@ final class Harvest {
             avoid=pos;blocked=now+240;impassable.put(pos,blocked);
         }
         transient Vec3 last;
+        void loaf(People.Person baker){
+            goods[WHEAT]-=3;goods[BREAD]++;baked++;work=0;
+            if(baker!=null)baker.practice();
+        }
         int amount(){
             int total=0;for(int count:goods)total+=count;
             return total;
@@ -55,10 +60,18 @@ final class Harvest {
         }
     }
     static Harvest read(byte[] bytes){
-        var raw=BookIO.json(bytes,1,"carriers","quarried","empty","next","stalls");
+        var raw=BookIO.json(bytes,1,2,"carriers","quarried","empty","next","stalls");
+        if(raw.get("edition").getAsInt()==2){
+            var land=BookIO.object(raw.get("land"),"hands","pages","refused","turn");
+            for(var page:land.getAsJsonObject("pages").entrySet())
+                BookIO.object(page.getValue(),"x","z","y","site","house","road","doors","squares",
+                    "crop","before","age","season","since");
+        }else if(raw.has("land"))throw new IllegalStateException("Unversioned fields");
         for(var e:raw.getAsJsonObject("carriers").entrySet())
             BookIO.object(e.getValue(),"ticket","site","house","step","goods","work","cuts","baked","source","station","target","plant");
         var book=BookIO.JSON.fromJson(raw,Harvest.class);
+        book.land.validate();
+        book.edition=2;
         if(book.next<=0||book.carriers.size()>8192||book.quarried.size()>4096||book.empty.size()>65536)
             throw new IllegalStateException("Invalid production book");
         for(int n:book.quarried.values())if(n<1||n>8)throw new IllegalStateException("Unknown quarry reserve");
@@ -80,6 +93,7 @@ final class Harvest {
         return false;
     }
     void died(Frontier f,LivingEntity v){
+        if(land.hands.remove(v.getUUID())!=null)f.ledger.setDirty();
         var load=carriers.remove(v.getUUID());
         if(load==null)return;
         for(int i:BAYS)if(load.goods[i]>0)Block.popResource(f.world,v.blockPosition(),new ItemStack(Granary.item(i),load.goods[i]));
@@ -90,6 +104,7 @@ final class Harvest {
     void tick(Frontier f){
         if(f.watch.marked)fields.crown();
         for(var t:f.sim.towns)if(t.made>=2&&!t.fallen())fields.charter(f,t);
+        land.recover(f);
         fields.survey(f,64);
         if(f.world.getGameTime()%100==0)ovens.values().removeIf(o->o.until<=f.world.getGameTime());
         if(!stalls.isEmpty()&&f.world.getGameTime()%20==0)dispatch(f);
@@ -112,22 +127,47 @@ final class Harvest {
             it.remove();f.changed();
         }
     }
-    private void restock(Frontier f,Villager v,Load l,Granary.Address a,int delivered){
+    private void restock(Granary.Address a,Load l,UUID keeper,Villager here,int delivered,String note){
         if(delivered<1||l.baked==0||a.bay().site!=l.site||a.owner().grain<=1||
-                v.getVillagerData().getProfession()!=VillagerProfession.FARMER||
-                stalls.stream().anyMatch(p->p.keeper.equals(v.getUUID())))return;
-        var book=Commerce.market(f.world).book;
-        if(!book.admit(v.getUUID(),Life.shop(v),l.site,0,l.house,Goods.FARMER))return;
-        var shop=book.stock.traders.get(v.getUUID());
-        if(book.failed||shop==null||shop.count("bread")>=9)return;
-        // The registered farmer here is also an authorised bread seller.
-        // Leave at least one meal for the household that did the work.
-        int n=Math.min(Math.min(a.count(BREAD),a.owner().grain)-1,delivered);
+                (here!=null?role(here):land.hands.getOrDefault(keeper,0))!=BREAD||
+                stalls.stream().anyMatch(p->p.keeper.equals(keeper)))return;
+        var book=Commerce.market(a.f().world).book;
+        // A distant delivery can never create a licence or a founding balance.
+        if(here!=null&&!book.admit(keeper,Life.shop(here),l.site,0,l.house,Goods.FARMER))return;
+        var shop=book.stock.traders.get(keeper);
+        if(book.failed||shop==null||shop.site!=l.site||shop.count("bread")>=9)return;
+        int free=a.store().available(a.owner(),a.bay(),BREAD);
+        int n=Math.min(free-1,delivered); // Leave a meal for the household.
         if(n<1)return;
         var parcel=new Parcel();
-        parcel.id=next++;parcel.keeper=v.getUUID();parcel.site=l.site;parcel.house=l.house;
-        parcel.units=a.store().take(a.owner(),a.bay(),BREAD,n,l.note(v)+" 交铺 #"+parcel.id,false);
+        parcel.id=next++;parcel.keeper=keeper;parcel.site=l.site;parcel.house=l.house;
+        parcel.units=a.store().take(a.owner(),a.bay(),BREAD,n,note+" 交铺 #"+parcel.id,false);
         stalls.add(parcel);
+    }
+    /** One delivery path for a live arrival and a checked off-screen journey. */
+    int receive(Granary.Address a,Load l,UUID keeper,Villager here){
+        var f=a.f();var person=f.watch.book.people.get(keeper);
+        String name=here!=null?here.getName().getString():person.name;
+        String note="#"+l.ticket+" "+name;
+        int shipped=0;
+        for(int id:BAYS)if(l.goods[id]>0){
+            int n=a.store().put(a.owner(),a.bay(),id,l.goods[id],note+" 入仓 "+a.pos().toShortString());
+            l.goods[id]-=n;shipped+=n;
+            if(id==BREAD)restock(a,l,keeper,here,n,note);
+        }
+        if(shipped>0){
+            if(person!=null){
+                long event=f.watch.book.people.next();
+                person.body.pleased(event,80);
+                person.memory.note(event,f.world.getGameTime(),Memories.Kind.WORK,null,true);
+                f.watch.book.setDirty();
+            }
+            var r=f.sim.realms[l.house];
+            if(l.cuts>0){r.harvest+=shipped;r.forage+=shipped;}
+            f.changed();
+        }
+        if(l.amount()==0)carriers.remove(keeper);
+        return shipped;
     }
     static void putDown(Villager v){
         var data=v.getPersistentData();
@@ -154,7 +194,7 @@ final class Harvest {
     private static boolean carry(Villager v,Load l,String reason){
         return show(v,l.first()==0?null:Granary.item(l.first()),reason);
     }
-    private static int role(Villager v){
+    static int role(Villager v){
         var p=v.getVillagerData().getProfession();
         if(p==VillagerProfession.FARMER)return BREAD;
         if(p==VillagerProfession.FLETCHER)return WOOD;
@@ -231,8 +271,7 @@ final class Harvest {
         if(l.goods[WHEAT]<3){l.target=0;l.step=UNLOAD;return true;}
         show(v,Items.WHEAT,"和面烘焙");v.swing(InteractionHand.MAIN_HAND);
         if(++l.work<workTime(v,3))return true;
-        l.work=0;l.goods[WHEAT]-=3;l.goods[BREAD]++;l.baked++;
-        if(v instanceof Human h&&h.person!=null)h.person.practice();
+        l.loaf(v instanceof Human h?h.person:null);
         owner.record(l.note(v)+" 烘焙 "+l.baked+" · 小麦 -3 面包 +1");
         if(l.goods[WHEAT]<3){l.target=0;l.step=UNLOAD;ovens.remove(l.station);}
         return carry(v,l,l.step==UNLOAD?"送面包去分餐":"继续烘焙");
@@ -251,28 +290,11 @@ final class Harvest {
         }
         carry(v,l,"运往公仓 "+a.pos().toShortString()+" · "+l.amount()+" 件");
         if(!approach(f,v,l,a.pos()))return true;
-        int shipped=0;
-        for(int id:BAYS)if(l.goods[id]>0){
-            int n=a.store().put(owner,a.bay(),id,l.goods[id],l.note(v)+" 入仓 "+a.pos().toShortString());
-            l.goods[id]-=n;shipped+=n;
-            if(id==BREAD)restock(f,v,l,a,n);
-        }
-        if(shipped>0){
-            if(v instanceof Human h&&h.person!=null){
-                long event=f.watch.book.people.next();
-                h.person.body.pleased(event,80);
-                h.person.memory.note(event,f.world.getGameTime(),Memories.Kind.WORK,null,true);
-            }
-            v.swing(InteractionHand.MAIN_HAND);
-            var r=f.sim.realms[l.house];
-            if(l.baked==0){r.harvest+=shipped;r.forage+=shipped;}
-            f.changed();
-        }else{l.avoid(a.bay().at,f.world.getGameTime());}
+        int shipped=receive(a,l,v.getUUID(),v);
+        if(shipped>0)v.swing(InteractionHand.MAIN_HAND);
+        else l.avoid(a.bay().at,f.world.getGameTime());
         l.target=0;
-        if(l.amount()==0){
-            carriers.remove(v.getUUID());
-            return show(v,null,"已交公仓 "+shipped+" 件");
-        }
+        if(l.amount()==0)return show(v,null,"已交公仓 "+shipped+" 件");
         return carry(v,l,"已收 "+shipped+" 件，另送余货 "+l.amount()+" 件");
     }
     private static int workTime(Villager v,int base){
