@@ -151,6 +151,7 @@ final class CounterMarket {
         var court=Watch.court(world);
         var access=access(p,pos,counter,court,direct);
         if(access!=OK)return new Result(access,null);
+        if(direct)Life.face(counter.merchant(),p);
         var ready=book.recover(p,court);
         if(ready!=OK)return new Result(ready,null);
         var tray=new Tray(p);long funds=tray.total(),turn=book.turn(world);

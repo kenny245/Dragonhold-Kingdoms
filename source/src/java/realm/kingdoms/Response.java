@@ -329,6 +329,7 @@ final class Response {
                 world.sendParticles(ParticleTypes.SPLASH,v.getX(),v.getY()+1.4,v.getZ(),3,.16,.14,.16,.05);
             if(v.isSleeping())v.stopSleeping();
             BlockPos safe=shelter(v,s.noise,s.danger);
+            if(v instanceof Human h)Life.alarm(h,s,safe);
             if(v instanceof Human u&&u.crew()){
                 u.hide(safe,s.bell?100:70);continue;
             }

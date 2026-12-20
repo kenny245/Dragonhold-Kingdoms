@@ -1,0 +1,173 @@
+package realm.kingdoms;
+
+import java.util.UUID;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.ItemParticleOption;
+import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.item.*;
+import net.minecraft.world.level.block.BedBlock;
+import net.minecraft.world.level.block.state.properties.BedPart;
+import static realm.kingdoms.Temper.Act.*;
+
+/** A short-lived plan. The person, injuries, cargo and accepted jobs survive
+ * an interruption, but an old path or a seat reservation never does. */
+final class Routine {
+    Temper.Act action=WALK;
+    BlockPos spot, danger;
+    int trip, eating;
+    long next, began, routeAt, safeAfter, askAfter, visitUntil, sleepAfter;
+    UUID visitor;
+    Body.Effort doing(Human h){
+        if(h.isSleeping())return Body.Effort.SLEEP;
+        if(h.getTarget()!=null||action==COVER)return Body.Effort.SPRINT;
+        if(!h.getNavigation().isDone())return Body.Effort.WALK;
+        if(h.crew()&&h.swinging||action==WORK&&h.swinging)return Body.Effort.WORK;
+        return switch(action){
+            case TALK,HELP -> Body.Effort.TALK;
+            case REST,EAT -> Body.Effort.REST;
+            default -> Body.Effort.IDLE;
+        };
+    }
+    void stop(Watch w,Human h){
+        w.streets.release(h);
+        h.getNavigation().stop();
+        eating=0;routeAt=0;
+    }
+    void set(Watch w,Human h,Temper.Act nextAction,long now){
+        if(action==nextAction)return;
+        stop(w,h);began=now;action=nextAction;
+    }
+    void alarm(Human h,BlockPos from,long until){
+        danger=from;safeAfter=Math.max(safeAfter,until);
+        next=0;visitor=null;eating=0;
+        if(h.isSleeping())h.stopSleeping();
+    }
+    private void avoid(Watch w,Human h,long now){
+        if(h.isSleeping())h.stopSleeping();
+        set(w,h,COVER,now);
+        if(!h.getNavigation().isDone())return;
+        if(danger!=null){
+            var p=h.blockPosition();
+            double d=Math.max(1,Math.sqrt(p.distSqr(danger)));
+            var away=p.offset((int)((p.getX()-danger.getX())*11/d),0,(int)((p.getZ()-danger.getZ())*11/d));
+            if(w.streets.walk(w,h,away,1.15,3))return;
+        }
+        w.streets.walk(w,h,Streets.address(h,true),1.05,2);
+    }
+    private boolean receive(Watch w,Human h,long now){
+        if(visitor==null)return false;
+        var player=w.court.player(visitor);
+        if(now>=visitUntil||player==null||!player.isAlive()||player.distanceToSqr(h)>36||!h.hasLineOfSight(player)){
+            visitor=null;return false;
+        }
+        set(w,h,TALK,now);
+        h.getLookControl().setLookAt(player,30,25);
+        return true;
+    }
+    private static final Item[] FOOD={Items.BREAD,Items.BAKED_POTATO,Items.COOKED_BEEF,Items.CARROT,Items.APPLE};
+    private Item meal(Human h){
+        for(var item:FOOD)if(h.getInventory().countItem(item)>0)return item;
+        return null;
+    }
+    private void dine(Watch w,Human h,long now){
+        var item=meal(h);
+        if(item==null){
+            askAfter=now+240;return;
+        }
+        if(eating++==0){
+            h.swing(InteractionHand.MAIN_HAND);return;
+        }
+        w.world.sendParticles(new ItemParticleOption(ParticleTypes.ITEM,new ItemStack(item)),
+            h.getX(),h.getEyeY()-.23,h.getZ(),5,.13,.09,.13,.03);
+        if(eating<3)return;
+        eating=0;
+        if(!h.getInventory().removeItemType(item,1).isEmpty()){
+            Life.meal(h);
+            h.playSound(net.minecraft.sounds.SoundEvents.GENERIC_EAT,.5f,1.1f);
+        }
+    }
+    private boolean bedtime(Watch w,Human h,long now){
+        var bed=Streets.address(h,true);
+        if(bed==null||!Watch.loaded(w.world,bed,1))return false;
+        var state=w.world.getBlockState(bed);
+        if(!(state.getBlock() instanceof BedBlock)||state.getValue(BedBlock.PART)!=BedPart.HEAD||state.getValue(BedBlock.OCCUPIED))
+            return false;
+        if(bed.distToCenterSqr(h.position())<4.5){
+            h.startSleeping(bed);return true;
+        }
+        return !h.getNavigation().isDone()||w.streets.walk(w,h,bed,.8,1);
+    }
+    private Temper.Act choose(Human h,long now,boolean shift,boolean night){
+        var b=h.person.body;
+        if(now<safeAfter||b.startled)return COVER;
+        if(b.hungry&&now>=askAfter)return EAT;
+        if((night||b.sleepy)&&now>=sleepAfter)return SLEEP;
+        if(b.tired||b.pain>=500||night)return REST;
+        if(h.person.sentUntil>now)return BUILD;
+        if(h.isBaby())return WALK;
+        var traits=h.person.traits();
+        var best=WALK;
+        int score=traits.rate(best,b,shift,night,false,0);
+        if(shift){
+            int work=traits.rate(WORK,b,true,night,false,0);
+            if(work>score){best=WORK;score=work;}
+        }
+        if(action==best||now-began>260||action==COVER||action==EAT||action==SLEEP||action==BUILD||action==TALK)return best;
+        int current=traits.rate(action,b,shift,night,false,0);
+        return Temper.change(current,score,now-began)?best:action;
+    }
+    void step(Watch w,Human h,long now){
+        if(now<next)return;
+        int salt=h.getUUID().hashCode();
+        next=now+15+Math.floorMod(salt,9);
+        int time=Math.floorMod(w.world.getDayTime()+Math.floorMod(salt,1901)-950,24000);
+        boolean night=time>=13200&&time<23000;
+        boolean shift=time>=1150&&time<5300||time>=6800&&time<10100;
+        var b=h.person.body;
+        if(h.isSleeping()){
+            if(now<safeAfter||!night&&!b.sleepy||!h.getSleepingPos().map(p->w.world.getBlockState(p).getBlock() instanceof BedBlock).orElse(false))
+                h.stopSleeping();
+            else return;
+        }
+        if(now>=safeAfter&&!b.startled&&receive(w,h,now))return;
+        if(now>=safeAfter&&Math.floorMod(h.tickCount/20+salt,3)==0){
+            for(var m:w.world.getEntitiesOfClass(Mob.class,h.getBoundingBox().inflate(10,5,10),
+                    v->v!=h&&v.isAlive()&&(v.getTarget()==h||Human.hostileMob(v)))){
+                if(!Court.sees(h,m,10))continue;
+                b.alert(now+1,650);alarm(h,m.blockPosition(),now+130);break;
+            }
+        }
+        if(w.court.response.unsafe(h.blockPosition()))safeAfter=Math.max(safeAfter,now+45);
+        if(now<safeAfter||b.startled){avoid(w,h,now);return;}
+        var selected=choose(h,now,shift,night);
+        set(w,h,selected,now);
+        double speed=b.energy<200||b.pain>=280?.57:.76;
+        switch(action){
+            case EAT -> dine(w,h,now);
+            case SLEEP -> {
+                if(!bedtime(w,h,now)){
+                    sleepAfter=now+260;set(w,h,REST,now);
+                }
+            }
+            case BUILD -> {
+                var at=BlockPos.of(h.person.assigned);
+                if(at.distToCenterSqr(h.position())>5&&h.getNavigation().isDone())
+                    w.streets.walk(w,h,at,speed,1);
+            }
+            case WORK -> {
+                var post=Streets.address(h,false);
+                if(post!=null&&post.distToCenterSqr(h.position())>8&&h.getNavigation().isDone())
+                    w.streets.walk(w,h,post,speed,2);
+                else if(post==null||now-began>200)stroll(w,h,now,speed);
+            }
+            case WALK -> stroll(w,h,now,h.isBaby()?.96:speed);
+            default -> {}
+        }
+    }
+    private void stroll(Watch w,Human h,long now,double speed){
+        if(!h.getNavigation().isDone()||now<routeAt)return;
+        if(w.streets.walk(w,h,null,speed,0))routeAt=now+95+Math.floorMod(h.getId()*7+trip,118);
+    }
+}

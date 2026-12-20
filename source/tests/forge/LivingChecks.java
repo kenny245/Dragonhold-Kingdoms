@@ -80,5 +80,27 @@ final class LivingChecks {
         var other=shop.openResident(p,b.blockPosition(),Counters.personal(s.c,b));
         s.ok(other.status()==OK&&other.view().rows().get(index).left()==previous,"independent bids");
         say("Living market: independent farmers, mason, missing workstation, actual sale outside, token replay PASS");
+        shop.close(p.getUUID());
+        var id=a.getUUID();
+        a.setHealth(15);
+        s.ok(Life.enlist(a,300)&&a.guard()&&a.resident()&&Counters.personal(s.c,a)==null,"temporary guard takes leave of stall");
+        s.ok(!Life.assign(a,a.blockPosition(),90),"no double duty");
+        s.ok(Life.enlist(a,0)&&!a.guard()&&id.equals(a.getUUID())&&a.getHealth()==15,"same wounded merchant returns");
+        s.ok(Counters.personal(s.c,a).services()==Goods.FARMER,"old trade restored");
+        a.day.visitor=null;
+        a.person.body.energy=300;a.person.body.wants();
+        a.getInventory().addItem(new ItemStack(Items.BREAD,1));
+        s.w.setDayTime(10600);
+        var from=a.position();double far=0;
+        for(int i=0;i<450;i++){
+            s.after(1);s.w.tickNonPassenger(a);
+            far=Math.max(far,a.position().distanceTo(from));
+        }
+        s.ok(a.getInventory().countItem(Items.BREAD)==0&&a.person.body.energy>540,"physical meal consumed once");
+        s.ok(far>=3,"citizen walked into the street "+far);
+        say("Living routine: enlist -> return -> eat -> walk "+far+" blocks, E="+a.person.body.energy);
+        a.invulnerableTime=0;float hpBefore=a.getHealth();
+        a.hurt(DamageSource.GENERIC,3);s.after(1);
+        s.ok(a.getHealth()<hpBefore&&Life.pain(a)>0,"pain tracks real damage");
     }
 }
