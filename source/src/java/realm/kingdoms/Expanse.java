@@ -164,10 +164,25 @@ public final class Expanse {
             record(reason+" "+ticket+"  粮 -"+batch[0]+" 木 -"+batch[1]+" 石 -"+batch[2]);
             return true;
         }
-        void revoke(int item,int count){
+        int bound(long bay,int item){
+            int units=0;
+            for(var e:collection.entrySet())if(e.getValue()==bay)units+=reserved.get(e.getKey())[item-1];
+            return units;
+        }
+        void revoke(long bay,int item,int count,int remaining){
+            // A forced local removal first displaces that depot's orders,
+            // then any unsecured promises. Other bound depots keep their goods.
+            int excess=bound(bay,item)-remaining;
+            if(excess>0)for(String ticket:new ArrayList<>(collection.keySet())){
+                if(collection.get(ticket)!=bay)continue;
+                int units=reserved.get(ticket)[item-1];
+                if(units==0)continue;
+                release(ticket);
+                if((excess-=units)<=0)break;
+            }
             if(amount(item)>=count)return;
             for(String ticket:new ArrayList<>(reserved.keySet())){
-                if(reserved.get(ticket)[item-1]>0)release(ticket);
+                if(!collection.containsKey(ticket)&&reserved.get(ticket)[item-1]>0)release(ticket);
                 if(amount(item)>=count)return;
             }
         }

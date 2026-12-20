@@ -9,6 +9,9 @@ import net.minecraft.world.entity.npc.*;
 import net.minecraft.world.level.block.*;
 import net.minecraft.world.phys.*;
 import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.event.level.ChunkEvent;
+import net.minecraftforge.event.level.ChunkDataEvent;
+import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import static realm.kingdoms.Warehouse.*;
@@ -159,6 +162,27 @@ public final class Provision {
         }
         return null;
     }
+    // The normal saved-data pass precedes the final chunk snapshots.
+    @SubscribeEvent public static void afterSave(net.minecraftforge.event.level.LevelEvent.Save e){
+        if(!(e.getLevel() instanceof ServerLevel w))return;
+        var f=Watch.border(w);
+        if(f!=null&&f.ledger.harvest.land.dirty&&f.ledger.isDirty()){
+            f.ledger.save(BookIO.directory(w).resolve(Ledger.KEY+".dat").toFile());
+            f.ledger.harvest.land.dirty=false;
+        }
+    }
+    @SubscribeEvent public static void resume(ChunkEvent.Load e){handoff(e,true);}
+    @SubscribeEvent public static void suspend(ChunkEvent.Unload e){handoff(e,false);}
+    @SubscribeEvent public static void snapshot(ChunkDataEvent.Save e){handoff(e,false);}
+    private static void handoff(ChunkEvent e,boolean entering){
+        if(!(e.getChunk() instanceof LevelChunk chunk)||!(chunk.getLevel() instanceof ServerLevel w)||
+                !w.getServer().isSameThread())return;
+        var f=Watch.border(w);
+        if(f==null)return;
+        var land=f.ledger.harvest.land;
+        if(entering)land.apply(f,chunk);
+        else land.capture(f,chunk);
+    }
     @SubscribeEvent public static void maintain(TickEvent.LevelTickEvent e){
         if(e.phase==TickEvent.Phase.END&&e.level instanceof ServerLevel w)tick(w);
     }
@@ -224,7 +248,7 @@ public final class Provision {
             }
             double distance=pos.distSqr(origin);
             if(distance>=cost||distance>144*144||Math.abs(pos.getY()-origin.getY())>24||!Watch.loaded(f.world,pos,1))continue;
-            if(item!=0&&(needsRoom?owner.warehouse.room(owner,b,item):owner.warehouse.at(owner,b,item))<=0)continue;
+            if(item!=0&&(needsRoom?owner.warehouse.room(owner,b,item):owner.warehouse.available(owner,b,item))<=0)continue;
             if(!f.world.getBlockState(pos).is(Mint.GRANARY.get())||f.watch.court.response.unsafe(pos))continue;
             var place=f.watch.court.map.sites.get(b.site);
             if(place==null)continue;
@@ -267,7 +291,7 @@ public final class Provision {
         var a=meal(w,v);
         // Birth grants may use a local surplus only. Keep a serving reserve
         // for the present residents and never draw from a remote district.
-        return a!=null&&portions>0&&a.count(BREAD)-portions>=4&&a.owner().grain-portions>=24&&
+        return a!=null&&portions>0&&a.store().available(a.owner(),a.bay(),BREAD)-portions>=4&&a.owner().grain-portions>=24&&
             a.pos().distToCenterSqr(v.position())<=36*36?a:null;
     }
     static boolean canFeedFamily(ServerLevel w,Villager v,int portions){

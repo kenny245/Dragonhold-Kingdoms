@@ -44,7 +44,7 @@ final class MarketSupply {
         h.getNavigation().stop();h.getLookControl().setLookAt(desk.getX()+.5,desk.getY()+.5,desk.getZ()+.5);
         Harvest.putDown(h);h.swing(InteractionHand.MAIN_HAND);
         if(book.stock.guild.make(shop,bill,h.person.skill,h.person.body.pain>=280)){
-            h.person.skill=Math.min(1000,h.person.skill+1);w.book.setDirty();
+            h.person.practice();w.book.setDirty();
         }
         return true;
     }

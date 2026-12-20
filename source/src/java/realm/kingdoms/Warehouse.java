@@ -58,6 +58,11 @@ final class Warehouse {
         for(var b:bays)if(b!=bay)count-=b.bins[item];
         return count;
     }
+    int available(Stores owner,Bay bay,int item){
+        int n=at(owner,bay,item);
+        if(item>ROCK)return n;
+        return Math.max(0,Math.min(owner.amount(item),n-owner.bound(bay.at,item)));
+    }
     int room(Stores owner,Bay bay,int item){
         if(bay.broken||item==4||!bays.contains(bay))return 0;
         return item<=ROCK?owner.room(item):capacity(item)-bay.bins[item];
@@ -82,10 +87,8 @@ final class Warehouse {
     int take(Stores owner,Bay bay,int item,int count,String reason,boolean force){
         if(count<=0||bay.broken||item==4||!bays.contains(bay)||reason==null||reason.isBlank())return 0;
         int n=Math.min(count,at(owner,bay,item));
-        if(item<=ROCK){
-            if(force)owner.revoke(item,n);
-            n=Math.min(n,owner.amount(item));
-        }
+        if(force&&item<=ROCK&&n>0)owner.revoke(bay.at,item,n,at(owner,bay,item)-n);
+        n=Math.min(n,available(owner,bay,item));
         if(n<=0)return 0;
         if(item>ROCK||bay!=primary())bay.bins[item]-=n;
         if(item<=ROCK)owner.spend(item,n,reason);
@@ -96,10 +99,14 @@ final class Warehouse {
      * the remainder with branch allocations. */
     void reconcile(Stores owner,int item){
         if(bays.size()<2||item>ROCK)return;
-        int left=owner.physical(item);
-        for(var bay:bays){
-            bay.bins[item]=Math.min(left,bay.bins[item]);
-            left-=bay.bins[item];
+        var main=primary();
+        if(main==null)return;
+        int excess=owner.bound(main.at,item)-at(owner,main,item);
+        for(int i=bays.size()-1;i>=0&&excess>0;i--){
+            var b=bays.get(i);
+            int free=Math.max(0,b.bins[item]-owner.bound(b.at,item));
+            int n=Math.min(free,excess);
+            b.bins[item]-=n;excess-=n;
         }
     }
     int[] destroy(Stores owner,Bay b){
