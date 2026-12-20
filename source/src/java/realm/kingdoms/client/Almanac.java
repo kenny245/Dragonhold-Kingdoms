@@ -31,6 +31,8 @@ public final class Almanac extends AtlasCanvas {
     private StreetMap.Route preview;
     private ResourceLocation plate;
     private Screen back;
+    private BlockPos proposed;
+    Almanac returnTo(Screen parent){back=parent;return this;}
     private int dragX,dragY;
     private boolean held,dragged,showTour;
     private String notice="";
@@ -579,7 +581,15 @@ public final class Almanac extends AtlasCanvas {
             button(g,443,251,63,tr(loop?"loop.stop":"loop"),tr("loop.tip"),
                 loop?OakTheme.Tone.EMERALD:OakTheme.Tone.OAK,loop,this::circuit);
         }
-        mid(g,tr(streets==null?"keys":"street.keys"),PANEL+PW/2,273,PW-4,OakTheme.INK_MUTE);
+        if(streets==null&&Chronicle.current!=null){
+            boolean known=site!=null&&(site.house()==0||issue.known(site));
+            button(g,PANEL,271,74,PaperScreen.word("realm.tab.2"),PaperScreen.word("realm.map_tip"),OakTheme.Tone.CREAM,false,
+                ()->Planner.open(this,proposed!=null?proposed:known?site.waypoint():null));
+            button(g,352,271,74,PaperScreen.word("realm.tab.5"),tr("visit"),OakTheme.Tone.CREAM,false,
+                known?()->WarRoom.open(this,-1,site.key()):null);
+            button(g,430,271,76,PaperScreen.word("realm.tab.6"),tr("visit"),OakTheme.Tone.CREAM,false,
+                known&&house>=1&&house<=7?()->RoyalBook.treatiesAt(this,house):null);
+        }else mid(g,tr(streets==null?"keys":"street.keys"),PANEL+PW/2,273,PW-4,OakTheme.INK_MUTE);
     }
     @Override void paint(PoseStack g){
         if(minecraft.player==null)return;
@@ -616,7 +626,7 @@ public final class Almanac extends AtlasCanvas {
             return;
         }
         FrontierBook.realm=house>7?0:house;FrontierBook.place=0;
-        turn();minecraft.setScreen(new FrontierBook());
+        turn();minecraft.setScreen(new FrontierBook(this));
     }
     private void trade(){
         if(Chronicle.current==null||Chronicle.current.convoys.lanes.isEmpty()){note(tr("trade.none"));return;}
@@ -663,7 +673,17 @@ public final class Almanac extends AtlasCanvas {
     @Override public boolean mouseReleased(double x,double y,int button){
         if(held&&button==0){
             held=false;
-            if(!dragged)pin(nearest(u(x),v(y)),false);
+            if(!dragged){
+                int id=nearest(u(x),v(y));
+                if(streets==null&&inside(u(x),v(y))){
+                    proposed=null;
+                    if(id<0){
+                        proposed=new BlockPos((int)Math.floor(view.x(u(x))),player().getY(),(int)Math.floor(view.z(v(y))));
+                        note(PaperScreen.word("realm.picked",proposed.getX(),proposed.getZ()));
+                    }
+                }
+                pin(id,false);
+            }
             return true;
         }
         return super.mouseReleased(x,y,button);

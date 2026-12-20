@@ -21,6 +21,7 @@ public final class Conversation extends PaperScreen {
     private int age,slot,count=1,section,textPage;
     private boolean leaving;
     private final LivingEntity person;
+    private Regency back;
     private static String talk(String key,Object... args){return word("talk."+key,args);}
     private Conversation(Page page,LivingEntity person){
         super(talk("title"));this.page=page;this.person=person;
@@ -39,7 +40,10 @@ public final class Conversation extends PaperScreen {
         if(!(mc.level.getEntity(page.entity()) instanceof LivingEntity person)||!person.getUUID().equals(page.person()))return;
         boolean ready=mc.screen==null&&page.from()==0||mc.screen instanceof TradeScreen s&&s.switching(page.from())||
             mc.screen instanceof Conversation c&&c.waiting==Act.LOOK&&c.person==person;
-        if(ready)mc.setScreen(new Conversation(page,person));else ask(page,Act.CLOSE,0,1);
+        if(mc.screen instanceof Regency desk&&desk.expects(page.entity())){
+            var conversation=new Conversation(page,person);conversation.back=desk;
+            mc.setScreen(conversation);
+        }else if(ready)mc.setScreen(new Conversation(page,person));else ask(page,Act.CLOSE,0,1);
     }
     boolean shopping(){return waiting==Act.SHOP;}
     private boolean near(){
@@ -54,6 +58,7 @@ public final class Conversation extends PaperScreen {
             if(near())look(person.getId(),person.getUUID());
         }
     }
+    @Override public void onClose(){minecraft.setScreen(back);}
     @Override public void removed(){
         if(minecraft.player!=null&&minecraft.player.connection.getConnection().isConnected())ask(page,Act.CLOSE,0,1);
     }

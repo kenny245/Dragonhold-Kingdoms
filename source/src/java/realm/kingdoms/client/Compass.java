@@ -3,6 +3,7 @@ package realm.kingdoms.client;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.*;
 import net.minecraft.client.gui.GuiComponent;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.core.BlockPos;
@@ -129,7 +130,8 @@ public final class Compass {
                     new TextComponent(tr("unavailable")),new TextComponent(restriction(issue))));
             }else{
                 if(local!=null)last=local.house();
-                mc.setScreen(new Almanac(issue,local));
+                if(Screen.hasShiftDown())mc.setScreen(new Almanac(issue,local));
+                else mc.setScreen(new Regency(issue,local));
             }
         }
         if(streets!=null&&target!=DISTRICT+streets.site.key())forgetStreet();
