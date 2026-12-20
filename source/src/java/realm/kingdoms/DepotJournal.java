@@ -1,0 +1,232 @@
+package realm.kingdoms;
+
+import java.io.*;
+import java.nio.file.*;
+import java.util.*;
+import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.*;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.storage.LevelResource;
+import static realm.kingdoms.Warehouse.*;
+
+/** One public transfer, two independently saved participants. The small
+ * journal is published before the server releases the click. Only exact,
+ * unmodified slots can be replayed. No NBT from private items is recorded. */
+final class DepotJournal {
+    private static final org.slf4j.Logger LOG=com.mojang.logging.LogUtils.getLogger();
+    private static final String MARK="DragonholdDepot";
+    private static final int HAND=37;
+    private final Frontier f;
+    private final Path file;
+    private final Set<UUID> disputed=new HashSet<>();
+    private final Map<UUID,Long> heads=new HashMap<>(),confirmed=new HashMap<>();
+    private final ListTag slips=new ListTag();
+    private long serial;
+    private boolean failed;
+
+    DepotJournal(Frontier f){
+        this.f=f;file=BookIO.directory(f.world).resolve("dragonkingdoms_depot.dat");
+        try{
+            if(Files.notExists(file)){
+                if(f.ledger.transferred!=0)throw new IOException("Missing depot journal");
+                return;
+            }
+            var data=NbtIo.readCompressed(file.toFile());
+            if(data.getInt("Edition")!=1||!data.hasUUID("World")||!data.getUUID("World").equals(f.ledger.workforce))
+                throw new IOException("Unknown depot journal");
+            serial=data.getLong("Next");
+            if(serial<0||serial==Long.MAX_VALUE||serial<f.ledger.transferred)throw new IOException("Lost depot receipt");
+            for(var value:BookIO.list(data,"Confirmed",Tag.TAG_COMPOUND)){
+                var c=(CompoundTag)value;
+                var uuid=c.getUUID("Player");long id=c.getLong("Id");
+                if(id<=0||id>f.ledger.transferred||confirmed.put(uuid,id)!=null)throw new IOException("Bad depot acknowledgement");
+                heads.put(uuid,id);
+            }
+            long previous=0;
+            for(var value:BookIO.list(data,"Slips",Tag.TAG_COMPOUND)){
+                var r=(CompoundTag)value;
+                long id=r.getLong("Id");
+                int kind=r.getInt("Kind"),delta=r.getInt("Delta");
+                if(id<=previous||id>serial||kind<1||kind>=GOODS||kind==4||delta==0||Math.abs((long)delta)>capacity(kind)
+                    ||!r.hasUUID("Actor")||r.getIntArray("Before").length!=HAND+1||r.getIntArray("After").length!=HAND+1)
+                    throw new IOException("Invalid depot receipt");
+                var actor=r.getUUID("Actor");
+                if(heads.getOrDefault(actor,0L)!=r.getLong("Prior"))throw new IOException("Missing depot link");
+                heads.put(actor,id);slips.add(r);previous=id;
+            }
+            for(var value:slips){
+                var r=(CompoundTag)value;
+                if(r.getLong("Id")<=f.ledger.transferred)continue;
+                var a=Granary.at(f,BlockPos.of(r.getLong("Bay")));
+                if(a==null||r.getLong("Id")!=f.ledger.transferred+1||!accept(a,r))
+                    throw new IOException("Unconfirmed bay change #"+r.getLong("Id"));
+            }
+            if(f.ledger.transferred!=serial)throw new IOException("Missing warehouse change");
+        }catch(Exception bad){stop(bad);}
+    }
+    private void stop(Exception bad){
+        failed=true;
+        LOG.error("Public transfers paused to preserve {}. Restore the matching save before retrying.",file,bad);
+    }
+    private boolean publish(){
+        try{
+            var n=new CompoundTag();n.putInt("Edition",1);n.putUUID("World",f.ledger.workforce);
+            n.putLong("Next",serial);n.put("Slips",slips);
+            var checkpoints=new ListTag();
+            confirmed.forEach((uuid,id)->{
+                var c=new CompoundTag();c.putUUID("Player",uuid);c.putLong("Id",id);checkpoints.add(c);
+            });
+            n.put("Confirmed",checkpoints);
+            Files.createDirectories(file.getParent());
+            var tmp=Files.createTempFile(file.getParent(),"dk-depot-",".pending");
+            try{
+                NbtIo.writeCompressed(n,tmp.toFile());
+                try(var channel=java.nio.channels.FileChannel.open(tmp,StandardOpenOption.WRITE)){channel.force(true);}
+                if(!n.equals(NbtIo.readCompressed(tmp.toFile())))throw new IOException("Unreadable depot journal");
+                TradeArchive.publish(tmp,file);
+            }finally{Files.deleteIfExists(tmp);}
+            return true;
+        }catch(Exception bad){stop(bad);return false;}
+    }
+    private boolean accept(Granary.Address a,CompoundTag r){
+        int kind=r.getInt("Kind"),delta=r.getInt("Delta");
+        if(a.house()!=r.getInt("House")||a.bay().site!=r.getInt("Site")||a.owner().revision()!=r.getLong("Revision")||
+            a.count(kind)!=r.getInt("Stock")||delta>a.room(kind)||-delta>a.count(kind))return false;
+        String why="#"+r.getLong("Id")+" "+a.pos().toShortString()+" · "+r.getString("Name");
+        int n=delta<0?a.store().take(a.owner(),a.bay(),kind,-delta,why,true):a.store().put(a.owner(),a.bay(),kind,delta,why);
+        if(n!=Math.abs(delta))return false;
+        f.ledger.transferred=r.getLong("Id");f.changed();
+        return true;
+    }
+    private static int code(ItemStack item){
+        if(item.isEmpty())return 0;
+        int type=Granary.kind(item);
+        return type==0||item.getCount()>64?-1:type*128+item.getCount();
+    }
+    private static ItemStack stack(int n){
+        return n==0?ItemStack.EMPTY:new ItemStack(Granary.item(n/128),n%128);
+    }
+    private static int slot(int n){return n==36?40:n;} // the off hand, never armour
+    static int[] snapshot(ServerPlayer p,ItemStack cursor){
+        var a=new int[HAND+1];
+        for(int i=0;i<HAND;i++)a[i]=code(p.getInventory().getItem(slot(i)));
+        a[HAND]=code(cursor);
+        return a;
+    }
+    static void restore(ServerPlayer p,int[] original,int[] values){
+        for(int i=0;i<HAND;i++)if(original[i]!=values[i])
+            p.getInventory().setItem(slot(i),stack(values[i]));
+        p.getInventory().setChanged();
+    }
+    private long stamp(CompoundTag data){
+        if(!data.contains(MARK))return 0;
+        var tag=data.getCompound(MARK);
+        return tag.hasUUID("World")&&f.ledger.workforce.equals(tag.getUUID("World"))?tag.getLong("Id"):-1;
+    }
+    private static CompoundTag data(ServerPlayer p){return p.getPersistentData().getCompound(Player.PERSISTED_NBT_TAG);}
+    private void mark(ServerPlayer p,long id,int cursor){
+        if(id<=0)return;
+        var d=data(p);var tag=new CompoundTag();
+        tag.putUUID("World",f.ledger.workforce);tag.putLong("Id",id);
+        if(cursor>0)tag.putInt("Hand",cursor);
+        d.put(MARK,tag);p.getPersistentData().put(Player.PERSISTED_NBT_TAG,d);
+    }
+    void cursor(ServerPlayer p,ItemStack stack){
+        long id=stamp(data(p));
+        if(id>0)mark(p,id,code(stack));
+    }
+    private boolean quarantine(ServerPlayer p){
+        if(disputed.add(p.getUUID()))LOG.error("Unconfirmed player side of a depot receipt for {}. Preserved {}",p.getUUID(),file);
+        return false;
+    }
+    boolean ready(ServerPlayer p){
+        long id=stamp(data(p));
+        return !failed&&!disputed.contains(p.getUUID())&&id>=0&&id<=serial&&heads.getOrDefault(p.getUUID(),0L)==id;
+    }
+    boolean recover(ServerPlayer p){
+        if(failed||disputed.contains(p.getUUID()))return false;
+        if(p.containerMenu instanceof Granary.Menu)return ready(p);
+        long id=stamp(data(p));
+        if(id<confirmed.getOrDefault(p.getUUID(),0L)||id>serial)return quarantine(p);
+        var before=snapshot(p,ItemStack.EMPTY);
+        var bag=before.clone();
+        bag[HAND]=data(p).getCompound(MARK).getInt("Hand");
+        if(bag[HAND]==0&&ready(p))return true;
+        for(var value:slips){
+            var r=(CompoundTag)value;
+            if(!p.getUUID().equals(r.getUUID("Actor"))||r.getLong("Id")<=id)continue;
+            if(r.getLong("Prior")!=id)return quarantine(p);
+            int[] old=r.getIntArray("Before"),next=r.getIntArray("After");
+            for(int i=0;i<=HAND;i++)if(old[i]!=next[i]){
+                if(bag[i]!=old[i])return quarantine(p);
+                bag[i]=next[i];
+            }
+            id=r.getLong("Id");
+        }
+        if(heads.getOrDefault(p.getUUID(),0L)!=id)return quarantine(p);
+        // Vanilla does not include a menu cursor in player NBT. Return the
+        // proven contents to real slots only if the entire stack fits.
+        if(bag[HAND]>0){
+            int type=bag[HAND]/128,left=bag[HAND]%128;
+            for(int i=0;i<36&&left>0;i++)if(bag[i]==0||bag[i]/128==type){
+                int n=Math.min(left,64-bag[i]%128);
+                bag[i]=128*type+bag[i]%128+n;left-=n;
+            }
+            if(left!=0)return false;
+        }
+        restore(p,before,bag);mark(p,id,0);p.inventoryMenu.broadcastChanges();
+        return true;
+    }
+    boolean commit(Granary.Address a,ServerPlayer p,int kind,int delta,int[] before,int[] after){
+        if(!ready(p))return false;
+        int balance=delta;
+        for(int i=0;i<=HAND;i++)if(before[i]!=after[i]){
+            if(before[i]<0||after[i]<0||before[i]!=0&&before[i]/128!=kind||after[i]!=0&&after[i]/128!=kind)return false;
+            balance+=after[i]%128-before[i]%128;
+        }
+        if(balance!=0||delta>a.room(kind)||-delta>a.count(kind))return false;
+        var r=new CompoundTag();r.putLong("Id",++serial);r.putLong("Prior",stamp(data(p)));r.putUUID("Actor",p.getUUID());
+        r.putString("Name",p.getScoreboardName());r.putLong("Bay",a.bay().at);r.putInt("Site",a.bay().site);
+        r.putInt("House",a.house());r.putLong("Revision",a.owner().revision());r.putInt("Stock",a.count(kind));
+        r.putInt("Kind",kind);r.putInt("Delta",delta);r.putIntArray("Before",before);r.putIntArray("After",after);
+        slips.add(r);
+        if(!publish())return false;
+        if(!accept(a,r)){stop(new IOException("Warehouse changed during commit"));return false;}
+        heads.put(p.getUUID(),serial);mark(p,serial,after[HAND]);
+        return true;
+    }
+    /** Single-player uses level.dat, which can lag behind playerdata. Drop
+     * only the part independently confirmed by both saved participants. */
+    void saved(ServerPlayer p){
+        if(failed||slips.isEmpty()||!heads.containsKey(p.getUUID()))return;
+        try{
+            var root=p.getServer().getWorldPath(LevelResource.ROOT);
+            boolean owner=Court.owner(p);
+            var player=owner?root.resolve("level.dat"):root.resolve("playerdata").resolve(p.getUUID()+".dat");
+            var ledger=file.resolveSibling(Ledger.KEY+".dat");
+            if(!Files.isRegularFile(player)||!Files.isRegularFile(ledger))return;
+            var n=NbtIo.readCompressed(player.toFile());
+            if(owner)n=n.getCompound("Data").getCompound("Player");
+            if(!n.hasUUID("UUID")||!n.getUUID("UUID").equals(p.getUUID()))return;
+            long id=stamp(n.getCompound("ForgeData").getCompound(Player.PERSISTED_NBT_TAG));
+            if(id<=0)return;
+            var world=NbtIo.readCompressed(ledger.toFile()).getCompound("data");
+            if(!world.hasUUID("Workforce")||!world.getUUID("Workforce").equals(f.ledger.workforce))return;
+            long limit=Math.min(id,world.getLong("Transferred"));
+            long last=confirmed.getOrDefault(p.getUUID(),0L);
+            for(var it=slips.iterator();it.hasNext();){
+                var slip=(CompoundTag)it.next();
+                if(slip.getLong("Id")<=limit&&slip.getUUID("Actor").equals(p.getUUID())){
+                    last=slip.getLong("Id");it.remove();
+                }
+            }
+            if(last>confirmed.getOrDefault(p.getUUID(),0L)){
+                confirmed.put(p.getUUID(),last);publish();
+            }
+        }catch(IOException error){LOG.warn("Keeping depot receipts for the next save",error);}
+    }
+    int outstanding(){return slips.size();}
+    boolean blocked(){return failed||!disputed.isEmpty();}
+}

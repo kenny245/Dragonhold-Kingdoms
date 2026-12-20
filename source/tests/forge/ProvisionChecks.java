@@ -28,12 +28,33 @@ final class ProvisionChecks {
         s.ok(w.getBlockEntity(pos)==null,"no parallel inventory or hopper access");
         var menu=new Granary.Menu(1,p.getInventory(),a);
         s.ok(menu.getSlot(3).getItem().getCount()==12&&menu.getSlot(3).getItem().is(Items.WHEAT),"see raw wheat");
+        var start=x.f.ledger.save(new net.minecraft.nbt.CompoundTag()).copy();
+        var oldPlayer=p.getPersistentData().copy();
         menu.clicked(3,0,ClickType.QUICK_MOVE,p);
         s.ok(a.count(WHEAT)==0&&p.getInventory().countItem(Items.WHEAT)==12,"withdraw with shift");
         s.ok(r.grain==80,"wheat never counted as bread");
         int index=-1;
         for(int i=54;i<90;i++)if(menu.getSlot(i).getItem().is(Items.WHEAT))index=i;
         s.ok(index>=54,"player received actual wheat");
+        // Crash on either side of the same transfer. The other side may already be durable.
+        var late=new Frontier(x.watch,w,Ledger.read(start));
+        s.ok(Granary.at(late,pos).count(WHEAT)==0&&late.ledger.transferred==1&&!late.deposits.blocked(),
+            "older ledger applies exactly one withdrawal");
+        var twice=new Frontier(x.watch,w,Ledger.read(late.ledger.save(new net.minecraft.nbt.CompoundTag())));
+        s.ok(Granary.at(twice,pos).count(WHEAT)==0&&twice.ledger.transferred==1,"second ledger replay ignored");
+        int bagSlot=menu.getSlot(index).getSlotIndex();
+        var mark=net.minecraft.world.entity.player.Player.PERSISTED_NBT_TAG;
+        p.getPersistentData().put(mark,oldPlayer.getCompound(mark).copy());
+        p.getInventory().setItem(bagSlot,ItemStack.EMPTY);
+        s.ok(twice.deposits.recover(p)&&twice.deposits.recover(p)&&p.getInventory().countItem(Items.WHEAT)==12,
+            "older player receives precisely the missing slot once");
+        var paid=p.getPersistentData().getCompound(mark).copy();
+        p.getPersistentData().put(mark,oldPlayer.getCompound(mark).copy());
+        p.getInventory().setItem(bagSlot,new ItemStack(Items.DIAMOND));
+        s.ok(!twice.deposits.recover(p)&&p.getInventory().getItem(bagSlot).is(Items.DIAMOND)&&
+            p.getInventory().countItem(Items.WHEAT)==0,"conflicting slot is preserved and quarantined");
+        p.getPersistentData().put(mark,paid);
+        p.getInventory().setItem(bagSlot,new ItemStack(Items.WHEAT,12));
         menu.clicked(index,0,ClickType.QUICK_MOVE,p);
         s.ok(a.count(WHEAT)==12&&p.getInventory().countItem(Items.WHEAT)==0,"donate with shift");
         menu.clicked(3,0,ClickType.SWAP,p);
@@ -42,6 +63,11 @@ final class ProvisionChecks {
         s.ok(a.count(WHEAT)==12&&p.getInventory().getItem(0).isEmpty(),"hotbar deposit");
         menu.clicked(3,1,ClickType.PICKUP,p);
         s.ok(menu.getCarried().getCount()==6&&a.count(WHEAT)==6,"split real stack");
+        var partial=p.getPersistentData().getCompound(mark).copy();
+        var half=new Frontier(x.watch,w,Ledger.read(x.f.ledger.save(new net.minecraft.nbt.CompoundTag())));
+        s.ok(half.deposits.recover(p)&&half.deposits.recover(p)&&p.getInventory().countItem(Items.WHEAT)==6,
+            "interrupted cursor reaches the inventory exactly once");
+        p.getInventory().clearContent();p.getPersistentData().put(mark,partial);
         menu.clicked(3,0,ClickType.PICKUP,p);
         s.ok(menu.getCarried().isEmpty()&&a.count(WHEAT)==12,"return half");
         r.reserve("order",70,0,0);menu.broadcastChanges();
@@ -59,6 +85,7 @@ final class ProvisionChecks {
             .filter(it->it.getItem().is(Items.WHEAT)).mapToInt(it->it.getItem().getCount()).sum();
         s.ok(drops==12&&a.bay().broken&&a.count(WHEAT)==0,"one physical drop on removal");
         s.ok(!Provision.register(w,0,pos)&&w.getBlockState(privateChest).is(Blocks.CHEST),"replacement cannot restore goods");
+        say("P5 warehouse: missing frontier, older bag, split stack, conflicting item, second reopen PASS");
         say("P5 WH-01..03 Forge physical stacks, nearby only, split, hotbar, shift, reservation, no double spend and destruction PASS "+s.checks);
     }
 }

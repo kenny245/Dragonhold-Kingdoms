@@ -25,6 +25,7 @@ final class Frontier {
     final Labour workers;
     final Masonry works;
     final Works buildings;
+    final DepotJournal deposits;
     final Causeway causeway;
     final Muster muster;
     final FieldCommand field;
@@ -58,6 +59,7 @@ final class Frontier {
         knownHeir=sim.realms[0].peers.line.heir;
         yards=new YardWorks(this);
         buildings=new Works(this);
+        deposits=new DepotJournal(this);
         reserve();
     }
     static Convoys routes(List<Site> sites){

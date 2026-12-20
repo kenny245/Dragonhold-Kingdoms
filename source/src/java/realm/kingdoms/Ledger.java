@@ -24,6 +24,7 @@ final class Ledger extends SavedData {
     Expanse sim=new Expanse();
     Harvest harvest=new Harvest();
     UUID workforce=UUID.randomUUID();
+    long transferred;
     Terrain terrain; // Optional generator journal lives outside P3 history.
     static Ledger get(ServerLevel w){
         Ledger result=BookIO.open(w,KEY,tag->{
@@ -114,6 +115,11 @@ final class Ledger extends SavedData {
             BookIO.require(n,Tag.TAG_INT,"SupplyFormat");
             if(n.getInt("SupplyFormat")!=1||!n.hasUUID("Workforce")||!n.contains("Production",Tag.TAG_BYTE_ARRAY))
                 throw new IllegalStateException("Missing or unknown production records");
+        }
+        if(n.contains("Transferred")){
+            BookIO.require(n,Tag.TAG_LONG,"Transferred");
+            data.transferred=n.getLong("Transferred");
+            if(data.transferred<0)throw new IllegalStateException("Invalid warehouse receipt number");
         }
         if(n.contains("Workforce")){
             if(!n.hasUUID("Workforce"))throw new IllegalStateException("Invalid production namespace");
@@ -331,6 +337,7 @@ final class Ledger extends SavedData {
         }
         n.putByteArray("History",history.getBytes(StandardCharsets.UTF_8));
         n.putInt("SupplyFormat",1);n.putUUID("Workforce",workforce);
+        if(transferred!=0)n.putLong("Transferred",transferred);
         n.putByteArray("Production",JSON.toJson(harvest).getBytes(StandardCharsets.UTF_8));
         n.putLongArray("FirstGrowth",wild.toLongArray());
         n.putLongArray("Private",occupied.toLongArray());

@@ -112,12 +112,17 @@ final class Commerce {
         var court=Watch.court(p.level());if(court==null)return;
         var m=market(court.world);var id=p.getUUID();
         if(m.seen.add(id)){
+            if(court.watch.frontier!=null&&!court.watch.frontier.deposits.recover(p))
+                p.displayClientMessage(Component.translatable("dragonkingdoms.depot.hold"),false);
             var result=m.book.recover(p,court);
             if(result!=OK)p.displayClientMessage(result.message(),false);
         }
         if(m.saved){
             m.saved=false;
-            for(var other:m.world.players())m.book.saved(other,court);
+            for(var other:m.world.players()){
+                m.book.saved(other,court);
+                if(court.watch.frontier!=null)court.watch.frontier.deposits.saved(other);
+            }
         }
         if(!Court.actual(p)||p.containerMenu!=p.inventoryMenu||p.isSleeping())m.close(id);
         else m.expire(p);

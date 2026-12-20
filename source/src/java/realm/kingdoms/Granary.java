@@ -92,6 +92,9 @@ final class Granary extends Block {
             p.displayClientMessage(Component.translatable("dragonkingdoms.depot.closed"),true);
             return false;
         }
+        if(!a.f.deposits.recover(p)){
+            p.displayClientMessage(Component.translatable("dragonkingdoms.depot.hold"),false);return false;
+        }
         var site=a.f.watch.court.map.sites.get(a.bay.site);
         String place=site==null?Expanse.flag(a.house):site.label();
         var title=Component.translatable("dragonkingdoms.depot.title",place,a.store().bays.indexOf(a.bay)+1);
@@ -175,7 +178,7 @@ final class Granary extends Block {
             super.broadcastChanges();
         }
         @Override public boolean stillValid(Player p){
-            if(!(p instanceof ServerPlayer player)||!address.reachable(player))return false;
+            if(!(p instanceof ServerPlayer player)||!address.reachable(player)||!address.f.deposits.ready(player))return false;
             var actual=at(address.f,address.pos());
             return actual!=null&&actual.bay==address.bay&&actual.house==address.house;
         }
@@ -185,20 +188,32 @@ final class Granary extends Block {
             if(revision!=address.owner.revision()){
                 resetQuickCraft();read();broadcastFullState();return;
             }
+            // Drop from the player's inventory, never from an independently saved public stack.
+            if(mode==ClickType.THROW&&index>=0&&index<54)return;
+            var user=(ServerPlayer)who;
+            var journal=address.f.deposits;
+            var cursor=getCarried().copy();
+            int[] before=DepotJournal.snapshot(user,cursor);
             super.clicked(index,button,mode,who);
-            int withdrawn=0;
             for(int i:BAYS){
                 int delta=total(i)-address.count(i);
                 if(delta==0)continue;
-                String reason=address.pos().toShortString()+" · "+who.getScoreboardName();
-                int n=delta<0?address.store().take(address.owner,address.bay,i,-delta,reason,true)
-                    :address.store().put(address.owner,address.bay,i,delta,reason);
-                if(n!=Math.abs(delta))throw new IllegalStateException("Warehouse slot disagrees with physical transfer");
-                if(delta<0)withdrawn+=n;
-                address.f.changed();
+                int[] after=DepotJournal.snapshot(user,getCarried());
+                if(!journal.commit(address,user,i,delta,before,after)){
+                    DepotJournal.restore(user,after,before);setCarried(cursor);
+                    resetQuickCraft();read();broadcastFullState();
+                    user.displayClientMessage(Component.translatable("dragonkingdoms.depot.hold"),false);
+                    return;
+                }
+                if(delta<0)address.report(user,-delta);
+                read();return; // Each column accepts one item; one click moves only that type.
             }
-            if(withdrawn>0)address.report((ServerPlayer)who,withdrawn);
+            journal.cursor(user,getCarried());
             read();
+        }
+        @Override public void removed(Player who){
+            super.removed(who);
+            if(who instanceof ServerPlayer user)address.f.deposits.cursor(user,ItemStack.EMPTY);
         }
         @Override public ItemStack quickMoveStack(Player who,int index){
             var from=getSlot(index);var stack=from.getItem();
