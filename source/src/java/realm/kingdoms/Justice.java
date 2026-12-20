@@ -86,7 +86,7 @@ public final class Justice {
         public int house,gate,x,z;
         public String label="",subject="";
         public int deaths,civilians,children,hits,monarch;
-        public boolean heavy,worker,defending,immediate;
+        public boolean heavy,worker,defending,immediate,theft;
         // Co-witnesses ride independently. Only the first surviving messenger delivers.
         final Map<UUID,Long> eyes=new LinkedHashMap<>();
         public long eta(){long t=Long.MAX_VALUE;for(long n:eyes.values())t=Math.min(t,n);return t;}
@@ -181,7 +181,7 @@ public final class Justice {
         // Do not give evidence for a later murder to somebody who never saw it.
         if(runners.size()>=64){
             for(Testimony b:runners)if(b.house==a.house&&b.offender.equals(a.offender)&&b.gate==a.gate&&
-                    b.eyes.keySet().equals(a.eyes.keySet())&&b.deaths==0&&a.deaths==0){
+                    b.theft==a.theft&&b.eyes.keySet().equals(a.eyes.keySet())&&b.deaths==0&&a.deaths==0){
                 b.heavy=true;b.hits=Math.min(512,b.hits+a.hits);return NONE;
             }
         }
@@ -236,7 +236,7 @@ public final class Justice {
         boolean danger=murder||t.heavy||!first;
         f.loss=remainder(f.loss,f.last,now);f.last=now;f.where=t.label;
         if(!danger){
-            f.cause=t.defending?"协防误伤":t.hits>1?"横扫误伤":"轻伤"+t.subject;
+            f.cause=t.theft?"擅取公仓物资":t.defending?"协防误伤":t.hits>1?"横扫误伤":"轻伤"+t.subject;
             f.add(t.label+" · "+f.cause+" · 劝止");
             sentence(sink,t,Type.WARNING,(king?"陛下，请收手！":"卫兵警告：请收手！")+f.cause+"，首次不罚。");
             return new Verdict(true,false,false,false);
@@ -254,7 +254,7 @@ public final class Justice {
         m.hot=now+(murder?1250:t.heavy?750:480);
         boolean felony=murder||prior<52&&m.points>=52;
         boolean severe=felony||t.heavy||f.consecutive>=3;
-        String what=murder?(t.monarch!=0?"弑君":t.children>0?"杀害幼童":"杀害"+t.subject)+(t.deaths>1?"等"+t.deaths+"人":""):
+        String what=t.theft?"盗取公仓物资":murder?(t.monarch!=0?"弑君":t.children>0?"杀害幼童":"杀害"+t.subject)+(t.deaths>1?"等"+t.deaths+"人":""):
                 (t.heavy?"重伤":"接连袭击")+t.subject;
         f.cause=what;
         f.add(t.label+" · "+what+(felony?" · 立案":" · 驱逐"));

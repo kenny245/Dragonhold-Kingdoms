@@ -27,7 +27,7 @@ public final class Chronicle {
             if(f.getDeclaringClass()==Outworks.Yard.class)return f.getName().equals("signature");
             if(f.getDeclaringClass()==Convoys.Lane.class&&(f.getName().equals("health")||f.getName().equals("need")))return true;
             if(f.getDeclaringClass()==Expanse.class&&f.getName().equals("annals"))return true;
-            if(f.getDeclaringClass()==Expanse.Stores.class&&Set.of("receipts","reserved","locations","serial").contains(f.getName()))return true;
+            if(f.getDeclaringClass()==Expanse.Stores.class&&Set.of("receipts","reserved","collection","warehouse","serial").contains(f.getName()))return true;
             if(f.getDeclaringClass()==Diplomacy.class)return !f.getName().equals("pairs");
             if(f.getDeclaringClass()==Diplomacy.Pair.class)
                 return !f.getName().equals("relation")&&!f.getName().equals("revision");

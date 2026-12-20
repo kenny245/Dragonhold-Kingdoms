@@ -20,6 +20,7 @@ import net.minecraftforge.registries.*;
 final class Mint {
     private static final DeferredRegister<Item> ITEMS=DeferredRegister.create(ForgeRegistries.ITEMS,Kingdoms.ID);
     private static final DeferredRegister<Block> BLOCKS=DeferredRegister.create(ForgeRegistries.BLOCKS,Kingdoms.ID);
+    static final RegistryObject<Block> GRANARY=BLOCKS.register("granary",Granary::new);
     static final RegistryObject<Item> COPPER=coin("copper_coin",Wallet.COPPER);
     static final RegistryObject<Item> SILVER=coin("silver_coin",Wallet.SILVER);
     static final RegistryObject<Item> GOLD=coin("gold_coin",Wallet.GOLD);

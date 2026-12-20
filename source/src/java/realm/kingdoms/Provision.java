@@ -1,0 +1,234 @@
+package realm.kingdoms;
+
+import java.util.*;
+import net.minecraft.core.*;
+import net.minecraft.server.level.*;
+import net.minecraft.world.entity.*;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.npc.*;
+import net.minecraft.world.level.block.*;
+import net.minecraft.world.phys.*;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+import static realm.kingdoms.Warehouse.*;
+
+/** The daily planner calls exactly one of work or eat per decision. This
+ * listener only discovers locations and keeps the shared field index fresh. */
+@Mod.EventBusSubscriber(modid=Kingdoms.ID)
+public final class Provision {
+    private Provision(){}
+    private static final BlockPos ORCHARD=new BlockPos(-228,71,141),INNER=new BlockPos(-111,71,101);
+    private static boolean install(Frontier f,Expanse.Stores owner,int site,BlockPos pos){
+        var w=f.world;
+        var storage=owner.warehouse;
+        if(!Watch.loaded(w,pos,1))return false;
+        var current=storage.find(pos.asLong());
+        if(current!=null)return !current.broken&&w.getBlockState(pos).is(Mint.GRANARY.get());
+        if(storage.bays.size()>=96||!w.isEmptyBlock(pos)||!Watch.clear(w,pos)||f.ledger.claims.at(w,pos)||
+            !w.getEntitiesOfClass(LivingEntity.class,new AABB(pos)).isEmpty())return false;
+        if(!w.setBlock(pos,Mint.GRANARY.get().defaultBlockState(),3))return false;
+        storage.add(site,pos.asLong());
+        owner.record("启用 "+pos.toShortString());
+        f.changed();
+        return true;
+    }
+    static boolean register(ServerLevel w,int house,BlockPos pos){
+        var f=Watch.border(w);
+        return f!=null&&house>=0&&house<8&&install(f,f.sim.realms[house],house*3,pos);
+    }
+    static boolean retire(ServerLevel w,int house,BlockPos pos,boolean commit){
+        var f=Watch.border(w);
+        if(f==null||house<0||house>=8||!Watch.loaded(w,pos,1))return false;
+        var owner=f.sim.realms[house];
+        var storage=owner.warehouse;
+        if(owner.pendingAt(pos.asLong()))return false;
+        if(storage.mills.contains(pos.asLong())){
+            if(commit){storage.mills.remove(pos.asLong());f.changed();}
+            return true;
+        }
+        var b=storage.find(pos.asLong());
+        if(b==null||b.broken||!w.getBlockState(pos).is(Mint.GRANARY.get()))return false;
+        for(int i:BAYS)if(storage.at(owner,b,i)>0)return false;
+        if(commit){
+            storage.destroy(owner,b);
+            storage.bays.remove(b);
+            f.changed();
+        }
+        return true;
+    }
+    static boolean mill(ServerLevel w,int house,BlockPos pos){
+        var f=Watch.border(w);
+        if(f==null||house<0||house>=8)return false;
+        return mill(f,f.sim.realms[house],pos);
+    }
+    static boolean bench(ServerLevel w,BlockPos pos){
+        if(!Watch.loaded(w,pos,0))return false;
+        var state=w.getBlockState(pos);
+        return state.is(Blocks.CRAFTING_TABLE)||state.is(Blocks.SMOKER);
+    }
+    private static boolean mill(Frontier f,Expanse.Stores owner,BlockPos pos){
+        if(!bench(f.world,pos))return false;
+        var mills=owner.warehouse.mills;
+        if(mills.size()<96&&mills.add(pos.asLong()))f.changed();
+        return mills.contains(pos.asLong());
+    }
+    private static void crown(Frontier f){
+        if(!f.watch.marked)return;
+        var w=f.world;
+        var r=f.sim.realms[0];
+        if(mill(w,0,new BlockPos(-229,71,154))||mill(w,0,new BlockPos(-233,71,154)))
+            install(f,r,0,ORCHARD);
+        mill(w,0,new BlockPos(-197,71,144));mill(w,0,new BlockPos(-197,71,148));
+        var bed=new BlockPos(-114,70,97);
+        if(Watch.loaded(w,bed,0)&&w.getBlockState(bed).is(Blocks.FARMLAND)){
+            install(f,r,0,INNER);
+            var table=INNER.south(2);
+            if(Watch.loaded(w,table,1)&&w.isEmptyBlock(table)&&Watch.clear(w,table)&&!f.ledger.claims.at(w,table)&&
+                    !r.warehouse.mills.contains(table.asLong())&&w.getEntitiesOfClass(LivingEntity.class,new AABB(table)).isEmpty())
+                w.setBlock(table,Blocks.CRAFTING_TABLE.defaultBlockState(),3);
+            mill(w,0,table);
+        }
+        for(int y:new int[]{13,-19,-51})for(int sign:new int[]{-1,1}){
+            var marker=new BlockPos(-160+16*sign,y+3,-27);
+            if(Watch.loaded(w,marker,0)&&w.getBlockState(marker).is(Blocks.SHROOMLIGHT))
+                install(f,r,0,new BlockPos(-160+9*sign,y,-29));
+        }
+        for(var at:List.of(new BlockPos(-263,69,28),new BlockPos(-231,71,-33))){
+            if(Watch.loaded(w,at,2)&&w.getBlockState(at.offset(-1,0,-1)).is(net.minecraft.tags.BlockTags.LOGS))
+                install(f,r,0,at);
+        }
+    }
+    /** The signed blueprint, not the mere presence of a chest, authorises
+     * public storage. Leave doors, work blocks, loot and player edits alone. */
+    private static void city(Frontier f,Site s){
+        if(s.house()<1||s.house()>7||!f.watch.landmarks.status(s).valid())return;
+        var owner=f.sim.realms[s.house()];
+        if(s.districts()){
+            for(var p:CityPlan.of(s).points){
+                if(!p.kind().equals("delivery")||p.phase()!=0)continue;
+                var anchor=p.feet(s);
+                if(!Watch.loaded(f.world,anchor,3))continue;
+                if(owner.warehouse.bays.stream().noneMatch(b->b.site==s.key()&&BlockPos.of(b.at).closerThan(anchor,4))){
+                    for(var d:Direction.Plane.HORIZONTAL)if(install(f,owner,s.key(),anchor.relative(d,2)))break;
+                }
+            }
+        }else if(owner.warehouse.bays.stream().noneMatch(b->b.site==s.key())){
+            for(var b:Blueprint.forSite(s).beds)if(install(f,owner,s.key(),s.at(b.jobX()+2,b.floor()+1,b.jobZ())))break;
+        }
+        for(var b:Blueprint.forSite(s).beds)mill(f,owner,s.at(b.jobX(),b.floor()+1,b.jobZ()));
+    }
+    static Granary.Address border(Frontier f,Expanse.Town t){
+        if(!t.surveyed||t.made<2||t.fallen()||t.invalidWork())return null;
+        int site=Justice.FRONTIER+t.id;
+        var base=Charter.base(t);
+        var owner=t.local;
+        for(var b:owner.warehouse.bays)if(b.site==site){
+            var a=new Granary.Address(f,owner,b,t.occupier);
+            return a.open()?a:null;
+        }
+        for(int z:new int[]{2,3,4,5})for(int x:new int[]{-3,3,-4,4}){
+            var pos=base.at(x,1,z);
+            if(t.held(pos.getX()-t.x,pos.getZ()-t.z))continue;
+            if(install(f,owner,site,pos))return Granary.at(f,pos);
+        }
+        return null;
+    }
+    @SubscribeEvent public static void maintain(TickEvent.LevelTickEvent e){
+        if(e.phase==TickEvent.Phase.END&&e.level instanceof ServerLevel w)tick(w);
+    }
+    static void tick(ServerLevel w){
+        var f=Watch.border(w);
+        if(f==null||w.players().isEmpty())return;
+        if(w.getGameTime()%80==0){
+            crown(f);
+            for(var site:f.watch.chart.sites)if(site.house()!=0&&f.watch.nearby(site.waypoint(),site.envelope()*2+64))city(f,site);
+            for(var t:f.sim.towns)if(!t.fallen()&&t.made>=2&&Watch.loaded(w,Charter.base(t).at(0,1,0),0))border(f,t);
+        }
+    }
+    static BlockPos depot(ServerLevel w,int house,BlockPos from){
+        var f=Watch.border(w);
+        if(f==null||house<0||house>=8)return null;
+        var a=closest(f,f.sim.realms[house],from,0,false,0);
+        return a==null?null:a.pos();
+    }
+    static BlockPos depot(ServerLevel w,int house,BlockPos from,String ticket){
+        var f=Watch.border(w);
+        if(f==null||house<0||house>=8)return null;
+        var owner=f.sim.realms[house];
+        Bay nearest=null;
+        for(var bay:owner.warehouse.bays){
+            var pos=BlockPos.of(bay.at);
+            if(!Watch.loaded(w,pos,1)||!w.getBlockState(pos).is(Mint.GRANARY.get())||
+                    !owner.canCollect(ticket,bay)||f.watch.court.response.unsafe(pos))continue;
+            if(nearest==null||pos.distSqr(from)<BlockPos.of(nearest.at).distSqr(from))nearest=bay;
+        }
+        if(nearest==null||!owner.bind(ticket,nearest))return null;
+        f.ledger.setDirty();
+        return BlockPos.of(nearest.at);
+    }
+    static Granary.Address closest(Frontier f,Expanse.Stores owner,BlockPos origin,int item,boolean needsRoom,long avoid){
+        Granary.Address best=null;
+        double cost=Double.MAX_VALUE;
+        for(var b:owner.warehouse.bays){
+            if(b.broken||b.at==avoid)continue;
+            var pos=BlockPos.of(b.at);
+            double distance=pos.distSqr(origin);
+            if(distance>=cost||Math.abs(pos.getY()-origin.getY())>24||!Watch.loaded(f.world,pos,1))continue;
+            if(item!=0&&(needsRoom?owner.warehouse.room(owner,b,item):owner.warehouse.at(owner,b,item))<=0)continue;
+            if(!f.world.getBlockState(pos).is(Mint.GRANARY.get())||f.watch.court.response.unsafe(pos))continue;
+            var place=f.watch.court.map.sites.get(b.site);
+            if(place==null)continue;
+            best=new Granary.Address(f,owner,b,place.house());cost=distance;
+        }
+        return best;
+    }
+    static Expanse.Stores owner(Frontier f,int site){
+        var place=f.watch.court.map.sites.get(site);
+        if(place==null||place.house()>=8)return null;
+        if(site<Justice.FRONTIER)return f.sim.realms[place.house()];
+        var town=f.sim.town(site-Justice.FRONTIER);
+        return town==null||town.fallen()?null:town.local;
+    }
+    private static Granary.Address meal(ServerLevel w,Villager v){
+        var f=Watch.border(w);
+        if(f==null||!v.isAlive()||v.isRemoved()||w!=v.level())return null;
+        var s=owner(f,f.watch.court.map.localResident(v));
+        if(s==null||s.grain<1)return null;
+        return closest(f,s,v.blockPosition(),BREAD,false,0);
+    }
+    static boolean hasMeal(ServerLevel w,Villager v){return meal(w,v)!=null;}
+    static boolean takeMeal(ServerLevel w,Villager v){
+        var a=meal(w,v);
+        if(a==null)return false;
+        if(!arrived(w,v,a.pos())){
+            walk(w,v,a.pos());
+            return false;
+        }
+        if(a.store().take(a.owner(),a.bay(),BREAD,1,v.getName().getString()+" 领餐",false)!=1)return false;
+        a.f().changed();
+        return true;
+    }
+    static boolean household(ServerLevel w,Villager v,int portions){
+        var a=meal(w,v);
+        if(a==null||portions<=0||a.count(BREAD)<portions||a.owner().grain<portions)return false;
+        a.store().take(a.owner(),a.bay(),BREAD,portions,v.getName().getString()+" 育儿",false);
+        a.f().changed();
+        return true;
+    }
+    static boolean arrived(ServerLevel w,Mob v,BlockPos target){
+        return target.distToCenterSqr(v.position())<=6.25&&Watch.loaded(w,target,1)&&Granary.visible(w,v,target);
+    }
+    /** Vanilla navigation builds a square region around the actor, including
+     * an eight-block margin. Refuse to ask it for unexplored chunks. */
+    static boolean walk(ServerLevel w,Mob v,BlockPos target){
+        var nav=v.getNavigation();
+        if(!nav.isDone()&&nav.getPath()!=null&&nav.getPath().getTarget().equals(target))return true;
+        int margin=(int)v.getAttributeValue(Attributes.FOLLOW_RANGE)+8;
+        if(!Watch.loaded(w,v.blockPosition(),margin)||!Watch.loaded(w,target,1))return false;
+        var path=nav.createPath(target,1);
+        return path!=null&&path.getNodeCount()>1&&nav.moveTo(path,.85);
+    }
+    static String status(Villager v){return v.getPersistentData().getString("DragonholdTask");}
+    static boolean open(ServerLevel w,ServerPlayer p,BlockPos pos){return Granary.open(w,p,pos);}
+}
