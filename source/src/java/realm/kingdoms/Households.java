@@ -2,6 +2,8 @@ package realm.kingdoms;
 
 import java.util.*;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.GlobalPos;
+import net.minecraft.world.entity.ai.village.poi.*;
 import net.minecraft.network.chat.*;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.LivingEntity;
@@ -84,6 +86,38 @@ final class Households {
             Life.join(w,person);
             if(--seats==0)break;
         }
+    }
+    /** Inspect one completed building at a time. A citizen must have a
+     * matching trade, no existing claim and a real route into the building. */
+    static void place(Watch w){
+        var works=w.frontier.buildings;
+        var orders=works.book.orders;
+        if(orders.isEmpty())return;
+        var o=orders.get(Math.floorMod(w.world.getGameTime()/20,orders.size()));
+        if(o.phase!=Works.Phase.OPEN||o.tampered)return;
+        boolean home=o.kind==Works.Kind.HOME;
+        if(!home&&o.kind!=Works.Kind.MARKET&&o.kind!=Works.Kind.SMITH)return;
+        var at=o.plan().facility;
+        if(!Watch.loaded(w.world,at,10)||!w.nearby(at,70)||!works.plots.usable(o)||
+            works.plots.owner(o.draft())!=o.site||w.world.getPoiManager().getFreeTickets(at)<=0)return;
+        var profession=o.kind==Works.Kind.MARKET?FARMER:TOOLSMITH;
+        var memory=home?MemoryModuleType.HOME:MemoryModuleType.JOB_SITE;
+        var applicants=w.world.getEntitiesOfClass(Human.class,new AABB(at).inflate(38,6,38),
+            h->h.person!=null&&h.person.site==o.site&&h.resident()&&!h.guard()&&Life.fit(h)&&
+                h.person.sentUntil<=w.world.getGameTime()&&!h.getBrain().hasMemoryValue(memory)&&
+                (home||h.getVillagerData().getProfession()==profession)&&Watch.loaded(w.world,h.blockPosition(),40));
+        applicants.sort(Comparator.comparingDouble(a->at.distToCenterSqr(a.position())));
+        if(applicants.isEmpty())return;
+        var worker=applicants.get(Math.floorMod(w.world.getGameTime()/20,Math.min(applicants.size(),3)));
+        var path=worker.getNavigation().createPath(o.plan().origin.at(0,1,0),0);
+        if(path==null||!path.canReach())return;
+        var manager=w.world.getPoiManager();
+        var type=home?PoiType.HOME:profession.getJobPoiType();
+        if(manager.take(p->p==type,at::equals,at,1).isEmpty())return;
+        worker.getBrain().setMemory(memory,GlobalPos.of(w.world.dimension(),at));
+        if(home)worker.person.home=0;
+        else{worker.person.station=at.asLong();worker.person.workplace=o.id;}
+        w.book.setDirty();
     }
     static boolean eligible(Human h,long now){
         return h.resident()&&!h.guard()&&h.isAlive()&&!h.isBaby()&&!h.isSleeping()&&h.person!=null&&

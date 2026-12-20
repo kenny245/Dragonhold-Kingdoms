@@ -83,8 +83,9 @@ final class Parley {
         String story="";
         if(!blocked){
             Life.face(v,p);
-            if(reply==Reply.WORK&&civilian(v))story=Provision.status((Villager)v);
-            if(story==null||story.isBlank())story=Life.story(v,p);
+            if(reply==Reply.WORK)story=Life.work((Human)v,p,c);
+            else if(reply==Reply.NEWS)story=Life.news((Human)v,p,c);
+            else story=Life.story(v,p);
             if(reply==Reply.GREET&&id==0)id=PrivateTrade.remembered(v,p);
         }
         var page=new Page(session,token(),from,v.getId(),v.getUUID(),blocked?0:flags(c,p,v,at),site,

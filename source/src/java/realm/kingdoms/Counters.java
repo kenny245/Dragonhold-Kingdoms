@@ -122,6 +122,12 @@ public final class Counters {
         }
         int role=Scriptorium.trade(seller.getVillagerData().getProfession());
         if(role==0)return null;
+        if(seller instanceof Human h&&h.person!=null&&h.person.workplace>0&&w.frontier!=null){
+            var works=w.frontier.buildings;
+            var o=works.book.find(h.person.workplace);
+            if(o!=null&&o.phase==Works.Phase.OPEN&&!o.tampered&&o.site==key&&o.plan().facility.asLong()==h.person.station
+                    &&works.plots.usable(o))role|=o.kind==Works.Kind.SMITH?SMITH:FARM;
+        }
         int owner=key==0?0:place.house(),origin=owner;
         if(key>=Justice.FRONTIER){
             var town=w.frontier==null?null:w.frontier.sim.town(key-Justice.FRONTIER);
@@ -139,6 +145,18 @@ public final class Counters {
         return findResident(court.watch,pos);
     }
     private static Counter findResident(Watch watch,BlockPos pos){
+        if(watch.frontier!=null){
+            var works=watch.frontier.buildings;
+            for(var o:works.book.orders)if(o.phase==Works.Phase.OPEN&&!o.tampered&&
+                    (o.kind==Works.Kind.MARKET||o.kind==Works.Kind.SMITH)&&o.plan().facility.equals(pos)&&works.plots.usable(o)){
+                for(var who:watch.book.people.at(o.site))if(who.workplace==o.id&&
+                        watch.world.getEntity(who.id) instanceof Human h&&h.resident()&&!h.guard()&&h.isAlive()){
+                    int duty=o.kind==Works.Kind.SMITH?SMITH:FARM;
+                    return new Counter(o.site,0,0,0,duty|Scriptorium.trade(h.getVillagerData().getProfession()),h,null,null,0);
+                }
+                return null;
+            }
+        }
         var site=watch.chart.atChunk(pos.getX()>>4,pos.getZ()>>4);
         if(site!=null)return fixed(watch,site,pos);
         if(watch.frontier!=null)for(var t:watch.frontier.sim.towns){

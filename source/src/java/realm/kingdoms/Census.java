@@ -256,8 +256,11 @@ final class Census extends SavedData {
         if(tag.contains("People")){
             BookIO.require(tag,Tag.TAG_BYTE_ARRAY,"People");
             var data=BookIO.json(tag.getByteArray("People"),1,"records","sequence");
-            for(var entry:data.getAsJsonArray("records"))
-                BookIO.object(entry,"id","source","site","epoch","last","died","health");
+            for(var entry:data.getAsJsonArray("records")){
+                var p=BookIO.object(entry,"id","source","site","epoch","last","died","health","body","memory");
+                BookIO.object(p.get("body"),"energy","stamina","fatigue","pain","shock","stress","reward","lonely");
+                BookIO.object(p.get("memory"),"friends","recent");
+            }
             d.people=BookIO.JSON.fromJson(data,People.class);
             d.people.rebuild();
         }

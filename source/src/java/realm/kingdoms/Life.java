@@ -318,6 +318,56 @@ final class Life {
         if(kind!=Memories.Kind.SCOLD)who.body.pleased(serial,kind==Memories.Kind.RESCUE?160:80);
         capture(w,h);
     }
+    static String work(Human h,ServerPlayer p,Court c){
+        boolean zh=p.getLanguage().startsWith("zh");
+        if(h.isBaby())return zh?"我还在学，今天不用出工。":"I am still learning. No work for me today.";
+        if(h.guard()||h.crew()||h.person.sentUntil>c.time())return story(h,p);
+        var batch=c.watch.frontier==null?null:c.watch.frontier.ledger.harvest.carriers.get(h.getUUID());
+        if(batch!=null){
+            String contents=batch.amount()==0?"":zh?"我带着 "+batch.amount()+" 件公货。":"I am carrying "+batch.amount()+" goods. ";
+            if(batch.blocked>c.time())return contents+(zh?"路不通，等我换条路。":"My route was blocked. I need another way.");
+            if(batch.step==Harvest.UNLOAD){
+                if(batch.target==0)return contents+(zh?"正找有空位的仓库。":"I need a store with space.");
+                var at=BlockPos.of(batch.target);
+                return contents+(zh?"要送到公仓 ":"My delivery goes to ")+at.toShortString();
+            }
+            if(batch.step==Harvest.TAKE)return zh?"去粮仓领麦子，三份就能烤一块面包。":"I need three wheat from the store for each loaf.";
+            if(batch.step==Harvest.BAKE)return contents+(zh?"这一批已烤好 "+batch.baked+" 块面包。":"I have baked "+batch.baked+" loaves in this batch.");
+            if(batch.plant!=0)return contents+(zh?"刚收完一株，还得补种。":"I have just harvested a crop and need to replant.");
+            if(batch.target!=0)return contents+(zh?"下一处活在 ":"Next stop ")+BlockPos.of(batch.target).toShortString();
+            if(batch.amount()>0)return contents+(zh?"装满就交仓。":"I will deliver when I have a full load.");
+            if(h.getVillagerData().getProfession()==net.minecraft.world.entity.npc.VillagerProfession.BUTCHER)
+                return zh?"炉子空着，等仓里有麦再开工。":"I am waiting for wheat to reach the store.";
+        }
+        var post=Streets.address(h,false);
+        if(post!=null)return (zh?"我的工位在 ":"I work at ")+post.toShortString()+
+            (zh?"。路上碰到我也能买卖。":". We can trade out here too.");
+        return story(h,p);
+    }
+    static String news(Human h,ServerPlayer p,Court c){
+        var who=h.person;
+        boolean zh=p.getLanguage().startsWith("zh");
+        var recent=who.memory.recent;
+        for(int i=recent.size()-1;i>=0;i--){
+            var event=recent.get(i);
+            if(event.at<c.time()-48000)break;
+            switch(event.kind){
+                case ALARM,WARNING,HURT -> {
+                    if(!event.firsthand||event.other==null)return zh?"听到了警报，没看清是谁。":"I heard the alarm. I did not see who was responsible.";
+                    return zh?"我亲眼见到有人动手。那条路还得当心。":"I saw an attack. Take care on that road.";
+                }
+                case RESCUE,GIFT,ASSIST -> {
+                    if(p.getUUID().equals(event.other))return zh?"上回你来帮忙的事，我还记着。":"I remember when you stopped to help me.";
+                    return zh?"前阵子有人帮了我一把。":"Someone gave me a hand recently.";
+                }
+                case WORK -> {return zh?"上一趟货已经交仓，仓里有收据。":"My last delivery was received. The store has the receipt.";}
+                case CHILD -> {return zh?"家里添了孩子，得多备些吃的。":"There is a new child in our family. We need meals to spare.";}
+                case SOOTHE -> {return zh?"有人陪我说了会儿话，心里踏实多了。":"A quiet conversation helped me settle down.";}
+                default -> {}
+            }
+        }
+        return zh?"这两天没碰到什么大事。":"I have nothing unusual to report.";
+    }
     static String story(LivingEntity e,ServerPlayer p){
         if(!managed(e))return "";
         var h=(Human)e;var who=h.person;var b=who.body;
@@ -339,7 +389,8 @@ final class Life {
         else if(h.crew())line=zh?h.assignmentText():"I am on assignment.";
         else if(h.day.action==Temper.Act.BUILD||who.sentUntil>e.level.getGameTime())line=zh?"工地那边还等着我。":"I am expected at the building site.";
         else if(b.tired||b.sleepy)line=zh?"得歇一歇，等会儿再干活。":"A short rest and I can get back to work.";
-        else if(h.day.action==Temper.Act.WORK)line=zh?"我得接着干活了。":"I should get back to work.";
+        else if(h.day.action==Temper.Act.WORK||h.day.action==Temper.Act.TALK&&h.day.interrupted==Temper.Act.WORK)
+            line=zh?"手里还有活。找我买卖，还是问问近况？":"Still on duty. Are you here to trade, or to talk?";
         else line=zh?"我出来走走，看看街上有谁。":"I am out for a walk to see who is about.";
         return first+line;
     }
