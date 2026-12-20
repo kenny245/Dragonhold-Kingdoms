@@ -42,6 +42,7 @@ public final class PeopleVisit {
     static void key(int key){var screen=mc.screen;screen.keyPressed(key,0,0);screen.keyReleased(key,0,0);}
     static void finish(boolean ok){
         finished=true;
+        try{cut();}catch(Exception ex){ex.printStackTrace();ok=false;}
         if(mc.level!=null){mc.level.disconnect();mc.clearLevel();}
         log((ok?"PASS ":"FAIL ")+mode);mc.stop();
     }
@@ -54,7 +55,123 @@ public final class PeopleVisit {
         field.setAccessible(true);
         return (TradeView)field.get(mc.screen);
     }
-    @SubscribeEvent public static void paint(TickEvent.RenderTickEvent e){if(e.phase==TickEvent.Phase.END)frames++;}
+    private static EvidenceEncoder camera;
+    private static long nextFrame,beginTick;
+    private static final List<Long> samples=new ArrayList<>();
+    private static int taken;
+    @SubscribeEvent public static void measure(TickEvent.ServerTickEvent e){
+        if(e.phase==TickEvent.Phase.START)beginTick=System.nanoTime();
+        else if(beginTick!=0&&samples.size()<30000)samples.add(System.nanoTime()-beginTick);
+    }
+    @SubscribeEvent public static void paint(TickEvent.RenderTickEvent e){
+        if(e.phase!=TickEvent.Phase.END)return;
+        frames++;
+        if(camera!=null&&System.nanoTime()>=nextFrame){
+            try{
+                camera.write(mc.getMainRenderTarget());
+                nextFrame=Math.max(nextFrame+50000000L,System.nanoTime()-50000000L);
+            }catch(Exception ex){throw new IllegalStateException(ex);}
+        }
+    }
+    static void record(String name)throws Exception{
+        if(camera!=null)throw new IllegalStateException("capture already active");
+        camera=new EvidenceEncoder(mc.getMainRenderTarget(),name,20);
+        nextFrame=System.nanoTime();
+    }
+    static void cut()throws Exception{
+        var prior=camera;camera=null;if(prior!=null)prior.close();
+    }
+    static void survey(ServerPlayer p){
+        var c=Watch.court(p.serverLevel());var f=c.watch.frontier;
+        var locals=c.watch.book.people.at(0);
+        long babies=locals.stream().filter(h->h.first!=null).count();
+        long friendships=locals.stream().filter(h->h.memory.friends.stream().anyMatch(b->b.trust>=2)).count();
+        var arrivals=locals.stream().filter(h->h.source.startsWith("district/")).count();
+        log("town t="+c.time()+" original/staff="+(locals.size()-babies-arrivals)+"/"+arrivals+
+            " children="+babies+" trusted="+friendships+" routes="+c.watch.streets.paths+" deferred="+c.watch.streets.denied+
+            " food="+f.sim.realms[0].grain);
+    }
+    private static void film()throws Exception{
+        var bin=new BlockPos(-111,71,101);
+        if(step==1&&mc.screen==null&&ticks>100&&Gazette.client!=null){
+            mc.options.hideGui=true;mc.player.getInventory().selected=8;
+            server(p->{
+                var f=Watch.border(p.serverLevel());
+                check(f!=null&&f.sim.realms[0].stone>=54&&f.sim.realms[0].grain>=88,"saved deliveries not restored");
+                survey(p);
+                go(p,-168.5,13,-26.5,90);
+            });next(2);
+        }else if(step==2&&ticks>75){record("mine");next(3);}
+        else if(step==3&&ticks>196){
+            cut();server(p->{trace(p,"mine after reopening");go(p,-111.5,71,99.5,128);});next(4);
+        }else if(step==4&&ticks>72){record("field");next(5);}
+        else if(step==5&&ticks>315){
+            cut();server(p->{trace(p,"harvest");p.teleportTo(p.serverLevel(),-108.5,71,101.5,90,27);});next(6);
+        }else if(step==6&&ticks>41){record("store");next(7);}
+        else if(step==7&&ticks>30){
+            mc.options.hideGui=false;
+            var point=net.minecraft.world.phys.Vec3.atCenterOf(bin).add(.5,0,0);
+            mc.gameMode.useItemOn(mc.player,InteractionHand.MAIN_HAND,new net.minecraft.world.phys.BlockHitResult(point,Direction.EAST,bin,false));
+            next(8);
+        }else if(step==8&&ticks>42&&mc.screen instanceof net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?>){
+            var menu=mc.player.containerMenu;
+            shot("store-open");int found=-1;
+            for(int j=0;j<54;j++)if(menu.getSlot(j).getItem().is(Items.WHEAT)){found=j;break;}
+            check(found>=0,"no wheat present at this branch");
+            taken=menu.getSlot(found).getItem().getCount();
+            mc.gameMode.handleInventoryMouseClick(menu.containerId,found,0,net.minecraft.world.inventory.ClickType.QUICK_MOVE,mc.player);
+            next(9);
+        }else if(step==9&&ticks>38){
+            var menu=mc.player.containerMenu;
+            int slot=-1;
+            for(int j=54;j<90;j++)if(menu.getSlot(j).getItem().is(Items.WHEAT)){slot=j;break;}
+            check(slot>=0&&menu.getSlot(slot).getItem().getCount()==taken,"client inventory transfer");
+            shot("wheat-withdrawn");log("Owner removed "+taken+" wheat from real container");
+            server(p->{
+                var store=Granary.at(Watch.border(p.serverLevel()),bin);
+                log("server withdrew: pack="+p.getInventory().countItem(Items.WHEAT)+" shelf="+store.count(Warehouse.WHEAT));
+                check(p.getInventory().countItem(Items.WHEAT)==taken,"server inventory transfer");
+            });next(10);
+        }else if(step==10&&ticks>20){
+            var menu=mc.player.containerMenu;
+            for(int j=54;j<90;j++)if(menu.getSlot(j).getItem().is(Items.WHEAT)){
+                mc.gameMode.handleInventoryMouseClick(menu.containerId,j,0,net.minecraft.world.inventory.ClickType.QUICK_MOVE,mc.player);break;
+            }
+            next(11);
+        }else if(step==11&&ticks>35){
+            shot("wheat-returned");cut();mc.player.closeContainer();
+            server(p->{check(p.getInventory().countItem(Items.WHEAT)==0,"returned only once");
+                trace(p,"after real chest");go(p,-12.5,71,9.5,-4);});next(12);
+        }else if(step==12&&ticks>85){mc.options.hideGui=true;record("plaza");next(13);}
+        else if(step==13&&ticks>230){cut();mc.options.hideGui=false;server(PeopleVisit::survey);next(14);}
+        else if(step==14&&ticks>25){
+            desk();next(15);
+        }else if(step==15&&ticks>24&&page("Regency")){
+            shot("overview");key(52);next(16);
+        }else if(step==16&&ticks>24&&page("Regency")){
+            shot("roll");key(51);next(17);
+        }else if(step==17&&ticks>25&&page("Planner")){
+            shot("new-plan");mc.screen.onClose();next(18);
+        }else if(step==18&&ticks>12){
+            if(mc.screen!=null){mc.screen.onClose();return;}
+            server(p->{survey(p);samples.clear();});next(19);
+        }else if(step==19){
+            if(ticks%600==0)server(PeopleVisit::survey);
+            if(ticks==3500){
+                shot("social");
+                server(p->{
+                    survey(p);
+                    var sorted=samples.stream().sorted().toList();
+                    int size=sorted.size();
+                    if(size>0)log("measured "+size+" server ticks us p50="+sorted.get(size/2)/1000+" p95="+sorted.get(size*95/100)/1000+
+                        " p99="+sorted.get(size*99/100)/1000+" peak="+sorted.get(size-1)/1000+" over50ms="+sorted.stream().filter(v->v>50000000).count());
+                    try{Files.write(dir.resolve("server-tick-ns.txt"),samples.stream().map(Object::toString).toList());}
+                    catch(Exception e){throw new IllegalStateException(e);}
+                });next(20);
+            }
+        }else if(step==20&&ticks>15)finish(true);
+        if(step>=7&&step<=18&&ticks>220){shot("film-issue");throw new AssertionError("film step "+step+" "+mc.screen);}
+    }
 
     private static final Map<UUID,BlockPos> start=new HashMap<>();
     private static int walked;
@@ -229,7 +346,7 @@ public final class PeopleVisit {
                   "disposable prepared world required");
             if(mc.getOverlay()!=null||frames<ready)return;
             ticks++;
-            if(mode.equals("supply")?ticks>2900:ticks>1100||!mode.equals("ui")&&step==4&&ticks>120){
+            if(mode.equals("film")?ticks>3900:mode.equals("supply")?ticks>2900:ticks>1100||!mode.equals("ui")&&step==4&&ticks>120){
                 shot("blocked");throw new IllegalStateException("timeout "+step+" "+mc.screen);
             }
             if(job!=null){if(!job.isDone())return;job.join();job=null;}
@@ -238,6 +355,7 @@ public final class PeopleVisit {
             }
             if(mc.player==null||mc.level==null)return;
             if(mode.equals("supply")){supply();return;}
+            if(mode.equals("film")){film();return;}
             if(mode.equals("ui")&&step>=2){ui();return;}
             if(step==1&&mc.screen==null&&ticks>70&&Gazette.client!=null){
                 server(p->{go(p,9.5,71,9.5,0);});next(2);

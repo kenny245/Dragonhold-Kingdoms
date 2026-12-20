@@ -18,7 +18,7 @@ def compile_visit(probe="PeopleVisit"):
     dev=CACHE/'main-dev.jar'
     with tempfile.TemporaryDirectory(dir=CACHE) as tmp:
         d=Path(tmp)
-        quiet.compile_to([here/(probe+'.java')],d/'classes',[dev,*setup()])
+        quiet.compile_to([here/(probe+'.java'),here/'EvidenceEncoder.java'],d/'classes',[dev,*setup()])
         quiet.pack(d/'classes',d/'visit-dev.jar')
         remap(d/'visit-dev.jar',CACHE/'visit.jar','named','srg',CACHE/'forge.jar',CACHE/'official.jar',dev)
 def launch(mode,save):
@@ -37,7 +37,7 @@ def launch(mode,save):
     assert jar.read_bytes()==(CACHE/JAR).read_bytes()
     with zipfile.ZipFile(jar,'a') as z,zipfile.ZipFile(CACHE/'visit.jar') as probe:
         for name in probe.namelist():
-            assert name.startswith('realm/kingdoms/'+probe_name) and name not in z.namelist()
+            assert name.startswith(('realm/kingdoms/'+probe_name,'realm/kingdoms/EvidenceEncoder')) and name not in z.namelist()
             put(z,name,probe.read(name))
     j=json.loads((INST/(profile+'.json')).read_text('utf8'))
     jars=[]
@@ -60,6 +60,9 @@ def launch(mode,save):
         if chr(36)+'{' in v:raise ValueError(v)
         return v.replace('\\','/')
     args=['-Ddk.sandbox='+desk.as_posix(),'-Ddk.stage='+mode,'-Xms384M','-Xmx3744M','-XX:ActiveProcessorCount=3','-Dfile.encoding=UTF-8','-Dfml.earlyprogresswindow=false','-Dforge.logging.console.level=info','-Djava.net.preferIPv4Stack=true','-Dhttps.proxyHost=127.0.0.1','-Dhttps.proxyPort=9','-Dhttp.proxyHost=127.0.0.1','-Dhttp.proxyPort=9','-Dsun.net.client.defaultConnectTimeout=1600','-Dsun.net.client.defaultReadTimeout=1600']
+    if mode=='film':
+        import imageio_ffmpeg
+        args+=['-Drealm.encoder='+Path(imageio_ffmpeg.get_ffmpeg_exe()).as_posix(),'-Drealm.media='+desk.as_posix()]
     args+=[expand(x) for x in j['arguments']['jvm'] if isinstance(x,str)]
     args+=[j['mainClass']]+[expand(x) for x in j['arguments']['game'] if isinstance(x,str)]+['--width','1280','--height','720']
     (desk/'client.args').write_text('\n'.join('"'+x+'"'for x in args),encoding='utf8')
