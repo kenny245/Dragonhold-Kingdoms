@@ -6,7 +6,7 @@ import nbtlib as nbt
 
 ROOT=Path(__file__).resolve().parents[2]
 sys.path.insert(0,str(ROOT/'tools'))
-from citizens import audit, HUMAN, VILLAGER, MARKET_EDITION
+from citizens import audit, entities, identifier, nested, HUMAN, VILLAGER, MARKET_EDITION
 from prepare_citizens import prepare, manifest
 
 LAB=ROOT/'.build/history'
@@ -45,10 +45,12 @@ def fixture(world,version,edition):
         nbt.File({'data':body}).save(data/'dragonkingdoms.dat',gzipped=True)
     save(people)
     market(data/'dragonkingdoms_market.dat',edition)
-    def entities(kinds):
+    def entities(kinds,legacy=False):
         villagers=[]
         for n,kind in enumerate(kinds,1):
             evidence=nbt.Compound(DragonholdHome=nbt.Int(120),DragonholdSite=nbt.Int(10)) if n==1 else nbt.Compound()
+            if legacy and n==1:
+                del evidence['DragonholdHome']
             villagers.append(nbt.Compound(id=nbt.String(kind),UUID=nbt.IntArray([0,0,0,n]),Health=nbt.Float(20),
                 Age=nbt.Int(-110 if n==3 else 0),ForgeData=evidence,
                 VillagerData=nbt.Compound(profession=nbt.String('minecraft:farmer'))))
@@ -86,6 +88,19 @@ def transition(tmp,version,edition):
     assert manifest(target)==manifest(work/'again')
     assert [k for k,v in before.items() if manifest(target)[k]!=v]==['entities/r.0.0.mca']
     denied=work/'deny'
+    for path in [source/'level.dat',source/'data/dragonkingdoms.dat']:
+        full=path.read_bytes()
+        for cut in (1,4,8):
+            path.write_bytes(full[:-cut])
+            reject(source,denied,'Incomplete or corrupt')
+        path.write_bytes(full)
+    guard=source/'data/dragonhold.guard'
+    guard.write_bytes(b'')
+    reject(source,denied,'world seed')
+    guard.unlink()
+    entities([VILLAGER,HUMAN,HUMAN,VILLAGER],legacy=True)
+    assert audit(source)['counts']=={'ready':1,'human':2}
+    assert prepare(source,work/'legacy')==(1,{'human':3})
     save(people+[people[0]])
     reject(source,denied,'duplicate person')
     save(people+[profile(8,'district/forge/1',0)])
@@ -146,9 +161,21 @@ def city(tmp,old,converted):
     assert lhs.getvalue()==rhs.getvalue()
     assert prepare(converted,tmp/'again')==(0,{'human':84}) and manifest(tmp/'again')==prior
     assert manifest(old)==source and manifest(converted)==prior
+    def private_villagers(world):
+        private={}
+        for path in world.glob('entities/r.*.*.mca'):
+            for _,chunk in entities(path.read_bytes()):
+                for tag,_ in nested(chunk['Entities']):
+                    if tag['id']==VILLAGER and identifier(tag['UUID']) not in before['people']:
+                        data=io.BytesIO()
+                        tag.write(data)
+                        private[identifier(tag['UUID'])]=data.getvalue()
+        return private
+    private=private_villagers(old)
+    assert len(private)==11 and private==private_villagers(target)
     def checksum(data):
         return hashlib.sha256(json.dumps(data,sort_keys=True,separators=(',',':')).encode()).hexdigest()
-    proof=dict(data_version=before['version'],ready=84,human=84,repeated_conversions=0,
+    proof=dict(data_version=before['version'],ready=84,human=84,repeated_conversions=0,private_villagers_unchanged=len(private),
         original_manifest=checksum(source),converted_manifest=checksum(fresh),reference_manifest=checksum(prior),
         files=len(source),changed_files=[name for name in source if source[name]!=fresh[name]],
         reference_title_changed=renamed,all_other_data_identical=True,no_input_modified=True)
