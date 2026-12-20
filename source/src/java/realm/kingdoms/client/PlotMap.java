@@ -51,7 +51,7 @@ final class PlotMap {
         x+=wx-worldX(a);z+=wz-worldZ(b);dirty=true;
     }
     private static int tile(int x,int z){
-        var world=Minecraft.getInstance().level();
+        var world=Minecraft.getInstance().level;
         if(world==null||!world.hasChunkAt(new BlockPos(x,0,z)))return 0xff244348;
         int y=world.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,x,z)-1;
         var p=new BlockPos(x,y,z);var s=world.getBlockState(p);
@@ -64,7 +64,7 @@ final class PlotMap {
         return 0xff797564;
     }
     private void terrain(GuiGraphics g){
-        long now=Minecraft.getInstance().level().getGameTime();
+        long now=Minecraft.getInstance().level.getGameTime();
         if(dirty||now-painted>=30){
             painted=now;dirty=false;
             for(int a=0;a<72;a++)for(int b=0;b<49;b++)terrain[b*72+a]=tile(worldX(X+2+a*4),worldZ(Y+2+b*4));

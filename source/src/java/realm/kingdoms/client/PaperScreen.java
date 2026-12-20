@@ -90,13 +90,17 @@ abstract class PaperScreen extends Screen {
     }
     private void click(Button button){clearFocus();Compass.turn();button.action.run();}
     @Override public boolean mouseClicked(double x,double y,int key){
+        if(key>1&&Compass.key!=null&&Compass.key.matchesMouse(key)){onClose();return true;}
         if(key==0)for(var b:buttons)if(b.contains(px(x),py(y))){click(b);return true;}
         return super.mouseClicked(x,y,key);
     }
     @Override public void mouseMoved(double x,double y){focus=-1;}
+    void focusStep(int by){
+        if(!buttons.isEmpty())focus=Math.floorMod(focus<0?(by<0?buttons.size()-1:0):focus+by,buttons.size());
+    }
     @Override public boolean keyPressed(int key,int scan,int mods){
         if(key==GLFW.GLFW_KEY_TAB&&!buttons.isEmpty()){
-            focus=Math.floorMod(focus<0?(hasShiftDown()?buttons.size()-1:0):focus+(hasShiftDown()?-1:1),buttons.size());return true;
+            focusStep(hasShiftDown()?-1:1);return true;
         }
         if(key==GLFW.GLFW_KEY_ENTER||key==GLFW.GLFW_KEY_KP_ENTER||key==GLFW.GLFW_KEY_SPACE){
             if(!held&&focus>=0&&focus<buttons.size())click(buttons.get(focus));held=true;return true;

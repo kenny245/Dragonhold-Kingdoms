@@ -42,7 +42,7 @@ final class BuildingChecks {
     void arrive(BlockPos p){worker.moveTo(p.getX()+.5,p.getY(),p.getZ()+.5,0,0);}
     void run(int ticks){
         long now=s.w.getGameTime();
-        for(int i=5;i<=ticks;i+=5){s.tableTime(now+i);b.step(now+i);}
+        for(int i=1;i<=ticks;i++){s.tableTime(now+i);b.step(now+i);}
     }
     Draft plan(Kind k,int dx,int dz,int facing){return new Draft(k,X+dx,Y,Z+dz,facing,1,100,0);}
     Order sign(Draft d){
@@ -51,6 +51,31 @@ final class BuildingChecks {
         int id=b.book.next;var result=b.sign(s.hero,d);
         s.ok(result==OK,"order "+id+" signed, got "+result);
         return b.book.find(id);
+    }
+    void reports(){
+        var wire=new net.minecraft.network.FriendlyByteBuf(io.netty.buffer.Unpooled.buffer());
+        int number=0;
+        try{
+            for(var book:CivicWire.Book.values()){
+                var q=new CivicWire.Query(++number,book,-1,0,0);
+                q.write(wire);
+                s.ok(wire.readableBytes()==14&&CivicWire.Query.read(wire).equals(q),"bounded roll query");
+                var report=CivicWire.read(s.hero,q);
+                s.ok(report!=null&&report.allowed(),"owner in civic report");
+                report.write(wire);
+                s.ok(wire.readableBytes()<=5120&&CivicWire.Page.read(wire).equals(report),"bounded roll reply");
+                if(book==CivicWire.Book.PEOPLE)s.ok(report.rows().stream().anyMatch(r->r.entity()==worker.getId()),"worker on the roll");
+                if(book==CivicWire.Book.STORES)s.ok(report.rows().stream().anyMatch(r->r.where().equals(depot)),"actual depot on the roll");
+                if(book==CivicWire.Book.RECEIPTS)s.ok(report.total()>0&&report.rows().size()<=CivicWire.SIZE,"actual flow entries");
+            }
+            var old=s.c.book.ruler;
+            try{
+                s.c.book.ruler=UUID.randomUUID();
+                var q=new CivicWire.Query(89,CivicWire.Book.STORES,-1,0,0);
+                var page=CivicWire.read(s.hero,q);
+                s.ok(!page.allowed()&&page.rows().isEmpty()&&page.active()==0,"outgoing ruler has no private ledger");
+            }finally{s.c.book.ruler=old;}
+        }finally{wire.release();}
     }
     void signatures(){
         var d=plan(Kind.GRANARY,0,0,0);
@@ -150,7 +175,16 @@ final class BuildingChecks {
                 s.ok(b.plots.removable(o).reason()==IN_USE,"cannot dismantle stocked depot");
             }
             if(k==Kind.MILL)s.ok(r.warehouse.mills.contains(facility.asLong()),"mill active");
-            if(k==Kind.HOME)s.ok(s.w.getBlockState(facility).is(Blocks.ORANGE_BED),"placed bed");
+            if(k==Kind.HOME){
+                s.ok(s.w.getBlockState(facility).is(Blocks.ORANGE_BED),"placed bed");
+                var expansion=new Draft(k,d.x(),d.y(),d.z(),d.turn(),1,100,o.id);
+                arrive(depot.north());var second=sign(expansion);run(10);arrive(second.plan().stand);run(360);
+                s.ok(second.phase==Phase.OPEN&&Works.facilities(s.w,0,k).size()==2,"second bed accepted");
+                s.ok(b.remove(o)==UPGRADE,"base protected while extension active");
+                s.ok(b.remove(second)==OK,"empty extension can be dismantled");
+                int stock=r.wood;run(300);
+                s.ok(second.phase==Phase.REMOVED&&r.wood==stock&&Works.facilities(s.w,0,k).size()==1,"one intact bed and no spurious refund");
+            }
             if(k==Kind.SMITH){
                 var part=o.plan().parts.get(10);
                 x.take(part.pos());x.place(part.pos(),part.state());
@@ -160,7 +194,7 @@ final class BuildingChecks {
         say("BLD-05 six real structures and road, deposit 4 wheat, verified bed, mill and protected replacement");
     }
     static void run(Scenario s)throws Exception{
-        var x=new BuildingChecks(s);x.signatures();x.placement();x.facilities();
+        var x=new BuildingChecks(s);x.signatures();x.placement();x.facilities();x.reports();
         var tag=x.b.f.ledger.save(new CompoundTag());
         var n=Register.read(tag);s.ok(n.orders.size()==x.b.book.orders.size(),"retained orders");
         var raw=tag.getByteArray("Construction");raw[0]=0;tag.putByteArray("Construction",raw);

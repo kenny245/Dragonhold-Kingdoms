@@ -16,7 +16,7 @@ import static realm.kingdoms.Decree.Action.*;
 public final class Council extends Screen {
     private record Button(int x,int y,int w,int h,Runnable click){}
     private final List<Button> buttons=new ArrayList<>();
-    private final FrontierBook back;
+    private final Screen back;
     private int house,town,person,ox,oy,mx,my,tab,confirm;
     private static final int LEVY=50,SUPPORT_GRAIN=20;
     private int focus=-1;
@@ -29,8 +29,8 @@ public final class Council extends Screen {
     private float scale;
     private String tip="";
 
-    Council(FrontierBook back,int realm,int place){this(back,realm,place,0,0);}
-    Council(FrontierBook back,int realm,int place,int member,int initialTab){
+    Council(Screen back,int realm,int place){this(back,realm,place,0,0);}
+    Council(Screen back,int realm,int place,int member,int initialTab){
         super(Component.literal(ui("court.title")));
         this.back=back;house=realm;town=place;person=member;tab=initialTab;
     }
@@ -229,7 +229,7 @@ public final class Council extends Screen {
         }
         if(town!=0)button(g,19,230,166,ui(target==128+town?"court.cancel":"court.track"),
             target==128+town?OakTheme.Tone.COPPER:OakTheme.Tone.SKY,target==128+town,()->{
-            if(back!=null)back.guide(town);
+            if(back instanceof FrontierBook atlas)atlas.guide(town);
             else{target=target==128+town?-1:128+town;turn();}
         });
     }

@@ -68,7 +68,7 @@ public final class Works {
         boolean valid(){
             var d=draft();
             if(edition!=Building.EDITION||signer==null||id<=0||id>1_000_000||site<0||site>255||revision<0||
-                parent>=id||kind.town()&&phase!=Phase.DRAFT||phase==null||why==null||crew==null||crew.size()>hands||priority<0||priority>2||
+                parent>=id||kind.town()&&phase!=Phase.DRAFT&&phase!=Phase.CANCELLED||phase==null||why==null||crew==null||crew.size()>hands||priority<0||priority>2||
                 crew.contains(null)||crew.size()!=new HashSet<>(crew).size()||cursor<0||cursor>(kind.town()?0:plan().parts.size())||
                 work<0||wood<0||wood>d.wood()||stone<0||stone>d.stone())return false;
             if((phase==Phase.DRAFT||phase==Phase.RESERVED||phase==Phase.CANCELLED||phase==Phase.REMOVED||

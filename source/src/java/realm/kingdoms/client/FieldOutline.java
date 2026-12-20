@@ -16,7 +16,7 @@ public final class FieldOutline {
     @SubscribeEvent public static void render(RenderLevelStageEvent event){
         if(event.getStage()!=RenderLevelStageEvent.Stage.AFTER_PARTICLES)return;
         var mc=Minecraft.getInstance();
-        if(!(mc.screen instanceof Planner planner)||mc.level()==null||mc.player==null)return;
+        if(!(mc.screen instanceof Planner planner)||mc.level==null||mc.player==null)return;
         var plan=planner.ghost();
         if(plan==null||plan.entry.distToCenterSqr(mc.player.position())>128*128)return;
         var pose=event.getPoseStack();var camera=event.getCamera().getPosition();
