@@ -111,7 +111,7 @@ public final class ForgeCheck {
         check(opened.status()==TradeStatus.OK,"openResident "+opened.status());
         var menu=opened.view();
         int line=-1;
-        // Bread is a licensed retail product in all three releases. The
+        // Bread is a licensed retail product in all supported writers. The
         // former village-only wheat quote is no longer a farmer entitlement.
         for(int i=0;i<menu.rows().size();i++)if(menu.rows().get(i).id().equals("buy_bread"))line=i;
         check(line>=0,"farmer bread offer "+menu.rows().stream().map(r->r.id()).toList());
