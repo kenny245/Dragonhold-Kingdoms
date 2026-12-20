@@ -142,21 +142,21 @@ public final class Human extends Villager implements Uniform {
         return rival>=0&&order.job==GuardOrder.Job.POST&&!Watch.foes(level,house(),rival);
     }
     void reviewOpponent(){
-        if(getTarget() instanceof Human former&&former.guard()&&!opponent(former)){
+        if((Human.guard(getTarget())||getTarget() instanceof Player)&&!opponent(getTarget())){
             setTarget(null);stopUsingItem();navigation.stop();stuck=0;
         }
     }
     @Override public boolean isAlliedTo(Entity other){
         if(!guard())return super.isAlliedTo(other);
         if(other instanceof Human r&&r.guard())return !Watch.foes(level,house(),r.house());
-        if(other instanceof Player p)return house()!=Crown.WOLVES&&!order.permitted(this,p);
+        if(other instanceof Player p)return house()!=Crown.WOLVES&&!order.permitted(this,p)&&!FieldCommand.combatant(this,p);
         return super.isAlliedTo(other);
     }
     // One predicate for acquisition, pursuit, melee and arrows in flight.
     boolean opponent(Entity e){
         if(!guard()||e==this||!e.isAlive()||e.isRemoved()||e.level!=level)return false;
         if(e instanceof Human r&&r.guard())return Watch.foes(level,house(),r.house());
-        if(e instanceof Player p)return house()!=Crown.WOLVES?order.permitted(this,p):!p.isCreative()&&!p.isSpectator()
+        if(e instanceof Player p)return house()!=Crown.WOLVES?order.permitted(this,p)||FieldCommand.combatant(this,p):!p.isCreative()&&!p.isSpectator()
                 &&!p.isPassenger()&&Math.max(Math.abs(p.getX()),Math.abs(p.getZ()))>475;
         if(house()==Crown.WOLVES||!(e instanceof Mob)||e instanceof net.minecraft.world.entity.npc.AbstractVillager
                 ||super.isAlliedTo(e))return false;
@@ -183,7 +183,7 @@ public final class Human extends Villager implements Uniform {
     @Override public boolean doHurtTarget(Entity victim){return opponent(victim)&&super.doHurtTarget(victim);}
     @Override public void setTarget(LivingEntity t){super.setTarget(t!=null&&opponent(t)?t:null);}
     private boolean nearRoute(Entity e){
-        if(e instanceof Player p&&house()!=Crown.WOLVES)return order.permitted(this,p);
+        if(e instanceof Player p&&house()!=Crown.WOLVES&&order.permitted(this,p))return true;
         double leash=sortie?53:27;
         return start.distToCenterSqr(e.position())<=leash*leash||end.distToCenterSqr(e.position())<=leash*leash;
     }

@@ -91,6 +91,7 @@ final class Ledger extends SavedData {
                 "absent","duty","stage","origin","goal","result","personal","station","attack","passed","homeVia","members");
             for(var point:List.of("origin","goal","via","diversion","change"))if(e.has(point))
                 BookIO.object(e.get(point),"kind","key","owner","seal","x","y","z","name");
+            if(e.has("order"))Expedition.Signal.valueOf(e.get("order").getAsString());
             var seats=e.getAsJsonArray("members");
             if(seats.size()>Expedition.SIZE)throw new IllegalStateException("Overfull expedition");
             for(var entry:seats)BookIO.object(entry,"person","name","post","role","group","arrows","health","fate","injured","confirmed");
@@ -246,6 +247,7 @@ final class Ledger extends SavedData {
         }
         for(var b:raw.getAsJsonArray("wars")){
             BookIO.object(b,"id","attacker","defender","destination","start","arrival","finish","force","local","gone","foes");
+            if(edition>=Expanse.ARMY_EDITION)BookIO.object(b,"marchId","provisions","lastWitness");
             if(roster)BookIO.object(b,"chargedA","chargedD","posts","deadMask","vitality");
         }
         for(var j:raw.getAsJsonArray("journeys")){

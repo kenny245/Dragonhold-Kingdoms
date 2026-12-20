@@ -135,7 +135,16 @@ final class MarchDesk {
                 if(m.diplomacy.canDeclare(m,declaration)!=Diplomacy.Result.OK)plan.result=Result.RIGHTS;
             }
             if(!f.watch.wildEnabled())plan.result=Result.PEACE;
-        }else if(target!=null&&source==null)plan.result=Result.NO_TROOPS;
+        }else if(target!=null&&(source==null||!source.place.supply())){
+            plan.result=Result.NO_TROOPS;
+            if(target.point.kind==Kind.TOWN&&target.point.owner>0&&options.duty()==Duty.SIEGE&&
+                m.town(target.point.key).facilities()>=2&&f.watch.wildEnabled()){
+                declaration=m.diplomacy.preview(m,target.point.owner);
+                if(m.diplomacy.canDeclare(m,declaration)==Diplomacy.Result.OK){
+                    plan.to=target.point;plan.result=Result.DECLARE;
+                }
+            }
+        }
         return new Quote(plan,current,points,List.copyOf(groups),people,free,stock,risk,declaration);
     }
     private Expedition report(int id){

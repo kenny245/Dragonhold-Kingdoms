@@ -100,6 +100,9 @@ public final class Expanse {
             return total;
         }
         public int physical(int role){return amount(role)+held(role);}
+        boolean reservedRations(String ticket,int amount){
+            return amount>0&&Arrays.equals(reserved.get(ticket),new int[]{amount,0,0});
+        }
         private boolean enough(int food,int timber,int rock){
             return food>=0&&timber>=0&&rock>=0&&food<=grain&&timber<=wood&&rock<=stone;
         }
@@ -937,7 +940,8 @@ public final class Expanse {
         for(int k=0;k<7;k++){
             int a=1+(first+k-1)%7;
             Realm r=realms[a];
-            if(r.peace>turn||r.men-army.mobilized(a)<9||r.grain<34||r.treasury<9||count(a)>6)continue;
+            int free=r.men-army.mobilized(a);
+            if(r.peace>turn||free<9||r.grain<34||r.treasury<9||count(a)>6)continue;
             int ax=0,az=0,best=24,range=0;
             Town target=null;
             for(Town victim:towns){
@@ -962,7 +966,7 @@ public final class Expanse {
             if(target==null)continue;
             var b=new Battle();b.id=nextWar++;b.attacker=a;b.defender=target.occupier;b.destination=target.id;
             b.x=ax;b.z=az;b.start=turn;b.arrival=turn+ASSEMBLY+range/MARCH;b.finish=b.arrival+SIEGE_DURATION;
-            b.force=Math.min(r.men-army.mobilized(a),Math.min(17,5+r.men/2));r.spend(4,7,"军费 "+target.name);
+            b.force=Math.min(free,Math.min(17,5+free/2));r.spend(4,7,"军费 "+target.name);
             // The local roll includes the standing town watch as well as royal levies.
             b.local=Math.min(15,realms[b.defender].men/3+target.standing());
             b.woodUsed=Math.min(12,r.wood);b.stoneUsed=Math.min(8,r.stone);

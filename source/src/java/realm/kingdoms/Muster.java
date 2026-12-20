@@ -189,6 +189,7 @@ final class Muster {
     // changes. A later death of that body cannot deplete its successor.
     boolean ended(Human u){
         if(u.campaign==0){
+            if(f.field.stationEnded(u))return true;
             if(f.field.away(u))return false;
             if(u.slot<2000||u.slot>=2500)return false;
             var town=f.sim.town((u.slot-2000)/8);
@@ -246,6 +247,10 @@ final class Muster {
         if(watch.spawn(owner,i==0?0:1+(i-1)%2,slot,start,end,true,r->{
             r.campaign=b.id;r.company=side;r.member=i;r.route=!gate;r.orderExpiry=w.getGameTime()+65;
             restore(b,r,side,i);
+            if(side==0&&b.marchId>0){
+                var e=f.sim.army.mission(b.marchId);
+                if(e!=null)r.arrows=e.members.get(i).arrows;
+            }
         })){
             watch.postBudget--;
             if(gate&&side==0&&i>=b.columns(0)&&!b.reserveCalled){

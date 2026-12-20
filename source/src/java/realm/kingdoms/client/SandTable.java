@@ -120,10 +120,10 @@ public final class SandTable extends AtlasCanvas {
             minX=Math.min(minX,p.x());maxX=Math.max(maxX,p.x());
             minZ=Math.min(minZ,p.z());maxZ=Math.max(maxZ,p.z());
         }
-        int dx=Math.max(1,maxX-minX),dz=Math.max(1,maxZ-minZ);
+        double units=Math.min(217.0/Math.max(1,maxX-minX),58.0/Math.max(1,maxZ-minZ));
         var coords=new HashMap<Integer,int[]>();
         for(var point:known.values()){
-            int px=27+(int)(217.0*(point.x()-minX)/dx),py=72+(int)(58.0*(point.z()-minZ)/dz);
+            int px=135+(int)(units*(point.x()-(minX+maxX)/2)),py=101+(int)(units*(point.z()-(minZ+maxZ)/2));
             coords.put(point.id(),new int[]{px,py});
         }
         int[] start=coords.get(source);

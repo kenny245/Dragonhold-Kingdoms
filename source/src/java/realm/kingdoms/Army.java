@@ -125,8 +125,13 @@ public final class Army {
         }
         for(var g:roll.values())if(g.mission!=0&&(mission(g.mission)==null||!active.contains(g.person)))
             throw new IllegalStateException("Unassigned expedition guard");
-        for(var b:sim.wars)if(b.marchId!=0&&(mission(b.marchId)==null||mission(b.marchId).battle!=b.id))
-            throw new IllegalStateException("Unassigned siege");
+        for(var b:sim.wars)if(b.marchId!=0){
+            var e=mission(b.marchId);
+            if(e==null||e.battle!=b.id||e.house!=b.attacker||e.goal.key!=b.destination||e.goal.owner!=b.defender||
+                b.people==null||b.force!=e.members.size())throw new IllegalStateException("Unassigned siege");
+            for(int i=0;i<b.force;i++)if(!e.members.get(i).person.equals(b.people[i]))
+                throw new IllegalStateException("Mismatched siege participant");
+        }
         for(var e:pending.values())if(e==null||e.receipt<=0||e.receipt>=next||e.meals<0||
             !Float.isFinite(e.health)||e.health<0||e.health>32)throw new IllegalStateException("Invalid return receipt");
         for(var n:cleared)if(n<30||n>32)throw new IllegalStateException("Invalid camp");

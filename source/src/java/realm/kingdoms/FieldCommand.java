@@ -30,6 +30,23 @@ final class FieldCommand {
         var g=army.roll.get(r.slot);
         return g!=null&&g.mission>0&&g.person.equals(r.getUUID());
     }
+    /** A crown is a combatant at its actual front. A truce immediately
+     * invalidates this permission, independent of personal criminal cases. */
+    static boolean combatant(Human r,net.minecraft.world.entity.player.Player player){
+        if(!(player instanceof ServerPlayer p)||!Court.actual(p)||r.house()<=0||r.house()>=8||
+            !(r.level instanceof ServerLevel world))return false;
+        var f=Watch.border(world);
+        if(f==null||!f.watch.wildEnabled()||!f.sim.diplomacy.declared(r.house())||!f.allowed(p))return false;
+        for(var b:f.sim.wars){
+            if(b.marchId==0)continue;
+            if(r.campaign==b.id&&b.attacker==r.house()&&b.defender==0)return true;
+            if(b.attacker!=0||b.defender!=r.house()||f.sim.turn<b.arrival)continue;
+            var e=f.sim.army.mission(b.marchId);
+            if(e!=null&&e.personal&&e.actor.equals(p.getUUID())&&
+                (r.campaign==b.id||r.slot>=2008&&(r.slot-2000)/8==b.destination))return true;
+        }
+        return false;
+    }
     private boolean occupied(Guard g){
         var town=f.sim.town(g.town());
         return town!=null&&town.detached()&&town.service.post==g.post%8;
@@ -73,9 +90,14 @@ final class FieldCommand {
                     e.opposition--;e.observed=f.sim.turn+1;f.changed();
                 }
             }
-            if(r.house()!=0)continue;
+            if(r.house()!=0){
+                var e=counter(r);
+                if(e!=null){e.kill(f.sim,r.getUUID(),true);f.changed();}
+                continue;
+            }
             var g=army.find(r.getUUID());
             if(g==null||f.watch.active.get(r.slot)!=r)continue;
+            army.pending.remove(g.person);
             var e=army.mission(g.mission);
             if(e!=null)e.kill(f.sim,g.person,true);
             army.dismiss(g);f.changed();
@@ -98,7 +120,17 @@ final class FieldCommand {
     }
     void remember(){
         for(var r:f.watch.active.values()){
-            if(r.house()!=0||r.sortie||!r.isAlive()||r.isRemoved())continue;
+            if(!r.isAlive()||r.isRemoved())continue;
+            if(r.house()!=0){
+                var e=counter(r);if(e==null)continue;
+                var soldier=e.person(r.getUUID());
+                if(soldier.health!=r.getHealth()||soldier.arrows!=r.arrows){
+                    soldier.injured|=soldier.health>r.getHealth();
+                    soldier.health=r.getHealth();soldier.arrows=r.arrows;f.ledger.setDirty();
+                }
+                continue;
+            }
+            if(r.sortie)continue;
             var g=army.roll.get(r.slot);
             if(g!=null&&r.getUUID().equals(g.person))remember(r,g);
         }
@@ -122,6 +154,39 @@ final class FieldCommand {
         g.state=BLOCKED;
     }
     private record Tally(int total,int done,Guard problem){}
+    private static final int STATIONS=7200;
+    private Expedition counter(Human r){
+        if(r.house()==0||r.house()>=8||!stationSlot(r.slot)&&r.campaign==0)return null;
+        for(var e:army.marches)if(e.house==r.house()&&(e.battle==r.campaign||e.stage==Expedition.Stage.STATION)){
+            var row=e.person(r.getUUID());
+            if(row!=null&&row.serving())return e;
+        }
+        return null;
+    }
+    private static boolean stationSlot(int slot){
+        return slot>=STATIONS&&slot<STATIONS+(Expanse.LIMIT+1)*Expedition.SIZE;
+    }
+    boolean stationEnded(Human r){
+        return stationSlot(r.slot)&&counter(r)==null;
+    }
+    private void station(Expedition e){
+        if(!e.counter()||e.stage!=Expedition.Stage.STATION||!e.goal.current(f.sim))return;
+        var t=f.sim.town(e.goal.key);
+        if(t==null||t.made<=0||!t.surveyed)return;
+        var at=Charter.base(t).at(0,1,t.made>=5?23:14);
+        if(!f.near(at,83)||!Watch.loaded(world,at,10))return;
+        for(int i=0;i<e.members.size()&&f.watch.postBudget>0;i++){
+            var row=e.members.get(i);
+            int key=STATIONS+Expedition.SIZE*t.id+i;
+            if(!row.serving()||f.watch.active.containsKey(key)||world.getEntity(row.person)!=null)continue;
+            var q=at.offset(i%5-2,0,2-i/5);
+            if(!Watch.clear(world,q)||f.near(q,3)||!world.getEntitiesOfClass(LivingEntity.class,
+                   new AABB(q).inflate(.12),body->body.isAlive()&&!body.isSpectator()).isEmpty())continue;
+            if(f.watch.spawn(e.house,row.role,key,q,at,false,r->{
+                r.setUUID(row.person);r.arrows=row.arrows;r.setHealth(row.health);
+            }))f.watch.postBudget--;
+        }
+    }
     void beforeTurn(){
         for(var e:army.marches){
             if(e.counter()||!e.underway())continue;
@@ -179,6 +244,7 @@ final class FieldCommand {
     }
     void pulse(){
         effects();
+        for(var e:army.marches)station(e);
         var notes=new LinkedHashMap<Long,Tally>();
         var changes=new HashSet<Long>();
         for(var g:List.copyOf(army.roll.values())){
@@ -241,6 +307,8 @@ final class FieldCommand {
     }
     boolean safeMark(ServerPlayer p,BlockPos at){
         if(at==null||at.distToCenterSqr(p.position())>RANGE*RANGE||!Watch.loaded(world,at,1)||!Watch.clear(world,at))return false;
+        var delta=Vec3.atCenterOf(at).subtract(p.getEyePosition());
+        for(int i=1;i<=8;i++)if(!Watch.loaded(world,new BlockPos(p.getEyePosition().add(delta.scale(i/8.0))),1))return false;
         var hit=world.clip(new ClipContext(p.getEyePosition(),Vec3.atCenterOf(at),ClipContext.Block.COLLIDER,
             ClipContext.Fluid.NONE,p));
         return hit.getType()==HitResult.Type.MISS||hit.getBlockPos().equals(at);
@@ -259,8 +327,10 @@ final class FieldCommand {
             return new Receipt(0,selected.size(),0,INVALID,"");
         var who=task==Task.FOLLOW?p:target>0&&world.getEntity(target) instanceof LivingEntity other?other:null;
         boolean person=task==Task.ATTACK||task==Task.PROTECT||task==Task.FOLLOW;
+        boolean recorded=task==Task.RETREAT&&at!=null&&!selected.isEmpty()&&selected.stream().allMatch(g->
+            g.group>0&&army.companies[g.group-1].hasDefence&&army.companies[g.group-1].defence==at.asLong());
         if(person&&(who==null||!who.isAlive()||!Court.sees(p,who,RANGE)||task==Task.PROTECT&&!friendly(who))||
-            !person&&task!=Task.RELEASE&&!safeMark(p,at))
+            !person&&task!=Task.RELEASE&&!recorded&&!safeMark(p,at))
             return new Receipt(0,selected.size(),0,INVALID,"");
         var chosen=new ArrayList<>(new LinkedHashSet<>(selected));
         chosen.sort(Comparator.comparingInt(g->g.role));
@@ -370,7 +440,7 @@ final class FieldCommand {
             }
         }
         var center=anchor(o);
-        if(o.task!=Task.ATTACK)choice=threat(r,o,center);
+        if(o.task!=Task.ATTACK)choice=threat(r,o,o.task==Task.MOVE?r.blockPosition():center);
         if(choice!=null){
             if(choice!=r.getTarget()){r.getNavigation().stop();r.setTarget(choice);}
             g.state=ENGAGED;return;

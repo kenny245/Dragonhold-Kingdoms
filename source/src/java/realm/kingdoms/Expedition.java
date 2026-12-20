@@ -31,7 +31,6 @@ public final class Expedition {
             this.x=x;this.y=y;this.z=z;this.name=name;
         }
         int distance(Point q){return Survey.dist(x,z,q.x,q.z);}
-        int distance(Guard g){return Survey.dist(x,z,g.x,g.z);}
         boolean matches(Point p){
             return p!=null&&kind==p.kind&&key==p.key&&owner==p.owner&&seal==p.seal&&x==p.x&&y==p.y&&z==p.z;
         }
@@ -125,6 +124,7 @@ public final class Expedition {
         q.payload=duty==Duty.ESCORT?payload:0;
         q.people=selected.stream().map(g->g.person).distinct().toList();
         q.food=q.people.size()*q.days+q.payload;
+        if((duty==Duty.SIEGE||duty==Duty.RAID)&&!fight)return q.reject(Result.RIGHTS);
         if(duty==Duty.SIEGE){
             if(to.kind!=Kind.TOWN||to.owner==0||m.town(to.key).facilities()<2||m.town(to.key).blockedCamp())
                 return q.reject(Result.PROTECTED);
@@ -196,7 +196,7 @@ public final class Expedition {
         if(!depot.reserve(e.ticket(),q.food,0,0))return null;
         e.initial=e.held=q.food;
         for(var row:e.members){var g=a.roll.get(row.post);g.mission=e.id;g.state=State.HEARD;g.retry=0;}
-        a.marches.add(e);a.nextMarch++;a.revision++;
+        a.marches.add(e);a.nextMarch++;a.revision++;a.refresh(m);
         return e;
     }
     private Guard guard(Expanse m,Entry entry){
@@ -204,7 +204,7 @@ public final class Expedition {
         return g!=null&&g.person.equals(entry.person)&&g.mission==id?g:null;
     }
     boolean depart(Expanse m){
-        if(stage!=Stage.ASSEMBLY||held<=0||!origin.current(m)||
+        if(stage!=Stage.ASSEMBLY||held<=0||!origin.current(m)||!warehouse(m,origin).reservedRations(ticket(),held)||
             !warehouse(m,origin).collect(ticket(),"点兵领粮"))return false;
         opened=m.turn;held=0;stage=Stage.OUTBOUND;result=Result.READY;return true;
     }
@@ -296,7 +296,9 @@ public final class Expedition {
         order=null;change=diversion=null;personal=false;
         clearLocal(m);result=reason;detachBattle(m);
         if(held>0){
-            if(!warehouse(m,origin).release(ticket())){result=Result.UNCONFIRMED;return;}
+            if(!warehouse(m,origin).reservedRations(ticket(),held)||!warehouse(m,origin).release(ticket())){
+                result=Result.UNCONFIRMED;return;
+            }
             returned+=held;held=0;
         }
         boolean inCamp=stage==Stage.ASSEMBLY;
@@ -537,7 +539,10 @@ public final class Expedition {
         last=m.turn;
         if(stage==Stage.STATION){
             if(!goal.current(m))withdraw(m,Result.CHANGED);
-            else deliver(m);
+            else{
+                deliver(m);
+                if(stage==Stage.STATION&&supply()>0){elapsed++;feed(m);}
+            }
             return;
         }
         if(!allowed&&stage!=Stage.HOMEBOUND)withdraw(m,Result.PEACE);
@@ -631,7 +636,12 @@ public final class Expedition {
             !origin.valid(m)||!goal.valid(m)||via!=null&&!via.valid(m)||diversion!=null&&!diversion.valid(m)||
             change!=null&&!change.valid(m)||report&&stage!=Stage.CLOSED||initial<0||held<0||spent<0||
             received<0||lost<0||handed<0||returned<0||supply()<0||stage==Stage.CLOSED&&(supply()!=0||held!=0||left()!=0)||
-            stage==Stage.ASSEMBLY&&held!=initial||stage!=Stage.ASSEMBLY&&held!=0||
+            (long)initial+received!=(long)held+spent+handed+lost+returned+supply()||
+            duty==Duty.SIEGE&&goal.kind!=Kind.TOWN||duty==Duty.RAID&&goal.kind!=Kind.CAMP||
+            duty==Duty.ESCORT&&goal.kind!=Kind.SUPPLY||duty==Duty.SIEGE&&stage==Stage.CONTACT&&
+                (m.battle(battle)==null||m.battle(battle).marchId!=id)||
+            stage==Stage.ASSEMBLY&&(held!=initial||!warehouse(m,origin).reservedRations(ticket(),held))||
+            stage!=Stage.ASSEMBLY&&held!=0||
             members==null||members.isEmpty()||members.size()>SIZE||leader<0||leader>=members.size()||
             radius<3||radius>24||threshold<0||threshold>90||sent<0||due<sent||order!=null&&sequence<=0)
             throw new IllegalStateException("Invalid expedition "+id);

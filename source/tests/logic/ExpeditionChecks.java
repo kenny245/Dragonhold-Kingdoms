@@ -121,5 +121,44 @@ final class ExpeditionChecks {
         walk(m,20);require(m.army.marches.isEmpty()&&m.realms[0].loss==loss,"global peace is idempotent");
         System.out.println("P5 siege: one witnessed loss, no remote replay, stationed control, no national grain prize, truce and return pass");
     }
-    static void run(){rations();race();combat();}
+    private static void assignments(){
+        var m=start();
+        var camp=new Point(Kind.CAMP,30,10,0,240,70,0,"Wolves");
+        var patrol=Expedition.quote(m,OWNER,Duty.PATROL,HOME,ROAD,new Point(Kind.RALLY,2,0,0,240,70,0,"Rally"),
+            m.army.roll.values().stream().limit(2).toList(),0,false,false,false,8,25,0,0);
+        var e=Expedition.launch(m,patrol);e.depart(m);walk(m,1);
+        require(!e.passed&&e.x==120,"first waypoint not skipped");
+        walk(m,1);require(e.passed&&e.x==240,"first waypoint reached");
+        require(e.signal(m,Signal.RECALL,null,false)&&!e.signal(m,Signal.DIVERT,HOME,false),"recall supersedes older destination");
+        walk(m,8);require(e.stage==Stage.CLOSED,"patrol turned home");
+        var raid=plan(m,4,Duty.RAID,camp);raid.opposition=2;
+        e=Expedition.launch(m,raid);e.depart(m);walk(m,20);
+        require(m.army.cleared.contains(30)&&m.wars.isEmpty()&&plan(m,4,Duty.RAID,camp).result==Result.INVALID,
+            "outlaw raid outside bilateral table, no duplicate prize");
+        m=start();
+        var t=new Expanse.Town();t.x=800;t.z=800;t.id=1;t.name="Home town";t.builder=t.occupier=0;
+        t.stage=t.made=2;t.residents=8;t.order=49;t.surveyed=true;m.towns.add(t);
+        var town=new Point(Kind.TOWN,1,0,0,t.x,70,t.z,t.name);
+        var garrison=plan(m,3,Duty.GARRISON,town);
+        e=Expedition.launch(m,garrison);e.depart(m);walk(m,garrison.watches);
+        require(e.stage==Stage.STATION&&t.garrison==3&&e.left()==3,"three real posts supplied");
+        var receiver=new Point(Kind.SUPPLY,e.id,0,0,e.x,e.y,e.z,"Garrison");
+        var supply=Expedition.quote(m,OWNER,Duty.ESCORT,HOME,receiver,null,
+            m.army.roll.values().stream().skip(3).limit(2).toList(),3,false,false,false,8,25,6,0);
+        var wagon=Expedition.launch(m,supply);
+        require(wagon!=null&&wagon.depart(m),"supply party");
+        walk(m,supply.watches-1);
+        require(e.received==0&&wagon.handed==0,"not delivered before arrival");
+        walk(m,1);
+        require(e.received==6&&wagon.handed==6,"physical transfer at rendezvous");
+        e.signal(m,Signal.RECALL,null,true);walk(m,supply.watches+1);
+        require(t.garrison==0&&m.army.marches.isEmpty()&&m.realms[0].grain==60-e.spent-wagon.spent,"no mirror posts or food");
+        m=copy(m);
+        var relief=plan(m,2,Duty.RELIEF,town);e=Expedition.launch(m,relief);
+        require(e!=null&&e.depart(m),"relief without declaration");
+        walk(m,2*relief.watches+Expanse.DAY);
+        require(e.result==Result.RESCUE&&e.stage==Stage.CLOSED&&m.wars.isEmpty(),"relief and return no fabricated siege");
+        System.out.println("P5 duties: patrol via waypoint, ordered withdrawal, raid, garrison, non-teleport supply escort, relief and release pass");
+    }
+    static void run(){rations();race();combat();assignments();}
 }

@@ -1,6 +1,8 @@
 package realm.kingdoms;
 
 import java.util.*;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.block.Blocks;
 import io.netty.buffer.Unpooled;
 import net.minecraft.network.FriendlyByteBuf;
 import static realm.kingdoms.MilitaryWire.*;
@@ -12,6 +14,84 @@ import static realm.kingdoms.FrontierWorld.*;
 /** Actual watch posts and server pathfinding. No client or player save. */
 final class ArmyWorld extends Farm {
     ArmyWorld(Scenario a)throws Exception{super(a);}
+    private void mark()throws Exception{
+        put(x.watch,"marked",true);
+        put(x.watch.chart,"sites",List.of(new Site(0,0,0,70,0,0)));
+    }
+    void posts()throws Exception{
+        x.base();x.prepare(0,0,5);x.prepare(0,108,4);mark();
+        var posts=Watch.class.getDeclaredField("INNER");posts.setAccessible(true);
+        int[][] list=(int[][])posts.get(null);
+        for(var item:list)for(int i=-1;i<=1;i++)for(int k=-1;k<=1;k++)
+            x.w.setBlock(new BlockPos(item[1]+i,item[2]-1,item[3]+k),Blocks.STONE.defaultBlockState(),2);
+        for(int i=-18;i<=18;i++)for(int z=-2;z<150;z++)
+            x.w.setBlock(new BlockPos(i,70,z),Blocks.STONE_BRICKS.defaultBlockState(),2);
+        for(int z:new int[]{0,121,0}){
+            x.hero.moveTo(.5,71,z+.5,0,0);
+            for(int n=0;n<4;n++){x.pass(20);x.dispatch();x.f.checkMarches();}
+        }
+        var army=x.m.army;
+        x.expect(army.roll.size()==10&&army.roll.values().stream().map(g->g.person).distinct().count()==10,
+            "ten distinct sentries across streamed posts "+army.roll.size());
+        var g=army.roll.get(2);var uuid=g.person;var archer=x.f.field.live(g);
+        x.expect(archer!=null&&x.f.field.issue(x.hero,List.of(g),Task.FOLLOW,null,-1,12,0).heard()==1,
+            "pick the real archer from the inner posts");
+        archer.setHealth(15);
+        for(int i=0;i<1020;i++){
+            x.hero.moveTo(.5,71,Math.min(134,i*.165)+.5,0,0);
+            x.a.tableTime(x.w.getGameTime()+1);
+            archer.tick();x.f.field.remember();
+            if(i%20==0)x.dispatch();
+        }
+        x.expect(archer.getZ()>122&&archer.isAlive()&&x.watch.active.get(2)==archer,
+            "follow beyond post streaming radius z="+archer.getZ()+" state="+g.state);
+        x.hero.moveTo(X,Y,Z,0,0);x.dispatch();x.f.field.remember();
+        x.expect(!x.watch.active.containsKey(2),"retired out of sight");
+        x.saveAndReturn();mark();
+        x.hero.moveTo(.5,71,134.5,0,0);
+        for(int i=0;i<4;i++)x.dispatch();
+        var back=x.watch.active.get(2);
+        x.expect(back!=null&&back.getUUID().equals(uuid)&&back.getHealth()==15&&back.getZ()>122&&
+            x.m.army.roll.get(2).order.task==Task.FOLLOW&&x.m.army.roll.size()==10,
+            "same officer projected at the last post, no second archer");
+        say("P5 palace: all ten original coordinates, follow >120 real blocks, stream out/back, UUID, health and order PASS");
+    }
+    void restart(String phase)throws Exception{
+        if(phase.equals("crownDepart")){
+            start();x.town.occupier=x.town.builder=0;x.cRefresh();x.m.realms[0].grain=60;
+            var home=new Expedition.Point(Expedition.Kind.TOWN,1,0,x.town.seal,X,Y,Z,x.town.name);
+            var road=new Expedition.Point(Expedition.Kind.ROAD,1,0,0,X+Expanse.DAY*2*Expedition.SPEED,Y,Z,"Road");
+            for(int i=0;i<4;i++){
+                var at=x.at(-3,0,i);
+                x.expect(x.watch.spawn(0,1,2008+i,at,at,false),"original guard "+i);
+            }
+            x.f.field.remember();
+            var quote=Expedition.quote(x.m,x.hero.getUUID(),Expedition.Duty.MARCH,home,road,null,
+                new ArrayList<>(x.m.army.roll.values()),2008,false,false,true,12,25,0,0);
+            var e=Expedition.launch(x.m,quote);
+            x.expect(e!=null&&e.depart(x.m),"real expedition");
+            x.hero.moveTo(.5,Y,.5,0,0);x.dispatch();
+            for(int i=0;i<20;i++){x.m.turn++;Expedition.advance(x.m,true);x.f.field.effects();}
+            x.expect(e.spent==4&&e.supply()==16,"paid first day");
+        }else{
+            x.a.join();x.watch=x.a.watch;x.f=new Frontier(x.watch,x.w);put(x.watch,"frontier",x.f);
+            x.m=x.f.sim;x.town=x.m.town(1);
+            var e=x.m.army.mission(1);
+            x.expect(e!=null&&e.spent==4&&e.supply()==16&&x.m.realms[0].grain==40,"same travel on boot");
+            for(var row:e.members)x.expect(x.m.army.roll.get(row.post).person.equals(row.person),"same person on disk");
+            if(phase.equals("crownReturning")){
+                x.expect(e.stage==Expedition.Stage.OUTBOUND&&e.signal(x.m,Expedition.Signal.RECALL,null,true)&&
+                    e.stage==Expedition.Stage.HOMEBOUND,"new process recalls old column");
+            }else{
+                x.expect(e.stage==Expedition.Stage.HOMEBOUND,"persisted recall");
+                for(int i=0;i<22;i++){x.m.turn++;Expedition.advance(x.m,true);x.f.field.effects();}
+                x.expect(e.stage==Expedition.Stage.CLOSED&&e.spent==8&&e.returned==12&&x.m.realms[0].grain==52&&
+                    x.m.army.roll.values().stream().noneMatch(Army.Guard::detached),"return after second JVM handoff");
+            }
+        }
+        x.f.ledger.setDirty();x.w.getDataStorage().save();
+        say("P5 army restart "+phase+" active="+x.m.army.marches.size()+" grain="+x.m.realms[0].grain+" PASS");
+    }
     private MarchWire.Page sign(MarchWire.Page p,MarchWire.Action action){
         var q=new MarchWire.Request(p.id(),p.token(),action,p.options());
         var buf=new FriendlyByteBuf(Unpooled.buffer());

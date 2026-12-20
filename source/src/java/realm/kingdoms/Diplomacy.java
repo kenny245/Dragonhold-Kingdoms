@@ -94,7 +94,7 @@ public final class Diplomacy {
         if(signature.pending!=0)return Result.BUSY;
         var p=pair(0,signature.other);
         if(p.relation==Relation.TRUCE)return Result.COOLING;
-        return p.relation==Relation.NORMAL?Result.OK:Result.INVALID;
+        return p.relation==Relation.NORMAL||p.relation==Relation.HOSTILE&&!declared(signature.other)?Result.OK:Result.INVALID;
     }
     Result declare(Expanse m,Declaration signature){
         var result=canDeclare(m,signature);
