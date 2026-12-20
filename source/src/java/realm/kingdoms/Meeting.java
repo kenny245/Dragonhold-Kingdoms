@@ -96,7 +96,9 @@ final class Meeting {
             kind=SOOTHE;
             first.body.stress=Math.max(0,first.body.stress-40);
             second.body.stress=Math.max(0,second.body.stress-40);
-        }else if(first.memory.trusts(second.id)&&second.memory.trusts(first.id)&&
+        // Both parties already welcomed the other on a previous occasion.
+        // Today's second, completed conversation is also required.
+        }else if(first.memory.acquainted(second.id)&&second.memory.acquainted(first.id)&&
                  (Households.birth(w,a,b)||Households.birth(w,b,a)))kind=CHILD;
         else if(a.day.action==Act.TALK&&b.day.action==Act.TALK&&
             (first.body.tired||second.body.tired))kind=REST;

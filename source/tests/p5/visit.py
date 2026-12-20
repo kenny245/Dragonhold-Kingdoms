@@ -81,6 +81,6 @@ def launch(mode,save):
 
 if __name__=='__main__':
     mode=sys.argv[3] if len(sys.argv)>3 else 'visit'
-    if mode not in ('visit','return','compile','ui','film','supply'):raise ValueError(mode)
+    if mode not in ('visit','return','compile','ui','film','supply','evening'):raise ValueError(mode)
     compile_visit()
     if mode!='compile':launch(mode,Path(sys.argv[2]).resolve(strict=True))

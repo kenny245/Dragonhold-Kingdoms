@@ -74,6 +74,7 @@ public final class PeopleVisit {
         }
     }
     static void record(String name)throws Exception{
+        if(mode.equals("evening"))return;
         if(camera!=null)throw new IllegalStateException("capture already active");
         camera=new EvidenceEncoder(mc.getMainRenderTarget(),name,20);
         nextFrame=System.nanoTime();
@@ -169,7 +170,28 @@ public final class PeopleVisit {
                     catch(Exception e){throw new IllegalStateException(e);}
                 });next(20);
             }
-        }else if(step==20&&ticks>15)finish(true);
+        }else if(step==20&&ticks>15){
+            if(mode.equals("evening")){
+                server(p->{
+                    var list=Watch.court(p.serverLevel()).watch.book.people.at(0);
+                    for(var person:list)if(person.first!=null){
+                        log("new family "+person.name+" id="+person.id+" parents="+person.first+"/"+person.second+
+                            " source="+person.source+" adult="+person.adult);
+                        if(p.serverLevel().getEntity(person.id) instanceof Human h){
+                            var pos=h.blockPosition();
+                            for(var side:Direction.Plane.HORIZONTAL){
+                                var stand=pos.relative(side,3);
+                                if(Watch.loaded(p.serverLevel(),stand,2)&&Watch.clear(p.serverLevel(),stand)){
+                                    p.teleportTo(p.serverLevel(),stand.getX()+.5,stand.getY(),stand.getZ()+.5,side.getOpposite().toYRot(),14);
+                                    return;
+                                }
+                            }
+                        }
+                    }
+                });next(21);
+            }else finish(true);
+        }else if(step==21&&ticks>30){shot("next-generation");server(PeopleVisit::survey);next(22);}
+        else if(step==22&&ticks>10)finish(true);
         if(step>=7&&step<=18&&step!=13&&ticks>220){shot("film-issue");throw new AssertionError("film step "+step+" "+mc.screen);}
     }
 
@@ -346,7 +368,7 @@ public final class PeopleVisit {
                   "disposable prepared world required");
             if(mc.getOverlay()!=null||frames<ready)return;
             ticks++;
-            if(mode.equals("film")?ticks>3900:mode.equals("supply")?ticks>2900:ticks>1100||!mode.equals("ui")&&step==4&&ticks>120){
+            if((mode.equals("film")||mode.equals("evening"))?ticks>3900:mode.equals("supply")?ticks>2900:ticks>1100||!mode.equals("ui")&&step==4&&ticks>120){
                 shot("blocked");throw new IllegalStateException("timeout "+step+" "+mc.screen);
             }
             if(job!=null){if(!job.isDone())return;job.join();job=null;}
@@ -355,7 +377,7 @@ public final class PeopleVisit {
             }
             if(mc.player==null||mc.level==null)return;
             if(mode.equals("supply")){supply();return;}
-            if(mode.equals("film")){film();return;}
+            if(mode.equals("film")||mode.equals("evening")){film();return;}
             if(mode.equals("ui")&&step>=2){ui();return;}
             if(step==1&&mc.screen==null&&ticks>70&&Gazette.client!=null){
                 server(p->{go(p,9.5,71,9.5,0);});next(2);
