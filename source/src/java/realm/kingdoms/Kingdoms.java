@@ -24,6 +24,7 @@ public final class Kingdoms {
         Chronicle.register();
         RoyalWire.register();
         ParleyWire.register();
+        BuildingWire.register();
         Reputation.register();
         Watch.bind();
     }

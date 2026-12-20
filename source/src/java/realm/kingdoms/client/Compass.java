@@ -26,7 +26,12 @@ public final class Compass {
     static KeyMapping key,inspect;
     // 0..32 are Gazette sites, 64..96 are client-only district bearings.
     // FrontierBook and Standing keep their original 128 + town id convention.
-    private static final int DISTRICT=64;
+    private static final int DISTRICT=64,WAYPOINT=63;
+    private static BlockPos waypoint;
+    private static String waypointName="";
+    static void point(BlockPos pos,String name){
+        clear();waypoint=pos.immutable();waypointName=name;target=WAYPOINT;
+    }
     public static int target=-1;
     static int last=-1;
     static final int GOLD=0xfff4cc79,IVORY=0xfff5e7c8;
@@ -48,14 +53,14 @@ public final class Compass {
         }
     }
     static void clear(){
-        target=-1;
+        target=-1;waypoint=null;waypointName="";
         forgetStreet();
     }
     private static void forgetStreet(){
         route=null;streets=null;itinerary=List.of();leg=0;
     }
     private static void reset(){
-        clear();last=-1;local=null;gates=List.of();entered=null;
+        clear();Planner.reset();last=-1;local=null;gates=List.of();entered=null;
         Gazette.client=null;Reputation.currentBook=null;Chronicle.current=null;TradeView.incoming=null;
         Chronicle.owner=false;Chronicle.launch=Expanse.Launch.UNSIGNED;FrontierBook.reset();
     }
@@ -136,7 +141,7 @@ public final class Compass {
         double vertical=Math.abs(mc.player.getY()-goal.getY());
         Site site=issue.find(target);
         boolean district=site!=null&&site.districts();
-        boolean reached=route==null?horizontal<13&&vertical<(district?5:28):horizontal<=1.65&&vertical<=1.25;
+        boolean reached=target==WAYPOINT?horizontal<3&&vertical<4:route==null?horizontal<13&&vertical<(district?5:28):horizontal<=1.65&&vertical<=1.25;
         if(!reached)return;
         String message=tr("received",destination());
         if(site!=null&&site.house()!=0&&issue.known(site))
@@ -156,6 +161,7 @@ public final class Compass {
         return new Site(0,0,p.getX(),p.getY(),p.getZ(),0);
     }
     private static BlockPos goal(){
+        if(target==WAYPOINT)return waypoint;
         if(target>=128){
             var report=Chronicle.current;
             var t=report==null?null:report.town(target-128);
@@ -166,6 +172,7 @@ public final class Compass {
         return site==null?null:site.waypoint();
     }
     static String destination(){
+        if(target==WAYPOINT)return waypointName;
         if(target>=128){
             var m=Chronicle.current;
             var t=m==null?null:m.town(target-128);

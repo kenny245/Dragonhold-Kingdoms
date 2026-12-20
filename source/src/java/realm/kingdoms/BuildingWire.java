@@ -1,0 +1,96 @@
+package realm.kingdoms;
+
+import java.util.*;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.fml.DistExecutor;
+import net.minecraftforge.network.*;
+import net.minecraftforge.network.simple.SimpleChannel;
+import static realm.kingdoms.Works.*;
+
+/** A small, separate channel. The atlas never carries crew UUIDs, private
+ * inventories, survey results or the complete building register. */
+public final class BuildingWire {
+    private BuildingWire(){}
+    private static final SimpleChannel BUS=NetworkRegistry.newSimpleChannel(
+        ResourceLocation.tryParse(Kingdoms.ID+":build"),()->"1","1"::equals,"1"::equals);
+    public enum Action { PREVIEW,FILE,LIST,SIGN,PAUSE,RESUME,PRIORITY,CANCEL,REMOVE,ADOPT,POLICY,APPROVE,CLOSE }
+    public record Query(long id,long proof,Action action,int order,int site,int value,Draft draft){
+        public Query {
+            require(id!=0&&order>=0&&order<=1_000_000&&site>=0&&site<=255&&value>=0&&value<=255);
+            Objects.requireNonNull(action);Objects.requireNonNull(draft);
+        }
+        public Query signed(long token){return new Query(id,token,action,order,site,value,draft);}
+        void write(FriendlyByteBuf b){
+            b.writeLong(id).writeLong(proof).writeByte(action.ordinal()).writeInt(order).writeByte(site).writeByte(value);
+            writeDraft(b,draft);
+        }
+        static Query read(FriendlyByteBuf b){
+            require(b.readableBytes()==44);
+            return new Query(b.readLong(),b.readLong(),readEnum(b,Action.values()),b.readInt(),b.readUnsignedByte(),
+                b.readUnsignedByte(),readDraft(b));
+        }
+    }
+    public record Page(long query,long proof,Action action,Reason result,BlockPos problem,boolean signed,
+                Draft draft,int order,int site,int previous,int next,int count,Phase phase,Reason hold,boolean paused,
+                int priority,int cursor,int total,int workers,int timber,int rock,int stockWood,int stockStone,
+                int heldWood,int heldStone,int active,int blocked,BlockPos depot) {
+        public Page {
+            require(query!=0&&order>=0&&order<=1_000_000&&previous>=0&&next>=0&&count>=0&&count<=256);
+            require(priority>=0&&priority<=2&&cursor>=0&&cursor<=total&&total<=1024&&workers>=0&&workers<=4);
+            require(stockWood>=0&&stockStone>=0&&heldWood>=0&&heldStone>=0&&active>=0&&blocked>=0);
+        }
+        void write(FriendlyByteBuf b){
+            b.writeLong(query).writeLong(proof).writeByte(action.ordinal()).writeByte(result.ordinal());
+            b.writeBlockPos(problem);b.writeBoolean(signed);writeDraft(b,draft);
+            b.writeInt(order).writeByte(site).writeInt(previous).writeInt(next).writeShort(count);
+            b.writeByte(phase.ordinal()).writeByte(hold.ordinal()).writeBoolean(paused).writeByte(priority);
+            b.writeShort(cursor).writeShort(total).writeByte(workers).writeByte(timber).writeByte(rock);
+            b.writeShort(stockWood).writeShort(stockStone).writeShort(heldWood).writeShort(heldStone);
+            b.writeShort(active).writeShort(blocked);b.writeBlockPos(depot);
+        }
+        static Page read(FriendlyByteBuf b){
+            require(b.readableBytes()<=128);
+            var p=new Page(b.readLong(),b.readLong(),readEnum(b,Action.values()),readEnum(b,Reason.values()),
+                b.readBlockPos(),flag(b),readDraft(b),b.readInt(),b.readUnsignedByte(),b.readInt(),b.readInt(),b.readUnsignedShort(),
+                readEnum(b,Phase.values()),readEnum(b,Reason.values()),flag(b),b.readUnsignedByte(),
+                b.readUnsignedShort(),b.readUnsignedShort(),b.readUnsignedByte(),b.readUnsignedByte(),b.readUnsignedByte(),
+                b.readUnsignedShort(),b.readUnsignedShort(),b.readUnsignedShort(),b.readUnsignedShort(),
+                b.readUnsignedShort(),b.readUnsignedShort(),b.readBlockPos());
+            require(!b.isReadable());return p;
+        }
+    }
+    private static void require(boolean test){if(!test)throw new IllegalArgumentException("Invalid building message");}
+    private static boolean flag(FriendlyByteBuf b){int n=b.readUnsignedByte();require(n<=1);return n!=0;}
+    private static <T> T readEnum(FriendlyByteBuf b,T[] values){int n=b.readUnsignedByte();require(n<values.length);return values[n];}
+    private static void writeDraft(FriendlyByteBuf b,Draft d){
+        b.writeByte(d.kind().ordinal()).writeInt(d.x()).writeInt(d.y()).writeInt(d.z()).writeByte(d.turn())
+            .writeByte(d.hands()).writeShort(d.budget()).writeInt(d.parent());
+    }
+    private static Draft readDraft(FriendlyByteBuf b){
+        return new Draft(readEnum(b,Kind.values()),b.readInt(),b.readInt(),b.readInt(),b.readUnsignedByte(),
+            b.readUnsignedByte(),b.readUnsignedShort(),b.readInt());
+    }
+    static void register(){
+        BUS.registerMessage(0,Query.class,Query::write,Query::read,(q,ctx)->{
+            var net=ctx.get();var p=net.getSender();
+            if(p!=null)net.enqueueWork(()->{
+                if(!net.getNetworkManager().isConnected())return;
+                var f=Watch.border(p.serverLevel());
+                if(f==null)return;
+                var answer=f.buildings.desk.handle(p,q);
+                if(answer!=null)BUS.send(PacketDistributor.PLAYER.with(()->p),answer);
+            });
+            net.setPacketHandled(true);
+        },Optional.of(NetworkDirection.PLAY_TO_SERVER));
+        BUS.registerMessage(1,Page.class,Page::write,Page::read,(page,ctx)->{
+            var net=ctx.get();
+            net.enqueueWork(()->DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
+                ()->()->realm.kingdoms.client.Planner.receive(page)));
+            net.setPacketHandled(true);
+        },Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+    }
+    public static void send(Query query){BUS.sendToServer(query);}
+}

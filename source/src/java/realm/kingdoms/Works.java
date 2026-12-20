@@ -68,8 +68,8 @@ public final class Works {
         boolean valid(){
             var d=draft();
             if(edition!=Building.EDITION||signer==null||id<=0||id>1_000_000||site<0||site>255||revision<0||
-                parent>=id||kind.town()||phase==null||why==null||crew==null||crew.size()>hands||priority<0||priority>2||
-                crew.contains(null)||crew.size()!=new HashSet<>(crew).size()||cursor<0||cursor>plan().parts.size()||
+                parent>=id||kind.town()&&phase!=Phase.DRAFT||phase==null||why==null||crew==null||crew.size()>hands||priority<0||priority>2||
+                crew.contains(null)||crew.size()!=new HashSet<>(crew).size()||cursor<0||cursor>(kind.town()?0:plan().parts.size())||
                 work<0||wood<0||wood>d.wood()||stone<0||stone>d.stone())return false;
             if((phase==Phase.DRAFT||phase==Phase.RESERVED||phase==Phase.CANCELLED||phase==Phase.REMOVED||
                 phase==Phase.OPEN||phase==Phase.LOST)&&(wood!=0||stone!=0))return false;
@@ -110,9 +110,10 @@ public final class Works {
     final ServerLevel world;
     final Plots plots;
     final Expanse.Realm realm;
+    final BuildingDesk desk;
     private int cycle;
     Works(Frontier front){
-        f=front;world=f.world;book=f.ledger.construction;realm=f.sim.realms[0];plots=new Plots(this);
+        f=front;world=f.world;book=f.ledger.construction;realm=f.sim.realms[0];plots=new Plots(this);desk=new BuildingDesk(this);
     }
     public static List<BlockPos> facilities(ServerLevel world,int house,Kind kind){
         var f=Watch.border(world);if(f==null||house!=0)return List.of();
@@ -176,11 +177,13 @@ public final class Works {
         return o.crew.size();
     }
     Reason draft(ServerPlayer p,Draft d){
-        int site=plots.owner(d);
-        if(site<0)return OUTSIDE;
+        int site=d.kind.town()?0:plots.owner(d);
+        if(site<0||d.kind.town()&&!f.geo.available(d.x(),d.z()))return OUTSIDE;
         if(book.next>1_000_000||book.orders.size()>=256)return CAPACITY;
         book.orders.removeIf(o->o.phase==Phase.DRAFT&&o.signer.equals(p.getUUID()));
-        book.orders.add(new Order(d,site,p.getUUID(),Parley.seal(f.watch.court,site),book.next++));
+        var draft=new Order(d,site,p.getUUID(),Parley.seal(f.watch.court,site),book.next++);
+        if(!Watch.loaded(world,d.anchor(),d.kind.town()?36:9))draft.why=UNSEEN;
+        book.orders.add(draft);
         f.ledger.setDirty();return OK;
     }
     Check validate(ServerPlayer p,Draft d){
@@ -205,6 +208,7 @@ public final class Works {
         var check=validate(p,d);if(!check.ok())return check.reason;
         if(d.kind.town()){
             if(f.sim.pin(f.geo,f.ledger::reserved,d.x,d.z,d.kind.purpose(),d.turn,true)!=Expanse.Launch.READY)return STALE;
+            book.orders.removeIf(old->old.phase==Phase.DRAFT&&old.signer.equals(p.getUUID()));
             f.reserve();f.changed();return OK;
         }
         int site=plots.owner(d);
@@ -223,7 +227,7 @@ public final class Works {
     }
     private boolean authority(Order o){
         return o.signer.equals(f.watch.court.book.ruler)&&f.sim.accepts()&&!f.watch.court.rebellion()&&
-            o.site==plots.owner(o.draft())&&o.seal==Parley.seal(f.watch.court,o.site);
+            (o.kind.town()||o.site==plots.owner(o.draft()))&&o.seal==Parley.seal(f.watch.court,o.site);
     }
     Reason cancel(Order o){
         if(o==null||o.closed()||o.phase==Phase.OPEN||o.phase==Phase.RETURNING||o.phase==Phase.REMOVING)return STALE;
@@ -261,6 +265,17 @@ public final class Works {
     }
     void step(long tick){
         if(tick%5!=0||book.orders.isEmpty())return;
+        if(tick%40==0)for(var o:book.orders)if(o.phase==Phase.DRAFT&&o.why==UNSEEN){
+            var d=o.draft();
+            if(!Watch.loaded(world,d.anchor(),d.kind.town()?36:9))continue;
+            var owner=f.watch.court.player(o.signer);
+            if(owner!=null&&authority(o)){
+                var result=validate(owner,d);
+                change(o,result.reason(),result.pos());
+                if(result.reason()!=UNSEEN)o.revision++;
+            }
+            break;
+        }
         int size=book.orders.size(),start=Math.floorMod(cycle++,size);
         // Bounded, rotating slices. A blocked priority job cannot starve
         // other districts, nor scan their workers every tick.

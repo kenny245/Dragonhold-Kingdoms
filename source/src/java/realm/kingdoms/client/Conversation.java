@@ -116,6 +116,9 @@ public final class Conversation extends PaperScreen {
                 offer(g,Act.WORK);offer(g,Act.NEWS);
                 option(g,talk("chat"),()->section=1);option(g,talk("exchange"),()->section=2);
                 if(page.has(TRADE))offer(g,Act.SHOP);
+                if(page.has(ORDERS)&&Chronicle.current!=null)option(g,talk("build"),()->{
+                    leaving=true;Planner.open(this,person.blockPosition());
+                });
                 if(page.has(GUARD)&&page.has(ORDERS))option(g,talk("command"),()->{
                     leaving=true;WarRoom.open(this,person.getId(),page.site());
                 });
