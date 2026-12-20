@@ -14,7 +14,7 @@ import static realm.kingdoms.Temper.Act.*;
 /** A short-lived plan. The person, injuries, cargo and accepted jobs survive
  * an interruption, but an old path or a seat reservation never does. */
 final class Routine {
-    Temper.Act action=WALK;
+    Temper.Act action=WALK, interrupted=WALK;
     BlockPos spot, danger;
     int trip, eating;
     long next, began, routeAt, safeAfter, askAfter, visitUntil, sleepAfter;
@@ -41,6 +41,7 @@ final class Routine {
     }
     void set(Watch w,Human h,Temper.Act nextAction,long now){
         if(action==nextAction)return;
+        if(nextAction==TALK)interrupted=action;
         if(action==WORK)Harvest.putDown(h);
         stop(w,h);began=now;action=nextAction;
     }

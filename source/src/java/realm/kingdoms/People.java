@@ -22,6 +22,7 @@ final class People {
         Body body=new Body();
         Memories memory=new Memories();
         long sentUntil, assigned, dutyUntil, home, station, nextFamily, adult, awayReceipt;
+        int workplace;
         UUID first,second;
         boolean related(Person other){
             if(id.equals(other.first)||id.equals(other.second)||other.id.equals(first)||other.id.equals(second))return true;

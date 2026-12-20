@@ -251,8 +251,30 @@ final class BuildingChecks {
             " target="+BlockPos.of(((Human)worker).person.assigned));
         s.ok(o.phase==Phase.LOADED&&Provision.arrived(s.w,worker,depot),"continued to the visible shelf before pickup");
     }
+    void newOccupant(){
+        var home=b.book.orders.stream().filter(o->o.phase==Phase.OPEN&&o.kind==Kind.HOME).findFirst().orElseThrow();
+        var market=b.book.orders.stream().filter(o->o.phase==Phase.OPEN&&o.kind==Kind.MARKET).findFirst().orElseThrow();
+        var at=home.plan().stand;
+        var tenant=Human.create(s.w);
+        tenant.moveTo(at.getX()+.5,at.getY(),at.getZ()+.5,0,0);
+        tenant.setVillagerData(tenant.getVillagerData().setProfession(net.minecraft.world.entity.npc.VillagerProfession.FARMER));
+        s.ok(s.w.addFreshEntity(tenant),"new household joined");
+        s.watch.book.people.register(tenant.getUUID(),"district/field/0",home.site,s.w.getGameTime());
+        s.ok(Life.managed(tenant),"confirmed applicant");
+        for(int i=0;i<b.book.orders.size()*2;i++){
+            s.tableTime(s.w.getGameTime()+20);
+            Households.place(s.watch);
+        }
+        s.ok(home.plan().facility.equals(Streets.address(tenant,true)),"new bed is claimed by a real resident");
+        s.ok(b.plots.removable(home).reason()==IN_USE,"cannot remove occupied room");
+        s.ok(tenant.person.workplace==market.id&&market.plan().facility.equals(Streets.address(tenant,false)),"workplace assigned");
+        var counter=Counters.find(s.hero,market.plan().facility);
+        s.ok(counter!=null&&counter.merchant()==tenant,"constructed stall names its keeper");
+        s.ok((Counters.personal(s.c,tenant).services()&Goods.FARM)!=0,"public service follows keeper");
+        say("House and market: actual POI claim, occupied room protected, enrolled seller and counter PASS");
+    }
     static void run(Scenario s)throws Exception{
-        var x=new BuildingChecks(s);x.signatures();x.placement();x.facilities();x.reports();x.walk();x.threshold();
+        var x=new BuildingChecks(s);x.signatures();x.placement();x.facilities();x.reports();x.walk();x.threshold();x.newOccupant();
         var tag=x.b.f.ledger.save(new CompoundTag());
         var n=Register.read(tag);s.ok(n.orders.size()==x.b.book.orders.size(),"retained orders");
         var raw=tag.getByteArray("Construction");raw[0]=0;tag.putByteArray("Construction",raw);

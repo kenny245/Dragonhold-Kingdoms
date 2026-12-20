@@ -287,7 +287,10 @@ public final class Watch {
                 if(Landmarks.post(world,a,b))garrison(place.house(),post.role(),key,a,b);
             }
         }
-        if(frontier!=null)frontier.pulse();
+        if(frontier!=null){
+            frontier.pulse();
+            Households.place(this);
+        }
         var humans=world.players();
         for(ServerPlayer p:humans)notify(p,now);
         court.second();
