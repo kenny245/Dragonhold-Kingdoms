@@ -430,8 +430,11 @@ final class Scenario {
         ok(hero.getMainHandItem().getCount()==23&&c.response.inCombat(hero),"no settlement under direct pursuit");
         pos(-57,-10);after(40);
         c.relief(hero,1);
-        ok(hero.getMainHandItem().getCount()==15&&law.peek(heroId,1).debt==1,"one instalment");
-        c.relief(hero,1);ok(hero.getMainHandItem().getCount()==15,"no replay");
+        ok(hero.getMainHandItem().getCount()==23&&law.peek(heroId,1).debt==2,"cannot settle outside a peaceful town");
+        pos(port.x(),port.z());after(40);
+        c.relief(hero,1);
+        ok(hero.getMainHandItem().getCount()==11&&law.peek(heroId,1).debt==1,"two counts cost twelve emeralds at a neutral port");
+        c.relief(hero,1);ok(hero.getMainHandItem().getCount()==11,"no replay");
         after(1300);
         hero.getMainHandItem().setCount(7);
         ItemStack heirloom=new ItemStack(Items.EMERALD,3);heirloom.setHoverName(new TextComponent("family keepsake"));
@@ -467,8 +470,16 @@ final class Scenario {
         var other=guard(2,2,10012,6,1);
         hero.invulnerableTime=0;
         MinecraftForge.EVENT_BUS.post(new net.minecraftforge.event.entity.living.LivingDamageEvent(hero,DamageSource.mobAttack(ret),3));
+        act(ret,2);after(10);
+        ok(law.peek(hero.getUUID(),2)==null&&!other.opponent(hero),"proportionate self-defence");
         act(ret,60);after(10);
-        ok(law.peek(hero.getUUID(),2)==null&&!other.opponent(hero),"resisting unlawful harm");
+        ok(law.peek(hero.getUUID(),2)==null&&law.waiting(hero.getUUID(),2)==1&&law.knownCourier(other.getUUID()),
+            "the surviving patrol carries the account of fatal retaliation");
+        long arrival=law.firstReport(hero.getUUID(),2);
+        tableTime((arrival+4)/5*5);c.step();
+        var response=law.peek(hero.getUUID(),2);
+        ok(response!=null&&response.debt==1&&law.grade(hero.getUUID(),2,6,c.time())==WANTED,
+            "a witnessed fatal retaliation is prosecuted when the message arrives");
         reset();
         var outsider=add(EntityType.VILLAGER,50,0);
         act(outsider,8);
@@ -502,9 +513,13 @@ final class Scenario {
         ok(c.loyalty()<22,"guard disaffection");
         after(2300);ok(c.rebellion()&&a.getTarget()==hero,"formal uprising");
         pos(-45,-2);after(350);
-        hero.setItemInHand(InteractionHand.MAIN_HAND,new ItemStack(Items.EMERALD,32));
-        for(int i=0;i<3;i++){c.relief(hero,0);after(1300);}
-        ok(!c.rebellion()&&c.loyalty()>=40,"royal reconciliation");
+        hero.setItemInHand(InteractionHand.MAIN_HAND,new ItemStack(Items.EMERALD,36));
+        for(int left:new int[]{20,8,0}){
+            c.relief(hero,0);
+            ok(hero.getMainHandItem().getCount()==left,"uprising payments 16 + 12 + 8, remaining "+left);
+            after(1300);
+        }
+        ok(!c.rebellion()&&c.loyalty()>=40&&king.debt==0,"royal reconciliation");
         say("royal tolerance, guards, revolt and peace pass");
     }
 
