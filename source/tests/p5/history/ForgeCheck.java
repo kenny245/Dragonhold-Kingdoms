@@ -181,7 +181,13 @@ public final class ForgeCheck {
             check(server.initServer(),"GameTestServer init");
             var fixture=new ForgeCheck(server.overworld(),arena);
             String phase=System.getProperty("check.phase");
-            if(phase.startsWith("archiveWrite"))fixture.write();
+            if(phase.startsWith("archiveOutcome")){
+                Household.recover(fixture.w);
+                Household.verify(fixture.w);
+                fixture.checkReceipt();
+                Class.forName("realm.kingdoms.Outcome").getDeclaredMethod("inspect",Watch.class,ServerPlayer.class,
+                    Path.class,boolean.class).invoke(null,fixture.watch,fixture.p,fixture.buyerFile,!phase.equals("archiveOutcome"));
+            }else if(phase.startsWith("archiveWrite"))fixture.write();
             else if(phase.startsWith("archiveP5")||phase.startsWith("archiveRollback"))fixture.reopen(phase.startsWith("archiveP5"));
             else throw new IllegalArgumentException(phase);
             server.stopServer();say("FINISHED");System.exit(0);
