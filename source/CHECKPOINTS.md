@@ -10,8 +10,8 @@ The two Forge builds share the same occupational, settlement and campaign rules.
 
 | 版本 | 文件 | 字节 | SHA-256 |
 | --- | --- | ---: | --- |
-| 1.18.2 | `DragonholdKingdoms-1.3.0-forge-1.18.2.jar` | 33,848,970 | `31d7fd89c99a92527dc67348e810a1c07512bcb545770c32529d97b2756f07fc` |
-| 1.20.1 | `DragonholdKingdoms-1.3.0-forge-1.20.1.jar` | 33,849,741 | `e9a5a35f1305cc9f81ac78f225a78e2b77a1f3365b1f14d9238a98474a37ef02` |
+| 1.18.2 | `DragonholdKingdoms-1.3.0-forge-1.18.2.jar` | 33,849,086 | `a23cba68426952957d162d04fa0907126c669fcc7a40676e84ed4a3a46f8adb4` |
+| 1.20.1 | `DragonholdKingdoms-1.3.0-forge-1.20.1.jar` | 33,849,860 | `13147a901c841da6ff458f9f4aa1cfc621c47a726716a23eb818391d542f0bbd` |
 | 两版共用 | `DragonholdKingdoms-1.3.0-world-upgrade.zip` | 16,912 | `95d11f52ad4104ac264543cc6aee205c75c2d90c3c1ee7347b97b66093ac3f06` |
 
 ## 正式版 · [v1.2.54](https://github.com/kenny245/Dragonhold-Kingdoms/releases/tag/v1.2.54) · 战时敌意与城防 / Wartime Aggro and Defenses

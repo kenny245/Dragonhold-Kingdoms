@@ -1,5 +1,7 @@
 # P5 CP7 · 三份真实旧账与整档回退
 
+> 这里记录早期候选的 1.18.2 升级实验。使用现行脚本请看 [1.3 的开发复验步骤](P5-13-HISTORY.md#开发复验)和新的候选提交参数。
+
 ## 复核范围
 
 这轮实验只在本地的 `source/.build/history` 创建隔离世界。旧版本以真实的户籍、柜台、背包、商业账和世界序列化程序写入。候选以 Forge 1.18.2 的独立服务器进程，连续两次加载并关闭同一份升级副本。最后另起旧版进程读取从原档完整复制出的回退副本。时钟和区块更新由同步 GameTestServer 驱动，没有图形客户端，也没有加载玩家世界。
@@ -50,7 +52,7 @@ $env:JAVA_HOME = 'D:/java'
 $env:DK_JAVA17_HOME = 'D:/MCLDownload/ext/jre-v64-220420/jdk17'
 $env:MC_HOME = 'D:/HMCL-3.9.1/.minecraft'
 $env:DK_INSTANCE = '1.18.2-Forge-Dragonhold'
-$env:PYTHONPATH = 'D:/HMCL-3.9.1/world-edit-tools'
+python -m pip install nbtlib==2.0.4
 $env:PYTHONUTF8 = '1'
 python -B build.py
 python -B tests/p5/addresses.py
