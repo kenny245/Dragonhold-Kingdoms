@@ -4,7 +4,6 @@ import java.nio.file.*;
 import java.util.*;
 import net.minecraft.core.*;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.entity.PersistentEntitySectionManager;
 import net.minecraft.world.level.entity.Visibility;
@@ -135,7 +134,7 @@ final class TerrainMods {
         }
         test.verify(w.getChunkSource().getLoadedChunksCount()==loaded,"resident check never loads a new chunk");
         var seen=new HashSet<Integer>();
-        for(var entity:w.getAllEntities())if(entity instanceof Villager v&&v.isAlive()){
+        for(var entity:w.getAllEntities())if(entity instanceof Human v&&v.isAlive()){
             int slot=ResidentIndex.slot(v);
             if(families.containsKey(slot))test.verify(families.get(slot).equals(v.getUUID())&&seen.add(slot),"original settler "+slot);
         }

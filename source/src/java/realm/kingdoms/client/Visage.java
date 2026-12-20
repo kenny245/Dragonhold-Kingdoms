@@ -58,8 +58,9 @@ public final class Visage<T extends Mob> extends MobRenderer<T, Citizen<T>> {
         };
         if(e.isBaby())return Job.CHILD;
         if(e instanceof WanderingTrader)return Job.WAYFARER;
-        if(e instanceof Villager v){
-            VillagerProfession p=v.getVillagerData().getProfession();
+        var data=Scriptorium.profile(e);
+        if(data!=null){
+            VillagerProfession p=data.getProfession();
             if(p==VillagerProfession.ARMORER)return Job.ARMORER;
             if(p==VillagerProfession.BUTCHER)return Job.BUTCHER;
             if(p==VillagerProfession.CARTOGRAPHER)return Job.CARTOGRAPHER;

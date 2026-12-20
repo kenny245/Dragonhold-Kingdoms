@@ -7,7 +7,6 @@ import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.ai.village.poi.PoiTypes;
 import net.minecraft.world.entity.animal.horse.Horse;
 import net.minecraft.world.entity.monster.Monster;
-import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.level.block.BedBlock;
 import net.minecraft.world.level.block.state.properties.BedPart;
 import net.minecraft.world.phys.AABB;
@@ -29,7 +28,7 @@ final class Hospitality {
         if(state.getValue(BedBlock.OCCUPIED)||other.getValue(BedBlock.OCCUPIED))return OCCUPIED;
         var poi=w.getPoiManager();
         if(poi.existsAtPosition(PoiTypes.HOME,bed)&&poi.getFreeTickets(bed)==0)return OCCUPIED;
-        for(var v:w.getEntitiesOfClass(Villager.class,new AABB(bed).inflate(32))){
+        for(var v:w.getEntitiesOfClass(AgeableMob.class,new AABB(bed).inflate(32),e->Scriptorium.profile(e)!=null)){
             var home=v.getBrain().getMemory(MemoryModuleType.HOME);
             if(home.isPresent()&&home.get().dimension()==w.dimension()&&home.get().pos().equals(bed))return OCCUPIED;
         }

@@ -52,7 +52,7 @@ final class FrontierWorld {
         for(int dx=-range;dx<=range;dx++)for(int dz=-range;dz<=range;dz++)w.getChunk(cp.x+dx,cp.z+dz);
     }
     void base()throws Exception{
-        for(var e:w.getAllEntities())if(e instanceof AbstractVillager)a.made.add(e);
+        for(var e:w.getAllEntities())if(Court.citizen(e))a.made.add(e);
         a.reset();watch=a.watch;
         var ledger=Ledger.get(w);ledger.sim=new Expanse();
         ledger.wild.set(0,512*512);ledger.occupied.clear();
@@ -327,9 +327,9 @@ final class FrontierWorld {
         expect(view.journey(4).survivors()==1&&view.journey(4).carrying()==10,"partial load on atlas");
         say("actual J/Tab network view: hazards, force counts, occupation loss and freight pass");
     }
-    List<Villager> residents(boolean fixed){
-        var list=new ArrayList<Villager>();
-        for(var e:w.getAllEntities())if(e instanceof Villager v&&v.isAlive()&&!v.isRemoved()){
+    List<Human> residents(boolean fixed){
+        var list=new ArrayList<Human>();
+        for(var e:w.getAllEntities())if(e instanceof Human v&&v.resident()&&v.isAlive()&&!v.isRemoved()){
             int k=ResidentIndex.slot(v);
             if(fixed?k>=36&&k<48:k>=520&&k<=525)list.add(v);
         }
@@ -343,7 +343,7 @@ final class FrontierWorld {
             expect(uuids.add(v.getUUID())&&keys.add(ResidentIndex.slot(v)),"unique identity and home");
             var brain=v.getBrain();
             expect(brain.hasMemoryValue(MemoryModuleType.HOME)&&brain.hasMemoryValue(MemoryModuleType.JOB_SITE),"bed & job");
-            expect(!v.getOffers().isEmpty(),"can trade at actual workstation");
+            expect(Scriptorium.trade(v.getVillagerData().getProfession())!=0,"workstation has a kingdom trade");
         }
     }
     void populationPulse(int n){
@@ -397,7 +397,7 @@ final class FrontierWorld {
         saveCensus();revive(0);
         expect(residents(false).stream().noneMatch(v->ids.contains(v.getUUID())),"no resurrection of original identities");
         var keep=residents(false).get(0);
-        keep.setVillagerXp(21);keep.getOffers().get(0).increaseUses();
+        keep.setVillagerXp(21);keep.getInventory().setItem(6,new ItemStack(Items.EMERALD,3));
         var uuid=keep.getUUID();var job=keep.getVillagerData().getProfession();
         var home=keep.getBrain().getMemory(MemoryModuleType.HOME).orElseThrow().pos();
         keep.startSleeping(home);expect(keep.isSleeping(),"bed usable");keep.stopSleeping();
@@ -406,7 +406,7 @@ final class FrontierWorld {
         people(2);
         saveCensus();revive(2);saveCensus();populationPulse(3);people(6);
         expect(keep.isAlive()&&keep.getUUID().equals(uuid)&&keep.getVillagerData().getProfession()==job
-                &&keep.getVillagerXp()==21&&keep.getOffers().get(0).getUses()==1,"away survivor and trading progress intact");
+                &&keep.getVillagerXp()==21&&keep.getInventory().getItem(6).getCount()==3,"away survivor, XP and personal goods intact");
         say("confirmed vacancies, 0 -> 4 -> 6; partial survival 2 -> 4 -> 6 with professions, sleep & trades pass");
         // Emulate unidentified legacy settlers, including a traveller stored in another entity region.
         var legacy=watch.book.save(new CompoundTag());legacy.remove("Residents");

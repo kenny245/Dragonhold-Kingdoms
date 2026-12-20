@@ -3,6 +3,13 @@ package realm.kingdoms;
 import com.mojang.authlib.GameProfile;
 import java.nio.file.*;
 import java.util.*;
+import net.minecraftforge.event.PlayLevelSoundEvent;
+import net.minecraftforge.common.MinecraftForge;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundEvent;
+import net.minecraft.world.item.trading.MerchantOffers;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.SharedConstants;
 import net.minecraft.core.*;
 import net.minecraft.gametest.framework.*;
@@ -34,6 +41,26 @@ public final class ForgeCheck {
     private static final int FLAGS=Block.UPDATE_CLIENTS|Block.UPDATE_KNOWN_SHAPE|Block.UPDATE_SUPPRESS_DROPS;
     static void check(boolean ok,String label){if(!ok)throw new AssertionError(label);}
     static void say(String text){System.out.println("CHECK "+text);}
+    private final List<SoundEvent> sounds=new ArrayList<>();
+    private void listen(PlayLevelSoundEvent event){sounds.add(event.getSound().value());}
+    private void voices(Mob keeper,Villager local,boolean modern){
+        sounds.clear();
+        local.playAmbientSound();
+        check(sounds.equals(List.of(SoundEvents.VILLAGER_AMBIENT)),"native ambient control "+sounds);
+        sounds.clear();
+        keeper.playAmbientSound();
+        if(modern){
+            check(!keeper.isSilent()&&sounds.isEmpty(),"no idle grunt or blanket mute");
+            check(!(keeper instanceof AbstractVillager)&&!(keeper instanceof net.minecraft.world.item.trading.Merchant),
+                "no vanilla merchant voice path");
+        }else{
+            var old=(Villager)keeper;
+            old.setTradingPlayer(p);old.playAmbientSound();old.setTradingPlayer(null);
+            check(sounds.equals(List.of(SoundEvents.VILLAGER_AMBIENT,SoundEvents.VILLAGER_TRADE)),"old voice control "+sounds);
+        }
+        say("VOICE native=1 keeper="+sounds.size()+" modern="+modern);
+        sounds.clear();
+    }
     private final ServerLevel w;
     private final Watch watch;
     private final Buyer p;
@@ -48,6 +75,7 @@ public final class ForgeCheck {
     }
     @SuppressWarnings("unchecked")
     private ForgeCheck(ServerLevel level,Path arena)throws Exception{
+        MinecraftForge.EVENT_BUS.addListener(this::listen);
         w=level;buyerFile=arena.resolve("court/data/cp7-buyer.nbt");
         place=Blueprint.forSite(SITE).beds.get(SLOT);
         check(place.job().equals("farmer"),"legacy farmer blueprint");
@@ -83,19 +111,21 @@ public final class ForgeCheck {
         check(Landmarks.house(w,SITE,place)&&watch.landmarks.inspect(SITE).valid(),"workstation, bed and village");
         check(watch.book.house(w,SITE,place,SLOT),"old census household");
     }
-    private Villager keeper(){
+    private LivingEntity keeper(){
         var id=watch.book.tenant(SITE,SLOT);
         check(id!=null,"no recorded shopkeeper");
-        check(w.getEntity(id) instanceof Villager,"recorded resident did not load "+id);
-        var v=(Villager)w.getEntity(id);
-        check(watch.book.residence(v)==SITE.key()&&watch.court.map.localResident(v)==SITE.key(),"known occupant");
-        return v;
+        var body=w.getEntity(id);
+        check(body instanceof LivingEntity,"recorded resident did not load "+id);
+        if(body instanceof Villager v)
+            check(watch.book.residence(v)==SITE.key()&&watch.court.map.localResident(v)==SITE.key(),"known occupant");
+        return (LivingEntity)body;
     }
     private void write()throws Exception{
         Household.create(w);
         Household.recover(w);Household.verify(w);
         house();
-        Villager v=keeper();
+        // Only the pinned pre-change writer runs this method.
+        Villager v=(Villager)keeper();
         v.setNoAi(true);v.setHealth(13);v.setVillagerXp(37);
         v.setCustomName(Component.literal(NAME));
         v.getInventory().setItem(0,new ItemStack(Items.POTATO,11));
@@ -130,20 +160,28 @@ public final class ForgeCheck {
             outsider.getPersistentData().isEmpty(),"unregistered villager was claimed");
         var v=keeper();
         var kind=ForgeRegistries.ENTITY_TYPES.getKey(v.getType()).toString();
-        check(kind.equals(modern?"dragonkingdoms:human":"minecraft:villager"),"wrong runtime type "+kind);
-        check(v.getHealth()==13&&v.getVillagerXp()==37&&v.getCustomName()!=null&&NAME.equals(v.getCustomName().getString())&&
-            v.getVillagerData().getProfession()==VillagerProfession.FARMER,"identity, health and profession");
-        check(v.getInventory().countItem(Items.POTATO)==11&&v.getInventory().countItem(Items.CARROT)==7,"private goods");
-        check(v.getOffers().size()==1,"one original offer");
-        var offer=v.getOffers().get(0);
+        check(kind.equals((modern||"archiveWriteHuman".equals(System.getProperty("check.phase")))?"dragonkingdoms:human":"minecraft:villager"),"wrong runtime type "+kind);
+        var saved=v.saveWithoutId(new CompoundTag());
+        check(v.getHealth()==13&&saved.getInt("Xp")==37&&v.getCustomName()!=null&&NAME.equals(v.getCustomName().getString())&&
+            ((VillagerDataHolder)v).getVillagerData().getProfession()==VillagerProfession.FARMER,"identity, health and profession");
+        var bag=((InventoryCarrier)v).getInventory();
+        check(bag.countItem(Items.POTATO)==11&&bag.countItem(Items.CARROT)==7,"private goods");
+        var offers=new MerchantOffers(saved.getCompound("Offers"));
+        check(offers.size()==1,"one archived offer");
+        var offer=offers.get(0);
         check(offer.getUses()==2&&offer.getMaxUses()==12&&offer.getXp()==5&&offer.getBaseCostA().is(Items.WHEAT)&&
             offer.getBaseCostA().getCount()==19&&offer.getResult().is(Items.EMERALD)&&offer.getResult().getCount()==2,
             "original offer and uses");
         check(v.getBrain().getMemory(MemoryModuleType.HOME).orElseThrow().pos().equals(bed)&&
             v.getBrain().getMemory(MemoryModuleType.JOB_SITE).orElseThrow().pos().equals(desk),"work and home memories");
-        if(modern)Class.forName("realm.kingdoms.HumanProof").getDeclaredMethod("verify",Watch.class,Villager.class)
-            .invoke(null,watch,v);
-        say("IDENTITY "+v.getUUID()+" "+kind+" site="+SITE.key()+" slot="+ResidentIndex.slot(v)+
+        voices((Mob)v,outsider,modern);
+        if(modern){
+            Class.forName("realm.kingdoms.HumanProof").getDeclaredMethod("verify",Watch.class,LivingEntity.class)
+                .invoke(null,watch,v);
+            check(Collections.disjoint(sounds,List.of(SoundEvents.VILLAGER_AMBIENT,SoundEvents.VILLAGER_YES,
+                SoundEvents.VILLAGER_NO,SoundEvents.VILLAGER_TRADE)),"kingdom shop voice "+sounds);
+        }
+        say("IDENTITY "+v.getUUID()+" "+kind+" site="+SITE.key()+" slot="+v.getPersistentData().getInt("DragonholdHome")+
             " hp=13 xp=37 potatoes=11 carrots=7 uses=2/12 private="+outsider.getUUID()+" xp=23 uses=1");
     }
     private void checkReceipt(){

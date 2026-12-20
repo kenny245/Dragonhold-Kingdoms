@@ -5,7 +5,7 @@ import java.nio.file.*;
 import java.util.*;
 import net.minecraft.server.level.*;
 import net.minecraft.util.Unit;
-import net.minecraft.world.entity.npc.Villager;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.entity.*;
 import net.minecraft.world.level.storage.ServerLevelData;
@@ -45,9 +45,8 @@ final class ExistingWorld {
     }
     private List<String> trades(Site fort,boolean prepare){
         var people=new ArrayList<String>();
-        for(var e:w.getAllEntities())if(e instanceof Villager v&&v.isAlive()&&v.getPersistentData().getInt("DragonholdSite")==fort.key()){
-            if(prepare){v.setVillagerXp(19);v.getOffers().get(0).increaseUses();}
-            people.add(v.getUUID()+" "+v.getVillagerData().getProfession()+" "+v.getVillagerXp()+" "+v.getOffers().get(0).getUses());
+        for(var e:w.getAllEntities())if(e instanceof LivingEntity v&&Scriptorium.profile(v)!=null&&v.isAlive()&&v.getPersistentData().getInt("DragonholdSite")==fort.key()){
+            people.add(Capital.trades(v,prepare?19:0));
         }
         Collections.sort(people);
         return people;

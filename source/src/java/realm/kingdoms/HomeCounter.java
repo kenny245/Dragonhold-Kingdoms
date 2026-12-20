@@ -1,6 +1,8 @@
 package realm.kingdoms;
 
 import java.util.Comparator;
+import net.minecraft.world.entity.AgeableMob;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.core.*;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
@@ -38,17 +40,17 @@ public final class HomeCounter {
         }
         @Override public int hashCode(){return 31*System.identityHashCode(chart)+System.identityHashCode(station);}
     }
-    static boolean workplace(Villager v,BlockState state){
-        return PoiTypes.forState(state).filter(v.getVillagerData().getProfession().heldJobSite()).isPresent();
+    static boolean workplace(LivingEntity v,BlockState state){
+        return PoiTypes.forState(state).filter(Scriptorium.profile(v).getProfession().heldJobSite()).isPresent();
     }
     static Counter find(Watch watch,Site seat,BlockPos pos){
         var world=watch.world;
         boolean loaded=Watch.loaded(world,pos,0);
         var id=watch.court.map.homeShops.get(pos);
-        if(id!=null&&world.getEntity(id) instanceof Villager v&&worksHere(v,seat,GlobalPos.of(Level.OVERWORLD,pos))){
+        if(id!=null&&world.getEntity(id) instanceof LivingEntity v&&worksHere(v,seat,GlobalPos.of(Level.OVERWORLD,pos))){
             boolean ready=loaded?workplace(v,world.getBlockState(pos)):
                 watch.book.shops.known(ShopSites.Part.JOB,pos);
-            int role=Scriptorium.trade(v.getVillagerData().getProfession());
+            int role=Scriptorium.trade(Scriptorium.profile(v).getProfession());
             if(ready&&role!=0)return new Counter(0,0,0,0,role,v,null,null,0);
         }
         if(!loaded)return null;
@@ -56,21 +58,21 @@ public final class HomeCounter {
         if(frame==null)return null;
         var station=world.getPoiManager().getInChunk(t->t.is(PoiTypes.CARTOGRAPHER),new ChunkPos(pos),
             PoiManager.Occupancy.IS_OCCUPIED).filter(p->p.getPos().equals(pos)).findFirst().orElse(null);
-        Villager merchant=null;
+        LivingEntity merchant=null;
         if(station!=null){
             var job=GlobalPos.of(Level.OVERWORLD,pos);
             int r=seat.envelope();
             var bounds=new AABB(seat.x()-r,world.getMinBuildHeight(),seat.z()-r,
                 seat.x()+r+1,world.getMaxBuildHeight(),seat.z()+r+1);
-            var workers=world.getEntitiesOfClass(Villager.class,bounds,v->
-                v.getVillagerData().getProfession()==VillagerProfession.CARTOGRAPHER&&worksHere(v,seat,job));
+            var workers=world.getEntitiesOfClass(AgeableMob.class,bounds,v->
+                worksHere(v,seat,job)&&Scriptorium.profile(v).getProfession()==VillagerProfession.CARTOGRAPHER);
             if(workers.size()==1)merchant=workers.get(0);
         }
         return new Counter(0,0,0,0,Goods.CARTOGRAPHER,merchant,null,null,frame.getId(),new Posting(frame.getItem(),station));
     }
-    private static boolean worksHere(Villager v,Site seat,GlobalPos job){
+    private static boolean worksHere(LivingEntity v,Site seat,GlobalPos job){
         if(v instanceof Human h&&(!h.resident()||h.guard()))return false;
-        if(v.getType()!=EntityType.VILLAGER&&!(v instanceof Human)||!v.isAlive()||v.isTrading()||
+        if(v.getType()!=EntityType.VILLAGER&&!(v instanceof Human)||!v.isAlive()||v instanceof Villager trader&&trader.isTrading()||
             !job.equals(v.getBrain().getMemory(MemoryModuleType.JOB_SITE).orElse(null)))return false;
         if(ResidentIndex.slot(v)>=0||ResidentIndex.site(v.getPersistentData())>0)return false;
         return inside(seat,v.blockPosition());

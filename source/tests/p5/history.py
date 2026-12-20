@@ -1,5 +1,6 @@
 """CP7 offline audit. Write an old world from pinned source, then verify two opens and a rollback.
 
+  python -B tests/p5/history.py entity  # write with 1.3.2, reopen twice without conversion
   python -B tests/p5/history.py build
   python -B tests/p5/history.py candidate --ref HEAD
   python -B tests/p5/history.py run --ref HEAD
@@ -149,13 +150,39 @@ def fixture(short,commit):
     proof=dict(old=signature,p5=digest(new),candidate=commit,write=first,upgrade=second,reopen=third,rollback=fourth)
     (trial/'proof.json').write_text(json.dumps(proof,indent=2,sort_keys=True)+'\n',encoding='utf8')
 
+def entity():
+    # 1.3.2 already wrote dragonkingdoms:human. Changing its superclass
+    # must not require the pre-1.3 villager converter or a world edit.
+    tag='v1.3.2' if MC=='1.18.2' else 'v1.3.2-forge-1.20.1'
+    commit=git('rev-parse',tag+'^{commit}')
+    expected=next(s.split()[0] for s in git('show',tag+':SHA256SUMS').splitlines() if MC in s)
+    tree=LAB/'writers'/commit/'source'
+    writer=build_tree(commit,tree,expected)
+    trial=LAB/'entity'
+    suite(tree/'.build/main-dev.jar',trial/'old',False)
+    suite(quiet.CACHE/'main-dev.jar',trial/'new',True)
+    with tempfile.TemporaryDirectory(dir=trial) as tmp:
+        previous=Path(tmp)/'before'
+        previous.mkdir()
+        launch(tree/'.build'/writer['jar'],trial/'old','archiveWriteHuman',previous)
+        prior=manifest(previous/'court')
+        current=Path(tmp)/'copy'
+        shutil.copytree(previous,current)
+        for phase in ('archiveP5Entity','archiveP5EntityAgain'):
+            launch(P5,trial/'new',phase,current)
+        assert manifest(previous/'court')==prior
+    print('PASS 1.3.2 -> independent human, two real opens',MC,digest(P5),flush=True)
+
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('operation',choices=['build','candidate','run'])
+    parser.add_argument('operation',choices=['build','candidate','run','entity'])
     parser.add_argument('versions',nargs='*')
     parser.add_argument('--ref',help='Git revision for the isolated candidate')
     args=parser.parse_args()
     if not __debug__:raise SystemExit('Assertions must remain enabled for history checks')
+    if args.operation=='entity':
+        if args.ref or args.versions:raise SystemExit('entity uses the pinned release and current build')
+        return entity()
     if args.operation=='build' and args.ref:raise SystemExit('Use --ref only with candidate or run')
     commit=git('rev-parse','--verify','--end-of-options',args.ref+'^{commit}') if args.ref else None
     if args.operation=='candidate':

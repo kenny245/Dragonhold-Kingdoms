@@ -147,7 +147,7 @@ final class Frontier {
         if(body instanceof Human p&&p.crew())workers.casualty(p);
         // A civilian enlisted for a shift keeps the household. Death on
         // watch must open that vacancy, not charge a second garrison post.
-        if(body instanceof net.minecraft.world.entity.npc.Villager v&&(!(v instanceof Human h)||h.resident()))lostHome(v);
+        if(body instanceof Human h?h.resident():body instanceof net.minecraft.world.entity.npc.Villager)lostHome(body);
         if(body.level()!=world)return;
         var cause=source.getEntity();
         if(cause==null)return;
@@ -155,12 +155,12 @@ final class Frontier {
         if(name==null||!"iceandfire".equals(name.getNamespace())||!name.getPath().endsWith("_dragon"))return;
         for(Town t:sim.towns){
             if(Survey.dist(t.x,t.z,body.getBlockX(),body.getBlockZ())<54&&
-                body instanceof net.minecraft.world.entity.npc.Villager){
+                Scriptorium.profile(body)!=null){
                 sim.danger(t,"龙袭",36);changed();
             }
         }
     }
-    private void lostHome(net.minecraft.world.entity.npc.Villager v){
+    private void lostHome(LivingEntity v){
         if(!watch.book.death(v,world.getGameTime()))return;
         int slot=ResidentIndex.slot(v);
         if(!ResidentIndex.border(slot))return;

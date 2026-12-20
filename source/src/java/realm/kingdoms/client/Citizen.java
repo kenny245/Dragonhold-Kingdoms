@@ -8,6 +8,7 @@ import net.minecraft.world.entity.npc.*;
 import net.minecraft.util.Mth;
 import net.minecraft.world.item.Items;
 import realm.kingdoms.Uniform;
+import realm.kingdoms.Scriptorium;
 import java.util.*;
 import static realm.kingdoms.client.Visage.Job.*;
 
@@ -203,18 +204,20 @@ final class Citizen<T extends Mob> extends HumanoidModel<T> {
         flask.visible=detailed&&(j==CLERIC||j==WAYFARER||j==LEATHERWORKER);
         rope.visible=detailed&&(j==FISHERMAN||j==SHEPHERD);
         pauldronL.visible=pauldronR.visible=adult&&(guard||j==ARMORER||j==SHEPHERD||j==WEAPONSMITH);
-        medal.visible=detailed&&e instanceof Villager&&j!=NONE&&j!=NITWIT;
+        var profile=Scriptorium.profile(e);
+        medal.visible=detailed&&profile!=null&&j!=NONE&&j!=NITWIT;
         if(medal.visible){
-            int level=((Villager)e).getVillagerData().getLevel()-1;
+            int level=profile.getLevel()-1;
             for(int i=0;i<5;i++)levels[i].visible=i==level;
         }
-        if(e instanceof AbstractVillager v){
+        var trader=e instanceof AbstractVillager v?v:null;
+        if(profile!=null||trader!=null){
             if(asleep){
                 head.xRot=.02f;head.yRot=.06f;rightArm.xRot=leftArm.xRot=-.17f;
                 leftLeg.xRot=rightLeg.xRot=leftArm.zRot=rightArm.zRot=0;
-            }else if(v.getUnhappyCounter()>0){
+            }else if(trader!=null&&trader.getUnhappyCounter()>0){
                 head.yRot+=Mth.sin(t*.57f)*.49f;head.xRot=.18f;
-            }else if(!e.getMainHandItem().isEmpty()||v.isTrading()){
+            }else if(!e.getMainHandItem().isEmpty()||trader!=null&&trader.isTrading()){
                 rightArm.xRot=-1f+.12f*Mth.sin(t*.17f);rightArm.yRot=-.19f;
                 leftArm.xRot-=.32f;
             }
