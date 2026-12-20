@@ -344,6 +344,8 @@ final class Life {
                     "I've watched "+teacher.name+" at work "+h.person.lessons+" times. I'll try it when I grow up.";
         }
         if(h.guard()||h.crew()||h.person.sentUntil>c.time())return story(h,p);
+        var doing=h.day.action==Temper.Act.TALK?h.day.interrupted:h.day.action;
+        if(doing==Temper.Act.REST||doing==Temper.Act.EAT||doing==Temper.Act.COVER)return story(h,p);
         var batch=c.watch.frontier==null?null:c.watch.frontier.ledger.harvest.carriers.get(h.getUUID());
         if(batch!=null){
             String contents=batch.amount()==0?"":zh?"我带着 "+batch.amount()+" 件公货。":"I am carrying "+batch.amount()+" goods. ";
@@ -355,16 +357,24 @@ final class Life {
             }
             if(batch.step==Harvest.TAKE)return zh?"去粮仓领麦子，三份就能烤一块面包。":"I need three wheat from the store for each loaf.";
             if(batch.step==Harvest.BAKE)return contents+(zh?"这一批已烤好 "+batch.baked+" 块面包。":"I have baked "+batch.baked+" loaves in this batch.");
+            if(batch.step==Harvest.SOW){
+                if(batch.amount()==0)return (zh?"地里缺种子，我去公仓领一份。":"A row needs replanting. I'm picking up seed at ")+BlockPos.of(batch.source).toShortString();
+                return (zh?"领到种子了，我去补上这块空地。":"I've got the seed for this gap. ")+BlockPos.of(batch.plant).toShortString();
+            }
             if(batch.plant!=0)return contents+(zh?"刚收完一株，还得补种。":"I have just harvested a crop and need to replant.");
             if(batch.target!=0)return contents+(zh?"下一处活在 ":"Next stop ")+BlockPos.of(batch.target).toShortString();
             if(batch.amount()>0)return contents+(zh?"装满就交仓。":"I will deliver when I have a full load.");
-            if(h.getVillagerData().getProfession()==net.minecraft.world.entity.npc.VillagerProfession.BUTCHER)
-                return zh?"炉子空着，等仓里有麦再开工。":"I am waiting for wheat to reach the store.";
         }
         var shop=Commerce.market(c.world).book.stock.traders.get(h.getUUID());
         if(shop!=null&&shop.crate!=null&&shop.crate.depot()!=0)
             return (zh?"商行的车到了，得去这里收货。":"My order is waiting at the depot. ")+BlockPos.of(shop.crate.depot()).toShortString();
         var post=Households.bench(c.watch,h);
+        if(shop!=null&&shop.work!=null){
+            if(post==null)return zh?"料已经备好了，还得找张能用的工台。":"The materials are ready. I need a working bench to finish the job.";
+            return (zh?"这批料已开工，我得回去接着做。":"I've started a batch. I'll finish it at ")+post.toShortString();
+        }
+        if(batch!=null&&h.getVillagerData().getProfession()==net.minecraft.world.entity.npc.VillagerProfession.BUTCHER)
+            return zh?"这炉还没开。得凑齐三份麦子，炉边也要腾出地方。":"The oven needs three wheat and room to work. I haven't started a batch yet.";
         if(post!=null)return (h.person.skill>=24?(zh?"这门手艺我熟。":"I've had plenty of practice. "):"")+
             (zh?"我的工位在 ":"I work at ")+post.toShortString()+(zh?"。":".")+
             (trade?(zh?"路上碰到我也能买卖。":" We can trade out here too."):"");
