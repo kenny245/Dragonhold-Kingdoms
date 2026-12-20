@@ -24,6 +24,7 @@ final class MilitaryDesk {
         long issued,tick;
         boolean nearby;
         LivingEntity person;
+        int seat;long seal;
     }
     final MarchDesk marches;
     MilitaryDesk(Frontier f){this.f=f;army=f.sim.army;marches=new MarchDesk(f);}
@@ -58,6 +59,8 @@ final class MilitaryDesk {
         if(++s.reads>8)return null;
         if(q.action()==Action.VIEW){
             s.last=null;s.nearby=q.nearby();s.person=meeting(player,q.target());
+            var home=s.person==null?null:f.watch.court.map.home(s.person);
+            s.seat=home==null?-1:home.key();s.seal=Parley.seal(f.watch.court,s.seat);
             return display(s,q,null);
         }
         if(s.page==null||s.page.id()!=q.id()||s.nearby!=q.nearby())return empty(q,STALE);
@@ -100,7 +103,9 @@ final class MilitaryDesk {
             }
             case DRAFT,DISMISS->{
                 if(!s.page.draft()||s.person==null||s.person!=meeting(p,s.person.getId()))break;
-                ok=Life.enlist(s.person,q.action()==Action.DISMISS?0:12000);
+                var reply=Parley.duty(f.watch.court,p,s.person,s.seat,s.seal,q.action()==Action.DRAFT,true);
+                ok=reply==ParleyWire.Reply.ENLISTED||reply==ParleyWire.Reply.DISMISSED;
+                state=reply==ParleyWire.Reply.NO_AUTHORITY?DENIED:BUSY;
                 if(ok)army.revision++;
             }
             default->{}
@@ -143,7 +148,7 @@ final class MilitaryDesk {
         s.issued=f.world.getGameTime();s.revision=army.revision;
         var note=feedback==null?new FieldCommand.Receipt(0,0,0,READY,""):feedback;
         s.page=new Page(q.id(),token(),f.sim.turn,page,pages,army.roll.size(),free,busy,f.sim.realms[0].grain,
-            focus,s.person!=null&&!(s.person instanceof Human unit&&unit.guard()&&unit.slot>=0),List.copyOf(members.subList(from,to)),List.copyOf(groups),
+            focus,s.person!=null&&Parley.watchable(s.person),List.copyOf(members.subList(from,to)),List.copyOf(groups),
             note.reason(),note.number(),note.requested(),note.heard(),note.name());
         return s.page;
     }

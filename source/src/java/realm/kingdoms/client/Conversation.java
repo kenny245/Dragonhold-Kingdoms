@@ -183,6 +183,7 @@ public final class Conversation extends PaperScreen {
         line(g,talk("keys"),376,282,155,GOLD);
     }
     @Override public boolean keyPressed(int key,int scan,int mods){
+        if(Compass.key!=null&&Compass.key.matches(key,scan)){onClose();return true;}
         if(key==GLFW.GLFW_KEY_ESCAPE||key==GLFW.GLFW_KEY_BACKSPACE){back();return true;}
         if(section==2&&(key==GLFW.GLFW_KEY_LEFT||key==GLFW.GLFW_KEY_RIGHT)){step(key==GLFW.GLFW_KEY_LEFT?-1:1);return true;}
         return super.keyPressed(key,scan,mods);

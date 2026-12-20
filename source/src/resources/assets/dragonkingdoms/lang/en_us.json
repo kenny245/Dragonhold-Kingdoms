@@ -510,6 +510,8 @@
  "dragonkingdoms.realm.owner": "Ruler",
  "dragonkingdoms.realm.guest": "Visitor",
  "dragonkingdoms.realm.keys": "1–8 pages · ↑↓ select · Enter · Shift + map key for atlas",
+ "dragonkingdoms.realm.no_yard": "No city sites",
+ "dragonkingdoms.army.timeout": "No reply. Reopen the roster and check orders before retrying.",
  "dragonkingdoms.start.notice": "Recommended world · Seven realms expand across a full continent",
  "dragonkingdoms.start.choose": "Northwind",
  "dragonkingdoms.start.selected": "Undo Northwind",
