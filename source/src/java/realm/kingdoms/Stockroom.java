@@ -231,7 +231,7 @@ final class Stockroom {
         if(bin==null&&key.keeper!=null)bin=bins.get(old);
         if(bin!=null&&bin.origin!=origin)throw new IllegalStateException("Merchandise origin changed");
         if(bin!=null&&turn<bin.due){
-            if(line.kind()!=Kind.ORDER&&bin.shortage!=shortage)
+            if(line.kind()==Kind.BUY&&line.food()&&bin.shortage!=shortage)
                 bin=new Bin(origin,bin.left,bin.opened,bin.due,shortage);
             return new Shelf(key,bin);
         }
