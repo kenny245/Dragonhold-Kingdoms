@@ -92,11 +92,16 @@ final class Fields {
                 {-223,68,-21},{-209,66,-57},{-203,70,-40}})
             for(int dy=0;dy<3;dy++)add(0,new BlockPos(tree[0],tree[1]+dy,tree[2]),WOOD);
     }
-    void charter(Expanse.Town town){
+    void charter(Frontier f,Expanse.Town town){
         var base=Charter.base(town);
         int site=Justice.FRONTIER+town.id;
         if(town.made<2||!surveyed.add(site))return;
-        for(var p:Charter.plan(town).crops)add(site,base.at(p.x(),p.y(),p.z()),kind(p.state()));
+        for(var p:Charter.plan(town).crops){
+            var pos=base.at(p.x(),p.y(),p.z());
+            add(site,pos,kind(p.state()));
+            var bed=get(pos);
+            if(bed!=null&&available(f,bed))bed.ripe=f.world.getGameTime();
+        }
     }
     /** Decode only the blueprint columns in the current chunk. No terrain
      * query or whole-city search is performed for other workers. */

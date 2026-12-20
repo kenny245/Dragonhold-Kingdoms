@@ -35,20 +35,25 @@ final class Audience {
         if(!current(u)||!f.allowed(p)||!Court.actual(p)||!p.isShiftKeyDown()||!u.isAlive()||
             p.distanceToSqr(u)>36||!p.hasLineOfSight(u)||u.house()!=0)return false;
         var t=f.sim.town(u.project);var wheat=p.getMainHandItem();
-        if(t==null||t.lord!=u.peer||!wheat.is(Items.WHEAT)||wheat.hasTag())return false;
+        if(t==null||t.lord!=u.peer||!wheat.is(Items.WHEAT)&&!wheat.is(Items.BREAD)||wheat.hasTag())return false;
+        var bay=Provision.border(f,t);
+        if(bay==null){f.watch.court.chat(p,"「公仓尚未核实，劳您先保管这批物资。」");return true;}
+        int kind=wheat.is(Items.WHEAT)?Warehouse.WHEAT:Warehouse.BREAD;
         int reserve=t.provision();
         boolean request=t.writ!=null&&t.writ.state==Writ.State.PETITION&&t.writ.action==Decree.Action.DEMAND;
         boolean need=request||Petition.current(f.sim,t)!=Petition.NONE;
         if(request)reserve+=t.writ.amount;
-        int units=Math.min(wheat.getCount(),Math.min(t.local.room(1),reserve-t.local.grain));
+        int requested=Math.max(0,reserve-t.local.grain);
+        if(kind==Warehouse.WHEAT)requested=Math.max(0,requested*3-bay.count(kind));
+        int units=bay.store().put(t.local,bay.bay(),kind,Math.min(wheat.getCount(),requested),"亲赈 "+p.getScoreboardName());
         if(units<=0){f.watch.court.chat(p,"「谢陛下美意！城里口粮眼下够吃，小麦您先收着吧。」");return true;}
-        wheat.shrink(units);t.local.grain+=units;t.seal++;
-        t.grainDebt=Math.max(0,t.grainDebt-units/5);
+        wheat.shrink(units);t.seal++;
+        if(kind==Warehouse.BREAD)t.grainDebt=Math.max(0,t.grainDebt-units/5);
         if(need&&t.local.grain>=reserve){
             aided(u);t.order=Math.min(100,t.order+6);
         }
         Petition.helped(f.sim,t);
-        String text=t.name+"亲赈，交付小麦 "+units+"，现存粮 "+t.local.grain;
+        String text=t.name+"亲赈，交付"+Warehouse.LABEL[kind]+" "+units+"，现存口粮 "+t.local.grain;
         f.sim.note(0,-1,2,t,text);f.watch.court.chat(p,text);f.changed();return true;
     }
     void deaths(Set<LivingEntity> confirmed){

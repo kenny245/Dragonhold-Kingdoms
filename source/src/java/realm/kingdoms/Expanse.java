@@ -242,14 +242,19 @@ public final class Expanse {
     /** At most one open lot per local trade. The last receipt stays until
      * that trade works again. Workers are temporary views of these lots. */
     public static final class LocalLoad {
-        private static final int UNITS=2;
+        private static final int LEGACY_UNITS=2;
         public enum State { EMPTY, IN_TRANSIT, FULL, RECEIVED, LOST }
         public int job,source=-1,owner=-1,amount;
+        int[] cargo;
+        int signed,planted;
+        long replant;
+        UUID carrier;
+        int aboard(){return cargo==null?amount-signed:Arrays.stream(cargo).sum();}
         public State state=State.EMPTY;
         private LocalLoad(){}
         LocalLoad(int job){this.job=job;}
         LocalLoad(int job,int house){
-            this(job);source=owner=house;amount=UNITS;state=State.IN_TRANSIT;
+            this(job);source=owner=house;amount=LEGACY_UNITS;state=State.IN_TRANSIT;
         }
         public boolean pending(){return state==State.IN_TRANSIT||state==State.FULL;}
         public boolean needsTransfer(int crown){return pending()&&owner!=crown;}
@@ -266,7 +271,13 @@ public final class Expanse {
         boolean valid(int lane,Town t){
             if(job!=lane||state==null)return false;
             if(state==State.EMPTY)return source==-1&&owner==-1&&amount==0;
-            return amount==UNITS&&source>=0&&source<8&&owner>=0&&owner<8&&
+            if(cargo!=null){
+                if(cargo.length!=Warehouse.GOODS||carrier==null||signed<0||signed>amount||amount<1||amount>128||
+                    cargo[0]!=0||cargo[4]!=0)return false;
+                for(int n:cargo)if(n<0||n>64)return false;
+                if(planted<0||planted>1||aboard()+signed+planted!=amount||pending()&&aboard()==0||state==State.RECEIVED&&aboard()!=0)return false;
+            }else if(amount!=LEGACY_UNITS)return false;
+            return source>=0&&source<8&&owner>=0&&owner<8&&
                 t.made>=(job==1?2:3)&&(!pending()||!t.fallen())&&(state!=State.RECEIVED||t.hauls>0);
         }
     }
@@ -706,11 +717,20 @@ public final class Expanse {
     boolean canCollect(Town t){
         return town(t.id)==t&&!t.invalidWork()&&!t.fallen()&&t.made>=2&&active(t.occupier)&&contest(t.id)==null;
     }
-    /** Called on the server thread after a successful cut. A new lot replaces
-     * only a closed receipt. Stale references (even from before a reload) fail. */
+    /** Historical two-unit waybill constructor retained for upgrade fixtures.
+     * Production always calls load with the actual stacks returned by the cut. */
     LocalLoad harvested(Town t,int job){
         if(!canCollect(t)||job<1||job>3||job>1&&t.made<3||t.loads[job-1].pending())return null;
         return t.loads[job-1]=new LocalLoad(job,t.occupier);
+    }
+    LocalLoad load(Town t,int job,int[] actual,UUID carrier,long replant){
+        if(!canCollect(t)||job<1||job>3||job>1&&t.made<3||t.loads[job-1].pending()||
+                actual.length!=Warehouse.GOODS||carrier==null)return null;
+        int n=Arrays.stream(actual).sum();
+        if(n<1||n>128)return null;
+        var lot=new LocalLoad(job,t.occupier);
+        lot.cargo=actual;lot.carrier=carrier;lot.amount=n;lot.replant=replant;
+        return t.loads[job-1]=lot;
     }
     private boolean handling(Town t,LocalLoad lot,int carrier){
         return canCollect(t)&&carrier==t.occupier&&lot!=null&&lot.pending()&&t.loads[lot.job-1]==lot;
@@ -722,8 +742,23 @@ public final class Expanse {
         note(carrier,from,2,t,t.name+"交接"+lot.goods()+"，"+flag(from)+"移交"+flag(carrier)+"，待入库");
         return true;
     }
-    boolean deposit(Town t,LocalLoad lot,int carrier){
+    boolean deposit(Town t,LocalLoad lot,int carrier,Warehouse.Bay target){
         if(!handling(t,lot,carrier)||lot.needsTransfer(carrier))return false;
+        if(lot.cargo==null)return deposit(t,lot,carrier);
+        var shelf=t.local.warehouse;
+        if(!shelf.bays.contains(target)||target.broken||target.site!=Justice.FRONTIER+t.id)return false;
+        int n=0;
+        for(int i:Warehouse.BAYS)if(lot.cargo[i]>0){
+            int received=shelf.put(t.local,target,i,lot.cargo[i],t.name+" 采运 "+lot.carrier);
+            n+=received;lot.cargo[i]-=received;
+        }
+        lot.signed+=n;realms[carrier].harvest+=n;
+        if(lot.aboard()>0){lot.state=LocalLoad.State.FULL;return false;}
+        lot.state=LocalLoad.State.RECEIVED;t.hauls++;
+        return true;
+    }
+    boolean deposit(Town t,LocalLoad lot,int carrier){
+        if(!handling(t,lot,carrier)||lot.needsTransfer(carrier)||lot.cargo!=null)return false;
         var r=stores(t);
         if(r.room(lot.job)<lot.amount){
             if(lot.state!=LocalLoad.State.FULL){
