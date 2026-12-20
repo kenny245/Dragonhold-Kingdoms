@@ -81,8 +81,7 @@ public final class FieldOutline {
         lines.vertex(pose.pose(),(float)x1,(float)y1,(float)z1).color(r,g,b,a).normal(pose.normal(),dx,dy,dz).endVertex();
     }
 
-    @SubscribeEvent public static void render(RenderLevelStageEvent event){
-        if(event.getStage()!=RenderLevelStageEvent.Stage.AFTER_PARTICLES)return;
+    @SubscribeEvent public static void render(RenderLevelLastEvent event){
         var mc=Minecraft.getInstance();
         if(mc.level==null||mc.player==null||mc.level.dimension()!=Level.OVERWORLD)return;
         Building plan;
@@ -95,18 +94,19 @@ public final class FieldOutline {
         }else return;
         if(plan==null||plan.entry.distToCenterSqr(mc.player.position())>128*128)return;
 
+        // The 1.18.2 final level event supplies the camera view directly.
         var pose=event.getPoseStack();
-        var camera=event.getCamera().getPosition();
-        var source=mc.renderBuffers().bufferSource();
+        var camera=mc.gameRenderer.getMainCamera().getPosition();
+        var buffer=Tesselator.getInstance().getBuilder();
         var dispatcher=mc.getBlockRenderer();
         var modelRenderer=dispatcher.getModelRenderer();
 
-        // 1. Translucent real 3D block ghost pass
-        var ghostType=RenderType.entityTranslucent(InventoryMenu.BLOCK_ATLAS);
-        var ghost=new GhostConsumer(source.getBuffer(ghostType));
+        // Sort the plan's translucent faces back to front, independently of
+        // the world. Only the proposed building is part of this overlay.
+        var ghostType=RenderType.entityTranslucentCull(InventoryMenu.BLOCK_ATLAS);
+        buffer.begin(ghostType.mode(),ghostType.format());
+        var ghost=new GhostConsumer(buffer);
         boolean blocked=problem!=null;
-        RenderSystem.enableBlend();
-        RenderSystem.defaultBlendFunc();
         pose.pushPose();
         pose.translate(-camera.x,-camera.y,-camera.z);
         for(var part:plan.parts){
@@ -115,8 +115,8 @@ public final class FieldOutline {
             if(state.isAir()||state.getRenderShape()==RenderShape.INVISIBLE)continue;
             boolean isProblem=q.equals(problem);
             if(isProblem)ghost.tint(1f,.26f,.22f,.84f);
-            else if(blocked)ghost.tint(1f,.84f,.78f,.50f);
-            else ghost.tint(.88f,.97f,1f,.58f);
+            else if(blocked)ghost.tint(1f,.84f,.78f,.30f);
+            else ghost.tint(.88f,.97f,1f,.36f);
 
             pose.pushPose();
             pose.translate(q.getX()+.5,q.getY()+.5,q.getZ()+.5);
@@ -136,10 +136,11 @@ public final class FieldOutline {
             }
             pose.popPose();
         }
-        source.endBatch(ghostType);
+        buffer.setQuadSortOrigin(0,0,0);
+        drawOverlay(ghostType);
 
-        // 2. Clean minimal architectural guides (footprint perimeter, doorway + arrow, facility, conflict)
-        var lines=source.getBuffer(RenderType.lines());
+        var lines=buffer;
+        lines.begin(VertexFormat.Mode.LINES,DefaultVertexFormat.POSITION_COLOR_NORMAL);
         var groundBox=new AABB(plan.min.getX(),plan.origin.y(),plan.min.getZ(),
             plan.max.getX()+1,plan.origin.y()+.09,plan.max.getZ()+1);
         LevelRenderer.renderLineBox(pose,lines,groundBox,blocked?1f:.98f,blocked?.28f:.82f,blocked?.22f:.34f,.95f);
@@ -165,8 +166,22 @@ public final class FieldOutline {
         if(problem!=null){
             LevelRenderer.renderLineBox(pose,lines,new AABB(problem).inflate(.04),1f,.18f,.14f,1f);
         }
-        source.endBatch(RenderType.lines());
         pose.popPose();
+        drawOverlay(RenderType.lines());
+    }
+
+    // Upscaling shaders may leave a low-resolution depth buffer after the
+    // world pass. The preview must neither sample nor overwrite that buffer.
+    private static void drawOverlay(RenderType type){
+        type.setupRenderState();
+        RenderSystem.disableDepthTest();
+        RenderSystem.depthMask(false);
+        try{Tesselator.getInstance().end();}
+        finally{
+            RenderSystem.depthMask(true);
+            RenderSystem.enableDepthTest();
+            type.clearRenderState();
+        }
     }
 
     @SubscribeEvent public static void walkHud(RenderGameOverlayEvent.Post event){

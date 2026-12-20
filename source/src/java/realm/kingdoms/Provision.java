@@ -10,6 +10,7 @@ import net.minecraft.world.level.block.*;
 import net.minecraft.world.phys.*;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.world.ChunkEvent;
+import net.minecraftforge.event.world.ChunkWatchEvent;
 import net.minecraftforge.event.world.ChunkDataEvent;
 import net.minecraft.world.level.chunk.LevelChunk;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
@@ -172,6 +173,15 @@ public final class Provision {
         }
     }
     @SubscribeEvent public static void resume(ChunkEvent.Load e){handoff(e,true);}
+    // A player can return while a ticket is expiring. That chunk becomes
+    // visible again without another Load, before the next economic turn.
+    @SubscribeEvent public static void revisit(ChunkWatchEvent.Watch e){
+        var f=Watch.border(e.getWorld());
+        if(f==null)return;
+        var at=e.getPos();
+        var chunk=e.getWorld().getChunkSource().getChunkNow(at.x,at.z);
+        if(chunk!=null)f.ledger.harvest.land.apply(f,chunk);
+    }
     @SubscribeEvent public static void suspend(ChunkEvent.Unload e){handoff(e,false);}
     @SubscribeEvent public static void snapshot(ChunkDataEvent.Save e){handoff(e,false);}
     private static void handoff(ChunkEvent e,boolean entering){
@@ -332,9 +342,6 @@ public final class Provision {
         for(int dy:new int[]{0,-1,1,-2})for(int dx=-2;dx<=2;dx++)for(int dz=-2;dz<=2;dz++){
             if(dx==0&&dz==0&&dy!=0||dx*dx+dz*dz>5)continue;
             var feet=target.offset(dx,dy,dz);
-            // Vanilla may stop at the edge of a candidate cell just outside
-            // reach. Reusing the current cell would yield a one-node path.
-            if(feet.equals(v.blockPosition()))continue;
             var base=w.getBlockState(feet.below());
             if(base.is(Mint.GRANARY.get()))continue;
             boolean field=base.is(Blocks.FARMLAND)||base.is(Blocks.DIRT_PATH);
@@ -342,8 +349,9 @@ public final class Provision {
             if(field&&(!w.getBlockState(feet).getCollisionShape(w,feet).isEmpty()||
                !w.getBlockState(feet.above()).getCollisionShape(w,feet.above()).isEmpty()))continue;
             var stand=Vec3.atBottomCenterOf(feet).add(0,field?-.0625:0,0);
-            // Vanilla navigation may stop just inside a block. Leave
-            // clearance for that stopping tolerance and the actor's width.
+            // Vanilla can stop short of the next cell while still outside
+            // handover range. Aim another step in, without widening reach.
+            if(stand.distanceToSqr(v.position())<1)continue;
             if(target.distToCenterSqr(stand)>4.30||!Granary.visible(w,v,stand.add(0,v.getEyeHeight(),0),target))continue;
             stands.add(feet);
         }

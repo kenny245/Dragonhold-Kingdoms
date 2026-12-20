@@ -185,7 +185,9 @@ final class Cropland {
         var row=pages.get(Long.toString(key));
         if(row==null||row.live)return;
         row.live=true;away.remove(key);routes.clear();
-        boolean usable=registered(f,row)&&authorized(f,row);
+        // A siege suspends new work. It does not undo the last season
+        // on an unchanged plot still held by the same house.
+        boolean usable=registered(f,row)&&authorized(f,row,false);
         int conflicts=0;
         for(int i=0;i<row.age.length;i++){
             int left=row.departure==null?row.before[i]:row.departure[i];
@@ -204,6 +206,8 @@ final class Cropland {
             var next=row.age[i]<0?Blocks.AIR.defaultBlockState():((CropBlock)Fields.crop(row.crop[i])).getStateForAge(row.age[i]);
             c.setBlockState(p,next,false);
             if(c.getBlockState(p)!=next){permission(p,false);conflicts++;continue;}
+            // A returning player may already have the earlier chunk image.
+            f.world.getChunkSource().blockChanged(p);
             if(row.age[i]<0)f.ledger.harvest.empty.put(p.toShortString(),row.crop[i]);
             else f.ledger.harvest.empty.remove(p.toShortString());
         }
@@ -242,12 +246,13 @@ final class Cropland {
         row.verified=true;
         return true;
     }
-    private boolean authorized(Frontier f,Page row){
+    private boolean authorized(Frontier f,Page row,boolean newWork){
         var place=f.watch.court.map.sites.get(row.site);
         if(place==null||place.house()!=row.house||row.site==0&&!f.watch.marked)return false;
         if(row.site<Justice.FRONTIER)return true;
         var town=f.sim.town(row.site-Justice.FRONTIER);
-        return town!=null&&town.occupier==row.house&&town.paint==row.house&&f.sim.canCollect(town);
+        return town!=null&&town.occupier==row.house&&town.paint==row.house&&
+            (newWork?f.sim.canCollect(town):f.sim.hasFarm(town));
     }
     boolean door(long address){
         var p=BlockPos.of(address);
@@ -269,7 +274,7 @@ final class Cropland {
             var chunk=f.world.getChunkSource().getChunkNow(row.x,row.z);
             if(chunk!=null){apply(f,chunk);continue;}
             row.live=false;
-            if(!authorized(f,row)||!registered(f,row)||f.watch.court.response.sealed(row.site)){
+            if(!authorized(f,row,true)||!registered(f,row)||f.watch.court.response.sealed(row.site)){
                 if(away.remove(row.key())!=null)routes.clear();
                 row.since=now;continue;
             }

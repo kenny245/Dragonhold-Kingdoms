@@ -77,9 +77,14 @@ final class FieldCommand {
         r.arrows=g.arrows;
         return true;
     }
+    // Untracking a chunk removes a guard from the world before the next
+    // roster sweep. The stale object can still be alive, without a body record.
+    private static boolean inWorld(Human r){
+        return r!=null&&r.isAlive()&&!r.isRemoved()&&r.isAddedToWorld();
+    }
     Human live(Guard g){
         var r=f.watch.active.get(g.post);
-        return r!=null&&r.isAlive()&&!r.isRemoved()&&r.getUUID().equals(g.person)?r:null;
+        return inWorld(r)&&r.getUUID().equals(g.person)?r:null;
     }
     private static BlockPos home(Guard g){return new BlockPos(g.homeX,g.homeY,g.homeZ);}
     private static BlockPos last(Guard g){return new BlockPos(g.x,g.y,g.z);}
@@ -141,7 +146,7 @@ final class FieldCommand {
     }
     void remember(){
         for(var r:f.watch.active.values()){
-            if(!r.isAlive()||r.isRemoved())continue;
+            if(!inWorld(r))continue;
             if(r.house()!=0){
                 var e=counter(r);if(e==null)continue;
                 var soldier=e.person(r.getUUID());
@@ -160,7 +165,9 @@ final class FieldCommand {
         var pos=last(g);
         if(f.watch.postBudget<=0||!f.near(pos,83)||!Watch.loaded(world,pos,6)||world.getEntity(g.person)!=null||
             army.pending.containsKey(g.person))return;
-        if(g.mission!=0&&g.seen<f.sim.turn){
+        // A depot fixes the floor as well as X/Z. Find a free tile beside
+        // its block on this level, even when a street runs over the mine.
+        if(g.mission!=0&&g.seen<f.sim.turn&&!world.getBlockState(pos).is(Mint.GRANARY.get())){
             var floor=f.watch.surface(g.x,g.z);
             if(floor!=null)pos=floor;
         }
@@ -653,7 +660,10 @@ final class FieldCommand {
             r.getLookControl().setLookAt(r.getX()+facing.getStepX()*5,r.getEyeY(),r.getZ()+facing.getStepZ()*5,35,24);
             return;
         }
-        if(d>13*13){
+        // A short straight-line waypoint can land in a fountain even though
+        // vanilla navigation can route around it to the actual destination.
+        double reach=r.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.FOLLOW_RANGE);
+        if(d>reach*reach){
             double leg=12/Math.sqrt(d);
             var step=new BlockPos(r.getX()+(goal.getX()+.5-r.getX())*leg,r.getY(),r.getZ()+(goal.getZ()+.5-r.getZ())*leg);
             goal=floor(step,4);
