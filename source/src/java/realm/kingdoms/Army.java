@@ -104,7 +104,7 @@ public final class Army {
                 var t=sim.town(g.town());if(t!=null&&t.occupier==0)t.fieldLoss++;
             }
         }
-        for(var e:marches)if(e.stage==Expedition.Stage.STATION&&e.goal.kind==Expedition.Kind.TOWN){
+        for(var e:marches)if(e.stage==Expedition.Stage.STATION&&e.result!=Expedition.Result.FALLBACK&&e.goal.kind==Expedition.Kind.TOWN){
             var t=sim.town(e.goal.key);if(t!=null&&t.occupier==e.house)t.garrison+=e.ready();
         }
     }

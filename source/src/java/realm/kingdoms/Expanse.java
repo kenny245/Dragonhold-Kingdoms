@@ -915,6 +915,9 @@ public final class Expanse {
         }
     }
     private void desert(Town t,int nation,String why){
+        for(var e:army.marches)if(e.stage==Expedition.Stage.ASSEMBLY&&e.origin.kind==Expedition.Kind.TOWN&&
+            e.origin.key==t.id)e.withdraw(this,Expedition.Result.CHANGED);
+        army.captured.remove(t.id);t.fieldControl=false;t.garrison=t.fieldLoss=0;
         note(nation,-1,4,t,t.name+"因"+why+"降旗");
         Writ.changeFlag(this,t);
         t.accounts.recall(this,t);t.accounts.end(this,t);

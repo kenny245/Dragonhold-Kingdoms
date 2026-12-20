@@ -70,6 +70,11 @@ final class ExpeditionChecks {
         m=copy(m);walk(m,Expanse.DAY*3);check(m,43,17,3,1,0);
     }
     private static void race(){
+        var revoked=start();var pending=issue(revoked,4);
+        require(revoked.realms[0].release(pending.ticket())&&revoked.realms[0].issue(60,0,0,"warehouse emptied"),"stock seized");
+        revoked=copy(revoked);walk(revoked,1);revoked=copy(revoked);
+        require(revoked.realms[0].grain==0&&revoked.army.marches.isEmpty()&&revoked.army.reports.get(0).result==Result.UNSUPPLIED&&
+            revoked.army.roll.values().stream().noneMatch(Army.Guard::detached),"revoked before restart releases duty without credit");
         var m=start();var quote=plan(m,7,Duty.MARCH,ROAD);
         require(m.realms[0].issue(26,0,0,"food for civilians")&&Expedition.launch(m,quote)==null&&
             plan(m,7,Duty.MARCH,ROAD).result==Result.NO_FOOD,"civilian withdrawal expires quote");

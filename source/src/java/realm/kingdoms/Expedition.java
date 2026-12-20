@@ -108,6 +108,15 @@ public final class Expedition {
         if(from.kind==Kind.TOWN&&from.current(m))return m.stores(m.town(from.key));
         return m.realms[from.owner];
     }
+    /** A grant or revocation can change the current supply office. Follow
+     * the original reservation, not a new official's available balance. */
+    private Stores reservedAt(Expanse m){
+        if(held<=0)return null;
+        var town=origin.kind==Kind.TOWN?m.town(origin.key):null;
+        if(town!=null&&town.local.reservedRations(ticket(),held))return town.local;
+        var royal=m.realms[house];
+        return royal.reservedRations(ticket(),held)?royal:null;
+    }
     static Plan quote(Expanse m,UUID actor,Duty duty,Point from,Point to,Point via,List<Guard> selected,
                       int leaderPost,boolean royal,boolean station,boolean fight,int radius,int retreat,int payload,int opposition){
         var q=new Plan();q.actor=actor;q.duty=duty;q.from=from;q.to=to;q.via=via;q.turn=m.turn;q.roster=m.army.revision;
@@ -204,8 +213,10 @@ public final class Expedition {
         return g!=null&&g.person.equals(entry.person)&&g.mission==id?g:null;
     }
     boolean depart(Expanse m){
-        if(stage!=Stage.ASSEMBLY||held<=0||!origin.current(m)||!warehouse(m,origin).reservedRations(ticket(),held)||
-            !warehouse(m,origin).collect(ticket(),"点兵领粮"))return false;
+        if(stage!=Stage.ASSEMBLY||held<=0||!origin.current(m))return false;
+        var store=reservedAt(m);
+        if(store==null){withdraw(m,Result.UNSUPPLIED);return false;}
+        if(!store.collect(ticket(),"点兵领粮")){result=Result.BLOCKED;return false;}
         opened=m.turn;held=0;stage=Stage.OUTBOUND;result=Result.READY;return true;
     }
     private void retire(Expanse m,Entry entry,Fate fate){
@@ -296,10 +307,16 @@ public final class Expedition {
         order=null;change=diversion=null;personal=false;
         clearLocal(m);result=reason;detachBattle(m);
         if(held>0){
-            if(!warehouse(m,origin).reservedRations(ticket(),held)||!warehouse(m,origin).release(ticket())){
-                result=Result.UNCONFIRMED;return;
+            var depot=reservedAt(m);
+            if(depot==null){
+                // A forced withdrawal can legitimately revoke the ticket
+                // before this desk runs. The column never possessed that food.
+                initial-=held;result=Result.UNSUPPLIED;
+            }else{
+                if(!depot.release(ticket())){result=Result.UNCONFIRMED;return;}
+                returned+=held;
             }
-            returned+=held;held=0;
+            held=0;
         }
         boolean inCamp=stage==Stage.ASSEMBLY;
         stage=Stage.HOMEBOUND;homeVia=via!=null&&passed;
@@ -339,6 +356,7 @@ public final class Expedition {
         }
     }
     Point next(Expanse m){
+        if(stage==Stage.STATION&&result==Result.FALLBACK)return origin;
         if(stage==Stage.ASSEMBLY)return origin;
         if(stage==Stage.HOMEBOUND)return homeVia?via:origin;
         if(stage==Stage.OUTBOUND){
@@ -392,9 +410,7 @@ public final class Expedition {
         var point=next(m);
         if(!march(m,point))return;
         if(homeVia){homeVia=false;return;}
-        if(result==Result.FALLBACK){
-            goal=origin;post(m);return;
-        }
+        if(result==Result.FALLBACK){post(m);return;}
         for(var e:members)if(e.serving())retire(m,e,Fate.RETURNED);
         close(m);
     }
@@ -538,7 +554,7 @@ public final class Expedition {
         if(last>=m.turn||stage==Stage.CLOSED)return;
         last=m.turn;
         if(stage==Stage.STATION){
-            if(!goal.current(m))withdraw(m,Result.CHANGED);
+            if(result!=Result.FALLBACK&&!goal.current(m))withdraw(m,Result.CHANGED);
             else{
                 deliver(m);
                 if(stage==Stage.STATION&&supply()>0){elapsed++;feed(m);}
@@ -551,6 +567,7 @@ public final class Expedition {
         deliver(m);
         if(stage==Stage.CLOSED)return;
         if(stage==Stage.ASSEMBLY){
+            if(reservedAt(m)==null){withdraw(m,Result.UNSUPPLIED);return;}
             if(!origin.current(m)){withdraw(m,Result.CHANGED);return;}
             if(march(m,origin))depart(m);else result=Result.WAIT;
             return;
@@ -640,7 +657,7 @@ public final class Expedition {
             duty==Duty.SIEGE&&goal.kind!=Kind.TOWN||duty==Duty.RAID&&goal.kind!=Kind.CAMP||
             duty==Duty.ESCORT&&goal.kind!=Kind.SUPPLY||duty==Duty.SIEGE&&stage==Stage.CONTACT&&
                 (m.battle(battle)==null||m.battle(battle).marchId!=id)||
-            stage==Stage.ASSEMBLY&&(held!=initial||!warehouse(m,origin).reservedRations(ticket(),held))||
+            stage==Stage.ASSEMBLY&&(held!=initial||held<=0)||
             stage!=Stage.ASSEMBLY&&held!=0||
             members==null||members.isEmpty()||members.size()>SIZE||leader<0||leader>=members.size()||
             radius<3||radius>24||threshold<0||threshold>90||sent<0||due<sent||order!=null&&sequence<=0)
