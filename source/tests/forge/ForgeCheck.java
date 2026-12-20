@@ -43,6 +43,7 @@ public final class ForgeCheck {
                 case "crownStores" -> ProvisionChecks.run(new Scenario(server,w));
                 case "crownWorks" -> BuildingChecks.run(new Scenario(server,w));
                 case "crownTalk" -> ParleyChecks.run(new Scenario(server,w));
+                case "crownFrontierShift" -> new KeeperShift(new Scenario(server,w)).border();
                 case "discoveries" -> DiscoveryChecks.run(w);
                 case "homeTrade","homeTradeice","homeTradeBack" -> HomeTrade.run(new Scenario(server,w),phase);
                 case "cityAssets" -> CityChecks.assets();

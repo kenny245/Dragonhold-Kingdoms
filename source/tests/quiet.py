@@ -179,6 +179,7 @@ if __name__=='__main__':
   'shelfReturn':[('worldGrain','worldIron','worldLamp','worldRevisit','worldRevisitAgain')],
   'treatyRoad':[('worldGrain','worldIron','worldLamp','worldTreaty','worldTreatyReturn','worldTreatyEnd','worldTreatyFlag','worldTreatyFlagBack')],
   'grainRoad':[('worldGrain','worldIron','worldLamp')],
+  'p5Keeper':[('worldGrainShift','worldGrainShiftBack')],
   'convoys':[('worldRoute','worldRouteDue','worldRouteReturn')],
   'markets':[('worldCity','worldCityReopen')],
   'marketShifts':[(f'worldDuty{h}',) for h in range(1,8)],
@@ -213,7 +214,7 @@ if __name__=='__main__':
   'sites':[('sites0','sites1','sites2')]
  }
  single={'crownTradePair','crownPosts','crownMine','crownMarch','crownWorks','crownTalk','crownArmy','crownHarvest','crownStores','living','terrainControl','crownDesk','worldCampaigns','crownTrade','crownTradeWalk','cityAssets','discoveries','worldSpacing','worldWoodland','worldSurface','worldCitySky','worldGrid','worldBaseline','worldSlope','worldProfile','worldSlices','worldTerrain','full','scale','atlas','yielding','royals','crownLand','crownTax','crownWrits','crownService','regicide','crownPlayer',
-         'crownReview','capitalFresh','capitalBeds','capitalTravel','towns','claims','notices','ownerOrders',
+         'crownReview','crownFrontierShift','capitalFresh','capitalBeds','capitalTravel','towns','claims','notices','ownerOrders',
          'netherBorder','auditSites','walls','routes','crew','cargo','types','loss','border','homeTrade','compile'}
  args=[arg for arg in sys.argv[1:] if arg not in ('ice','reuse')] or ['full']
  ice='ice' in sys.argv

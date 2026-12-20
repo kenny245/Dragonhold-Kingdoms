@@ -132,7 +132,7 @@ final class TownTrade {
     }
     /** Exercise the actual Forge interaction and packet handler before the
      * normal grainRoad restart checks, without opening a shop via test helpers. */
-    private void buyFromKeeper()throws Exception{
+    private void buyFromKeeper(boolean checkShift)throws Exception{
         var p=x.host;var keeper=(Villager)counter.merchant();
         var site=x.watch.chart.sites.stream().filter(s->s.key()==counter.site()).findFirst().orElseThrow();
         var plan=CityPlan.of(site);
@@ -162,6 +162,7 @@ final class TownTrade {
         var origin=p.position();
         p.moveTo(here.x+.25,here.y,here.z,0,0);
         x.verify(click(keeper,hand)&&market.session(p)==null,"sneak cannot start emerald trade");
+        if(checkShift)KeeperShift.foreignAudience(x,keeper);
         p.setShiftKeyDown(false);
         x.verify(click(keeper,InteractionHand.OFF_HAND)&&market.session(p)==null,"no off-hand bypass");
         var visitor=EntityType.VILLAGER.create(x.w);
@@ -174,7 +175,13 @@ final class TownTrade {
         x.verify(!MinecraftForge.EVENT_BUS.post(new PlayerInteractEvent.EntityInteract(p,hand,wandering)),"wandering trader in town");
         x.verify(click(keeper,hand)&&market.session(p)!=null,"resident shop "+p.messages);
         var first=market.session(p);
-        x.verify(first.direct()&&first.counter().equals(counter)&&first.pos().equals(pos),"original merchant and shelf");
+        x.verify(first.direct()&&first.counter().equals(counter)&&first.pos().equals(keeper.blockPosition())&&
+            Counters.assigned(x.watch,site.key(),keeper).equals(pos),"meeting follows the keeper, household retains the desk");
+        if(checkShift){
+            KeeperShift.capital(x,keeper,pos);
+            x.verify(click(keeper,hand)&&market.session(p)!=null,"same keeper reopens on release");
+            first=market.session(p);
+        }
         var view=first.view();var choice=row(view,"buy_wheat");
         var stale=new TradeView.Request(view.session(),view.token(),choice,10);
         p.moveTo(here.x+8,here.y,here.z,0,0);
@@ -182,13 +189,17 @@ final class TownTrade {
         x.verify(market.session(p)==null&&coins()==100&&wheat()==0,"cannot buy after walking away");
         p.moveTo(here.x+.25,here.y,here.z,0,0);
         x.verify(click(keeper,hand)&&market.session(p)!=null,"keeper reopens");
-        // Move the boundary around the pair without unloading their chunks.
+        // The current policy binds the encounter to the licensed person.
+        // Changing the geographical boundary alone cannot cancel that licence.
         var radii=x.watch.court.map.radii;
         var radius=radii.put(site.key(),0);
         try{
             view=market.session(p).view();
-            Commerce.handle(p,new TradeView.Request(view.session(),view.token(),row(view,"buy_wheat"),10));
-            x.verify(market.session(p)==null&&coins()==100&&wheat()==0,"no sale outside home town");
+            x.verify(x.watch.court.map.localResident(keeper)<0,"outside the temporarily narrowed boundary");
+            Commerce.handle(p,new TradeView.Request(view.session(),view.token(),TradeView.REFRESH,0));
+            x.verify(market.session(p)!=null&&market.session(p).counter().merchant()==keeper&&coins()==100&&
+                wheat()==0,"same registered seller outside home town, refresh spends nothing");
+            market.close(p.getUUID());
         }finally{radii.put(site.key(),radius);}
         x.verify(click(keeper,hand)&&market.session(p)!=null,"keeper back in town");
         view=market.session(p).view();
@@ -206,7 +217,7 @@ final class TownTrade {
     }
     // The seller and buyer spend a restart together on the other side of town.
     // The original desk should remain unloaded until both return to the market.
-    private void acrossTown(boolean returnVisit)throws Exception{
+    private void acrossTown(boolean returnVisit,boolean beyond)throws Exception{
         var site=x.watch.chart.sites.stream().filter(s->s.house()==3&&s.type()==0).findFirst().orElseThrow();
         var plan=CityPlan.of(site);
         var mark=plan.shops.stream().filter(m->m.profile().equals("market")&&m.phase()==0).findFirst().orElseThrow();
@@ -234,6 +245,27 @@ final class TownTrade {
             market.session(player).counter().merchant()==keeper,"refresh without loading distant desk");
         market.close(player.getUUID());
         say("Resident shop across restart PASS distance="+(int)Math.sqrt(desk.distToCenterSqr(keeper.position()))+" desk unloaded");
+        if(beyond){
+            int sign=desk.getX()<site.x()?1:-1;
+            var remote=new BlockPos(site.x()+sign*(site.envelope()+64),site.y(),site.z());
+            CityChecks.load(x,remote,1);CityChecks.restore(x,remote,null);
+            var at=x.w.getHeightmapPos(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING,remote);
+            keeper.moveTo(at.getX()+.5,at.getY(),at.getZ()+.5,0,0);
+            player.moveTo(keeper.getX()+.25,keeper.getY(),keeper.getZ(),0,0);
+            x.verify(x.watch.court.map.localResident(keeper)<0&&x.watch.court.map.residence(keeper)==site.key()&&
+                !Watch.loaded(x.w,desk,0),"keeper physically outside the city, licence and unloaded desk unchanged");
+            x.verify(click(keeper,InteractionHand.MAIN_HAND)&&market.session(player)!=null,"field trade with the actual seller");
+            view=market.session(player).view();
+            int choice=row(view,"buy_bread");int cost=view.rows().get(choice).unit();
+            var buy=new TradeView.Request(view.session(),view.token(),choice,1);
+            Commerce.handle(player,buy);Commerce.handle(player,buy);
+            x.verify(market.book.sequence==2&&coins()==20-cost&&wheat()==160&&
+                new Tray(player).amount(new ItemStack(Items.BREAD))==3&&!Watch.loaded(x.w,desk,0),
+                "one outdoor payment, no forced market chunk");
+            market.close(player.getUUID());
+            say("P5 field purchase distance="+(int)Math.sqrt(desk.distToCenterSqr(keeper.position()))+
+                " bread=3 price="+cost+" previous wheat="+wheat()+" receipts="+market.book.sequence+" desk unloaded PASS");
+        }
         var feet=mark.feet(site);
         CityChecks.load(x,feet,2);
         CityChecks.restore(x,feet,null);
@@ -247,20 +279,24 @@ final class TownTrade {
     }
     void run(String phase)throws Exception{
         var player=x.host;
-        if(phase.equals("worldGrain")){
+        if(phase.equals("worldGrain")||phase.equals("worldGrainShift")){
             select(3,"market");
             player.getInventory().clearContent();
             player.getInventory().items.set(0,new ItemStack(Mint.SILVER.get()));
             x.verify(coins()==100&&wheat()==0,"one silver");
-            buyFromKeeper();
+            buyFromKeeper(phase.equals("worldGrainShift"));
             x.verify(wheat()==160&&coins()==20,"grain purchase");
             var v=open();x.verify(v.rows().get(row(v,"buy_wheat")).left()==0,"last lot");
-            acrossTown(false);
+            acrossTown(false,false);
             save();
+        }else if(phase.equals("worldGrainShiftBack")){
+            restore();
+            x.verify(coins()==20&&wheat()==160&&market.book.sequence==1,"no second debit or delivery after restart");
+            acrossTown(true,true);
         }else if(phase.equals("worldIron")){
             restore();
             x.verify(coins()==20&&wheat()==160&&market.book.sequence==1,"real wheat after restart");
-            acrossTown(true);
+            acrossTown(true,false);
             select(3,"market");
             var v=open();x.verify(v.rows().get(row(v,"buy_wheat")).left()==0,"store not refreshed");
             select(7,"guild");act("order_wheat",6,SOLD);
