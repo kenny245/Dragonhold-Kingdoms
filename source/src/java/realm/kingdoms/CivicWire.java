@@ -45,6 +45,7 @@ public final class CivicWire {
             rows=List.copyOf(rows);
         }
         void write(FriendlyByteBuf b){
+            int start=Inspector.ENABLED?b.writerIndex():0;
             b.writeLong(id).writeBoolean(allowed).writeShort(total).writeShort(active).writeShort(blocked);
             b.writeShort(grain).writeShort(wood).writeShort(stone).writeShort(residents).writeShort(young).writeByte(rows.size());
             for(var r:rows){
@@ -52,6 +53,7 @@ public final class CivicWire {
                 b.writeInt(r.entity).writeByte(r.group).writeByte(r.status);
                 b.writeInt(r.first).writeInt(r.second).writeInt(r.third).writeInt(r.extra);
             }
+            if(Inspector.ENABLED)Observation.bytes(b.writerIndex()-start);
         }
         static Page read(FriendlyByteBuf b){
             require(b.readableBytes()<=5120);

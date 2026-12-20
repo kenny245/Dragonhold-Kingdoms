@@ -84,6 +84,7 @@ final class People {
     List<Person> at(int site){return residents.getOrDefault(site,List.of());}
     boolean vacant(String source,long now){return !posts.containsKey(source)&&now>=losses.getOrDefault(source,0L);}
     int count(){return byId.size();}
+    Iterable<Person> records(){return Collections.unmodifiableList(records);}
     long next(){return ++sequence;}
     private void index(Person who){
         if(who.id==null||who.body==null||who.memory==null||who.source==null||who.source.isBlank()||who.epoch<0||who.last<0||

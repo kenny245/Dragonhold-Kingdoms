@@ -148,6 +148,12 @@ public final class Expanse {
             if(!canCollect(ticket,bay))return false;
             collection.put(ticket,bay.at);return true;
         }
+        List<String> claimsAt(long pos){
+            return collection.entrySet().stream().filter(e->e.getValue()==pos).limit(12).map(Map.Entry::getKey).toList();
+        }
+        String reservation(String ticket){
+            return reserved.containsKey(ticket)?Arrays.toString(reserved.get(ticket)):"-";
+        }
         boolean pendingAt(long pos){return collection.containsValue(pos);}
         public boolean collect(String ticket,String reason){
             if(reason==null||reason.isBlank())return false;

@@ -122,6 +122,7 @@ public record TradeView(long session,long token,boolean opening,int site,String 
             b.writeUtf(n.id,48);b.writeUtf(n.reason,12);b.writeByte(n.source);b.writeByte(n.units);b.writeInt(n.watches);
         }
         if(b.writerIndex()-start>MAX_BYTES)throw new IllegalArgumentException("Shop packet too large");
+        if(Inspector.ENABLED)Observation.bytes(b.writerIndex()-start);
     }
     static TradeView read(FriendlyByteBuf b){
         if(b.readableBytes()>MAX_BYTES)throw new IllegalArgumentException("Shop packet too large");
