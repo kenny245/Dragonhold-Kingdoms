@@ -175,7 +175,9 @@ final class CounterMarket {
         var ready=book.recover(p,court);
         if(ready!=OK)return new Result(ready,null);
         var keeperId=counter.merchant().getUUID();
-        String post=counter.posting()!=null?"posted/"+pos.asLong():
+        // A chart certifies a service, not a transfer of ownership. Only
+        // a rostered household or lease may pass stock to a successor.
+        String post=counter.posting()!=null?"posted/"+keeperId:
             counter.merchant() instanceof net.minecraft.world.entity.npc.Villager v?Life.shop(v):"keeper/"+keeperId;
         if(!book.admit(keeperId,post,counter.site(),counter.stall(),counter.origin(),counter.services()))return new Result(FROZEN,null);
         var tray=new Tray(p);long funds=tray.total(),turn=book.turn(world);
@@ -211,7 +213,8 @@ final class CounterMarket {
         close(p.getUUID());
         Court court=Watch.court(world);
         if(!previous.inReach(p))return new Result(DISTANCE,null);
-        if(previous.direct&&current!=null&&current.merchant()!=previous.counter.merchant())return new Result(CHANGED,null);
+        if(current!=null&&current.merchant()!=null&&current.merchant()!=previous.counter.merchant())
+            return new Result(CHANGED,null);
         var status=access(p,previous.pos,current,court,previous.direct);
         if(status!=OK)return new Result(status,null);
         if(action.choice()!=TradeView.REFRESH)status=settle(p,court,previous,current,action.choice(),action.lots());

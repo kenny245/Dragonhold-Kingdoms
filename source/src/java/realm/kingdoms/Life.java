@@ -81,6 +81,7 @@ final class Life {
         // its own bag and the current owner/lease has been proved.
         PrivateTrade.recover(h);
         if(h.resident()&&!h.guard()&&who.dutyUntil>who.last)beginWatch(w,h);
+        if(h.resident())h.day.inn=Counters.nightDesk(w,h);
         h.day.next=who.last+Math.floorMod(h.getId(),19);
         w.book.setDirty();
         return true;

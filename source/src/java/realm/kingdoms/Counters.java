@@ -241,9 +241,20 @@ public final class Counters {
         return keeper(w,site.key(),w.book.tenant(site,i));
     }
 
-    /** Bounded by the current district, once per second. Offer a walk target
-     * when a vendor strays. Never move someone instantly or turn an unloaded
-     * person into a vacancy. Shelter and vanilla trade retain priority. */
+    /** Use the roster, including while the inn itself is unloaded. */
+    static BlockPos nightDesk(Watch w,Human h){
+        if(h.person==null||h.person.site<3||h.person.site>=Justice.FRONTIER)return null;
+        for(var site:w.chart.sites)if(site.key()==h.person.site&&site.districts()){
+            var plan=CityPlan.of(site);
+            for(var mark:plan.shops)if(mark.phase()==0&&mark.profile().equals("inn")){
+                int i=plan.trader(mark);
+                if(i>=0&&h.getUUID().equals(w.book.tenant(site,i)))return plan.lots.get(i).feet(site);
+            }
+            break;
+        }
+        return null;
+    }
+    // Only old, unconverted residents still follow the vanilla schedule.
     static void duty(Watch w,Site site){
         var plan=CityPlan.of(site);
         for(var mark:plan.shops){
