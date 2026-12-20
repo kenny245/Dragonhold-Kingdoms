@@ -44,7 +44,8 @@ final class HarvestChecks {
     }
     private void batch(int removed,boolean shopTest){
         var market=Commerce.market(s.w);
-        var shelf=market.book.stock.shops.get(3);
+        s.ok(market.book.admit(worker.getUUID(),Life.shop(worker),3,0,1,Goods.FARMER),"registered seller");
+        var shelf=market.book.stock.traders.get(worker.getUUID());
         shelf.goods.put("bread",shopTest?0:36);
         var w=s.w;
         w.removeBlock(depot,false);s.hero.getInventory().clearContent();
@@ -101,7 +102,7 @@ final class HarvestChecks {
             f.ledger.harvest=Harvest.read(evidence);f.ledger.harvest.tick(f);
             s.ok(shelf.count("bread")==forSale,"replayed handoff");
             var back=new TradeBook(w);
-            s.ok(!back.failed&&back.stock.count(3,"bread")==forSale,"independent archive");
+            s.ok(!back.failed&&back.stock.count(3,worker.getUUID(),"bread")==forSale,"independent archive");
             s.ok(Provision.takeMeal(w,worker)==(expected>0)&&r.grain==0,"household meal");
             s.hero.getInventory().clearContent();s.hero.getInventory().setItem(0,new ItemStack(Mint.SILVER.get()));
             var counter=new Commerce.Counter(3,0,1,1,Goods.FARMER,worker,null,null,0);

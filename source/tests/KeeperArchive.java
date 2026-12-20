@@ -29,7 +29,38 @@ public final class KeeperArchive {
     static Stockroom.Shelf quote(TradeBook b,UUID keeper,String id){
         return b.stock.quote(0,0,keeper,0,Goods.get(0,id),b.clock,false,0);
     }
+    static void sparse(Path file)throws Exception{
+        var buf=new ByteArrayOutputStream();var out=new DataOutputStream(buf);
+        out.writeInt(0x444b4d54);out.writeInt(4);
+        out.writeLong(10);out.writeLong(11);out.writeLong(0);out.writeLong(3);out.writeLong(0);out.writeBoolean(false);
+        out.writeInt(1);
+        out.writeInt(0);out.writeInt(Stockroom.PERSONAL);out.writeUTF("buy_bread");
+        out.writeLong(A.getMostSignificantBits());out.writeLong(A.getLeastSignificantBits());
+        out.writeInt(0);out.writeInt(2);out.writeLong(0);out.writeLong(20);out.writeBoolean(false);
+        for(int i=0;i<4;i++)out.writeInt(0);
+        out.writeBoolean(false);out.writeInt(0);out.writeInt(0);
+        var crc=new CRC32();crc.update(buf.toByteArray());out.writeInt((int)crc.getValue());
+        Files.write(file,buf.toByteArray(),StandardOpenOption.CREATE_NEW);
+        var b=new TradeBook(file);
+        check(!b.failed,"sparse v4 readable");
+        check(b.admit(A,"home/1",0,0,0,Goods.FARMER)&&b.admit(B,"home/2",0,0,0,Goods.FARMER),"operator claim");
+        check(b.stock.count(0,A,"bread")==6&&b.stock.count(0,B,"bread")==36,"v4 only existing units inherited");
+        long coins=b.stock.grants.get(0).cash;
+        check(b.flush(),"promote v4");
+        b=new TradeBook(file);b.clock=40;
+        check(!b.failed&&b.admit(A,"home/1",0,99,0,Goods.FARMER),"same keeper at new desk");
+        var q=quote(b,A,"buy_bread");
+        check(b.stock.sellable(q.key(),q.line(),q.bin().left(),9)==2,"stock does not grow after quote renewal");
+        var c=new UUID(8,9);
+        check(b.admit(c,"home/1",0,0,0,Goods.FARMER)&&!b.admit(A,"home/1",0,0,0,Goods.FARMER),"replace once");
+        check(b.stock.count(0,c,"bread")==6&&b.stock.count(0,B,"bread")==36&&b.stock.grants.get(0).cash==coins,"replacement grant blocked");
+        check(b.flush(),"save successor");
+        b=new TradeBook(file);
+        check(!b.failed&&b.stock.count(0,c,"bread")==6&&b.stock.retired.containsKey(A)&&c.equals(b.stock.destination(A))&&b.stock.grants.get(0).cash==coins,"replay successor");
+        System.out.println("P5 sparse v4 -> v6 operator, untouched neighbour, transfer and independent reopen PASS");
+    }
     public static void main(String[] args)throws Exception{
+        sparse(Path.of(args[0],"v4.dat"));
         for(int v=1;v<=3;v++){
             Path file=Path.of(args[0],"v"+v+".dat");
             fixture(file,v);

@@ -19,7 +19,7 @@ import static realm.kingdoms.TradeStatus.*;
  * without a durable receipt, nor an auto-retry of an external service.
  */
 final class TradeBook {
-    static final int EDITION=5,RECEIPTS=64,TAIL=128,ACCOUNTS=256;
+    static final int EDITION=6,RECEIPTS=64,TAIL=128,ACCOUNTS=256;
     static final String NAME="dragonkingdoms_market.dat";
     private static final String MARK="DragonholdTrade";
     private static final org.slf4j.Logger LOG=com.mojang.logging.LogUtils.getLogger();
@@ -308,15 +308,26 @@ final class TradeBook {
             flush();
         }catch(Exception problem){LOG.warn("Retaining trade receipts until next verified save in {}",file,problem);}
     }
+    boolean admit(UUID keeper,String post,int site,int stall,int origin,int services){
+        if(failed||prepared!=null)return false;
+        if(post==null||post.isBlank())post="keeper/"+keeper;
+        var previous=stock.operator(post);
+        if(previous!=null&&!previous.equals(keeper))for(var ticket:disputed.values())
+            if(ticket.shelf!=null&&previous.equals(ticket.shelf.key().keeper()))return false;
+        return stock.admit(keeper,post,site,stall,origin,services);
+    }
     private boolean covered(Ticket t){
         if(t.shelf==null)return true;
         var r=t.receipt;
-        return stock.covers(r.site,t.shelf.line(),r.lots,r.debit,r.tax);
+        var key=t.shelf.key();
+        if(key.keeper()!=null&&!stock.traders.containsKey(key.keeper())&&
+            !stock.admit(key.keeper(),"keeper/"+key.keeper(),r.site,r.stall,r.origin,t.shelf.line().services()))return false;
+        return stock.covers(key,t.shelf.line(),r.lots,r.debit,r.tax);
     }
     private void promote(Ticket t){
         if(t.shelf!=null){
             var r=t.receipt;
-            stock.settle(r.site,r.owner,t.shelf.line(),r.lots,r.debit,r.tax);
+            stock.settle(t.shelf.key(),r.owner,t.shelf.line(),r.lots,r.debit,r.tax);
         }
         if(t.shelf!=null&&t.shelf.line().limited())stock.store(t.shelf.take(t.receipt.lots));
         if(recent.size()>=RECEIPTS)recent.removeFirst();

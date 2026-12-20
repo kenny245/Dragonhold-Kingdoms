@@ -69,8 +69,8 @@ final class Harvest {
                 throw new IllegalStateException("Unknown production task");
             for(int n:load.goods)if(n<0||n>64)throw new IllegalStateException("Invalid cargo");
         }
-        var sites=new HashSet<Integer>();
-        for(var p:book.stalls)if(p.id<=0||p.id>=book.next||p.site<0||p.site>255||!sites.add(p.site)||p.keeper==null||
+        var sites=new HashSet<UUID>();
+        for(var p:book.stalls)if(p.id<=0||p.id>=book.next||p.site<0||p.site>255||!sites.add(p.keeper)||p.keeper==null||
             p.house<0||p.house>=8||p.units<1||p.units>64)throw new IllegalStateException("Invalid bakery shipment");
         book.durable=book.next-1;
         return book;
@@ -100,11 +100,12 @@ final class Harvest {
         for(var it=stalls.iterator();it.hasNext();){
             var p=it.next();
             if(p.id>durable)continue;
-            var shop=book.stock.shops.get(p.site);
+            var dest=book.stock.destination(p.keeper);
+            var shop=book.stock.traders.get(dest);
             if(shop==null||shop.received>p.id||shop.received==p.id&&shop.lastBread!=p.units)continue;
             if(shop.received<p.id){
-                if(book.stock.count(p.site,"bread")>Stockroom.CAPACITY-p.units)continue;
-                if(book.stock.supply(p.site,"bread",p.units)!=p.units)continue;
+                if(book.stock.count(p.site,dest,"bread")>Stockroom.CAPACITY-p.units)continue;
+                if(book.stock.supply(dest,"bread",p.units)!=p.units)continue;
                 shop.received=p.id;shop.lastBread=p.units;
                 if(!book.saveOrders())return;
             }
@@ -114,9 +115,10 @@ final class Harvest {
     private void restock(Frontier f,Villager v,Load l,Granary.Address a,int delivered){
         if(delivered<1||l.baked==0||a.bay().site!=l.site||a.owner().grain<=1||
                 v.getVillagerData().getProfession()!=VillagerProfession.FARMER||
-                stalls.stream().anyMatch(p->p.site==l.site))return;
+                stalls.stream().anyMatch(p->p.keeper.equals(v.getUUID())))return;
         var book=Commerce.market(f.world).book;
-        var shop=book.stock.shops.get(l.site);
+        if(!book.admit(v.getUUID(),Life.shop(v),l.site,0,l.house,Goods.FARMER))return;
+        var shop=book.stock.traders.get(v.getUUID());
         if(book.failed||shop==null||shop.count("bread")>=9)return;
         // The registered farmer here is also an authorised bread seller.
         // Leave at least one meal for the household that did the work.

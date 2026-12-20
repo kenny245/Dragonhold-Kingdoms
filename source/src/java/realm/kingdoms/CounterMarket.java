@@ -74,12 +74,12 @@ final class CounterMarket {
         if(court.law.grade(p.getUUID(),c.owner(),c.site(),court.time())>=Justice.REFUSE)return REFUSAL;
         return OK;
     }
-    private boolean shortage(int site,int owner){
+    private boolean shortage(int site,int owner,UUID keeper){
         var economy=Watch.border(world);
         if(economy==null||owner>=8)return false;
         var stores=Provision.owner(economy,site);
         if(stores==null)return false;
-        int meals=book.stock.count(site,"bread");
+        int meals=book.stock.count(site,keeper,"bread");
         if(stores.warehouse.bays.isEmpty())meals+=stores.grain;
         else for(var bay:stores.warehouse.bays)if(bay.site==site)
             meals+=stores.warehouse.at(stores,bay,Warehouse.BREAD);
@@ -107,11 +107,11 @@ final class CounterMarket {
             int h=site.house();
             if(site.type()!=Site.CAPITAL||h<1||h>7)continue;
             for(var item:lines(site.key(),h,turn))if(item.kind()==Goods.Kind.ORDER){
-                var shelf=book.stock.quote(site.key(),0,null,h,item,turn,shortage(site.key(),h),distance(h));
+                var shelf=book.stock.quote(site.key(),0,null,h,item,turn,shortage(site.key(),h,null),distance(h));
                 var bin=shelf.bin();var gate=site.waypoint();
                 int price=Goods.price(item,0,0,0,bin.shortage(),bin.left()).unit();
                 var status=Counters.policy(player,h).permission(item);
-                int left=book.stock.sellable(site.key(),item,bin.left(),price);
+                int left=book.stock.sellable(shelf.key(),item,bin.left(),price);
                 if(status==OK&&left==0)status=STOCK;
                 result.add(new TradeView.Route(h,gate.getX(),gate.getZ(),item.id(),left,price,
                     bin.opened(),bin.due(),bin.shortage(),status));
@@ -138,7 +138,7 @@ final class CounterMarket {
         if(status==OK&&bin.left()==0)status=STOCK;
         var repair=line.kind()==Goods.Kind.REPAIR?tray.repair():new Tray.Repair(OK,0,0,0,0);
         var price=Goods.price(line,repair.fee(),profile.discount,policy.tariffBasisPoints(),bin.shortage(),bin.left());
-        int left=book.stock.sellable(counter.site(),line,bin.left(),price.unit());
+        int left=book.stock.sellable(shelf.key(),line,bin.left(),price.unit());
         if(status==OK&&left==0)status=STOCK;
         if(left!=bin.left()&&line.kind()==Goods.Kind.BUY)
             price=Goods.price(line,repair.fee(),profile.discount,policy.tariffBasisPoints(),bin.shortage(),left);
@@ -170,6 +170,10 @@ final class CounterMarket {
         if(direct)Life.face(counter.merchant(),p);
         var ready=book.recover(p,court);
         if(ready!=OK)return new Result(ready,null);
+        var keeperId=counter.merchant().getUUID();
+        String post=counter.posting()!=null?"posted/"+pos.asLong():
+            counter.merchant() instanceof net.minecraft.world.entity.npc.Villager v?Life.shop(v):"keeper/"+keeperId;
+        if(!book.admit(keeperId,post,counter.site(),counter.stall(),counter.origin(),counter.services()))return new Result(FROZEN,null);
         var tray=new Tray(p);long funds=tray.total(),turn=book.turn(world);
         var policy=Counters.policy(p,counter.owner());
         var profile=profile(p,counter,court,policy);
@@ -178,7 +182,7 @@ final class CounterMarket {
         var rows=new ArrayList<TradeView.Row>();
         for(var line:lines(site,origin,turn)){
             if(!Goods.offered(line,services,site,origin))continue;
-            var offer=book.stock.quote(site,counter.stall(),counter.merchant().getUUID(),origin,line,turn,shortage(counter.site(),counter.owner()),
+            var offer=book.stock.quote(site,counter.stall(),counter.merchant().getUUID(),origin,line,turn,shortage(counter.site(),counter.owner(),counter.merchant().getUUID()),
                 line.kind()==Goods.Kind.ORDER?distance(origin):0);
             shelves.add(offer);rows.add(row(p,counter,policy,profile,tray,offer,funds));
         }
@@ -223,7 +227,7 @@ final class CounterMarket {
         if(!session.tray.matches(p))return INVENTORY;
         var line=session.shelves.get(index).line();
         if(line.single()&&lots!=1)return LOTS;
-        var offer=book.stock.quote(current.site(),current.stall(),current.merchant().getUUID(),current.origin(),line,turn,shortage(current.site(),current.owner()),
+        var offer=book.stock.quote(current.site(),current.stall(),current.merchant().getUUID(),current.origin(),line,turn,shortage(current.site(),current.owner(),current.merchant().getUUID()),
             line.kind()==Goods.Kind.ORDER?distance(current.origin()):0);
         var tray=session.tray;
         var now=row(p,current,policy,profile,tray,offer,tray.total());

@@ -142,6 +142,46 @@ final class CounterChecks {
         ok(shop.book.recent.size()==records+1,"only one lamp receipt");
         say("ECO-02 Forge zero balance -> 6. Closed route 100 -> 20 (+160) -> 98 (+64) -> 150 -> 105 and one chandelier PASS");
     }
+    void pair(){
+        clear();put(0,new ItemStack(Mint.SILVER.get(),4));
+        var a=vendor;
+        var first=counter(3,Goods.FARMER);
+        var sellerA=a.getUUID();
+        var q=open(first);
+        ok(q.rows().get(index(q,"buy_bread")).left()==12,"first farmer opening");
+        act(q,first,"buy_bread",12,BOUGHT);
+        ok(count(Items.BREAD)==36,"first farmer delivered all");
+        put(4,new ItemStack(Items.CARROT,64));put(5,new ItemStack(Items.CARROT,16));
+        act(open(first),first,"sell_carrot",10,SOLD);
+        var spent=open(first);
+        ok(spent.rows().get(index(spent,"buy_bread")).left()==0&&spent.rows().get(index(spent,"sell_carrot")).left()==0,
+            "only first stock and purchase limit exhausted");
+        vendor=s.add(EntityType.VILLAGER,3,0);
+        var second=counter(3,Goods.FARMER);
+        var q2=open(second);
+        var sellerB=vendor.getUUID();
+        var tillA=shop.book.stock.traders.get(sellerA);
+        var tillB=shop.book.stock.traders.get(sellerB);
+        long cashA=tillA.cash;
+        ok(tillA!=tillB&&tillB.cash==Stockroom.STAKE,"two independent purses");
+        ok(q2.rows().get(index(q2,"buy_bread")).left()==12&&q2.rows().get(index(q2,"sell_carrot")).left()==10,"second farmer unaffected");
+        act(q2,second,"buy_bread",1,BOUGHT);
+        ok(tillA.cash==cashA&&tillA.count("bread")==0&&tillB.cash>Stockroom.STAKE&&tillB.count("bread")==33,"no cross-sale");
+        var disk=new TradeBook(s.w);
+        ok(!disk.failed&&disk.stock.count(9,sellerA,"bread")==0&&disk.stock.count(9,sellerB,"bread")==33,"real stock reloaded");
+        ok(disk.stock.traders.get(sellerA).cash==cashA&&disk.stock.traders.get(sellerB).cash==tillB.cash,"real tills reloaded");
+        vendor=a;
+        var moved=new Counter(9,52,3,3,Goods.FARMER,a,bed,pen,1);
+        shop.book.clock+=40;
+        var stale=open(moved);
+        ok(stale.rows().get(index(stale,"buy_bread")).left()==0,"two periods and new counter cannot refill");
+        ok(shop.book.stock.supply(sellerA,"bread",3)==3,"direct handoff");
+        var delivery=open(moved);
+        ok(delivery.rows().get(index(delivery,"buy_bread")).left()==1,"one physical lot");
+        act(delivery,moved,"buy_bread",1,BOUGHT);
+        ok(tillA.count("bread")==0&&tillB.count("bread")==33,"only first debited on renewal");
+        say("P5 pair two real merchants separate cash, stock and quotas, reload, desk move, two periods, one true delivery PASS "+s.checks);
+    }
     private void stale(){
         clear();put(0,new ItemStack(Mint.SILVER.get(),2));
         var old=counter(3,FARM);
