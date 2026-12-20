@@ -245,7 +245,7 @@ public final class Watch {
             }
             if(u.dismissedPatrol()||(frontier!=null&&frontier.obsolete(u))||(u.sortie&&u.campaign==0&&(u.tickCount>2500||safeZone(u.blockPosition())||!wildEnabled()))
                 ||!nearby(u.blockPosition(),u.sortie?106:118)
-                ||(!u.sortie&&!nearby(u.start,120))||u.getY()<world.getMinBuildHeight()){
+                ||(!u.sortie&&!nearby(u.start,120)&&(frontier==null||!frontier.field.detached(u.slot)))||u.getY()<world.getMinBuildHeight()){
                 u.discard();it.remove();
             }
         }
@@ -406,6 +406,8 @@ public final class Watch {
             " 个地块。仅在图内新地选址。若全图已探索，可另建世界。");
     }
     void garrison(int h,int role,int slot,BlockPos a,BlockPos b){
+        if(frontier!=null&&frontier.field.detached(slot))return;
+        if(frontier!=null&&h==Crown.WOLVES&&frontier.sim.army.cleared.contains(slot/20))return;
         if(postBudget==0||active.size()>=MAX||active.containsKey(slot)||book.depleted(slot,world.getGameTime())
             ||!nearby(a,82)||!loaded(world,a,6)||!loaded(world,b,1)||!clear(world,a))return;
         // A passer-by on a post must not suppress that whole post or cause a collision.
@@ -427,6 +429,7 @@ public final class Watch {
         if(!field&&slot<3000)Life.recall(this,u,"watch/"+h+"/"+slot);
         if(bind!=null)bind.accept(u);
         if(!field&&frontier!=null)frontier.muster.restorePost(u);
+        if(!field&&frontier!=null&&!frontier.field.enrol(u))return false;
         if(!world.addFreshEntity(u))return false;
         if(!field&&frontier!=null)frontier.muster.returned(u);
         active.put(slot,u);return true;

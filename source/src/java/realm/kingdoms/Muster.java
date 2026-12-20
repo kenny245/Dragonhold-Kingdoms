@@ -32,7 +32,8 @@ final class Muster {
         if(t.service!=null||f.sim.contest(t.id)!=null||watch.court.stopped(t))return;
         for(int post=Charter.plan(t).posts.size()-1;post>=0;post--){
             var r=watch.active.get(home(t,post));
-            if(r==null||r.house()!=t.occupier||!r.isAlive()||r.isRemoved()||r.getTarget()!=null||r.order.hunting())continue;
+            if(r==null||r.house()!=t.occupier||!r.isAlive()||r.isRemoved()||r.getTarget()!=null||
+                r.order.job!=GuardOrder.Job.POST||f.field.detached(r.slot))continue;
             t.service=new Service(post,r.duty(),f.sim.turn+8,r.getUUID(),r.getHealth());
             watch.active.remove(r.slot);r.discard();
             t.writ.completed=t.writ.proposed=1;t.writ.amount=1;
@@ -80,21 +81,36 @@ final class Muster {
         return b;
     }
     boolean usable(Town t,int i){
+        if(f.sim.army.captured.contains(t.id))return false;
+        Battle b=siege(t);
+        if(b!=null&&b.defender==0&&b.marchId!=0){
+            int number=orangeSeat(b,home(t,i));
+            return number>=0&&b.alive(1,number);
+        }
         i=seat(t,i);
         if(i<0)return false;
-        Battle b=siege(t);
         return b==null||i<b.posts&&b.alive(1,i);
+    }
+    private int orangeSeat(Battle b,int slot){
+        var guard=f.sim.army.roll.get(slot);
+        if(guard==null||b.people==null)return -1;
+        for(int i=0;i<b.posts;i++)if(guard.person.equals(b.people[b.seat(1,i)]))return i;
+        return -1;
     }
     private Battle post(Human r){
         if(r.slot<2000||r.slot>=2500||r.sortie)return null;
         var t=f.sim.town((r.slot-2000)/8);
         if(t==null||t.occupier!=r.house())return null;
         Battle b=siege(t);
+        if(b!=null&&b.defender==0&&b.marchId!=0)return orangeSeat(b,r.slot)>=0?b:null;
         int index=seat(t,(r.slot-2000)%8);
         return b!=null&&index>=0&&index<b.posts?b:null;
     }
     private int postSeat(Human r){
-        return seat(f.sim.town((r.slot-2000)/8),(r.slot-2000)%8);
+        var t=f.sim.town((r.slot-2000)/8);
+        var b=f.sim.contest(t.id);
+        if(b!=null&&b.defender==0&&b.marchId!=0)return orangeSeat(b,r.slot);
+        return seat(t,(r.slot-2000)%8);
     }
     void restorePost(Human r){
         if(r.slot<2000||r.slot>=2500)return;
@@ -151,6 +167,7 @@ final class Muster {
         if(b==null)return;
         int side=r.campaign!=0?r.company:1,member=r.campaign!=0?r.member:postSeat(r);
         if(!b.alive(side,member))return;
+        if(b.marchId>0)b.lastWitness=f.sim.turn+1;
         int k=b.seat(side,member);
         if(b.people==null)b.people=new UUID[32];
         if(b.lastAt==null)b.lastAt=new long[32];
@@ -172,6 +189,8 @@ final class Muster {
     // changes. A later death of that body cannot deplete its successor.
     boolean ended(Human u){
         if(u.campaign==0){
+            if(f.field.stationEnded(u))return true;
+            if(f.field.away(u))return false;
             if(u.slot<2000||u.slot>=2500)return false;
             var town=f.sim.town((u.slot-2000)/8);
             return town==null||town.occupier!=u.house();
@@ -228,6 +247,10 @@ final class Muster {
         if(watch.spawn(owner,i==0?0:1+(i-1)%2,slot,start,end,true,r->{
             r.campaign=b.id;r.company=side;r.member=i;r.route=!gate;r.orderExpiry=w.getGameTime()+65;
             restore(b,r,side,i);
+            if(side==0&&b.marchId>0){
+                var e=f.sim.army.mission(b.marchId);
+                if(e!=null)r.arrows=e.members.get(i).arrows;
+            }
         })){
             watch.postBudget--;
             if(gate&&side==0&&i>=b.columns(0)&&!b.reserveCalled){
@@ -261,6 +284,9 @@ final class Muster {
         }
         Site anchor=new Site(t.builder,0,origin.getX(),origin.getY(),origin.getZ(),t.azimuth);
         for(int side=0;side<2;side++){
+            // Orange's attacking bodies remain attached to their home posts
+            // and order IDs. Never project a second attacker at a siege slot.
+            if(side==0&&b.attacker==0&&b.marchId>0)continue;
             int mask=b.line(side,true),direction=side==0?1:-1;
             for(int m=mask;m!=0;m&=m-1){
                 int i=Integer.numberOfTrailingZeros(m);

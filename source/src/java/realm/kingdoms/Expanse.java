@@ -9,7 +9,7 @@ public final class Expanse {
     public static final int OPEN=0,DRAGON=1,OBSTRUCTED=2,PRIVATE=3,ALARM=4,SIEGE=5,CREW=6,TERRAIN=7,UNLOADED=8,INVALID_WORK=9,UNCERTAIN=10;
     public static final String UNCERTAIN_REASON="保护记录不足，暂无法核实";
     public static final int PERIOD=1200, DAY=20, CAP=4, LIMIT=32, FIRST_EDITION=2,
-        GOVERNMENT_EDITION=20, EDITION=GOVERNMENT_EDITION;
+        GOVERNMENT_EDITION=20, ARMY_EDITION=21, EDITION=ARMY_EDITION;
     public static final String[] RANK={"移民队","营地","农庄","工坊","村镇","关寨","城堡"};
     public static final String[] WORK={"移民抵达","设营","垦田","建工坊","筑民居","修城防","建城堡"};
     public static final String[] SEASONS={"播种季","盛夏","丰收季","霜降季"};
@@ -27,6 +27,7 @@ public final class Expanse {
     public Realm[] realms=new Realm[8];
     Annals[] annals=new Annals[8];
     Diplomacy diplomacy=new Diplomacy();
+    Army army=new Army();
     public List<Town> towns=new ArrayList<>();
     public List<Battle> wars=new ArrayList<>();
     public List<Journey> journeys=new ArrayList<>();
@@ -99,6 +100,9 @@ public final class Expanse {
             return total;
         }
         public int physical(int role){return amount(role)+held(role);}
+        boolean reservedRations(String ticket,int amount){
+            return amount>0&&Arrays.equals(reserved.get(ticket),new int[]{amount,0,0});
+        }
         private boolean enough(int food,int timber,int rock){
             return food>=0&&timber>=0&&rock>=0&&food<=grain&&timber<=wood&&rock<=stone;
         }
@@ -413,9 +417,11 @@ public final class Expanse {
         private int interpolate(int a,int b,int now){return stage>0?b:a+(b-a)*clip(now-turns,0,Math.max(1,due-turns))/Math.max(1,due-turns);}
         public int people(){return fallen()?0:residents;}
         public int provision(){return 20+4*people();}
+        int fieldLoss,garrison;
+        boolean fieldControl;
         public int standing(){
             int rank=facilities();
-            return rank==0?0:Math.max(0,rank+order/25-(detached()?1:0));
+            return rank==0?0:garrison+(fieldControl?0:Math.max(0,rank+order/25-(detached()?1:0)-fieldLoss));
         }
         public boolean detached(){return service!=null&&service.away;}
         public int zone(){
@@ -473,6 +479,7 @@ public final class Expanse {
      * the vanguard. At the gate the rear ranks may replace them, never a dead slot.
      * Old 'field' flags recorded appearances, not casualties, and are intentionally ignored. */
     public static final class Battle {
+        int marchId,provisions,lastWitness=-1;
         public int id,attacker,defender,destination,x,z,start,arrival,finish,force,local,gone,foes;
         public int[] deadMask=new int[2];
         public float[] vitality=new float[32];
@@ -480,6 +487,7 @@ public final class Expanse {
         public long[] lastAt;
         public int chargedA,chargedD,posts=-1,civilians,woodUsed=-1,stoneUsed=-1;
         public String costLine(){
+            if(attacker==0&&marchId>0)return "随军粮 "+provisions;
             return "粮20 金7"+(woodUsed<0?"":(" 木"+woodUsed+" 石"+stoneUsed));
         }
         public boolean reserveCalled;
@@ -770,6 +778,9 @@ public final class Expanse {
     }
     void occupy(Town t,int next){
         if(t.occupier==next)return;
+        for(var e:army.marches)if(e.stage==Expedition.Stage.ASSEMBLY&&e.origin.kind==Expedition.Kind.TOWN&&
+            e.origin.key==t.id)e.withdraw(this,Expedition.Result.CHANGED);
+        army.captured.remove(t.id);t.fieldControl=false;t.garrison=t.fieldLoss=0;
         if(t.occupier>=0&&next>=0){
             annals[t.occupier].town(turn,t,Annals.Kind.LOST,next);
             annals[next].town(turn,t,Annals.Kind.WON,t.occupier);
@@ -904,6 +915,9 @@ public final class Expanse {
         }
     }
     private void desert(Town t,int nation,String why){
+        for(var e:army.marches)if(e.stage==Expedition.Stage.ASSEMBLY&&e.origin.kind==Expedition.Kind.TOWN&&
+            e.origin.key==t.id)e.withdraw(this,Expedition.Result.CHANGED);
+        army.captured.remove(t.id);t.fieldControl=false;t.garrison=t.fieldLoss=0;
         note(nation,-1,4,t,t.name+"因"+why+"降旗");
         Writ.changeFlag(this,t);
         t.accounts.recall(this,t);t.accounts.end(this,t);
@@ -929,12 +943,14 @@ public final class Expanse {
         for(int k=0;k<7;k++){
             int a=1+(first+k-1)%7;
             Realm r=realms[a];
-            if(r.peace>turn||r.men<9||r.grain<34||r.treasury<9||count(a)>6)continue;
+            int free=r.men-army.mobilized(a);
+            if(r.peace>turn||free<9||r.grain<34||r.treasury<9||count(a)>6)continue;
             int ax=0,az=0,best=24,range=0;
             Town target=null;
             for(Town victim:towns){
-                if(victim.facilities()<2||victim.occupier<=0||victim.builder==0||victim.peace>turn||
-                   !foes(a,victim.occupier)||contested(victim.occupier)||contested(a))continue;
+                if(victim.facilities()<2||victim.occupier<0||victim.occupier==0&&!diplomacy.declared(a)||victim.peace>turn||
+                   !foes(a,victim.occupier)||contested(victim.occupier)||contested(a)||army.targeted(victim.id)||
+                   victim.occupier==0&&army.marches.size()>=Expedition.MAX_ACTIVE)continue;
                 int closest=reach+1,sx=0,sz=0;
                 for(Hub h:geo.hubs)if(h.house()==a){
                     int d=dist(h.x(),h.z(),victim.x,victim.z);
@@ -953,13 +969,14 @@ public final class Expanse {
             if(target==null)continue;
             var b=new Battle();b.id=nextWar++;b.attacker=a;b.defender=target.occupier;b.destination=target.id;
             b.x=ax;b.z=az;b.start=turn;b.arrival=turn+ASSEMBLY+range/MARCH;b.finish=b.arrival+SIEGE_DURATION;
-            b.force=Math.min(r.men,Math.min(17,5+r.men/2));r.spend(4,7,"军费 "+target.name);
+            b.force=Math.min(free,Math.min(17,5+free/2));r.spend(4,7,"军费 "+target.name);
             // The local roll includes the standing town watch as well as royal levies.
             b.local=Math.min(15,realms[b.defender].men/3+target.standing());
             b.woodUsed=Math.min(12,r.wood);b.stoneUsed=Math.min(8,r.stone);
             r.issue(20,b.woodUsed,b.stoneUsed,"远征 "+target.name);
             r.peace=turn+23+dice(geo,a+666,12);target.peace=b.finish+33;
             wars.add(b);fought++;
+            if(b.defender==0)Expedition.retaliation(this,b,target);
             diplomacy.campaign(a,b.defender);
             note(a,b.defender,3,target,flag(a)+"攻"+target.name+"，支出"+b.costLine()+" · "+target.development());
             break;
@@ -974,7 +991,7 @@ public final class Expanse {
         if(a>0){debit(realms[b.attacker],a);b.chargedA=b.gone;}
         if(d>0){debit(realms[b.defender],d);b.chargedD=b.foes;}
     }
-    private static void debit(Realm r,int count){r.men=Math.max(0,r.men-count);r.loss+=count;}
+    static void debit(Realm r,int count){r.men=Math.max(0,r.men-count);r.loss+=count;}
     public boolean casualty(Battle b,int side,int index){
         if(b==null||b!=battle(b.id)||side<0||side>1||!b.loss(side,index))return false;
         account(b);
@@ -1002,6 +1019,8 @@ public final class Expanse {
     /** A truce settles only the two signatories' active campaigns. Costs
      * already paid and confirmed losses remain charged on the original roll. */
     void standDown(int a,int b){
+        for(var e:army.marches)if(e.duty==Expedition.Duty.SIEGE&&e.underway()&&
+            (e.house==a&&e.goal.owner==b||e.house==b&&e.goal.owner==a))e.withdraw(this,Expedition.Result.PEACE);
         for(var it=wars.iterator();it.hasNext();){
             var battle=it.next();
             if(battle.attacker==a&&battle.defender==b||battle.attacker==b&&battle.defender==a){
@@ -1011,13 +1030,18 @@ public final class Expanse {
         }
     }
     public boolean standDown(String why){
-        if(wars.isEmpty())return false;
+        boolean recalled=false;
+        for(var e:army.marches)if(e.underway()&&e.stage!=Expedition.Stage.HOMEBOUND){
+            e.withdraw(this,Expedition.Result.PEACE);recalled=true;
+        }
+        if(wars.isEmpty())return recalled;
         for(var b:wars)withdraw(b,town(b.destination),why);
         wars.clear();return true;
     }
     private void resolve(Survey geo){
         for(Iterator<Battle> it=wars.iterator();it.hasNext();){
             Battle b=it.next();Town t=town(b.destination);
+            if(b.marchId!=0)continue;
             b.normalize();account(b);
             if(!foes(b.attacker,b.defender)){
                 withdraw(b,t,"双方停战");it.remove();continue;
@@ -1179,6 +1203,7 @@ public final class Expanse {
             if(t.stage>=1&&!t.fallen()&&(t.lord!=0||t.focus!=Development.AUTO))Development.work(this,t);
             Petition.checkRations(t);
         }
+        Expedition.advance(this,allowWar);
         if(allowWar)resolve(geo);else standDown("停战");
         mobilize(geo,allowWar);
         retrySite(geo,veto);
@@ -1199,7 +1224,9 @@ public final class Expanse {
         Set<UUID> migrants=new HashSet<>();
         for(var battle:wars){
             if(battle.id<=0||battle.destination<=0||battle.destination>towns.size()||battle.attacker==battle.defender||
-               battle.attacker<=0||battle.attacker>7||battle.defender<=0||battle.defender>7||battle.arrival<=battle.start||
+               battle.attacker<0||battle.attacker>7||battle.defender<0||battle.defender>7||battle.arrival<=battle.start||
+               (battle.attacker==0||battle.defender==0)&&(edition<ARMY_EDITION||!diplomacy.declared(battle.attacker+battle.defender)
+                   ||town(battle.destination)==null||town(battle.destination).occupier!=battle.defender)||
                battle.posts< -1||battle.posts>battle.local||battle.chargedA<0||battle.chargedA>battle.gone||
                battle.chargedD<0||battle.chargedD>battle.foes||
                 battle.finish<battle.arrival||!unique.add(battle.id))throw new IllegalStateException("Bad campaign");
@@ -1275,6 +1302,7 @@ public final class Expanse {
         }
         if(edition<GOVERNMENT_EDITION)diplomacy=Diplomacy.legacy(this);
         diplomacy.validate(this);
+        army.validate(this);
         edition=EDITION;
     }
 }

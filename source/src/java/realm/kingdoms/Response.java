@@ -215,7 +215,8 @@ final class Response {
         if(!any)return;
         if(now%20==0||!alarms.isEmpty()&&alarms.get(alarms.size()-1).began==now)detail();
         for(var r:watch.active.values()){
-            if(!r.isAlive()||r.isRemoved()||r.campaign!=0||r.house()==Crown.WOLVES)continue;
+            if(!r.isAlive()||r.isRemoved()||r.campaign!=0||r.house()==Crown.WOLVES||
+                watch.frontier!=null&&watch.frontier.field.away(r))continue;
             var o=r.order;
             Place station=court.map.home(r);
             if(station==null)continue;

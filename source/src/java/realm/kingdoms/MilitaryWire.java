@@ -1,0 +1,118 @@
+package realm.kingdoms;
+
+import java.util.*;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.fml.DistExecutor;
+import net.minecraftforge.network.*;
+import net.minecraftforge.network.simple.SimpleChannel;
+import static realm.kingdoms.Army.*;
+
+/** Private, bounded roll snapshots. The atlas and trading channels never
+ * carry individual orders, reserve figures or position evidence. */
+public final class MilitaryWire {
+    static final SimpleChannel BUS=NetworkRegistry.newSimpleChannel(
+        ResourceLocation.tryParse(Kingdoms.ID+":military"),()->"2","2"::equals,"2"::equals);
+    public static final int ROWS=8;
+    private static final int LIMIT=12288;
+    public enum Action { VIEW, CLOSE, FIELD, GROUP, PROMOTE, RALLY, BASE, DRAFT, DISMISS }
+    public record Request(long id,long token,Action action,boolean nearby,int page,int target,int post,
+                          int groups,int value,BlockPos mark,int facing,int radius){
+        public static Request view(long id,boolean nearby,int page,int target){
+            return new Request(id,0,Action.VIEW,nearby,page,target,-1,0,0,BlockPos.ZERO,0,WATCH_RADIUS);
+        }
+    }
+    public record Member(int post,int entity,String name,int role,int group,boolean leader,int health,int arrows,
+                         int x,int z,Task order,State state,State eligibility,long receipt,int mission){}
+    public record Squad(int total,int available,int nearby,long rally,long base,boolean setRally,boolean setBase){}
+    public record Page(long id,long token,int turn,int page,int pages,int total,int available,int busy,int food,
+                       int focus,boolean draft,List<Member> members,List<Squad> groups,
+                       State result,long number,int requested,int heard,String name){}
+    static void register(){
+        MarchWire.register(BUS);
+        BUS.registerMessage(0,Request.class,MilitaryWire::write,MilitaryWire::read,(q,ctx)->{
+            var net=ctx.get();var player=net.getSender();
+            if(player!=null)net.enqueueWork(()->{
+                var f=Watch.border(player.serverLevel());
+                if(f==null)return;
+                Page page=f.military.request(player,q);
+                if(page!=null)BUS.send(PacketDistributor.PLAYER.with(()->player),page);
+            });
+            net.setPacketHandled(true);
+        },Optional.of(NetworkDirection.PLAY_TO_SERVER));
+        BUS.registerMessage(1,Page.class,MilitaryWire::writePage,MilitaryWire::readPage,(page,ctx)->{
+            var net=ctx.get();
+            net.enqueueWork(()->DistExecutor.unsafeRunWhenOn(Dist.CLIENT,
+                ()->()->realm.kingdoms.client.WarRoom.receive(page)));
+            net.setPacketHandled(true);
+        },Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+    }
+    public static void send(Request q){BUS.sendToServer(q);}
+    public static void close(long id){
+        send(new Request(id,0,Action.CLOSE,false,0,-1,-1,0,0,BlockPos.ZERO,0,0));
+    }
+    private static void require(boolean ok){
+        if(!ok)throw new IllegalArgumentException("Invalid military message");
+    }
+    private static int count(FriendlyByteBuf b,int max){
+        int n=b.readUnsignedByte();require(n<=max);return n;
+    }
+    private static boolean flag(FriendlyByteBuf b){return count(b,1)==1;}
+    private static <T> T value(FriendlyByteBuf b,T[] values){return values[count(b,values.length-1)];}
+    static void write(Request q,FriendlyByteBuf b){
+        b.writeLong(q.id).writeLong(q.token).writeByte(q.action.ordinal()).writeBoolean(q.nearby)
+            .writeByte(q.page).writeInt(q.target).writeInt(q.post).writeByte(q.groups).writeInt(q.value);
+        b.writeBlockPos(q.mark);b.writeByte(q.facing).writeByte(q.radius);
+    }
+    static Request read(FriendlyByteBuf b){
+        require(b.readableBytes()==42);
+        var q=new Request(b.readLong(),b.readLong(),value(b,Action.values()),flag(b),count(b,31),b.readInt(),b.readInt(),
+            b.readUnsignedByte(),b.readInt(),b.readBlockPos(),count(b,3),count(b,24));
+        require(q.id!=0&&q.target>=-1&&q.post>=-1&&q.post<=2260&&q.value>=0&&q.value<=255);
+        return q;
+    }
+    static void writePage(Page p,FriendlyByteBuf b){
+        int start=b.writerIndex();
+        require(p.members.size()<=Watch.MAX&&p.groups.size()==GROUPS);
+        b.writeLong(p.id).writeLong(p.token).writeInt(p.turn).writeByte(p.page).writeByte(p.pages)
+            .writeByte(p.total).writeByte(p.available).writeByte(p.busy).writeInt(p.food)
+            .writeInt(p.focus).writeBoolean(p.draft).writeByte(p.members.size());
+        for(var m:p.members){
+            b.writeInt(m.post).writeInt(m.entity);b.writeUtf(m.name,192);
+            b.writeByte(m.role).writeByte(m.group).writeBoolean(m.leader).writeByte(m.health).writeByte(m.arrows)
+            .writeInt(m.x).writeInt(m.z).writeByte(m.order==null?0:m.order.ordinal()+1)
+            .writeByte(m.state.ordinal()).writeByte(m.eligibility.ordinal()).writeLong(m.receipt).writeInt(m.mission);
+        }
+        for(var s:p.groups)b.writeByte(s.total).writeByte(s.available).writeByte(s.nearby)
+            .writeLong(s.rally).writeLong(s.base).writeBoolean(s.setRally).writeBoolean(s.setBase);
+        b.writeByte(p.result.ordinal()).writeLong(p.number).writeByte(p.requested).writeByte(p.heard);b.writeUtf(p.name,192);
+        require(b.writerIndex()-start<=LIMIT);
+    }
+    static Page readPage(FriendlyByteBuf b){
+        require(b.readableBytes()<=LIMIT);
+        long id=b.readLong(),token=b.readLong();int turn=b.readInt(),page=count(b,31),pages=count(b,32);
+        int total=b.readUnsignedByte(),available=count(b,total),busy=count(b,total),food=b.readInt(),focus=b.readInt();
+        boolean draft=flag(b);
+        int n=count(b,Watch.MAX);
+        var members=new ArrayList<Member>(n);
+        for(int i=0;i<n;i++){
+            int post=b.readInt(),entity=b.readInt();String name=b.readUtf(64);
+            int role=count(b,2),group=count(b,GROUPS);boolean leader=flag(b);
+            int hp=count(b,32),arrows=count(b,32),x=b.readInt(),z=b.readInt(),order=count(b,Task.values().length);
+            members.add(new Member(post,entity,name,role,group,leader,hp,arrows,x,z,
+                order==0?null:Task.values()[order-1],value(b,State.values()),value(b,State.values()),b.readLong(),b.readInt()));
+        }
+        var groups=new ArrayList<Squad>();
+        for(int i=0;i<GROUPS;i++){
+            int size=count(b,total);
+            groups.add(new Squad(size,count(b,size),count(b,size),b.readLong(),b.readLong(),flag(b),flag(b)));
+        }
+        var result=value(b,State.values());
+        long number=b.readLong();int requested=b.readUnsignedByte(),heard=count(b,requested);String name=b.readUtf(64);
+        require(id!=0&&token!=0&&turn>=0&&page<pages&&food>=0&&b.readableBytes()==0);
+        return new Page(id,token,turn,page,pages,total,available,busy,food,focus,draft,
+            List.copyOf(members),List.copyOf(groups),result,number,requested,heard,name);
+    }
+}

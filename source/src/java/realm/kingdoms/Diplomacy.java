@@ -32,7 +32,7 @@ public final class Diplomacy {
         RELIABLE("此前如期履约"), MERCHANT("君主看重商利"), PEACE("同意和平终止"),
         FATIGUE("久战求和"), MERCY("君主体恤民生"), REST("双方休整"),
         DISTRUST("前约失信，暂不愿再签"), DISTANT("路远，暂难维持商路"),
-        BESIEGED("边地有战事，先保库藏"), RESOLVE("争端尚新，暂不愿罢战");
+        BESIEGED("边地有战事，先保库藏"), RESOLVE("争端尚新，暂不愿罢战"), DECLARED("橙旗正式宣战");
         public final String text;
         Reason(String text){this.text=text;}
         boolean refusal(){return this==REFUSED||this==DISTRUST||this==DISTANT||this==BESIEGED||this==RESOLVE;}
@@ -51,6 +51,7 @@ public final class Diplomacy {
     static final class Pair {
         int low,high,revision,since,until,credit,clashes,last;
         Relation relation;
+        int declaration;
         int[] retry=new int[4];
         Reason reason=Reason.NONE;
         Proposal pending;
@@ -78,6 +79,35 @@ public final class Diplomacy {
     /** A signature is over the viewed term, not a client-supplied policy.
      * Authentication supplies the Orange issuer outside this model. */
     public record Order(int other,Action action,int turn,int revision,int monarch,long proposal){}
+
+    /** A unilateral declaration is not a proposal, a trade embargo or a
+     * military order. Keep the original proposal ordinal and cooldown table. */
+    record Declaration(int other,int turn,int revision,int monarch,long pending){}
+    Declaration preview(Expanse m,int other){
+        var p=pair(0,other);
+        return p==null?null:new Declaration(other,m.turn,p.revision,signer(m,other),p.pending==null?0:p.pending.id);
+    }
+    Result canDeclare(Expanse m,Declaration signature){
+        if(signature==null||pair(0,signature.other)==null)return Result.OUTSIDE;
+        if(m.diplomacy!=this||!signature.equals(preview(m,signature.other)))return Result.STALE;
+        if(signature.monarch<0)return Result.VACANCY;
+        if(signature.pending!=0)return Result.BUSY;
+        var p=pair(0,signature.other);
+        if(p.relation==Relation.TRUCE)return Result.COOLING;
+        return p.relation==Relation.NORMAL||p.relation==Relation.HOSTILE&&!declared(signature.other)?Result.OK:Result.INVALID;
+    }
+    Result declare(Expanse m,Declaration signature){
+        var result=canDeclare(m,signature);
+        if(result!=Result.OK)return result;
+        var p=pair(0,signature.other);
+        change(m,p,Relation.HOSTILE,Reason.DECLARED,Annals.Kind.WAR,"宣战");
+        p.declaration=p.revision;
+        return Result.OK;
+    }
+    boolean declared(int other){
+        var p=pair(0,other);
+        return p!=null&&p.declaration>0&&p.declaration==p.revision&&p.relation==Relation.HOSTILE;
+    }
 
     int version=VERSION;
     long next=1;
@@ -186,6 +216,7 @@ public final class Diplomacy {
         }
     }
     private void change(Expanse m,Pair p,Relation relation,Reason why,Annals.Kind kind,String text){
+        p.declaration=0;
         p.relation=relation;p.since=m.turn;p.revision++;p.clashes=0;
         p.until=switch(relation){case TRADE->m.turn+TRADE;case TRUCE->m.turn+TRUCE;default->0;};
         p.mark(m.turn,why);
@@ -292,7 +323,8 @@ public final class Diplomacy {
         if(p==null||p.low>=p.high||key(p.low,p.high)!=index||p.relation==null||p.reason==null||
            p.revision<0||p.revision==Integer.MAX_VALUE||p.since<0||p.since>m.turn||p.last<p.since||p.last>m.turn||
            p.clashes<0||p.clashes>255||p.clashes>0&&p.relation!=Relation.HOSTILE||
-           p.credit< -2||p.credit>3||p.retry.length!=4)return false;
+           p.credit< -2||p.credit>3||p.retry.length!=4||
+           p.declaration!=0&&(p.low!=0||!declared(p.high))||p.reason==Reason.DECLARED&&!declared(p.high))return false;
         int duration=switch(p.relation){case TRADE->TRADE;case TRUCE->TRUCE;default->0;};
         if(duration==0?p.until!=0:p.until!=p.since+(long)duration||p.until<=m.turn||p.revision==0)return false;
         for(int retry:p.retry)if(retry<0||retry>m.turn+(long)COOLDOWN)return false;

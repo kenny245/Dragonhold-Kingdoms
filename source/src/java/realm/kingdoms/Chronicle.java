@@ -26,7 +26,7 @@ public final class Chronicle {
             // internal work queue are never displayed.
             if(f.getDeclaringClass()==Outworks.Yard.class)return f.getName().equals("signature");
             if(f.getDeclaringClass()==Convoys.Lane.class&&(f.getName().equals("health")||f.getName().equals("need")))return true;
-            if(f.getDeclaringClass()==Expanse.class&&f.getName().equals("annals"))return true;
+            if(f.getDeclaringClass()==Expanse.class&&(f.getName().equals("annals")||f.getName().equals("army")))return true;
             if(f.getDeclaringClass()==Expanse.LocalLoad.class&&Set.of("cargo","carrier","replant").contains(f.getName()))return true;
             if(f.getDeclaringClass()==Expanse.Realm.class&&f.getName().equals("outfarm"))return true;
             if(f.getDeclaringClass()==Expanse.Stores.class&&Set.of("receipts","reserved","collection","warehouse","serial").contains(f.getName()))return true;
