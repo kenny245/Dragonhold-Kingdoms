@@ -1,0 +1,70 @@
+package realm.kingdoms;
+
+import java.util.*;
+
+/** The census owns names and lives. A posting may acquire a new occupant,
+ * but its former occupant's health and memories never pass to a successor. */
+final class People {
+    int edition=1;
+    private long sequence;
+    private final List<Person> records=new ArrayList<>();
+    private transient final Map<UUID,Person> byId=new HashMap<>();
+    private transient final Map<String,Person> posts=new HashMap<>();
+    private transient final Map<Integer,List<Person>> residents=new HashMap<>();
+
+    static final class Person {
+        UUID id;
+        String source, name="";
+        int site=-1;
+        long epoch, last, died=-1;
+        float health;
+        transient boolean present;
+
+        boolean living(){return died<0;}
+        boolean current(long ticket){return living()&&present&&epoch==ticket;}
+        long arrive(){
+            if(!living()||present)return 0;
+            present=true;
+            return ++epoch;
+        }
+        boolean leave(long ticket){
+            if(!current(ticket))return false;
+            present=false;
+            return true;
+        }
+    }
+    Person get(UUID id){return byId.get(id);}
+    Person posted(String key){return posts.get(key);}
+    List<Person> at(int site){return residents.getOrDefault(site,List.of());}
+    int count(){return byId.size();}
+    long next(){return ++sequence;}
+    private void index(Person who){
+        if(who.id==null||who.source==null||who.source.isBlank()||who.epoch<0||who.last<0||
+            who.died< -1||!Float.isFinite(who.health)||who.health<0||byId.putIfAbsent(who.id,who)!=null)
+            throw new IllegalStateException("Invalid or duplicate person "+who.id);
+        if(!who.living())return;
+        if(posts.putIfAbsent(who.source,who)!=null)throw new IllegalStateException("Duplicate duty "+who.source);
+        if(who.site>=0)residents.computeIfAbsent(who.site,k->new ArrayList<>()).add(who);
+    }
+    void rebuild(){
+        if(edition!=1||records==null||sequence<0)throw new IllegalStateException("Unsupported population register");
+        byId.clear();posts.clear();residents.clear();
+        for(var who:records)index(who);
+    }
+    /** Only call after checking the real owner in the relevant roster. */
+    Person register(UUID id,String source,int site,long now){
+        var known=get(id);
+        if(known!=null)return known.living()&&known.site==site&&known.source.equals(source)?known:null;
+        if(posted(source)!=null)return null;
+        var who=new Person();
+        who.id=id;who.source=source;who.site=site;who.last=now;
+        index(who);records.add(who);
+        return who;
+    }
+    boolean death(Person who,long ticket,long now){
+        if(!who.leave(ticket))return false;
+        who.health=0;who.died=now;posts.remove(who.source,who);
+        if(who.site>=0)residents.get(who.site).remove(who);
+        return true;
+    }
+}
