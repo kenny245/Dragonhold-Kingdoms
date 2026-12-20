@@ -19,6 +19,9 @@ final class Cropland {
         List<Long> doors=new ArrayList<>();
         // Only surveyed crops, in column order. Age -1 denotes a cut furrow.
         int[] squares,crop,before,age,season;
+        // The block observed at departure may be a newly sown crop even if
+        // an older, not yet verified chunk could still contain the ripe plant.
+        int[] departure;
         long since;
         transient boolean live,verified;
         long key(){return ChunkPos.asLong(x,z);}
@@ -32,10 +35,11 @@ final class Cropland {
                 if((at.getX()>>4)!=x||(at.getZ()>>4)!=z||at.getY()!=y)return false;
             }
             int n=squares.length;
-            if(n>256||n!=crop.length||n!=before.length||n!=age.length||n!=season.length)return false;
+            if(n>256||n!=crop.length||n!=before.length||n!=age.length||n!=season.length||departure!=null&&departure.length!=n)return false;
             for(int i=0;i<n;i++){
                 if(squares[i]<0||squares[i]>=256||i>0&&squares[i]<=squares[i-1]||Fields.seed(crop[i])==0||
-                        season[i]<0||before[i]< -1||age[i]< -1||Math.max(before[i],age[i])>max(crop[i]))return false;
+                        season[i]<0||before[i]< -1||age[i]< -1||Math.max(before[i],age[i])>max(crop[i])||
+                        departure!=null&&(departure[i]< -1||departure[i]>max(crop[i])))return false;
             }
             return true;
         }
@@ -125,11 +129,12 @@ final class Cropland {
         long key=c.getPos().toLong();
         var base=harvest.fields.nearby(key);
         var old=pages.get(Long.toString(key));
-        if(base==null||old==null&&pages.size()>=4096)return;
+        // A late save/unload notification can refer to a chunk that already
+        // surrendered its fields. Only a real load can resume local work.
+        if(base==null||old!=null&&!old.live||old==null&&pages.size()>=4096)return;
         var place=f.watch.court.map.sites.get(base.site);
         var owner=Provision.owner(f,base.site);
         if(place==null||owner==null)return;
-        if(old!=null&&!old.live)apply(f,c);
         var row=new Page();
         row.x=c.getPos().x;row.z=c.getPos().z;row.y=base.at.getY();
         row.site=base.site;row.house=place.house();row.since=f.world.getGameTime();
@@ -166,6 +171,7 @@ final class Cropland {
         }
         row.squares=Arrays.copyOf(squares,used);row.crop=Arrays.copyOf(kinds,used);
         row.before=Arrays.copyOf(prior,used);row.age=Arrays.copyOf(stages,used);row.season=Arrays.copyOf(seasons,used);
+        if(!Arrays.equals(row.before,row.age))row.departure=row.age.clone();
         row.live=row.verified=true;
         pages.put(Long.toString(key),row);dirty=true;
         away.remove(key);routes.clear();
@@ -182,14 +188,16 @@ final class Cropland {
         boolean usable=registered(f,row)&&authorized(f,row);
         int conflicts=0;
         for(int i=0;i<row.age.length;i++){
-            if(row.before[i]==row.age[i])continue;
+            int left=row.departure==null?row.before[i]:row.departure[i];
+            if(row.before[i]==row.age[i]&&left==row.age[i])continue;
             var p=row.pos(i);
             int current=age(c.getBlockState(p),row.crop[i]);
             if(current==row.age[i]){
                 row.before[i]=current;
+                if(row.departure!=null)row.departure[i]=current;
                 continue;
             }
-            if(!usable||current!=row.before[i]||
+            if(!usable||(current!=row.before[i]&&current!=left)||
                     !c.getBlockState(p.below()).is(Blocks.FARMLAND)||!allowed(f,p)){
                 permission(p,false);conflicts++;continue;
             }
