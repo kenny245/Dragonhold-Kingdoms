@@ -68,6 +68,8 @@ public final class Human extends Villager implements Uniform {
     Human[] party;
     long orderExpiry;
     int idle,stuck,seek;
+    int arrows=32;
+    boolean ranged(){return duty()==RANGER&&arrows>0;}
     Human(EntityType<? extends Human> type,Level level){
         super(type,level);
         setCanPickUpLoot(false);
@@ -102,8 +104,8 @@ public final class Human extends Villager implements Uniform {
         goalSelector.addGoal(0,new FloatGoal(this));
         goalSelector.addGoal(1,new Shoot());
         goalSelector.addGoal(2,new MeleeAttackGoal(this,1.10,true){
-            @Override public boolean canUse(){return duty()!=RANGER&&getTarget()!=null&&opponent(getTarget())&&super.canUse();}
-            @Override public boolean canContinueToUse(){return duty()!=RANGER&&getTarget()!=null&&opponent(getTarget())&&super.canContinueToUse();}
+            @Override public boolean canUse(){return !ranged()&&getTarget()!=null&&opponent(getTarget())&&super.canUse();}
+            @Override public boolean canContinueToUse(){return !ranged()&&getTarget()!=null&&opponent(getTarget())&&super.canContinueToUse();}
         });
         goalSelector.addGoal(3,new OpenDoorGoal(this,true));
         goalSelector.addGoal(5,new LookAtPlayerGoal(this,Player.class,6f,.04f));
@@ -194,6 +196,7 @@ public final class Human extends Villager implements Uniform {
         if(order.hunting()&&(!(target instanceof Player p)||!order.permitted(this,p))){
             order.lost(this,level.getGameTime());target=getTarget();
         }
+        if(FieldCommand.step(this))return;
         if(target!=null&&(!opponent(target)||distanceToSqr(target)>30*30||!nearRoute(target))){
             setTarget(null);navigation.stop();target=null;
         }
@@ -276,7 +279,7 @@ public final class Human extends Villager implements Uniform {
             }
         }
         Shoot(){setFlags(EnumSet.of(Goal.Flag.MOVE,Goal.Flag.LOOK));}
-        @Override public boolean canUse(){return duty()==RANGER&&getTarget()!=null&&opponent(getTarget());}
+        @Override public boolean canUse(){return ranged()&&getTarget()!=null&&opponent(getTarget());}
         @Override public boolean canContinueToUse(){return canUse();}
         @Override public boolean requiresUpdateEveryTick(){return true;}
         @Override public void stop(){stopUsingItem();navigation.stop();}
@@ -298,7 +301,8 @@ public final class Human extends Villager implements Uniform {
                 var arrow=new WatchArrow((ServerLevel)level,Human.this);
                 double x=t.getX()-getX(),z=t.getZ()-getZ(),y=t.getY(.51)-arrow.getY();
                 arrow.shoot(x,y+Math.hypot(x,z)*.15,z,1.58f,3);
-                level.addFreshEntity(arrow);
+                if(!level.addFreshEntity(arrow))return;
+                FieldCommand.shot(Human.this);
                 playSound(SoundEvents.ARROW_SHOOT,.62f,.94f+random.nextFloat()*.13f);
             }
         }

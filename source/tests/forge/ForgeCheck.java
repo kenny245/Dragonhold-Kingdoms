@@ -51,6 +51,7 @@ public final class ForgeCheck {
                 case "crownWrits","crownWritsice" -> new CrownOrders(new Scenario(server,w)).writs();
                 case "crownReview","crownReviewice" -> new CrownOrders(new Scenario(server,w)).review();
                 case "crownService","crownServiceice" -> new CrownOrders(new Scenario(server,w)).service();
+                case "crownArmy","crownArmyice" -> new ArmyWorld(new Scenario(server,w)).field();
                 case "crownVacancy","crownDeputy","crownAccession","crownReopen" -> ThroneWorld.run(new Scenario(server,w),phase);
                 case "regicide","regicideice" -> new RegicideWorld(new Scenario(server,w)).cases();
                 case "crownPlayer","crownPlayerice" -> RegicideWorld.player(new Scenario(server,w));

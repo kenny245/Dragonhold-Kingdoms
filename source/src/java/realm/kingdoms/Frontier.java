@@ -26,6 +26,8 @@ final class Frontier {
     final Masonry works;
     final Causeway causeway;
     final Muster muster;
+    final FieldCommand field;
+    final MilitaryDesk military;
     final Audience audience;
     final YardWorks yards;
     final RoyalDesk royal;
@@ -51,7 +53,7 @@ final class Frontier {
             ledger.setDirty();
         }
         workers=new Labour(this);works=new Masonry(this);causeway=new Causeway(this);muster=new Muster(this);
-        audience=new Audience(this);royal=new RoyalDesk(this);
+        audience=new Audience(this);royal=new RoyalDesk(this);field=new FieldCommand(this);military=new MilitaryDesk(this);
         knownHeir=sim.realms[0].peers.line.heir;
         yards=new YardWorks(this);
         reserve();
@@ -130,6 +132,7 @@ final class Frontier {
     }
     void recordDeaths(Set<LivingEntity> confirmed){
         muster.recordDeaths(confirmed);
+        field.deaths(confirmed);
         workers.migrantDeaths(confirmed);
         audience.deaths(confirmed);
     }
@@ -285,6 +288,7 @@ final class Frontier {
     }
     void checkMarches(){
         muster.remember();
+        field.remember();
         if(!sim.wars.isEmpty()){
             if(!watch.wildEnabled()&&sim.standDown(world.getDifficulty()==net.minecraft.world.Difficulty.PEACEFUL?"和平":"停战")){
                 muster.recall();announce("战事中止，生还者归队。军费与损失见战局。");changed();
@@ -329,6 +333,7 @@ final class Frontier {
         }
     }
     void pulse(){
+        field.pulse();
         workers.clear();
         for(Town t:sim.towns){
             if(t.stage<=0){workers.road(t);continue;}
@@ -375,7 +380,7 @@ final class Frontier {
         dirty=false;
     }
     void send(ServerPlayer p){Chronicle.send(p,this);}
-    void remove(UUID uuid){synced.remove(uuid);royal.remove(uuid);}
+    void remove(UUID uuid){synced.remove(uuid);royal.remove(uuid);military.remove(uuid);}
     boolean obsolete(Human unit){
         return muster.released(unit)||muster.ended(unit)||
             unit.campaign==0&&unit.route&&unit.orderExpiry<=world.getGameTime();

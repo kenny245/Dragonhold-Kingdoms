@@ -32,7 +32,8 @@ final class Muster {
         if(t.service!=null||f.sim.contest(t.id)!=null||watch.court.stopped(t))return;
         for(int post=Charter.plan(t).posts.size()-1;post>=0;post--){
             var r=watch.active.get(home(t,post));
-            if(r==null||r.house()!=t.occupier||!r.isAlive()||r.isRemoved()||r.getTarget()!=null||r.order.hunting())continue;
+            if(r==null||r.house()!=t.occupier||!r.isAlive()||r.isRemoved()||r.getTarget()!=null||
+                r.order.job!=GuardOrder.Job.POST||f.field.detached(r.slot))continue;
             t.service=new Service(post,r.duty(),f.sim.turn+8,r.getUUID(),r.getHealth());
             watch.active.remove(r.slot);r.discard();
             t.writ.completed=t.writ.proposed=1;t.writ.amount=1;

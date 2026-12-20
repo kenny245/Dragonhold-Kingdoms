@@ -9,7 +9,8 @@ public final class Army {
     public enum Task { FOLLOW, HOLD, MOVE, ATTACK, PROTECT, FORM, ENGAGE, RETREAT, RELEASE }
     public enum State {
         READY, HEARD, MARCHING, ARRIVED, BLOCKED, TIRED, WOUNDED, OUTSIDE, LAWFUL, SUMMONED,
-        LOST, INVALID, UNSAFE, CHANGED, REMOTE, ENGAGED, RETURNING, RESERVE, AWAY, DEAD, HUNGRY
+        LOST, INVALID, UNSAFE, CHANGED, REMOTE, ENGAGED, RETURNING, RESERVE, AWAY, DEAD, HUNGRY,
+        STALE, DENIED, BUSY
     }
     static final class Order {
         long number;
@@ -27,6 +28,7 @@ public final class Army {
         UUID person;
         String name="";
         int post,role,group,homeX,homeY,homeZ,x,y,z,arrows;
+        long patrol;
         float health;
         int mission;
         boolean leader;
@@ -34,6 +36,7 @@ public final class Army {
         State state=State.READY;
         long receipt;
         transient long retry,checked;
+        transient State reported;
         transient int stalls;
         boolean detached(){return order!=null||mission!=0;}
         int town(){return post>=2000?(post-2000)/8:0;}

@@ -23,6 +23,7 @@ public final class Kingdoms {
         Gazette.register();
         Chronicle.register();
         RoyalWire.register();
+        MilitaryWire.register();
         Reputation.register();
         Watch.bind();
     }
