@@ -68,8 +68,11 @@ final class Territory {
     /** Neither a local bed nor walking through the gates makes a visitor a resident. */
     int residence(Villager v){
         if(v instanceof Human h){
-            if(!h.resident()||h.guard())return -1;
-            if(h.person!=null)return h.person.current(h.ticket)?h.person.site:-1;
+            if(!h.resident()||h.guard()||!h.isAlive()||h.isRemoved())return -1;
+            var owner=h.person!=null?h.person:watch.book.people.get(h.getUUID());
+            if(owner!=null&&(!owner.living()||owner.dutyUntil>watch.world.getGameTime()))return -1;
+            if(h.person!=null)return h.person.current(h.ticket)&&h.person.id.equals(h.getUUID())?h.person.site:-1;
+            if(owner!=null&&owner.present)return -1;
         }
         return watch.marked&&royals.contains(v.getUUID())?0:watch.book.residence(v);
     }
@@ -116,13 +119,10 @@ final class Territory {
         }
         if(!(who instanceof AbstractVillager v))return null;
         if(v instanceof Villager person){
-            var data=v.getPersistentData();
-            if(data.contains("DragonholdSettler")){
-                int slot=data.getInt("DragonholdSettler");
-                if(slot>=520)return sites.get(FRONTIER+(slot-512)/8);
-            }
-            if(data.contains("DragonholdSite"))return sites.get(data.getInt("DragonholdSite"));
-            if(watch.marked&&royals.contains(v.getUUID()))return sites.get(0);
+            // Tags identify a possible record, never a court. An unverified
+            // visitor remains under the ordinary local jurisdiction.
+            int registered=residence(person);
+            if(registered>=0)return sites.get(registered);
             var bed=person.getBrain().getMemory(MemoryModuleType.HOME);
             if(bed.isPresent()&&bed.get().dimension()==Level.OVERWORLD){
                 var a=bed.get().pos();

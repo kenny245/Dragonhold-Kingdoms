@@ -60,6 +60,9 @@ final class Commerce {
         if(current==null||current.world!=world)current=new CounterMarket(world);
         return current;
     }
+    static void suspend(Villager seller){
+        if(current!=null&&current.world==seller.level())current.suspend(seller);
+    }
     static void register(){
         TradeView.register();
         var bus=MinecraftForge.EVENT_BUS;

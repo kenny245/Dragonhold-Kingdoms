@@ -407,7 +407,7 @@ final class FieldCommand {
         if(g.mission==0&&(!ours(g)||f.watch.court.rebellion())){
             release(r,g,CHANGED);return;
         }
-        if(r.isOnFire()||r.isInLava()){g.state=UNSAFE;return;}
+        if(r.isOnFire()||r.isInLava()){stop(r);g.state=UNSAFE;return;}
         var owner=world.getServer().getPlayerList().getPlayer(o.issuer);
         if(g.mission==0&&owner!=null&&owner.level()==world&&!f.allowed(owner)){release(r,g,CHANGED);return;}
         var condition=body(r);

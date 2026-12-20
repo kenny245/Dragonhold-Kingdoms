@@ -75,6 +75,7 @@ final class Life {
         // Joining is the first point at which the old posting has restored
         // its own bag and the current owner/lease has been proved.
         PrivateTrade.recover(h);
+        if(h.resident()&&!h.guard()&&who.dutyUntil>who.last)beginWatch(w,h);
         h.day.next=who.last+Math.floorMod(h.getId(),19);
         w.book.setDirty();
         return true;
@@ -272,6 +273,7 @@ final class Life {
         if(place==null)return;
         if(h.day.meeting!=null)h.day.meeting.cancel(w.world.getGameTime());
         h.day.stop(w,h);h.day.visitor=null;
+        Commerce.suspend(h);
         h.localWatch(place.house(),true);
     }
     static boolean enlist(LivingEntity e,int ticks){
