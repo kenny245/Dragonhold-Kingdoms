@@ -109,7 +109,7 @@ final class Response {
             court.chat(group.player,"§c"+seat.label()+"鸣钟示警！居民避难，市集与工地暂时关闭。");
         }
         if(!s.proven&&s.witnesses.isEmpty()&&!local&&!heard(s)&&group.victims.stream().noneMatch(LivingEntity::isAlive)){alarms.remove(s);return;}
-        if(s.danger)for(var r:watch.active.values())if(r.house()==s.house&&r.duty()==Retainer.CAPTAIN&&
+        if(s.danger)for(var r:watch.active.values())if(r.house()==s.house&&r.duty()==Human.CAPTAIN&&
           r.isAlive()&&s.noise.distToCenterSqr(r.position())<=30*30){
             s.banner=true;
             if(s.strikes==1||!wasAlarm&&s.bell){
@@ -155,7 +155,7 @@ final class Response {
             if(!remote)continue;
             for(var id:t.eyes.keySet()){
                 if(selected.contains(id)||!(world.getEntity(id) instanceof Mob m)||!m.isAlive()||m.getTarget()!=null)continue;
-                if(m instanceof Retainer r&&(!r.sortie||r.campaign!=0||r.order.hunting()))continue;
+                if(m instanceof Human r&&r.guard()&&(!r.sortie||r.campaign!=0||r.order.hunting()))continue;
                 boolean reached=court.map.contains(gate,m.getBlockX(),m.getBlockZ());
                 if(reached&&now-t.at>=120&&court.map.real(gate)){
                     for(var officer:watch.active.values())if(!officer.sortie&&officer.isAlive()&&officer.house()==t.house&&
@@ -171,8 +171,8 @@ final class Response {
                     next=Frontier.ground(world,x,z);
                     if(next==null||Math.abs(next.getY()-m.getY())>5)break;
                 }
-                if(m instanceof Pioneer u)u.relay(next,gate.label());
-                else if(m instanceof Retainer r)r.order.assign(r,RELAY,next,now+36);
+                if(m instanceof Human u&&u.crew())u.relay(next,gate.label());
+                else if(m instanceof Human r&&r.guard())r.order.assign(r,RELAY,next,now+36);
                 else if(m instanceof AbstractVillager v&&!v.isTrading()){
                     if(v instanceof Villager citizen)citizen.getBrain().setMemoryWithExpiry(MemoryModuleType.WALK_TARGET,
                         new WalkTarget(next,.98f,1),38L);
@@ -198,13 +198,13 @@ final class Response {
     private void detail(){
         // Keep one or more guards with their towns. A flag officer coordinates on site.
         reserve.clear();
-        Map<Integer,List<Retainer>> grouped=new HashMap<>();
+        Map<Integer,List<Human>> grouped=new HashMap<>();
         for(var r:watch.active.values()){
             if(r.sortie||!r.isAlive()||r.house()==Crown.WOLVES)continue;
             var a=court.map.home(r);if(a!=null)grouped.computeIfAbsent(a.key(),k->new ArrayList<>()).add(r);
         }
         for(var group:grouped.values()){
-            group.sort(Comparator.comparingInt((Retainer r)->r.duty()==Retainer.CAPTAIN?0:r.duty()==Retainer.RANGER?1:2)
+            group.sort(Comparator.comparingInt((Human r)->r.duty()==Human.CAPTAIN?0:r.duty()==Human.RANGER?1:2)
                     .thenComparingInt(r->r.slot));
             for(int i=0;i<group.size()/3;i++)reserve.add(group.get(i).slot);
         }
@@ -220,7 +220,8 @@ final class Response {
         if(!any)return;
         if(now%20==0||!alarms.isEmpty()&&alarms.get(alarms.size()-1).began==now)detail();
         for(var r:watch.active.values()){
-            if(!r.isAlive()||r.isRemoved()||r.campaign!=0||r.house()==Crown.WOLVES)continue;
+            if(!r.isAlive()||r.isRemoved()||r.campaign!=0||r.house()==Crown.WOLVES||
+                watch.frontier!=null&&watch.frontier.field.away(r))continue;
             var o=r.order;
             Place station=court.map.home(r);
             if(station==null)continue;
@@ -264,7 +265,7 @@ final class Response {
                 boolean hostile=strongest>=EXPEL;
                 boolean holding=stay||r.house()==0&&!rebel;
                 boolean provoked=r.isProvokedBy(p);
-                int engageDist=r.duty()==Retainer.RANGER?(actualThreat||provoked?24:16):(provoked?20:actualThreat?14:9);
+                int engageDist=r.ranged()?(actualThreat||provoked?24:16):(provoked?20:actualThreat?14:9);
                 int leash=holding?Math.max(16,engageDist):r.sortie?72:strongest==EXPEL?29:48;
                 if(hostile&&(!holding||r.distanceToSqr(p)<=engageDist*engageDist)&&GuardOrder.inside(r,p.blockPosition(),leash)){
                     if(!o.hunting()&&now>=talked.getOrDefault(p.getUUID(),OLD)){
@@ -272,7 +273,7 @@ final class Response {
                         court.hint(p,"§c"+Crown.of(r.house()).regiment()+warn,45);
                         talked.put(p.getUUID(),now+180);
                     }
-                    o.pursue(r,p,now,leash,holding,rebel);continue;
+                    o.pursue(r,p,now,leash,holding,rebel,warFoe);continue;
                 }
                 if(o.hunting())o.lost(r,now);
                 if(holding&&hostile){
@@ -299,7 +300,7 @@ final class Response {
             else if(o.job==INQUIRE||o.job==COVER)o.standDown(r,now);
         }
     }
-    private BlockPos cover(Retainer r,Scene s){
+    private BlockPos cover(Human r,Scene s){
         if(s!=null&&GuardOrder.inside(r,s.noise,14))return s.noise;
         return r.start;
     }
@@ -321,7 +322,7 @@ final class Response {
         // residents already loaded across the city, in small rotating cohorts.
         var district=s.bell&&s.gate==0?new AABB(-312,world.getMinBuildHeight(),-312,313,world.getMaxBuildHeight(),313):
                 new AABB(s.noise).inflate(radius,30,radius);
-        var bodies=world.getEntitiesOfClass(LivingEntity.class,district,e->e instanceof AbstractVillager||e instanceof Pioneer);
+        var bodies=world.getEntitiesOfClass(LivingEntity.class,district,e->e instanceof AbstractVillager&&!Human.guard(e));
         final int offset=rotate*13;
         bodies.sort(Comparator.comparingInt((LivingEntity e)->fresh&&e.isBaby()?0:s.injured.contains(e.getUUID())?1:
                 fresh?2:Math.floorMod(e.getId()*7919-offset*501,257)));
@@ -340,7 +341,8 @@ final class Response {
                 world.sendParticles(ParticleTypes.SPLASH,v.getX(),v.getY()+1.4,v.getZ(),3,.16,.14,.16,.05);
             if(v.isSleeping())v.stopSleeping();
             BlockPos safe=shelter(v,s.noise,s.danger);
-            if(v instanceof Pioneer u){
+            if(v instanceof Human h)Life.alarm(h,s,safe);
+            if(v instanceof Human u&&u.crew()){
                 u.hide(safe,s.bell?100:70);continue;
             }
             if(v instanceof Villager a){
@@ -431,7 +433,7 @@ final class Response {
             }
         }
     }
-    boolean speak(Retainer r,ServerPlayer p){
+    boolean speak(Human r,ServerPlayer p){
         if(r.house()==Crown.WOLVES)return false;
         var home=court.map.home(r);if(home==null)return false;
         var f=court.law.peek(p.getUUID(),r.house());

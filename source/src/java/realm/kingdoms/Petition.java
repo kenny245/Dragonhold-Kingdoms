@@ -6,7 +6,7 @@ import static realm.kingdoms.Peerage.Deed.*;
 /** A petition exists only while its underlying local grievance is present.
  * Re-evaluate on the server, including after an on-site donation. */
 public enum Petition {
-    NONE("暂无待裁事项",0), APPEAL("镇民申诉 · 征粮已影响口粮",1),
+    NONE("城里安稳，眼下没有急事",0), APPEAL("镇民申诉 · 征粮已影响口粮",1),
     HUNGER("缺粮，请求赈济",1), TIMBER("工程缺木，请求调拨",2), STONE("工程缺石，请求调拨",3);
 
     public final String text;

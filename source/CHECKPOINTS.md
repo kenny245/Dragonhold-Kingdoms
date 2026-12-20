@@ -1,5 +1,19 @@
 # Dragonhold Kingdoms · 正式版与源码记录 / Release and source history
 
+## 正式版 · [v1.3.0](https://github.com/kenny245/Dragonhold-Kingdoms/releases/tag/v1.3.0) · 众生 / Living Realms
+
+从 1.2.54 接续战时司法、守军和冰火传说城防。由同一个人承接职业、家庭、工作货物和服役。商铺要进货，离城后的公田仍受劳力、种子和通路约束。新设划区营建与王室钱箱，远征队可护送物资、换将或撤军。[完整验证记录](RELEASE-1.3.md)区分规则、无头 Forge、图形客户端及跨进程恢复。[PR #11](https://github.com/kenny245/Dragonhold-Kingdoms/pull/11) 的中英文词条与界面建议按游戏中的实际条件接入。
+
+第一次升级先保留完整备份，按照[迁移指南](P5-13-HISTORY.md)生成副本。商业档为 7，拓境账为 21。两版安装文件分开下载。服务器与客户端请同步升级。实机主要覆盖单人集成服。
+
+The two Forge builds share the same occupational, settlement and campaign rules. Keep the old world and mod set intact. Use the [world-copy guide](P5-13-HISTORY.md) to upgrade in the same Minecraft version.
+
+| 版本 | 文件 | 字节 | SHA-256 |
+| --- | --- | ---: | --- |
+| 1.18.2 | `DragonholdKingdoms-1.3.0-forge-1.18.2.jar` | 33,849,086 | `a23cba68426952957d162d04fa0907126c669fcc7a40676e84ed4a3a46f8adb4` |
+| 1.20.1 | `DragonholdKingdoms-1.3.0-forge-1.20.1.jar` | 33,849,860 | `13147a901c841da6ff458f9f4aa1cfc621c47a726716a23eb818391d542f0bbd` |
+| 两版共用 | `DragonholdKingdoms-1.3.0-world-upgrade.zip` | 16,912 | `95d11f52ad4104ac264543cc6aee205c75c2d90c3c1ee7347b97b66093ac3f06` |
+
 ## 正式版 · [v1.2.54](https://github.com/kenny245/Dragonhold-Kingdoms/releases/tag/v1.2.54) · 战时敌意与城防 / Wartime Aggro and Defenses
 
 合入 [#12](https://github.com/kenny245/Dragonhold-Kingdoms/pull/12)（1.18.2）与 [#13](https://github.com/kenny245/Dragonhold-Kingdoms/pull/13)（1.20.1），打通国家交战敌意与远征军自卫、有目击弑君自动宣战与血债加重、守军扩大至防御一切原版与模组敌对生物及野生冰火龙（苦力怕仅弓手点杀）、为冰火传说 `#iceandfire:villagers` 补充 `dragonkingdoms:pioneer` 镇民标签、封堵驯龙/TNT/骑乘/风筝/穿甲隐身漏洞，并将赔款销案调整为须靠近和平城镇且按重案阶梯计价。
@@ -121,7 +135,7 @@ The reference build reproduces the published v1.2.1 JAR byte for byte from a cle
 ## CP1 · v1.2.1-cp1
 
 - **变化**　区分缺失和不可读的户籍、司法与拓境账本。核心账本无法信任时，会提示具体文件并暂停依赖它们的王国活动，避免以空账派遣、补员或结案。只有工序越界时，先保留原始输入，再单独暂停受影响的施工。其他镇仍可推进。
-- **维护**　三个入口共用相同的新建条件，业务校验仍由各账本负责。蓝图提供实际工序边界。可用旧字段继续沿用，未对不明确的数据做猜测性修补。游戏内模组信息标注 MIT，随包附上许可。
+- **维护**　三个入口共用相同的新建条件，业务校验仍由各账本负责。蓝图提供实际工序边界。可用旧字段继续沿用，未对不明确的数据做猜测性修补。该历史版本的游戏内模组信息标注 MIT，并随包附上当时的许可。1.3.0 使用 [MITNC-1.0](LICENSE)。
 - **文件**　`DragonholdKingdoms-1.2.1-cp1-forge-1.18.2.jar` · 23,783,445 字节。
 - **SHA-256**　`4d13c96118e7f9d50f4e204ab4eaa64816cd7b207e0d217ad83f8e493026c788`
 - **验证**　存储异常与新建对照通过 227 项断言。重复启动三次并在进程退出后复核字节。已测试截断、版本不支持、局部非法记录、多账同时异常及无法保留原始输入。越界工序 −1、320（恰好到末端）、1,000,000 均停止，旁边的工地继续推进，保留的原件逐字节一致且仅有一份。1.2.1 混合世界重启后，住户身份与商品使用次数、受伤的行军队及运货人、工程进度、证词与通缉均可接续。全新目录的 21 个无头测试进程全部正常退出，含 1.1.0 / 1.2.0 对照、基础与冰火联动回归。12,467 个代码引用无缺失，未测试图形客户端。

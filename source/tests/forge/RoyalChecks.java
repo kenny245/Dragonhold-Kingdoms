@@ -8,13 +8,13 @@ import static realm.kingdoms.ForgeCheck.say;
 /** Real occupants and a marked capital fixture. The GameTest player is not the world's owner. */
 final class RoyalChecks extends Capital {
     RoyalChecks(Scenario a){super(a);}
-    private List<Pioneer> court(){
-        var everyone=new ArrayList<Pioneer>();
-        for(var e:x.w.getAllEntities())if(e instanceof Pioneer p&&p.peer!=0&&!p.isRemoved())everyone.add(p);
+    private List<Human> court(){
+        var everyone=new ArrayList<Human>();
+        for(var e:x.w.getAllEntities())if(e instanceof Human p&&p.crew()&&p.peer!=0&&!p.isRemoved())everyone.add(p);
         return everyone;
     }
-    private Pioneer king(){
-        var rulers=court().stream().filter(u->u.role()==Pioneer.KING).toList();
+    private Human king(){
+        var rulers=court().stream().filter(u->u.role()==Human.KING).toList();
         x.expect(rulers.size()==1,"one visible sovereign, court size "+court().size());
         return rulers.get(0);
     }

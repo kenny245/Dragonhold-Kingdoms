@@ -11,15 +11,24 @@ import net.minecraftforge.network.simple.SimpleChannel;
  * credentials, raw item NBT nor personal and remote inventories are sent. */
 public record TradeView(long session,long token,boolean opening,int site,String label,String keeper,int owner,int origin,
                         int services,long turn,long wallet,int excluded,int score,int reputation,int tariff,
-                        TradeStatus status,int missing,List<Row> rows,List<Route> routes){
+                        TradeStatus status,int missing,List<Row> rows,List<Route> routes,List<Freight> freight){
     static final int MAX_ROWS=40,MAX_BYTES=8192;
-    static final int CLOSE=-1,REFRESH=-2;
+    static final int CLOSE=-1,REFRESH=-2,TALK=-3;
     public record Row(String id,int unit,int tax,int left,int available,long opened,long due,boolean shortage,
                       int repairItem,int damage,int maximum,TradeStatus reason){
         public Row {
             if(unit<0||unit>1_000_000||tax<0||tax>unit||left<0||left>64||available<0||available>2304||
                 opened<0||due<=opened||repairItem<0||repairItem>1_000_000||damage<0||damage>maximum||maximum>100_000)
                 throw new IllegalArgumentException("Invalid shop row");
+        }
+    }
+    // A supply note is informative. A wagon moving one step must not
+    // invalidate an otherwise unchanged purchase confirmation.
+    public record Freight(String id,String reason,int source,int units,int watches){
+        public Freight {
+            if(source<0||source>10||units<0||units>64||watches<0||watches>200000||
+                    !Set.of("making","coming","pickup","delayed","empty","cash","blocked","waiting","backhaul").contains(reason))
+                throw new IllegalArgumentException("Invalid supply note");
         }
     }
     public record Route(int house,int x,int z,String id,int left,int price,long opened,long due,
@@ -32,7 +41,7 @@ public record TradeView(long session,long token,boolean opening,int site,String 
     }
     record Request(long session,long token,int choice,int lots){
         Request {
-            if(session==0||token==0||choice<REFRESH||choice>=MAX_ROWS||
+            if(session==0||token==0||choice<TALK||choice>=MAX_ROWS||
                 (choice>=0?(lots<1||lots>Goods.MAX_LOTS):lots!=0))throw new IllegalArgumentException("Invalid shop choice");
         }
         void write(FriendlyByteBuf b){b.writeLong(session);b.writeLong(token);b.writeByte(choice);b.writeByte(lots);}
@@ -55,20 +64,23 @@ public record TradeView(long session,long token,boolean opening,int site,String 
                 throw new IllegalArgumentException("Invalid market item");
         }
         if(routes.stream().map(Route::house).distinct().count()!=routes.size())throw new IllegalArgumentException("Duplicate route");
-        rows=List.copyOf(rows);routes=List.copyOf(routes);
+        for(var load:freight)if(!ids.remove(load.id))throw new IllegalArgumentException("Unexpected supply note");
+        rows=List.copyOf(rows);routes=List.copyOf(routes);freight=List.copyOf(freight);
     }
     public boolean chart(){return services==0&&opening;}
     public boolean ended(){return services==0&&!opening;}
     static TradeView end(long session,TradeStatus reason){
-        return new TradeView(session,session,false,0,"","",0,0,0,0,0,0,0,0,0,reason,0,List.of(),List.of());
+        return new TradeView(session,session,false,0,"","",0,0,0,0,0,0,0,0,0,reason,0,List.of(),List.of(),List.of());
     }
     public void buy(int index,int lots){BUS.sendToServer(new Request(session,token,index,lots));}
     public void refresh(){if(!chart())BUS.sendToServer(new Request(session,token,REFRESH,0));}
+    public void talk(){if(!chart())BUS.sendToServer(new Request(session,token,TALK,0));}
     public void close(){if(!chart())BUS.sendToServer(new Request(session,token,CLOSE,0));}
-    private static final SimpleChannel BUS=NetworkRegistry.newSimpleChannel(
-        ResourceLocation.tryParse(Kingdoms.ID+":trade"),()->"5","5"::equals,"5"::equals);
+    static final SimpleChannel BUS=NetworkRegistry.newSimpleChannel(
+        ResourceLocation.tryParse(Kingdoms.ID+":trade"),()->"7","7"::equals,"7"::equals);
     public static volatile TradeView incoming;
     static void register(){
+        Coffer.register();
         BUS.registerMessage(0,TradeView.class,TradeView::write,TradeView::read,(report,context)->{
             var net=context.get();
             net.enqueueWork(()->{if(net.getNetworkManager().isConnected())incoming=report;});
@@ -105,7 +117,12 @@ public record TradeView(long session,long token,boolean opening,int site,String 
             b.writeByte(n.house);b.writeInt(n.x);b.writeInt(n.z);b.writeUtf(n.id,48);b.writeByte(n.left);
             b.writeInt(n.price);b.writeLong(n.opened);b.writeLong(n.due);b.writeBoolean(n.shortage);b.writeByte(n.reason.ordinal());
         }
+        b.writeByte(freight.size());
+        for(var n:freight){
+            b.writeUtf(n.id,48);b.writeUtf(n.reason,12);b.writeByte(n.source);b.writeByte(n.units);b.writeInt(n.watches);
+        }
         if(b.writerIndex()-start>MAX_BYTES)throw new IllegalArgumentException("Shop packet too large");
+        if(Inspector.ENABLED)Observation.bytes(b.writerIndex()-start);
     }
     static TradeView read(FriendlyByteBuf b){
         if(b.readableBytes()>MAX_BYTES)throw new IllegalArgumentException("Shop packet too large");
@@ -123,7 +140,10 @@ public record TradeView(long session,long token,boolean opening,int site,String 
         var routes=new ArrayList<Route>();
         for(int i=0;i<count;i++)routes.add(new Route(b.readUnsignedByte(),b.readInt(),b.readInt(),b.readUtf(48),
             b.readUnsignedByte(),b.readInt(),b.readLong(),b.readLong(),flag(b),status(b)));
+        count=b.readUnsignedByte();if(count>rows.size())throw new IllegalArgumentException("Too many supply notes");
+        var freight=new ArrayList<Freight>();
+        for(int i=0;i<count;i++)freight.add(new Freight(b.readUtf(48),b.readUtf(12),b.readUnsignedByte(),b.readUnsignedByte(),b.readInt()));
         if(b.readableBytes()!=0)throw new IllegalArgumentException("Trailing shop data");
-        return new TradeView(session,token,opening,site,label,keeper,owner,origin,services,turn,wallet,ignored,score,reputation,tariff,state,missing,rows,routes);
+        return new TradeView(session,token,opening,site,label,keeper,owner,origin,services,turn,wallet,ignored,score,reputation,tariff,state,missing,rows,routes,freight);
     }
 }

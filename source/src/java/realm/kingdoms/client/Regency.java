@@ -1,0 +1,252 @@
+package realm.kingdoms.client;
+
+import java.util.*;
+import com.mojang.blaze3d.vertex.PoseStack;
+import net.minecraft.client.resources.language.I18n;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.level.Level;
+import org.lwjgl.glfw.GLFW;
+import realm.kingdoms.*;
+import static realm.kingdoms.CivicWire.*;
+
+/** First page of J. Keep a single atlas instance so passing through the
+ * court, diplomacy, field orders or the planner never resets the map. */
+public final class Regency extends PaperScreen {
+    private final Almanac atlas;
+    private Page page;
+    private Query pending;
+    private int tab,index,row,site=-1,group,age,waiting=-1;
+    private Book book=Book.OVERVIEW;
+    private boolean till;
+    private static String tr(String k,Object... args){return word("realm."+k,args);}
+    Regency(Gazette issue,Site local){
+        super(tr("tab.0"));atlas=new Almanac(issue,local).returnTo(this);
+    }
+    @Override protected void init(){super.init();waiting=-1;load();}
+    private void load(){
+        long id=UUID.randomUUID().getMostSignificantBits();
+        pending=new Query(id==0?1:id,book,site,group,index);
+        age=0;request(pending);
+    }
+    boolean expects(int person){return waiting==person;}
+    public static void receive(Page result){
+        var current=net.minecraft.client.Minecraft.getInstance().screen;
+        if(current instanceof Regency desk&&desk.pending!=null&&desk.pending.id()==result.id()){
+            desk.pending=null;desk.page=result;desk.age=0;
+            desk.row=Math.max(0,Math.min(desk.row,result.rows().size()-1));desk.clearFocus();
+        }
+    }
+    @Override public void tick(){
+        if(minecraft.player==null||!minecraft.player.isAlive()||minecraft.level==null||minecraft.level.dimension()!=Level.OVERWORLD||
+            Gazette.client==null){minecraft.setScreen(null);return;}
+        if(++age>=100){waiting=-1;load();}
+    }
+    @Override public void onClose(){if(tab!=0)select(0);else minecraft.setScreen(null);}
+    private void legacy(int key){
+        minecraft.setScreen(atlas);
+        if(key!=0)atlas.keyPressed(key,0,0);
+    }
+    private void change(Book next){
+        till=false;book=next;index=row=0;page=null;clearFocus();load();
+    }
+    private void select(int selected){
+        if(selected>=5&&Chronicle.current==null){legacy(GLFW.GLFW_KEY_TAB);return;}
+        switch(selected){
+            case 1->legacy(0);
+            case 2->Planner.open(this,null);
+            case 3->{tab=3;change(Book.PEOPLE);}
+            case 4->{tab=4;change(Book.STORES);}
+            case 5->WarRoom.open(this,-1,-1);
+            case 6->RoyalBook.treaties(this,0);
+            case 7->RoyalBook.throne(this,0);
+            default->{tab=0;change(Book.OVERVIEW);}
+        }
+    }
+    private void hearing(int section){
+        if(Chronicle.current==null){legacy(GLFW.GLFW_KEY_TAB);return;}
+        int town=OakTheme.firstUrgentTown(Chronicle.current);
+        if(town<=0)for(var t:Chronicle.current.towns)if(t.occupier==0&&t.stage>0&&!t.fallen()){town=t.id;break;}
+        minecraft.setScreen(new Council(this,0,Math.max(0,town),0,section));
+    }
+    private void lines(PoseStack g,String title,String message,int y,boolean flag,Runnable jump){
+        int color=flag?BAD:GOOD;
+        line(g,(flag?"!  ":"•  ")+title,21,y,185,color);
+        line(g,message,21,y+14,195,SOFT);
+        button(g,221,y+1,70,20,tr("view"),flag,jump);
+    }
+    private void overview(PoseStack g){
+        var m=Chronicle.current;
+        line(g,AtlasNames.realm(0)+"   /   "+tr("day",minecraft.level.getDayTime()/24000+1),21,55,265,INK);
+        rect(g,21,71,269,1,BRASS);
+        if(m==null){
+            var issue=Gazette.client;
+            String reason=issue==null?"":AtlasNames.restriction(issue);
+            paragraph(g,reason.isBlank()?tr("pending"):reason,21,80,261,8,SOFT);
+            button(g,21,204,269,tr("frontier"),()->legacy(GLFW.GLFW_KEY_TAB));
+        }else{
+            var r=m.realms[0];
+            int active=page==null?0:page.active(),blocked=page==null?0:page.blocked();
+            int urgent=OakTheme.urgentCount(m);
+            long wars=m.wars.stream().filter(w->w.attacker==0||w.defender==0).count();
+            lines(g,tr("finance"),Chronicle.owner?tr("balance",r.grain,r.wood,r.stone,r.treasury):tr("public"),
+                82,Chronicle.owner&&r.grain<24,()->select(4));
+            lines(g,tr("works"),page==null?tr("loading"):page.allowed()?tr("progress",active,blocked):tr("public"),
+                122,blocked>0,()->Planner.orders(this));
+            lines(g,tr("petition"),tr("attention",urgent),162,urgent>0,()->hearing(3));
+            lines(g,tr("war"),tr("forces",r.men,wars),202,wars>0,()->select(5));
+            line(g,tr("charter",tr(m.charter?"signed":"unsigned")),21,246,125,SOFT);
+            if(page!=null&&page.allowed())line(g,tr("residents",page.residents(),page.young()),152,246,139,INK);
+        }
+        line(g,tr("shortcuts"),319,55,201,INK);rect(g,319,71,201,1,BRASS);
+        button(g,319,81,98,tr("frontier"),()->legacy(GLFW.GLFW_KEY_TAB));
+        button(g,422,81,99,tr("standing"),()->minecraft.setScreen(new Standing(this,0)));
+        button(g,319,108,98,tr("streets"),()->legacy(GLFW.GLFW_KEY_M));
+        button(g,422,108,99,tr("counter"),()->legacy(GLFW.GLFW_KEY_C));
+        button(g,319,135,98,tr("trade"),()->legacy(GLFW.GLFW_KEY_G));
+        button(g,422,135,99,tr("history"),m==null?()->legacy(GLFW.GLFW_KEY_TAB):()->RoyalBook.history(this,0));
+        button(g,319,162,98,tr("council"),()->hearing(0));
+        button(g,422,162,99,tr("orders"),()->hearing(3));
+        boolean yards=m!=null&&!m.outworks.plans.isEmpty();
+        button(g,319,189,98,tr(yards?"yard":"no_yard"),yards?()->minecraft.setScreen(new YardBook(this)):null);
+        button(g,422,189,99,tr("levy"),()->hearing(2));
+        if(page!=null&&page.allowed()){
+            grain(g,318,215,204,page.flow());
+            region(318,214,204,46,()->select(4));
+        }else{
+            line(g,tr("inspect",Compass.inspect.getTranslatedKeyMessage().getString()),319,220,203,GOOD);
+            paragraph(g,tr("hint"),319,235,203,2,SOFT);
+        }
+    }
+    private void place(){
+        var places=new ArrayList<Integer>();places.add(-1);places.add(0);
+        if(Chronicle.current!=null)for(var t:Chronicle.current.towns)if(t.occupier==0&&!t.fallen())places.add(128+t.id);
+        site=places.get((places.indexOf(site)+1)%places.size());change(Book.PEOPLE);
+    }
+    private String place(int id){
+        if(id<0)return tr("near");
+        if(id==0)return AtlasNames.capital(0);
+        if(id<33)return AtlasNames.tr("place."+id);
+        var t=Chronicle.current==null?null:Chronicle.current.town(id-128);
+        return t==null?tr("unknown"):t.name;
+    }
+    private void turnPage(int step){
+        if(page==null||page.total()==0)return;
+        index=Math.floorMod(index+step,(page.total()+SIZE-1)/SIZE);row=0;page=null;clearFocus();load();
+    }
+    private static String occupation(Row r){return I18n.exists(r.job())?I18n.get(r.job()):tr("group."+r.group());}
+    private static String personLabel(Row r){
+        String role=occupation(r),name=Conversation.nameOnly(r.name(),role);
+        return name.equalsIgnoreCase(role)?name:name+"  ·  "+role;
+    }
+    private void records(PoseStack g){
+        boolean people=book==Book.PEOPLE;
+        if(people){
+            button(g,20,50,132,place(site),this::place);
+            button(g,156,50,134,tr("group."+group),()->{group=(group+1)%6;change(Book.PEOPLE);});
+        }else{
+            button(g,20,50,85,20,tr("stores"),!till&&book==Book.STORES,()->change(Book.STORES));
+            button(g,109,50,86,20,tr("receipts"),!till&&book==Book.RECEIPTS,()->change(Book.RECEIPTS));
+            button(g,199,50,91,20,tr("coffer"),till,()->{till=true;clearFocus();load();});
+        }
+        if(page==null){line(g,tr("loading"),24,90,250,SOFT);return;}
+        if(!people&&till&&page.allowed()){treasury(g);return;}
+        if(page.rows().isEmpty())paragraph(g,tr(!page.allowed()&&!people?"public":"empty"),24,91,255,5,SOFT);
+        for(int i=0;i<page.rows().size();i++){
+            var data=page.rows().get(i);int n=i;
+            String text=people?personLabel(data):
+                book==Book.STORES?tr("store."+data.status())+"  ·  "+data.where().toShortString():data.name();
+            button(g,20,77+25*i,270,22,(i==row?"> ":"")+text,i==row,()->row=n);
+        }
+        button(g,20,235,42,"<",()->turnPage(-1));button(g,248,235,42,">",()->turnPage(1));
+        center(g,tr("pages",index+1,Math.max(1,(page.total()+5)/6),page.total()),65,241,179,INK);
+        var selected=row<page.rows().size()?page.rows().get(row):null;
+        if(people)person(g,selected);else economy(g,selected);
+    }
+    private void person(PoseStack g,Row r){
+        if(r!=null){
+            paragraph(g,Conversation.nameOnly(r.name(),occupation(r)),319,54,201,2,INK);
+            line(g,occupation(r)+"    /    "+tr("state."+r.status()),319,85,201,SOFT);
+            line(g,place(r.first()),319,101,201,SOFT);
+            line(g,r.where().toShortString(),319,117,201,INK);
+            var target=minecraft.level.getEntity(r.entity());
+            boolean near=target instanceof LivingEntity v&&v.isAlive()&&minecraft.player.distanceToSqr(v)<=36&&
+                minecraft.player.hasLineOfSight(v)&&target.getDisplayName().getString().equals(r.name());
+            button(g,319,141,98,tr("track"),()->{Compass.point(r.where(),r.name());minecraft.setScreen(null);});
+            button(g,422,141,99,tr("talk"),near?()->{
+                waiting=r.entity();age=0;ParleyWire.look(r.entity(),target.getUUID());
+            }:null);
+            paragraph(g,tr(near?"face":"nearby_only"),319,171,201,3,SOFT);
+        }
+        button(g,319,214,98,tr("council"),()->hearing(0));
+        button(g,422,214,99,tr("orders"),()->hearing(3));
+        line(g,tr("roll"),319,246,201,SOFT);
+    }
+    /** Four different physical counts. None is added to the spendable meal balance. */
+    private void grain(PoseStack g,int x,int y,int width,Flow flow){
+        int[] n={flow.field(),flow.wheat(),flow.mill(),flow.bread()};
+        int step=width/4;
+        for(int i=0;i<n.length;i++){
+            int a=x+i*step;
+            OakTheme.card(g,a,y,step-4,39,i==3?0xffe2ead2:0xfff8ebcc,OakTheme.BORDER_WARM);
+            center(g,tr("node."+i),a+2,y+7,step-8,SOFT);
+            center(g,""+n[i],a+2,y+22,step-8,i==3?GOOD:INK);
+            if(i<3)line(g,">",a+step-4,y+15,6,OakTheme.INK_GOLD);
+        }
+    }
+    private void treasury(PoseStack g){
+        var flow=page.flow();
+        line(g,tr("cash",flow.cash()),21,86,262,GOOD);
+        OakTheme.divider(g,21,103,261);
+        line(g,tr("due",flow.due()),21,115,262,INK);
+        line(g,tr("moving",flow.moving()),21,133,262,INK);
+        line(g,tr("loads",flow.loads()),21,151,262,INK);
+        if(flow.source()>=0)line(g,tr("received",AtlasNames.realm(flow.source()),flow.received()),21,169,262,SOFT);
+        paragraph(g,tr("coffer_tip"),21,199,260,4,SOFT);
+        line(g,tr("bread_route"),319,55,201,INK);
+        grain(g,318,75,204,flow);
+        paragraph(g,tr("chain"),319,124,201,5,SOFT);
+        button(g,319,206,201,tr("stores"),()->change(Book.STORES));
+        button(g,319,232,201,tr("receipts"),()->change(Book.RECEIPTS));
+    }
+    private void economy(PoseStack g,Row r){
+        if(page.allowed()){
+            line(g,tr("held",page.grain(),page.wood(),page.stone()),319,55,202,INK);
+            rect(g,319,71,201,1,BRASS);
+            if(r!=null&&book==Book.STORES){
+                line(g,tr("store."+r.status()),319,83,201,SOFT);
+                line(g,r.where().toShortString(),319,100,201,INK);
+                line(g,tr("food",r.first(),r.extra()),319,118,201,INK);
+                line(g,tr("materials",r.second(),r.third()),319,133,201,INK);
+                line(g,tr("stored"),319,148,201,SOFT);
+                button(g,319,163,202,tr("track"),()->{Compass.point(r.where(),tr("stores"));minecraft.setScreen(null);});
+            }else if(r!=null)paragraph(g,r.name(),319,85,201,9,INK);
+        }else paragraph(g,tr("public"),319,55,200,5,SOFT);
+        button(g,319,209,98,tr("levy"),()->hearing(2));
+        button(g,422,209,99,tr("orders"),()->hearing(3));
+        button(g,319,235,202,tr("trade"),()->legacy(GLFW.GLFW_KEY_G));
+    }
+    @Override void paint(PoseStack g,float partial){
+        rect(g,3,37,W-6,237,OAK);
+        for(int i=0;i<8;i++){
+            int item=i;
+            button(g,37+i*59,9,57,22,tr("tab."+i),tab==i,()->select(item));
+        }
+        button(g,511,9,20,22,"×",false,()->minecraft.setScreen(null));
+        paper(g,10,41,290,228);paper(g,307,41,223,228);
+        if(tab==0)overview(g);else records(g);
+        line(g,tr(Chronicle.owner?"owner":"guest"),14,282,144,GOLD);
+        int hover=hit(37,9,472,22)?(mx-37)/59:-1;
+        line(g,hover>=0?tr("about."+hover):tr("keys"),164,282,365,PALE);
+    }
+    @Override public boolean keyPressed(int k,int scan,int mods){
+        if(Compass.key!=null&&Compass.key.matches(k,scan)){minecraft.setScreen(null);return true;}
+        if(k>=GLFW.GLFW_KEY_1&&k<=GLFW.GLFW_KEY_8){select(k-GLFW.GLFW_KEY_1);return true;}
+        if(k==GLFW.GLFW_KEY_R){minecraft.setScreen(new Standing(this,0));return true;}
+        if(k==GLFW.GLFW_KEY_TAB&&!hasShiftDown()&&tab==0){legacy(k);return true;}
+        if(k==GLFW.GLFW_KEY_M||k==GLFW.GLFW_KEY_G||k==GLFW.GLFW_KEY_H||k==GLFW.GLFW_KEY_C||
+           k==GLFW.GLFW_KEY_L||k==GLFW.GLFW_KEY_B){legacy(k);return true;}
+        if(k==GLFW.GLFW_KEY_UP||k==GLFW.GLFW_KEY_DOWN){focusStep(k==GLFW.GLFW_KEY_UP?-1:1);return true;}
+        if(tab!=0&&!till&&(k==GLFW.GLFW_KEY_LEFT||k==GLFW.GLFW_KEY_RIGHT)){turnPage(k==GLFW.GLFW_KEY_LEFT?-1:1);return true;}
+        return super.keyPressed(k,scan,mods);
+    }
+}

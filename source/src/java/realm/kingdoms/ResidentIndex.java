@@ -124,15 +124,21 @@ final class ResidentIndex {
         try{
             var old=pending.get();
             var loaded=new ArrayList<Villager>();
+            var unresolved=new HashSet<Integer>();
             for(var dim:world.getServer().getAllLevels())
-                for(var e:dim.getAllEntities())if(e instanceof Villager v&&v.isAlive()){
-                    old.loaded(v);book.adopt(v);
+                for(var e:dim.getAllEntities())if(e instanceof Villager v&&v.isAlive()&&
+                    (v.getType()==net.minecraft.world.entity.EntityType.VILLAGER||v instanceof Human)){
+                    int k=slot(v);
+                    if(border(k)&&!v.getUUID().equals(old.settlers.get(k)))unresolved.add(k);
+                    old.loaded(v);
                     if(site(v.getPersistentData())>=3)loaded.add(v);
                 }
-            book.completeIndex(old.settlers);
+            book.completeIndex(old.settlers,unresolved);
             for(Site place:Site.chart(world).sites)if(place.house()!=0)
                 book.completeSite(place,old,world.getGameTime());
-            for(var v:loaded)book.adopt(v);
+            // A site-only 1.2.0 record regains the fixed slot only after
+            // the archived identity agrees with the original bed or job.
+            for(var v:loaded)book.residence(v);
         }catch(InterruptedException ex){Thread.currentThread().interrupt();}
         catch(ExecutionException|CancellationException ex){book.unverified=true;}
         finally{pending=null;deaths.clear();}
@@ -140,11 +146,15 @@ final class ResidentIndex {
     private static void readEntity(CompoundTag tag,Snapshot matches,int level)throws IOException{
         if(level>32)throw new IOException("Nested passengers");
         var data=tag.getCompound("ForgeData");
-        if(!tag.contains("Health")||tag.getFloat("Health")>0){
+        String type=tag.getString("id");
+        if((type.equals("minecraft:villager")||type.equals("dragonkingdoms:human"))&&
+                (!tag.contains("Health")||tag.getFloat("Health")>0)){
             int slot=data.getInt("DragonholdSettler");
             if(border(slot)){
                 if(!tag.hasUUID("UUID"))throw new IOException("Missing settler identity");
-                matches.settlers.put(slot,tag.getUUID("UUID"));
+                var id=tag.getUUID("UUID");
+                var prior=matches.settlers.putIfAbsent(slot,id);
+                if(prior!=null&&!prior.equals(id))throw new IOException("Conflicting settler identities");
             }else if(data.contains("DragonholdSite")||data.contains("DragonholdHome")){
                 if(site(data)<3||!tag.hasUUID("UUID"))throw new IOException("Unidentified fixed resident");
                 var memories=tag.getCompound("Brain").getCompound("memories");

@@ -30,12 +30,14 @@ public final class Watch {
     final Site.Atlas chart;
     final Census book;
     final Landmarks landmarks;
-    final Map<Integer,Retainer> active=new HashMap<>();
+    final Map<Integer,Human> active=new HashMap<>();
+    final Streets streets=new Streets();
     private final Map<UUID,Traveller> players=new HashMap<>();
     int playerCursor,postBudget,settleBudget;
     Frontier frontier;
     final Court court;
-    private final String unavailable;
+    final String unavailable;
+    static Watch running(ServerLevel level){return live!=null&&live.world==level?live:null;}
     static Frontier border(ServerLevel w){return live!=null&&live.world==w?live.frontier:null;}
     static boolean foes(Level world,int a,int b){
         var f=world instanceof ServerLevel w?border(w):null;
@@ -59,10 +61,11 @@ public final class Watch {
     private static final class Traveller {
         int welcome=2,delay=11,serial=0;
         int area=-1;
-        boolean offered;
+        boolean offered,legacy;
         String condition="";
     }
     static void bind(){
+        if(Inspector.ENABLED)Inspector.bind();
         var f=MinecraftForge.EVENT_BUS;
         f.addListener(Watch::tick);f.addListener(Watch::stop);
         f.addListener(Watch::logout);
@@ -73,11 +76,13 @@ public final class Watch {
             PlayerEvent.PlayerRespawnEvent.class,Watch::invalidateDesk);
         f.addListener(net.minecraftforge.eventbus.api.EventPriority.LOWEST,true,
             net.minecraftforge.event.world.WorldEvent.CreateSpawnPosition.class,Opening::spawn);
+        // Reattach an already verified 1.2.0 UUID to its original address.
+        // Arrival is never sufficient evidence to grant a vacant household.
         f.addListener(net.minecraftforge.eventbus.api.EventPriority.LOWEST,false,
             net.minecraftforge.event.entity.EntityJoinWorldEvent.class,e->{
                 if(e.loadedFromDisk()&&e.getWorld() instanceof ServerLevel w&&e.getEntity() instanceof net.minecraft.world.entity.npc.Villager v&&
-                    (ResidentIndex.slot(v)>=0||ResidentIndex.site(v.getPersistentData())>=3)&&live!=null&&live.court!=null&&live.world==w.getServer().overworld())
-                    live.book.adopt(v);
+                    ResidentIndex.site(v.getPersistentData())>=3&&live!=null&&live.court!=null&&live.world==w.getServer().overworld())
+                    live.book.residence(v);
             });
         Frontier.register();
         Court.register();
@@ -115,6 +120,8 @@ public final class Watch {
             court=null;frontier=null;
             com.mojang.logging.LogUtils.getLogger().error("Dragonhold paused; cannot read {}",unavailable);
         }
+        if(frontier!=null)Life.outlying(this);
+        if(Inspector.ENABLED)Observation.attach(this);
         patrolRng=new Random(w.getSeed()^w.getGameTime());
     }
     public static boolean validTrade(ServerPlayer player,net.minecraft.world.inventory.MerchantMenu menu){
@@ -196,8 +203,8 @@ public final class Watch {
     }
     // Ignore callbacks from an earlier occupant of an active slot.
     boolean retired(LivingEntity body){
-        if(body instanceof Pioneer p&&p.peer!=0)return frontier==null||!frontier.audience.current(p);
-        return body instanceof Retainer r&&active.get(r.slot)!=r;
+        if(body instanceof Human p&&p.crew()&&p.peer!=0)return frontier==null||!frontier.audience.current(p);
+        return body instanceof Human r&&r.guard()&&!r.resident()&&active.get(r.slot)!=r;
     }
     /** Confirmed deaths have a single settlement path. The active slot is
      * retired only AFTER every participant in this tick has been identified. */
@@ -207,11 +214,12 @@ public final class Watch {
         long now=world.getGameTime();
         for(var entry:confirmed.entrySet()){
             var v=entry.getKey();
-            if(v instanceof Retainer r){
+            if(v instanceof Human r&&r.guard()&&!r.resident()){
                 active.remove(r.slot);
                 int post=frontier==null?r.slot:frontier.muster.lossPost(r);
                 if(!r.sortie&&post>=0)book.loss(post,now);
             }
+            if(v instanceof Human human)Life.died(this,human,now);
             if(frontier!=null)frontier.casualty(v,entry.getValue().getSource());
             else if(v instanceof net.minecraft.world.entity.npc.Villager resident)book.death(resident,now);
         }
@@ -236,20 +244,21 @@ public final class Watch {
         long now=world.getGameTime();
         postBudget=3;settleBudget=2;
         for(var it=active.entrySet().iterator();it.hasNext();){
-            Retainer u=it.next().getValue();
+            Human u=it.next().getValue();
             if(!u.isAlive()||u.isRemoved()){
                 // Streaming, cancellation and despawn are not confirmations.
                 it.remove();continue;
             }
             if(u.dismissedPatrol()||(frontier!=null&&frontier.obsolete(u))||(u.sortie&&u.campaign==0&&(u.tickCount>2500||safeZone(u.blockPosition())||!wildEnabled()))
                 ||!nearby(u.blockPosition(),u.sortie?106:118)
-                ||(!u.sortie&&!nearby(u.start,120))||u.getY()<world.getMinBuildHeight()){
+                ||(!u.sortie&&!nearby(u.start,120)&&(frontier==null||!frontier.field.detached(u.slot)))||u.getY()<world.getMinBuildHeight()){
                 u.discard();it.remove();
             }
         }
         if(world.players().isEmpty())return;
         book.index.check(world,book);
         if(marked){
+            Households.settle(this);
             for(int i=0;i<INNER.length;i++){
                 int[] f=INNER[i];
                 var a=new BlockPos(f[1],f[2],f[3]);
@@ -283,7 +292,10 @@ public final class Watch {
                 if(Landmarks.post(world,a,b))garrison(place.house(),post.role(),key,a,b);
             }
         }
-        if(frontier!=null)frontier.pulse();
+        if(frontier!=null){
+            frontier.pulse();
+            Households.place(this);
+        }
         var humans=world.players();
         for(ServerPlayer p:humans)notify(p,now);
         court.second();
@@ -307,31 +319,24 @@ public final class Watch {
                         (blocked.size()>3?"等 "+blocked.size()+" 处":"")+"工序编号越界，施工暂停，其他城镇照常运行。原件见 data/dragonkingdoms-recovery。"),false);
                 }
             }
+            if(Opening.owner(p,world)&&!world.getEntitiesOfClass(net.minecraft.world.entity.npc.Villager.class,
+                p.getBoundingBox().inflate(96),v->v.getType()==EntityType.VILLAGER&&court.map.residence(v)>=0).isEmpty())
+                migrationHint(p);
             boolean known=book.greeted(p);
             if(court.book.welcome.add(p.getUUID())||!known){
                 if(marked)p.displayClientMessage(new TranslatableComponent("dragonkingdoms.market.home_welcome"),false);
                 else if(chart.sites.stream().anyMatch(s->s.house()==Crown.MARKET))
                     p.displayClientMessage(new TranslatableComponent("dragonkingdoms.market.welcome"),false);
                 court.book.setDirty();
-                p.displayClientMessage(new TextComponent("§6◆ §e龙冠诸国  §7·  §f龙翼之下，万家灯火！按 ").append(new KeybindComponent("key.dragonkingdoms.atlas")).append(" §f打开世界地图，§eTab §f管领地，§eR §f看各国关系。"),false);
+                p.displayClientMessage(new TranslatableComponent("dragonkingdoms.living.welcome",new KeybindComponent("key.dragonkingdoms.atlas")),false);
             }
             if(frontier==null){
                 p.displayClientMessage(new TextComponent("§6◆ §e龙冠诸国 §7· §e"+opening.message),false);
             }else if(frontier.exhausted()){
                 p.displayClientMessage(new TextComponent("§6◆ §e龙冠传信 §7· §e"+Frontier.NO_LAND),false);
             }else{
-                String lead=frontier.geo.scouting&&frontier.sim.towns.isEmpty()
-                    ?"§a七国已开始向四方拓疆！§f"
-                    :"§a七国正在各自发展！§f";
-                if(frontier.sim.charter){
-                    p.displayClientMessage(new TextComponent("§6◆ §e龙冠传信 §7· "+lead+"橙旗拓境令已签发。在世界地图里按 Tab 查看进度。"),false);
-                }else if(frontier.allowed(p)){
-                    p.displayClientMessage(new TextComponent("§6◆ §e龙冠传信 §7· "+lead+"按 ")
-                        .append(new KeybindComponent("key.dragonkingdoms.atlas"))
-                        .append(" 打开世界地图，按 Tab 选橙冠，确认「派出开拓队」。物资由王库拨付。"),false);
-                }else{
-                    p.displayClientMessage(new TextComponent("§6◆ §e龙冠传信 §7· "+lead+"龙冠开拓队由国王亲自派出。"),false);
-                }
+                String notice=frontier.sim.charter?"signed":frontier.allowed(p)?"owner":"guest";
+                p.displayClientMessage(new TranslatableComponent("dragonkingdoms.living."+notice),false);
             }
             chartTo(p);
         }
@@ -370,6 +375,12 @@ public final class Watch {
         }
         t.area=area;
     }
+    void migrationHint(ServerPlayer p){
+        var t=players.get(p.getUUID());
+        if(t!=null&&!t.legacy&&Opening.owner(p,world)){
+            t.legacy=true;p.displayClientMessage(new TranslatableComponent("dragonkingdoms.living.upgrade"),false);
+        }
+    }
     private void chartTo(ServerPlayer player){
         boolean offer=opening==Opening.ASK&&Opening.owner(player,world);
         var t=players.get(player.getUUID());
@@ -390,6 +401,7 @@ public final class Watch {
         // Keep this court, its witnesses, registered residents and any open
         // market session. Only the new seat and strategic clock are attached.
         w.frontier=new Frontier(w,w.world,ledger);
+        Life.outlying(w);
         w.opening=Opening.ACTIVE;
         w.court.map.registerSites();w.court.recognize(player);
         w.frontier.govern();w.frontier.changed();
@@ -403,8 +415,10 @@ public final class Watch {
             " 个地块。仅在图内新地选址。若全图已探索，可另建世界。");
     }
     void garrison(int h,int role,int slot,BlockPos a,BlockPos b){
+        if(frontier!=null&&frontier.field.detached(slot))return;
+        if(frontier!=null&&h==Crown.WOLVES&&frontier.sim.army.cleared.contains(slot/20))return;
         if(postBudget==0||active.size()>=MAX||active.containsKey(slot)||book.depleted(slot,world.getGameTime())
-            ||!nearby(a,82)||!loaded(world,a,6)||!loaded(world,b,1)||!clear(world,a)||nearDragon(world,a,12))return;
+            ||!nearby(a,82)||!loaded(world,a,6)||!loaded(world,b,1)||!clear(world,a))return;
         // A passer-by on a post must not suppress that whole post or cause a collision.
         for(int[] d:NEAR){
             var here=a.offset(d[0],0,d[1]);
@@ -416,13 +430,15 @@ public final class Watch {
     boolean spawn(int h,int role,int slot,BlockPos a,BlockPos b,boolean field){
         return spawn(h,role,slot,a,b,field,null);
     }
-    boolean spawn(int h,int role,int slot,BlockPos a,BlockPos b,boolean field,java.util.function.Consumer<Retainer> bind){
+    boolean spawn(int h,int role,int slot,BlockPos a,BlockPos b,boolean field,java.util.function.Consumer<Human> bind){
         if(active.size()>=MAX||active.containsKey(slot))return false;
-        var u=Kingdoms.RETAINER.get().create(world);
+        var u=Human.create(world);
         if(u==null)return false;
         u.muster(h,role,slot,a,b,field);
+        if(!field&&slot<3000)Life.recall(this,u,"watch/"+h+"/"+slot);
         if(bind!=null)bind.accept(u);
         if(!field&&frontier!=null)frontier.muster.restorePost(u);
+        if(!field&&frontier!=null&&!frontier.field.enrol(u))return false;
         if(!world.addFreshEntity(u))return false;
         if(!field&&frontier!=null)frontier.muster.returned(u);
         active.put(slot,u);return true;
@@ -450,7 +466,7 @@ public final class Watch {
     private boolean sendPair(ServerPlayer p,Traveller t){
         var here=p.blockPosition();
         if(Math.max(Math.abs(here.getX()),Math.abs(here.getZ()))<529||!p.isOnGround()&&!p.getAbilities().flying)return false;
-        for(Retainer man:active.values())if(man.sortie&&man.distanceToSqr(p)<155*155)return false;
+        for(Human man:active.values())if(man.sortie&&man.distanceToSqr(p)<155*155)return false;
         // Look for two traversable converging paths, not two spawn points across a river.
         double initial=Math.toRadians(p.getYRot());
         for(int attempt=0;attempt<10;attempt++){
@@ -504,7 +520,7 @@ public final class Watch {
         }
         return false;
     }
-    static void engaged(Retainer a,Retainer b){
+    static void engaged(Human a,Human b){
         Watch w=live;
         if(w==null||w.world!=a.level||!foes(w.world,a.house(),b.house())||w.world.getGameTime()-w.lastNews<600)return;
         w.lastNews=w.world.getGameTime();

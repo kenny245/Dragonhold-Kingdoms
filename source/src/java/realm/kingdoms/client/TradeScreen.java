@@ -33,7 +33,7 @@ public final class TradeScreen extends Screen {
     private final List<Integer> choices=new ArrayList<>();
     private TradeView report;
     private int tab,selected,lots=1,confirm,waiting,ox,oy,mx,my;
-    private boolean help,enter,done;
+    private boolean help,enter,done,asking,counterOnly;
     private float scale;
     private String tip="",receipt="";
     private TradeStatus result=TradeStatus.OK;
@@ -45,8 +45,7 @@ public final class TradeScreen extends Screen {
     private TradeScreen(TradeView view){
         super(new TextComponent(tr("title")));
         report=view;
-        int first=view.chart()?3:view.wallet()==0&&has(1)?1:has(0)?0:has(1)?1:2;
-        selectTab(first);
+        selectTab(-1);
     }
     @SubscribeEvent public static void logout(ClientPlayerNetworkEvent.LoggedOutEvent event){TradeView.incoming=null;}
     @SubscribeEvent public static void receive(TickEvent.ClientTickEvent event){
@@ -56,7 +55,7 @@ public final class TradeScreen extends Screen {
         var mc=Minecraft.getInstance();
         if(mc.level==null||mc.level.dimension()!=Level.OVERWORLD||mc.player==null||!mc.player.isAlive())return;
         if(view.opening()){
-            if(mc.screen==null||mc.screen instanceof TradeScreen)mc.setScreen(new TradeScreen(view));
+            if(mc.screen==null||mc.screen instanceof TradeScreen||mc.screen instanceof Conversation c&&c.shopping())mc.setScreen(new TradeScreen(view));
             else view.close();
             return;
         }
@@ -68,8 +67,11 @@ public final class TradeScreen extends Screen {
         }else if(mc.screen instanceof TradeScreen screen&&screen.report.session()==view.session())screen.replace(view);
     }
     private void replace(TradeView view){
+        // A reply on the same shop session instead of a conversation
+        // signals a vanilla cartography counter. Its shop is still usable.
+        if(asking){asking=false;counterOnly=true;}
         String id=tab!=3&&!choices.isEmpty()?row().id():"";
-        int old=selected;
+        int route=tab==3&&count()>0?report.routes().get(selected).house():-1;
         // Refresh resets the selector to one batch. Keep the acknowledged
         // batch count and net change separate from that next quote.
         if(view.status()==TradeStatus.BOUGHT||view.status()==TradeStatus.SOLD){
@@ -77,8 +79,10 @@ public final class TradeScreen extends Screen {
                 lots,lots*line().count(),Math.abs(view.wallet()-report.wallet()));
         }
         report=view;selectTab(tab);
-        selected=Math.min(old,Math.max(0,count()-1));
+        // Row offsets are valid only for the old report. Preserve a
+        // selection only when that same product or destination survives.
         for(int i=0;i<choices.size();i++)if(report.rows().get(choices.get(i)).id().equals(id))selected=i;
+        if(tab==3&&route>=0)for(int i=0;i<count();i++)if(report.routes().get(i).house()==route)selected=i;
         waiting=0;result=view.status();
     }
     @Override protected void init(){
@@ -111,7 +115,10 @@ public final class TradeScreen extends Screen {
         confirm=0;result=TradeStatus.OK;
     }
     private void selectTab(int page){
-        if(!has(page))return;
+        // Losing a public desk can remove the entire services tab while
+        // the keeper's own catalogue remains valid. Always rebuild it.
+        if(page<0||!has(page))
+            page=report.chart()?3:report.wallet()==0&&has(1)?1:has(0)?0:has(1)?1:has(2)?2:3;
         tab=page;selected=0;lots=1;change();choices.clear();
         if(tab!=3){
             for(int i=0;i<report.rows().size();i++)if(category(Goods.get(report.origin(),report.rows().get(i).id()))==page)choices.add(i);
@@ -150,6 +157,11 @@ public final class TradeScreen extends Screen {
         if(confirm==0){change();confirm=80;Compass.turn();return;}
         confirm=0;waiting=180;report.buy(choices.get(selected),lots);Compass.turn();
     }
+    boolean switching(long id){return report.session()==id&&asking&&!done;}
+    private void talk(){
+        if(report.chart()||counterOnly||waiting>0)return;
+        change();asking=true;waiting=180;report.talk();
+    }
     private void refresh(){
         if(waiting>0||report.chart())return;
         change();waiting=180;report.refresh();
@@ -178,6 +190,7 @@ public final class TradeScreen extends Screen {
             case GLFW.GLFW_KEY_LEFT,GLFW.GLFW_KEY_MINUS->amount(lots-step);
             case GLFW.GLFW_KEY_RIGHT,GLFW.GLFW_KEY_EQUAL->amount(lots+step);
             case GLFW.GLFW_KEY_F5->refresh();
+            case GLFW.GLFW_KEY_T->talk();
             case GLFW.GLFW_KEY_M->localMap();
             case GLFW.GLFW_KEY_ENTER,GLFW.GLFW_KEY_KP_ENTER->{if(!enter)action();enter=true;}
             default->{return super.keyPressed(k,scan,mods);}
@@ -201,6 +214,7 @@ public final class TradeScreen extends Screen {
         if(hit(453,12,22,22)){help=!help;change();Compass.turn();return true;}
         if(help||waiting>0)return true;
         for(int i=0;i<4;i++)if(hit(12+i*124,48,118,19)&&has(i)){selectTab(i);Compass.turn();return true;}
+        if(!report.chart()&&hit(367,266,65,18)){talk();return true;}
         if(hit(437,266,65,18)){if(report.chart())localMap();else refresh();return true;}
         if(tab==3){
             for(int i=0;i<count();i++)if(hit(15,78+21*i,203,20)){choose(i);return true;}
@@ -368,7 +382,20 @@ public final class TradeScreen extends Screen {
         button(g,364,202,131,21,(enabled?"":"× ")+action,confirm>0?OakTheme.Tone.COPPER:OakTheme.Tone.EMERALD,enabled,confirm>0);
         if(hit(364,202,131,21))tip=enabled?tr("verify"):refusal(r);
     }
-    private static String refusal(TradeView.Row row){
+    private String freight(TradeView.Row row){
+        for(var load:report.freight())if(load.id().equals(row.id())){
+            String key="freight."+load.reason();
+            return switch(load.reason()){
+                case "coming"->tr(key,AtlasNames.capital(load.source()),load.units(),load.watches());
+                case "delayed"->tr(key,AtlasNames.capital(load.source()),load.units());
+                case "making"->tr(key,load.units());
+                default->tr(key);
+            };
+        }
+        return "";
+    }
+    private String refusal(TradeView.Row row){
+        if(row.reason()==TradeStatus.STOCK&&!freight(row).isEmpty())return freight(row);
         if(row.reason()==TradeStatus.FROZEN&&row.id().equals("horse"))return tr("horse.pending");
         return row.reason().message().getString();
     }
@@ -377,10 +404,13 @@ public final class TradeScreen extends Screen {
         if(confirm>0)return tr("verify");
         if(result==TradeStatus.SPACE&&report.missing()>0)return tr("need_space",report.missing());
         if(result==TradeStatus.BOUGHT||result==TradeStatus.SOLD)return receipt;
+        if(result==TradeStatus.STOCK&&tab!=3&&count()>0)return refusal(row());
         if(result!=TradeStatus.OK)return result.message().getString();
         if(tab==3)return tr("route_hint");
         if(count()==0)return "";
         if(row().reason()!=TradeStatus.OK)return refusal(row());
+        String note=freight(row());
+        if(!note.isEmpty())return note;
         var line=line();
         return switch(line.kind()){
             case HORSE->tr("horse_info");
@@ -461,7 +491,11 @@ public final class TradeScreen extends Screen {
             wrapped(g,hint(),16,239,480,24,color);
         }
         String keys=help?"help_keys":report.chart()?"chart_keys":tab==3?"routes_keys":"keys";
-        text(g,tr(keys),16,272,414,SUB);
+        text(g,tr(keys),16,272,help||report.chart()?414:344,SUB);
+        if(!help&&!report.chart()){
+            button(g,367,266,65,18,tr("talk"),OakTheme.Tone.CREAM,waiting==0&&!counterOnly,false);
+            if(counterOnly&&hit(367,266,65,18))tip=tr("home_job");
+        }
         if(!help)button(g,437,266,65,18,tr(report.chart()?"map":"refresh"),OakTheme.Tone.OAK,waiting==0,false);
         OakTheme.tooltip(g,font,mx,my,W,H,tip);
         g.popPose();

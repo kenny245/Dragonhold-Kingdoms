@@ -56,7 +56,25 @@ public final class Survey {
     /** Origins are existing towns or a productive settlement. Fertility, rivers, construction
      * materials, the nation's current deficits, distance and rivals all influence the result. */
     public record Discovery(Cell cell,int startX,int startZ,int score,int examined){}
+    Discovery exact(Expanse sim,int x,int z,IntPredicate veto){
+        if(!available(x,z))return null;
+        for(int dx:new int[]{-32,31})for(int dz:new int[]{-32,31}){
+            int k=tile(x+dx,z+dz);
+            if(k<0||veto.test(k)||sim.rejected.contains(k))return null;
+        }
+        // The sampled cell describes the area. The approved centre remains
+        // the exact point the player chose, including negative coordinates.
+        int wanted=tile(x,z);
+        for(var c:cells)if(c.key()==wanted){
+            var selected=new Cell(x,z,c.y,c.slope,c.soil,c.forest,c.rock,c.water,c.biome);
+            return seek(sim,0,0,veto,List.of(selected));
+        }
+        return null;
+    }
     public Discovery seek(Expanse sim,int owner,int salt,IntPredicate veto){
+        return seek(sim,owner,salt,veto,cells);
+    }
+    private Discovery seek(Expanse sim,int owner,int salt,IntPredicate veto,List<Cell> candidates){
         var r=sim.realms[owner];
         List<int[]> starts=new ArrayList<>();
         for(var h:hubs)if(h.house==owner)starts.add(new int[]{h.x,h.z});
@@ -72,7 +90,7 @@ public final class Survey {
         int reach=(roaming||owner==0)&&(!scouting||cells.size()>=24)?3200:1390;
         Expanse.Town former=sim.town(salt);
         boolean repeated=continent&&roaming&&former!=null&&former.relocating&&former.reroutes>=2;
-        outer:for(Cell c:cells){
+        outer:for(Cell c:candidates){
             int id=c.key();
             if(sim.rejected.contains(id)||veto.test(id))continue;
             int d=999999,ix=0,iz=0;

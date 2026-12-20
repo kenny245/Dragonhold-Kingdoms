@@ -142,6 +142,46 @@ final class CounterChecks {
         ok(shop.book.recent.size()==records+1,"only one lamp receipt");
         say("ECO-02 Forge zero balance -> 6. Closed route 100 -> 20 (+160) -> 98 (+64) -> 150 -> 105 and one chandelier PASS");
     }
+    void pair(){
+        clear();put(0,new ItemStack(Mint.SILVER.get(),4));
+        var a=vendor;
+        var first=counter(3,Goods.FARMER);
+        var sellerA=a.getUUID();
+        var q=open(first);
+        ok(q.rows().get(index(q,"buy_bread")).left()==12,"first farmer opening");
+        act(q,first,"buy_bread",12,BOUGHT);
+        ok(count(Items.BREAD)==36,"first farmer delivered all");
+        put(4,new ItemStack(Items.CARROT,64));put(5,new ItemStack(Items.CARROT,16));
+        act(open(first),first,"sell_carrot",10,SOLD);
+        var spent=open(first);
+        ok(spent.rows().get(index(spent,"buy_bread")).left()==0&&spent.rows().get(index(spent,"sell_carrot")).left()==0,
+            "only first stock and purchase limit exhausted");
+        vendor=s.add(EntityType.VILLAGER,3,0);
+        var second=counter(3,Goods.FARMER);
+        var q2=open(second);
+        var sellerB=vendor.getUUID();
+        var tillA=shop.book.stock.traders.get(sellerA);
+        var tillB=shop.book.stock.traders.get(sellerB);
+        long cashA=tillA.cash;
+        ok(tillA!=tillB&&tillB.cash==Stockroom.STAKE,"two independent purses");
+        ok(q2.rows().get(index(q2,"buy_bread")).left()==12&&q2.rows().get(index(q2,"sell_carrot")).left()==10,"second farmer unaffected");
+        act(q2,second,"buy_bread",1,BOUGHT);
+        ok(tillA.cash==cashA&&tillA.count("bread")==0&&tillB.cash>Stockroom.STAKE&&tillB.count("bread")==33,"no cross-sale");
+        var disk=new TradeBook(s.w);
+        ok(!disk.failed&&disk.stock.count(9,sellerA,"bread")==0&&disk.stock.count(9,sellerB,"bread")==33,"real stock reloaded");
+        ok(disk.stock.traders.get(sellerA).cash==cashA&&disk.stock.traders.get(sellerB).cash==tillB.cash,"real tills reloaded");
+        vendor=a;
+        var moved=new Counter(9,52,3,3,Goods.FARMER,a,bed,pen,1);
+        shop.book.clock+=40;
+        var stale=open(moved);
+        ok(stale.rows().get(index(stale,"buy_bread")).left()==0,"two periods and new counter cannot refill");
+        ok(shop.book.stock.supply(sellerA,"bread",3)==3,"direct handoff");
+        var delivery=open(moved);
+        ok(delivery.rows().get(index(delivery,"buy_bread")).left()==1,"one physical lot");
+        act(delivery,moved,"buy_bread",1,BOUGHT);
+        ok(tillA.count("bread")==0&&tillB.count("bread")==33,"only first debited on renewal");
+        say("P5 pair two real merchants separate cash, stock and quotas, reload, desk move, two periods, one true delivery PASS "+s.checks);
+    }
     private void stale(){
         clear();put(0,new ItemStack(Mint.SILVER.get(),2));
         var old=counter(3,FARM);
@@ -209,12 +249,17 @@ final class CounterChecks {
         data.putInt("DragonholdHome",3*ResidentIndex.STRIDE+11);
         ok(!s.interact(local).isCanceled(),"unconfirmed address has no authority");
         s.watch.book.adopt(local);
-        ok(s.interact(local).isCanceled()&&shop.session(p)==null,"registered resident without a shop");
+        var face=Counters.personal(s.c,local);
+        ok(face!=null&&face.merchant()==local&&face.services()==Goods.FARMER,"registered professional, no workstation");
+        ok(shop.openResident(p,local.blockPosition(),face).status()==OK,"opens at home");
         ok(recipe.createTag().equals(before)&&local.getVillagerXp()==18,"retain stored offers and XP");
         local.moveTo(31.5,Scenario.Y,.5,0,0);s.pos(30,0);
-        ok(!s.interact(local).isCanceled(),"outside the registered settlement");
-        local.setTradingPlayer(p);local.openTradingScreen(p,local.getDisplayName(),1);
-        ok(p.containerMenu instanceof net.minecraft.world.inventory.MerchantMenu,"emerald menu outside");
+        ok(s.c.map.localResident(local)<0&&s.c.map.residence(local)==3,"outside the registered settlement");
+        var prior=shop.session(p).view();
+        var result=shop.act(p,new TradeView.Request(prior.session(),prior.token(),TradeView.REFRESH,0),
+            Counters.personal(s.c,local));
+        ok(result.status()==OK&&result.view().services()==Goods.FARMER,"same professional after crossing boundary");
+        shop.close(p.getUUID());
         local.moveTo(2.5,Scenario.Y,.5,0,0);s.pos(0,0);
         s.c.market.clean();
         ok(p.containerMenu==p.inventoryMenu&&local.getTradingPlayer()==null,"no emerald menu on return");
@@ -318,6 +363,13 @@ final class CounterChecks {
         var record=s.law.peek(p.getUUID(),5);record.debt=2;
         var writ=new Justice.Mark();writ.writ=2;record.seals.put(15,writ);
         ok(shop.open(p,desk,counter(5,JEWEL)).status()==REFUSAL,"trade ban");
+        // Synthetic counters alone are not a peaceful delivery office.
+        var village=new Justice.Place(4,1,0,0,"Pines");
+        s.c.map.sites.put(4,village);s.c.map.established.add(4);
+        s.pos(990,1001);
+        s.c.pay(p,5,2,record.quoteStamp(),true);
+        ok(balance()==10000&&record.debt==2&&!s.c.nearTownForRelief(p,5),"wilderness cannot accept a payment");
+        s.pos(0,0);
         var witness=new Justice.Testimony(p.getUUID(),s.c.map.sites.get(15),0,0,"witness",s.c.time());
         s.law.runners.add(witness);
         var blocked=quote(5);ok(!blocked.pay()&&!blocked.coins()&&
@@ -328,15 +380,15 @@ final class CounterChecks {
         ok(q.pay()&&q.coins()&&q.debt()==2,"both forms offered during refusal");
         s.c.pay(p,5,q.debt(),q.stamp(),true);
         s.c.pay(p,5,q.debt(),q.stamp(),false);
-        ok(record.debt==1&&balance()==9200&&count(Items.EMERALD)==16,"one copper relief, old emerald quote expired");
+        ok(record.debt==1&&balance()==8800&&count(Items.EMERALD)==16,"one copper relief, old emerald quote expired");
         var cooldown=quote(5);ok(!cooldown.coins()&&!cooldown.pay()&&
             cooldown.recovery().equals(new Reputation.Recovery(Reputation.Advice.COOLDOWN,Justice.AFTER_PAYMENT/20)),"same cooldown");
         s.tableTime(s.c.time()+Justice.AFTER_PAYMENT);
         s.c.pay(p,5,q.debt(),q.stamp(),false);ok(count(Items.EMERALD)==16,"old quote after cooldown");
         var second=quote(5);s.c.pay(p,5,second.debt(),second.stamp(),false);
         s.c.pay(p,5,second.debt(),second.stamp(),true);
-        ok(record.debt==0&&count(Items.EMERALD)==8&&balance()==9200,"second instalment only once");
-        say("ECO-06 refused trade, pending testimony, 800 copper + 8 emeralds, replay and shared cooldown PASS");
+        ok(record.debt==0&&count(Items.EMERALD)==8&&balance()==8800,"second instalment only once");
+        say("ECO-06 refused trade, pending testimony, 1200 copper + 8 emeralds, replay and shared cooldown PASS");
     }
     private void lodging(){
         var inn=counter(4,INN);

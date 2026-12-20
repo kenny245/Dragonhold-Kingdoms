@@ -38,6 +38,11 @@ public final class RoyalBook extends Screen {
     }
     static void throne(Screen back,int house){show(back,house,Section.THRONE);}
     static void treaties(Screen back,int house){show(back,house,Section.TREATIES);}
+    static void treatiesAt(Screen back,int target){
+        var screen=new RoyalBook(back,0,Section.TREATIES);
+        if(target>=1&&target<=7)screen.partner=target;
+        Minecraft.getInstance().setScreen(screen);
+    }
     static void history(Screen back,int house){show(back,house,Section.EVENTS);}
     private static void show(Screen back,int house,Section section){
         var mc=Minecraft.getInstance();

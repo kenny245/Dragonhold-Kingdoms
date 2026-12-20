@@ -66,8 +66,18 @@ final class Territory {
         return p.key()==0?Math.max(Math.abs(dx),Math.abs(dz))<=r:dx*dx+dz*dz<=r*r;
     }
     /** Neither a local bed nor walking through the gates makes a visitor a resident. */
+    int residence(Villager v){
+        if(v instanceof Human h){
+            if(!h.resident()||h.guard()||!h.isAlive()||h.isRemoved())return -1;
+            var owner=h.person!=null?h.person:watch.book.people.get(h.getUUID());
+            if(owner!=null&&(!owner.living()||owner.dutyUntil>watch.world.getGameTime()))return -1;
+            if(h.person!=null)return h.person.current(h.ticket)&&h.person.id.equals(h.getUUID())?h.person.site:-1;
+            if(owner!=null&&owner.present)return -1;
+        }
+        return watch.marked&&royals.contains(v.getUUID())?0:watch.book.residence(v);
+    }
     int localResident(Villager v){
-        int key=watch.marked&&royals.contains(v.getUUID())?0:watch.book.residence(v);
+        int key=residence(v);
         return key>=0&&inSettlement(key,v)?key:-1;
     }
     boolean inSettlement(int key,LivingEntity v){
@@ -92,14 +102,16 @@ final class Territory {
     /** Outdoors a unit carries its own colours; a villager does not swap flags just by walking. */
     Place home(LivingEntity who){
         int x=who.getBlockX(),z=who.getBlockZ();
-        if(who instanceof Retainer r){
+        if(who instanceof Human h&&h.resident()&&h.person!=null&&h.person.site>=0)
+            return sites.get(h.person.site);
+        if(who instanceof Human r&&r.guard()){
             if(!realm(r.house()))return null;
             int n=r.slot;
             if(n>=2000&&n<2500)return owned(FRONTIER+(n-2000)/8,r.house(),x,z);
             if(!r.sortie&&n>=0&&n<1000)return owned(n/20,r.house(),x,z);
             return nearest(r.house(),x,z);
         }
-        if(who instanceof Pioneer p){
+        if(who instanceof Human p&&p.crew()){
             if(p.peer!=0&&p.project==0)return sites.get(p.house()*3);
             var t=sites.get(FRONTIER+p.project);
             if(t!=null&&t.house()==p.house()&&real(t))return t;
@@ -107,13 +119,10 @@ final class Territory {
         }
         if(!(who instanceof AbstractVillager v))return null;
         if(v instanceof Villager person){
-            var data=v.getPersistentData();
-            if(data.contains("DragonholdSettler")){
-                int slot=data.getInt("DragonholdSettler");
-                if(slot>=520)return sites.get(FRONTIER+(slot-512)/8);
-            }
-            if(data.contains("DragonholdSite"))return sites.get(data.getInt("DragonholdSite"));
-            if(watch.marked&&royals.contains(v.getUUID()))return sites.get(0);
+            // Tags identify a possible record, never a court. An unverified
+            // visitor remains under the ordinary local jurisdiction.
+            int registered=residence(person);
+            if(registered>=0)return sites.get(registered);
             var bed=person.getBrain().getMemory(MemoryModuleType.HOME);
             if(bed.isPresent()&&bed.get().dimension()==Level.OVERWORLD){
                 var a=bed.get().pos();

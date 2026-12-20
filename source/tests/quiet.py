@@ -72,7 +72,8 @@ def launch(ice=False,phase='full',saved=None):
   # A minimal writer with no Dragonhold code, data, features or registry entries.
   with zipfile.ZipFile(QA/'prior-srg.jar') as prior,zipfile.ZipFile(f,'w') as z:
    for name in prior.namelist():put(z,name,prior.read(name))
-   put(z,'META-INF/mods.toml',b'modLoader="javafml"\nloaderVersion="[40,)"\nlicense="MIT"\n[[mods]]\nmodId="priorworld"\nversion="1"\n')
+   put(z,'META-INF/LICENSE',(ROOT/'LICENSE').read_bytes())
+   put(z,'META-INF/mods.toml',b'modLoader="javafml"\nloaderVersion="[40,)"\nlicense="MITNC-1.0"\n[[mods]]\nmodId="priorworld"\nversion="1"\n')
  else:
   if host:
    with zipfile.ZipFile(source) as original,zipfile.ZipFile(f,'w') as copy:
@@ -109,6 +110,7 @@ def launch(ice=False,phase='full',saved=None):
  args=['-Dcheck.profile='+profile,'-Dcheck.land='+os.environ.get('DK_TEST_LAND','sea'),'-Dcheck.seed='+str(int(os.environ.get('DK_TEST_SEED','42'))),'-Dcheck.phase='+phase,'-Dcheck.sandbox='+Path(sandbox.name).as_posix(),'-Xms256M','-Xmx1830M','-XX:ActiveProcessorCount=2','-XX:+UseSerialGC','-Djava.awt.headless=true',
   '-Dfile.encoding=UTF-8','-Dfml.earlyprogresswindow=false','-Dforge.logging.console.level=warn','-Djava.net.preferIPv4Stack=true',
   '-Dsun.net.client.defaultConnectTimeout=2300','-Dsun.net.client.defaultReadTimeout=2300','-Dcheck.where='+scene.as_posix(),'-Dcheck.ice='+str(ice).lower()]
+ if phase=='crownInspect':args.append('-Ddragonkingdoms.inspect=true')
  args+=[expand(x)for x in j['arguments']['jvm'] if type(x)==str]
  args+=[j['mainClass'],'--launchTarget','dragonholdchecks','--gameDir',scene.as_posix(),'--fml.mcVersion','1.18.2','--fml.forgeVersion','40.3.12','--fml.forgeGroup','net.minecraftforge','--fml.mcpVersion','20220404.173914']
  assert j['mainClass']=='cpw.mods.bootstraplauncher.BootstrapLauncher' and args[args.index('--launchTarget')+1]=='dragonholdchecks' and not any(x=='forgeclient'for x in args)
@@ -179,6 +181,7 @@ if __name__=='__main__':
   'shelfReturn':[('worldGrain','worldIron','worldLamp','worldRevisit','worldRevisitAgain')],
   'treatyRoad':[('worldGrain','worldIron','worldLamp','worldTreaty','worldTreatyReturn','worldTreatyEnd','worldTreatyFlag','worldTreatyFlagBack')],
   'grainRoad':[('worldGrain','worldIron','worldLamp')],
+  'p5Keeper':[('worldGrainShift','worldGrainShiftBack')],
   'convoys':[('worldRoute','worldRouteDue','worldRouteReturn')],
   'markets':[('worldCity','worldCityReopen')],
   'marketShifts':[(f'worldDuty{h}',) for h in range(1,8)],
@@ -190,6 +193,8 @@ if __name__=='__main__':
   'continental':[('worldMap','worldMapReopen')],
   'missingPlan':[('worldMap',)],
   'diplomacy':[('crownPact','crownTruce','crownPeace')],
+  'armyRestart':[('crownDepart','crownReturning','crownHome')],
+  'fieldRestart':[('crownFieldStart','crownFieldTravel','crownFieldFinish')],
   'throne':[('crownVacancy','crownDeputy','crownAccession','crownReopen')],
   'terrainMod':[('worldModTour','worldModReturn')],
   'settings':[('worldFlat',),('worldNoStructures',),('worldLarge',),('worldSingle',)],
@@ -211,8 +216,8 @@ if __name__=='__main__':
   'books':[('guard0','guard1','guard2'),('all0',),('noBackup0',)],
   'sites':[('sites0','sites1','sites2')]
  }
- single={'terrainControl','crownDesk','worldCampaigns','crownTrade','crownTradeWalk','cityAssets','discoveries','worldSpacing','worldWoodland','worldSurface','worldCitySky','worldGrid','worldBaseline','worldSlope','worldProfile','worldSlices','worldTerrain','full','scale','atlas','yielding','royals','crownLand','crownTax','crownWrits','crownService','regicide','crownPlayer',
-         'crownReview','capitalFresh','capitalBeds','capitalTravel','towns','claims','notices','ownerOrders',
+ single={'crownInspect','crownGathering','crownWinter','crownSharing','crownTradePair','crownPosts','crownMine','crownMarch','crownWorks','crownTalk','crownArmy','crownHarvest','crownStores','crownGuild','living','terrainControl','crownDesk','worldCampaigns','crownTrade','crownTradeWalk','cityAssets','discoveries','worldSpacing','worldWoodland','worldSurface','worldCitySky','worldGrid','worldBaseline','worldSlope','worldProfile','worldSlices','worldTerrain','full','scale','atlas','yielding','royals','crownLand','crownTax','crownWrits','crownService','regicide','crownPlayer',
+         'crownReview','crownFrontierShift','capitalFresh','capitalBeds','capitalTravel','towns','claims','notices','ownerOrders',
          'netherBorder','auditSites','walls','routes','crew','cargo','types','loss','border','homeTrade','compile'}
  args=[arg for arg in sys.argv[1:] if arg not in ('ice','reuse')] or ['full']
  ice='ice' in sys.argv

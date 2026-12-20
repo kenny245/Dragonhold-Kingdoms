@@ -12,7 +12,7 @@ public enum Development {
     private static Development choose(Expanse m,Town t){
         if(t.focus!=AUTO||t.lord==0)return t.focus;
         var n=m.realms[t.occupier].peers.find(t.lord);
-        if(t.local.grain<t.provision()&&t.local.wood>=6)return FARM;
+        if(t.local.grain<t.provision())return FARM;
         if(t.order<55+n.courage()*5&&t.facilities()>=5)return DEFENCE;
         if(t.local.treasury<20+10*n.greed()&&t.local.grain>t.provision()+6&&t.facilities()>=4)return TRADE;
         return AUTO;
@@ -23,24 +23,23 @@ public enum Development {
         if(t.expansionPaused()||m.contest(t.id)!=null||t.occupier==0&&m.rebelling())return "工地暂停";
         var s=m.stores(t);
         return switch(this){
-            case FARM->s.wood<4?"需木 4":s.room(1)<harvest(t)?"粮仓不足":"";
+            case FARM->s.room(1)<1?"粮仓不足":"";
             case TRADE->s.grain<10?"须备粮 10":s.room(4)<6?"金库不足":"";
             case DEFENCE->t.order>=100?"民心已满":s.wood<4||s.stone<4?"需木石各 4":"";
             default->"";
         };
     }
-    private static int harvest(Town t){return 6+(t.soil+t.water)/4;}
     static void work(Expanse m,Town t){
         var job=choose(m,t);
         if(t.project!=job){t.project=job;t.progressLocal=0;}
         if(job==AUTO||!job.obstacle(m,t).isEmpty()||++t.progressLocal<3)return;
         var s=m.stores(t);
         switch(job){
-            case FARM->{s.wood-=4;s.grain+=harvest(t);t.lastJob="木 4 换收粮 "+harvest(t);}
-            case TRADE->{s.grain-=4;s.treasury+=6;t.lastJob="粮 4 换金 6";}
+            case FARM->t.lastJob="优先采收，按入仓计粮";
+            case TRADE->t.lastJob="优先供市，按实收结算";
             case DEFENCE->{
                 int gain=Math.min(8,100-t.order);
-                s.wood-=4;s.stone-=4;t.order+=gain;t.lastJob="修缮木石各 4，民心 +"+gain;
+                s.issue(0,4,4,"驻防修缮 "+t.name);t.order+=gain;t.lastJob="修缮木石各 4，民心 +"+gain;
             }
             default->throw new IllegalStateException();
         }

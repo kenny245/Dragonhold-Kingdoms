@@ -3,6 +3,7 @@ package realm.kingdoms.client;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.client.*;
 import net.minecraft.client.gui.GuiComponent;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.resources.sounds.SimpleSoundInstance;
 import net.minecraft.core.BlockPos;
@@ -26,10 +27,15 @@ import static realm.kingdoms.client.AtlasNames.*;
 
 @Mod.EventBusSubscriber(value=Dist.CLIENT,modid=Kingdoms.ID)
 public final class Compass {
-    static KeyMapping key;
+    static KeyMapping key,inspect;
     // 0..32 are Gazette sites, 64..96 are client-only district bearings.
     // FrontierBook and Standing keep their original 128 + town id convention.
-    private static final int DISTRICT=64;
+    private static final int DISTRICT=64,WAYPOINT=63;
+    private static BlockPos waypoint;
+    private static String waypointName="";
+    static void point(BlockPos pos,String name){
+        clear();waypoint=pos.immutable();waypointName=name;target=WAYPOINT;
+    }
     public static int target=-1;
     static int last=-1;
     static final int GOLD=0xfff4cc79,IVORY=0xfff5e7c8;
@@ -47,18 +53,21 @@ public final class Compass {
             event.enqueueWork(()->{
                 key=new KeyMapping("key.dragonkingdoms.atlas",GLFW.GLFW_KEY_J,"key.categories.dragonkingdoms");
                 ClientRegistry.registerKeyBinding(key);
+                inspect=new KeyMapping("key.dragonkingdoms.inspect",GLFW.GLFW_KEY_K,"key.categories.dragonkingdoms");
+                ClientRegistry.registerKeyBinding(inspect);
+                FieldWheel.registerKeys();
             });
         }
     }
     static void clear(){
-        target=-1;
+        target=-1;waypoint=null;waypointName="";
         forgetStreet();
     }
     private static void forgetStreet(){
         route=null;streets=null;itinerary=List.of();leg=0;
     }
     private static void reset(){
-        clear();last=-1;local=null;gates=List.of();entered=null;
+        clear();Planner.reset();last=-1;local=null;gates=List.of();entered=null;
         Gazette.client=null;Reputation.currentBook=null;Chronicle.current=null;TradeView.incoming=null;
         Chronicle.owner=false;Chronicle.launch=Expanse.Launch.UNSIGNED;FrontierBook.reset();
     }
@@ -105,6 +114,11 @@ public final class Compass {
             if(mc.screen instanceof Almanac||mc.screen instanceof FrontierBook||mc.screen instanceof Council||
                mc.screen instanceof NobleDrawer||mc.screen instanceof Standing||mc.screen instanceof TradeRoads||mc.screen instanceof YardBook)mc.setScreen(null);
         }else if(issue!=null)arrivalGate(issue,mc.player.blockPosition());
+        while(inspect.consumeClick()){
+            if(mc.screen==null&&overworld&&mc.hitResult instanceof net.minecraft.world.phys.EntityHitResult hit&&
+                hit.getEntity() instanceof net.minecraft.world.entity.LivingEntity v&&mc.player.distanceToSqr(v)<=36)
+                ParleyWire.look(v.getId(),v.getUUID());
+        }
         while(key.consumeClick()){
             if(mc.screen!=null)continue;
             if(!overworld||issue==null){
@@ -117,7 +131,8 @@ public final class Compass {
                     new TextComponent(tr("unavailable")),new TextComponent(restriction(issue))));
             }else{
                 if(local!=null)last=local.house();
-                mc.setScreen(new Almanac(issue,local));
+                if(Screen.hasShiftDown())mc.setScreen(new Almanac(issue,local));
+                else mc.setScreen(new Regency(issue,local));
             }
         }
         if(streets!=null&&target!=DISTRICT+streets.site.key())forgetStreet();
@@ -134,7 +149,7 @@ public final class Compass {
         double vertical=Math.abs(mc.player.getY()-goal.getY());
         Site site=issue.find(target);
         boolean district=site!=null&&site.districts();
-        boolean reached=route==null?horizontal<13&&vertical<(district?5:28):horizontal<=1.65&&vertical<=1.25;
+        boolean reached=target==WAYPOINT?horizontal<3&&vertical<4:route==null?horizontal<13&&vertical<(district?5:28):horizontal<=1.65&&vertical<=1.25;
         if(!reached)return;
         String message=tr("received",destination());
         if(site!=null&&site.house()!=0&&issue.known(site))
@@ -154,6 +169,7 @@ public final class Compass {
         return new Site(0,0,p.getX(),p.getY(),p.getZ(),0);
     }
     private static BlockPos goal(){
+        if(target==WAYPOINT)return waypoint;
         if(target>=128){
             var report=Chronicle.current;
             var t=report==null?null:report.town(target-128);
@@ -164,6 +180,7 @@ public final class Compass {
         return site==null?null:site.waypoint();
     }
     static String destination(){
+        if(target==WAYPOINT)return waypointName;
         if(target>=128){
             var m=Chronicle.current;
             var t=m==null?null:m.town(target-128);

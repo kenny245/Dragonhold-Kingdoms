@@ -1,0 +1,1453 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>方案 1：方块匠作 · 经典橡木版 — 《龙冠诸国》P5「众生」UI 原型</title>
+<style>
+  :root {
+    --oak-outline: #160e08;
+    --oak-dark: #26170e;
+    --oak-mid: #462d1c;
+    --oak-light: #6b472d;
+    --oak-hi: #8c613e;
+    --copper: #d5793d;
+    --copper-hi: #f3a867;
+    --copper-dark: #7b3c17;
+    --verdigris: #3b8772;
+    --vellum: #f1e6ce;
+    --vellum-card: #faf3e2;
+    --vellum-alt: #e8dab8;
+    --vellum-recess: #dfd0ac;
+    --vellum-hover: #fff9ec;
+    --vellum-sel: #f4d695;
+    --vellum-warn: #fbe8e2;
+    --vellum-tip: #ebf5e4;
+    --border-dark: #4a3321;
+    --border-warm: #8b7250;
+    --slot-bg: #d8c7a3;
+    --slot-shadow: #7e6b4f;
+    --slot-hi: #fffbf0;
+    --bar-track: #473627;
+    --bar-green: #3fb86c;
+    --bar-gold: #e09f2b;
+    --bar-red: #cf463d;
+    --bar-sky: #3682b8;
+    --ink: #2b1d12;
+    --ink-soft: #5a4330;
+    --ink-mute: #715a42;
+    --ink-gold: #91470b;
+    --ink-emerald: #1c6b3b;
+    --ink-crimson: #a62820;
+    --ink-sky: #1b5b8a;
+  }
+
+  * { box-sizing: border-box; }
+  html, body {
+    margin: 0; padding: 0; height: 100%;
+    font-family: "Microsoft YaHei UI", "PingFang SC", "Noto Sans SC", system-ui, sans-serif;
+    color: var(--ink);
+    background: #1c241b;
+    overflow: hidden;
+  }
+
+  /* Live stylized sunlit Minecraft voxel backdrop */
+  .mc-world {
+    position: fixed; inset: 0; z-index: 0;
+    background:
+      radial-gradient(circle at 80% 16%, rgba(255, 241, 186, 0.72) 0%, rgba(255, 232, 160, 0.12) 18%, transparent 40%),
+      linear-gradient(180deg, #6da7dc 0%, #99c9ea 38%, #c6dfcd 54%, #6a9b47 54%, #558438 74%, #426a2c 100%);
+  }
+  .mc-world::before {
+    content: ""; position: absolute; inset: 0;
+    background-image:
+      linear-gradient(90deg, rgba(255,255,255,0.04) 1px, transparent 1px),
+      linear-gradient(rgba(0,0,0,0.05) 1px, transparent 1px);
+    background-size: 32px 32px;
+    pointer-events: none;
+  }
+  /* Pixel clouds & distant stone towers */
+  .mc-clouds {
+    position: absolute; top: 8%; left: 0; right: 0; height: 80px; pointer-events: none;
+    background:
+      linear-gradient(rgba(255,255,255,0.72), rgba(255,255,255,0.72)) 12% 16px / 110px 20px no-repeat,
+      linear-gradient(rgba(255,255,255,0.62), rgba(255,255,255,0.62)) 46% 36px / 150px 24px no-repeat,
+      linear-gradient(rgba(255,255,255,0.68), rgba(255,255,255,0.68)) 78% 12px / 96px 18px no-repeat;
+  }
+  .mc-silhouette {
+    position: absolute; left: 0; right: 0; bottom: 46%; height: 90px; pointer-events: none;
+    background:
+      linear-gradient(#7c776f, #68635b) 7% 20px / 54px 70px no-repeat,
+      linear-gradient(#8e8980, #767168) 10% 6px / 22px 84px no-repeat,
+      linear-gradient(#58422d, #422e1d) 18% 48px / 70px 42px no-repeat,
+      linear-gradient(#4a7632, #385e24) 68% 36px / 48px 54px no-repeat,
+      linear-gradient(#3f6a29, #2f521e) 76% 24px / 64px 66px no-repeat,
+      linear-gradient(#c69a45, #a97f32) 34% 66px / 280px 24px no-repeat;
+    opacity: 0.72;
+  }
+
+  /* App shell */
+  .app {
+    position: relative; z-index: 1;
+    display: grid; grid-template-rows: auto 1fr;
+    height: 100vh; width: 100vw;
+  }
+
+  /* Top carved oak bar */
+  .top-oak-bar {
+    display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px;
+    padding: 6px 12px;
+    background: linear-gradient(180deg, var(--oak-light) 0%, var(--oak-mid) 45%, var(--oak-dark) 100%);
+    border-bottom: 3px solid var(--oak-outline);
+    box-shadow: inset 0 2px 0 var(--oak-hi), 0 4px 14px rgba(16,10,6,0.5);
+    color: #fff6e6;
+  }
+  .brand-left { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .crest-frame {
+    width: 34px; height: 34px; flex: 0 0 auto;
+    background: var(--oak-dark); border: 2px solid var(--copper);
+    box-shadow: inset 0 0 0 1px var(--oak-outline);
+    display: grid; place-items: center; padding: 2px;
+  }
+  .crest-frame img { width: 26px; height: 26px; image-rendering: pixelated; }
+  .brand-title { font-size: 14px; font-weight: 800; letter-spacing: 0.4px; color: #ffefc8; }
+  .brand-sub { font-size: 11px; color: #e2c99d; }
+
+  .scene-switcher { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .scene-btn {
+    cursor: pointer; border: 2px solid var(--oak-outline);
+    background: linear-gradient(180deg, #5d3e27 0%, #3d2617 100%);
+    box-shadow: inset 0 1px 0 var(--oak-hi);
+    color: #f3e4c6; font-size: 12px; font-weight: 700;
+    padding: 6px 11px; transition: transform 0.08s ease, background 0.12s ease;
+    display: inline-flex; align-items: center; gap: 5px;
+  }
+  .scene-btn:hover { background: linear-gradient(180deg, #744e32 0%, #4e311e 100%); color: #fff; }
+  .scene-btn.active {
+    background: linear-gradient(180deg, var(--vellum-sel) 0%, #dfba69 100%);
+    color: var(--ink); border-color: var(--copper-dark);
+    box-shadow: inset 0 2px 0 #fff7db, 0 0 0 1px var(--copper-hi);
+  }
+
+  .top-right-tools { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .copy-toggle {
+    cursor: pointer; border: 2px solid var(--copper-dark);
+    background: linear-gradient(180deg, #f3e8cf 0%, #e1cfa5 100%);
+    color: var(--ink); font-size: 12px; font-weight: 800;
+    padding: 5px 10px; display: inline-flex; align-items: center; gap: 6px;
+    box-shadow: inset 0 1px 0 #fffdf5;
+  }
+  .copy-toggle.old-mode {
+    background: linear-gradient(180deg, #3c4d52 0%, #263338 100%);
+    color: #bfe8f2; border-color: #141d20;
+    box-shadow: inset 0 1px 0 #668088;
+  }
+  .stat-chip {
+    background: rgba(22,14,8,0.58); border: 1px solid var(--oak-hi);
+    padding: 4px 8px; font-size: 12px; color: #f6e7c6; font-family: Consolas, monospace;
+  }
+
+  /* Toast positioned safely top-center below header */
+  .toast-host {
+    position: fixed; top: 76px; left: 50%; transform: translateX(-50%);
+    z-index: 90; pointer-events: none; max-width: min(640px, 90vw);
+  }
+  .toast {
+    background: var(--oak-dark); color: #fff5df;
+    border: 2px solid var(--copper);
+    box-shadow: 0 6px 20px rgba(0,0,0,0.45), inset 0 1px 0 var(--copper-hi);
+    padding: 8px 16px; font-size: 13px; font-weight: 700;
+    opacity: 0; transform: translateY(-8px); transition: all 0.2s ease;
+  }
+  .toast.show { opacity: 1; transform: translateY(0); }
+  .toast.danger { border-color: var(--bar-red); background: #3b1310; color: #ffd9d5; }
+
+  /* Reusable Oak Panel (exact OakTheme.java look!) */
+  .oak-panel {
+    position: relative;
+    background: var(--vellum);
+    border: 4px solid var(--oak-mid);
+    outline: 2px solid var(--oak-outline);
+    box-shadow:
+      inset 0 0 0 2px var(--oak-light),
+      inset 0 0 0 4px var(--border-dark),
+      0 12px 28px rgba(16,10,6,0.52);
+  }
+  /* 4 hammered copper rivets */
+  .oak-panel::before, .oak-panel::after {
+    content: ""; position: absolute; left: 5px; right: 5px; height: 6px; pointer-events: none; z-index: 4;
+    background:
+      radial-gradient(circle 3px at 3px 3px, var(--copper-hi) 0, var(--copper) 60%, var(--copper-dark) 100%),
+      radial-gradient(circle 3px at calc(100% - 3px) 3px, var(--copper-hi) 0, var(--copper) 60%, var(--copper-dark) 100%);
+  }
+  .oak-panel::before { top: 5px; }
+  .oak-panel::after { bottom: 5px; }
+
+  .oak-header {
+    background: linear-gradient(180deg, var(--oak-light) 0%, var(--oak-mid) 100%);
+    color: #fff4dd; padding: 8px 16px;
+    border-bottom: 2px solid var(--oak-outline);
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+  }
+  .oak-header h2 { margin: 0; font-size: 15px; font-weight: 800; letter-spacing: 0.3px; }
+  .oak-header .sub { font-size: 12px; color: #e7cfa3; }
+
+  .vellum-card {
+    background: var(--vellum-card);
+    border: 2px solid var(--border-warm);
+    box-shadow: inset 0 1px 0 #fffdf6, 0 2px 0 rgba(74,51,33,0.16);
+    padding: 10px 12px;
+  }
+  .vellum-card.warn { background: var(--vellum-warn); border-color: #c26557; }
+  .vellum-card.tip { background: var(--vellum-tip); border-color: #5b9365; }
+  .vellum-card.recess { background: var(--vellum-recess); border-color: var(--slot-shadow); }
+
+  /* Recessed MC inventory slot */
+  .mc-slot {
+    display: inline-flex; align-items: center; gap: 6px;
+    background: var(--slot-bg);
+    border-top: 2px solid var(--slot-shadow); border-left: 2px solid var(--slot-shadow);
+    border-right: 2px solid var(--slot-hi); border-bottom: 2px solid var(--slot-hi);
+    padding: 4px 8px; font-size: 12px; font-weight: 700; color: var(--ink);
+  }
+
+  /* Pixel stepped bar */
+  .px-bar {
+    height: 12px; background: var(--bar-track); border: 2px solid var(--oak-outline);
+    position: relative; overflow: hidden;
+  }
+  .px-bar-fill {
+    height: 100%; transition: width 0.25s ease;
+    background-image: repeating-linear-gradient(90deg, rgba(255,255,255,0.22) 0 8px, transparent 8px 10px);
+  }
+  .px-bar-fill.green { background-color: var(--bar-green); }
+  .px-bar-fill.gold { background-color: var(--bar-gold); }
+  .px-bar-fill.red { background-color: var(--bar-red); }
+  .px-bar-fill.sky { background-color: var(--bar-sky); }
+
+  /* Oak buttons */
+  .btn {
+    cursor: pointer; font-family: inherit; font-weight: 800; font-size: 12px;
+    padding: 7px 12px; border: 2px solid var(--border-dark);
+    background: linear-gradient(180deg, #fffaf0 0%, #e7d8b5 100%);
+    color: var(--ink);
+    box-shadow: inset 0 1px 0 #fff, 0 2px 0 rgba(38,23,14,0.28);
+    transition: transform 0.06s ease, filter 0.1s ease;
+  }
+  .btn:hover:not(:disabled) { filter: brightness(1.06); }
+  .btn:not(.primary):not(.emerald):not(.danger):hover:not(:disabled) { background: linear-gradient(180deg, #fffdf7 0%, #efe0be 100%); }
+  .btn:active:not(:disabled) { transform: translateY(1px); }
+  .btn:disabled { opacity: 0.48; cursor: not-allowed; }
+  .btn.primary {
+    background: linear-gradient(180deg, #e5934c 0%, #c16429 100%);
+    color: #fffaf0; border-color: var(--copper-dark);
+    box-shadow: inset 0 1px 0 var(--copper-hi), 0 2px 0 rgba(38,23,14,0.35);
+  }
+  .btn.emerald {
+    background: linear-gradient(180deg, #49a468 0%, #2d7a49 100%);
+    color: #fff; border-color: #164829;
+  }
+  .btn.danger {
+    background: linear-gradient(180deg, #d1564c 0%, #a53027 100%);
+    color: #fff; border-color: #5e1510;
+  }
+  .btn.sm { padding: 5px 9px; font-size: 11.5px; }
+
+  .pill {
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: 2px 7px; font-size: 11px; font-weight: 800;
+    border: 1px solid var(--border-warm); background: var(--vellum-alt); color: var(--ink-soft);
+  }
+  .pill.green { background: #dff1e1; border-color: #539763; color: var(--ink-emerald); }
+  .pill.gold { background: #fbe9c5; border-color: #c28529; color: var(--ink-gold); }
+  .pill.red { background: #f9dcd8; border-color: #c7534a; color: var(--ink-crimson); }
+  .pill.sky { background: #dcecf8; border-color: #4f88b8; color: var(--ink-sky); }
+
+  /* Workspace container */
+  .stage {
+    padding: 14px 18px; overflow: auto;
+    display: flex; align-items: stretch; justify-content: center;
+  }
+  .scene { display: none; width: 100%; max-width: 1340px; }
+  .scene.active { display: flex; flex-direction: column; gap: 12px; }
+
+  /* SCENE 1: Non-freezing side dialogue */
+  .talk-layout {
+    display: grid; grid-template-columns: 1.15fr 1fr; gap: 16px;
+    flex: 1; min-height: 0; align-items: stretch;
+  }
+  .live-world-card {
+    position: relative; border: 3px solid var(--oak-mid); outline: 2px solid var(--oak-outline);
+    background:
+      linear-gradient(180deg, rgba(114,173,225,0.45) 0%, rgba(164,210,235,0.32) 44%, rgba(97,149,64,0.72) 44%, rgba(72,114,45,0.86) 100%);
+    min-height: 520px; overflow: hidden;
+    display: flex; flex-direction: column; justify-content: space-between; padding: 14px;
+  }
+  .world-banner {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    background: rgba(38,23,14,0.82); color: #fff3da; padding: 7px 12px;
+    border: 2px solid var(--copper); font-size: 12px; font-weight: 700;
+  }
+  .world-actors {
+    position: relative; flex: 1; min-height: 310px;
+  }
+  .actor-pin {
+    position: absolute; cursor: pointer;
+    display: flex; flex-direction: column; align-items: center; gap: 4px;
+    transition: transform 0.14s ease;
+  }
+  .actor-pin:hover { transform: translateY(-4px); }
+  .actor-avatar {
+    width: 52px; height: 52px; display: grid; place-items: center; font-size: 26px;
+    background: var(--vellum-card); border: 3px solid var(--oak-mid);
+    box-shadow: 0 5px 12px rgba(0,0,0,0.42);
+  }
+  .actor-pin.selected .actor-avatar {
+    border-color: var(--copper); background: var(--vellum-sel);
+    box-shadow: 0 0 0 3px var(--copper-hi), 0 6px 14px rgba(0,0,0,0.48);
+  }
+  .actor-tag {
+    background: rgba(28,18,11,0.88); color: #fff4dc; padding: 3px 8px;
+    font-size: 11.5px; font-weight: 800; border: 1px solid var(--copper);
+    white-space: nowrap;
+  }
+  .actor-pin.hostile .actor-avatar { background: #4a1916; border-color: #d14a40; }
+  .actor-pin.hostile .actor-tag { background: #6b1b15; border-color: #ff8e85; }
+
+  .talk-drawer { display: flex; flex-direction: column; overflow: hidden; }
+  .talk-body { padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; overflow-y: auto; flex: 1; }
+  .speech-box {
+    background: var(--vellum-card); border: 2px solid var(--copper);
+    padding: 12px 14px; font-size: 13.5px; line-height: 1.65;
+    box-shadow: inset 0 1px 0 #fff;
+  }
+  .npc-meta-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .topic-list { display: flex; flex-wrap: wrap; gap: 7px; }
+  .memory-list { margin: 0; padding-left: 18px; font-size: 12px; color: var(--ink-soft); line-height: 1.6; }
+
+  /* SCENE 2: Kingdom 8 Tabs + East Field Build */
+  .kingdom-book { flex: 1; display: flex; flex-direction: column; overflow: hidden; min-height: 540px; }
+  .tabs-8 {
+    display: grid; grid-template-columns: repeat(8, 1fr); gap: 4px;
+    padding: 8px 12px 0; background: var(--oak-dark); border-bottom: 3px solid var(--oak-mid);
+  }
+  .tab8-btn {
+    cursor: pointer; border: 2px solid var(--oak-outline); border-bottom: none;
+    background: linear-gradient(180deg, #5a3c26 0%, #3f2818 100%);
+    color: #ead6b0; padding: 7px 6px; font-size: 12px; font-weight: 800;
+    display: flex; align-items: center; justify-content: center; gap: 4px;
+    white-space: nowrap;
+  }
+  .tab8-btn:hover { color: #fff; background: linear-gradient(180deg, #704b30 0%, #4f331f 100%); }
+  .tab8-btn.active {
+    background: var(--vellum); color: var(--ink);
+    border-color: var(--copper-dark);
+    box-shadow: inset 0 2px 0 var(--copper-hi);
+    position: relative; top: 3px; padding-bottom: 10px;
+  }
+  .book-body { padding: 14px 16px; flex: 1; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; }
+
+  .build-grid-layout { display: grid; grid-template-columns: 310px 1fr; gap: 14px; align-items: start; }
+  .bp-item {
+    cursor: pointer; padding: 9px 10px; margin-bottom: 8px;
+    background: var(--vellum-card); border: 2px solid var(--border-warm);
+    transition: background 0.1s;
+  }
+  .bp-item:hover { background: var(--vellum-hover); }
+  .bp-item.active { background: var(--vellum-sel); border-color: var(--copper-dark); box-shadow: inset 0 0 0 1px var(--copper-hi); }
+
+  .east-field-map {
+    display: grid; grid-template-columns: repeat(6, 1fr); gap: 5px;
+    padding: 10px; background: #463322; border: 3px solid var(--oak-outline);
+  }
+  .ef-tile {
+    cursor: pointer; min-height: 62px; padding: 5px;
+    display: flex; flex-direction: column; justify-content: space-between;
+    border: 2px solid rgba(0,0,0,0.35); font-size: 11px; font-weight: 800;
+    transition: transform 0.08s ease;
+    position: relative;
+  }
+  .ef-tile:hover { transform: scale(1.03); z-index: 2; }
+  .ef-tile.open { background: #7eb253; color: #19300e; }
+  .ef-tile.river { background: #4289ba; color: #f2faff; }
+  .ef-tile.farmland { background: #d4aa48; color: #362208; }
+  .ef-tile.private { background: #c57850; color: #fff6ec; }
+  .ef-tile.steep { background: #857e75; color: #f4f1eb; }
+  .ef-tile.unexplored { background: #38443a; color: #c4d0c5; }
+  .ef-tile.road { background: #b8a37c; color: #2d2011; }
+  .ef-tile.oldbarn { background: #8a5e39; color: #fff4df; }
+  .ef-tile.built { background: #f2cf7c; color: #2b1d12; border: 2px solid #91470b; box-shadow: inset 0 0 0 2px #fff6d1; }
+  .ef-tile.selected-ok { outline: 3px solid #29ff78; box-shadow: 0 0 0 2px #0f3a1d; z-index: 3; }
+  .ef-tile.selected-bad { outline: 3px solid #ff4a3f; box-shadow: 0 0 0 2px #470a07; z-index: 3; }
+  .ef-tile small { font-size: 10px; font-weight: 600; opacity: 0.9; }
+
+  .autonomy-row { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+  .auto-card {
+    cursor: pointer; padding: 8px 10px; background: var(--vellum-card);
+    border: 2px solid var(--border-warm); font-size: 12px;
+  }
+  .auto-card.active { background: var(--vellum-sel); border-color: var(--copper-dark); }
+
+  /* SCENE 3: Field Command 3x3 Oak Grid over Live East Gate */
+  .field-stage {
+    position: relative; flex: 1; min-height: 540px;
+    border: 4px solid var(--oak-mid); outline: 2px solid var(--oak-outline);
+    background:
+      linear-gradient(180deg, #69a2d8 0%, #9ac9ea 35%, #739e4c 35%, #5b863a 68%, #4b702f 100%);
+    overflow: hidden; display: flex; flex-direction: column; justify-content: space-between;
+    padding: 12px 14px;
+  }
+  .gate-river {
+    position: absolute; top: 35%; bottom: 0; left: 66%; width: 70px;
+    background: linear-gradient(90deg, #2d6f9e, #4897cc, #2d6f9e);
+    border-left: 4px solid #7d6b4d; border-right: 4px solid #7d6b4d;
+    pointer-events: none;
+  }
+  .gate-bridge {
+    position: absolute; top: 53%; left: 63%; width: 112px; height: 48px;
+    background: repeating-linear-gradient(90deg, #8b5d36 0 12px, #684223 12px 15px);
+    border-top: 3px solid #3c2412; border-bottom: 3px solid #3c2412;
+    pointer-events: none;
+  }
+  .gate-wall {
+    position: absolute; top: 20%; left: 4%; width: 150px; height: 150px;
+    background: repeating-linear-gradient(0deg, #847e75 0 24px, #6e6860 24px 26px);
+    border: 4px solid #3c3833; pointer-events: none;
+    box-shadow: inset 0 0 0 6px rgba(0,0,0,0.12);
+  }
+  .gate-arch {
+    position: absolute; bottom: 0; left: 46px; width: 52px; height: 68px;
+    background: #231810; border: 4px solid #533621; border-bottom: none;
+  }
+  .squad-marker {
+    position: absolute; z-index: 3; transition: left 0.45s ease, top 0.45s ease;
+    display: flex; align-items: center; gap: 5px;
+    background: rgba(34,21,12,0.9); color: #fff4db;
+    border: 2px solid var(--copper); padding: 4px 8px; font-size: 11.5px; font-weight: 800;
+    box-shadow: 0 4px 10px rgba(0,0,0,0.45);
+    pointer-events: none;
+  }
+  .squad-marker.selected { border-color: #79f2a3; box-shadow: 0 0 0 2px #1c6b3b, 0 4px 12px rgba(0,0,0,0.5); }
+
+  .squad-bar {
+    position: relative; z-index: 6; display: flex; align-items: center; justify-content: space-between;
+    flex-wrap: wrap; gap: 8px;
+    background: rgba(38,23,14,0.92); border: 2px solid var(--copper); padding: 8px 12px;
+  }
+  .squad-pills { display: flex; gap: 6px; flex-wrap: wrap; }
+  .sq-pill {
+    cursor: pointer; padding: 5px 10px; font-size: 12px; font-weight: 800;
+    background: #4e3320; color: #f4e2bf; border: 2px solid #24150c;
+  }
+  .sq-pill.active { background: var(--vellum-sel); color: var(--ink); border-color: var(--copper-hi); }
+
+  .wheel-3x3-wrap {
+    position: relative; z-index: 6; align-self: center;
+    width: min(560px, 94%);
+  }
+  .wheel-3x3 {
+    display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; padding: 12px;
+  }
+  .order-tile {
+    cursor: pointer; text-align: left; padding: 9px 10px;
+    background: var(--vellum-card); border: 2px solid var(--border-dark);
+    box-shadow: inset 0 1px 0 #fff, 0 2px 0 rgba(22,14,8,0.28);
+    transition: transform 0.08s ease, background 0.1s ease;
+  }
+  .order-tile:hover { background: var(--vellum-hover); transform: translateY(-1px); }
+  .order-tile.active {
+    background: var(--vellum-sel); border-color: var(--copper-dark);
+    box-shadow: inset 0 0 0 2px var(--copper-hi);
+  }
+  .order-tile .ot-top { display: flex; align-items: center; justify-content: space-between; font-size: 13px; font-weight: 800; color: var(--ink); }
+  .order-tile .ot-sub { font-size: 11px; color: var(--ink-mute); margin-top: 3px; }
+
+  .receipt-bar {
+    position: relative; z-index: 6;
+    background: var(--vellum); border: 3px solid var(--oak-mid); outline: 2px solid var(--oak-outline);
+    padding: 10px 14px; display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap;
+  }
+
+  /* SCENE 4: Expedition Sandbox + Independent War Declaration + Roll Call */
+  .exp-layout { display: grid; grid-template-columns: 1.05fr 1fr; gap: 14px; flex: 1; }
+  .war-map-box {
+    position: relative; height: 255px; overflow: hidden;
+    border: 3px solid var(--oak-mid); background: #d6c39b;
+  }
+  .war-map-box img.map-bg { width: 100%; height: 100%; object-fit: cover; opacity: 0.92; display: block; }
+  .map-pin {
+    position: absolute; cursor: pointer; transform: translate(-50%, -50%);
+    background: var(--vellum-card); border: 2px solid var(--oak-dark);
+    padding: 5px 8px; display: flex; align-items: center; gap: 6px;
+    box-shadow: 0 4px 10px rgba(0,0,0,0.42); font-size: 11.5px; font-weight: 800;
+    white-space: nowrap;
+  }
+  .map-pin img { width: 18px; height: 18px; image-rendering: pixelated; }
+  .map-pin.active { background: var(--vellum-sel); border-color: var(--copper-dark); box-shadow: 0 0 0 2px var(--copper-hi), 0 5px 12px rgba(0,0,0,0.5); }
+
+  .branch-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+  .branch-btn {
+    cursor: pointer; text-align: left; padding: 8px 9px;
+    background: var(--vellum-card); border: 2px solid var(--border-warm); font-size: 11.5px;
+  }
+  .branch-btn.active { background: var(--vellum-sel); border-color: var(--copper-dark); }
+  .roster-table { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 6px; }
+  .roster-table th, .roster-table td {
+    padding: 6px 8px; border-bottom: 1px solid var(--border-warm); text-align: left;
+  }
+  .roster-table th { background: var(--vellum-alt); font-weight: 800; }
+
+  /* Independent War Confirmation Modal */
+  .modal-backdrop {
+    position: fixed; inset: 0; z-index: 80; background: rgba(16,10,6,0.68);
+    display: none; place-items: center; padding: 18px;
+  }
+  .modal-backdrop.open { display: grid; }
+  .modal-card { width: min(520px, 95vw); }
+
+  /* Overview / secondary tabs cards */
+  .cards-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; }
+  .cards-2 { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+  .chain-flow { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; }
+  .chain-node { background: var(--vellum-card); border: 2px solid var(--border-warm); padding: 10px; text-align: center; }
+  .chain-node.broken { background: var(--vellum-warn); border-color: var(--bar-red); }
+  .chain-num { font-size: 20px; font-weight: 900; font-family: Consolas, monospace; color: var(--ink-gold); }
+
+  @media (max-width: 1020px) {
+    .talk-layout, .build-grid-layout, .exp-layout { grid-template-columns: 1fr; }
+    .tabs-8 { grid-template-columns: repeat(4, 1fr); }
+    .cards-3, .chain-flow { grid-template-columns: 1fr 1fr; }
+  }
+</style>
+</head>
+<body>
+<div class="mc-world">
+  <div class="mc-clouds"></div>
+  <div class="mc-silhouette"></div>
+</div>
+
+<div class="toast-host"><div id="toast" class="toast"></div></div>
+
+<div class="app">
+  <!-- TOP CARVED OAK HEADER -->
+  <header class="top-oak-bar">
+    <div class="brand-left">
+      <div class="crest-frame"><img id="crestImg" alt="龙冠徽记" /></div>
+      <div>
+        <div class="brand-title">方案 1 · 方块匠作（经典橡木版） <span style="opacity:.75;font-weight:500;">— 直承 v1.2.52 OakTheme</span></div>
+        <div class="brand-sub" id="mottoText">龙翼之下，万家灯火。</div>
+      </div>
+    </div>
+
+    <nav class="scene-switcher" aria-label="P5 四大核心场景">
+      <button class="scene-btn active" data-scene="talk">① 当面交谈</button>
+      <button class="scene-btn" data-scene="kingdom">② 王国 8 入口与东田营建</button>
+      <button class="scene-btn" data-scene="field">③ 阵前军令 3×3 牌阵</button>
+      <button class="scene-btn" data-scene="expedition">④ 远征沙盘与战报</button>
+    </nav>
+
+    <div class="top-right-tools">
+      <span class="stat-chip" id="topStats">🪙420 · 🥖3 · 🪵48 · 🪨32 · 🎒60粮</span>
+      <button id="copyToggle" class="copy-toggle" title="实时切换活人文案与旧式工程师腔">✨ 新版活人文案</button>
+    </div>
+  </header>
+
+  <main class="stage">
+    <!-- ==================== SCENE 1: 当面交谈 ==================== -->
+    <section id="scene-talk" class="scene active">
+      <div class="talk-layout">
+        <div class="live-world-card">
+          <div class="world-banner">
+            <span>☀️ 龙脊城 · 东田与集市现场（交谈绝不冻结 3D 世界，人物照常走动干活）</span>
+            <span class="pill green">实时世界运行中</span>
+          </div>
+
+          <div class="world-actors">
+            <div class="actor-pin selected" data-npc="yueqinghe" style="left:14%; top:34%;">
+              <div class="actor-avatar">🌾</div>
+              <div class="actor-tag">月青禾 · 东田麦农</div>
+            </div>
+            <div class="actor-pin" data-npc="suwanhe" style="left:44%; top:58%;">
+              <div class="actor-avatar">🥖</div>
+              <div class="actor-tag">苏晚禾 · 面包铺店主</div>
+            </div>
+            <div class="actor-pin" data-npc="shiheng" style="left:68%; top:24%;">
+              <div class="actor-avatar">📐</div>
+              <div class="actor-tag">石衡 · 营造官</div>
+            </div>
+            <div class="actor-pin" data-npc="adou" style="left:22%; top:72%;">
+              <div class="actor-avatar">🪁</div>
+              <div class="actor-tag">阿豆 · 西街孩童</div>
+            </div>
+            <div class="actor-pin hostile" id="hostileTestBtn" style="left:74%; top:68%;">
+              <div class="actor-avatar">🐺</div>
+              <div class="actor-tag">绯狼斥候（测试敌对右键）</div>
+            </div>
+          </div>
+
+          <div class="world-banner" style="justify-content:space-between; flex-wrap:wrap;">
+            <span>💡 点场景里的任意镇民直接当面交谈；右键敌对匪徒绝不会弹出暂停窗口。</span>
+            <button class="btn sm danger" id="toggleEmptyBtn">测试：模拟搬空粮仓断供</button>
+          </div>
+        </div>
+
+        <div class="oak-panel talk-drawer">
+          <div class="oak-header">
+            <div>
+              <h2 id="npcNameTitle">月青禾 · 东田麦农</h2>
+              <div class="sub" id="npcLocSub">龙脊城 · 东田水渠边</div>
+            </div>
+            <span class="pill gold" id="npcRelationPill">熟识 · 好感 +18</span>
+          </div>
+
+          <div class="talk-body">
+            <div class="npc-meta-grid">
+              <div class="vellum-card">
+                <div style="font-size:11.5px;color:var(--ink-mute);font-weight:700;margin-bottom:4px;">眼前真状态</div>
+                <div id="npcStatusText" style="font-size:12.5px;font-weight:800;color:var(--ink-crimson);"></div>
+              </div>
+              <div class="vellum-card">
+                <div style="display:flex;justify-content:space-between;font-size:11.5px;font-weight:800;margin-bottom:5px;">
+                  <span>精力体力</span><span id="npcEnergyNum">58%</span>
+                </div>
+                <div class="px-bar"><div id="npcEnergyBar" class="px-bar-fill gold" style="width:58%;"></div></div>
+              </div>
+            </div>
+
+            <div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+              <span class="mc-slot">🎒 随身实存：<span id="npcBagText"></span></span>
+              <span class="mc-slot">🍞 你的背包：热面包 ×<span id="playerBreadCount">3</span></span>
+            </div>
+
+            <div class="speech-box" id="npcSpeechBox"></div>
+
+            <div style="display:flex;flex-wrap:wrap;gap:7px;" id="npcActionBar"></div>
+
+            <div class="vellum-card recess">
+              <div style="font-size:12px;font-weight:800;margin-bottom:5px;color:var(--ink-gold);">📖 他/她记得的真实经历（绝不凭空编造）</div>
+              <ul class="memory-list" id="npcMemoryList"></ul>
+              <div id="npcNextDayBox" style="margin-top:7px;font-size:12px;color:var(--ink-emerald);font-weight:700;"></div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SCENE 2: 王国 8 入口 + 东田营建 ==================== -->
+    <section id="scene-kingdom" class="scene">
+      <div class="oak-panel kingdom-book">
+        <div class="tabs-8" id="tabs8"></div>
+        <div class="book-body" id="kingdomBody"></div>
+      </div>
+    </section>
+
+    <!-- ==================== SCENE 3: 阵前军令 3x3 橡木牌阵 ==================== -->
+    <section id="scene-field" class="scene">
+      <div class="field-stage" id="fieldStage">
+        <div class="gate-wall"><div class="gate-arch"></div></div>
+        <div class="gate-river"></div>
+        <div class="gate-bridge"></div>
+
+        <!-- Dynamic squad tokens -->
+        <div id="squadTokens"></div>
+
+        <div class="squad-bar">
+          <div style="display:flex;align-items:center;gap:8px;flex-wrap:wrap;">
+            <span style="color:#ffefc8;font-size:12.5px;font-weight:800;">⚔️ 点选受令小队：</span>
+            <div class="squad-pills" id="squadPills"></div>
+          </div>
+          <div style="display:flex;gap:7px;align-items:center;">
+            <button class="btn sm" id="toggleLowRationBtn">模拟口粮见底</button>
+            <span class="pill gold" id="fieldRationBadge">随军口粮充足</span>
+          </div>
+        </div>
+
+        <div class="oak-panel wheel-3x3-wrap">
+          <div class="oak-header" style="padding:6px 14px;">
+            <h2>东门阵前军令（经典 3×3 橡木牌阵 · 快捷键 1~9）</h2>
+            <span class="sub" id="fieldSelectedLabel">当前受令：盾卫一队（4 人）</span>
+          </div>
+          <div class="wheel-3x3" id="orderGrid3x3"></div>
+        </div>
+
+        <div class="receipt-bar">
+          <div style="flex:1;min-width:260px;">
+            <div style="font-size:12px;font-weight:800;color:var(--ink-gold);" id="captainVoiceLine"></div>
+            <div style="font-size:13px;font-weight:800;color:var(--ink);margin-top:3px;" id="captainReceiptLine"></div>
+          </div>
+          <span class="pill sky" id="fieldTruthBadge">实报位置 · 绝不假报全员抵达</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== SCENE 4: 远征沙盘与独立宣战战报 ==================== -->
+    <section id="scene-expedition" class="scene">
+      <div class="exp-layout">
+        <div class="oak-panel" style="display:flex;flex-direction:column;overflow:hidden;">
+          <div class="oak-header">
+            <h2>北境远征沙盘（选目标 · 分留守 · 核口粮）</h2>
+            <span class="sub" id="diplomacyStateBadge">金穗王国：中立通商</span>
+          </div>
+          <div style="padding:12px 14px;display:flex;flex-direction:column;gap:10px;overflow-y:auto;">
+            <div class="war-map-box">
+              <img class="map-bg" id="warMapImg" alt="北境战区图" />
+              <button class="map-pin active" data-target="orangebay" style="left:26%; top:34%;">
+                <img id="pinSealOrange" alt="" /> 橙湾枫田 · 本国驰援
+              </button>
+              <button class="map-pin" data-target="wolfcamp" style="left:66%; top:24%;">
+                <img id="pinSealWolf" alt="" /> 狼牙营地 · 匪寨讨伐
+              </button>
+              <button class="map-pin" data-target="wheatford" style="left:64%; top:72%;">
+                <img id="pinSealWheat" alt="" /> 麦溪渡 · 金穗王国
+              </button>
+            </div>
+
+            <div class="vellum-card" id="targetDetailCard"></div>
+
+            <div class="vellum-card recess">
+              <div style="font-size:12px;font-weight:800;margin-bottom:7px;">指挥方式与留守安排</div>
+              <div style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:8px;">
+                <button class="btn sm primary" id="cmdRoyalBtn">👑 国王亲征（你亲自带队）</button>
+                <button class="btn sm" id="cmdDelegateBtn">🎖️ 委任队长沈昭出征</button>
+              </div>
+              <div style="display:flex;justify-content:space-between;font-size:12px;font-weight:800;margin-bottom:4px;">
+                <span>出征：盾卫一队 4 人</span>
+                <span style="color:var(--ink-emerald);">城内留守：弓手 3 + 东门 3 = 6 人</span>
+              </div>
+              <div class="px-bar"><div class="px-bar-fill sky" style="width:40%;"></div></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="oak-panel" style="display:flex;flex-direction:column;overflow:hidden;">
+          <div class="oak-header">
+            <h2>军粮核算与逐人点名战报</h2>
+            <span class="sub">军库实存：60 份 · 每人每日 1 份</span>
+          </div>
+          <div style="padding:12px 14px;display:flex;flex-direction:column;gap:10px;overflow-y:auto;">
+            <div class="vellum-card" id="expeditionGateBox"></div>
+
+            <div class="vellum-card recess">
+              <div style="font-size:12px;font-weight:800;margin-bottom:6px;">军粮与战果四分支实测（点击验证精算：60 / 52 / 40 / 43）</div>
+              <div class="branch-grid" id="branchGrid"></div>
+            </div>
+
+            <div class="vellum-card" id="rollCallCard"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- Independent War Declaration Confirmation Modal -->
+<div class="modal-backdrop" id="warModal">
+  <div class="oak-panel modal-card">
+    <div class="oak-header" style="background:linear-gradient(180deg,#8d2d25 0%,#5f1a15 100%);">
+      <h2>📜 独立签发战书确认 — 对金穗王国宣战</h2>
+    </div>
+    <div style="padding:14px 16px;display:flex;flex-direction:column;gap:10px;">
+      <div class="vellum-card warn" id="warModalLead" style="font-size:13px;line-height:1.65;font-weight:700;"></div>
+      <div class="vellum-card" style="font-size:12px;line-height:1.65;">
+        <div><strong>• 商路影响：</strong>清溪下游粮市立即中断，过往商队停发。</div>
+        <div><strong>• 反攻风险：</strong>金穗守备营 2 日内可能顺溪反攻龙脊城东田，请留足守军。</div>
+        <div><strong>• 发兵独立：</strong>盖印后仅正式进入交战状态，<strong>不会自动派兵</strong>，请回到军事沙盘另行点兵。</div>
+      </div>
+      <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:4px;">
+        <button class="btn" id="cancelWarBtn">暂不宣战，再想想</button>
+        <button class="btn danger" id="confirmWarBtn">🔥 盖下王印，正式宣战</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="p5-data.js"></script>
+<script>
+(function () {
+  const D = window.P5_DATA;
+  const S = {
+    scene: "talk",
+    oldCopy: false,
+    npcId: "yueqinghe",
+    npcFed: false,
+    npcLastReply: null,
+    kingdomTab: "build",
+    bpId: "granary",
+    selectedTile: "1-3",
+    rotation: 0,
+    buildStage: "idle", // idle | reserved | partial | built
+    wood: D.initialState.wood,
+    stone: D.initialState.stone,
+    treasury: D.initialState.treasury,
+    playerBread: D.initialState.playerBread,
+    shopBread: D.initialState.shopBread,
+    granaryEmpty: false,
+    autonomy: "direct",
+    selectedSquads: new Set(["shield"]),
+    activeOrder: "move",
+    lowRation: false,
+    targetId: "orangebay",
+    commandMode: "royal",
+    warDeclared: false,
+    dispatched: false,
+    branchId: "victory_injured"
+  };
+
+  const t = (obj) => (typeof obj === "string" ? obj : (S.oldCopy ? obj.old : obj.human));
+  const dirs = ["朝北 ↑", "朝东 →", "朝南 ↓", "朝西 ←"];
+
+  let toastTimer = null;
+  function showToast(msg, danger) {
+    const el = document.getElementById("toast");
+    el.textContent = msg;
+    el.className = "toast show" + (danger ? " danger" : "");
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => el.classList.remove("show"), 3200);
+  }
+
+  function updateHeader() {
+    document.getElementById("crestImg").src = D.meta.crest;
+    document.getElementById("mottoText").textContent = t(D.meta.motto);
+    const activeBranch = D.expeditionBranches.find(b => b.id === S.branchId);
+    const remainRation = S.dispatched ? activeBranch.remain : D.initialState.armyRations;
+    document.getElementById("topStats").textContent =
+      `🪙${S.treasury} · 🥖${S.playerBread} · 🪵${S.wood} · 🪨${S.stone} · 🎒${remainRation}粮`;
+    const btn = document.getElementById("copyToggle");
+    btn.textContent = S.oldCopy ? "🤖 当前：旧式工程师腔" : "✨ 当前：新版活人文案";
+    btn.classList.toggle("old-mode", S.oldCopy);
+  }
+
+  function switchScene(name) {
+    S.scene = name;
+    document.querySelectorAll(".scene").forEach(el => el.classList.toggle("active", el.id === "scene-" + name));
+    document.querySelectorAll(".scene-btn").forEach(b => b.classList.toggle("active", b.dataset.scene === name));
+    renderAll();
+  }
+
+  /* ==================== SCENE 1: TALK ==================== */
+  function renderTalk() {
+    const npc = D.npcs.find(n => n.id === S.npcId);
+    document.querySelectorAll(".actor-pin[data-npc]").forEach(el => {
+      el.classList.toggle("selected", el.dataset.npc === S.npcId);
+    });
+    document.getElementById("npcNameTitle").textContent = `${npc.avatar} ${npc.name} · ${npc.role}`;
+    document.getElementById("npcLocSub").textContent = npc.location;
+    document.getElementById("npcRelationPill").textContent = npc.relation + (S.npcFed && npc.id === "yueqinghe" ? "（昨日受惠）" : "");
+
+    const energy = (npc.id === "yueqinghe" && S.npcFed) ? 86 : npc.energy;
+    document.getElementById("npcEnergyNum").textContent = energy + "%";
+    const bar = document.getElementById("npcEnergyBar");
+    bar.style.width = energy + "%";
+    bar.className = "px-bar-fill " + (energy >= 75 ? "green" : "gold");
+
+    let statusStr = t(npc.status);
+    if (S.granaryEmpty && (npc.id === "yueqinghe" || npc.id === "suwanhe")) {
+      statusStr = S.oldCopy ? "异常：粮仓实存归零，链路中断" : "粮仓见底 · 炉火已停！";
+    } else if (S.buildStage === "built" && npc.id === "yueqinghe") {
+      statusStr = S.oldCopy ? "正常：新粮仓就近收储生效" : "东田新仓已起 · 干劲十足";
+    }
+    document.getElementById("npcStatusText").textContent = statusStr;
+    document.getElementById("npcStatusText").style.color =
+      (S.granaryEmpty && (npc.id === "yueqinghe" || npc.id === "suwanhe")) ? "var(--ink-crimson)" :
+      (S.buildStage === "built" && npc.id === "yueqinghe" ? "var(--ink-emerald)" : "var(--ink)");
+
+    document.getElementById("npcBagText").textContent =
+      npc.id === "suwanhe" ? `柜台现烤面包 ${S.granaryEmpty ? 1 : S.shopBread} 批` :
+      (npc.id === "yueqinghe" && S.npcFed ? "小麦 16 捆 · 刚吃完热面包" : npc.bag);
+    document.getElementById("playerBreadCount").textContent = S.playerBread;
+
+    let speech = S.npcLastReply ? t(S.npcLastReply) : t(npc.greeting);
+    if (!S.npcLastReply) {
+      if (S.granaryEmpty && npc.greetingAfterEmpty) speech = t(npc.greetingAfterEmpty);
+      else if (S.buildStage === "built" && npc.greetingAfterGranary) speech = t(npc.greetingAfterGranary);
+    }
+    document.getElementById("npcSpeechBox").textContent = `「${speech}」`;
+
+    const actionBar = document.getElementById("npcActionBar");
+    actionBar.innerHTML = "";
+
+    if (npc.id === "yueqinghe") {
+      const feedBtn = document.createElement("button");
+      feedBtn.className = "btn primary";
+      feedBtn.disabled = S.npcFed || S.playerBread <= 0;
+      feedBtn.textContent = S.npcFed ? "✅ 已递热面包（精力 +28%）" : `🍞 递一块热面包（实扣包内 1 个）`;
+      feedBtn.onclick = () => {
+        if (S.playerBread <= 0) return;
+        S.playerBread -= 1;
+        S.npcFed = true;
+        S.npcLastReply = npc.giftReply;
+        showToast(S.oldCopy ? "事务完成：已实扣面包 ×1 并更新实体记忆。" : "月青禾接过热面包啃了两口，精神立刻好了许多！");
+        renderAll();
+      };
+      actionBar.appendChild(feedBtn);
+    }
+
+    if (npc.canBuyBread) {
+      const buyBtn = document.createElement("button");
+      buyBtn.className = "btn emerald";
+      const avail = S.granaryEmpty ? 1 : S.shopBread;
+      buyBtn.disabled = avail <= 0 || S.treasury < npc.breadPrice;
+      buyBtn.textContent = `🥖 买 1 份热面包（${npc.breadPrice} 银币 · 剩 ${avail} 批）`;
+      buyBtn.onclick = () => {
+        if (S.granaryEmpty) {
+          showToast(S.oldCopy ? "库存临界：仅余存货，原料链已断开。" : "炉子凉了，这是昨晚留的最后一块热面包！", true);
+          return;
+        }
+        S.treasury -= npc.breadPrice;
+        S.shopBread -= 1;
+        S.playerBread += 1;
+        showToast(S.oldCopy ? "交易成功：扣除 4 银币，背包面包 +1。" : "买到一块刚出炉的大麦面包！口袋里沉甸甸的。");
+        renderAll();
+      };
+      actionBar.appendChild(buyBtn);
+    }
+
+    npc.topics.forEach(tp => {
+      const b = document.createElement("button");
+      b.className = "btn";
+      b.textContent = "💬 " + t(tp.label);
+      b.onclick = () => {
+        S.npcLastReply = tp.reply;
+        renderTalk();
+      };
+      actionBar.appendChild(b);
+
+      if (tp.actionHint) {
+        const jump = document.createElement("button");
+        jump.className = "btn primary";
+        jump.textContent = "➡️ " + tp.actionHint;
+        jump.onclick = () => {
+          if (tp.actionHint.includes("选址")) { S.kingdomTab = "build"; switchScene("kingdom"); }
+          else switchScene("expedition");
+        };
+        actionBar.appendChild(jump);
+      }
+    });
+
+    const memList = document.getElementById("npcMemoryList");
+    const mems = [...npc.memories];
+    if (npc.id === "yueqinghe" && S.npcFed) mems.unshift("陛下今天在东田亲手递来一块热面包");
+    if (npc.id === "yueqinghe" && S.buildStage === "built") mems.unshift("东田边上修起了敞亮的新粮仓，运麦省了大半力气");
+    if (S.granaryEmpty && (npc.id === "yueqinghe" || npc.id === "suwanhe")) mems.unshift("大粮仓今早空了，面包房被迫停炉");
+    memList.innerHTML = mems.map(m => `<li>${m}</li>`).join("");
+
+    document.getElementById("npcNextDayBox").textContent =
+      (npc.id === "yueqinghe" && S.npcFed) ? t(npc.nextDayPreview) : "";
+
+    const emptyBtn = document.getElementById("toggleEmptyBtn");
+    emptyBtn.textContent = S.granaryEmpty ? "恢复：补满粮仓小麦" : "测试：模拟搬空粮仓断供";
+  }
+
+  /* ==================== SCENE 2: KINGDOM 8 TABS + BUILD ==================== */
+  function renderKingdom() {
+    const tabsEl = document.getElementById("tabs8");
+    tabsEl.innerHTML = D.navTabs.map(tab => `
+      <button class="tab8-btn ${S.kingdomTab === tab.id ? "active" : ""}" data-ktab="${tab.id}">
+        <span>${tab.icon}</span><span>${S.oldCopy ? tab.oldLabel.slice(0, 4) : tab.label}</span>
+      </button>
+    `).join("");
+    tabsEl.querySelectorAll(".tab8-btn").forEach(btn => {
+      btn.onclick = () => { S.kingdomTab = btn.dataset.ktab; renderKingdom(); };
+    });
+
+    const tabObj = D.navTabs.find(x => x.id === S.kingdomTab);
+    const body = document.getElementById("kingdomBody");
+
+    if (S.kingdomTab === "build") {
+      renderBuildTab(body, tabObj);
+      return;
+    }
+
+    let extraHtml = "";
+    if (S.kingdomTab === "overview") {
+      extraHtml = `
+        <div class="cards-3">
+          <div class="vellum-card ${S.buildStage === "built" ? "tip" : "warn"}">
+            <div style="font-weight:800;margin-bottom:5px;">🌾 东田收麦堵点</div>
+            <div style="font-size:12.5px;line-height:1.6;">${S.buildStage === "built" ? "东田新粮仓已落成！麦农送麦不再绕河。" : "月青禾等 4 名麦农满袋停工，旧粮仓隔着清溪河太远。"}</div>
+            <button class="btn sm primary" style="margin-top:8px;" onclick="window.__goTab('build')">去东田选址建仓</button>
+          </div>
+          <div class="vellum-card ${S.granaryEmpty ? "warn" : ""}">
+            <div style="font-weight:800;margin-bottom:5px;">🥖 城南面包铺货架</div>
+            <div style="font-size:12.5px;line-height:1.6;">${S.granaryEmpty ? "大粮仓被搬空，磨坊无麦可磨，面包铺已停炉！" : `现烤热面包柜上实存 ${S.shopBread} 批，炉火正旺。`}</div>
+            <button class="btn sm" style="margin-top:8px;" onclick="window.__goTab('economy')">查四环实存粮链</button>
+          </div>
+          <div class="vellum-card">
+            <div style="font-weight:800;margin-bottom:5px;">⚔️ 橙湾枫田求援急报</div>
+            <div style="font-size:12.5px;line-height:1.6;">狼牙匪徒逼近北境枫田，东门盾卫 4 人、弓手 3 人随时可出击。</div>
+            <button class="btn sm primary" style="margin-top:8px;" onclick="window.__goScene('expedition')">打开远征沙盘</button>
+          </div>
+        </div>`;
+    } else if (S.kingdomTab === "economy") {
+      const broken = S.granaryEmpty;
+      extraHtml = `
+        <div class="chain-flow">
+          <div class="chain-node"><div>🌾 东田麦堆</div><div class="chain-num">${D.initialState.wheatField}</div><div style="font-size:11px;color:var(--ink-mute);">实存小麦捆</div></div>
+          <div class="chain-node ${broken ? "broken" : ""}"><div>🏚️ 城内粮仓箱</div><div class="chain-num">${broken ? 0 : (S.buildStage === "built" ? 42 : D.initialState.granaryWheat)}</div><div style="font-size:11px;color:var(--ink-mute);">${broken ? "已搬空！断供源头" : "箱内真实存粮"}</div></div>
+          <div class="chain-node ${broken ? "broken" : ""}"><div>⚙️ 溪畔石磨坊</div><div class="chain-num">${broken ? 0 : D.initialState.millFlour}</div><div style="font-size:11px;color:var(--ink-mute);">${broken ? "无麦可磨停工" : "现磨雪白面粉"}</div></div>
+          <div class="chain-node ${broken ? "broken" : ""}"><div>🥖 城南面包铺</div><div class="chain-num">${broken ? 1 : S.shopBread}</div><div style="font-size:11px;color:var(--ink-mute);">${broken ? "炉凉仅余昨夜存货" : "柜台可售热面包"}</div></div>
+        </div>
+        <div class="vellum-card recess" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+          <span style="font-size:12.5px;font-weight:700;">国库现银 <strong>${S.treasury} 银币</strong> · ${S.oldCopy ? "有自定义数据的钱币不计入可用余额。" : "商铺只收标准铸币，每笔进出都有账可查。"}</span>
+          <button class="btn sm danger" onclick="window.__toggleEmpty()">${S.granaryEmpty ? "补回粮仓小麦" : "一键模拟搬空粮仓"}</button>
+        </div>`;
+    } else if (S.kingdomTab === "map") {
+      extraHtml = `
+        <div class="vellum-card" style="padding:10px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+            <strong>北境大舆图（点击橙湾 / 狼牙 / 麦溪渡可进远征沙盘）</strong>
+            <span class="pill green">顶部罗盘已就绪</span>
+          </div>
+          <img src="${D.meta.worldMap}" alt="北境舆图" style="width:100%;max-height:330px;object-fit:cover;border:2px solid var(--oak-mid);" />
+        </div>`;
+    } else if (S.kingdomTab === "people") {
+      extraHtml = `<div class="cards-2">${D.npcs.map(n => `
+        <div class="vellum-card" style="display:flex;justify-content:space-between;align-items:center;gap:10px;">
+          <div>
+            <div style="font-weight:800;font-size:13.5px;">${n.avatar} ${n.name} <span class="pill">${n.role}</span></div>
+            <div style="font-size:12px;color:var(--ink-soft);margin-top:4px;">${n.location} · ${t(n.status)}</div>
+          </div>
+          <button class="btn sm primary" onclick="window.__talkTo('${n.id}')">当面找他</button>
+        </div>`).join("")}</div>`;
+    } else if (S.kingdomTab === "military") {
+      extraHtml = `
+        <div class="cards-2">
+          <div class="vellum-card">
+            <h3 style="margin:0 0 6px;font-size:14px;">🛡️ 东门阵前实兵（10 人）</h3>
+            <p style="font-size:12.5px;margin:0 0 8px;">盾卫一队 4 人（何川）· 弓手一队 3 人（陈岳）· 东门常备哨 3 人（留守城门）</p>
+            <button class="btn primary" onclick="window.__goScene('field')">进入阵前 3×3 军令牌阵</button>
+          </div>
+          <div class="vellum-card">
+            <h3 style="margin:0 0 6px;font-size:14px;">🗺️ 北境远征筹划</h3>
+            <p style="font-size:12.5px;margin:0 0 8px;">军库实存 60 份军粮，当前可随时驰援橙湾枫田或讨伐狼牙营地。</p>
+            <button class="btn primary" onclick="window.__goScene('expedition')">打开远征沙盘与战报</button>
+          </div>
+        </div>`;
+    } else if (S.kingdomTab === "diplomacy") {
+      extraHtml = `
+        <div class="vellum-card ${S.warDeclared ? "warn" : ""}" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:10px;">
+          <div style="display:flex;align-items:center;gap:10px;">
+            <img src="${D.meta.seals.goldgrain}" alt="金穗徽记" style="width:36px;height:36px;image-rendering:pixelated;border:2px solid var(--oak-mid);" />
+            <div>
+              <div style="font-weight:800;font-size:14px;">金穗王国（麦溪渡） <span class="pill ${S.warDeclared ? "red" : "green"}">${S.warDeclared ? "正式交战中" : "中立通商"}</span></div>
+              <div style="font-size:12px;color:var(--ink-soft);margin-top:3px;">${S.oldCopy ? "宣战独立确认，不自动派兵；仅存档主人可执王印。" : "下了战书就会正式开战（还没发兵，点兵另行签发）。"}</div>
+            </div>
+          </div>
+          <button class="btn ${S.warDeclared ? "" : "danger"}" onclick="window.__openWarModal()" ${S.warDeclared ? "disabled" : ""}>${S.warDeclared ? "已签发战书" : "📜 签发独立宣战书"}</button>
+        </div>`;
+    } else {
+      extraHtml = `
+        <div class="vellum-card">
+          <div style="font-weight:800;font-size:14px;margin-bottom:6px;">🏰 龙冠王朝纪事</div>
+          <div style="font-size:12.5px;line-height:1.8;">
+            • 第 1 日：荒野立起龙冠王旗，定都龙脊城。<br/>
+            • 第 14 日：城内人口 42 人，国库现银 ${S.treasury} 银币，国训「${t(D.meta.motto)}」。<br/>
+            ${S.buildStage === "built" ? "• 今日新记：亲笔盖印修成东田大粮仓，麦农再不用背袋过河。<br/>" : ""}
+            ${S.warDeclared ? "• 今日新记：向金穗王国正式递交战书。<br/>" : ""}
+          </div>
+        </div>`;
+    }
+
+    body.innerHTML = `
+      <div class="vellum-card recess" style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+        <div>
+          <div style="font-size:15px;font-weight:900;">${tabObj.icon} ${t(tabObj.title)}</div>
+          <div style="font-size:12.5px;color:var(--ink-soft);margin-top:3px;">${t(tabObj.lead)}</div>
+        </div>
+        <span class="pill gold">8 大一级入口统一归档</span>
+      </div>
+      ${extraHtml}
+    `;
+  }
+
+  function renderBuildTab(body, tabObj) {
+    const bp = D.blueprints.find(b => b.id === S.bpId);
+    const tile = D.eastFieldGrid.find(g => g.id === S.selectedTile);
+    const canPlace = tile.type === "open" && S.buildStage === "idle";
+    const conflictObj = D.tileConflicts[tile.type];
+
+    let statusBanner = "";
+    if (S.buildStage === "idle") {
+      if (tile.type === "open") {
+        statusBanner = S.oldCopy
+          ? `校验通过 [${tile.label}]：预览不消耗材料，盖印后按实存预留木 ${bp.wood}、石 ${bp.stone}。`
+          : `✅ 落点合适（${tile.label} · ${dirs[S.rotation]}）：现在只是摆着看样子，不扣料；点「盖印动工」才会去仓库领 ${bp.wood} 木、${bp.stone} 石。`;
+      } else {
+        statusBanner = "⛔ " + t(conflictObj);
+      }
+    } else if (S.buildStage === "reserved") {
+      statusBanner = S.oldCopy
+        ? `工地状态：已预留木 ${bp.wood} 石 ${bp.stone}（当前库余 木${S.wood} / 石${S.stone}），未施工可全额退料。`
+        : `🪵 蓝图已盖印！仓库已划出 ${bp.wood} 木、${bp.stone} 石（库余 木 ${S.wood} / 石 ${S.stone}）。还没动土，此时撤令能原数退回 48 木 32 石！`;
+    } else if (S.buildStage === "partial") {
+      statusBanner = S.oldCopy
+        ? `施工进度 60%（已消耗 ${bp.partialWoodUsed} 木 ${bp.partialStoneUsed} 石），半途撤令将退还剩余未用料。`
+        : `🔨 工匠砌到 60% 啦（已用掉 ${bp.partialWoodUsed} 木、${bp.partialStoneUsed} 石）！若此刻半途撤令，未用的 ${bp.wood - bp.partialWoodUsed} 木、${bp.stone - bp.partialStoneUsed} 石会退回仓库（变成 38 木 27 石），已砌地基留在原地。`;
+    } else {
+      statusBanner = S.oldCopy
+        ? `建筑已竣工，东田小麦投递路径距离已重新计算。`
+        : `🎉 东田新${bp.name}完工验收啦！月青禾不用再背麦过河，快切回「① 当面交谈」听听她怎么夸你！`;
+    }
+
+    body.innerHTML = `
+      <div class="vellum-card recess" style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+        <div>
+          <div style="font-size:15px;font-weight:900;">${tabObj.icon} ${t(tabObj.title)}</div>
+          <div style="font-size:12px;color:var(--ink-soft);margin-top:2px;">${t(tabObj.lead)}</div>
+        </div>
+        <div style="display:flex;gap:8px;">
+          <span class="mc-slot">🪵 木料实存：<strong>${S.wood}</strong></span>
+          <span class="mc-slot">🪨 石料实存：<strong>${S.stone}</strong></span>
+        </div>
+      </div>
+
+      <div class="build-grid-layout">
+        <div>
+          <div style="font-size:12px;font-weight:800;margin-bottom:6px;color:var(--ink-soft);">1. 挑选建筑蓝图</div>
+          ${D.blueprints.map(b => `
+            <div class="bp-item ${S.bpId === b.id ? "active" : ""}" data-bp="${b.id}">
+              <div style="display:flex;justify-content:space-between;font-weight:800;font-size:13px;">
+                <span>${S.oldCopy ? b.oldName : b.name}</span>
+                <span style="color:var(--ink-gold);">🪵${b.wood} 🪨${b.stone}</span>
+              </div>
+              <div style="font-size:11.5px;color:var(--ink-soft);margin-top:4px;line-height:1.5;">${t(b.desc)}</div>
+              <div style="font-size:11px;color:var(--ink-emerald);font-weight:700;margin-top:4px;">✦ ${b.effect}</div>
+            </div>
+          `).join("")}
+
+          <div style="font-size:12px;font-weight:800;margin:10px 0 6px;color:var(--ink-soft);">3. 龙脊城自治档位</div>
+          <div class="autonomy-row">
+            ${D.autonomyTiers.map(a => `
+              <div class="auto-card ${S.autonomy === a.id ? "active" : ""}" data-auto="${a.id}">
+                <div style="font-weight:800;font-size:11.5px;">${S.oldCopy ? a.oldName.slice(0, 6) : a.name}</div>
+              </div>
+            `).join("")}
+          </div>
+          <div class="vellum-card" style="margin-top:6px;font-size:11.5px;line-height:1.55;color:var(--ink-soft);">
+            ${t(D.autonomyTiers.find(a => a.id === S.autonomy).desc)}
+          </div>
+        </div>
+
+        <div style="display:flex;flex-direction:column;gap:10px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
+            <span style="font-size:12px;font-weight:800;color:var(--ink-soft);">2. 点选东田地块（试试点河道、公田、你的私宅箱子或平坦草地）</span>
+            <button class="btn sm" id="rotateBtn">🔄 [R] 旋转朝向（${dirs[S.rotation]}）</button>
+          </div>
+
+          <div class="east-field-map" id="eastFieldGrid">
+            ${D.eastFieldGrid.map(g => {
+              const isSel = g.id === S.selectedTile;
+              const isBuiltHere = S.buildStage === "built" && isSel;
+              let cls = "ef-tile " + (isBuiltHere ? "built" : g.type);
+              if (isSel && S.buildStage !== "built") cls += (g.type === "open" ? " selected-ok" : " selected-bad");
+              return `
+                <div class="${cls}" data-tile="${g.id}">
+                  <div>${isBuiltHere ? "🏠 新" + bp.name : g.label}</div>
+                  <small>${isBuiltHere ? "已落成" : g.sub}</small>
+                </div>`;
+            }).join("")}
+          </div>
+
+          <div class="vellum-card ${tile.type !== "open" && S.buildStage === "idle" ? "warn" : (S.buildStage === "built" ? "tip" : "")}" style="font-size:12.5px;line-height:1.6;font-weight:700;">
+            ${statusBanner}
+          </div>
+
+          <div style="display:flex;gap:8px;flex-wrap:wrap;">
+            ${S.buildStage === "idle" ? `
+              <button class="btn primary" id="sealBuildBtn" ${canPlace ? "" : "disabled"}>🔏 盖印动工（实扣 ${bp.wood} 木 · ${bp.stone} 石）</button>
+            ` : ""}
+            ${S.buildStage === "reserved" ? `
+              <button class="btn emerald" id="advanceBuildBtn">🔨 推进施工至 60%（消耗 ${bp.partialWoodUsed} 木 ${bp.partialStoneUsed} 石）</button>
+              <button class="btn danger" id="cancelUnstartedBtn">↩️ 未动工撤令（全额退回 48木/32石）</button>
+            ` : ""}
+            ${S.buildStage === "partial" ? `
+              <button class="btn emerald" id="finishBuildBtn">🎉 完工验收</button>
+              <button class="btn danger" id="cancelPartialBtn">↩️ 半途撤令（退未用料 → 38木/27石）</button>
+            ` : ""}
+            ${S.buildStage === "built" ? `
+              <button class="btn" id="resetBuildBtn">🔄 重置东田选址演示</button>
+              <button class="btn primary" onclick="window.__talkTo('yueqinghe')">🌾 回去找月青禾听新台词</button>
+            ` : ""}
+          </div>
+        </div>
+      </div>
+    `;
+
+    body.querySelectorAll("[data-bp]").forEach(el => {
+      el.onclick = () => { if (S.buildStage === "idle") { S.bpId = el.dataset.bp; renderKingdom(); } };
+    });
+    body.querySelectorAll("[data-auto]").forEach(el => {
+      el.onclick = () => { S.autonomy = el.dataset.auto; renderKingdom(); };
+    });
+    body.querySelectorAll("[data-tile]").forEach(el => {
+      el.onclick = () => { if (S.buildStage === "idle") { S.selectedTile = el.dataset.tile; renderKingdom(); } };
+    });
+    const rBtn = body.querySelector("#rotateBtn");
+    if (rBtn) rBtn.onclick = () => { S.rotation = (S.rotation + 1) % 4; renderKingdom(); };
+
+    const sealBtn = body.querySelector("#sealBuildBtn");
+    if (sealBtn) sealBtn.onclick = () => {
+      S.wood -= bp.wood; S.stone -= bp.stone; S.buildStage = "reserved";
+      showToast(S.oldCopy ? `已预留木${bp.wood}石${bp.stone}，库余木${S.wood}/石${S.stone}。` : `盖印动工！仓库拨出 ${bp.wood} 木、${bp.stone} 石，工匠这就去领料。`);
+      renderAll();
+    };
+    const advBtn = body.querySelector("#advanceBuildBtn");
+    if (advBtn) advBtn.onclick = () => { S.buildStage = "partial"; renderAll(); };
+    const cuBtn = body.querySelector("#cancelUnstartedBtn");
+    if (cuBtn) cuBtn.onclick = () => {
+      S.wood += bp.wood; S.stone += bp.stone; S.buildStage = "idle";
+      showToast(S.oldCopy ? `取消未施工蓝图，全额回退至木${S.wood}/石${S.stone}。` : `工程已撤回！还没动土，${bp.wood} 木、${bp.stone} 石已原数退回仓库（48/32）。`);
+      renderAll();
+    };
+    const cpBtn = body.querySelector("#cancelPartialBtn");
+    if (cpBtn) cpBtn.onclick = () => {
+      const rw = bp.wood - bp.partialWoodUsed, rs = bp.stone - bp.partialStoneUsed;
+      S.wood += rw; S.stone += rs; S.buildStage = "idle";
+      showToast(S.oldCopy ? `半途取消：退还剩余木${rw}/石${rs}，库余木${S.wood}/石${S.stone}。` : `半途撤令！未用的 ${rw} 木、${rs} 石已退仓（变成 ${S.wood}/${S.stone}），已砌地基留在原地。`);
+      renderAll();
+    };
+    const finBtn = body.querySelector("#finishBuildBtn");
+    if (finBtn) finBtn.onclick = () => {
+      S.buildStage = "built"; S.npcLastReply = null;
+      showToast("🎉 东田新粮仓落成！月青禾和城内实存粮链已同步更新！");
+      renderAll();
+    };
+    const rstBtn = body.querySelector("#resetBuildBtn");
+    if (rstBtn) rstBtn.onclick = () => {
+      S.wood = D.initialState.wood; S.stone = D.initialState.stone; S.buildStage = "idle";
+      renderAll();
+    };
+  }
+
+  /* ==================== SCENE 3: FIELD ORDERS 3x3 ==================== */
+  function renderField() {
+    const pillsEl = document.getElementById("squadPills");
+    pillsEl.innerHTML = D.squads.map(sq => `
+      <button class="sq-pill ${S.selectedSquads.has(sq.id) ? "active" : ""}" data-sq="${sq.id}">
+        ${sq.icon} ${sq.name} (${sq.count}人${sq.garrison ? "·留守" : ""})
+      </button>
+    `).join("") + `<button class="sq-pill" id="selectAllCombatBtn">全部可调兵 (7人)</button>`;
+
+    pillsEl.querySelectorAll("[data-sq]").forEach(b => {
+      b.onclick = () => {
+        const id = b.dataset.sq;
+        if (S.selectedSquads.has(id) && S.selectedSquads.size > 1) S.selectedSquads.delete(id);
+        else S.selectedSquads.add(id);
+        if (id === "gate" && S.selectedSquads.has("gate")) {
+          showToast(S.oldCopy ? "提醒：已选中城防常备单位，调离将降低东门留守。" : "提醒：你点了东门常备哨，调走他们东门就暂时没人值岗了！", true);
+        }
+        renderField();
+      };
+    });
+    document.getElementById("selectAllCombatBtn").onclick = () => {
+      S.selectedSquads = new Set(["shield", "archer"]);
+      renderField();
+    };
+
+    const chosenNames = D.squads.filter(s => S.selectedSquads.has(s.id)).map(s => `${s.name}(${s.count}人)`).join(" + ");
+    document.getElementById("fieldSelectedLabel").textContent = "当前受令：" + chosenNames;
+
+    const grid = document.getElementById("orderGrid3x3");
+    grid.innerHTML = D.fieldOrders.map((ord, idx) => `
+      <button class="order-tile ${S.activeOrder === ord.id ? "active" : ""}" data-ord="${ord.id}">
+        <div class="ot-top"><span>${ord.icon} ${t(ord.label)}</span><span style="font-size:11px;color:var(--ink-mute);">[${idx + 1}]</span></div>
+        <div class="ot-sub">${ord.short}</div>
+      </button>
+    `).join("");
+
+    grid.querySelectorAll("[data-ord]").forEach(btn => {
+      btn.onclick = () => {
+        S.activeOrder = btn.dataset.ord;
+        renderField();
+      };
+    });
+
+    const ord = D.fieldOrders.find(o => o.id === S.activeOrder);
+    // Position markers
+    const tokensEl = document.getElementById("squadTokens");
+    tokensEl.innerHTML = D.squads.map((sq, idx) => {
+      const sel = S.selectedSquads.has(sq.id);
+      const x = sel ? Math.min(84, Math.max(10, ord.targetPos.x + (idx - 0.5) * 6)) : sq.x;
+      const y = sel ? Math.min(72, Math.max(36, ord.targetPos.y + (idx - 0.5) * 5)) : sq.y;
+      return `<div class="squad-marker ${sel ? "selected" : ""}" style="left:${x}%;top:${y}%;">${sq.icon} ${sq.name} · ${sq.captain}</div>`;
+    }).join("");
+
+    document.getElementById("captainVoiceLine").textContent =
+      `📣 队长领命应答：「${t(ord.voice)}」`;
+    document.getElementById("captainReceiptLine").textContent = S.lowRation
+      ? (S.oldCopy ? "警告：随军口粮为 0，移动速率与士气下降，请补给或撤退。" : "⚠️ 何川急报：队里口粮见底了，大伙儿走得吃力，请早点派补给或吹号回撤！")
+      : `📋 实时回执：${t(ord.receipt)}`;
+
+    const rb = document.getElementById("fieldRationBadge");
+    rb.className = "pill " + (S.lowRation ? "red" : "gold");
+    rb.textContent = S.lowRation ? "口粮见底 · 亟待补给" : "随军口粮充足";
+    document.getElementById("toggleLowRationBtn").textContent = S.lowRation ? "恢复口粮充足" : "模拟口粮见底";
+  }
+
+  /* ==================== SCENE 4: EXPEDITION & WAR ==================== */
+  function renderExpedition() {
+    document.getElementById("warMapImg").src = D.meta.worldMap;
+    document.getElementById("pinSealOrange").src = D.meta.seals.dragonhold;
+    document.getElementById("pinSealWolf").src = D.meta.seals.bandit;
+    document.getElementById("pinSealWheat").src = D.meta.seals.goldgrain;
+
+    document.querySelectorAll(".map-pin").forEach(p => {
+      p.classList.toggle("active", p.dataset.target === S.targetId);
+    });
+
+    const target = D.expeditionTargets.find(x => x.id === S.targetId);
+    const totalDays = target.daysOut + target.daysOp + target.daysBack;
+    const needRations = 4 * totalDays;
+    const blockedByWar = target.needsWar && !S.warDeclared;
+
+    document.getElementById("diplomacyStateBadge").textContent =
+      S.warDeclared ? "金穗王国：🔥 正式交战中" : "金穗王国：🤝 中立通商";
+
+    document.getElementById("targetDetailCard").innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+        <div style="display:flex;align-items:center;gap:8px;">
+          <img src="${target.crest}" style="width:26px;height:26px;image-rendering:pixelated;" alt="" />
+          <div>
+            <div style="font-size:14px;font-weight:900;">${target.name} · ${target.faction}</div>
+            <div style="font-size:11.5px;color:var(--ink-mute);">往返行程：去 ${target.daysOut} 日 + 行动 ${target.daysOp} 日 + 返 ${target.daysBack} 日 = ${totalDays} 日</div>
+          </div>
+        </div>
+        <span class="pill ${blockedByWar ? "red" : "green"}">${target.needsWar && S.warDeclared ? "已正式宣战 · 可发兵" : target.tag}</span>
+      </div>
+      <div style="font-size:12.5px;line-height:1.6;margin-top:8px;">${t(target.desc)}</div>
+      <div style="font-size:11.5px;color:var(--ink-crimson);font-weight:700;margin-top:6px;">⚠️ 战况评估：${target.risk}</div>
+    `;
+
+    document.getElementById("cmdRoyalBtn").className = "btn sm " + (S.commandMode === "royal" ? "primary" : "");
+    document.getElementById("cmdDelegateBtn").className = "btn sm " + (S.commandMode === "delegate" ? "primary" : "");
+
+    const gateBox = document.getElementById("expeditionGateBox");
+    if (blockedByWar) {
+      gateBox.className = "vellum-card warn";
+      gateBox.innerHTML = `
+        <div style="font-weight:800;font-size:13px;color:var(--ink-crimson);">🛑 尚未对金穗王国宣战，不能直接点兵出征</div>
+        <div style="font-size:12px;margin:6px 0 9px;line-height:1.55;">
+          ${S.oldCopy ? "依据第 12.5 节：宣战独立确认，不自动派兵。" : "麦溪渡属于中立邻邦金穗王国。必须先签发独立战书，再回来点兵出发。"}
+        </div>
+        <button class="btn danger" id="openWarFromExpBtn">📜 前往外交签发独立战书</button>
+      `;
+      gateBox.querySelector("#openWarFromExpBtn").onclick = openWarModal;
+    } else {
+      gateBox.className = "vellum-card tip";
+      gateBox.innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+          <div>
+            <div style="font-weight:800;font-size:13px;color:var(--ink-emerald);">✅ 军令齐备：${S.commandMode === "royal" ? "国王亲征" : "委任队长沈昭"} → ${target.name}</div>
+            <div style="font-size:12px;margin-top:3px;">出征 4 人 × ${totalDays} 日 = <strong>预计消耗 ${needRations} 份军粮</strong>（军库实存 60 份，余量充足）</div>
+          </div>
+          <button class="btn primary" id="launchExpBtn">${S.dispatched ? "⚔️ 已出征（可切换下方四分支验算）" : "🚩 正式点兵出征"}</button>
+        </div>
+      `;
+      gateBox.querySelector("#launchExpBtn").onclick = () => {
+        S.dispatched = true;
+        showToast(S.oldCopy ? "远征事务已签发，请切换四分支校验口粮结余。" : `点兵出征！4 名盾卫携军粮开赴${target.name}，城内留守 6 人稳固东门。`);
+        renderAll();
+      };
+    }
+
+    const bGrid = document.getElementById("branchGrid");
+    bGrid.innerHTML = D.expeditionBranches.map(b => `
+      <button class="branch-btn ${S.branchId === b.id ? "active" : ""}" data-br="${b.id}">
+        <div style="font-weight:800;">${b.label}</div>
+        <div style="font-size:11px;color:var(--ink-gold);font-family:Consolas,monospace;margin-top:2px;">耗 ${b.cost} 份 → 结余 ${b.remain}/60 份</div>
+      </button>
+    `).join("");
+    bGrid.querySelectorAll("[data-br]").forEach(btn => {
+      btn.onclick = () => { S.branchId = btn.dataset.br; S.dispatched = true; renderAll(); };
+    });
+
+    const br = D.expeditionBranches.find(b => b.id === S.branchId);
+    document.getElementById("rollCallCard").innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:6px;">
+        <strong style="font-size:13px;">📋 归营逐人点名与余粮入库（${br.label}）</strong>
+        <span class="pill gold" style="font-family:Consolas,monospace;">军粮实存：${br.remain} / 60</span>
+      </div>
+      <div style="font-size:12.5px;line-height:1.6;margin:6px 0;">「${t(br.headline)}」</div>
+      <table class="roster-table">
+        <thead><tr><th>姓名</th><th>职别</th><th>状态</th><th>归营记录</th></tr></thead>
+        <tbody>
+          ${br.roster.map(r => `
+            <tr>
+              <td><strong>${r.name}</strong></td>
+              <td>${r.role}</td>
+              <td><span class="pill ${r.tone === "ok" ? "green" : (r.tone === "warn" ? "gold" : "red")}">${r.state}</span></td>
+              <td>${r.note}</td>
+            </tr>
+          `).join("")}
+        </tbody>
+      </table>
+    `;
+  }
+
+  function openWarModal() {
+    document.getElementById("warModalLead").textContent = S.oldCopy
+      ? "确认执行独立宣战事务（金穗王国）？本操作将变更派系关系为 WAR，但不会自动发起远征派兵。"
+      : "陛下请三思：盖下龙冠王印后，便与金穗王国正式开战！这道文书只下战书、不会自动发兵，点兵出征需您另行签发。";
+    document.getElementById("warModal").classList.add("open");
+  }
+
+  function renderAll() {
+    updateHeader();
+    renderTalk();
+    renderKingdom();
+    renderField();
+    renderExpedition();
+  }
+
+  // Global helpers for inline tab jump buttons
+  window.__goTab = (tab) => { S.kingdomTab = tab; switchScene("kingdom"); };
+  window.__goScene = (sc) => switchScene(sc);
+  window.__talkTo = (id) => { S.npcId = id; S.npcLastReply = null; switchScene("talk"); };
+  window.__openWarModal = openWarModal;
+  window.__toggleEmpty = () => {
+    S.granaryEmpty = !S.granaryEmpty;
+    S.npcLastReply = null;
+    showToast(S.granaryEmpty ? "⚠️ 大粮仓已被搬空！石磨坊与城南面包铺同步断供停炉！" : "✅ 粮仓已重新补满小麦，磨坊与面包铺恢复运转。", S.granaryEmpty);
+    renderAll();
+  };
+
+  // Bind static listeners
+  document.querySelectorAll(".scene-btn").forEach(b => b.onclick = () => switchScene(b.dataset.scene));
+  document.getElementById("copyToggle").onclick = () => { S.oldCopy = !S.oldCopy; renderAll(); };
+  document.querySelectorAll(".actor-pin[data-npc]").forEach(el => {
+    el.onclick = () => { S.npcId = el.dataset.npc; S.npcLastReply = null; renderTalk(); };
+  });
+  document.getElementById("hostileTestBtn").onclick = () => {
+    showToast(S.oldCopy ? "交互被拒：目标处于敌对交战状态，未打开对话框且未中断攻击。" : "🐺 绯狼斥候喝骂：「少废话，把钱袋和粮食留下！」（战斗照常进行，绝不弹窗冻结）", true);
+  };
+  document.getElementById("toggleEmptyBtn").onclick = window.__toggleEmpty;
+  document.getElementById("toggleLowRationBtn").onclick = () => { S.lowRation = !S.lowRation; renderField(); };
+  document.querySelectorAll(".map-pin").forEach(p => {
+    p.onclick = () => { S.targetId = p.dataset.target; renderExpedition(); };
+  });
+  document.getElementById("cmdRoyalBtn").onclick = () => { S.commandMode = "royal"; renderExpedition(); };
+  document.getElementById("cmdDelegateBtn").onclick = () => { S.commandMode = "delegate"; renderExpedition(); };
+  document.getElementById("cancelWarBtn").onclick = () => document.getElementById("warModal").classList.remove("open");
+  document.getElementById("confirmWarBtn").onclick = () => {
+    S.warDeclared = true;
+    document.getElementById("warModal").classList.remove("open");
+    showToast(S.oldCopy ? "宣战成功：金穗王国关系已置为交战（未自动派兵）。" : "🔥 战书已发！龙冠与金穗正式开战（尚未发兵，请在沙盘点兵出征）。", true);
+    renderAll();
+  };
+
+  // Keyboard shortcuts [R] rotate & [1]-[9] field orders
+  window.addEventListener("keydown", (e) => {
+    if (S.scene === "kingdom" && S.kingdomTab === "build" && (e.key === "r" || e.key === "R")) {
+      S.rotation = (S.rotation + 1) % 4; renderKingdom();
+    }
+    if (S.scene === "field" && e.key >= "1" && e.key <= "9") {
+      const ord = D.fieldOrders[Number(e.key) - 1];
+      if (ord) { S.activeOrder = ord.id; renderField(); }
+    }
+  });
+
+  renderAll();
+})();
+</script>
+</body>
+</html>

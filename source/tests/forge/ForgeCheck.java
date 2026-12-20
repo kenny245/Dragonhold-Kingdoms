@@ -37,6 +37,19 @@ public final class ForgeCheck {
             if(phase.startsWith("crownPriorMarket"))PriorMarket.run(new Scenario(server,w),phase);
             else if(phase.startsWith("crownTrade"))TradeWorld.run(new Scenario(server,w),phase);
             else switch(phase){
+                case "crownGathering" -> StreetGathering.run(new Scenario(server,w));
+                case "crownWinter" -> LeanSeason.run(new Scenario(server,w));
+                case "crownSharing" -> OneWarehouse.run(new Scenario(server,w));
+                case "living" -> LivingChecks.run(new Scenario(server,w));
+                case "crownMine" -> MineChecks.run(new Scenario(server,w));
+                case "crownHarvest" -> HarvestChecks.run(new Scenario(server,w));
+                case "crownGuild" -> GuildPlay.run(new Scenario(server,w));
+                case "crownFieldStart","crownFieldTravel","crownFieldFinish" -> FarmReturn.run(new Scenario(server,w),phase);
+                case "crownInspect" -> InspectorChecks.run(new Scenario(server,w));
+                case "crownStores" -> ProvisionChecks.run(new Scenario(server,w));
+                case "crownWorks" -> BuildingChecks.run(new Scenario(server,w));
+                case "crownTalk" -> ParleyChecks.run(new Scenario(server,w));
+                case "crownFrontierShift" -> new KeeperShift(new Scenario(server,w)).border();
                 case "discoveries" -> DiscoveryChecks.run(w);
                 case "homeTrade","homeTradeice","homeTradeBack" -> HomeTrade.run(new Scenario(server,w),phase);
                 case "cityAssets" -> CityChecks.assets();
@@ -48,6 +61,10 @@ public final class ForgeCheck {
                 case "crownWrits","crownWritsice" -> new CrownOrders(new Scenario(server,w)).writs();
                 case "crownReview","crownReviewice" -> new CrownOrders(new Scenario(server,w)).review();
                 case "crownService","crownServiceice" -> new CrownOrders(new Scenario(server,w)).service();
+                case "crownArmy","crownArmyice" -> new ArmyWorld(new Scenario(server,w)).field();
+                case "crownMarch","crownMarchice" -> new ArmyWorld(new Scenario(server,w)).march();
+                case "crownPosts" -> new ArmyWorld(new Scenario(server,w)).posts();
+                case "crownDepart","crownReturning","crownHome" -> new ArmyWorld(new Scenario(server,w)).restart(phase);
                 case "crownVacancy","crownDeputy","crownAccession","crownReopen" -> ThroneWorld.run(new Scenario(server,w),phase);
                 case "regicide","regicideice" -> new RegicideWorld(new Scenario(server,w)).cases();
                 case "crownPlayer","crownPlayerice" -> RegicideWorld.player(new Scenario(server,w));

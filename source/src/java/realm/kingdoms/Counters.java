@@ -107,13 +107,56 @@ public final class Counters {
         for(var seat:court.watch.chart.sites)if(seat.key()==0)return HomeCounter.inside(seat,seller.blockPosition());
         return false;
     }
+    /** Trade follows the registered person. Public services still require
+     * their actual facilities. A missing counter never disables a profession. */
+    static Counter personal(Court court,Villager seller){
+        int key=court.map.residence(seller);
+        if(key<0||seller.isTrading()||seller.isBaby())return null;
+        var w=court.watch;
+        var place=court.map.sites.get(key);
+        if(place==null&&key!=0)return null;
+        var pos=assigned(w,key,seller);
+        if(pos!=null&&key!=0){
+            var shop=findResident(w,pos);
+            if(shop!=null&&shop.site()==key&&shop.merchant()==seller)return shop;
+        }
+        int role=Scriptorium.trade(seller.getVillagerData().getProfession());
+        if(role==0)return null;
+        if(seller instanceof Human h&&h.person!=null&&h.person.workplace>0&&w.frontier!=null){
+            var works=w.frontier.buildings;
+            var o=works.book.find(h.person.workplace);
+            if(o!=null&&o.phase==Works.Phase.OPEN&&!o.tampered&&o.site==key&&o.plan().facility.asLong()==h.person.station
+                    &&works.plots.usable(o))role|=o.kind==Works.Kind.SMITH?SMITH:o.kind==Works.Kind.MARKET?FARM:0;
+        }
+        int owner=key==0?0:place.house(),origin=owner;
+        if(key>=Justice.FRONTIER){
+            var town=w.frontier==null?null:w.frontier.sim.town(key-Justice.FRONTIER);
+            if(town==null||town.fallen()||court.stopped(town))return null;
+            origin=town.builder;
+        }
+        return new Counter(key,0,origin,owner,role,seller,null,null,0);
+    }
     static Counter find(ServerPlayer p,BlockPos pos){
         return Watch.loaded(p.getLevel(),pos,0)?findResident(p,pos):null;
     }
     static Counter findResident(ServerPlayer p,BlockPos pos){
         var court=Watch.court(p.level);
         if(court==null)return null;
-        var watch=court.watch;
+        return findResident(court.watch,pos);
+    }
+    static Counter findResident(Watch watch,BlockPos pos){
+        if(watch.frontier!=null){
+            var works=watch.frontier.buildings;
+            for(var o:works.book.orders)if(o.phase==Works.Phase.OPEN&&!o.tampered&&
+                    (o.kind==Works.Kind.MARKET||o.kind==Works.Kind.SMITH)&&o.plan().facility.equals(pos)&&works.plots.usable(o)){
+                for(var who:watch.book.people.at(o.site))if(who.workplace==o.id&&
+                        watch.world.getEntity(who.id) instanceof Human h&&h.resident()&&!h.guard()&&h.isAlive()){
+                    int duty=o.kind==Works.Kind.SMITH?SMITH:FARM;
+                    return new Counter(o.site,0,0,0,duty|Scriptorium.trade(h.getVillagerData().getProfession()),h,null,null,0);
+                }
+                return null;
+            }
+        }
         var site=watch.chart.atChunk(pos.getX()>>4,pos.getZ()>>4);
         if(site!=null)return fixed(watch,site,pos);
         if(watch.frontier!=null)for(var t:watch.frontier.sim.towns){
@@ -135,7 +178,7 @@ public final class Counters {
                 var bed=plan.beds.get(i);
                 if(!job(site,bed).equals(pos))continue;
                 if(!workplace(w,site,bed))return null;
-                var member=villager(w,w.book.tenant(site,i));
+                var member=keeper(w,site.key(),w.book.tenant(site,i));
                 int services=occupation(member,bed);
                 // Older capitals have no shop markers. Preserve public orders and local specialities.
                 if(site.house()<8&&site.type()==0){
@@ -176,8 +219,11 @@ public final class Counters {
     }
 
     private static int stall(CityPlan.Point mark){return (mark.district()+"/"+mark.id()).hashCode()&0x7fffffff;}
-    private static Villager villager(Watch w,UUID id){
-        return id!=null&&w.world.getEntity(id) instanceof Villager trader&&trader.isAlive()&&!trader.isTrading()?trader:null;
+    private static Villager keeper(Watch w,int site,UUID id){
+        // A military shift suspends retail without vacating the household.
+        // Use the same current licence as an encounter with the proprietor.
+        return id!=null&&w.world.getEntity(id) instanceof Villager trader&&trader.isAlive()&&!trader.isTrading()&&
+            w.court.map.residence(trader)==site?trader:null;
     }
     // Replacing the desk returns the click to vanilla. A blocked approach or
     // absent keeper only closes a desk that is still present.
@@ -192,12 +238,23 @@ public final class Counters {
     private static Villager staff(Watch w,Site site,CityPlan plan,CityPlan.Point mark){
         int i=plan.trader(mark);
         if(i<0||!workplace(w,site,plan.homes.get(i)))return null;
-        return villager(w,w.book.tenant(site,i));
+        return keeper(w,site.key(),w.book.tenant(site,i));
     }
 
-    /** Bounded by the current district, once per second. Offer a walk target
-     * when a vendor strays. Never move someone instantly or turn an unloaded
-     * person into a vacancy. Shelter and vanilla trade retain priority. */
+    /** Use the roster, including while the inn itself is unloaded. */
+    static BlockPos nightDesk(Watch w,Human h){
+        if(h.person==null||h.person.site<3||h.person.site>=Justice.FRONTIER)return null;
+        for(var site:w.chart.sites)if(site.key()==h.person.site&&site.districts()){
+            var plan=CityPlan.of(site);
+            for(var mark:plan.shops)if(mark.phase()==0&&mark.profile().equals("inn")){
+                int i=plan.trader(mark);
+                if(i>=0&&h.getUUID().equals(w.book.tenant(site,i)))return plan.lots.get(i).feet(site);
+            }
+            break;
+        }
+        return null;
+    }
+    // Only old, unconverted residents still follow the vanilla schedule.
     static void duty(Watch w,Site site){
         var plan=CityPlan.of(site);
         for(var mark:plan.shops){
@@ -209,7 +266,7 @@ public final class Counters {
         }
     }
     private static void attend(Watch w,int key,BlockPos desk,BlockPos target,Villager seller,boolean inn){
-        if(seller.isBaby()||w.court.response.unsafe(desk)||w.court.response.sealed(key))return;
+        if(seller instanceof Human||seller.isBaby()||w.court.response.unsafe(desk)||w.court.response.sealed(key))return;
         var brain=seller.getBrain();
         if(inn&&brain.getSchedule()!=NIGHT){
             brain.setSchedule(NIGHT);
@@ -261,7 +318,7 @@ public final class Counters {
     /** A household desk and a public stall run by the same keeper draw on the same stock. */
     private static Counter local(Watch w,Expanse.Town t,Site site,Blueprint.Bed home,int slot,int services,boolean ready){
         Villager keeper=ready&&workplace(w,site,home)&&!w.court.stopped(t)?
-                villager(w,w.book.household(t.id,slot)):null;
+                keeper(w,Justice.FRONTIER+t.id,w.book.household(t.id,slot)):null;
         if(keeper!=null&&t.layout!=0){
             var job=keeper.getBrain().getMemory(MemoryModuleType.JOB_SITE).orElse(null);
             if(job==null||job.dimension()!=w.world.dimension()||

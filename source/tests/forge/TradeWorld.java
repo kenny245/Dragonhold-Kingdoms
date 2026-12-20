@@ -22,6 +22,7 @@ final class TradeWorld {
     private void clear(){p.getInventory().clearContent();}
     static void run(Scenario s,String phase)throws Exception{
         if(phase.startsWith("crownTradeUpgrade")){TradeUpgrade.run(s,phase);return;}
+        if(phase.equals("crownTradePair")){new CounterChecks(s).pair();return;}
         if(phase.startsWith("crownTradeWalk")){CounterChecks.run(s);return;}
         if(phase.startsWith("crownTradeHorse")||phase.startsWith("crownTradeRoom")){new CounterChecks(s).serviceCut(phase);return;}
         var check=new TradeWorld(s);
@@ -132,6 +133,9 @@ final class TradeWorld {
         expect(!b.failed&&b.prepared==null&&b.recent.size()==(committed?1:0),"receipt once");
         expect(new Tray(p).total()==(committed?20:100)&&new Tray(p).amount(new ItemStack(Items.WHEAT))==(committed?160:0),"player restored once "+new Tray(p).total()+" wheat "+new Tray(p).amount(new ItemStack(Items.WHEAT)));
         expect(b.stock.quote(9,1,new UUID(0,1),3,Goods.get(3,"buy_wheat"),b.clock,false,0).bin().left()==(committed?0:10),"stock restored once");
+        var holder=b.stock.traders.get(new UUID(0,1));
+        expect(holder!=null&&holder.count("wheat")==(committed?0:160)&&
+                holder.cash==Stockroom.STAKE+(committed?80:0),"specific keeper recovered physical wheat and copper once");
     }
     private void recovery()throws Exception{
         var file=dir.resolve("market-test.dat");

@@ -24,9 +24,9 @@ class Farm {
     }
     int age(){return x.w.getBlockState(crop()).getValue(CropBlock.AGE);}
     void collect(){x.f.workers.collect(x.town,Charter.plan(x.town));}
-    Pioneer worker(){return worker(Pioneer.FARMHAND);}
-    Pioneer worker(int role){
-        for(var e:x.w.getAllEntities())if(e instanceof Pioneer p&&p.isAlive()&&!p.isRemoved()&&
+    Human worker(){return worker(Human.FARMHAND);}
+    Human worker(int role){
+        for(var e:x.w.getAllEntities())if(e instanceof Human p&&p.crew()&&p.isAlive()&&!p.isRemoved()&&
              p.house()==x.town.occupier&&p.project==x.town.id&&p.role()==role&&p.journey==0)return p;
         throw new AssertionError("Missing farm worker");
     }

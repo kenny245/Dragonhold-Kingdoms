@@ -41,7 +41,7 @@ final class RegicideChecks {
             j=again(j);j.advance(a,towns,notify);
             ok(left.recall().contains(mode==4?"协防":"伸冤")&&right.recall().contains("旧王"),"one informed fief");
             j=again(j);j.advance(b,towns,notify);j.advance(b,towns,notify);
-            ok(right.recall().contains(mode==4?"协防":"按律")&&j.peek(player,1).debt==4&&m.foes(0,1)&&j.peek(player,5)==null,"knowledge, regicide war, not a second sentence");
+            ok(right.recall().contains(mode==4?"协防":"按律")&&j.peek(player,1).debt==4&&m.foes(0,1)&&m.diplomacy.declared(1)&&j.peek(player,5)==null,"knowledge, regicide war, not a second sentence");
             ok(m.log.stream().filter(l->l.text.contains("弑君")).count()==1,"single historic finding");
         }
         System.out.println("P3 CP7 anonymous, immediate, delayed, silenced, defence, two separate local reactions PASS");

@@ -167,6 +167,7 @@ public final class RuleChecks {
         ok(p.realms[0].launches==0,"no autonomous launches either");
         p.govern(68,false);for(int i=0;i<10;i++)p.advance(g,q->false,true);
         ok(p.realms[0].launches>0,"charter resumes");
+        Provisioning.withoutSupply(g);
         int[] out=new int[3],finish=new int[3];
         for(int i=0;i<3;i++){
             var z=new Expanse();
@@ -174,8 +175,10 @@ public final class RuleChecks {
             ok(z.send(g,z.realms[0],q->false),"can depart");
             int next=z.realms[0].next;
             ok(next>0,"schedule stored");
+            var supply=new Provisioning(z,g);
             int done=0;
             for(int j=0;j<500;j++){
+                supply.deliver(z);
                 z.advance(g,q->false,true);z.validate();
                 if(z.town(1).stage==6&&done==0)done=z.turn;
             }

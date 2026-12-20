@@ -28,14 +28,14 @@ class Migrants {
     void show(){
         x.watch.postBudget=3;x.f.workers.road(x.town);x.f.checkMarches();
     }
-    List<Pioneer> delegates(){
-        var group=new ArrayList<Pioneer>();
-        for(var actor:x.w.getAllEntities())if(actor instanceof Pioneer p&&p.project==1&&p.journey==0&&
-            p.isAlive()&&!p.isRemoved()&&p.role()!=Pioneer.SCOUT)group.add(p);
-        group.sort(Comparator.comparingInt(Pioneer::role));
+    List<Human> delegates(){
+        var group=new ArrayList<Human>();
+        for(var actor:x.w.getAllEntities())if(actor instanceof Human p&&p.crew()&&p.project==1&&p.journey==0&&
+            p.isAlive()&&!p.isRemoved()&&p.role()!=Human.SCOUT)group.add(p);
+        group.sort(Comparator.comparingInt(Human::role));
         return group;
     }
-    List<Retainer> guards(){
+    List<Human> guards(){
         return x.watch.active.values().stream().filter(u->u.convoy==1&&u.isAlive()&&!u.isRemoved())
             .sorted(Comparator.comparingInt(u->u.slot)).toList();
     }

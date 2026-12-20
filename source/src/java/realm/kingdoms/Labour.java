@@ -13,7 +13,7 @@ import static realm.kingdoms.Expanse.*;
 /** Visible members of a royal expedition. Positions along a route are evaluated only
  * when a player is nearby. Farmers, sawyers and masons make bounded work cycles. */
 final class Labour {
-    private final Map<Integer,Pioneer> gang=new HashMap<>();
+    private final Map<Integer,Human> gang=new HashMap<>();
     private final Map<Integer,Integer> retire=new HashMap<>();
     private int idleTime;
     private final Frontier f;
@@ -23,7 +23,7 @@ final class Labour {
     // Two builders, three local trades, three migrants and two distant couriers.
     private static final int FIRST_REP=5;
     private static int gangKey(int project,int index){return project*10+index;}
-    private static final int[] DELEGATES={Pioneer.PORTER,Pioneer.CARPENTER,Pioneer.FARMHAND};
+    private static final int[] DELEGATES={Human.PORTER,Human.CARPENTER,Human.FARMHAND};
     Labour(Frontier front){f=front;w=f.world;}
     /** Departures represent census population only. Never evict or erase a saved villager. */
     void depart(){
@@ -37,8 +37,8 @@ final class Labour {
                 BlockPos from=Frontier.ground(w,x,z),to=Frontier.ground(w,x,z+sign*19);
                 if(from==null||to==null||Math.abs(from.getY()-p.getY())>6||Math.abs(from.getY()-to.getY())>5||
                    !Watch.loaded(w,from,10)||!Watch.loaded(w,to,8)||Watch.nearDragon(w,from,18))continue;
-                var u=Kingdoms.PIONEER.get().create(w);if(u==null)return;
-                u.hire(0,Pioneer.PORTER,0,from);u.work(to,"携带行李离乡",false);
+                var u=Human.create(w);if(u==null)return;
+                u.hire(0,Human.PORTER,0,from);u.work(to,"携带行李离乡",false);
                 u.setCustomName(new net.minecraft.network.chat.TextComponent("离乡的橙旗居民"));
                 if(w.addFreshEntity(u))gang.put(-1,u);
                 return;
@@ -57,12 +57,12 @@ final class Labour {
         }
         now++;
     }
-    private Pioneer at(Town t,int index,int job,BlockPos desire,boolean fixed){
+    private Human at(Town t,int index,int job,BlockPos desire,boolean fixed){
         return at(t,index,job,desire,fixed,null);
     }
     /** A round trip owns exactly two slots. Never treat a delivered or killed
      * traveller as a missing generic worker. */
-    private Pioneer at(Town t,int index,int job,BlockPos desire,boolean fixed,Journey mission){
+    private Human at(Town t,int index,int job,BlockPos desire,boolean fixed,Journey mission){
         int key=gangKey(t.id,index);
         int who=index-8;
         int seat=t.stage==0&&index>=FIRST_REP&&index<FIRST_REP+DELEGATES.length?index-FIRST_REP:-1;
@@ -84,10 +84,11 @@ final class Labour {
             BlockPos spot=fixed?new BlockPos(x,t.base+1,z):Frontier.ground(w,x,z);
             if(spot==null||!Watch.clear(w,spot)||Math.abs(spot.getY()-desire.getY())>8
                 ||!w.getEntitiesOfClass(LivingEntity.class,new AABB(spot).inflate(.02)).isEmpty())continue;
-            var person=Kingdoms.PIONEER.get().create(w);
+            var person=Human.create(w);
             if(person==null)return null;
             person.hire(t.occupier,job,t.id,spot);
             if(seat>=0)restore(t,seat,person);
+            else if(mission==null&&index<FIRST_REP)Life.recall(f.watch,person,"job/"+t.id+"/"+index);
             if(mission!=null){
                 person.journey=mission.id;person.traveller=who;
                 if(mission.people==null)mission.people=new UUID[2];
@@ -160,7 +161,7 @@ final class Labour {
     void recall(){
         for(var it=gang.entrySet().iterator();it.hasNext();){
             var entry=it.next();
-            Pioneer p=entry.getValue();
+            Human p=entry.getValue();
             if(p.carriage!=0){
                 var lane=f.sim.convoys.route(p.house());
                 if(lane!=null&&lane.moving()&&lane.id()==p.carriage)continue;
@@ -171,7 +172,7 @@ final class Labour {
                 int seat=entry.getKey()-gangKey(p.project,FIRST_REP);
                 if(seat<0||seat>=3)continue;
                 var t=f.sim.town(p.project);
-                if(t!=null&&(p.role()==Pioneer.SCOUT?t.stage<0:t.matches(seat,p.getUUID())))continue;
+                if(t!=null&&(p.role()==Human.SCOUT?t.stage<0:t.matches(seat,p.getUUID())))continue;
             }
             if(p.isAlive())p.discard();
             it.remove();
@@ -185,7 +186,13 @@ final class Labour {
             it.remove();
         }
     }
-    void casualty(Pioneer p){
+    void casualty(Human p){
+        var lot=p.assignment;
+        if(lot!=null&&lot.pending()&&lot.cargo!=null&&p.getUUID().equals(lot.carrier)){
+            for(int i:Warehouse.BAYS)if(lot.cargo[i]>0)Block.popResource(w,p.blockPosition(),
+                new net.minecraft.world.item.ItemStack(Granary.item(i),lot.cargo[i]));
+            lot.state=LocalLoad.State.LOST;p.assignment=null;f.changed();
+        }
         if(p.carriage!=0){
             if(f.sim.convoys.lost(p.house(),p.carriage))f.changed();
             return;
@@ -208,7 +215,7 @@ final class Labour {
         }
         f.changed();
     }
-    boolean recover(net.minecraft.server.level.ServerPlayer p,Pioneer u){
+    boolean recover(net.minecraft.server.level.ServerPlayer p,Human u){
         var j=f.sim.journey(u.journey);
         if(j==null||!j.alive(u.traveller)||j.claimUntil<=0||j.salvaged!=0||!p.isShiftKeyDown()||
            !p.getMainHandItem().isEmpty()||p.isSpectator()||p.level!=w||u.level!=w||!u.isAlive()||
@@ -232,7 +239,7 @@ final class Labour {
         return false;
     }
     void worksite(Town t,BlockPos target,boolean wait){
-        int role=(t.made==4||t.made==5)?Pioneer.MINER:Pioneer.CARPENTER;
+        int role=(t.made==4||t.made==5)?Human.MINER:Human.CARPENTER;
         var base=Charter.base(t);
         for(int i=0;i<2;i++){
             var staging=base.at(i==0?-1:1,1,0);
@@ -270,9 +277,9 @@ final class Labour {
         var p=Frontier.ground(w,x,z);
         if(p==null||!f.near(p,85)||f.watch.court.response.unsafe(p))return;
         int count=t.stage==0?3:1;
-        Pioneer[] party=new Pioneer[count];
+        Human[] party=new Human[count];
         for(int j=0;j<count;j++){
-            var civilian=at(t,FIRST_REP+j,t.stage<0?Pioneer.SCOUT:DELEGATES[j],p,false);
+            var civilian=at(t,FIRST_REP+j,t.stage<0?Human.SCOUT:DELEGATES[j],p,false);
             if(civilian==null)continue;
             party[j]=civilian;
             double length=Math.max(1,Math.hypot(t.x-x,t.z-z));
@@ -282,7 +289,7 @@ final class Labour {
         }
         if(t.stage==0)escort(t,p,party);
     }
-    private void escort(Town town,BlockPos origin,Pioneer[] party){
+    private void escort(Town town,BlockPos origin,Human[] party){
         var watch=f.watch;
         int project=town.id,crest=town.occupier,tx=town.x,tz=town.z;
         if(town.representatives()>0&&Arrays.stream(party).allMatch(Objects::isNull))return;
@@ -333,9 +340,9 @@ final class Labour {
         if(feet==null||!f.near(feet,actor==null?82:100)||!Watch.loaded(w,feet,10)||f.watch.court.response.unsafe(feet))return;
         if(actor==null){
             if(Watch.nearDragon(w,feet,19)||!w.getEntitiesOfClass(LivingEntity.class,new AABB(feet).inflate(.15)).isEmpty())return;
-            actor=Kingdoms.PIONEER.get().create(w);
+            actor=Human.create(w);
             if(actor==null)return;
-            actor.hire(l.from,Pioneer.PORTER,0,feet);
+            actor.hire(l.from,Human.PORTER,0,feet);
             actor.setUUID(new UUID(0x6361726176616E31L,l.id()));
             actor.carriage=l.id();actor.setHealth(l.health);
             actor.setCustomName(new net.minecraft.network.chat.TextComponent(Expanse.flag(l.from)+" · 商盟信使"));
@@ -355,13 +362,13 @@ final class Labour {
         if(a==null||!f.near(a,85)||Math.max(Math.abs(x),Math.abs(z))<610)return;
         boolean back=mission.back(f.sim.turn);
         int tx=back?mission.fromX:mission.toX,tz=back?mission.fromZ:mission.toZ;
-        var role=mission.role==4?Pioneer.PORTER:mission.role==2?Pioneer.LOGGER:mission.role==3?Pioneer.MINER:Pioneer.FARMHAND;
+        var role=mission.role==4?Human.PORTER:mission.role==2?Human.LOGGER:mission.role==3?Human.MINER:Human.FARMHAND;
         double d=Math.max(1,Math.hypot(tx-x,tz-z));
         var ahead=Frontier.ground(w,x+(int)(10*(tx-x)/d),z+(int)(10*(tz-z)/d));
         for(int i=0;i<2;i++){
-            var courier=at(t,8+i,i==0?Pioneer.SCOUT:role,a,false,mission);
+            var courier=at(t,8+i,i==0?Human.SCOUT:role,a,false,mission);
             if(courier==null)continue;
-            if(i==1&&role!=Pioneer.PORTER)courier.equip(back&&mission.carrying()>0);
+            if(i==1&&role!=Human.PORTER)courier.equip(back&&mission.carrying()>0);
             if(mission.claimUntil>=w.getGameTime()&&mission.salvaged==0&&back){
                 var claim=new BlockPos(mission.cargoX,mission.cargoY,mission.cargoZ);
                 if(claim.distToCenterSqr(courier.position())<=11*11&&Watch.loaded(w,claim,6)){
@@ -374,73 +381,122 @@ final class Labour {
     }
     private void carry(Town t,Site base,LocalLoad lot,int type){
         boolean transfer=lot.needsTransfer(t.occupier);
-        BlockPos handoff=base.at(0,1,4),store=base.at(lot.job==1?-3:3,1,0);
+        var bay=lot.cargo==null?null:Provision.border(f,t);
+        if(lot.cargo!=null&&bay==null)return;
+        BlockPos handoff=base.at(0,1,4),store=bay==null?base.at(lot.job==1?-3:3,1,0):bay.pos();
         BlockPos target=transfer?handoff:store;
         // The inner corners of the market stalls are fenced. A new crew
         // approaches the handoff from the open road, not from inside a stall.
         var u=at(t,lot.job+1,type,transfer?base.at(0,1,8):handoff,true);
         if(u==null||u.hiding()||!Watch.loaded(w,target,1)||f.watch.court.response.unsafe(target))return;
+        if(lot.cargo!=null&&lot.replant!=0){
+            if(Fields.plant(f,u,BlockPos.of(lot.replant),lot.cargo))lot.planted++;
+            lot.replant=0;f.changed();
+            if(lot.aboard()==0){lot.state=LocalLoad.State.RECEIVED;t.hauls++;u.assignment=null;}
+            return;
+        }
         boolean waiting=lot.state==LocalLoad.State.FULL;
         u.equip(!transfer&&!waiting);
+        if(!transfer&&lot.cargo!=null){
+            for(int i:Warehouse.BAYS)if(lot.cargo[i]>0){
+                u.setItemSlot(EquipmentSlot.MAINHAND,new net.minecraft.world.item.ItemStack(Granary.item(i)));
+                u.setDropChance(EquipmentSlot.MAINHAND,0);break;
+            }
+        }
         u.work(target,t.name+(transfer?" · 到场交接":waiting?" · 仓满暂存":" · 运回仓库"),false);
         // Hiring a replacement is not a receipt. Return on the assigned job
         // before acknowledging it, even if the worker spawned near the target.
-        if(u.assignment!=lot){u.assignment=lot;return;}
+        if(u.assignment!=lot){
+            u.assignment=lot;
+            if(lot.cargo!=null){lot.carrier=u.getUUID();f.changed();}
+            return;
+        }
         if(transfer){
             if(target.distToCenterSqr(u.position())<6&&Watch.clear(w,target)&&f.sim.handover(t,lot,u.house())){
                 f.changed();u.equip(true);
             }
-        }else if(target.distToCenterSqr(u.position())<6){
-            if(f.sim.deposit(t,lot,u.house())){
+        }else if(Provision.arrived(w,u,target)){
+            int previous=lot.signed;
+            if(f.sim.deposit(t,lot,u.house(),bay==null?null:bay.bay())){
                 w.sendParticles(ParticleTypes.HAPPY_VILLAGER,u.getX(),u.getY()+1.6,u.getZ(),3,.22,.22,.22,.01);
                 u.assignment=null;u.equip(false);f.changed();
-            }else if(!waiting&&lot.state==LocalLoad.State.FULL){
+            }else if((!waiting||previous!=lot.signed)&&lot.state==LocalLoad.State.FULL){
                 u.equip(false);f.changed();
             }
         }
     }
+    private final Map<Integer,BlockPos> assigned=new HashMap<>();
+    private final Map<Integer,Long> since=new HashMap<>();
+    private final Map<Long,Long> skip=new HashMap<>();
+    private BlockPos resource(Town t,Site base,Charter plan,int job){
+        var tasks=job==2?plan.logs:plan.quarry;
+        for(var task:tasks){
+            var p=base.at(task.x(),task.y(),task.z());
+            if(!Watch.loaded(w,p,1)||w.getBlockState(p)!=task.state()||skip.getOrDefault(p.asLong(),0L)>w.getGameTime()||
+               t.held(p.getX()-t.x,p.getZ()-t.z)||f.ledger.claims.at(w,p))continue;
+            return p;
+        }
+        return null;
+    }
+    private boolean cut(Town t,Site base,Charter plan,int job,BlockPos pos,Human u,int[] goods){
+        if(t.held(pos.getX()-t.x,pos.getZ()-t.z)||f.ledger.claims.at(w,pos))return false;
+        var fields=f.ledger.harvest.fields;
+        if(job==1){
+            var bed=fields.get(pos);
+            return bed!=null&&fields.harvest(f,bed,u,goods);
+        }
+        var tasks=job==2?plan.logs:plan.quarry;
+        var state=w.getBlockState(pos);
+        if(tasks.stream().noneMatch(task->state==task.state()&&base.at(task.x(),task.y(),task.z()).equals(pos))||
+           !net.minecraftforge.event.ForgeEventFactory.getMobGriefingEvent(w,u)||!state.canEntityDestroy(w,pos,u)||
+           !net.minecraftforge.event.ForgeEventFactory.onEntityDestroyBlock(u,pos,state))return false;
+        var drops=Block.getDrops(state,w,pos,null,u,u.getMainHandItem());
+        if(drops.isEmpty()||w.getBlockState(pos)!=state||!w.setBlock(pos,Blocks.AIR.defaultBlockState(),3))return false;
+        for(var drop:drops){
+            if(drop.hasTag()||drop.getCount()>64-goods[job])Block.popResource(w,pos,drop);
+            else goods[job]+=drop.getCount();
+        }
+        u.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
+        w.levelEvent(2001,pos,Block.getId(state));return goods[job]>0;
+    }
     void collect(Town t,Charter plan){
         if(w.isNight()||!f.sim.canCollect(t))return;
         Site base=Charter.base(t);
+        var fields=f.ledger.harvest.fields;
+        fields.charter(f,t);
         for(int j=1;j<=(t.made>=3?3:1);j++){
-            int type=j==1?Pioneer.FARMHAND:j==2?Pioneer.LOGGER:Pioneer.MINER;
+            int type=j==1?Human.FARMHAND:j==2?Human.LOGGER:Human.MINER;
             var lot=t.loads[j-1];
             if(lot.pending()){carry(t,base,lot,type);continue;}
-            int round=now+t.id*3+j*4;
-            int tick=Math.floorMod(round,32);
-            List<Charter.Task> points=j==1?plan.crops:j==2?plan.logs:plan.quarry;
-            if(points.isEmpty())continue;
-            var task=points.get(Math.floorMod(round/32,points.size()));
-            BlockPos pos=base.at(task.x(),task.y(),task.z());
-            // Face the quarry from outdoors. The other side backs onto the
-            // closed workshop and may strand a new hire inside the building.
-            BlockPos aim=base.at(j==1?-2:j==2?4:task.x(),1,j==3?18:task.z());
-            var u=at(t,j+1,type,aim,true);
+            if(Provision.border(f,t)==null)continue;
+            int seat=gangKey(t.id,j+1);
+            var u=at(t,j+1,type,base.at(j==1?-2:j==2?4:13,1,j==3?18:8),true);
             if(u==null||u.hiding())continue;
-            u.work(aim,t.name+(j==1?" · 收割麦田":j==2?" · 整理木材":" · 开采石料"),tick>=9&&tick<=13);
-            if(tick<8||tick>16||t.held(pos.getX()-t.x,pos.getZ()-t.z)||f.ledger.claims.at(w,pos))continue;
-            // Cut only a marked stack. The working face is replenished from this site's
-            // woodland / quarry output. A player edit retires it from production forever.
-            if(pos.distToCenterSqr(u.position())>25)continue;
-            var s=w.getBlockState(pos);
-            boolean success=false;
-            if(j==1&&s.getBlock() instanceof CropBlock crop){
-                if(crop.isMaxAge(s)){
-                    success=w.setBlock(pos,crop.getStateForAge(1),Masonry.FLAGS);
-                }else if(tick==12){
-                    w.setBlock(pos,crop.getStateForAge(Math.min(crop.getMaxAge(),s.getValue(crop.getAgeProperty())+2)),Masonry.FLAGS);
-                }
-            }else if(j!=1&&s==task.state()){
-                var lower=j==2?Blocks.OAK_SLAB.defaultBlockState():Blocks.COBBLESTONE_SLAB.defaultBlockState();
-                success=w.setBlock(pos,lower,Masonry.FLAGS);
-            }else if(j!=1&&(j==2?s.is(Blocks.OAK_SLAB):s.is(Blocks.COBBLESTONE_SLAB))){
-                w.setBlock(pos,task.state(),Masonry.FLAGS);
+            var pos=assigned.get(seat);
+            if(pos==null){
+                if(j==1){
+                    var target=fields.assign(f,Justice.FRONTIER+t.id,j,u);
+                    pos=target==null?null:target.at;
+                }else pos=resource(t,base,plan,j);
+                if(pos==null){u.work(base.at(0,1,4),j==1?"等待成熟":"料场已空",false);continue;}
+                assigned.put(seat,pos);since.put(seat,w.getGameTime());
             }
-            if(success){
-                u.assignment=f.sim.harvested(t,j);f.changed();
-                u.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
-                w.sendParticles(ParticleTypes.COMPOSTER,pos.getX()+.5,pos.getY()+1.15,pos.getZ()+.5,6,.2,.16,.2,.04);
+            if(!Watch.loaded(w,pos,1)||f.watch.court.response.unsafe(pos)||w.getGameTime()-since.get(seat)>300){
+                assigned.remove(seat);skip.put(pos.asLong(),w.getGameTime()+160);continue;
             }
+            u.equip(false);
+            var aim=j==1?pos:pos.atY(t.base+1);
+            u.work(aim,t.name+(j==1?" · 收割":j==2?" · 采木":" · 采石"),false);
+            if(pos.distToCenterSqr(u.getEyePosition())>7||!Granary.visible(w,u,pos))continue;
+            int[] goods=new int[Warehouse.GOODS];
+            if(cut(t,base,plan,j,pos,u,goods)){
+                u.assignment=f.sim.load(t,j,goods,u.getUUID(),j==1?pos.asLong():0);
+                f.changed();
+            }else{
+                var bed=fields.get(pos);if(bed!=null)fields.release(bed,w.getGameTime()+160);
+                skip.put(pos.asLong(),w.getGameTime()+160);
+            }
+            assigned.remove(seat);
         }
     }
 }

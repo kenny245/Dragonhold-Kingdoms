@@ -96,7 +96,7 @@ final class DiplomaticWorld {
         x.w.getGameRules().getRule(GameRules.RULE_DOMOBSPAWNING).set(true,a.server);
         wanted();checkHistory();
     }
-    private Retainer sentry(int role,int slot,int dx,int dz,boolean patrol){
+    private Human sentry(int role,int slot,int dx,int dz,boolean patrol){
         var from=x.at(dx,0,dz);
         check(x.watch.spawn(1,role,slot,from,from.offset(0,0,4),patrol),"guard "+slot);
         return x.watch.active.get(slot);
@@ -109,7 +109,7 @@ final class DiplomaticWorld {
         var post=sentry(1,2008,-6,6,false);
         var patrol=sentry(0,10201,-5,5,true);patrol.rival=2;
         var officer=sentry(1,10123,-13,3,true);officer.rival=2;
-        officer.order.pursue(officer,x.hero,x.w.getGameTime(),52,false,false);
+        officer.order.pursue(officer,x.hero,x.w.getGameTime(),52,false,false,false);
         post.setTarget(invader);invader.setTarget(post);
         check(post.getTarget()==invader&&!post.isAlliedTo(invader)&&officer.getTarget()==x.hero,"separate opponents");
         check(post.hurt(DamageSource.mobAttack(invader),2)&&a.c.intruder(invader)!=null,"cached tactical threat");
