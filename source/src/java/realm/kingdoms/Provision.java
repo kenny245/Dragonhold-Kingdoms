@@ -253,7 +253,7 @@ public final class Provision {
         var a=meal(w,v);
         if(a==null)return false;
         if(!arrived(w,v,a.pos())){
-            if(!walk(w,v,a.pos())&&v.isOnGround()){
+            if(!walk(w,v,a.pos())&&v.onGround()){
                 v.getPersistentData().putLong("MealRoute",a.bay().at);
                 v.getPersistentData().putLong("MealRouteRetry",w.getGameTime()+180);
             }

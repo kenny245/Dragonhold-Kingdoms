@@ -39,7 +39,7 @@ public final class PeopleVisit {
     static void shot(String name)throws Exception{
         try(var image=Screenshot.takeScreenshot(mc.getMainRenderTarget())){image.writeToFile(dir.resolve(name+".png"));}
     }
-    static void key(int key){mc.screen.keyPressed(key,0,0);mc.screen.keyReleased(key,0,0);}
+    static void key(int key){var screen=mc.screen;screen.keyPressed(key,0,0);screen.keyReleased(key,0,0);}
     static void finish(boolean ok){
         finished=true;
         if(mc.level!=null){mc.level.disconnect();mc.clearLevel();}
@@ -64,12 +64,17 @@ public final class PeopleVisit {
         count(p,where);
         var c=Watch.court(p.serverLevel());
         var r=c.watch.frontier.sim.realms[0];
+        int stored=0;
+        for(var bay:r.warehouse.bays)if(BlockPos.of(bay.at).getY()<32)
+            stored+=bay.bins[Warehouse.ROCK];
+        stone=Math.max(stone,stored);
+        log("physical food="+r.grain+" stone="+r.stone+" mined at branch="+stored);
         for(var line:r.history()){
             var n=Long.parseLong(line.split(" ",2)[0]);
             if(n<=lastReceipt)continue;
             if(line.contains("小麦 +"))wheat++;
             if(line.contains("烘焙"))baked++;
-            if(line.contains("石料 +"))stone++;
+            // Count stone in the mine's own bay, never a label or forecast.
             log("receipt "+line);
             lastReceipt=n;
         }
@@ -148,6 +153,65 @@ public final class PeopleVisit {
     static void go(ServerPlayer p,double x,double y,double z,float angle){
         p.teleportTo(p.serverLevel(),x,y,z,angle,10f);
     }
+    static void click(int x,int y,boolean atlas){
+        var screen=mc.screen;
+        int w=atlas?518:540,h=atlas?292:300;
+        float scale=atlas?Math.min(2.65f,Math.min((screen.width-8f)/w,(screen.height-8f)/h)):
+            Math.min((screen.width-6f)/w,(screen.height-6f)/h);
+        double pixel=mc.getWindow().getGuiScale();
+        if(!atlas)scale=(float)Math.min(scale,Math.max(1,Math.floor(scale*pixel))/pixel);
+        int ox=Math.round((screen.width-w*scale)/2),oy=Math.round((screen.height-h*scale)/2);
+        boolean hit=screen.mouseClicked(ox+scale*x,oy+scale*y,0);
+        screen.mouseReleased(ox+scale*x,oy+scale*y,0);
+        check(hit,"missing button "+x+" "+y+" on "+screen.getClass().getSimpleName());
+    }
+    static boolean page(String name){
+        return mc.screen!=null&&mc.screen.getClass().getSimpleName().equals(name);
+    }
+    static void desk(){
+        KeyMapping.click(com.mojang.blaze3d.platform.InputConstants.Type.KEYSYM.getOrCreate(74));
+    }
+    static void ui()throws Exception{
+        if(ticks>195){shot("blocked-ui-"+step);throw new AssertionError("waiting at step "+step+" got "+mc.screen);}
+        if(ticks<14)return;
+        switch(step){
+            case 2 -> {
+                if(ticks<135||mc.screen!=null)return;
+                log("J press at active="+mc.isWindowActive()+" owner="+Chronicle.owner);
+                check(Chronicle.owner,"integrated player ruler");
+                shot("01-plaza");desk();next(3);
+            }
+            case 3 -> {if(page("Regency")){shot("02-regency");click(234,18,false);next(4);}}
+            case 4 -> {if(page("Regency")){shot("03-people");key(53);next(5);}}
+            case 5 -> {if(page("Regency")){shot("04-storage");key(51);next(6);}}
+            case 6 -> {if(page("Planner")){shot("05-build");key(82);key(70);next(7);}}
+            case 7 -> {if(page("Planner")){shot("06-outline");mc.screen.onClose();next(8);}}
+            case 8 -> {if(page("Regency")){key(54);next(9);}}
+            case 9 -> {if(page("WarRoom")){shot("07-war-room");click(376,227,true);next(10);}}
+            case 10 -> {if(page("SandTable")){shot("08-campaign");mc.screen.onClose();next(11);}}
+            case 11 -> {if(page("WarRoom")){click(345,208,true);next(12);}}
+            case 12 -> {if(page("FieldWheel")){shot("09-wheel");mc.screen.onClose();next(13);}}
+            case 13 -> {
+                if(mc.screen!=null)mc.screen.onClose();
+                else{server(p->{count(p,"before actual shop");market(p);});next(14);}
+            }
+            case 14 -> {
+                var actor=mc.level.getEntity(keeper);
+                if(actor==null||mc.player.distanceToSqr(actor)>25)return;
+                mc.gameMode.interact(mc.player,actor,InteractionHand.MAIN_HAND);next(15);
+            }
+            case 15 -> {if(page("TradeScreen")){shot("10-trade");log("keeper="+report().keeper());key(84);next(16);}}
+            case 16 -> {if(page("Conversation")){shot("11-talk");click(346,168,false);next(17);}}
+            case 17 -> {if(page("Conversation")){shot("12-answer");click(450,187,false);next(18);}}
+            case 18 -> {if(page("Conversation")){shot("13-exchange");mc.screen.onClose();next(19);}}
+            case 19 -> {
+                if(mc.screen!=null){mc.screen.onClose();return;}
+                server(p->{count(p,"end of visit");check(walked>=3,"stationary residents");});
+                next(20);
+            }
+            case 20 -> finish(true);
+        }
+    }
     @SubscribeEvent public static void tick(TickEvent.ClientTickEvent e){
         if(e.phase!=TickEvent.Phase.END||finished)return;
         try{
@@ -157,7 +221,7 @@ public final class PeopleVisit {
                   "disposable prepared world required");
             if(mc.getOverlay()!=null||frames<ready)return;
             ticks++;
-            if(mode.equals("supply")?ticks>2900:ticks>1100||step==4&&ticks>120){
+            if(mode.equals("supply")?ticks>2900:ticks>1100||!mode.equals("ui")&&step==4&&ticks>120){
                 shot("blocked");throw new IllegalStateException("timeout "+step+" "+mc.screen);
             }
             if(job!=null){if(!job.isDone())return;job.join();job=null;}
@@ -166,6 +230,7 @@ public final class PeopleVisit {
             }
             if(mc.player==null||mc.level==null)return;
             if(mode.equals("supply")){supply();return;}
+            if(mode.equals("ui")&&step>=2){ui();return;}
             if(step==1&&mc.screen==null&&ticks>70&&Gazette.client!=null){
                 server(p->{go(p,9.5,71,9.5,0);});next(2);
             }else if(step==2&&ticks>=155&&mc.screen==null){
