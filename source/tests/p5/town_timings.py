@@ -2,7 +2,7 @@
 python -B tests/p5/town_timings.py .build/visits/hidden-baseline-* .build/visits/hidden-measure-*
 Use the individual directories (one for each successful run) in PowerShell.
 """
-import argparse, gzip, json, re, statistics
+import argparse, gzip, json, math, re, statistics
 from pathlib import Path
 
 
@@ -21,7 +21,8 @@ def capture(desk):
     samples = [s.split('DKP5 ')[1] for s in lines if 'DKP5 tick=' in s]
     if len(samples) != 12 or any('alive=true' not in s for s in samples):
         raise ValueError('Inconsistent player trace')
-    positions = [re.search(r'position=BlockPos\{([^}]+)\}',s)[1] for s in samples]
+    positions = [tuple(map(int,re.search(r'position=BlockPos\{x=(-?\d+), y=(-?\d+), z=(-?\d+)\}',s).groups()))
+                 for s in samples]
     wall, = [int(s.split('DKP5 elapsed_ms=')[1]) for s in lines if 'DKP5 elapsed_ms=' in s]
     raw = {k: [int(x) for x in (desk/(k+'.ns')).read_text().splitlines()] for k in ('server','frame')}
     if len(raw['server'])!=12000 or not raw['frame'] or min(map(min,raw.values()))<1:
@@ -32,13 +33,17 @@ def capture(desk):
 def compare(inputs, out):
     out.mkdir(parents=True, exist_ok=True)
     measures = {'baseline':[], 'measure':[]}
-    route = None
+    # TownVisit sends the same five absolute waypoints every time. A crowd
+    # can nudge the observer while standing there. Keep every reading and
+    # expose the displacement rather than silently dropping the slower run.
+    stops = [(9,71,9),(-113,71,93),(-251,71,124),(-171,13,-27),(9,71,9)]
+    planned = [stops[0]]*4 + [p for p in stops[1:] for _ in range(2)]
     for folder in inputs:
         mode, positions, result, raw = capture(folder)
-        if route is None:
-            route = positions
-        if route != positions:
-            raise ValueError('Routes differ')
+        distances = [math.dist(a,b) for a,b in zip(positions,planned)]
+        result['max_displacement_in_blocks'] = round(max(distances),3)
+        if max(distances) > 16:
+            raise ValueError('Observer left the test district, check the raw trace')
         measures[mode].append(result)
         label = mode+'-'+str(len(measures[mode]))
         for part,values in raw.items():
