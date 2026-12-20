@@ -293,6 +293,7 @@
  "dragonkingdoms.talk.continue": "Read more %s / %s",
  "dragonkingdoms.talk.items": "Offer food, seeds, flowers, emeralds or coins. Swap food for a snack. Treat wounds with a golden apple. Rewards use your own coins.",
  "dragonkingdoms.talk.giving": "Offer %s × %s",
+ "dragonkingdoms.talk.empty_slot": "Slot %s is empty",
  "dragonkingdoms.talk.slot": "Slot %s  ·  %s × %s",
  "dragonkingdoms.talk.keys": "Tab select  ·  Esc back",
  "dragonkingdoms.talk.reply.greet": "Can I help?",
