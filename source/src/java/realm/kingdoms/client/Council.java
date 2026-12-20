@@ -141,7 +141,7 @@ public final class Council extends Screen {
             case "务农"->RoyalText.words("重点种田","Farm");
             case "通商"->RoyalText.words("重点通商","Trade");
             case "防务"->RoyalText.words("加强城防","Defend");
-            case "暂无待裁事项"->RoyalText.words("城里一切安稳，眼下没有急事","All quiet — no petitions");
+            case "城里安稳，眼下没有急事"->RoyalText.words("城里一切安稳，眼下没有急事","All quiet — no petitions");
             case "镇民申诉 · 征粮已影响口粮"->RoyalText.words("百姓告状：征粮太重，快吃不上饭了","Townsfolk appeal: levy cut into rations");
             case "缺粮，请求赈济"->RoyalText.words("城里缺粮，请求王城拉一把","Short on food — asking for grain");
             case "工程缺木，请求调拨"->RoyalText.words("建城缺木头，请求调拨一批","Short on timber for building");

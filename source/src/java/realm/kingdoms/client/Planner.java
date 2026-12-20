@@ -290,9 +290,9 @@ public final class Planner extends PaperScreen {
         primary(g,420,234,105,tr("seal"),this::confirm);
     }
     @Override void paint(PoseStack g,float partial){
-        header(g);rect(g,302,37,235,237,TEAL);paper(g,305,40,229,230);
+        header(g);rect(g,302,37,235,237,OAK);paper(g,305,40,229,230);
         if(field)rect(g,3,37,299,237,0x16122828);
-        else{rect(g,3,37,299,237,TEAL);map.paint(g,draft,page);}
+        else{rect(g,3,37,299,237,OAK);map.paint(g,draft,page);}
         if(!review()){
             button(g,10,244,39,"−",()->map.zoom(-1));button(g,52,244,39,"+",()->map.zoom(1));
             if(plotting()){

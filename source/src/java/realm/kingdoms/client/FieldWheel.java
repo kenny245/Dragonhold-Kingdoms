@@ -32,7 +32,8 @@ public final class FieldWheel extends Screen {
     private static int age;
     private static boolean cycling,waiting,conflictHint;
     private static Page roster;
-    private static Task aiming;
+    private static Task aiming,sent;
+    private static String destination="";
     private final boolean hold;
     private int hover=-1;
     private boolean combine;
@@ -64,7 +65,7 @@ public final class FieldWheel extends Screen {
     private static void cancel(){
         var mc=Minecraft.getInstance();
         if(session!=0&&mc.getConnection()!=null)MilitaryWire.close(session);
-        session=0;waiting=false;cycling=false;aiming=null;held=0;roster=null;
+        session=0;waiting=false;cycling=false;aiming=sent=null;destination="";held=0;roster=null;
     }
     @SubscribeEvent public static void logout(ClientPlayerNetworkEvent.LoggedOutEvent event){
         session=0;groups=1;post=-1;conflictHint=false;cancel();
@@ -123,6 +124,9 @@ public final class FieldWheel extends Screen {
         roster=page;
         if(waiting){
             String why=page.result()==State.READY?"":words("state."+page.result());
+            // A spoken acknowledgement is not an arrival report.
+            if(sent!=null&&page.heard()>0&&page.heard()==page.requested()&&page.result()==State.READY)
+                why=words("answer."+sent,destination);
             say(page.requested()==0?why:words("heard",page.number(),page.heard(),page.requested(),page.name(),why));
             cancel();
         }else if(cycling)cycle();
@@ -169,6 +173,7 @@ public final class FieldWheel extends Screen {
         }
         if(point==null||person&&where.entity<0){say(words("state.INVALID"));cancel();mc.setScreen(null);return;}
         int facing=mc.player.getDirection().get2DDataValue();
+        sent=task;destination=task==Task.MOVE?point.toShortString():where.title;
         waiting=true;age=0;aiming=null;mc.setScreen(null);
         MilitaryWire.send(new Request(session,roster.token(),Action.FIELD,true,0,where.entity,post,groups,task.ordinal(),
             point,facing,radius));
@@ -231,7 +236,7 @@ public final class FieldWheel extends Screen {
     @Override public void render(PoseStack g,int mouseX,int mouseY,float dt){
         if(!active(minecraft))return;
         int cx=width/2,cy=height/2+3;
-        int rx=Math.min(126,width/2-40),ry=Math.min(82,height/2-48);
+        int rx=Math.min(132,width/2-40),ry=Math.min(108,height/2-48);
         for(int i=0;i<11;i++){
             boolean on=i==8?post>=0:i==9?combine:i==10?groups==255:(groups&(1<<i))!=0;
             int x=bar()+cell()*i;
@@ -252,6 +257,14 @@ public final class FieldWheel extends Screen {
         if(mouseY>39&&mouseY<height-27&&dx*dx+dy*dy>.16){
             double angle=Math.atan2(dx,-dy);
             hover=Math.floorMod((int)Math.round(angle*9/(2*Math.PI)),9);
+        }
+        // Pixel ticks leave the line of sight between orders open.
+        for(int i=0;i<108;i++){
+            double angle=i*2*Math.PI/108;
+            int x=cx+(int)Math.round(Math.sin(angle)*rx*.77),y=cy-(int)Math.round(Math.cos(angle)*ry*.77);
+            boolean edge=i%12==6,chosen=(i+6)/12%9==hover;
+            int dot=edge?4:chosen?3:2;
+            OakTheme.fillRect(g,x-dot/2,y-dot/2,dot,dot,edge?OakTheme.COPPER:chosen?GOLD:0xbef5dbb4);
         }
         for(int i=0;i<9;i++){
             double angle=i*2*Math.PI/9;
