@@ -72,14 +72,14 @@ public final class CivicWire {
     }
     private static int group(LivingEntity v){
         if(v.isBaby())return 5;
-        if(v instanceof Retainer)return 3;
-        if(v instanceof Pioneer p)return p.peer!=0?4:2;
+        if(Human.guard(v))return 3;
+        if(v instanceof Human p&&p.crew())return p.peer!=0?4:2;
         return 1;
     }
     private static String role(LivingEntity v){
         if(v.isBaby())return "dragonkingdoms.talk.child";
-        if(v instanceof Retainer r)return "dragonkingdoms.talk.guard."+r.duty();
-        if(v instanceof Pioneer p)return "dragonkingdoms.talk.pioneer."+p.role();
+        if(v instanceof Human r&&r.guard())return "dragonkingdoms.talk.guard."+r.duty();
+        if(v instanceof Human p&&p.crew())return "dragonkingdoms.talk.pioneer."+p.role();
         if(v instanceof Villager a)return "entity.minecraft.villager."+Registry.VILLAGER_PROFESSION.getKey(a.getVillagerData().getProfession()).getPath();
         return "dragonkingdoms.talk.resident";
     }
