@@ -221,6 +221,7 @@ public final class Expanse {
         public int foodNet,woodNet,rockNet,forage,harvest,levy,loss,explored,nextMission,missions,received,damaged,lostCrews;
         public String delivery="";
         public Peerage peers;
+        public final Outfarm outfarm=new Outfarm();
         // Gson must run field initializers when loading a pre-1.2.1 treasury.
         private Realm(){}
         Realm(int type){
@@ -1098,7 +1099,7 @@ public final class Expanse {
             if(t.service!=null)t.service.step(this,t);
         }
         migration();
-        for(Realm r:realms)economy(r);
+        for(Realm r:realms){r.outfarm.step(r,turn,veto);economy(r);}
         for(Town t:towns){
             boolean fallen=t.fallen();
             settle(geo,t);
@@ -1174,7 +1175,7 @@ public final class Expanse {
         }
         for(int i=0;i<realms.length;i++){
             Realm r=realms[i];
-            if(r==null||!r.valid()||r.id!=i||r.launches<0||r.launches>CAP||r.men<0||r.treasury<0||r.delivery==null||
+            if(r==null||!r.valid()||r.outfarm==null||!r.outfarm.valid(i,turn)||r.id!=i||r.launches<0||r.launches>CAP||r.men<0||r.treasury<0||r.delivery==null||
                 Math.min(r.grain,Math.min(r.wood,r.stone))<0)throw new IllegalStateException("Economy "+i);
             if(edition<6)r.peers=new Peerage(i);
             if(edition<GOVERNMENT_EDITION)for(var n:r.peers.members){

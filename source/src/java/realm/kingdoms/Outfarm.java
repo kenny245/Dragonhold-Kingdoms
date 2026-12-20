@@ -1,0 +1,123 @@
+package realm.kingdoms;
+
+import java.nio.charset.StandardCharsets;
+import java.util.*;
+import java.util.function.IntPredicate;
+
+/** Licensed hinterland crew. Its two leased strips, timber stand and stone
+ * allocation do not include a single world block managed by Fields. A post,
+ * job, remaining resource, work time and receiving capacity are all necessary.
+ * No player realm and no mere settlement count can activate this production. */
+public final class Outfarm {
+    public UUID[] crew=new UUID[6];
+    // 0,1 reapers; 2 baker; 3 woodsman; 4 stonecutter; 5 carter.
+    public int active;
+    int district=-1,x,z,toX,toZ;
+    static final int STRIP=18,SPACE=96;
+    final int[] growth=new int[2],planted=new int[2];
+    int seeds,wheat,loaves,wood,rock,trees,stone,initialTrees,initialStone;
+    int mill,last,journey,arrival,foodAboard,woodAboard,rockAboard,due;
+    int cut,baked,eaten,received,logs,blocks;
+    transient boolean observed;
+    public boolean commissioned(){return district>0;}
+    public boolean working(int seat){return seat>=0&&seat<crew.length&&(active&(1<<seat))!=0;}
+    public String source(int seat){return "outfarm/"+(district/3)+"/"+seat;}
+    static boolean appoint(Expanse sim,UUID world,List<Survey.Hub> hubs){
+        boolean changed=false;
+        for(var village:hubs)if(village.type()==1&&village.house()>=1&&village.house()<=7){
+            var r=sim.realms[village.house()];
+            var farm=r.outfarm;
+            if(farm.commissioned())continue;
+            for(var city:hubs)if(city.house()==r.id&&city.type()==0){
+                farm.district=r.id*3+1;
+                farm.x=village.x();farm.z=village.z();farm.toX=city.x();farm.toZ=city.z();
+                for(int i=0;i<farm.crew.length;i++)
+                    farm.crew[i]=UUID.nameUUIDFromBytes((world+"/"+farm.source(i)).getBytes(StandardCharsets.UTF_8));
+                farm.active=63;farm.last=sim.turn;
+                // Once per authorised district, including the source manifest.
+                farm.seeds=STRIP*2;
+                Arrays.fill(farm.planted,STRIP);
+                farm.trees=farm.initialTrees=r.id==1||r.id==4?1408:1152;
+                farm.stone=farm.initialStone=r.id==2||r.id==7?1344:1024;
+                r.record("村社工班受命 · 麦田 36 播种 36 备种 36 林料 "+farm.trees+" 采石额 "+farm.stone);
+                changed=true;break;
+            }
+        }
+        return changed;
+    }
+    private int aboard(){return foodAboard+woodAboard+rockAboard;}
+    private void fields(){
+        for(int i=0;i<2;i++){
+            if(planted[i]>0&&growth[i]<6)growth[i]++;
+            if(!working(i))continue;
+            if(growth[i]>=6&&wheat+planted[i]<=SPACE){
+                // One seed lot and a half per harvested strip. Reject surplus
+                // at the field before collection, never truncate a receipt.
+                int n=planted[i];cut+=n;wheat+=n;
+                seeds+=Math.min(SPACE-seeds,n+n/2);growth[i]=planted[i]=0;
+            }
+            if(planted[i]==0&&seeds>0){planted[i]=Math.min(STRIP,seeds);seeds-=planted[i];}
+        }
+        if(working(2)&&wheat>=3&&loaves<SPACE&&++mill>=2){
+            int done=Math.min(Math.min(4,SPACE-loaves),wheat/3);
+            wheat-=3*done;loaves+=done;baked+=done;mill=0;
+        }
+    }
+    private void receive(Expanse.Realm r,int turn){
+        String reason="第 "+turn+" 轮 · "+Crown.of(r.id).places()[1]+" 运单 "+journey;
+        int n=r.accept(1,foodAboard,reason);
+        foodAboard-=n;received+=n;r.harvest+=n;
+        n=r.accept(2,woodAboard,reason);
+        woodAboard-=n;logs+=n;r.harvest+=n;
+        n=r.accept(3,rockAboard,reason);
+        rockAboard-=n;blocks+=n;r.harvest+=n;
+        if(aboard()==0)arrival=0;
+    }
+    void step(Expanse.Realm r,int turn,IntPredicate blocked){
+        if(!commissioned()||r.id==0||turn<=last)return;
+        last=turn;
+        if(observed)return;
+        if(turn%Expanse.DAY==0)due=Integer.bitCount(active);
+        if(due>0){
+            if(loaves>=due){loaves-=due;eaten+=due;}
+            else if(blocked.test(Survey.tile((x+toX)/2,(z+toZ)/2))||
+                    !r.issue(due,0,0,"村社工班补给"))return;
+            due=0;
+        }
+        fields();
+        if(working(3)&&trees>0&&wood<SPACE){
+            int n=Math.min(4,Math.min(trees,SPACE-wood));
+            trees-=n;wood+=n;
+        }
+        if(working(4)&&stone>0&&rock<SPACE){
+            int n=Math.min(4,Math.min(stone,SPACE-rock));
+            stone-=n;rock+=n;
+        }
+        if(!working(5)||blocked.test(Survey.tile((x+toX)/2,(z+toZ)/2)))return;
+        if(arrival!=0){
+            if(turn>=arrival)receive(r,turn);
+            return;
+        }
+        int travel=1+Survey.dist(x,z,toX,toZ)/480;
+        int bread=Math.max(0,loaves-6);
+        foodAboard=Math.min(12,Math.min(bread,r.room(1)));
+        woodAboard=Math.min(16,Math.min(wood,r.room(2)));
+        rockAboard=Math.min(16,Math.min(rock,r.room(3)));
+        if(aboard()==0)return;
+        loaves-=foodAboard;wood-=woodAboard;rock-=rockAboard;
+        journey++;arrival=turn+travel;
+    }
+    boolean valid(int house,int now){
+        if(!commissioned())return district==-1&&active==0&&arrival==0;
+        if(house<1||house>7||due<0||due>6||district!=house*3+1||crew==null||crew.length!=6||active<0||active>63||
+            Arrays.asList(crew).contains(null)||new HashSet<>(Arrays.asList(crew)).size()!=6||
+            growth==null||growth.length!=2||planted==null||planted.length!=2||mill<0||mill>1||
+            last<0||last>now||journey<0||arrival<0||(arrival==0)!=(aboard()==0))return false;
+        for(int i=0;i<2;i++)if(planted[i]<0||planted[i]>STRIP||growth[i]<0||growth[i]>6)return false;
+        for(int n:new int[]{wheat,seeds,loaves,wood,rock,foodAboard,woodAboard,rockAboard})
+            if(n<0||n>SPACE)return false;
+        return trees>=0&&stone>=0&&received>=0&&eaten>=0&&cut>=0&&baked>=0&&blocks>=0&&logs>=0&&
+            cut==wheat+3L*baked&&baked==loaves+foodAboard+(long)received+eaten&&
+            initialTrees==trees+(long)wood+woodAboard+logs&&initialStone==stone+(long)rock+rockAboard+blocks;
+    }
+}
