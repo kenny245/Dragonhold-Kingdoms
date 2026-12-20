@@ -4,11 +4,17 @@ No implicit instance, world discovery, or writes to the supplied directory.
 from collections import Counter
 from pathlib import Path
 import argparse, io, json, re, struct, uuid, zlib
-import nbtlib as nbt
+try:
+    import nbtlib as nbt
+except ModuleNotFoundError as missing:
+    if missing.name != 'nbtlib':
+        raise
+    raise SystemExit('Install the migration dependency first: python -m pip install nbtlib==2.0.4') from None
 
 ROSTER = Path(__file__).resolve().parents[1]/"src/resources/realm/kingdoms/people.txt"
 HUMAN = "dragonkingdoms:human"
 VILLAGER = "minecraft:villager"
+MARKET_EDITION = 7
 
 
 def identifier(tag):
@@ -49,6 +55,48 @@ def nested(tags, mounted=False):
         yield from nested(tag.get('Passengers', ()), True)
 
 
+def current_people(book, roster):
+    """A saved Human may be a member of a new household. Use People for
+    these identities only. Never turn its UUID into permission to recruit a
+    vanilla entity. Active foreign work crews and soldiers have no saved body."""
+    if 'People' not in book:
+        return
+    if not isinstance(book['People'], nbt.ByteArray):
+        raise ValueError('Invalid population register')
+    people = json.loads(book['People'].tobytes())
+    if (people.get('edition') != 1 or not isinstance(people.get('records'), list)
+            or not isinstance(people.get('sequence'), int) or people['sequence'] < 0):
+        raise ValueError('Unknown population register')
+    known, active = set(), set()
+    for row in people['records']:
+        uid = str(uuid.UUID(row['id']))
+        source, site, died = row['source'], row['site'], row['died']
+        if (uid in known or not isinstance(source, str) or not source.strip()
+                or type(site) is not int or type(died) is not int or died < -1):
+            raise ValueError('Invalid or duplicate person '+uid)
+        known.add(uid)
+        prior = roster.get(uid)
+        if died >= 0:
+            # The template roster is fixed, not a right to revive a person.
+            if prior and prior[0] != 'royal':
+                raise ValueError('Deceased occupant still registered '+uid)
+            roster[uid] = ('deceased', site)
+            continue
+        if source in active:
+            raise ValueError('Duplicate active post '+source)
+        active.add(source)
+        if prior:
+            if prior[1] != site or source.startswith(('district/', 'child/', 'outfarm/')):
+                raise ValueError('Conflicting registrations '+uid)
+            continue
+        if site < 0 or source.startswith('outfarm/'):
+            continue
+        if (source == 'child/'+uid or source.startswith('district/') and site == 0):
+            roster[uid] = (source, site)
+        elif source.startswith(('district/', 'child/')):
+            raise ValueError('Mismatched household '+uid)
+
+
 def register(world):
     file = world/'data/dragonkingdoms.dat'
     roster = {}
@@ -60,10 +108,6 @@ def register(world):
         if ('DistrictEdition' in book or 'Lots' in book) and (
                 not isinstance(book.get('DistrictEdition'), nbt.Int) or int(book['DistrictEdition']) != 1):
             raise ValueError('Unknown district edition')
-        if 'People' in book:
-            people = json.loads(book['People'].tobytes())
-            if people.get('edition') != 1 or not isinstance(people.get('records'), list):
-                raise ValueError('Unknown population register')
         claimed = set()
         for lot in (*book.get('Residents', ()), *book.get('Lots', ())):
             if ('Address' in lot) == ('Slot' in lot) or ('Resident' in lot) == ('Vacant' in lot):
@@ -77,6 +121,8 @@ def register(world):
                 if not isinstance(lot['Slot'], nbt.Int) or not 0 <= int(lot['Slot']) < 776:
                     raise ValueError('Invalid numbered home')
                 i = int(lot['Slot'])
+                if 'Resident' in lot and not (36 <= i < 512 or 520 <= i < 776 and (i-512) % 8 < 6):
+                    raise ValueError('Unsupported occupied slot '+str(i))
                 slot = ('home/'+str(i), i//12 if i < 512 else 128+(i-512)//8)
             if slot in claimed:
                 raise ValueError('Duplicate household '+slot[0])
@@ -87,6 +133,7 @@ def register(world):
             if key in roster:
                 raise ValueError('Conflicting registrations '+key)
             roster[key] = slot
+        current_people(book, roster)
     return roster
 
 
@@ -95,6 +142,11 @@ def proven(tag, key):
         return False
     address, site = key
     data = tag.get('ForgeData', {})
+    if address == 'deceased':
+        return False
+    if address.startswith(('district/', 'child/')):
+        return (str(tag.get('id')) == HUMAN and
+                not any(k in data for k in ('DragonholdSettler','DragonholdHome','DragonholdLot','DragonholdSite')))
     if address == 'royal':
         return not any(k in data for k in ('DragonholdSettler','DragonholdHome','DragonholdLot'))
     # nbtlib 2.x formats str(Int(120)) as 'Int(120)'. Convert actual NBT
@@ -122,7 +174,7 @@ def market(world):
         raise ValueError('Invalid market archive length')
     payload = path.read_bytes()
     magic, version = struct.unpack_from('>II', payload)
-    if magic != 0x444b4d54 or not 1 <= version <= 6:
+    if magic != 0x444b4d54 or not 1 <= version <= MARKET_EDITION:
         raise ValueError('Unknown market archive or edition')
     if zlib.crc32(payload[:-4]) != int.from_bytes(payload[-4:],'big'):
         raise ValueError('Invalid market checksum')
@@ -150,7 +202,7 @@ def audit(world, *, level_file=None):
                 key = roster.get(uid)
                 if not key and category != HUMAN:
                     continue
-                if not proven(tag, key) and category == VILLAGER:
+                if not proven(tag, key):
                     status = 'unknown-owner'
                 elif category == HUMAN:
                     status = 'human'
@@ -162,7 +214,8 @@ def audit(world, *, level_file=None):
                     status = 'ready'
                 rows[uid] = (status, path, key, str(tag.get('VillagerData',{}).get('profession','')))
     for uid in roster.keys() - rows.keys():
-        rows[uid] = ('unseen', None, roster[uid], None)
+        if roster[uid][0] != 'deceased':
+            rows[uid] = ('unseen', None, roster[uid], None)
     sim_file = world/'data/dragonkingdoms_frontier.dat'
     economy = {}
     if sim_file.exists():
@@ -182,7 +235,10 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('world', type=Path)
     opts = parser.parse_args()
-    report = audit(opts.world.resolve(strict=True))
+    try:
+        report = audit(opts.world.resolve(strict=True))
+    except (ValueError,OSError,EOFError,KeyError) as reason:
+        parser.exit(2,'Cannot verify the supplied world. '+str(reason)+'\n')
     print(json.dumps(report, indent=2, sort_keys=True))
-    if report['conflicts']:
+    if report['conflicts'] or report['counts'].get('unknown-owner'):
         raise SystemExit(2)
