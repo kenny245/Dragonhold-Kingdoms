@@ -40,14 +40,15 @@ final class BuildingDesk {
         if(local(q)){
             if(o==null||o.closed()||!o.draft().equals(q.draft()))return STALE;
             if(o.site!=works.plots.owner(o.draft())&&!o.kind.town())return DENIED;
-            if(q.action()!=Action.ADOPT&&q.action()!=Action.CANCEL&&o.seal!=Parley.seal(f.watch.court,o.site))return DENIED;
+            if(q.action()!=Action.ADOPT&&q.action()!=Action.CANCEL&&
+                (!o.signer.equals(f.watch.court.book.ruler)||o.seal!=Parley.seal(f.watch.court,o.site)))return DENIED;
             return switch(q.action()){
                 case PAUSE->o.active()&&!o.paused?OK:STALE;
                 case RESUME->o.active()&&o.paused?OK:STALE;
                 case PRIORITY->o.active()&&q.value()<=2?OK:STALE;
                 case CANCEL->o.phase==Phase.OPEN||o.phase==Phase.REMOVING||o.phase==Phase.RETURNING?STALE:OK;
                 case REMOVE->o.phase==Phase.OPEN?works.plots.removable(o).reason():STALE;
-                case ADOPT->o.active()?OK:STALE;
+                case ADOPT->o.active()||o.phase==Phase.OPEN?OK:STALE;
                 default->STALE;
             };
         }
@@ -140,8 +141,11 @@ final class BuildingDesk {
         var depot=allowed&&!d.kind().town()&&Math.abs((long)d.x())<16_384&&Math.abs((long)d.z())<16_384?
             Provision.depot(f.world,0,d.anchor()):null;
         if(o!=null&&result==OK&&o.why!=OK)problem=BlockPos.of(o.block);
+        Reason hold=o==null?OK:o.why;
+        if(o!=null&&(o.active()||o.phase==Phase.OPEN)&&
+            (!o.signer.equals(f.watch.court.book.ruler)||o.seal!=Parley.seal(f.watch.court,o.site)))hold=DENIED;
         return new Page(q.id(),token,q.action(),result,problem,signed,d,o==null?0:o.id,allowed?Math.max(0,scope(q,o)):0,previous,next,
-            count,o==null?Phase.DRAFT:o.phase,o==null?OK:o.why,o!=null&&o.paused,o==null?0:o.priority,o==null?0:o.cursor,
+            count,o==null?Phase.DRAFT:o.phase,hold,o!=null&&o.paused,o==null?0:o.priority,o==null?0:o.cursor,
             d.kind().town()?0:(o==null?d.plan():o.plan()).parts.size(),o==null?0:o.crew.size(),o==null?0:o.wood,o==null?0:o.stone,
             allowed?r.wood:0,allowed?r.stone:0,allowed?r.held(2):0,allowed?r.held(3):0,active,blocked,
             o!=null&&o.from!=0?BlockPos.of(o.from):depot==null?BlockPos.ZERO:depot);

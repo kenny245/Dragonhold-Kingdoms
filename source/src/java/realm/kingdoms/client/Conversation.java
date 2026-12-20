@@ -139,7 +139,7 @@ public final class Conversation extends PaperScreen {
                 if(page.has(HURT))offer(g,Act.HEAL);
                 if(page.has(ORDERS))offer(g,Act.REWARD);
             }
-            case 3->{offer(g,Act.ENLIST);offer(g,Act.DISMISS);}
+            case 3->offer(g,page.has(GUARD)?Act.DISMISS:Act.ENLIST);
         }
     }
     private void back(){

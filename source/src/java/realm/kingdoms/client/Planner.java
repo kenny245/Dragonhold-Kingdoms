@@ -205,6 +205,9 @@ public final class Planner extends PaperScreen {
         line(g,cost(),315,99,210,SOFT);stock(g,113);
         line(g,tr("cargo",page.timber(),page.rock(),page.priority()+1),315,127,210,SOFT);status(g,143);
         button(g,315,174,101,tr("track"),this::track);button(g,420,174,105,tr("refresh"),this::refresh);
+        if(page.hold()==Reason.DENIED){
+            button(g,315,201,210,tr("adopt"),()->request(Action.ADOPT,0));return;
+        }
         if(phase==Phase.DRAFT){
             button(g,315,201,210,tr("edit"),()->reopen(false));
         }else if(phase==Phase.OPEN){
@@ -216,7 +219,6 @@ public final class Planner extends PaperScreen {
         }
         if(phase!=Phase.CANCELLED&&phase!=Phase.REMOVED&&phase!=Phase.RETURNING&&phase!=Phase.REMOVING)
             button(g,315,232,101,tr("cancel"),()->request(Action.CANCEL,0));
-        if(page.hold()==Reason.DENIED)button(g,420,232,105,tr("adopt"),()->request(Action.ADOPT,0));
     }
     private void policy(PoseStack g){
         var m=Chronicle.current;var t=m==null?null:m.town(town);

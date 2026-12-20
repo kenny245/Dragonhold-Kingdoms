@@ -130,7 +130,9 @@ final class Parley {
             case WORK->reply=Reply.WORK;
             case NEWS->reply=Reply.NEWS;
             case SHOP->{
-                if(Commerce.offer(c,p,v))return null;
+                // A keeper may be real while this customer is refused.
+                // Only leave the conversation once a shop session exists.
+                if(Commerce.offer(c,p,v)&&Commerce.market(c.world).session(p)!=null)return null;
                 reply=Reply.NO_SHOP;
             }
             case COMFORT,PRAISE,SCOLD,CHAT->{
@@ -142,7 +144,12 @@ final class Parley {
                     reply=Reply.valueOf(intent.act().name());
                 }
             }
-            case ENLIST,DISMISS->reply=royal&&watchable(v)?Reply.valueOf(intent.act().name()):Reply.NO_AUTHORITY;
+            case ENLIST,DISMISS->{
+                boolean enlist=intent.act()==Act.ENLIST;
+                if(!royal||!watchable(v))reply=Reply.NO_AUTHORITY;
+                else if(enlist==Human.guard(v)||enlist&&c.watch.frontier.buildings.occupied(v.getUUID()))reply=Reply.DECLINED;
+                else reply=Reply.valueOf(intent.act().name());
+            }
             case GIFT,SWAP,HEAL,REWARD->{
                 if(intent.act()==Act.REWARD&&!royal)reply=Reply.NO_AUTHORITY;
                 else if(!PrivateTrade.recover(p)||!PrivateTrade.recover(v))reply=Reply.FROZEN;
@@ -156,7 +163,8 @@ final class Parley {
                 else if(page.reply()==Reply.ENLIST||page.reply()==Reply.DISMISS){
                     boolean enlist=page.reply()==Reply.ENLIST;
                     if(!royal||!watchable(v))reply=Reply.NO_AUTHORITY;
-                    else if(!Life.enlist(v,enlist?12000:0))reply=Reply.DECLINED;
+                    else if(enlist&&c.watch.frontier.buildings.occupied(v.getUUID())||
+                        !Life.enlist(v,enlist?12000:0))reply=Reply.DECLINED;
                     else reply=enlist?Reply.ENLISTED:Reply.DISMISSED;
                 }else if(visit.offer==null||!visit.offer.matches(p,v))reply=Reply.CHANGED;
                 else if(visit.offer.act()==Act.REWARD&&!royal)reply=Reply.NO_AUTHORITY;
