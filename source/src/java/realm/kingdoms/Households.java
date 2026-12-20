@@ -93,7 +93,8 @@ final class Households {
         var works=w.frontier.buildings;
         var orders=works.book.orders;
         if(orders.isEmpty())return;
-        var o=orders.get(Math.floorMod(w.world.getGameTime()/20,orders.size()));
+        long scan=w.world.getGameTime()/20;
+        var o=orders.get(Math.floorMod(scan,orders.size()));
         if(o.phase!=Works.Phase.OPEN||o.tampered)return;
         boolean home=o.kind==Works.Kind.HOME;
         if(!home&&o.kind!=Works.Kind.MARKET&&o.kind!=Works.Kind.SMITH)return;
@@ -104,11 +105,13 @@ final class Households {
         var memory=home?MemoryModuleType.HOME:MemoryModuleType.JOB_SITE;
         var applicants=w.world.getEntitiesOfClass(Human.class,new AABB(at).inflate(38,6,38),
             h->h.person!=null&&h.person.site==o.site&&h.resident()&&!h.guard()&&Life.fit(h)&&
-                h.person.sentUntil<=w.world.getGameTime()&&!h.getBrain().hasMemoryValue(memory)&&
-                (home||h.getVillagerData().getProfession()==profession)&&Watch.loaded(w.world,h.blockPosition(),40));
+                h.person.sentUntil<=w.world.getGameTime()&&(home||h.getVillagerData().getProfession()==profession)&&
+                Watch.loaded(w.world,h.blockPosition(),40)&&canMove(w.world,h,home));
         applicants.sort(Comparator.comparingDouble(a->at.distToCenterSqr(a.position())));
         if(applicants.isEmpty())return;
-        var worker=applicants.get(Math.floorMod(w.world.getGameTime()/20,Math.min(applicants.size(),3)));
+        // The same order recurs once each full pass. Rotate on that pass
+        // so a blocked first applicant cannot starve the next one.
+        var worker=applicants.get(Math.floorMod(scan/orders.size(),applicants.size()));
         var path=worker.getNavigation().createPath(o.plan().origin.at(0,1,0),0);
         if(path==null||!path.canReach())return;
         var manager=w.world.getPoiManager();
@@ -119,32 +122,52 @@ final class Households {
         else{worker.person.station=at.asLong();worker.person.workplace=o.id;}
         w.book.setDirty();
     }
+    // A demolished bed or counter must not reserve a household forever.
+    // Preserve an unseen claim until the old site can actually be checked.
+    private static boolean canMove(ServerLevel world,Human h,boolean bed){
+        var old=h.getBrain().getMemory(bed?MemoryModuleType.HOME:MemoryModuleType.JOB_SITE).orElse(null);
+        if(old==null)return true;
+        if(old.dimension()!=world.dimension()||!Watch.loaded(world,old.pos(),1))return false;
+        return bed?room(world,h)==null:!HomeCounter.workplace(h,world.getBlockState(old.pos()));
+    }
     static boolean eligible(Human h,long now){
         return h.resident()&&!h.guard()&&h.isAlive()&&!h.isBaby()&&!h.isSleeping()&&h.person!=null&&
             h.person.current(h.ticket)&&h.person.nextFamily<=now&&h.person.sentUntil<=now&&
             !h.person.body.hungry&&h.person.body.energy>350&&h.person.body.pain<200&&h.person.body.shock<250&&
             h.getHealth()>=h.getMaxHealth()*.7f;
     }
-    private static boolean room(ServerLevel w,Human h){
+    private static BlockPos room(ServerLevel w,Human h){
         var home=h.getBrain().getMemory(MemoryModuleType.HOME).orElse(null);
-        if(home==null||home.dimension()!=w.dimension()||!Watch.loaded(w,home.pos(),1))return false;
+        if(home==null||home.dimension()!=w.dimension()||!Watch.loaded(w,home.pos(),1))return null;
         var bed=w.getBlockState(home.pos());
-        return bed.getBlock() instanceof BedBlock&&bed.getValue(BedBlock.PART)==BedPart.HEAD;
+        if(!(bed.getBlock() instanceof BedBlock)||bed.getValue(BedBlock.PART)!=BedPart.HEAD)return null;
+        var facing=bed.getValue(BedBlock.FACING);
+        var foot=w.getBlockState(home.pos().relative(facing.getOpposite()));
+        return foot.is(bed.getBlock())&&foot.getValue(BedBlock.PART)==BedPart.FOOT&&
+            foot.getValue(BedBlock.FACING)==facing?home.pos():null;
     }
-    /** One dependent per household shares a room, without claiming a guest or player bed.
+    private static boolean young(ServerLevel world,People.Person p,long now){
+        if(p.present&&world.getEntity(p.id) instanceof Human h&&h.person==p&&p.current(h.ticket))return h.isBaby();
+        return now<p.adult;
+    }
+    /** One minor may share a room. Two grown dependants still at that
+     * address exhaust its space, not another household's nursery.
      * The two neighbours must actually meet and consent before this operation. */
     static boolean birth(Watch w,Human a,Human b){
         var world=w.world;
         var index=w.book.people;
         long now=world.getGameTime();
         if(a==b||!eligible(a,now)||!eligible(b,now)||a.person.site!=b.person.site||!Court.sees(a,b,4)||
-            a.person.related(b.person)||w.court.response.unsafe(a.blockPosition())||!room(world,a))return false;
+            a.person.related(b.person)||w.court.response.unsafe(a.blockPosition()))return false;
+        var address=room(world,a);
+        if(address==null)return false;
         int site=a.person.site;
-        var local=index.at(site);
-        int children=0,adults=0;
-        for(var person:local){
-            // A grown child with a separate accepted lease no longer needs a place in this room.
-            if(person.first!=null&&(now<person.adult||person.home!=0))children++;else adults++;
+        int children=0,adults=0,sharing=0;
+        for(var person:index.at(site)){
+            if(person.source.startsWith("outfarm/"))continue;
+            boolean minor=young(world,person,now);
+            if(minor)children++;else adults++;
+            if(person.first!=null&&person.home==address.asLong()&&(minor||++sharing>=2))return false;
         }
         if(children>=Math.min(site==0?20:8,Math.max(1,adults/5)))return false;
         boolean personal=a.getInventory().countItem(Items.BREAD)>=2&&b.getInventory().countItem(Items.BREAD)>=2;
@@ -163,7 +186,7 @@ final class Households {
         }
         var who=index.register(baby.getUUID(),"child/"+baby.getUUID(),site,now);
         who.first=a.getUUID();who.second=b.getUUID();who.adult=now+CHILDHOOD;
-        who.home=Streets.address(a,true).asLong();
+        who.home=address.asLong();
         var post=Streets.address(mentor,false);
         if(post!=null)who.station=post.asLong();
         a.person.nextFamily=b.person.nextFamily=now+CHILDHOOD+24000;

@@ -277,14 +277,27 @@ final class FieldCommand {
         for(var r:f.watch.active.values())if(r.duty()==Human.RANGER&&r.arrows==0&&!r.sortie&&
             r.house()<8&&!detached(r.slot)&&r.getTarget()==null&&r.start.distToCenterSqr(r.position())<8*8&&
             f.sim.realms[r.house()].issue(0,1,1,"补充箭筒 "+r.slot)){
-            r.arrows=32;
-            var g=army.roll.get(r.slot);
-            if(g!=null&&r.getUUID().equals(g.person))g.arrows=r.arrows;
+            ammunition(r,32);
             f.changed();
         }
     }
     static void shot(Human r){
-        if(r.arrows>0)r.arrows--;
+        if(r.arrows>0)ammunition(r,r.arrows-1);
+    }
+    private static void ammunition(Human r,int count){
+        r.arrows=count;
+        // Campaigns have their own roll. Ordinary foreign posts only reappear
+        // from the census, so preserve zero as well as partial quivers there.
+        if(r.source==null)return;
+        var court=Watch.court(r.level());
+        var f=court.watch.frontier;
+        if(r.house()==0&&f!=null){
+            var g=f.sim.army.roll.get(r.slot);
+            if(g!=null&&r.getUUID().equals(g.person)){g.arrows=count;f.ledger.setDirty();return;}
+        }
+        if(r.person!=null&&r.person.current(r.ticket)){
+            r.person.quiver=count;court.book.setDirty();
+        }
     }
     private static State body(Human r){
         if(!Life.fit(r)||Life.pain(r)>780)return WOUNDED;

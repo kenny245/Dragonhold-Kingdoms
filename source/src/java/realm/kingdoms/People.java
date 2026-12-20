@@ -29,6 +29,7 @@ final class People {
             return first!=null&&(first.equals(other.first)||first.equals(other.second)||second.equals(other.first)||second.equals(other.second));
         }
         int skill;
+        Integer quiver; // Fixed posts outside the campaign roster.
         transient Temper traits;
         Temper traits(){if(traits==null)traits=new Temper(id);return traits;}
         float health;
@@ -55,7 +56,8 @@ final class People {
     long next(){return ++sequence;}
     private void index(Person who){
         if(who.id==null||who.body==null||who.memory==null||who.source==null||who.source.isBlank()||who.epoch<0||who.last<0||
-            who.died< -1||who.handover<0||!Float.isFinite(who.health)||who.health<0||byId.putIfAbsent(who.id,who)!=null)
+            who.died< -1||who.handover<0||who.quiver!=null&&(who.quiver<0||who.quiver>32)||
+            !Float.isFinite(who.health)||who.health<0||byId.putIfAbsent(who.id,who)!=null)
             throw new IllegalStateException("Invalid or duplicate person "+who.id);
         if(!who.living()){losses.merge(who.source,who.died+12000,Math::max);return;}
         if(posts.putIfAbsent(who.source,who)!=null)throw new IllegalStateException("Duplicate duty "+who.source);

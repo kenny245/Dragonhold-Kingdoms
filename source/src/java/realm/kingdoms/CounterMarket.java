@@ -57,6 +57,10 @@ final class CounterMarket {
         int personal=file==null?0:file.trade(counter.site(),court.time());
         return new Profile(standing,policy.adjustment(personal));
     }
+    /** Read-only menu eligibility. Do not open the till or issue a quote. */
+    boolean canOffer(Court court,ServerPlayer p,net.minecraft.world.entity.npc.Villager seller){
+        return access(p,seller.blockPosition(),Counters.personal(court,seller),court,true)==OK;
+    }
     private TradeStatus access(ServerPlayer p,BlockPos pos,Counter c,Court court,boolean direct){
         if(p.level()!=world||court==null||court.player(p.getUUID())!=p||!Court.actual(p))return WORLD;
         if(p.containerMenu!=p.inventoryMenu||p.isSleeping())return MENU;

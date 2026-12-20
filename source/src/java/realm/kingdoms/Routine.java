@@ -124,7 +124,11 @@ final class Routine {
     }
     private boolean bedtime(Watch w,Human h,long now){
         var bed=Streets.address(h,true);
-        if(bed==null||!Watch.loaded(w.world,bed,1))return false;
+        if(bed==null)return false;
+        // The address survives streaming. Only the local leg needs terrain
+        // now. Never inspect or sleep in the bed until its chunk is present.
+        if(!Watch.loaded(w.world,bed,1))
+            return !h.getNavigation().isDone()||w.streets.walk(w,h,bed,.8,2);
         if(h.person.home!=0){
             // Night workers have a rest point, children share a room, neither takes another person's bed.
             if(bed.distToCenterSqr(h.position())>12){

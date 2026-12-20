@@ -341,13 +341,55 @@ final class Frontier {
             break;
         }
     }
+    // When only the gate is visible, verify this patrol against its own
+    // finished paving and colours without touching any other part of town.
+    private boolean localPost(Town t,Charter plan,Site site,Blueprint.Post post,BlockPos a,BlockPos b){
+        if(!Landmarks.post(world,a,b)||!publicGround(t,a)||!publicGround(t,b))return false;
+        boolean start=false,end=false;
+        for(var floor:plan.surfaces){
+            if(floor.x()==post.x()&&floor.z()==post.z())start=world.getBlockState(a.below()).is(floor.state().getBlock());
+            if(floor.x()==post.toX()&&floor.z()==post.toZ())end=world.getBlockState(b.below()).is(floor.state().getBlock());
+            if(start&&end)break;
+        }
+        if(!start||!end)return false;
+        for(var emblem:plan.emblems){
+            if(!(emblem.state().getBlock() instanceof net.minecraft.world.level.block.WallBannerBlock))continue;
+            int dx=emblem.x()-post.x(),dz=emblem.z()-post.z();
+            if(dx*dx+dz*dz>12*12)continue;
+            var flag=site.at(emblem.x(),emblem.y(),emblem.z());
+            if(!Watch.loaded(world,flag,0)||t.held(flag.getX()-t.x,flag.getZ()-t.z)||ledger.claims.at(world,flag))continue;
+            var id=ForgeRegistries.BLOCKS.getKey(world.getBlockState(flag).getBlock());
+            if(id!=null&&id.getNamespace().equals("minecraft")&&id.getPath().equals(Crown.of(t.occupier).dye()+"_wall_banner"))return true;
+        }
+        return false;
+    }
+    private boolean publicGround(Town t,BlockPos at){
+        return !t.held(at.getX()-t.x,at.getZ()-t.z)&&!ledger.claims.obstructs(world,at,at.getY()-1,at.getY()+1);
+    }
+    private void guardPosts(Town t,Charter plan,Site site,boolean partial){
+        if(partial&&(!t.claimed||t.relocating||t.invalidWork()||t.paint!=t.occupier||!Charter.validCursor(t)))return;
+        for(int ix=0;ix<plan.posts.size();ix++){
+            var post=plan.posts.get(ix);
+            if(post.rank()>t.made)continue;
+            int slot=2000+t.id*8+ix;
+            var sentry=post.station();
+            var a=site.at(sentry.x(),sentry.floor()+1,sentry.z());
+            var b=site.at(sentry.toX(),sentry.floor()+1,sentry.toZ());
+            if(partial&&(watch.postBudget==0||watch.active.containsKey(slot)||!localPost(t,plan,site,sentry,a,b)))continue;
+            if(muster.usable(t,ix))watch.garrison(t.occupier,sentry.role(),slot,a,b);
+        }
+    }
     void pulse(){
         field.pulse();
         workers.clear();
         for(Town t:sim.towns){
             if(t.stage<=0){workers.road(t);continue;}
-            if(!t.surveyed||t.made<1||!near(new BlockPos(t.x,t.base,t.z),92)||!works.safeCell(t))continue;
+            if(!t.surveyed||t.made<1||!near(new BlockPos(t.x,t.base,t.z),92))continue;
             Charter plan=Charter.plan(t);
+            if(!works.safeCell(t)){
+                if(!t.fallen())guardPosts(t,plan,Charter.base(t),true);
+                continue;
+            }
             if(!t.invalidWork())works.recolor(t,plan);
             if(t.fallen())continue;
             Site site=Charter.base(t);
@@ -361,16 +403,7 @@ final class Frontier {
             String state=watch.book.condition(t.id);
             if(t.households!=count||!state.equals(t.censusNote)){t.households=count;t.censusNote=state;changed();}
             if(t.made>=2&&(previous+t.id)%5==0)watch.book.reconcile(world,t,plan);
-            ix=0;
-            for(var p:plan.posts){
-                var sentry=p.station();
-                if(p.rank()<=t.made&&muster.usable(t,ix)){
-                    var s=site.at(sentry.x(),sentry.floor()+1,sentry.z());
-                    var e=site.at(sentry.toX(),sentry.floor()+1,sentry.toZ());
-                    watch.garrison(t.occupier,sentry.role(),2000+t.id*8+ix,s,e);
-                }
-                ix++;
-            }
+            guardPosts(t,plan,site,false);
             if(!t.invalidWork()&&!watch.court.stopped(t)){
                 if(sim.contest(t.id)==null)Counters.duty(watch,t,site,plan);
                 workers.collect(t,plan);

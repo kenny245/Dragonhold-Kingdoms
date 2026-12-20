@@ -152,7 +152,7 @@ final class Commerce {
         event.setCanceled(true);event.setCancellationResult(InteractionResult.SUCCESS);
         if(event.getHand()!=InteractionHand.MAIN_HAND)return;
         var seller=counter.merchant();
-        if(counter.site()!=0||seller instanceof Villager v&&Watch.court(p.level()).map.localResident(v)==0){
+        if(counter.site()!=0||seller instanceof Villager v&&Watch.court(p.level()).map.residence(v)==0){
             if(!Counters.inTown(Watch.court(p.level()),counter))
                 p.displayClientMessage(CLOSED.message(),true);
             else p.displayClientMessage(Component.translatable("dragonkingdoms.market.keeper",
@@ -182,10 +182,20 @@ final class Commerce {
         if(session==null||session.view().session()!=action.session()){TradeView.end(action.session(),MENU).send(p);return;}
         if(action.token()!=session.view().token()){p.displayClientMessage(EXPIRED.message(),false);return;}
         if(action.choice()==TradeView.TALK){
-            market.close(p.getUUID());
             var seller=session.counter().merchant();
-            if(session.inReach(p)&&p.level().getGameTime()<session.until()&&seller!=null&&Parley.fromShop(p,seller,action.session()))return;
-            TradeView.end(action.session(),DISTANCE).send(p);return;
+            if(seller instanceof Human){
+                TradeStatus why;
+                if(!seller.isAlive()||seller.isRemoved())why=CLOSED;
+                else if(!session.inReach(p)||!p.hasLineOfSight(seller)||seller.isInvisibleTo(p))why=DISTANCE;
+                else if(market.world.getGameTime()>=session.until())why=EXPIRED;
+                else if(Parley.fromShop(p,seller,action.session()))return;
+                else why=MENU;
+                market.close(p.getUUID());
+                TradeView.end(action.session(),why).send(p);return;
+            }
+            // An opt-in vanilla cartographer has a counter but no kingdom
+            // conversation. Revalidate the counter without spending anything.
+            action=new TradeView.Request(action.session(),action.token(),TradeView.REFRESH,0);
         }
         var pos=session.pos();
         Counter active=null;

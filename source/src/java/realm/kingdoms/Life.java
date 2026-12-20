@@ -37,7 +37,10 @@ final class Life {
     static void recall(Watch w,Human h,String post){
         h.source=post;
         var current=w.book.people.posted(post);
-        if(current!=null)h.setUUID(current.id);
+        if(current!=null){
+            h.setUUID(current.id);
+            if(h.duty()==Human.RANGER&&current.quiver!=null)h.arrows=current.quiver;
+        }
     }
     private static People.Person identify(Watch w,Human h){
         var index=w.book.people;
@@ -326,7 +329,7 @@ final class Life {
         if(kind!=Memories.Kind.SCOLD)who.body.pleased(serial,kind==Memories.Kind.RESCUE?160:80);
         capture(w,h);
     }
-    static String work(Human h,ServerPlayer p,Court c){
+    static String work(Human h,ServerPlayer p,Court c,boolean trade){
         boolean zh=p.getLanguage().startsWith("zh");
         if(h.isBaby())return zh?"我还在学，今天不用出工。":"I am still learning. No work for me today.";
         if(h.guard()||h.crew()||h.person.sentUntil>c.time())return story(h,p);
@@ -348,8 +351,8 @@ final class Life {
                 return zh?"炉子空着，等仓里有麦再开工。":"I am waiting for wheat to reach the store.";
         }
         var post=Streets.address(h,false);
-        if(post!=null)return (zh?"我的工位在 ":"I work at ")+post.toShortString()+
-            (zh?"。路上碰到我也能买卖。":". We can trade out here too.");
+        if(post!=null)return (zh?"我的工位在 ":"I work at ")+post.toShortString()+(zh?"。":".")+
+            (trade?(zh?"路上碰到我也能买卖。":" We can trade out here too."):"");
         return story(h,p);
     }
     static String news(Human h,ServerPlayer p,Court c){
@@ -398,7 +401,7 @@ final class Life {
         else if(h.day.action==Temper.Act.BUILD||who.sentUntil>e.level().getGameTime())line=zh?"工地那边还等着我。":"I am expected at the building site.";
         else if(b.tired||b.sleepy)line=zh?"得歇一歇，等会儿再干活。":"A short rest and I can get back to work.";
         else if(h.day.action==Temper.Act.WORK||h.day.action==Temper.Act.TALK&&h.day.interrupted==Temper.Act.WORK)
-            line=zh?"手里还有活。找我买卖，还是问问近况？":"Still on duty. Are you here to trade, or to talk?";
+            line=zh?"手里还有活。您想问点什么？":"I am still working. What would you like to know?";
         else line=zh?"我出来走走，看看街上有谁。":"I am out for a walk to see who is about.";
         return first+line;
     }
