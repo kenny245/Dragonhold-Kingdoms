@@ -20,6 +20,8 @@ final class Warehouse {
         int site;
         int[] bins=new int[GOODS];
         boolean broken;
+        // Frozen units are evidence on a closed bay. They never re-enter live bins.
+        int[] custody;
         Bay(){}
         Bay(int site,long at){this.site=site;this.at=at;}
     }
@@ -109,10 +111,15 @@ final class Warehouse {
             b.bins[item]-=n;excess-=n;
         }
     }
-    int[] destroy(Stores owner,Bay b){
+    void isolate(Stores owner,Bay b,long receipt){
+        if(b.broken)return;
+        b.custody=close(owner,b,"封存 #"+receipt);
+    }
+    int[] destroy(Stores owner,Bay b){return close(owner,b,"仓毁");}
+    private int[] close(Stores owner,Bay b,String reason){
         int[] dropped=new int[GOODS];
         if(!bays.contains(b)||b.broken)return dropped;
-        for(int i:BAYS)dropped[i]=take(owner,b,i,at(owner,b,i),"仓毁",true);
+        for(int i:BAYS)dropped[i]=take(owner,b,i,at(owner,b,i),reason,true);
         b.broken=true;
         var replacement=primary();
         if(replacement!=null)for(int i=BREAD;i<=ROCK;i++)replacement.bins[i]=0;
@@ -126,7 +133,10 @@ final class Warehouse {
         for(var bay:bays){
             if(bay==null||!occupied.add(bay.at)||bay.site<0||bay.site>255||bay.bins==null||
                 bay.bins.length!=GOODS||bay.bins[0]!=0||bay.bins[4]!=0)return false;
+            var locked=bay.custody;
+            if(locked!=null&&(!bay.broken||locked.length!=GOODS||locked[0]!=0||locked[4]!=0))return false;
             for(int item:BAYS){
+                if(locked!=null&&(locked[item]<0||locked[item]>capacity(item)))return false;
                 int n=bay.bins[item];
                 if(n<0||n>capacity(item)||bay.broken&&n!=0)return false;
             }
