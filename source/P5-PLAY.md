@@ -1,11 +1,11 @@
-# 龙冠诸国 · 众生　开发试玩指南
+# 龙冠诸国 1.3.0 · 众生
 
-适用版本为 Minecraft Java 1.18.2 / Forge 40.3.12 与 Minecraft Java 1.20.1 / Forge 47.4.23，均使用 Java 17。开发构建标记为 `1.2.53-p5-dev`。同一实例只放对应版本的一份龙冠诸国。联机两端需要匹配的构建。此次以单人和集成服务器为主。
+适用版本为 Minecraft Java 1.18.2 / Forge 40.3.12 与 Minecraft Java 1.20.1 / Forge 47.4.23，均使用 Java 17。同一实例只放对应版本的一份龙冠诸国。联机两端需要匹配的构建。此次以单人和集成服务器为主。
 
 ## 进入世界
 
-* 本地 HMCL 试玩包取自原先的七国新章发行底图，有独立实例标识和世界名，已转换 84 名原居民。用 HMCL 的导入整合包功能，选一个新的、启用版本隔离的实例。建议分配 6 GiB。进入「龙冠堡 · 众生 P5 试玩」。从第一天开始，默认死亡掉落。没有带入个人游玩进度。
-* 单独使用 JAR 可以新建世界体验七国。相同种子不能生成原有的龙冠堡建筑。带真实王城的住区只有在带标记的地图、对应建筑标志和安全落脚点都存在时才陆续入住。不要把两版游戏的世界来回打开。
+* 新建世界时保留默认地形、生成结构。橙旗由你发令。使用定制龙冠堡时按照[旧档说明](P5-13-HISTORY.md)先转换旧世界的完整副本。
+* 新境推荐种子为 `-5377699103830758403`。种子不包含手工主城和原城住户。只有带王城标志的模板在对应建筑、地面及落脚点通过核验后才会入驻新工人。
 * 旧世界需要先离线核对和转换。普通村民、流浪商人和未经证实的住户保留原样。只对完整副本操作，留好对应版本的全部模组、配置和原世界。
 
 ## 一条适合第一天的路线
@@ -21,7 +21,7 @@
 
 在王国地图确认前哨后，接近门岗。卫兵会主动迎击视野内的敌怪，优先保护受到袭击的平民与卫兵。近战者追不到飞行或隔栏的目标时会暂时改找其他威胁。弓手会检查射界，耗光箭后可以转近战。离开再回来不会凭空补箭。追缉、外交、护送和撤退仍有自己的边界。平静的中立动物与驯养动物不会只因路过被选为目标，同类中只有确实伤人的个体会触发本地防卫。
 
-在带龙冠堡的试玩地图里，雪线哨所的南入口位于 X −6328、Y 66、Z −4121。北边的弓手和南门卫士不在同一条巡逻路上。坐标仅供本底图使用。远行前请准备好食物和回程路线。
+在龙冠堡的七国新章底图里，雪线哨所的南入口位于 X −6328、Y 66、Z −4121。北边的弓手和南门卫士不在同一条巡逻路上。坐标仅供本底图使用。远行前请准备好食物和回程路线。
 
 ## 按键与政务
 
@@ -35,6 +35,22 @@
 | 轮盘 1 至 9 | 跟随、驻守、前往、攻击、保护、列阵、自由交战、撤退、解除。指定目标后按提示确认 |
 
 在营建页找一块平地，先放粮仓草稿。私箱、作物、道路或生物挡路时，处理原址或另选地块。新房间只向没有对应认领、能实际到达的在册居民开放。工人、扶养、商铺和远征会竞争有限物资。没有确认授权时不会代橙旗开战。宣战、出征、撤军、停战彼此独立。王都受到保护，绯狼营地不占国家外交席位。
+
+## 当街遇见一个人
+
+* 找一个近处的居民按 K，打开「说些家常」可以打听亲友或请人搭手。只有当面交流或亲历的事情才会变成个人印象。家人会在空闲时靠近，孩子可以跟着真正动手的师傅看活。成年后用自己的名字和货款开业，家庭与商行能给的周转金都有上限。
+* 给工具匠卖粗铁。白天留意他的锻造台，三份粗铁能做一把铁镐。工位拆掉会停工，但你仍可以买他带着的存货。货车停在附近公仓时，店主要先过去领货。详见[全部 16 道铺面工序和税款](P5-COMMERCE.md)。
+* 按 J → 经济 → 王室钱箱，看现钱、代收和在途。去龙冠堡的公仓前空手潜行右击，选金额，复核后再确认。王廷的经营金仍按原用途记账。公仓物品可以点取、拆分、快捷转移或用数字键换位。想丢到地上，先取进自己的背包。
+
+## 给城镇划定营建范围
+
+选「营建 → 划区营建」，在地图点击中心。金色框是新选的 33 × 33 格，绿色边线是本镇上一次授权的位置。一个城镇可持一份授权，重签覆盖原计划。有限自治下仅准勾选的民用设施，完全自治下也能修兵营，路仍要亲自选。每种至多新建一座，每次都要有可用木石和工人。城镇本身处于亲政时，先在城镇自治页授权。
+
+规划员只在框内找平地，不动私人箱、耕地、已有道路或已钉选的图纸。已有工单可单独暂停、接管或撤回。已经用掉的材料不会因撤令退库。未领的预留就地解除，领出但未用的材料等工人运回。
+
+## 带队出门
+
+军事页选人编队。操练会改善服从表现，疲惫、受伤和目睹阵亡会影响行动。撤退时健康盾卫会靠近伤员掩护，队长可以稳住见得到他的队友。去远征沙盘选两个公仓可发护粮令，出发仓、收货仓、护卫口粮和运抵的余粮分别记账。战书只改变两国关系。发兵、召回、谈停战分别确认。详见[军务](P5-ARMY.md)。
 
 ## 旧世界和回退
 
@@ -51,14 +67,14 @@ python -B tools/prepare_citizens.py "D:/Sandbox/Before" "D:/Sandbox/P5"
 
 ## 已知边界
 
-远方由具名工班经营独立的有限生产点，卸载的原版作物不在后台代收。缺少设施、工人或通路会暂停相关任务。新生儿的完整一生成长、各种大型地形与保护模组组合、极端掉电时跨文件交接和每种军令的实机演练仍需后续核验。开发构建不承诺中间测试版之间的存档兼容。详细记录见 [验收表](P5-ACCEPTANCE.md)。
+远田只处理曾核验、可步行并保留灌溉的四种露天作物。同层可达的登记区域按脚程、工时、口粮、种子、仓容和实际工位推进。没有被交接的区块仍按现场行动，林木与矿道继续使用有限作业面。长途商货按车位结算，已交到附近公仓待领的订单要等本人到场。没有完整家谱、自由定价及逐户工资。对多种地形和保护模组、大量玩家同时进出、系统异常中断的所有组合尚无完整覆盖。
 
 ## English quick start
 
-Both development builds target Java 17. Use Forge 40.3.12 with Minecraft 1.18.2 or Forge 47.4.23 with 1.20.1. Install only the matching JAR in a separate profile. The local HMCL preview starts on the original Dragonhold map with 84 converted residents. The seed alone does not reproduce that city.
+Both builds target Java 17. Use Forge 40.3.12 with Minecraft 1.18.2 or Forge 47.4.23 with 1.20.1. Install only the matching JAR in a separate profile. The custom Dragonhold map starts with 84 registered residents. It requires a separate map file.
 
 Open **J** for the kingdom, **Shift + J** for the previous atlas, **K** to speak, and **T** in a trade to talk to its keeper. Hold **V** for orders. In the planner, **R** rotates a site and **F** previews it in the world. Check key bindings if another mod uses these defaults.
 
-Meet a keeper anywhere in person. Each licensed seller has separate goods, money and quotas. Renewing a quota cannot replace sold goods. Posted desks and guest beds retain their facility checks. New families need food, safety and a home. Children cannot serve or trade. A grown child no longer counts against the local limit for minors. Archers keep the arrows remaining in their quivers across visits. Sentries can break off an unreachable chase to defend a nearby victim. On this preview map the southern entrance to the first realm’s outpost is at −6328, 66, −4121. Follow a farmer to the store at −111, 71, 101. Three wheat make one loaf. What you remove cannot feed another recipient. Declaring war, deploying a column, recalling it and making peace are separate decisions.
+Meet each licensed keeper in person, even away from the original counter. Personal purses, stock and quotas are separate. Help a carrier by asking nearby neighbours to take the load. Children can learn by watching a real worker. The economy page lists royal stores, receipts, spendable copper and remittances in transit. Use a capital granary with an empty hand while sneaking for the coffer. A district permit funds at most one building of each selected type inside its 33 × 33 area. Local lords remain subject to the town’s authority. Use **J → Military** for formations, supply escorts and campaign reports.
 
 For old worlds, shut down the game, keep a full backup and run the two commands above on a **copy** using Python 3.10+ and nbtlib 2.0.4. Inspect the report before converting. Keep unresolved records and the original files. To roll back, restore the entire pre-upgrade world and matching dependencies. Progress made after conversion will be lost. This is a development build. Some historical, interruption, client and third-party compatibility cases remain unverified.
