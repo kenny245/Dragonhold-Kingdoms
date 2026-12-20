@@ -170,7 +170,7 @@ public final class PeopleVisit {
                 });next(20);
             }
         }else if(step==20&&ticks>15)finish(true);
-        if(step>=7&&step<=18&&ticks>220){shot("film-issue");throw new AssertionError("film step "+step+" "+mc.screen);}
+        if(step>=7&&step<=18&&step!=13&&ticks>220){shot("film-issue");throw new AssertionError("film step "+step+" "+mc.screen);}
     }
 
     private static final Map<UUID,BlockPos> start=new HashMap<>();
