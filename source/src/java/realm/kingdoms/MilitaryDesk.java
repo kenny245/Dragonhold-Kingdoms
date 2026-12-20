@@ -134,9 +134,10 @@ final class MilitaryDesk {
             if(s.person!=null&&r==s.person){focus=g.post;selectedPage=members.size()/ROWS;}
             String name=g.name.isBlank()?"#"+g.post:g.name;
             var eligibility=q.nearby()?here:ready;
-            State status=eligibility!=READY?eligibility:g.order!=null?g.state:READY;
+            State status=eligibility!=READY?eligibility:g.state;
             members.add(new Member(g.post,r==null?-1:r.getId(),name,g.role,g.group,g.leader,(int)Math.ceil(g.health),
-                g.arrows,g.x,g.z,g.order==null?null:g.order.task,status,eligibility,g.receipt,g.mission));
+                g.arrows,g.x,g.z,g.order==null?null:g.order.task,status,eligibility,g.receipt,g.mission,
+                g.training,f.field.resolve(g,p),g.rallied,g.refusal==null?READY:g.refusal.reason,g.refusal==null?0:g.refusal.resolve));
         }
         for(int i=0;i<GROUPS;i++){
             var c=army.companies[i];

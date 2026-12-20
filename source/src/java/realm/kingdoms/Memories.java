@@ -5,7 +5,7 @@ import java.util.*;
 /** A personal recollection neither files a case nor proves guilt. Hearsay
  * never carries a suspect, even when the speaker recognised the attacker. */
 final class Memories {
-    enum Kind { GREETING, REST, ASSIST, GIFT, RESCUE, PRAISE, SCOLD, SOOTHE, ALARM, WARNING, HURT, CHILD, WORK, LESSON, TEACH, RELAY, HUNGER, GAVE }
+    enum Kind { GREETING, REST, ASSIST, GIFT, RESCUE, PRAISE, SCOLD, SOOTHE, ALARM, WARNING, HURT, CHILD, WORK, LESSON, TEACH, RELAY, HUNGER, GAVE, FALLEN }
     static final class Event {
         long id,at;
         Kind kind;
@@ -72,7 +72,7 @@ final class Memories {
             recent.remove(remove);
         }
         recent.add(new Event(id,now,kind,other,direct));
-        if(other==null||kind==Kind.ALARM||kind==Kind.WARNING)return true;
+        if(other==null||kind==Kind.ALARM||kind==Kind.WARNING||kind==Kind.FALLEN)return true;
         if(b==null){
             if(friends.size()==16){
                 int remove=0;

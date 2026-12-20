@@ -395,6 +395,12 @@ final class Life {
             var event=recent.get(i);
             if(event.at<c.time()-48000)break;
             switch(event.kind){
+                case FALLEN -> {
+                    var fallen=c.watch.book.people.get(event.other);
+                    if(fallen!=null&&!fallen.living()&&!fallen.name.isBlank())
+                        return zh?"我亲眼看见"+fallen.name+"倒下了。换防时总会想起那天。":
+                            "I saw "+fallen.name+" fall. I still think of that watch.";
+                }
                 case ALARM,WARNING,HURT -> {
                     if(!event.firsthand||event.other==null)return zh?"听到了警报，没看清是谁。":"I heard the alarm. I did not see who was responsible.";
                     return zh?"我亲眼见到有人动手。那条路还得当心。":"I saw an attack. Take care on that road.";

@@ -329,6 +329,9 @@ public final class Provision {
         for(int dy:new int[]{0,-1,1,-2})for(int dx=-2;dx<=2;dx++)for(int dz=-2;dz<=2;dz++){
             if(dx==0&&dz==0&&dy!=0||dx*dx+dz*dz>5)continue;
             var feet=target.offset(dx,dy,dz);
+            // Vanilla may stop at the edge of a candidate cell just outside
+            // reach. Reusing the current cell would yield a one-node path.
+            if(feet.equals(v.blockPosition()))continue;
             var base=w.getBlockState(feet.below());
             if(base.is(Mint.GRANARY.get()))continue;
             boolean field=base.is(Blocks.FARMLAND)||base.is(Blocks.DIRT_PATH);

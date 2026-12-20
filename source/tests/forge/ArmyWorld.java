@@ -149,7 +149,107 @@ final class ArmyWorld extends Farm {
         x.expect(x.m.foes(0,1)&&x.m.army.marches.get(0).stage==Expedition.Stage.CLOSED,"declaration and report reload");
         say("P5 campaign desk: 44 byte request, separate declaration and issue, replay, stale stock, independent recall and NBT PASS");
     }
+    private void columnTurn(){
+        x.f.field.remember();x.f.field.beforeTurn();
+        x.m.turn++;Expedition.advance(x.m,true);x.f.field.effects();
+    }
+    private void freight()throws Exception{
+        start();x.town.occupier=x.town.builder=0;x.cRefresh();
+        var stores=x.town.local;stores.grain=30;
+        var origin=x.at(-3,0,-3);var destination=x.at(9,0,-3);
+        for(var pos:List.of(origin,destination)){
+            x.w.setBlock(pos,Mint.GRANARY.get().defaultBlockState(),3);
+            stores.warehouse.add(Justice.FRONTIER+1,pos.asLong());
+        }
+        var bin=stores.warehouse.find(destination.asLong());
+        var step=x.at(-2,0,-3);
+        x.expect(x.watch.spawn(0,Human.GUARD,2008,step,step,false),"one porter on the roll");
+        var guard=x.watch.active.get(2008);x.expect(Life.managed(guard),"identified porter");
+        var desk=x.f.military.marches;
+        var query=new MarchWire.Request(773,0,MarchWire.Action.PREVIEW,MarchWire.Options.initial(-1,1));
+        var places=desk.request(x.hero,query).places().stream().filter(p->p.kind()==Expedition.Kind.DEPOT).toList();
+        x.expect(places.size()==2,"real depots on the private map");
+        var plan=new MarchWire.Options(places.get(0).id(),places.get(1).id(),-1,0,1,-1,Expedition.Duty.ESCORT,10,25,12,0,0);
+        var page=desk.request(x.hero,new MarchWire.Request(773,0,MarchWire.Action.PREVIEW,plan));
+        x.expect(page.check()==Expedition.Result.READY&&page.reserved()==14&&page.stock()==30,"actual store quote "+page.check());
+        var ack=sign(page,MarchWire.Action.ISSUE);
+        x.expect(ack.report()!=null&&ack.report().held()==14,"a single signed consignment");
+        var e=x.m.army.mission(ack.report().id());columnTurn();
+        x.expect(e.stage==Expedition.Stage.OUTBOUND&&stores.grain==16,"physical collection "+e.stage);
+        columnTurn();
+        x.expect(e.handed==0&&bin.bins[1]==0,"custody until the physical handoff");
+        for(int leg=0;leg<3;leg++){
+            var stop=leg==0?destination:origin;
+            for(int i=0;i<190&&!Provision.arrived(x.w,guard,stop);i++){
+                x.a.tableTime(x.w.getGameTime()+1);guard.tick();
+            }
+            columnTurn();
+            var row=x.m.army.roll.get(2008);
+            say("Escort leg "+leg+" "+guard.position()+" -> "+stop+" "+row.state+" "+e.stage+" "+e.result+
+                " reached="+e.dockReached+" blocked="+e.dockBlocked+" in bag="+e.supply()+" returned="+e.returned+
+                " nav="+guard.getNavigation().getTargetPos()+" stuck="+row.stalls+" grain="+stores.grain);
+            if(leg==0)x.expect(e.handed==12&&bin.bins[1]==12&&e.stage==Expedition.Stage.HOMEBOUND,
+                "actual intake after navigation, at "+guard.blockPosition()+" "+e.result);
+        }
+        x.expect(e.stage==Expedition.Stage.CLOSED&&e.returned==2&&stores.grain==30&&bin.bins[1]==12,"delivery and physical return");
+        x.saveAndReturn();
+        var list=x.m.army.reports;
+        x.expect(list.size()==1&&list.get(0).handed==12&&x.town.local.warehouse.find(destination.asLong()).bins[1]==12,
+            "escort proof and bay survived NBT");
+        say("P5.5 escort: loaded store 30, took 14, actual guard delivered 12, returned 2 and re-read both stores PASS");
+    }
+    private void authorityAndCare()throws Exception{
+        start();x.town.occupier=x.town.builder=0;x.cRefresh();x.hero.moveTo(X+.5,Y,Z+.5,0,0);
+        for(int i=0;i<2;i++){
+            var at=x.at(i*2-3,0,0);
+            x.expect(x.watch.spawn(0,Human.GUARD,2008+i,at,at,false),"escorting guard");
+            x.expect(Life.managed(x.watch.active.get(2008+i)),"enrolled man");
+        }
+        var f=x.f.field;var army=x.m.army;
+        var origin=new Expedition.Point(Expedition.Kind.TOWN,1,0,x.town.seal,X,Y,Z,x.town.name);
+        var goal=new Expedition.Point(Expedition.Kind.ROAD,1,0,0,X+600,Y,Z,"Far road");
+        f.remember();
+        var plan=Expedition.quote(x.m,x.hero.getUUID(),Expedition.Duty.MARCH,origin,goal,null,
+            new ArrayList<>(army.roll.values()),2008,true,false,true,10,25,0,0);
+        var e=Expedition.launch(x.m,plan);
+        x.expect(e!=null&&e.depart(x.m)&&e.personal&&f.present(e,x.hero),"king beside a real column");
+        var nether=x.a.server.getLevel(net.minecraft.world.level.Level.NETHER);
+        var away=new net.minecraftforge.common.util.FakePlayer(nether,x.hero.getGameProfile());
+        x.expect(!f.present(e,away)&&!f.present(e,null),"same royal profile in another dimension or offline");
+        x.hero.setHealth(0);
+        x.expect(!f.present(e,x.hero),"fallen king is absent");
+        x.hero.setHealth(20);x.hero.moveTo(X+1000,Y,Z,0,0);
+        x.expect(!f.present(e,x.hero),"teleport is not a new destination");
+        var captain=x.watch.active.get(2008);var soldier=army.roll.get(2008);
+        var before=captain.position();
+        columnTurn();x.expect(e.personal&&e.result==Expedition.Result.WAIT,"one watch of waiting");
+        columnTurn();x.expect(!e.personal&&e.relayed&&captain.position().equals(before)&&e.supply()==4,
+            "deputy resumes with same food and people");
+        x.hero.moveTo(X+.5,Y,Z+.5,0,0);
+        x.expect(e.signal(x.m,Expedition.Signal.LEAD,null,f.present(e,x.hero))&&e.personal,"return and reclaim");
+        x.expect(e.signal(x.m,Expedition.Signal.DELEGATE,null,true),"delegate");
+        captain.setHealth(6);columnTurn();
+        x.expect(e.relieved&&e.leader==1&&e.result==Expedition.Result.CARE,"wounded leader replaced");
+        columnTurn();
+        x.expect(e.stage==Expedition.Stage.CLOSED&&soldier.restUntil>x.m.turn&&FieldCommand.step(captain)&&
+            !soldier.ready(),"patient takes no new duty");
+        x.m.turn=soldier.restUntil;f.pulse();
+        x.expect(captain.getHealth()==6,"time alone is no treatment");
+        var b=captain.person.body;b.energy=100;b.wants();
+        captain.getInventory().addItem(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.BREAD,2));
+        for(int i=0;i<2;i++){
+            for(int j=0;j<3;j++){x.pass(21);captain.day.dutyMeal(x.watch,captain,x.w.getGameTime());}
+            f.pulse();f.pulse();
+            x.expect(captain.getHealth()==10+4*i,"one supper, one recovery step "+captain.getHealth());
+        }
+        army.refresh(x.m);
+        x.expect(captain.getInventory().isEmpty()&&soldier.ready()&&soldier.health==14&&soldier.restUntil==0,
+            "the same guard may return after care");
+        say("P5.5 personal handoff: king absent, Nether profile, fallen, teleport, delegate and retake; two real suppers 6 -> 10 -> 14 PASS");
+    }
     void march()throws Exception{
+        authorityAndCare();
+        freight();
         signatures();
         start();
         x.town.occupier=x.town.builder=0;x.cRefresh();
@@ -214,7 +314,54 @@ final class ArmyWorld extends Farm {
             say("P5 field request=42 bytes, two-person receipt="+bytes+" bytes, duplicate and late intent rejected");
         }finally{b.release();}
     }
+    private void discipline()throws Exception{
+        start();x.town.occupier=x.town.builder=0;x.cRefresh();
+        x.hero.moveTo(X+.5,Y,Z+.5,0,0);
+        for(int i=0;i<4;i++){
+            var at=x.at(i==3?26:1+i*2,0,0);
+            x.expect(x.watch.spawn(0,i==0?0:1,2008+i,at,at,false),"watch member "+i);
+        }
+        var field=x.f.field;var roll=x.m.army.roll;
+        var leader=roll.get(2008);var friend=roll.get(2009);var victim=roll.get(2010);
+        var captain=field.live(leader);var soldier=field.live(friend);var casualty=field.live(victim);
+        var absent=field.live(roll.get(2011));
+        for(var h:List.of(captain,soldier,casualty,absent))x.expect(Life.managed(h),"registered guard");
+        field.remember();
+        var together=List.of(leader,friend);
+        var spot=x.at(1,0,0);
+        x.expect(field.issue(x.hero,together,Task.FORM,spot,-1,8,2).heard()==2,"captain and shield drill");
+        FieldCommand.step(captain);FieldCommand.step(soldier);
+        x.pass(201);field.pulse();field.pulse();
+        x.expect(leader.training==1&&friend.training==1&&friend.rallied,"two present, one exercise "+leader.state+"/"+friend.state);
+        var b=soldier.person.body;
+        b.stamina=80;b.wants();
+        x.expect(field.issue(x.hero,List.of(friend),Task.MOVE,spot,-1,8,1).reason()==State.TIRED,"fatigue is not a wound");
+        b.advance(1200,Body.Effort.REST,true);
+        x.expect(!b.tired&&field.eligibility(x.hero,friend,true,false)==State.READY,"fresh enough after rest");
+        b.energy=100;b.wants();
+        x.expect(field.issue(x.hero,List.of(friend),Task.HOLD,spot,-1,8,1).heard()==1&&
+            friend.order.x==soldier.getBlockX(),"a hungry guard holds his own ground");
+        b.energy=800;b.wants();
+        soldier.setHealth(6);
+        var base=x.at(-10,0,0);
+        x.expect(field.issue(x.hero,together,Task.RETREAT,base,-1,10,0).heard()==2,"wounded member may evacuate");
+        field.pulse();FieldCommand.step(captain);
+        x.expect(leader.ward==friend&&leader.state==State.COVERING&&captain.isUsingItem(),"real shield covers wounded neighbour");
+        soldier.setHealth(24);
+        var name=casualty.person.name;
+        x.kill(casualty);
+        x.expect(b.shock>=600&&Life.news(soldier,x.hero,x.watch.court).contains(name),"visible loss remembered by name");
+        x.expect(absent.person.body.shock==0&&absent.person.memory.recent.stream().noneMatch(e->e.kind==Memories.Kind.FALLEN),
+            "absent soldier never inherited a witness statement");
+        int shock=b.shock;field.pulse();int steadied=b.shock;field.pulse();
+        x.expect(steadied<shock&&b.shock==steadied&&friend.rallied,"one rally per pulse");
+        x.expect(field.issue(x.hero,List.of(friend),Task.RELEASE,null,-1,8,1).heard()==1,"disengage");
+        FieldCommand.step(soldier);
+        x.expect(friend.order==null,"no inherited retreat");
+        say("P5.5 discipline: real drill, distinct fatigue, hold, covered withdrawal, local witness, absent control, rally PASS");
+    }
     void field()throws Exception{
+        discipline();
         start();
         x.town.occupier=x.town.builder=0;x.cRefresh();
         var p=x.hero;p.moveTo(X+.5,Y,Z+.5,0,0);

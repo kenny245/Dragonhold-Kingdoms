@@ -146,7 +146,11 @@ final class CrownOrders extends Farm {
         x.expect(x.watch.active.size()==5,"five original posts "+x.watch.active.size());
         int defence=t.standing();
         var roster=new HashMap<Integer,UUID>();
-        for(var unit:x.watch.active.values()){unit.setHealth(13);roster.put(unit.slot,unit.getUUID());}
+        for(var unit:x.watch.active.values()){
+            unit.setHealth(13);roster.put(unit.slot,unit.getUUID());
+            if(unit.duty()==Human.RANGER)unit.arrows=17;
+        }
+        x.f.field.remember();
         send(Decree.request(x.m,t,CALL,0,0));reply();x.f.muster.levies();
         x.expect(t.detached()&&t.standing()==defence-1&&x.watch.active.size()==4,"one less guard");
         int vacated=2008+t.service.post;
@@ -157,14 +161,17 @@ final class CrownOrders extends Farm {
         x.a.pos(0,0);x.dispatch();
         var field=x.watch.active.get(3001);
         x.expect(field!=null&&field.getUUID().equals(uuid)&&field.getHealth()==13,"same person at capital");
+        boolean bow=field.duty()==Human.RANGER;
+        if(bow){x.expect(field.arrows==17,"levy keeps issued quiver");FieldCommand.shot(field);}
         field.setHealth(7);x.f.checkMarches();x.saveAndReturn();t=x.town;
         x.dispatch();field=x.watch.active.get(3001);
-        x.expect(field!=null&&field.getUUID().equals(uuid)&&field.getHealth()==7,"injured and reloaded");
+        x.expect(field!=null&&field.getUUID().equals(uuid)&&field.getHealth()==7&&(!bow||field.arrows==16),"injured and reloaded");
         x.m.turn=t.service.until;t.service.step(x.m,t);
         x.hero.moveTo(X-30,Y,Z,0,0);x.dispatch();x.dispatch();
         var returned=x.watch.active.get(vacated);
         x.expect(!x.watch.active.containsKey(3001)&&returned!=null&&returned.getUUID().equals(uuid)&&returned.getHealth()==7&&
-            t.service==null&&t.standing()==defence,"original slot restored");
+            t.service==null&&t.standing()==defence&&(!bow||returned.arrows==16),"original slot restored");
+        say("P5.5 summoned guard role "+returned.duty()+" remaining arrows "+returned.arrows);
         send(appointment(8));send(Decree.request(x.m,t,CALL,0,0));reply();x.f.muster.levies();
         x.expect(t.detached(),"lord accepts levy");
         vacated=2008+t.service.post;
