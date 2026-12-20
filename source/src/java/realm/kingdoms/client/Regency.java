@@ -49,6 +49,7 @@ public final class Regency extends PaperScreen {
         book=next;index=row=0;page=null;clearFocus();load();
     }
     private void select(int selected){
+        if(selected>=5&&Chronicle.current==null){legacy(GLFW.GLFW_KEY_TAB);return;}
         switch(selected){
             case 1->legacy(0);
             case 2->Planner.open(this,null);
@@ -100,10 +101,11 @@ public final class Regency extends PaperScreen {
         button(g,319,108,98,tr("streets"),()->legacy(GLFW.GLFW_KEY_M));
         button(g,422,108,99,tr("counter"),()->legacy(GLFW.GLFW_KEY_C));
         button(g,319,135,98,tr("trade"),()->legacy(GLFW.GLFW_KEY_G));
-        button(g,422,135,99,tr("history"),()->RoyalBook.history(this,0));
+        button(g,422,135,99,tr("history"),m==null?()->legacy(GLFW.GLFW_KEY_TAB):()->RoyalBook.history(this,0));
         button(g,319,162,98,tr("council"),()->hearing(0));
         button(g,422,162,99,tr("orders"),()->hearing(3));
-        button(g,319,189,98,tr("yard"),()->minecraft.setScreen(new YardBook(this)));
+        boolean yards=m!=null&&!m.outworks.plans.isEmpty();
+        button(g,319,189,98,tr(yards?"yard":"no_yard"),yards?()->minecraft.setScreen(new YardBook(this)):null);
         button(g,422,189,99,tr("levy"),()->hearing(2));
         line(g,tr("inspect",Compass.inspect.getTranslatedKeyMessage().getString()),319,220,203,GOOD);
         paragraph(g,tr("hint"),319,235,203,2,SOFT);
@@ -200,6 +202,7 @@ public final class Regency extends PaperScreen {
         line(g,tr("keys"),164,282,365,PALE);
     }
     @Override public boolean keyPressed(int k,int scan,int mods){
+        if(Compass.key!=null&&Compass.key.matches(k,scan)){minecraft.setScreen(null);return true;}
         if(k>=GLFW.GLFW_KEY_1&&k<=GLFW.GLFW_KEY_8){select(k-GLFW.GLFW_KEY_1);return true;}
         if(k==GLFW.GLFW_KEY_R){minecraft.setScreen(new Standing(this,0));return true;}
         if(k==GLFW.GLFW_KEY_TAB&&!hasShiftDown()&&tab==0){legacy(k);return true;}

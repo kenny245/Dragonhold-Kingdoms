@@ -3,6 +3,7 @@ package realm.kingdoms.client;
 import net.minecraft.client.gui.GuiGraphics;
 import java.util.*;
 import net.minecraft.client.Minecraft;
+import net.minecraft.network.chat.Component;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.world.level.Level;
 import org.lwjgl.glfw.GLFW;
@@ -55,8 +56,12 @@ public final class SandTable extends AtlasCanvas {
     @Override public void tick(){
         if(minecraft.level==null||minecraft.player==null||minecraft.level.dimension()!=Level.OVERWORLD||
             !minecraft.player.isAlive()||!minecraft.isWindowActive()){minecraft.setScreen(null);return;}
-        if(++age>=100&&(waiting||mode==2&&confirm==null&&view!=null&&view.report()!=null&&view.report().stage()!=Stage.CLOSED))
-            refresh();
+        age++;
+        if(waiting&&age>=120){
+            minecraft.player.displayClientMessage(Component.literal(words("timeout")),true);
+            confirm=null;minecraft.setScreen(parent);return;
+        }
+        if(!waiting&&age>=100&&mode==2&&confirm==null&&view!=null&&view.report()!=null&&view.report().stage()!=Stage.CLOSED)refresh();
     }
     @Override public void onClose(){
         if(confirm!=null){confirm=null;focus=-1;return;}
@@ -304,11 +309,13 @@ public final class SandTable extends AtlasCanvas {
         text(g,footer,16,268,485,view.feedback()==Result.STALE?RED:MUTE);
     }
     @Override public boolean mouseClicked(double x,double y,int button){
+        if(button>1&&Compass.key!=null&&Compass.key.matchesMouse(button)){onClose();return true;}
         if(button==0)return press(u(x),v(y));
         if(button==1){onClose();return true;}
         return false;
     }
     @Override public boolean keyPressed(int key,int scan,int mods){
+        if(Compass.key!=null&&Compass.key.matches(key,scan)){onClose();return true;}
         if(!keys.isEmpty()){
             if(key==GLFW.GLFW_KEY_TAB||key==GLFW.GLFW_KEY_UP||key==GLFW.GLFW_KEY_DOWN){
                 focus=Math.floorMod(focus+(key==GLFW.GLFW_KEY_UP||hasShiftDown()?-1:1),keys.size());return true;

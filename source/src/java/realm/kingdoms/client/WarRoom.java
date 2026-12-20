@@ -3,6 +3,7 @@ package realm.kingdoms.client;
 import java.util.*;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.Minecraft;
+import net.minecraft.network.chat.Component;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.resources.language.I18n;
 import net.minecraft.core.BlockPos;
@@ -21,11 +22,17 @@ public final class WarRoom extends AtlasCanvas {
     private Page page;
     private int post=-1,group=1,focus=-1;
     private boolean waiting,confirm;
+    private int age;
     private final List<Runnable> keys=new ArrayList<>();
     private WarRoom(Screen back,int entityId,int siteKey){
         super("army");parent=back;entity=entityId;site=siteKey;
     }
     public static void open(Screen back,int entityId,int siteKey){
+        if(Chronicle.current==null){
+            var mc=Minecraft.getInstance();
+            if(mc.player!=null)mc.player.displayClientMessage(Component.literal(PaperScreen.word("works.inactive")),true);
+            return;
+        }
         var screen=new WarRoom(back,entityId,siteKey);
         if(entityId<0&&siteKey>=0){SandTable.open(screen,siteKey,1);return;}
         Minecraft.getInstance().setScreen(screen);
@@ -48,7 +55,11 @@ public final class WarRoom extends AtlasCanvas {
     private void select(Member m){post=m.post();if(m.group()>0)group=m.group();}
     @Override public void tick(){
         if(minecraft.level==null||minecraft.level.dimension()!=Level.OVERWORLD||minecraft.player==null||
-            !minecraft.player.isAlive()||!minecraft.isWindowActive())minecraft.setScreen(null);
+            !minecraft.player.isAlive()||!minecraft.isWindowActive()){minecraft.setScreen(null);return;}
+        if(waiting&&++age>=120){
+            minecraft.player.displayClientMessage(Component.literal(words("timeout")),true);
+            confirm=false;minecraft.setScreen(parent);
+        }
     }
     @Override public void onClose(){
         if(confirm){confirm=false;return;}
@@ -58,12 +69,12 @@ public final class WarRoom extends AtlasCanvas {
         if(minecraft.getConnection()!=null)MilitaryWire.close(id);
     }
     private void read(int number,int target){
-        waiting=true;focus=-1;
+        waiting=true;age=0;focus=-1;
         MilitaryWire.send(Request.view(id,false,number,target));
     }
     private void send(Action action,int value){
         if(waiting||page==null)return;
-        waiting=true;confirm=false;
+        waiting=true;age=0;confirm=false;
         var p=minecraft.player;
         MilitaryWire.send(new Request(id,page.token(),action,false,page.page(),entity,post,0,value,
             p.blockPosition(),p.getDirection().get2DDataValue(),Army.WATCH_RADIUS));
@@ -141,11 +152,13 @@ public final class WarRoom extends AtlasCanvas {
         text(g,words("nearby",Army.RANGE)+"   ·   "+words("send"),18,263,483,MUTE);
     }
     @Override public boolean mouseClicked(double x,double y,int button){
+        if(button>1&&Compass.key!=null&&Compass.key.matchesMouse(button)){onClose();return true;}
         if(button==0)return press(u(x),v(y));
         if(button==1){onClose();return true;}
         return false;
     }
     @Override public boolean keyPressed(int key,int scan,int mods){
+        if(Compass.key!=null&&Compass.key.matches(key,scan)){onClose();return true;}
         if(!keys.isEmpty()){
             if(key==GLFW.GLFW_KEY_TAB||key==GLFW.GLFW_KEY_DOWN||key==GLFW.GLFW_KEY_UP){
                 int step=key==GLFW.GLFW_KEY_UP||hasShiftDown()?-1:1;

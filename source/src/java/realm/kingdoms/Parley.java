@@ -42,6 +42,18 @@ final class Parley {
     static boolean watchable(LivingEntity v){
         return v instanceof Human h&&h.resident()&&!h.isBaby();
     }
+    /** The field roster and the conversation consult the same live post,
+     * sovereign, term, cargo assignment and personal consent. */
+    static Reply duty(Court c,ServerPlayer p,LivingEntity v,int seat,long stamp,boolean enlist,boolean commit){
+        if(!orders(c,p)||!watchable(v)||!near(c,p,v))return Reply.NO_AUTHORITY;
+        var at=c.map.home(v);
+        if(at==null||at.house()!=0||at.key()!=seat||seal(c,seat)!=stamp)return Reply.NO_AUTHORITY;
+        if(barrier(c,p,v)!=null||enlist==Human.guard(v)||
+            enlist&&c.watch.frontier.buildings.occupied(v.getUUID()))return Reply.DECLINED;
+        if(!commit)return enlist?Reply.ENLIST:Reply.DISMISS;
+        if(!Life.enlist(v,enlist?12000:0))return Reply.DECLINED;
+        return enlist?Reply.ENLISTED:Reply.DISMISSED;
+    }
     static long seal(Court c,int site){
         var f=c.watch.frontier;
         if(f==null)return -1;
@@ -145,12 +157,7 @@ final class Parley {
                     reply=Reply.valueOf(intent.act().name());
                 }
             }
-            case ENLIST,DISMISS->{
-                boolean enlist=intent.act()==Act.ENLIST;
-                if(!royal||!watchable(v))reply=Reply.NO_AUTHORITY;
-                else if(enlist==Human.guard(v)||enlist&&c.watch.frontier.buildings.occupied(v.getUUID()))reply=Reply.DECLINED;
-                else reply=Reply.valueOf(intent.act().name());
-            }
+            case ENLIST,DISMISS->reply=royal?duty(c,p,v,page.site(),visit.seal,intent.act()==Act.ENLIST,false):Reply.NO_AUTHORITY;
             case GIFT,SWAP,HEAL,REWARD->{
                 if(intent.act()==Act.REWARD&&!royal)reply=Reply.NO_AUTHORITY;
                 else if(!PrivateTrade.recover(p)||!PrivateTrade.recover(v))reply=Reply.FROZEN;
@@ -163,10 +170,7 @@ final class Parley {
                 if(!page.pending())reply=Reply.EXPIRED;
                 else if(page.reply()==Reply.ENLIST||page.reply()==Reply.DISMISS){
                     boolean enlist=page.reply()==Reply.ENLIST;
-                    if(!royal||!watchable(v))reply=Reply.NO_AUTHORITY;
-                    else if(enlist&&c.watch.frontier.buildings.occupied(v.getUUID())||
-                        !Life.enlist(v,enlist?12000:0))reply=Reply.DECLINED;
-                    else reply=enlist?Reply.ENLISTED:Reply.DISMISSED;
+                    reply=royal?duty(c,p,v,page.site(),visit.seal,enlist,true):Reply.NO_AUTHORITY;
                 }else if(visit.offer==null||!visit.offer.matches(p,v))reply=Reply.CHANGED;
                 else if(visit.offer.act()==Act.REWARD&&!royal)reply=Reply.NO_AUTHORITY;
                 else{

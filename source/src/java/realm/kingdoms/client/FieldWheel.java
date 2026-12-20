@@ -29,6 +29,7 @@ public final class FieldWheel extends Screen {
     private static KeyMapping key,toggle;
     private static int held,groups=1,post=-1,radius=WATCH_RADIUS;
     private static long session;
+    private static int age;
     private static boolean cycling,waiting,conflictHint;
     private static Page roster;
     private static Task aiming;
@@ -51,7 +52,7 @@ public final class FieldWheel extends Screen {
         if(p!=null)p.displayClientMessage(Component.literal(text),true);
     }
     private static void read(){
-        session=WarRoom.nonce();roster=null;waiting=false;
+        session=WarRoom.nonce();roster=null;waiting=false;age=0;
         MilitaryWire.send(Request.view(session,true,0,-1));
     }
     static void open(int one,int mask){
@@ -74,12 +75,19 @@ public final class FieldWheel extends Screen {
         boolean tap=key.consumeClick(),click=toggle.consumeClick();
         while(key.consumeClick()){}
         while(toggle.consumeClick()){}
+        // A missing roster or receipt must not lock the hotkey forever.
+        // A timeout only dismisses the view. Never replay an issued order.
+        if(session!=0&&(roster==null||waiting)&&++age>=120){
+            say(words("timeout"));
+            if(mc.screen instanceof FieldWheel wheel)wheel.onClose();else cancel();
+            return;
+        }
         if(mc.screen instanceof FieldWheel wheel){
             if(!active(mc))wheel.onClose();
             return;
         }
         if(mc.screen!=null||!active(mc)){
-            if(session!=0&&!waiting)cancel();
+            if(session!=0&&(!waiting||!active(mc)))cancel();
             return;
         }
         if(waiting)return;
@@ -161,7 +169,7 @@ public final class FieldWheel extends Screen {
         }
         if(point==null||person&&where.entity<0){say(words("state.INVALID"));cancel();mc.setScreen(null);return;}
         int facing=mc.player.getDirection().get2DDataValue();
-        waiting=true;aiming=null;mc.setScreen(null);
+        waiting=true;age=0;aiming=null;mc.setScreen(null);
         MilitaryWire.send(new Request(session,roster.token(),Action.FIELD,true,0,where.entity,post,groups,task.ordinal(),
             point,facing,radius));
     }

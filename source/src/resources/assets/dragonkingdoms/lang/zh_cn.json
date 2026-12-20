@@ -510,6 +510,8 @@
  "dragonkingdoms.realm.owner": "在位君主",
  "dragonkingdoms.realm.guest": "访客",
  "dragonkingdoms.realm.keys": "1–8 切页 · ↑↓ 选项 · 回车确认 · Shift + 图志键打开旧地图",
+ "dragonkingdoms.realm.no_yard": "无扩建用地",
+ "dragonkingdoms.army.timeout": "未收到回执。请重开名册，核对命令后再操作。",
  "dragonkingdoms.start.notice": "推荐新世界 · 七国自动拓疆，开局即享完整大陆",
  "dragonkingdoms.start.choose": "龙冠新境 · 推荐",
  "dragonkingdoms.start.selected": "已选新境 · 撤销",

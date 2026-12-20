@@ -284,6 +284,7 @@ public final class Planner extends PaperScreen {
         return super.mouseScrolled(x,y,delta);
     }
     @Override public boolean keyPressed(int k,int scan,int mods){
+        if(Compass.key!=null&&Compass.key.matches(k,scan)){onClose();return true;}
         if(!review()&&tab<2)switch(k){
             case GLFW.GLFW_KEY_LEFT-> {move(-1,0,0);return true;}
             case GLFW.GLFW_KEY_RIGHT-> {move(1,0,0);return true;}
