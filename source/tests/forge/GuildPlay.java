@@ -100,6 +100,15 @@ final class GuildPlay {
         for(int i=0;i<cargo.remaining();i++){
             x.m.turn++;MarketSupply.step(c,book);
         }
+        s.ok(shop.crate!=null&&shop.crate.depot()==at.asLong()&&shop.count(cargo.item())==0&&
+            stock.duties[0]==0,"local arrival waits for a real keeper");
+        var parked=new TradeBook(w);
+        s.ok(parked.stock.traders.get(id).crate.equals(shop.crate),"paid order still held after reopen");
+        smith.moveTo(X-5+.5,Y,Z+.5,0,0);
+        MarketSupply.work(s.watch,smith);
+        s.ok(shop.count(cargo.item())==0,"not in reach of the wagon");
+        smith.moveTo(X-12+.5,Y,Z+.5,0,0);
+        s.ok(MarketSupply.work(s.watch,smith),"keeper took delivery at the door");
         long escrow=shop.crate==null?0:shop.crate.paid();
         s.ok(shop.count(cargo.item())==cargo.units()&&sender.cash+shop.cash+escrow+cargo.tax()==net&&
             stock.duties[0]==cargo.tax(),"signed delivery, tax collected by guild");
@@ -112,7 +121,7 @@ final class GuildPlay {
                 w.getChunkSource().getLoadedChunksCount()==loaded,"cash reached capital, no new chunks");
         say("P5.1 adult toolsmith: 120 stake, bought 4 ore, made 1 pick, sold 2, delivered "+cargo+" PASS");
         // Settle any second cart before a separate low-cash experiment.
-        for(int i=0;i<6;i++){x.m.turn++;MarketSupply.step(c,book);}
+        for(int i=0;i<6;i++){x.m.turn++;MarketSupply.step(c,book);MarketSupply.work(s.watch,smith);}
         s.ok(shop.crate==null,"first orders settled");
         long transferred=shop.cash-16;
         pool.cash+=transferred;shop.cash-=transferred;

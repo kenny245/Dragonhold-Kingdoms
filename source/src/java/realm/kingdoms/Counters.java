@@ -126,7 +126,7 @@ public final class Counters {
             var works=w.frontier.buildings;
             var o=works.book.find(h.person.workplace);
             if(o!=null&&o.phase==Works.Phase.OPEN&&!o.tampered&&o.site==key&&o.plan().facility.asLong()==h.person.station
-                    &&works.plots.usable(o))role|=o.kind==Works.Kind.SMITH?SMITH:FARM;
+                    &&works.plots.usable(o))role|=o.kind==Works.Kind.SMITH?SMITH:o.kind==Works.Kind.MARKET?FARM:0;
         }
         int owner=key==0?0:place.house(),origin=owner;
         if(key>=Justice.FRONTIER){

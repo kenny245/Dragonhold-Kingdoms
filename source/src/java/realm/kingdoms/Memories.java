@@ -5,7 +5,7 @@ import java.util.*;
 /** A personal recollection neither files a case nor proves guilt. Hearsay
  * never carries a suspect, even when the speaker recognised the attacker. */
 final class Memories {
-    enum Kind { GREETING, REST, ASSIST, GIFT, RESCUE, PRAISE, SCOLD, SOOTHE, ALARM, WARNING, HURT, CHILD, WORK, LESSON, TEACH, RELAY, HUNGER, GAVE, FALLEN }
+    enum Kind { GREETING, REST, ASSIST, GIFT, RESCUE, PRAISE, SCOLD, SOOTHE, ALARM, WARNING, HURT, CHILD, WORK, LESSON, TEACH, RELAY, HUNGER, GAVE, FALLEN, COLLECT }
     static final class Event {
         long id,at;
         Kind kind;

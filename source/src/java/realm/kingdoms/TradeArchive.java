@@ -223,8 +223,9 @@ final class TradeArchive {
                     throw new IOException("No room to return materials");
         }
         if(bool(in)){
-            var c=new Guild.Crate(in.readInt(),in.readInt(),in.readUTF(),in.readInt(),
-                in.readInt(),in.readInt(),in.readInt(),in.readInt(),bool(in));
+            int supplier=in.readInt(),buyer=in.readInt();String item=in.readUTF();
+            int units=in.readInt(),price=in.readInt(),tax=in.readInt(),remaining=in.readInt(),waiting=in.readInt();
+            var c=new Guild.Crate(supplier,buyer,item,units,price,tax,remaining,waiting,bool(in),remaining==0?in.readLong():0);
             if(shop.room(c.item())<c.units()||Goods.lines(shop.origin).stream().noneMatch(line->
                     line.kind()==(c.backhaul()?Goods.Kind.SELL:Goods.Kind.BUY)&&line.item().equals(c.item())&&
                     c.units()%line.count()==0))
@@ -241,6 +242,7 @@ final class TradeArchive {
         if(c!=null){
             out.writeInt(c.supplier());out.writeInt(c.buyer());out.writeUTF(c.item());out.writeInt(c.units());
             out.writeInt(c.price());out.writeInt(c.tax());out.writeInt(c.remaining());out.writeInt(c.waiting());out.writeBoolean(c.backhaul());
+            if(c.remaining()==0)out.writeLong(c.depot());
         }
     }
     private static Stockroom.Shop shop(DataInputStream in)throws IOException{

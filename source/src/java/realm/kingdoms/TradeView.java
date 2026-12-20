@@ -27,7 +27,7 @@ public record TradeView(long session,long token,boolean opening,int site,String 
     public record Freight(String id,String reason,int source,int units,int watches){
         public Freight {
             if(source<0||source>10||units<0||units>64||watches<0||watches>200000||
-                    !Set.of("making","coming","delayed","empty","cash","blocked","waiting","backhaul").contains(reason))
+                    !Set.of("making","coming","pickup","delayed","empty","cash","blocked","waiting","backhaul").contains(reason))
                 throw new IllegalArgumentException("Invalid supply note");
         }
     }

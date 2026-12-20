@@ -2,6 +2,7 @@ package realm.kingdoms;
 
 import java.util.*;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.core.BlockPos;
 import static realm.kingdoms.Stockroom.*;
 
 /** Keep market logistics out of the quota clock. All route decisions use
@@ -27,13 +28,29 @@ final class MarketSupply {
             shop=book.stock.traders.get(id);
         }
         if(shop==null||shop.services==0||w.court.response.sealed(shop.site)||disputed(book,id,shop))return false;
-        var bill=Guild.planned(shop);
-        if(bill==null||bill.role()!=Scriptorium.trade(h.getVillagerData().getProfession()))return false;
         if(w.frontier!=null){
             var publicTask=w.frontier.ledger.harvest.carriers.get(id);
             if(publicTask!=null&&(publicTask.amount()!=0||publicTask.step!=Harvest.GATHER||
                 publicTask.target!=0||publicTask.plant!=0))return false;
         }
+        var load=shop.crate;
+        if(load!=null&&load.depot()!=0&&w.frontier!=null&&licensed(w.court,id,shop)&&
+            route(w.court,shop,load.supplier(),product(shop,load))){
+            var a=Granary.at(w.frontier,BlockPos.of(load.depot()));
+            if(a!=null&&a.house()==load.buyer()&&a.bay().site==shop.site&&a.open()&&
+                !w.court.response.unsafe(a.pos())&&w.court.map.inSettlement(shop.site,h)){
+                if(!Provision.arrived(w.world,h,a.pos()))return Provision.walk(w.world,h,a.pos());
+                book.stock.guild.arrive(shop,true,false);
+                if(book.saveOrders()){
+                    h.swing(InteractionHand.MAIN_HAND);
+                    h.person.memory.note(w.book.people.next(),w.court.time(),Memories.Kind.COLLECT,null,true);
+                    w.book.setDirty();
+                }
+                return true;
+            }
+        }
+        var bill=Guild.planned(shop);
+        if(bill==null||bill.role()!=Scriptorium.trade(h.getVillagerData().getProfession()))return false;
         var desk=Households.bench(w,h);
         if(desk==null||w.court.response.unsafe(desk))return false;
         if(!Provision.arrived(w.world,h,desk)){
@@ -93,6 +110,19 @@ final class MarketSupply {
         var f=c.watch.frontier;
         return f!=null&&f.sim.realms[0].warehouse.bays.stream().anyMatch(b->b.site==0&&!b.broken);
     }
+    /** When the wagon and its keeper meet within one market district,
+     * leave the paid lot at its public dock until the keeper walks up.
+     * An unloading zone is never a second, spendable copy of the lot. */
+    private static long landing(Court c,UUID id,Shop shop){
+        var f=c.watch.frontier;
+        if(f==null||!(c.world.getEntity(id) instanceof Human h)||h.person==null||!h.resident()||
+            !c.map.inSettlement(shop.site,h))return 0;
+        var owner=Provision.owner(f,shop.site);
+        if(owner==null)return 0;
+        var a=Provision.closest(f,owner,h.blockPosition(),0,false,0);
+        return a!=null&&a.bay().site==shop.site&&a.house()==shop.owner&&a.pos().distSqr(h.blockPosition())<=32*32&&
+            Math.abs(a.pos().getY()-h.getBlockY())<=4?a.bay().at:0;
+    }
     static void step(Court c,TradeBook book){
         if(book.failed||book.prepared!=null)return;
         var stock=book.stock;var guild=stock.guild;
@@ -109,7 +139,9 @@ final class MarketSupply {
             var person=c.watch.book.people.get(id);
             boolean lost=town==null||town.house()!=crate.buyer()||person!=null&&!person.living();
             boolean clear=!lost&&route(c,shop,crate.supplier(),product(shop,crate))&&!disputed(book,id,shop);
-            guild.arrive(shop,clear,lost);
+            long dock=clear&&!crate.backhaul()&&crate.remaining()==1?landing(c,id,shop):0;
+            if(dock!=0)guild.hold(shop,dock);
+            else guild.arrive(shop,clear&&crate.depot()==0,lost);
             if(shop.crate!=null)wagons[shop.crate.supplier()]++;
         }
         for(var entry:stock.traders.entrySet()){
@@ -150,7 +182,7 @@ final class MarketSupply {
                 list.add(new TradeView.Freight(row.id(),"backhaul",crate.supplier(),crate.units(),crate.remaining()));
             if(line.kind()!=Goods.Kind.BUY)continue;
             if(crate!=null&&!crate.backhaul()&&line.item().equals(crate.item()))
-                list.add(new TradeView.Freight(row.id(),crate.waiting()>0?"delayed":"coming",crate.supplier(),crate.units(),crate.remaining()));
+                list.add(new TradeView.Freight(row.id(),crate.depot()!=0?"pickup":crate.waiting()>0?"delayed":"coming",crate.supplier(),crate.units(),crate.remaining()));
             else if(shop.work!=null&&shop.work.recipe().id().equals(row.id()))
                 list.add(new TradeView.Freight(row.id(),"making",shop.origin,line.count(),0));
             else if(row.left()==0&&shop.count(line.item())<line.count()){

@@ -614,6 +614,7 @@
  "dragonkingdoms.market.desk": "%s · %s call keeper (hold %s for vanilla use)",
  "dragonkingdoms.market.home_desk": "%s · %s open shop (hold %s for vanilla use)",
  "dragonkingdoms.market.no_shop": "This resident doesn't run a shop. Right-click a shop counter to find its keeper.",
+ "dragonkingdoms.market.freight.pickup": "My order is waiting for collection at the store.",
  "dragonkingdoms.market.freight.coming": "A cart from %s has %s on board and %s legs to go.",
  "dragonkingdoms.market.freight.delayed": "The shipment from %s is held up with %s on board.",
  "dragonkingdoms.market.freight.making": "I have %s on the bench. Let me finish them first.",
