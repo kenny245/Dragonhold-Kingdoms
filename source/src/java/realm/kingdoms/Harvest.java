@@ -32,6 +32,7 @@ final class Harvest {
     private record Oven(long ticket,long until){}
     transient final Map<Long,Oven> ovens=new HashMap<>();
     static final int GATHER=0,UNLOAD=1,TAKE=2,BAKE=3,SOW=4;
+    private static final int[] SEEDS={SEED,BEET_SEED,CARROT,POTATO};
     private static final String DISPLAY="DragonholdFreight";
     static final class Load {
         int site,house,step,work,cuts,baked;
@@ -297,6 +298,51 @@ final class Harvest {
         if(l.amount()==0)return show(v,null,"已交公仓 "+shipped+" 件");
         return carry(v,l,"已收 "+shipped+" 件，另送余货 "+l.amount()+" 件");
     }
+    /** Only a recorded, genuinely empty furrow can call for seed. Empty
+     * farmland provided by a player never enters this queue. */
+    private boolean reseed(Frontier f,Villager v,Expanse.Stores owner,Load l){
+        if(empty.isEmpty())return false;
+        int mask=0;
+        for(var bay:owner.warehouse.bays)if(!bay.broken&&bay.site==l.site)
+            for(int id:SEEDS)if(bay.bins[id]>0)mask|=1<<id;
+        if(mask==0)return false;
+        var b=fields.sow(f,l.site,v,mask);
+        if(b==null)return false;
+        var a=Provision.closest(f,owner,v.blockPosition(),Fields.seed(b.crop),false,l.impassable::containsKey);
+        if(a==null||a.bay().site!=l.site){fields.release(b,f.world.getGameTime()+120);return false;}
+        l.step=SOW;l.plant=b.at.asLong();l.source=a.bay().at;l.aim(a.pos());
+        return true;
+    }
+    private boolean sow(Frontier f,Villager v,Expanse.Stores owner,Load l){
+        var pos=BlockPos.of(l.plant);
+        var b=fields.get(pos);
+        long now=f.world.getGameTime();
+        if(b!=null&&b.site==l.site&&l.target!=0&&empty.getOrDefault(pos.toShortString(),0)==b.crop&&
+                (b.assigned==null||v.getUUID().equals(b.assigned))){
+            b.assigned=v.getUUID();b.until=now+120;
+            int seed=Fields.seed(b.crop);
+            if(l.goods[seed]==0){
+                var a=Granary.at(f,BlockPos.of(l.source));
+                if(a!=null&&a.owner()==owner&&a.bay().site==l.site&&a.open()&&a.count(seed)>0){
+                    show(v,null,"去公仓领种");
+                    if(!approach(f,v,l,a.pos()))return true;
+                    l.goods[seed]=a.store().take(owner,a.bay(),seed,1,l.note(v)+" 领种",false);
+                    if(l.goods[seed]>0){l.aim(pos);return carry(v,l,"去补种幼苗");}
+                }
+            }else{
+                carry(v,l,"去补种幼苗");
+                if(!approach(f,v,l,pos))return true;
+                if(Fields.plant(f,v,pos,l.goods)){
+                    fields.release(b,now+20);carriers.remove(v.getUUID());
+                    return show(v,null,"已补种幼苗");
+                }
+            }
+            fields.release(b,now+160);
+        }
+        l.plant=l.target=0;
+        if(l.amount()>0)return unload(f,v,owner,l);
+        l.reset();return false;
+    }
     private static int workTime(Villager v,int base){
         return v instanceof Human h&&h.person!=null?h.person.workTime(base):base;
     }
@@ -312,6 +358,7 @@ final class Harvest {
             return unload(f,v,owner,l);
         if(l.amount()==0&&l.target==0&&(job==WHEAT||job==BREAD)&&bakery(f,v,owner,l))
             return bake(f,v,owner,l);
+        if(job==BREAD&&l.amount()==0&&l.target==0&&reseed(f,v,owner,l))return sow(f,v,owner,l);
         var b=l.target==0?null:fields.get(BlockPos.of(l.target));
         if(b!=null&&(b.assigned!=null&&!v.getUUID().equals(b.assigned)||b.ripe<0))b=null;
         if(b==null){
@@ -355,9 +402,16 @@ final class Harvest {
             l=new Load();l.ticket=next++;l.site=site;l.house=f.watch.court.map.sites.get(site).house();
             carriers.put(v.getUUID(),l);
         }
-        if(l.site!=site||l.house!=f.watch.court.map.sites.get(site).house()){
+        int house=f.watch.court.map.sites.get(site).house();
+        if(l.site!=site||l.house!=house){
             if(l.amount()==0){carriers.remove(v.getUUID());return false;}
-            return carry(v,l,"归属改变，等候移交");
+            var town=site>=Justice.FRONTIER?f.sim.town(site-Justice.FRONTIER):null;
+            if(town==null||l.site!=site||town.occupier!=house||town.paint!=house||!f.sim.canCollect(town))
+                return carry(v,l,"归属改变，等候移交");
+            // The local store is the same building after a flag change.
+            // Accept the old bag only after the new banner is actually up.
+            owner.record(l.note(v)+" 移交 "+Expanse.flag(l.house)+" → "+Expanse.flag(house)+" 共 "+l.amount());
+            l.house=house;l.reset();l.step=UNLOAD;
         }
         long now=f.world.getGameTime();
         if(now==l.at)return true;
@@ -367,6 +421,7 @@ final class Harvest {
         return switch(l.step){
             case UNLOAD->unload(f,v,owner,l);
             case TAKE,BAKE->bake(f,v,owner,l);
+            case SOW->sow(f,v,owner,l);
             default->gather(f,v,owner,l,job);
         };
     }

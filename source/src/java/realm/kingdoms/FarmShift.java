@@ -113,16 +113,18 @@ final class FarmShift {
     }
     private void bake(Load l,Set<Long> ovens){
         var source=stock.find(l.source);
+        var mill=BlockPos.of(l.station);
+        if(ovens.contains(l.station)||Watch.loaded(f.world,mill,0)||
+                source!=null&&!source.broken&&Watch.loaded(f.world,BlockPos.of(l.source),0))return;
         var route=source==null?null:orders.land.route(source);
-        if(route==null||route.from(here)<0||ovens.contains(l.station))return;
-        // A live or inaccessible mill must settle locally. If the mill was
-        // removed the unused wheat travels back under the original ticket.
-        if(!orders.land.door(l.station)){
-            if(Watch.loaded(f.world,BlockPos.of(l.station),0))return;
-            l.step=UNLOAD;l.target=l.source;return;
+        int trip=route==null?Integer.MAX_VALUE:route.toMill(mill);
+        if(trip>40||route.from(here)<0||!orders.land.door(l.station)||!stock.mills.contains(l.station)){
+            // The old depot can disappear or the corridor can be sealed.
+            // Return all unfinished wheat and completed loaves under the
+            // original ticket. A different receiving bay must still be reached.
+            l.step=UNLOAD;l.source=l.station=l.target=0;l.work=0;l.at=now;return;
         }
-        int trip=route.toMill(BlockPos.of(l.station));
-        if(trip>40||budget<(trip+route.from(here))*STEP+20)return;
+        if(budget<(trip+route.from(here))*STEP+20)return;
         travel(route);budget-=trip*STEP;
         ovens.add(l.station);l.at=now;
         int before=l.baked;
@@ -138,7 +140,8 @@ final class FarmShift {
     private void unload(Load l){
         if(l.plant!=0&&Watch.loaded(f.world,BlockPos.of(l.plant),0))return;
         // An open destination cannot be acknowledged by an unseen worker.
-        if(l.step==UNLOAD&&l.target!=0&&Watch.loaded(f.world,BlockPos.of(l.target),0))return;
+        var destination=l.step==UNLOAD?stock.find(l.target):null;
+        if(destination!=null&&!destination.broken&&Watch.loaded(f.world,BlockPos.of(l.target),0))return;
         if(l.step==UNLOAD&&l.cuts>0&&l.source!=0)here=BlockPos.of(l.source);
         var road=nearest(r->{
             for(int id:BAYS)if(l.goods[id]>0&&stock.room(owner,r.bay,id)>0)return true;
@@ -146,7 +149,9 @@ final class FarmShift {
         });
         if(road==null)return;
         if(l.baked>0&&l.station!=0){
-            int trip=road.toMill(BlockPos.of(l.station));
+            var oven=BlockPos.of(l.station);
+            if(Watch.loaded(f.world,oven,0))return;
+            int trip=road.toMill(oven);
             if(trip>FarmRoute.LIMIT||trip*STEP>budget)return;
             budget-=trip*STEP;
         }else travel(road);

@@ -18,6 +18,7 @@ public final class Outfarm {
     int seeds,wheat,loaves,wood,rock,trees,stone,initialTrees,initialStone;
     int mill,last,journey,arrival,foodAboard,woodAboard,rockAboard,due;
     int cut,baked,eaten,received,logs,blocks;
+    boolean detour;
     transient boolean observed;
     public boolean commissioned(){return district>0;}
     public boolean working(int seat){return seat>=0&&seat<crew.length&&(active&(1<<seat))!=0;}
@@ -71,17 +72,24 @@ public final class Outfarm {
         woodAboard-=n;logs+=n;r.harvest+=n;
         n=r.accept(3,rockAboard,reason);
         rockAboard-=n;blocks+=n;r.harvest+=n;
-        if(aboard()==0)arrival=0;
+        if(aboard()==0){arrival=0;detour=false;}
+    }
+    private int road(IntPredicate blocked){
+        int a=(x+toX)/2,b=(z+toZ)/2;
+        if(!blocked.test(Survey.tile(a,b)))return 0;
+        // One bypass, a neighbouring parcel transverse to the main road.
+        if(Math.abs(toX-x)>Math.abs(toZ-z))b+=64;else a+=64;
+        int other=Survey.tile(a,b);
+        return other>=0&&!blocked.test(other)?1:-1;
     }
     void step(Expanse.Realm r,int turn,IntPredicate blocked){
         if(!commissioned()||r.id==0||turn<=last)return;
         last=turn;
-        if(observed)return;
+        int lane=road(blocked);
         if(turn%Expanse.DAY==0)due=Integer.bitCount(active);
         if(due>0){
             if(loaves>=due){loaves-=due;eaten+=due;}
-            else if(blocked.test(Survey.tile((x+toX)/2,(z+toZ)/2))||
-                    !r.issue(due,0,0,"村社工班补给"))return;
+            else if(observed||lane<0||!r.issue(due,0,0,"村社工班补给"))return;
             due=0;
         }
         fields();
@@ -93,26 +101,32 @@ public final class Outfarm {
             int n=Math.min(4,Math.min(stone,SPACE-rock));
             stone-=n;rock+=n;
         }
-        if(!working(5)||blocked.test(Survey.tile((x+toX)/2,(z+toZ)/2)))return;
-        if(arrival!=0){
-            if(turn>=arrival)receive(r,turn);
+        if(!working(5)||lane<0){
+            if(arrival>=turn)arrival++; // do not travel on a closed road
             return;
         }
-        int travel=1+Survey.dist(x,z,toX,toZ)/480;
+        if(arrival!=0){
+            if(lane>0&&!detour){arrival++;detour=true;}
+            // Leased plots have no world blocks. Work continues there, but
+            // a visible receiving depot cannot take an invisible delivery.
+            if(!observed&&turn>=arrival)receive(r,turn);
+            return;
+        }
+        int travel=1+Survey.dist(x,z,toX,toZ)/480+lane;
         int bread=Math.max(0,loaves-6);
         foodAboard=Math.min(12,Math.min(bread,r.room(1)));
         woodAboard=Math.min(16,Math.min(wood,r.room(2)));
         rockAboard=Math.min(16,Math.min(rock,r.room(3)));
         if(aboard()==0)return;
         loaves-=foodAboard;wood-=woodAboard;rock-=rockAboard;
-        journey++;arrival=turn+travel;
+        journey++;arrival=turn+travel;detour=lane>0;
     }
     boolean valid(int house,int now){
         if(!commissioned())return district==-1&&active==0&&arrival==0;
         if(house<1||house>7||due<0||due>6||district!=house*3+1||crew==null||crew.length!=6||active<0||active>63||
             Arrays.asList(crew).contains(null)||new HashSet<>(Arrays.asList(crew)).size()!=6||
             growth==null||growth.length!=2||planted==null||planted.length!=2||mill<0||mill>1||
-            last<0||last>now||journey<0||arrival<0||(arrival==0)!=(aboard()==0))return false;
+            last<0||last>now||journey<0||arrival<0||(arrival==0)!=(aboard()==0)||detour&&arrival==0)return false;
         for(int i=0;i<2;i++)if(planted[i]<0||planted[i]>STRIP||growth[i]<0||growth[i]>6)return false;
         for(int n:new int[]{wheat,seeds,loaves,wood,rock,foodAboard,woodAboard,rockAboard})
             if(n<0||n>SPACE)return false;

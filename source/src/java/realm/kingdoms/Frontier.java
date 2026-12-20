@@ -267,6 +267,7 @@ final class Frontier {
             int count=sim.towns.size(),captures=sim.taken,falls=sim.deserted,last=sim.claimed,before=sim.completed;
             int oldDepartures=sim.emigrants;
             field.beforeTurn();
+            Provision.gates(this);
             sim.advance(geo,ledger::reserved,watch.wildEnabled());
             ledger.harvest.land.step(this);
             field.effects();
