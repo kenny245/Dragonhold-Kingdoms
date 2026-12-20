@@ -187,6 +187,12 @@ final class Labour {
         }
     }
     void casualty(Human p){
+        var lot=p.assignment;
+        if(lot!=null&&lot.pending()&&lot.cargo!=null&&p.getUUID().equals(lot.carrier)){
+            for(int i:Warehouse.BAYS)if(lot.cargo[i]>0)Block.popResource(w,p.blockPosition(),
+                new net.minecraft.world.item.ItemStack(Granary.item(i),lot.cargo[i]));
+            lot.state=LocalLoad.State.LOST;p.assignment=null;f.changed();
+        }
         if(p.carriage!=0){
             if(f.sim.convoys.lost(p.house(),p.carriage))f.changed();
             return;
@@ -375,73 +381,122 @@ final class Labour {
     }
     private void carry(Town t,Site base,LocalLoad lot,int type){
         boolean transfer=lot.needsTransfer(t.occupier);
-        BlockPos handoff=base.at(0,1,4),store=base.at(lot.job==1?-3:3,1,0);
+        var bay=lot.cargo==null?null:Provision.border(f,t);
+        if(lot.cargo!=null&&bay==null)return;
+        BlockPos handoff=base.at(0,1,4),store=bay==null?base.at(lot.job==1?-3:3,1,0):bay.pos();
         BlockPos target=transfer?handoff:store;
         // The inner corners of the market stalls are fenced. A new crew
         // approaches the handoff from the open road, not from inside a stall.
         var u=at(t,lot.job+1,type,transfer?base.at(0,1,8):handoff,true);
         if(u==null||u.hiding()||!Watch.loaded(w,target,1)||f.watch.court.response.unsafe(target))return;
+        if(lot.cargo!=null&&lot.replant!=0){
+            if(Fields.plant(f,u,BlockPos.of(lot.replant),lot.cargo))lot.planted++;
+            lot.replant=0;f.changed();
+            if(lot.aboard()==0){lot.state=LocalLoad.State.RECEIVED;t.hauls++;u.assignment=null;}
+            return;
+        }
         boolean waiting=lot.state==LocalLoad.State.FULL;
         u.equip(!transfer&&!waiting);
+        if(!transfer&&lot.cargo!=null){
+            for(int i:Warehouse.BAYS)if(lot.cargo[i]>0){
+                u.setItemSlot(EquipmentSlot.MAINHAND,new net.minecraft.world.item.ItemStack(Granary.item(i)));
+                u.setDropChance(EquipmentSlot.MAINHAND,0);break;
+            }
+        }
         u.work(target,t.name+(transfer?" · 到场交接":waiting?" · 仓满暂存":" · 运回仓库"),false);
         // Hiring a replacement is not a receipt. Return on the assigned job
         // before acknowledging it, even if the worker spawned near the target.
-        if(u.assignment!=lot){u.assignment=lot;return;}
+        if(u.assignment!=lot){
+            u.assignment=lot;
+            if(lot.cargo!=null){lot.carrier=u.getUUID();f.changed();}
+            return;
+        }
         if(transfer){
             if(target.distToCenterSqr(u.position())<6&&Watch.clear(w,target)&&f.sim.handover(t,lot,u.house())){
                 f.changed();u.equip(true);
             }
-        }else if(target.distToCenterSqr(u.position())<6){
-            if(f.sim.deposit(t,lot,u.house())){
+        }else if(Provision.arrived(w,u,target)){
+            int previous=lot.signed;
+            if(f.sim.deposit(t,lot,u.house(),bay==null?null:bay.bay())){
                 w.sendParticles(ParticleTypes.HAPPY_VILLAGER,u.getX(),u.getY()+1.6,u.getZ(),3,.22,.22,.22,.01);
                 u.assignment=null;u.equip(false);f.changed();
-            }else if(!waiting&&lot.state==LocalLoad.State.FULL){
+            }else if((!waiting||previous!=lot.signed)&&lot.state==LocalLoad.State.FULL){
                 u.equip(false);f.changed();
             }
         }
     }
+    private final Map<Integer,BlockPos> assigned=new HashMap<>();
+    private final Map<Integer,Long> since=new HashMap<>();
+    private final Map<Long,Long> skip=new HashMap<>();
+    private BlockPos resource(Town t,Site base,Charter plan,int job){
+        var tasks=job==2?plan.logs:plan.quarry;
+        for(var task:tasks){
+            var p=base.at(task.x(),task.y(),task.z());
+            if(!Watch.loaded(w,p,1)||w.getBlockState(p)!=task.state()||skip.getOrDefault(p.asLong(),0L)>w.getGameTime()||
+               t.held(p.getX()-t.x,p.getZ()-t.z)||f.ledger.claims.at(w,p))continue;
+            return p;
+        }
+        return null;
+    }
+    private boolean cut(Town t,Site base,Charter plan,int job,BlockPos pos,Human u,int[] goods){
+        if(t.held(pos.getX()-t.x,pos.getZ()-t.z)||f.ledger.claims.at(w,pos))return false;
+        var fields=f.ledger.harvest.fields;
+        if(job==1){
+            var bed=fields.get(pos);
+            return bed!=null&&fields.harvest(f,bed,u,goods);
+        }
+        var tasks=job==2?plan.logs:plan.quarry;
+        var state=w.getBlockState(pos);
+        if(tasks.stream().noneMatch(task->state==task.state()&&base.at(task.x(),task.y(),task.z()).equals(pos))||
+           !net.minecraftforge.event.ForgeEventFactory.getMobGriefingEvent(w,u)||!state.canEntityDestroy(w,pos,u)||
+           !net.minecraftforge.event.ForgeEventFactory.onEntityDestroyBlock(u,pos,state))return false;
+        var drops=Block.getDrops(state,w,pos,null,u,u.getMainHandItem());
+        if(drops.isEmpty()||w.getBlockState(pos)!=state||!w.setBlock(pos,Blocks.AIR.defaultBlockState(),3))return false;
+        for(var drop:drops){
+            if(drop.hasTag()||drop.getCount()>64-goods[job])Block.popResource(w,pos,drop);
+            else goods[job]+=drop.getCount();
+        }
+        u.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
+        w.levelEvent(2001,pos,Block.getId(state));return goods[job]>0;
+    }
     void collect(Town t,Charter plan){
         if(w.isNight()||!f.sim.canCollect(t))return;
         Site base=Charter.base(t);
+        var fields=f.ledger.harvest.fields;
+        fields.charter(f,t);
         for(int j=1;j<=(t.made>=3?3:1);j++){
             int type=j==1?Human.FARMHAND:j==2?Human.LOGGER:Human.MINER;
             var lot=t.loads[j-1];
             if(lot.pending()){carry(t,base,lot,type);continue;}
-            int round=now+t.id*3+j*4;
-            int tick=Math.floorMod(round,32);
-            List<Charter.Task> points=j==1?plan.crops:j==2?plan.logs:plan.quarry;
-            if(points.isEmpty())continue;
-            var task=points.get(Math.floorMod(round/32,points.size()));
-            BlockPos pos=base.at(task.x(),task.y(),task.z());
-            // Face the quarry from outdoors. The other side backs onto the
-            // closed workshop and may strand a new hire inside the building.
-            BlockPos aim=base.at(j==1?-2:j==2?4:task.x(),1,j==3?18:task.z());
-            var u=at(t,j+1,type,aim,true);
+            if(Provision.border(f,t)==null)continue;
+            int seat=gangKey(t.id,j+1);
+            var u=at(t,j+1,type,base.at(j==1?-2:j==2?4:13,1,j==3?18:8),true);
             if(u==null||u.hiding())continue;
-            u.work(aim,t.name+(j==1?" · 收割麦田":j==2?" · 整理木材":" · 开采石料"),tick>=9&&tick<=13);
-            if(tick<8||tick>16||t.held(pos.getX()-t.x,pos.getZ()-t.z)||f.ledger.claims.at(w,pos))continue;
-            // Cut only a marked stack. The working face is replenished from this site's
-            // woodland / quarry output. A player edit retires it from production forever.
-            if(pos.distToCenterSqr(u.position())>25)continue;
-            var s=w.getBlockState(pos);
-            boolean success=false;
-            if(j==1&&s.getBlock() instanceof CropBlock crop){
-                if(crop.isMaxAge(s)){
-                    success=w.setBlock(pos,crop.getStateForAge(1),Masonry.FLAGS);
-                }else if(tick==12){
-                    w.setBlock(pos,crop.getStateForAge(Math.min(crop.getMaxAge(),crop.getAge(s)+2)),Masonry.FLAGS);
-                }
-            }else if(j!=1&&s==task.state()){
-                var lower=j==2?Blocks.OAK_SLAB.defaultBlockState():Blocks.COBBLESTONE_SLAB.defaultBlockState();
-                success=w.setBlock(pos,lower,Masonry.FLAGS);
-            }else if(j!=1&&(j==2?s.is(Blocks.OAK_SLAB):s.is(Blocks.COBBLESTONE_SLAB))){
-                w.setBlock(pos,task.state(),Masonry.FLAGS);
+            var pos=assigned.get(seat);
+            if(pos==null){
+                if(j==1){
+                    var target=fields.assign(f,Justice.FRONTIER+t.id,j,u);
+                    pos=target==null?null:target.at;
+                }else pos=resource(t,base,plan,j);
+                if(pos==null){u.work(base.at(0,1,4),j==1?"等待成熟":"料场已空",false);continue;}
+                assigned.put(seat,pos);since.put(seat,w.getGameTime());
             }
-            if(success){
-                u.assignment=f.sim.harvested(t,j);f.changed();
-                u.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
-                w.sendParticles(ParticleTypes.COMPOSTER,pos.getX()+.5,pos.getY()+1.15,pos.getZ()+.5,6,.2,.16,.2,.04);
+            if(!Watch.loaded(w,pos,1)||f.watch.court.response.unsafe(pos)||w.getGameTime()-since.get(seat)>300){
+                assigned.remove(seat);skip.put(pos.asLong(),w.getGameTime()+160);continue;
             }
+            u.equip(false);
+            var aim=j==1?pos:pos.atY(t.base+1);
+            u.work(aim,t.name+(j==1?" · 收割":j==2?" · 采木":" · 采石"),false);
+            if(pos.distToCenterSqr(u.getEyePosition())>7||!Granary.visible(w,u,pos))continue;
+            int[] goods=new int[Warehouse.GOODS];
+            if(cut(t,base,plan,j,pos,u,goods)){
+                u.assignment=f.sim.load(t,j,goods,u.getUUID(),j==1?pos.asLong():0);
+                f.changed();
+            }else{
+                var bed=fields.get(pos);if(bed!=null)fields.release(bed,w.getGameTime()+160);
+                skip.put(pos.asLong(),w.getGameTime()+160);
+            }
+            assigned.remove(seat);
         }
     }
 }

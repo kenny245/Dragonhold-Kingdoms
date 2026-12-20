@@ -84,7 +84,7 @@ final class Harvest {
     }
     void tick(Frontier f){
         if(f.watch.marked)fields.crown();
-        for(var t:f.sim.towns)if(t.made>=2&&!t.fallen())fields.charter(t);
+        for(var t:f.sim.towns)if(t.made>=2&&!t.fallen())fields.charter(f,t);
         fields.survey(f,64);
         if(f.world.getGameTime()%100==0)ovens.values().removeIf(end->end<=f.world.getGameTime());
         if(!stalls.isEmpty()&&f.world.getGameTime()%20==0)dispatch(f);

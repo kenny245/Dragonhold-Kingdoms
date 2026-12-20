@@ -130,7 +130,16 @@ public final class Provision {
         for(int z:new int[]{2,3,4,5})for(int x:new int[]{-3,3,-4,4}){
             var pos=base.at(x,1,z);
             if(t.held(pos.getX()-t.x,pos.getZ()-t.z))continue;
-            if(install(f,owner,site,pos))return Granary.at(f,pos);
+            if(install(f,owner,site,pos)){
+                var bench=pos.offset(x<0?-1:1,0,0);
+                if(!t.held(bench.getX()-t.x,bench.getZ()-t.z)&&Watch.loaded(f.world,bench,1)&&
+                    Watch.clear(f.world,bench)&&f.world.isEmptyBlock(bench)&&!f.ledger.claims.at(f.world,bench)&&
+                    f.world.getEntitiesOfClass(LivingEntity.class,new AABB(bench)).isEmpty()){
+                    f.world.setBlock(bench,Blocks.CRAFTING_TABLE.defaultBlockState(),3);
+                    mill(f,owner,bench);
+                }
+                return Granary.at(f,pos);
+            }
         }
         return null;
     }
