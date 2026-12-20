@@ -165,7 +165,7 @@ public final class Retainer extends PathfinderMob implements Uniform {
             double rad=sortie?23:22;
             LivingEntity choice=null;
             double d=rad*rad;
-            for(var mob:level.getEntitiesOfClass(LivingEntity.class,getBoundingBox().inflate(rad,14,rad),this::opponent)){
+            for(var mob:level().getEntitiesOfClass(LivingEntity.class,getBoundingBox().inflate(rad,14,rad),this::opponent)){
                 double check=distanceToSqr(mob);
                 if(check<d&&nearRoute(mob)&&canAttack(mob)&&getSensing().hasLineOfSight(mob)){choice=mob;d=check;}
             }
