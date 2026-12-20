@@ -1,0 +1,157 @@
+package realm.kingdoms;
+
+import java.nio.file.*;
+import java.util.*;
+import java.util.concurrent.CompletableFuture;
+import net.minecraft.client.*;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.core.*;
+import net.minecraft.server.level.*;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.entity.*;
+import net.minecraft.world.entity.ai.memory.MemoryModuleType;
+import net.minecraft.world.entity.ai.village.poi.PoiTypes;
+import net.minecraft.world.entity.decoration.ItemFrame;
+import net.minecraft.world.entity.npc.*;
+import net.minecraft.world.item.*;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.entity.SignBlockEntity;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+import realm.kingdoms.client.TradeScreen;
+
+/** Disposable client check. Only hidden.py adds these classes to its own copy of the mod. */
+@Mod.EventBusSubscriber(modid=Kingdoms.ID,value=Dist.CLIENT)
+public final class PeopleVisit {
+    static final Minecraft mc=Minecraft.getInstance();
+    static final Path dir=Path.of(System.getProperty("dk.sandbox"));
+    static final String mode=System.getProperty("dk.stage");
+    static int step,ticks,frames,ready;
+    static volatile int keeper;
+    static boolean finished;
+    static CompletableFuture<Void> job;
+    static void log(String message){System.out.println("DKP5 "+message);System.out.flush();}
+    static void check(boolean ok,String message){if(!ok)throw new AssertionError(message);}
+    static void next(int value){ticks=0;step=value;ready=frames+3;}
+    static void shot(String name)throws Exception{
+        try(var image=Screenshot.takeScreenshot(mc.getMainRenderTarget())){image.writeToFile(dir.resolve(name+".png"));}
+    }
+    static void key(int key){mc.screen.keyPressed(key,0,0);mc.screen.keyReleased(key,0,0);}
+    static void finish(boolean ok){
+        finished=true;
+        if(mc.level!=null){mc.level.disconnect();mc.clearLevel();}
+        log((ok?"PASS ":"FAIL ")+mode);mc.stop();
+    }
+    static void server(java.util.function.Consumer<ServerPlayer> task){
+        var s=mc.getSingleplayerServer();
+        job=s.submit(()->{task.accept(s.getPlayerList().getPlayers().get(0));return null;});
+    }
+    static TradeView report()throws Exception{
+        var field=TradeScreen.class.getDeclaredField("report");
+        field.setAccessible(true);
+        return (TradeView)field.get(mc.screen);
+    }
+    @SubscribeEvent public static void paint(TickEvent.RenderTickEvent e){if(e.phase==TickEvent.Phase.END)frames++;}
+
+    private static final Map<UUID,BlockPos> start=new HashMap<>();
+    private static int walked;
+    private static UUID followed;
+    static void count(ServerPlayer p,String place){
+        var w=p.serverLevel();
+        var c=Watch.court(w);
+        check(c!=null&&c.watch.marked&&c.watch.frontier!=null,"active royal map");
+        var f=c.watch.frontier;
+        var capital=f.sim.realms[0];
+        int guards=0,locals=0,natives=0,arrivals=0,jobs=0,walk=0,moved=0;
+        var stock=new TreeMap<String,Integer>();
+        var present=new HashSet<UUID>();
+        for(var x:w.getAllEntities())if(x instanceof Human u&&u.isAlive()){
+            check(present.add(u.getUUID()),"duplicate in view");
+            if(u.guard())guards++;
+            if(!u.resident()||u.person==null||u.person.site!=0)continue;
+            locals++;
+            if(c.map.royals.contains(u.getUUID()))natives++;
+            else arrivals++;
+            if(Counters.personal(c,u)!=null)jobs++;
+            start.putIfAbsent(u.getUUID(),u.blockPosition());
+            if(start.get(u.getUUID()).distSqr(u.blockPosition())>=16)moved++;
+            if(!u.getNavigation().isDone())walk++;
+            String work=Provision.status(u);
+            stock.merge(u.day.action+(work.isBlank()?"":"-"+work),1,Integer::sum);
+        }
+        walked=Math.max(walked,moved);
+        log(place+" t="+w.getGameTime()+" day="+w.getDayTime()+" named="+c.watch.book.people.at(0).size()+
+            " locals="+locals+" original="+natives+" staff="+arrivals+" moving="+walk+" moved4="+moved+
+            " retail="+jobs+" guard="+guards+" depots="+capital.warehouse.bays.size()+" food="+capital.grain+
+            " loads="+f.ledger.harvest.carriers.size()+" activity="+stock);
+        check(locals>0&&jobs>0,"no actual resident");
+    }
+    static void market(ServerPlayer p){
+        var w=p.serverLevel();
+        var c=Watch.court(w);
+        Human chosen=null;
+        for(var e:w.getAllEntities())if(e instanceof Human h&&h.resident()&&!h.guard()&&h.person!=null&&
+                c.map.royals.contains(h.getUUID())&&!h.isSleeping()&&Counters.personal(c,h)!=null){
+            if(chosen==null||h.distanceToSqr(p)<chosen.distanceToSqr(p))chosen=h;
+        }
+        check(chosen!=null,"no original keeper");
+        followed=chosen.getUUID();keeper=chosen.getId();
+        p.teleportTo(chosen.getX()+.15,chosen.getY(),chosen.getZ());
+        log("Opening "+chosen.getName().getString()+" "+followed+" at "+chosen.blockPosition());
+    }
+    static void go(ServerPlayer p,double x,double y,double z,float angle){
+        p.teleportTo(p.serverLevel(),x,y,z,angle,10f);
+    }
+    @SubscribeEvent public static void tick(TickEvent.ClientTickEvent e){
+        if(e.phase!=TickEvent.Phase.END||finished)return;
+        try{
+            check(mc.gameDirectory.toPath().toAbsolutePath().normalize().equals(dir)&&
+                  dir.getParent().getFileName().toString().equals("visits")&&
+                  Files.isRegularFile(dir.resolve("saves/Northwind_Seven_1201/.dragonhold-p5-migration.json")),
+                  "disposable prepared world required");
+            if(mc.getOverlay()!=null||frames<ready)return;
+            ticks++;
+            if(ticks>1100||step==4&&ticks>120){
+                shot("blocked");throw new IllegalStateException("timeout "+step+" "+mc.screen);
+            }
+            if(job!=null){if(!job.isDone())return;job.join();job=null;}
+            if(step==0&&mc.screen instanceof TitleScreen&&ticks>8){
+                next(1);mc.createWorldOpenFlows().loadLevel(mc.screen,"Northwind_Seven_1201");return;
+            }
+            if(mc.player==null||mc.level==null)return;
+            if(step==1&&mc.screen==null&&ticks>70&&Gazette.client!=null){
+                server(p->{go(p,9.5,71,9.5,0);});next(2);
+            }else if(step==2&&ticks>=155&&mc.screen==null){
+                shot("01-square");
+                server(p->{count(p,"square");market(p);});next(3);
+            }else if(step==3&&ticks>=9){
+                var actor=mc.level.getEntity(keeper);
+                if(actor==null||mc.player.distanceToSqr(actor)>25)return;
+                mc.gameMode.interact(mc.player,actor,InteractionHand.MAIN_HAND);next(4);
+            }else if(step==4&&ticks>10&&mc.screen instanceof TradeScreen){
+                var view=report();check(!view.rows().isEmpty(),"empty shop");
+                log("real right-click: "+view.keeper()+" catalog="+view.services()+" rows="+view.rows().size());
+                shot("02-trade");mc.screen.onClose();next(5);
+            }else if(step==5&&ticks>7){
+                server(p->{count(p,"post-trade");go(p,-112.5,71,93.5,90);});next(6);
+            }else if(step==6&&ticks>155){
+                shot("03-inner");server(p->count(p,"inner"));next(7);
+            }else if(step==7&&ticks>250){
+                shot("04-fields");server(p->{count(p,"inner harvest");go(p,-250.5,71,124.5,119);});next(8);
+            }else if(step==8&&ticks>150){
+                shot("05-polder");server(p->count(p,"polder"));next(9);
+            }else if(step==9&&ticks>500){
+                shot("06-farm");server(p->{count(p,"polder harvest");go(p,-170.5,13,-26.5,90);});next(10);
+            }else if(step==10&&ticks>165){
+                shot("07-mine");server(p->{count(p,"mine");go(p,10.5,71,10.5,0);});next(11);
+            }else if(step==11&&ticks>140){
+                shot("08-return");server(p->{count(p,"return");check(walked>=3,"too little movement");
+                   var who=Watch.court(p.serverLevel()).watch.book.people.get(followed);
+                   check(who!=null&&who.living(),"keeper lost");});next(12);
+            }else if(step==12&&ticks>8)finish(true);
+        }catch(Throwable error){error.printStackTrace();log("ERROR step "+step+" "+error);finish(false);}
+    }
+}
