@@ -123,9 +123,11 @@ final class Commerce {
         int key=court.map.residence(seller);
         if(key<0)return false;
         event.setCanceled(true);event.setCancellationResult(InteractionResult.SUCCESS);
-        if(event.getHand()!=InteractionHand.MAIN_HAND||p.isShiftKeyDown())return true;
+        if(event.getHand()!=InteractionHand.MAIN_HAND)return true;
         if(!Court.actual(p)){p.displayClientMessage(WORLD.message(),true);return true;}
-        if(!offer(court,p,seller))p.displayClientMessage(Component.translatable("dragonkingdoms.market.no_shop"),true);
+        if(!p.isShiftKeyDown()&&offer(court,p,seller))return true;
+        if(Life.managed(seller))Parley.open(court,p,seller);
+        else if(!p.isShiftKeyDown())p.displayClientMessage(Component.translatable("dragonkingdoms.market.no_shop"),true);
         return true;
     }
     static boolean offer(Court court,ServerPlayer p,LivingEntity seller){
@@ -176,6 +178,12 @@ final class Commerce {
         }
         if(session==null||session.view().session()!=action.session()){TradeView.end(action.session(),MENU).send(p);return;}
         if(action.token()!=session.view().token()){p.displayClientMessage(EXPIRED.message(),false);return;}
+        if(action.choice()==TradeView.TALK){
+            market.close(p.getUUID());
+            var seller=session.counter().merchant();
+            if(session.inReach(p)&&p.level().getGameTime()<session.until()&&seller!=null&&Parley.fromShop(p,seller,action.session()))return;
+            TradeView.end(action.session(),DISTANCE).send(p);return;
+        }
         var pos=session.pos();
         Counter active=null;
         if(session.inReach(p)){

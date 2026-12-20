@@ -361,7 +361,8 @@ final class Court implements Justice.Sink {
         var place=map.home(target);
         if(!target.isAlive())return;
         if(place==null||!actual(p)){
-            if(target instanceof Villager v)Commerce.resident(this,ev,p,v);
+            if(target instanceof Villager v&&Commerce.resident(this,ev,p,v))return;
+            if(actual(p)&&target instanceof Human h)talk(ev,p,h);
             return;
         }
         if(ev.getHand()==InteractionHand.MAIN_HAND&&p.isShiftKeyDown()&&watch.frontier!=null&&place.house()==0){
@@ -398,7 +399,17 @@ final class Court implements Justice.Sink {
             return;
         }
         if(target instanceof Villager v&&Commerce.resident(this,ev,p,v))return;
-        if(!(target instanceof Human)&&target instanceof AbstractVillager v)market.meet(ev,p,v,place);
+        if(target instanceof Human h)talk(ev,p,h);
+        else if(target instanceof AbstractVillager v)market.meet(ev,p,v,place);
+    }
+    private void talk(PlayerInteractEvent.EntityInteract ev,ServerPlayer p,Human h){
+        // The existing direct audience and recovery actions keep their gestures.
+        if(h.crew()&&p.getMainHandItem().isEmpty()&&(h.peer!=0&&!p.isShiftKeyDown()||
+                h.journey!=0&&p.isShiftKeyDown()))return;
+        ev.setCanceled(true);ev.setCancellationResult(InteractionResult.SUCCESS);
+        if(ev.getHand()!=InteractionHand.MAIN_HAND)return;
+        if(h.guard()&&!p.isShiftKeyDown()&&response.speak(h,p))return;
+        Parley.open(this,p,h);
     }
     private long calmAt(ServerPlayer p){return lastFought.getOrDefault(p.getUUID(),OLD)+PEACE_TICKS;}
     boolean atPeace(ServerPlayer p){

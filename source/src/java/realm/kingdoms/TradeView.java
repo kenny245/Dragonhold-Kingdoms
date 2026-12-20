@@ -13,7 +13,7 @@ public record TradeView(long session,long token,boolean opening,int site,String 
                         int services,long turn,long wallet,int excluded,int score,int reputation,int tariff,
                         TradeStatus status,int missing,List<Row> rows,List<Route> routes){
     static final int MAX_ROWS=40,MAX_BYTES=8192;
-    static final int CLOSE=-1,REFRESH=-2;
+    static final int CLOSE=-1,REFRESH=-2,TALK=-3;
     public record Row(String id,int unit,int tax,int left,int available,long opened,long due,boolean shortage,
                       int repairItem,int damage,int maximum,TradeStatus reason){
         public Row {
@@ -32,7 +32,7 @@ public record TradeView(long session,long token,boolean opening,int site,String 
     }
     record Request(long session,long token,int choice,int lots){
         Request {
-            if(session==0||token==0||choice<REFRESH||choice>=MAX_ROWS||
+            if(session==0||token==0||choice<TALK||choice>=MAX_ROWS||
                 (choice>=0?(lots<1||lots>Goods.MAX_LOTS):lots!=0))throw new IllegalArgumentException("Invalid shop choice");
         }
         void write(FriendlyByteBuf b){b.writeLong(session);b.writeLong(token);b.writeByte(choice);b.writeByte(lots);}
@@ -64,9 +64,10 @@ public record TradeView(long session,long token,boolean opening,int site,String 
     }
     public void buy(int index,int lots){BUS.sendToServer(new Request(session,token,index,lots));}
     public void refresh(){if(!chart())BUS.sendToServer(new Request(session,token,REFRESH,0));}
+    public void talk(){if(!chart())BUS.sendToServer(new Request(session,token,TALK,0));}
     public void close(){if(!chart())BUS.sendToServer(new Request(session,token,CLOSE,0));}
     private static final SimpleChannel BUS=NetworkRegistry.newSimpleChannel(
-        ResourceLocation.tryParse(Kingdoms.ID+":trade"),()->"5","5"::equals,"5"::equals);
+        ResourceLocation.tryParse(Kingdoms.ID+":trade"),()->"6","6"::equals,"6"::equals);
     public static volatile TradeView incoming;
     static void register(){
         BUS.registerMessage(0,TradeView.class,TradeView::write,TradeView::read,(report,context)->{
