@@ -4,7 +4,6 @@ import java.util.*;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.npc.Villager;
 import static realm.kingdoms.Army.*;
 import static realm.kingdoms.Army.State.*;
 import static realm.kingdoms.MilitaryWire.*;
@@ -41,8 +40,7 @@ final class MilitaryDesk {
         if(id<=0||!(f.world.getEntity(id) instanceof LivingEntity e)||!e.isAlive()||!Court.sees(p,e,6))return null;
         if(e instanceof Human r&&r.guard()&&r.slot>=0)return r.house()==0?r:null;
         if(!(e instanceof Human h&&h.resident())||!Life.managed(h)||h.person.site<0)return null;
-        Villager v=h;
-        var home=f.watch.court.map.home(v);
+        var home=f.watch.court.map.home(h);
         return home!=null&&home.house()==0?e:null;
     }
     Page request(ServerPlayer player,Request q){

@@ -1,6 +1,7 @@
 package realm.kingdoms;
 
 import java.util.*;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.core.BlockPos;
 import static realm.kingdoms.Stockroom.*;
@@ -89,7 +90,7 @@ final class MarketSupply {
             person.dutyUntil<=court.time()&&person.adult<=court.time();
         // A privately posted chart, unlike a permanent household, only
         // authorises a new purchase while its actual proprietor is present.
-        if(!(court.world.getEntity(id) instanceof net.minecraft.world.entity.npc.Villager keeper))return false;
+        if(!(court.world.getEntity(id) instanceof LivingEntity keeper)||Scriptorium.profile(keeper)==null)return false;
         if(!shop.post.startsWith("posted/"))return court.map.residence(keeper)==shop.site;
         var desk=Counters.assigned(court.watch,shop.site,keeper);
         if(desk==null||!Watch.loaded(court.world,desk,1))return false;

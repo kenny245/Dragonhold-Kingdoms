@@ -5,7 +5,6 @@ import net.minecraft.core.*;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
-import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.item.*;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent;
@@ -16,10 +15,10 @@ import static realm.kingdoms.ParleyWire.*;
  * the original entity interaction, keeper check or payment handler. */
 final class KeeperShift extends Farm {
     KeeperShift(Scenario scenario)throws Exception{super(scenario);}
-    private static Human resident(Villager v){
-        if(!(v instanceof Human h&&h.resident()&&!h.guard()&&Life.managed(h)))
+    private static Human resident(Human v){
+        if(!v.resident()||v.guard()||!Life.managed(v))
             throw new AssertionError("Expected one managed resident "+v.getUUID());
-        return h;
+        return v;
     }
     private static String job(ServerPlayer p,Human h,int group){
         for(int n=0;n<128;n++){
@@ -41,7 +40,7 @@ final class KeeperShift extends Farm {
         }
         throw new AssertionError("unreachable person row "+h.getUUID()+" group="+group);
     }
-    static void foreignAudience(WorldChecks x,Villager v){
+    static void foreignAudience(WorldChecks x,Human v){
         var h=resident(v);
         var page=Parley.current(x.host);
         x.verify(page!=null&&page.person().equals(h.getUUID())&&page.has(TRADE)&&page.has(CIVIL)&&
@@ -50,7 +49,7 @@ final class KeeperShift extends Farm {
         x.verify(reply!=null&&reply.reply()==Reply.NO_AUTHORITY&&!h.guard(),"foreign recruitment refused");
         Parley.respond(x.host,ParleyChecks.ask(reply,Act.CLOSE));
     }
-    static void capital(WorldChecks x,Villager v,BlockPos desk){
+    static void capital(WorldChecks x,Human v,BlockPos desk){
         var h=resident(v);var id=h.getUUID();var who=h.person;
         var market=Commerce.market(x.w);
         var page=market.session(x.host).view();
@@ -97,7 +96,7 @@ final class KeeperShift extends Farm {
         x.establish(0);
         x.watch.court.recognize(x.hero);x.f.govern();
         var homes=x.residents(false);
-        x.expect(homes.size()==6&&homes.stream().allMatch(v->v instanceof Human h&&Life.managed(h)&&h.resident()),"six charter residents");
+        x.expect(homes.size()==6&&homes.stream().allMatch(h->Life.managed(h)&&h.resident()),"six charter residents");
         var h=homes.stream().map(KeeperShift::resident).filter(v->{
             var shop=Counters.personal(x.watch.court,v);
             return shop!=null&&Goods.offered(Goods.get(shop.origin(),"buy_bread"),shop.services(),shop.site(),shop.origin());

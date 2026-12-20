@@ -5,7 +5,6 @@ import io.netty.buffer.Unpooled;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.item.*;
-import net.minecraft.world.entity.npc.Villager;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.entity.living.LivingHealEvent;
 import java.util.function.Consumer;
@@ -15,7 +14,7 @@ import static realm.kingdoms.ForgeCheck.say;
 /** Real world, player and container callbacks. Exercise packet round trips
  * without constructing any graphics objects on the headless server. */
 final class ParleyChecks {
-    static Villager resident(Scenario s,int x,int z,int slot){
+    static Human resident(Scenario s,int x,int z,int slot){
         var v=s.add(Kingdoms.HUMAN.get(),x,z);
         var data=v.getPersistentData();
         data.putInt("DragonholdSite",3);
@@ -65,7 +64,7 @@ final class ParleyChecks {
         var path=BookIO.directory(s.w).resolve("dragonkingdoms_handovers.dat");
         var data=v.getPersistentData();var full=data.getCompound("DragonholdHandover").copy();
         bag.clearContent();data.remove("DragonholdHandover");
-        var who=((Human)v).person;
+        var who=v.person;
         int thanks=who.memory.find(p.getUUID()).thanks;
         var reload=new PrivateTrade.Journal(path);
         s.ok(reload.recover(p)&&reload.recover(v)&&reload.recover(v)&&bag.countItem(Items.BREAD)==1&&

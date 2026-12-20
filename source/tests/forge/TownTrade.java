@@ -8,7 +8,6 @@ import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.item.*;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.HitResult;
@@ -72,7 +71,7 @@ final class TownTrade {
         x.watch.landmarks.inspect(p);x.watch.court.map.discover(p);
         counter=Counters.find(x.host,pos);
         x.verify(counter!=null&&counter.merchant()==x.w.getEntity(id)&&counter.origin()==h&&
-            (counter.services()&(p.districts()?Counters.service(service):Scriptorium.trade(((Villager)counter.merchant()).getVillagerData().getProfession())))!=0,"actual duty at "+pos+" "+counter);
+            (counter.services()&(p.districts()?Counters.service(service):Scriptorium.trade(((Human)counter.merchant()).getVillagerData().getProfession())))!=0,"actual duty at "+pos+" "+counter);
         say("Shop "+service+" site="+p.label()+" stand="+feet.toShortString()+" stock="+counter.stall()+" seller="+id);
     }
     private TradeView open(){
@@ -107,7 +106,7 @@ final class TownTrade {
     }
     private void changeKeeper()throws Exception{
         var shop=counter;
-        var old=(net.minecraft.world.entity.npc.Villager)shop.merchant();
+        var old=(Human)shop.merchant();
         var site=x.watch.chart.sites.stream().filter(s->s.key()==shop.site()).findFirst().orElseThrow();
         var plan=CityPlan.of(site);
         var mark=plan.shops.stream().filter(a->a.block(site).equals(pos)).findFirst().orElseThrow();
@@ -133,7 +132,7 @@ final class TownTrade {
     /** Exercise the actual Forge interaction and packet handler before the
      * normal grainRoad restart checks, without opening a shop via test helpers. */
     private void buyFromKeeper(boolean checkShift)throws Exception{
-        var p=x.host;var keeper=(Villager)counter.merchant();
+        var p=x.host;var keeper=(Human)counter.merchant();
         var site=x.watch.chart.sites.stream().filter(s->s.key()==counter.site()).findFirst().orElseThrow();
         var plan=CityPlan.of(site);
         var mark=plan.shops.stream().filter(m->m.block(site).equals(pos)).findFirst().orElseThrow();
@@ -226,7 +225,7 @@ final class TownTrade {
         var away=new BlockPos(site.x()+(desk.getX()<site.x()?216:-216),site.y(),site.z());
         CityChecks.load(x,away,1);
         CityChecks.restore(x,away,returnVisit?id:null);
-        var keeper=(Villager)x.w.getEntity(id);
+        var keeper=(Human)x.w.getEntity(id);
         var player=x.host;
         if(!returnVisit){
             market.close(player.getUUID());

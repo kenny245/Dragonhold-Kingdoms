@@ -7,7 +7,6 @@ import net.minecraft.network.chat.TranslatableComponent;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.Items;
-import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.phys.*;
 import net.minecraft.world.level.ClipContext;
 import static realm.kingdoms.Army.*;
@@ -482,7 +481,7 @@ final class FieldCommand {
         if(who instanceof ServerPlayer p)return allowed(p);
         if(who instanceof Human r&&r.guard())return r.house()==0;
         if(who instanceof Human worker&&worker.crew())return worker.house()==0;
-        if(!(who instanceof Villager person)||f.watch.court.map.residence(person)<0)return false;
+        if(f.watch.court.map.residence(who)<0)return false;
         var place=f.watch.court.map.home(who);
         return place!=null&&place.house()==0;
     }

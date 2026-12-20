@@ -6,7 +6,6 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.SimpleContainer;
 
 /** Server-side handoff between the census and a body genuinely present in the level. */
@@ -197,7 +196,7 @@ final class Life {
     }
     /** A holder changes, a leased shop does not. Never infer a right to
      * a predecessor's goods from a name or an unverified position tag. */
-    static String shop(Villager v){
+    static String shop(LivingEntity v){
         var court=Watch.court(v.level);
         if(court==null)return "";
         var home=court.map;
@@ -213,7 +212,7 @@ final class Life {
         int slot=ResidentIndex.slot(v);
         return slot<0?"":"home/"+slot;
     }
-    static SimpleContainer pack(LivingEntity e){return ((Villager)e).getInventory();}
+    static SimpleContainer pack(LivingEntity e){return e instanceof Human h?h.getInventory():null;}
     static String name(LivingEntity e){
         return e instanceof Human h&&h.person!=null?h.person.name:e.getName().getString();
     }

@@ -7,7 +7,6 @@ import net.minecraft.client.resources.language.I18n;
 import net.minecraft.core.Registry;
 import net.minecraft.network.chat.TextComponent;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.item.*;
 import net.minecraft.world.level.Level;
 import org.lwjgl.glfw.GLFW;
@@ -81,8 +80,9 @@ public final class Conversation extends PaperScreen {
         if(person.isBaby())return talk("child");
         if(person instanceof Human r&&r.guard())return talk("guard."+r.duty());
         if(person instanceof Human p&&p.crew())return talk("pioneer."+p.role());
-        if(person instanceof Villager v){
-            var id=Registry.VILLAGER_PROFESSION.getKey(v.getVillagerData().getProfession());
+        var profile=Scriptorium.profile(person);
+        if(profile!=null){
+            var id=Registry.VILLAGER_PROFESSION.getKey(profile.getProfession());
             String key="entity.minecraft.villager."+id.getPath();
             if(I18n.exists(key))return I18n.get(key);
         }

@@ -14,8 +14,11 @@ import net.minecraftforge.network.simple.SimpleChannel;
  * Only the selected *ordinary* item IDs and quantities ever leave the server. */
 public final class ParleyWire {
     private ParleyWire(){}
+    // The old villager carried an extra synced counter before occupation.
+    // Reject mixed entity layouts at login, before a citizen is tracked.
+    private static final String PROTOCOL="3";
     private static final SimpleChannel BUS=NetworkRegistry.newSimpleChannel(
-        ResourceLocation.tryParse(Kingdoms.ID+":parley"),()->"2","2"::equals,"2"::equals);
+        ResourceLocation.tryParse(Kingdoms.ID+":parley"),()->PROTOCOL,PROTOCOL::equals,PROTOCOL::equals);
     public enum Act { LOOK,CLOSE,WORK,NEWS,CHAT,COMFORT,PRAISE,SCOLD,GIFT,SWAP,HEAL,REWARD,ENLIST,DISMISS,CONFIRM,SHOP,FAMILY,HELP }
     public enum Reply {
         GREET,WORK,NEWS,CHAT,COMFORT,PRAISE,SCOLD,WAIT,GIFT,SWAP,HEAL,REWARD,ENLIST,DISMISS,

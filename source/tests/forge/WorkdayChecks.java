@@ -2,13 +2,12 @@ package realm.kingdoms;
 
 import net.minecraft.core.*;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
-import net.minecraft.world.entity.npc.Villager;
 import static realm.kingdoms.ForgeCheck.say;
 
 /** Follow an existing villager across an ordinary night and shift. Advance
  * the clock and tick the real brain, without setting targets or moving it. */
 final class WorkdayChecks {
-    private static int follow(WorldChecks x,Site site,Villager v,BlockPos target,boolean sleep) {
+    private static int follow(WorldChecks x,Site site,Human v,BlockPos target,boolean sleep) {
         var w=x.w;
         w.setDayTime(sleep?15000:27000);w.updateSkyBrightness();
         int step=0;
@@ -29,7 +28,7 @@ final class WorkdayChecks {
         var t=new TownTrade(x);
         if(java.nio.file.Files.isRegularFile(t.inventory))t.restore();
         t.select(h,"market");
-        var v=(Villager)t.counter.merchant();
+        var v=(Human)t.counter.merchant();
         var home=v.getBrain().getMemory(MemoryModuleType.HOME).orElseThrow().pos();
         var desk=v.getBrain().getMemory(MemoryModuleType.JOB_SITE).orElseThrow().pos();
         CityChecks.restore(x,home,null);CityChecks.restore(x,desk,null);

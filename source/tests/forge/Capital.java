@@ -3,6 +3,7 @@ package realm.kingdoms;
 import java.nio.file.*;
 import java.util.*;
 import java.util.concurrent.*;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.core.*;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.server.level.ServerLevel;
@@ -39,27 +40,36 @@ class Capital {
         for(int i=0;i<bp.beds.size();i++)x.expect(x.watch.book.house(x.w,fort,bp.beds.get(i),i),"actual house "+i);
         x.expect(people().size()==8,"eight initial residents");
     }
-    List<Villager> people(){
-        var result=new ArrayList<Villager>();
-        for(var e:x.w.getAllEntities())if(e instanceof Villager v&&v.isAlive()&&!v.isRemoved()&&
+    List<LivingEntity> people(){
+        var result=new ArrayList<LivingEntity>();
+        for(var e:x.w.getAllEntities())if(e instanceof LivingEntity v&&Scriptorium.profile(v)!=null&&v.isAlive()&&!v.isRemoved()&&
             v.getPersistentData().getInt("DragonholdSite")==fort.key())result.add(v);
-        result.sort(Comparator.comparing(Villager::getUUID));
+        result.sort(Comparator.comparing(LivingEntity::getUUID));
         return result;
     }
-    String trades(Villager v){
-        return v.getUUID()+" "+v.getVillagerData().getProfession()+" "+v.getVillagerXp()+" "+v.getOffers().get(0).getUses();
+    // Legacy sellers have native offers. New citizens keep the stock in
+    // the kingdom ledger, so use a discrete personal slot as the save probe.
+    static String trades(LivingEntity person,int xp){
+        if(person instanceof Villager v){
+            if(xp>0){v.setVillagerXp(xp);v.getOffers().get(0).increaseUses();}
+            return v.getUUID()+" "+v.getVillagerData().getProfession()+" "+v.getVillagerXp()+" "+v.getOffers().get(0).getUses();
+        }
+        var h=(Human)person;
+        if(xp>0){
+            h.setVillagerXp(xp);
+            h.getInventory().setItem(6,new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.EMERALD,3));
+        }
+        return h.getUUID()+" "+h.getVillagerData().getProfession()+" "+h.getVillagerXp()+" "+h.getInventory().getItem(6);
     }
+    String trades(LivingEntity v){return trades(v,0);}
     void record()throws Exception{
         var list=people();
-        for(int i=0;i<8;i++){
-            Villager v=list.get(i);
-            v.setVillagerXp(12+i);v.getOffers().get(0).increaseUses();
-        }
+        for(int i=0;i<8;i++)trades(list.get(i),12+i);
         Files.write(ids,list.stream().map(this::trades).toList());
     }
     void unchanged()throws Exception{
         for(String line:Files.readAllLines(ids).subList(1,8))
-            x.expect(people().stream().anyMatch(v->trades(v).equals(line)),"survivor UUID, profession, XP and uses");
+            x.expect(people().stream().anyMatch(v->trades(v).equals(line)),"survivor UUID, profession, XP and goods");
     }
     void await(int n)throws Exception{
         for(var field:ServerLevel.class.getDeclaredFields())if(field.getType()==PersistentEntitySectionManager.class){

@@ -55,7 +55,7 @@ final class Harvest {
         }
         int first(){for(int i:BAYS)if(goods[i]>0)return i;return 0;}
         void aim(BlockPos to){target=to.asLong();last=null;work=0;}
-        String note(Villager v){return "#"+ticket+" "+v.getName().getString();}
+        String note(Human v){return "#"+ticket+" "+v.getName().getString();}
         void reset(){
             step=GATHER;target=source=station=plant=0;last=null;
             cuts=work=baked=0;
@@ -129,7 +129,7 @@ final class Harvest {
             it.remove();f.changed();
         }
     }
-    private void restock(Granary.Address a,Load l,UUID keeper,Villager here,int delivered,String note){
+    private void restock(Granary.Address a,Load l,UUID keeper,Human here,int delivered,String note){
         if(delivered<1||l.carriedFor!=null||l.baked==0||a.bay().site!=l.site||a.owner().grain<=1||
                 (here!=null?role(here):land.hands.getOrDefault(keeper,0))!=BREAD||
                 stalls.stream().anyMatch(p->p.keeper.equals(keeper)))return;
@@ -147,7 +147,7 @@ final class Harvest {
         stalls.add(parcel);
     }
     /** One delivery path for a live arrival and a checked off-screen journey. */
-    int receive(Granary.Address a,Load l,UUID keeper,Villager here){
+    int receive(Granary.Address a,Load l,UUID keeper,Human here){
         var f=a.f();var person=f.watch.book.people.get(keeper);
         String name=here!=null?here.getName().getString():person.name;
         String note="#"+l.ticket+" "+name;
@@ -171,7 +171,7 @@ final class Harvest {
         if(l.amount()==0)carriers.remove(keeper);
         return shipped;
     }
-    static void putDown(Villager v){
+    static void putDown(Human v){
         var data=v.getPersistentData();
         if(data.contains(DISPLAY)){
             if(v.getMainHandItem().is(Item.byId(data.getInt(DISPLAY))))v.setItemInHand(InteractionHand.MAIN_HAND,ItemStack.EMPTY);
@@ -179,7 +179,7 @@ final class Harvest {
         }
         data.remove("DragonholdTask");
     }
-    private static boolean show(Villager v,Item item,String reason){
+    private static boolean show(Human v,Item item,String reason){
         var tag=v.getPersistentData();
         tag.putString("DragonholdTask",reason);
         var held=v.getMainHandItem();
@@ -193,10 +193,10 @@ final class Harvest {
         }
         return true;
     }
-    private static boolean carry(Villager v,Load l,String reason){
+    private static boolean carry(Human v,Load l,String reason){
         return show(v,l.first()==0?null:Granary.item(l.first()),reason);
     }
-    static int role(Villager v){
+    static int role(Human v){
         var p=v.getVillagerData().getProfession();
         if(p==VillagerProfession.FARMER)return BREAD;
         if(p==VillagerProfession.FLETCHER)return WOOD;
@@ -204,7 +204,7 @@ final class Harvest {
         if(p==VillagerProfession.BUTCHER)return WHEAT;
         return 0;
     }
-    private static boolean approach(Frontier f,Villager v,Load l,BlockPos pos){
+    private static boolean approach(Frontier f,Human v,Load l,BlockPos pos){
         long now=f.world.getGameTime();
         if(Provision.arrived(f.world,v,pos)){
             v.getNavigation().stop();v.getLookControl().setLookAt(pos.getX()+.5,pos.getY()+.5,pos.getZ()+.5);
@@ -222,7 +222,7 @@ final class Harvest {
     }
     /** Choose a local pair, not the nearest distant employee. A blocked
      * bakery cannot conscript all the mills on the other side of the city. */
-    private boolean bakery(Frontier f,Villager v,Expanse.Stores owner,Load l){
+    private boolean bakery(Frontier f,Human v,Expanse.Stores owner,Load l){
         if(owner.room(BREAD)<1)return false;
         long now=f.world.getGameTime();
         int cost=Integer.MAX_VALUE;
@@ -249,7 +249,7 @@ final class Harvest {
         ovens.put(l.station,new Oven(l.ticket,now+80));
         return true;
     }
-    private boolean bake(Frontier f,Villager v,Expanse.Stores owner,Load l){
+    private boolean bake(Frontier f,Human v,Expanse.Stores owner,Load l){
         var pos=BlockPos.of(l.target);
         long now=f.world.getGameTime();
         var held=ovens.get(l.station);
@@ -273,12 +273,12 @@ final class Harvest {
         if(l.goods[WHEAT]<3){l.target=0;l.step=UNLOAD;return true;}
         show(v,Items.WHEAT,"和面烘焙");v.swing(InteractionHand.MAIN_HAND);
         if(++l.work<workTime(v,3))return true;
-        l.loaf(v instanceof Human h?h.person:null);
+        l.loaf(v.person);
         owner.record(l.note(v)+" 烘焙 "+l.baked+" · 小麦 -3 面包 +1");
         if(l.goods[WHEAT]<3){l.target=0;l.step=UNLOAD;ovens.remove(l.station);}
         return carry(v,l,l.step==UNLOAD?"送面包去分餐":"继续烘焙");
     }
-    private boolean unload(Frontier f,Villager v,Expanse.Stores owner,Load l){
+    private boolean unload(Frontier f,Human v,Expanse.Stores owner,Load l){
         l.step=UNLOAD;
         var a=l.target==0?null:Granary.at(f,BlockPos.of(l.target));
         if(a==null||a.owner()!=owner||!a.open()){
@@ -301,7 +301,7 @@ final class Harvest {
     }
     /** Only a recorded, genuinely empty furrow can call for seed. Empty
      * farmland provided by a player never enters this queue. */
-    private boolean reseed(Frontier f,Villager v,Expanse.Stores owner,Load l){
+    private boolean reseed(Frontier f,Human v,Expanse.Stores owner,Load l){
         if(empty.isEmpty())return false;
         int mask=0;
         for(var bay:owner.warehouse.bays)if(!bay.broken&&bay.site==l.site)
@@ -314,7 +314,7 @@ final class Harvest {
         l.step=SOW;l.plant=b.at.asLong();l.source=a.bay().at;l.aim(a.pos());
         return true;
     }
-    private boolean sow(Frontier f,Villager v,Expanse.Stores owner,Load l){
+    private boolean sow(Frontier f,Human v,Expanse.Stores owner,Load l){
         var pos=BlockPos.of(l.plant);
         var b=fields.get(pos);
         long now=f.world.getGameTime();
@@ -344,10 +344,10 @@ final class Harvest {
         if(l.amount()>0)return unload(f,v,owner,l);
         l.reset();return false;
     }
-    private static int workTime(Villager v,int base){
-        return v instanceof Human h&&h.person!=null?h.person.workTime(base):base;
+    private static int workTime(Human v,int base){
+        return v.person!=null?v.person.workTime(base):base;
     }
-    private boolean gather(Frontier f,Villager v,Expanse.Stores owner,Load l,int job){
+    private boolean gather(Frontier f,Human v,Expanse.Stores owner,Load l,int job){
         long now=f.world.getGameTime();
         if(l.plant!=0){
             var at=BlockPos.of(l.plant);
@@ -386,7 +386,7 @@ final class Harvest {
             return show(v,null,"目标已变或未获许可，换一处");
         }
         l.target=0;l.cuts++;
-        if(v instanceof Human h&&h.person!=null)h.person.practice();
+        if(v.person!=null)v.person.practice();
         if(Fields.seed(b.crop)>0)l.plant=b.at.asLong();
         if(l.cuts==1)owner.record(l.note(v)+" "+LABEL[b.crop]+" 首采 "+b.at.toShortString());
         return carry(v,l,"已收 "+l.amount()+" 件");
@@ -402,7 +402,7 @@ final class Harvest {
         if(at==null||at.key()!=load.site||at.house()!=load.house||f.watch.court.response.unsafe(sender.blockPosition()))return null;
         var choices=f.world.getEntitiesOfClass(Human.class,sender.getBoundingBox().inflate(4),
             h->h!=sender&&h.resident()&&!h.guard()&&h.person!=null&&h.person.site==load.site&&Life.fit(h)&&
-            !h.isTrading()&&h.day.visitor==null&&h.day.meeting==null&&h.day.inn==null&&
+            h.day.visitor==null&&h.day.meeting==null&&h.day.inn==null&&
             h.person.sentUntil<=now&&h.person.dutyUntil<=now&&h.day.safeAfter<=now&&
             !h.person.body.hungry&&!h.person.body.tired&&h.day.action==Temper.Act.WALK&&
             !f.buildings.occupied(h.getUUID())&&!f.watch.court.response.unsafe(h.blockPosition())&&
@@ -429,7 +429,7 @@ final class Harvest {
         }
         return null;
     }
-    boolean work(Frontier f,Villager v,int site){
+    boolean work(Frontier f,Human v,int site){
         var owner=Provision.owner(f,site);
         int job=role(v);
         var l=carriers.get(v.getUUID());

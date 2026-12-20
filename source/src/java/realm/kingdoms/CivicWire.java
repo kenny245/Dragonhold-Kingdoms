@@ -6,7 +6,6 @@ import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.phys.AABB;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.fml.DistExecutor;
@@ -111,7 +110,8 @@ public final class CivicWire {
         if(v.isBaby())return "dragonkingdoms.talk.child";
         if(v instanceof Human r&&r.guard())return "dragonkingdoms.talk.guard."+r.duty();
         if(v instanceof Human p&&p.crew())return "dragonkingdoms.talk.pioneer."+p.role();
-        if(v instanceof Villager a)return "entity.minecraft.villager."+Registry.VILLAGER_PROFESSION.getKey(a.getVillagerData().getProfession()).getPath();
+        var profile=Scriptorium.profile(v);
+        if(profile!=null)return "entity.minecraft.villager."+Registry.VILLAGER_PROFESSION.getKey(profile.getProfession()).getPath();
         return "dragonkingdoms.talk.resident";
     }
     private static List<LivingEntity> people(Court c,ServerPlayer p,Query q,boolean owner){

@@ -2,6 +2,7 @@ package realm.kingdoms;
 
 import java.util.*;
 import java.util.concurrent.ThreadLocalRandom;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.core.*;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.*;
@@ -40,7 +41,7 @@ final class CounterMarket {
         if(old!=null&&old.direct&&old.counter.merchant() instanceof Human h&&player.equals(h.day.visitor))
             h.day.visitor=null;
     }
-    void suspend(net.minecraft.world.entity.LivingEntity seller){
+    void suspend(LivingEntity seller){
         open.values().removeIf(session->session.counter.merchant()==seller);
     }
     void expire(ServerPlayer player){
@@ -62,7 +63,7 @@ final class CounterMarket {
         return new Profile(standing,policy.adjustment(personal));
     }
     /** Read-only menu eligibility. Do not open the till or issue a quote. */
-    boolean canOffer(Court court,ServerPlayer p,net.minecraft.world.entity.npc.Villager seller){
+    boolean canOffer(Court court,ServerPlayer p,LivingEntity seller){
         return access(p,seller.blockPosition(),Counters.personal(court,seller),court,true)==OK;
     }
     private TradeStatus access(ServerPlayer p,BlockPos pos,Counter c,Court court,boolean direct){
@@ -73,8 +74,7 @@ final class CounterMarket {
         var seller=c.merchant();
         if(seller instanceof Human h&&(!h.resident()||h.guard()||court.map.residence(h)<0))return CLOSED;
         if(!reachable(p,pos,c,direct)||direct&&!p.hasLineOfSight(seller))return DISTANCE;
-        if(direct&&(!(seller instanceof net.minecraft.world.entity.npc.Villager v)||
-            !c.equals(Counters.personal(court,v))))return CHANGED;
+        if(direct&&!c.equals(Counters.personal(court,seller)))return CHANGED;
         if(seller.level!=world||seller.isRemoved()||!seller.isAlive()||
             (!direct&&!Counters.inTown(court,c))||
             world.getEntity(seller.getUUID())!=seller)return CLOSED;
@@ -187,7 +187,7 @@ final class CounterMarket {
         // A chart certifies a service, not a transfer of ownership. Only
         // a rostered household or lease may pass stock to a successor.
         String post=counter.posting()!=null?"posted/"+keeperId:
-            counter.merchant() instanceof net.minecraft.world.entity.npc.Villager v?Life.shop(v):"keeper/"+keeperId;
+            Scriptorium.profile(counter.merchant())!=null?Life.shop(counter.merchant()):"keeper/"+keeperId;
         if(!book.admit(keeperId,post,counter.site(),counter.stall(),counter.origin(),counter.services()))return new Result(FROZEN,null);
         MarketSupply.licence(book,counter);
         var tray=new Tray(p);long funds=tray.total(),turn=book.turn(world);

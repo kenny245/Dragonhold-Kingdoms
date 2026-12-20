@@ -3,7 +3,6 @@ package realm.kingdoms;
 import java.util.function.Function;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.portal.PortalInfo;
@@ -15,7 +14,7 @@ import static realm.kingdoms.TradeStatus.*;
 /** A saved counter stays closed while its vendor is away. Exercise Forge's
  * dimension transfer with a destination on the disposable server. */
 final class RevisitChecks {
-    private static Villager travel(Villager who,ServerLevel to,Vec3 where)throws Exception{
+    private static Human travel(Human who,ServerLevel to,Vec3 where)throws Exception{
         // The official compilation jar lacks this Forge overload.
         var method=Entity.class.getMethod("changeDimension",ServerLevel.class,ITeleporter.class);
         var door=new ITeleporter(){
@@ -23,7 +22,7 @@ final class RevisitChecks {
                 return new PortalInfo(where,Vec3.ZERO,0,0);
             }
         };
-        return (Villager)method.invoke(who,to,door);
+        return (Human)method.invoke(who,to,door);
     }
     private static TradeView.Row wheat(TownTrade t){
         var page=t.market.open(t.x.host,t.pos,Counters.find(t.x.host,t.pos));
@@ -37,7 +36,7 @@ final class RevisitChecks {
         var plan=CityPlan.of(site);
         var counter=plan.shops.stream().filter(p->p.profile().equals("market")).findFirst().orElseThrow();
         int lease=plan.trader(counter);
-        var vendor=(Villager)shop.counter.merchant();
+        var vendor=(Human)shop.counter.merchant();
         var id=vendor.getUUID();
         if(phase.equals("worldRevisit")){
             x.verify(shop.market.book.sequence==4&&wheat(shop).left()==0,"first stock through second city");

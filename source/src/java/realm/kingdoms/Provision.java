@@ -276,7 +276,7 @@ public final class Provision {
         var town=f.sim.town(site-Justice.FRONTIER);
         return town==null||town.fallen()?null:town.local;
     }
-    private static Granary.Address meal(ServerLevel w,Villager v){
+    private static Granary.Address meal(ServerLevel w,Human v){
         var f=Watch.border(w);
         if(f==null||!v.isAlive()||v.isRemoved()||w!=v.level)return null;
         var s=owner(f,f.watch.court.map.residence(v));
@@ -285,8 +285,8 @@ public final class Provision {
         long avoid=data.getLong("MealRouteRetry")>w.getGameTime()?data.getLong("MealRoute"):0;
         return closest(f,s,v.blockPosition(),BREAD,false,avoid);
     }
-    static boolean hasMeal(ServerLevel w,Villager v){return meal(w,v)!=null;}
-    static boolean takeMeal(ServerLevel w,Villager v){
+    static boolean hasMeal(ServerLevel w,Human v){return meal(w,v)!=null;}
+    static boolean takeMeal(ServerLevel w,Human v){
         var a=meal(w,v);
         if(a==null)return false;
         if(!arrived(w,v,a.pos())){
@@ -300,17 +300,17 @@ public final class Provision {
         a.f().changed();
         return true;
     }
-    private static Granary.Address familyStore(ServerLevel w,Villager v,int portions){
+    private static Granary.Address familyStore(ServerLevel w,Human v,int portions){
         var a=meal(w,v);
         // Birth grants may use a local surplus only. Keep a serving reserve
         // for the present residents and never draw from a remote district.
         return a!=null&&portions>0&&a.store().available(a.owner(),a.bay(),BREAD)-portions>=4&&a.owner().grain-portions>=24&&
             a.pos().distToCenterSqr(v.position())<=36*36?a:null;
     }
-    static boolean canFeedFamily(ServerLevel w,Villager v,int portions){
+    static boolean canFeedFamily(ServerLevel w,Human v,int portions){
         return familyStore(w,v,portions)!=null;
     }
-    static boolean household(ServerLevel w,Villager v,int portions){
+    static boolean household(ServerLevel w,Human v,int portions){
         var a=familyStore(w,v,portions);
         if(a==null||a.store().take(a.owner(),a.bay(),BREAD,portions,v.getName().getString()+" 育儿",false)!=portions)return false;
         a.f().changed();
@@ -364,12 +364,12 @@ public final class Provision {
         var path=nav.createPath(nearest,0,range);
         return path!=null&&path.getNodeCount()>1&&nav.moveTo(path,.85);
     }
-    static boolean work(ServerLevel w,Villager v){
+    static boolean work(ServerLevel w,Human v){
         var f=Watch.border(w);
         if(f==null||v.level!=w)return false;
         int key=f.watch.court.map.residence(v);
         return key>=0&&f.ledger.harvest.work(f,v,key);
     }
-    static String status(Villager v){return v.getPersistentData().getString("DragonholdTask");}
+    static String status(Mob v){return v.getPersistentData().getString("DragonholdTask");}
     static boolean open(ServerLevel w,ServerPlayer p,BlockPos pos){return Granary.open(w,p,pos);}
 }
