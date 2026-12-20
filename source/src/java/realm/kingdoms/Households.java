@@ -43,8 +43,29 @@ final class Households {
         var fountain=new BlockPos(0,71,23);
         crew("east",fountain,Blocks.QUARTZ_PILLAR,14,71,32,CARTOGRAPHER,CLERIC,LIBRARIAN,LEATHERWORKER);
         crew("west",fountain,Blocks.QUARTZ_PILLAR,-14,71,32,FLETCHER,SHEPHERD,TOOLSMITH,ARMORER);
-        crew("forge",new BlockPos(-120,70,-25),Blocks.SPRUCE_PLANKS,-119,71,-22,WEAPONSMITH,ARMORER,MASON);
+        crew("forge",new BlockPos(-120,70,-25),Blocks.SPRUCE_PLANKS,-119,71,-22,WEAPONSMITH,ARMORER,MASON,TOOLSMITH);
         crew("quay",new BlockPos(0,70,103),Blocks.CHISELED_STONE_BRICKS,6,71,140,FISHERMAN,FISHERMAN,CARTOGRAPHER);
+        var desk=Scriptorium.desk();
+        if(desk!=Blocks.LECTERN)crew("scriptorium",new BlockPos(-136,71,-132),desk,-135,71,-132,Scriptorium.profession("scribe",desk));
+    }
+    // These public fixtures are separate from the crew's walking anchors.
+    // They convey no POI title and do not replace an existing job-site memory.
+    private static final Map<String,BlockPos> BENCHES=Map.of(
+        "district/forge/0",new BlockPos(-122,71,-25), "district/forge/3",new BlockPos(-118,71,-25),
+        "district/mill/0",new BlockPos(-197,71,144), "district/mill/1",new BlockPos(-197,71,148),
+        "district/barn/1",new BlockPos(-233,71,158), "district/scriptorium/0",new BlockPos(-136,71,-132),
+        "district/quay/0",new BlockPos(27,65,173), "district/quay/1",new BlockPos(25,65,176));
+    static BlockPos bench(Watch w,Human h){
+        var who=h.person;
+        var brain=h.getBrain().getMemory(MemoryModuleType.JOB_SITE).orElse(null);
+        BlockPos at;
+        if(brain!=null&&brain.dimension()==w.world.dimension())at=brain.pos();
+        else if(who.source.startsWith("district/")){
+            at=w.marked&&who.site==0?BENCHES.get(who.source):null;
+            if(at==null||w.frontier!=null&&w.frontier.ledger.claims.protectedAt(at))return null;
+        }else at=Streets.address(h,false);
+        if(at==null||!Watch.loaded(w.world,at,1)||!HomeCounter.workplace(h,w.world.getBlockState(at)))return null;
+        return at;
     }
     private static BlockPos free(ServerLevel world,BlockPos anchor,int index){
         for(int i=0;i<22;i++){
@@ -97,11 +118,11 @@ final class Households {
         var o=orders.get(Math.floorMod(scan,orders.size()));
         if(o.phase!=Works.Phase.OPEN||o.tampered)return;
         boolean home=o.kind==Works.Kind.HOME;
-        if(!home&&o.kind!=Works.Kind.MARKET&&o.kind!=Works.Kind.SMITH)return;
+        if(!home&&o.kind!=Works.Kind.MARKET&&o.kind!=Works.Kind.SMITH&&o.kind!=Works.Kind.MILL)return;
         var at=o.plan().facility;
         if(!Watch.loaded(w.world,at,10)||!w.nearby(at,70)||!works.plots.usable(o)||
             works.plots.owner(o.draft())!=o.site||w.world.getPoiManager().getFreeTickets(at)<=0)return;
-        var profession=o.kind==Works.Kind.MARKET?FARMER:TOOLSMITH;
+        var profession=o.kind==Works.Kind.MARKET?FARMER:o.kind==Works.Kind.MILL?BUTCHER:TOOLSMITH;
         var memory=home?MemoryModuleType.HOME:MemoryModuleType.JOB_SITE;
         var applicants=w.world.getEntitiesOfClass(Human.class,new AABB(at).inflate(38,6,38),
             h->h.person!=null&&h.person.site==o.site&&h.resident()&&!h.guard()&&Life.fit(h)&&
@@ -142,7 +163,7 @@ final class Households {
                 o->o!=h&&o.person!=null&&o.person.current(o.ticket)&&o.person.site==who.site&&o.resident()&&
                     !o.guard()&&o.day.safeAfter<=now&&!o.isSleeping()&&!o.person.body.startled&&o.isAlive())){
             boolean kin=who.family(other.person);
-            boolean lesson=learn&&teaching(other);
+            boolean lesson=learn&&teaching(w,other)&&(who.lessons==0||other.getVillagerData().getProfession()==h.getVillagerData().getProfession());
             if(!kin&&!lesson||!Court.sees(h,other,22))continue;
             double value=(lesson?900:0)+(kin?400:0)+(other.isBaby()?200:0)-
                 h.distanceToSqr(other)+(other.getUUID().equals(who.teacher)?350:0);
@@ -152,14 +173,14 @@ final class Households {
         if(h.distanceToSqr(best)>12)
             return w.streets.walk(w,h,best.blockPosition(),h.isBaby()?.96:.76,2);
         h.getLookControl().setLookAt(best,30,30);
-        if(learn&&teaching(best)){
+        if(learn&&teaching(w,best)){
             var job=best.getVillagerData().getProfession();
             if(who.lessons>0&&h.getVillagerData().getProfession()!=job)return false;
-            var station=Streets.address(best,false);
+            var station=bench(w,best);
             if(who.lessons==0){
                 // Career is settled while underage, before the first shop account can exist.
                 h.setVillagerData(h.getVillagerData().setProfession(job));
-                who.station=station==null?best.blockPosition().asLong():station.asLong();
+                who.station=station==null?0:station.asLong();
             }
             who.lessons++;who.teacher=best.getUUID();who.studyAfter=now+2400;
             who.skill=Math.max(who.skill,who.lessons*3);
@@ -171,11 +192,11 @@ final class Households {
         }
         return false;
     }
-    private static boolean teaching(Human h){
+    private static boolean teaching(Watch w,Human h){
         var job=h.getVillagerData().getProfession();
         if(h.isBaby()||job==NONE||job==NITWIT||h.day.action!=Temper.Act.WORK||h.day.visitor!=null)return false;
-        var station=Streets.address(h,false);
-        return h.swinging||station!=null&&station.distToCenterSqr(h.position())<=16;
+        var station=bench(w,h);
+        return h.swinging||station!=null&&Provision.arrived(w.world,h,station);
     }
     static String family(Watch w,Human h,boolean zh){
         var who=h.person;
@@ -257,7 +278,7 @@ final class Households {
         who.first=a.getUUID();who.second=b.getUUID();who.adult=now+CHILDHOOD;
         who.home=address.asLong();
         a.person.partner=b.getUUID();b.person.partner=a.getUUID();
-        var post=Streets.address(mentor,false);
+        var post=bench(w,mentor);
         if(post!=null)who.station=post.asLong();
         a.person.nextFamily=b.person.nextFamily=now+CHILDHOOD+24000;
         Life.join(w,baby);

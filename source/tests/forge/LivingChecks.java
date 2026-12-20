@@ -136,7 +136,9 @@ final class LivingChecks {
         var student=baby.person;
         baby.moveTo(2.5,Scenario.Y,.5,0,0);
         var beforeLesson=student.skill;
-        mason.person.station=mason.blockPosition().asLong();
+        var bench=mason.blockPosition().north();
+        s.w.setBlock(bench,net.minecraft.world.level.block.Blocks.STONECUTTER.defaultBlockState(),3);
+        mason.person.station=bench.asLong();
         mason.day.action=Temper.Act.WALK;
         long classTime=s.w.getGameTime();
         Households.visit(watch,baby,classTime,true,false);
