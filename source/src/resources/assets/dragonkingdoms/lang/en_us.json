@@ -1,4 +1,6 @@
 {
+ "dragonkingdoms.atlas.desk.exile": "Seat in exile · %s",
+ "dragonkingdoms.atlas.desk.dissolved": "Fell at watch %s",
  "dragonkingdoms.works.use.quarry": "Each new shaft grants 240 stone. Rebuilding does not reset reserves.",
  "dragonkingdoms.works.use.woodlot": "A managed grove holds 36 timber and regrows up to six each day.",
  "dragonkingdoms.works.use.croft": "Farm and oven. Up to 48 meals per day with local labour.",

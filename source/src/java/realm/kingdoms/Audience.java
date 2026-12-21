@@ -86,7 +86,7 @@ final class Audience {
             var u=it.next();
             var n=f.sim.realms[u.house()].peers.find(u.peer);
             var t=f.sim.fief(u.peer);
-            if(u.isRemoved()||!u.isAlive()||n==null||u.project!=(t==null?0:t.id)||
+            if(u.isRemoved()||!u.isAlive()||n==null||u.project!=(t==null?f.sim.realms[u.house()].exile:t.id)||
                     (u.role()==Human.KING)!=(f.sim.realms[u.house()].peers.ruler==u.peer)||
                     !f.near(u.blockPosition(),104)){
                 if(u.isAlive())u.discard();
@@ -96,6 +96,15 @@ final class Audience {
         for(var site:f.watch.chart.sites){
             int h=site.house();
             if(h>=8||site.type()!=Site.CAPITAL)continue;
+            if(f.sim.held(site.key())){
+                var seat=f.sim.town(f.sim.realms[h].exile);
+                if(seat!=null&&seat.occupier==h&&seat.made>0&&seat.surveyed){
+                    var gate=Charter.base(seat).at(0,1,7);
+                    if(f.near(gate,82))for(var n:f.sim.realms[h].peers.members)
+                        if(f.sim.fief(n.id)==null)invite(n,seat.id,gate,false);
+                }
+                continue;
+            }
             var court=site.districts()?CityPlan.of(site).first("court").feet(site):site.at(0,0,0);
             if(!f.near(court,112)||h!=0&&!f.watch.landmarks.status(site).valid())continue;
             int i=0;

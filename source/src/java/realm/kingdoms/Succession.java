@@ -118,6 +118,7 @@ public final class Succession {
         return !houses.isEmpty();
     }
     void step(Expanse m,Realm r){
+        if(m.dead(r.id))return;
         review(m,r);
         var peers=r.peers;
         if(r.id!=0&&peers.ruler==0){
@@ -140,6 +141,7 @@ public final class Succession {
     boolean valid(Expanse m,Realm r){
         var peers=r.peers;
         if(report==null||seal<0||until<0||until>m.turn+3||heir!=0&&(peers.find(heir)==null||heir==peers.ruler))return false;
+        if(m.dead(r.id))return peers.ruler==0&&peers.members.isEmpty()&&heir==0&&regent==0&&until==0;
         if(r.id==0||peers.ruler!=0)return until==0&&regent==0;
         return until>0&&heir==0&&(regent==0||peers.find(regent)!=null);
     }

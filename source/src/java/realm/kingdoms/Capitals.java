@@ -1,0 +1,88 @@
+package realm.kingdoms;
+
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.network.chat.TextComponent;
+
+/** The server alone identifies the palace, loss posts, occupier and clock.
+ * No claim based on a missing entity, client coordinate, or unloaded chunk. */
+final class Capitals {
+    private final Frontier f;
+    private int occupying,progress;
+    private long last=-1;
+    Capitals(Frontier f){this.f=f;}
+    boolean defeated(int h,int post){
+        return h>0&&h<8&&post>=0&&post/20==h*3&&f.sim.diplomacy.declared(h)&&
+            (f.sim.realms[h].fallenPosts&(1<<(post%20)))!=0;
+    }
+    void loss(int h,int post){
+        if(h<=0||h>=8||post<0||post/20!=h*3||f.sim.held(h*3)||!f.sim.diplomacy.declared(h)||defeated(h,post))return;
+        f.sim.realms[h].fallenPosts|=1<<(post%20);
+        var march=f.sim.army.besieging(h);
+        if(march!=null&&march.opposition>0){
+            march.opposition=Math.min(march.opposition-1,strength(h));
+            march.observed=f.sim.turn+1;
+        }
+        f.changed();
+    }
+    int strength(int h){
+        for(var site:f.watch.chart.sites)if(site.house()==h&&site.type()==Site.CAPITAL){
+            int slots=Blueprint.forSite(site).posts.size(),left=0;
+            if(slots<1||slots>20)return 21;
+            for(int i=0;i<slots;i++)if(!defeated(h,site.key()*20+i))left++;
+            return left;
+        }
+        return 21;
+    }
+    private static BlockPos court(Site s){
+        return s.districts()?CityPlan.of(s).first("court").feet(s):s.at(0,1,s.approach()-9);
+    }
+    void tick(long now){
+        if(now%20!=0)return;
+        if(last!=now-20)progress=0;
+        last=now;
+        ServerPlayer ruler=null;
+        for(var p:f.world.players())if(Court.actual(p)&&f.allowed(p)&&p.getUUID().equals(f.watch.court.book.ruler)&&
+            !p.isSleeping()){ruler=p;break;}
+        boolean claiming=false;
+        for(var site:f.watch.chart.sites){
+            int h=site.house();
+            if(h<1||h>7||site.type()!=Site.CAPITAL)continue;
+            var r=f.sim.realms[h];
+            r.defended=false;
+            if(!f.watch.wildEnabled()||!f.sim.diplomacy.declared(h))continue;
+            var gate=court(site);
+            var march=f.sim.army.besieging(h);
+            if(march!=null&&march.stage==Expedition.Stage.CONTACT&&
+                (f.near(gate,96)||f.near(site.waypoint(),96)))march.observed=f.sim.turn+1;
+            if(ruler==null||!gate.closerToCenterThan(ruler.position(),10)||!Watch.loaded(f.world,gate,1))continue;
+            if(f.sim.held(site.key())){r.defended=true;continue;}
+            if(!f.watch.landmarks.status(site).valid())continue;
+            int left=strength(h);
+            if(left>0){
+                ruler.displayClientMessage(new TextComponent("§6王宫 · 尚有 "+left+" 处守军，击破后在此驻守 15 秒"),true);
+                continue;
+            }
+            if(march!=null&&march.stage==Expedition.Stage.CONTACT){
+                ruler.displayClientMessage(new TextComponent("§6围城军正在接管王都"),true);continue;
+            }
+            claiming=true;
+            if(occupying!=h){occupying=h;progress=0;}
+            progress++;
+            ruler.displayClientMessage(new TextComponent("§6占领王宫 · "+progress+" / 15 秒"),true);
+            if(progress>=15&&f.sim.captureCapital(h)){
+                progress=0;Expedition.prune(f.sim);report();
+            }
+        }
+        if(!claiming)progress=0;
+    }
+    void report(){
+        if(f.sim.announcements.isEmpty())return;
+        f.watch.court.map.refresh();
+        for(var player:f.world.getServer().getPlayerList().getPlayers()){
+            for(String msg:f.sim.announcements)player.displayClientMessage(new TextComponent("§6◆ 王国纪事 · §f"+msg),false);
+        }
+        f.sim.announcements.clear();f.changed();
+        for(var player:f.world.players())f.send(player);
+    }
+}

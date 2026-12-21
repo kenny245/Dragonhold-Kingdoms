@@ -30,6 +30,7 @@ public final class SandTable extends AtlasCanvas {
             var town=Chronicle.current.town(site-128);
             if(town!=null)duty=town.occupier==0?Duty.RELIEF:Duty.SIEGE;
         }else if(site>=30&&site<=32)duty=Duty.RAID;
+        else if(site>=3&&site<=21&&site%3==0)duty=Duty.SIEGE;
     }
     static void open(Screen back,int site,int group){
         Minecraft.getInstance().setScreen(new SandTable(back,site,group));
@@ -105,6 +106,7 @@ public final class SandTable extends AtlasCanvas {
             flags&=~STATION;
             duty=switch(point.kind()){
                 case TOWN->point.owner()==0?Duty.RELIEF:Duty.SIEGE;
+                case CAPITAL->point.owner()==0?Duty.MARCH:Duty.SIEGE;
                 case CAMP->Duty.RAID;
                 case SUPPLY,DEPOT->Duty.ESCORT;
                 case BARRACKS->Duty.GARRISON;

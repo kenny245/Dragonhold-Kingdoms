@@ -157,6 +157,7 @@ public final class Diplomacy {
     /** Zero always names the player's office, never a UUID. Only an actual
      * NPC monarch may sign, so a regency suspends new signatures. */
     private static int signer(Expanse m,int h){
+        if(m.dead(h))return -1;
         if(h==0)return 0;
         int who=m.realms[h].peers.ruler;
         return who==0?-1:who;
@@ -217,6 +218,7 @@ public final class Diplomacy {
         }
     }
     private void change(Expanse m,Pair p,Relation relation,Reason why,Annals.Kind kind,String text){
+        if(p.low==0&&relation!=Relation.HOSTILE)m.realms[p.high].fallenPosts=0;
         p.declaration=0;
         p.relation=relation;p.since=m.turn;p.revision++;p.clashes=0;
         p.until=switch(relation){case TRADE->m.turn+TRADE;case TRUCE->m.turn+TRUCE;default->0;};
@@ -231,12 +233,14 @@ public final class Diplomacy {
     /** A foreign crown reopening an abandoned charter establishes a specific
      * claim. It cannot void a truce, a trade pact or a personal verdict. */
     void resettled(Expanse m,Town t){
+        if(m.dead(t.builder)||m.dead(t.occupier))return;
         var p=pair(t.builder,t.occupier);
         if(p!=null&&p.low!=0&&p.relation==Relation.NORMAL)
             change(m,p,Relation.HOSTILE,Reason.CLAIM,null,t.name+"出现领地争端");
     }
     /** Witnessed regicide by Dragonhold's ruler immediately breaks peace and trade. */
     void regicide(Expanse m,int victimHouse){
+        if(m.dead(victimHouse))return;
         var p=pair(Crown.HOME,victimHouse);
         if(p==null||declared(victimHouse))return;
         p.credit=-2;
@@ -246,6 +250,12 @@ public final class Diplomacy {
     void campaign(int a,int b){
         var p=pair(a,b);
         if(p!=null)p.clashes=Math.min(255,p.clashes+1);
+    }
+    void dissolve(Expanse m,int h){
+        for(var p:pairs)if(p.low==h||p.high==h){
+            p.relation=Relation.NORMAL;p.declaration=p.until=p.clashes=p.credit=0;
+            p.since=m.turn;p.revision++;p.mark(m.turn,Reason.CROWN);
+        }
     }
     void succession(Expanse m,int house){
         for(var p:pairs)if((p.low==house||p.high==house)&&p.pending!=null&&!p.pending.current(m,p))
@@ -291,6 +301,7 @@ public final class Diplomacy {
     }
     private void consider(Expanse m,Survey geo,int index){
         var p=pairs[index];
+        if(m.dead(p.low)||m.dead(p.high))return;
         if(p.pending!=null||p.last==m.turn||p.relation==Relation.TRUCE)return;
         int roll=Survey.noise(geo.seed+197L*index+65537L*(m.turn/DAY),12);
         int from=p.low==0||roll%2==0?p.high:p.low,to=from==p.low?p.high:p.low;

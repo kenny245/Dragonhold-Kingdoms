@@ -45,9 +45,9 @@ final class MarchDesk {
                 var position=s.waypoint();
                 add(out,s.key(),new Point(Kind.CAMP,s.key(),s.house(),0,position.getX(),position.getY(),
                     position.getZ(),s.label()),-1,false);
-            }else if(s.type()==Site.CAPITAL&&s.house()<8){
+            }else if(s.type()==Site.CAPITAL&&s.house()<8&&!m.held(s.key())){
                 var gate=s.waypoint();
-                add(out,s.key(),new Point(Kind.CAPITAL,s.key(),s.house(),0,gate.getX(),gate.getY(),gate.getZ(),s.label()),-1,false);
+                add(out,s.key(),new Point(Kind.CAPITAL,s.key(),s.house(),m.realms[s.house()].sovereigntyRevision,gate.getX(),gate.getY(),gate.getZ(),s.label()),-1,false);
             }else{
                 var gate=s.waypoint();
                 add(out,s.key(),new Point(Kind.ROAD,s.key(),0,0,gate.getX(),gate.getY(),gate.getZ(),s.label()),-1,false);
@@ -136,7 +136,9 @@ final class MarchDesk {
         if(source!=null&&source.place.supply())stock=source.point.available(m);
         if(target!=null&&source!=null&&source.place.supply()&&(via!=null||options.via()<0)){
             int strength=0;
-            if(target.point.kind==Kind.CAMP){
+            if(target.point.kind==Kind.CAPITAL&&target.point.owner>0){
+                strength=f.capitals.strength(target.point.owner);
+            }else if(target.point.kind==Kind.CAMP){
                 for(var site:f.watch.chart.sites)if(site.key()==target.point.key){
                     int slots=Blueprint.forSite(site).posts.size();
                     for(int i=0;i<slots;i++)if(!f.watch.book.depleted(site.key()*20+i,f.world.getGameTime()))strength++;
@@ -152,8 +154,8 @@ final class MarchDesk {
             if(!f.watch.wildEnabled())plan.result=Result.PEACE;
         }else if(target!=null&&(source==null||!source.place.supply())){
             plan.result=Result.NO_TROOPS;
-            if(target.point.kind==Kind.TOWN&&target.point.owner>0&&options.duty()==Duty.SIEGE&&
-                m.town(target.point.key).facilities()>=2&&f.watch.wildEnabled()){
+            if((target.point.kind==Kind.CAPITAL||target.point.kind==Kind.TOWN&&m.besiegeable(m.town(target.point.key)))&&
+                target.point.owner>0&&options.duty()==Duty.SIEGE&&f.watch.wildEnabled()){
                 declaration=m.diplomacy.preview(m,target.point.owner);
                 if(m.diplomacy.canDeclare(m,declaration)==Diplomacy.Result.OK){
                     plan.to=target.point;plan.result=Result.DECLARE;

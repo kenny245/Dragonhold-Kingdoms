@@ -18,6 +18,7 @@ import static realm.kingdoms.Expanse.*;
 /** No terrain generation or tickets are requested by the strategic layer. */
 final class Frontier {
     final Watch watch;
+    final Capitals capitals=new Capitals(this);
     final ServerLevel world;
     final Ledger ledger;
     final Expanse sim;
@@ -239,6 +240,7 @@ final class Frontier {
         if(world.getServer().getPlayerList().getPlayers().isEmpty())return;
         long stamp=world.getGameTime();
         ledger.claims.finish(world);
+        capitals.tick(stamp);
         if(geo.scouting){
             int count=geo.cells.size();
             ledger.terrain.tick(world,geo,ledger);
@@ -272,6 +274,7 @@ final class Frontier {
             Provision.gates(this);
             int cleared=sim.army.cleared.size();
             sim.advance(geo,ledger::reserved,watch.wildEnabled());
+            capitals.report();
             if(sim.army.cleared.size()>cleared)watch.campReport();
             ledger.harvest.land.step(this);
             LocalEconomy.step(this,stamp);
@@ -431,7 +434,9 @@ final class Frontier {
     void send(ServerPlayer p){Chronicle.send(p,this);}
     void remove(UUID uuid){synced.remove(uuid);royal.remove(uuid);military.remove(uuid);deposits.leave(uuid);}
     boolean obsolete(Human unit){
-        return muster.released(unit)||muster.ended(unit)||
+        return sim.dead(unit.house())||!unit.sortie&&unit.slot>=0&&unit.slot<1000&&
+            (sim.held(unit.slot/20)||capitals.defeated(unit.house(),unit.slot))||
+            muster.released(unit)||muster.ended(unit)||
             unit.campaign==0&&unit.route&&unit.orderExpiry<=world.getGameTime();
     }
 }

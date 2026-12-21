@@ -189,6 +189,13 @@ public final class RoyalBook extends Screen {
         OakTheme.card(g,23,77,32,39,OakTheme.VELLUM_RECESS,OakTheme.BORDER_DARK);
         art(g,FLAGS[house],25,79,28,35,32,40);
         line(g,dynasty(house,t.dynasty()),61,81,161,OakTheme.crestInk(house));
+        if(Chronicle.current.dead(house)){
+            line(g,words("王国覆灭","Kingdom dissolved"),61,101,161,OakTheme.INK);
+            line(g,watch(Chronicle.current.realms[house].extinct-1),24,123,198,OakTheme.INK_GOLD);
+            line(g,words("王位废止 · 停止继承与签约","Throne and treaties ended"),251,80,210,OakTheme.INK);
+            line(g,words("可在国史查阅历代君主","See the annals for former rulers"),251,99,210,OakTheme.INK);
+            return;
+        }
         String ordinal=t.number()>0?words("本朝第 "+t.number()+" 任","Reign "+t.number()):unknown();
         line(g,regency?words("摄政过渡中","Regency in progress"):ordinal,61,101,161,OakTheme.INK);
         line(g,(regency?words("摄政：","Regent: "):words("君主：","Ruler: "))+holder,24,123,198,OakTheme.INK_GOLD);
@@ -275,7 +282,7 @@ public final class RoyalBook extends Screen {
             line(g,detail,177,120,286,OakTheme.INK_SOFT);
             line(g,who,177,135,286,OakTheme.INK_MUTE);
             var foreign=Chronicle.current.realms[partner].peers;
-            String name=partner==0?player():foreign.ruler==0?words("摄政中","Under regency"):foreign.sovereign(partner);
+            String name=partner==0?player():Chronicle.current.dead(partner)?words("已灭国","Dissolved"):foreign.ruler==0?words("摄政中","Under regency"):foreign.sovereign(partner);
             line(g,words("对方君主：","Partner: ")+name,177,150,286,OakTheme.INK);
             if(t.actions().contains(Result.VACANCY))line(g,result(Result.VACANCY),177,165,286,OakTheme.INK_CRIMSON);
         }

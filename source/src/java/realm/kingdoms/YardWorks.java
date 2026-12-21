@@ -53,7 +53,7 @@ final class YardWorks {
         for(int i=0;i<plans.size();i++){
             int j=(next+i)%plans.size();
             var y=plans.get(j);
-            if(!y.ready(front.sim.turn)||y.hold==Hold.PLAN||y.hold!=Hold.CLEAR&&stamp%20!=0)continue;
+            if(front.sim.held(y.house*3)||!y.ready(front.sim.turn)||y.hold==Hold.PLAN||y.hold!=Hold.CLEAR&&stamp%20!=0)continue;
             var site=capitals[y.house];
             var at=new BlockPos(y.x,y.y,y.z);
             if(site==null||!front.near(at,53)||!Watch.loaded(front.world,at,2))continue;

@@ -112,9 +112,14 @@ public final class Army {
         return null;
     }
     boolean targeted(int town){
-        for(var e:marches)if(e.duty==Expedition.Duty.SIEGE&&e.goal.key==town&&e.underway()&&
+        for(var e:marches)if(e.duty==Expedition.Duty.SIEGE&&e.goal.kind==Expedition.Kind.TOWN&&e.goal.key==town&&e.underway()&&
             e.stage!=Expedition.Stage.HOMEBOUND)return true;
         return false;
+    }
+    Expedition besieging(int h){
+        for(var e:marches)if(e.duty==Expedition.Duty.SIEGE&&e.goal.kind==Expedition.Kind.CAPITAL&&
+            e.goal.owner==h&&e.underway()&&e.stage!=Expedition.Stage.HOMEBOUND)return e;
+        return null;
     }
     boolean raiding(int key){
         for(var e:marches)if(e.duty==Expedition.Duty.RAID&&e.goal.key==key&&e.underway())return true;
