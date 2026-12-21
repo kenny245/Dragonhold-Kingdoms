@@ -34,7 +34,8 @@ final class ContinuityChecks {
         if(towns.isEmpty())return;
         // As the atlas grows, target occupied seats for the transfer exercise.
         var seats=towns.stream().filter(t->t.lord!=0).toList();
-        var pool=(turn/11)%9==1&&!seats.isEmpty()?seats:towns;
+        // Both a revocation and a transfer require an incumbent.
+        var pool=(turn/11)%9<=1&&!seats.isEmpty()?seats:towns;
         var t=pool.get((turn/11)%pool.size());
         var free=home.peers.members.stream().filter(n->m.candidate(0,n.id)).toList();
         if(t.lord==0&&!free.isEmpty()){

@@ -47,7 +47,7 @@ public final class Outworks {
             if(y.paid<0){
                 if(m.turn<y.earliest())continue;
                 var r=m.realms[y.house];
-                if(r.wood<y.wood()||r.stone<y.stone())continue;
+                if(!r.fiscal.optional(m,r,0,y.wood(),y.stone()))continue;
                 r.issue(0,y.wood(),y.stone(),"王都扩建 "+y.number);y.paid=m.turn;
             }
             busy|=city;

@@ -89,8 +89,8 @@ public final class Regency extends PaperScreen {
             int active=page==null?0:page.active(),blocked=page==null?0:page.blocked();
             int urgent=OakTheme.urgentCount(m);
             long wars=m.wars.stream().filter(w->w.attacker==0||w.defender==0).count();
-            lines(g,tr("finance"),Chronicle.owner?tr("balance",r.grain,r.wood,r.stone,r.treasury):tr("public"),
-                82,Chronicle.owner&&r.grain<24,()->select(4));
+            lines(g,tr("finance")+(Chronicle.owner?" · "+tr("fiscal."+r.fiscal.state):""),Chronicle.owner?tr("balance",r.grain,r.wood,r.stone,r.treasury):tr("public"),
+                82,Chronicle.owner&&r.fiscal.stressed(),()->select(4));
             lines(g,tr("works"),page==null?tr("loading"):page.allowed()?tr("progress",active,blocked):tr("public"),
                 122,blocked>0,()->Planner.orders(this));
             lines(g,tr("petition"),tr("attention",urgent),162,urgent>0,()->hearing(3));
@@ -266,7 +266,15 @@ public final class Regency extends PaperScreen {
         line(g,tr("moving",flow.moving()),21,133,262,INK);
         line(g,tr("loads",flow.loads()),21,151,262,INK);
         if(flow.source()>=0)line(g,tr("received",AtlasNames.realm(flow.source()),flow.received()),21,169,262,SOFT);
-        paragraph(g,tr("coffer_tip"),21,199,260,4,SOFT);
+        var m=Chronicle.current;
+        if(m!=null&&Chronicle.owner){
+            var r=m.realms[0];var f=r.fiscal;
+            line(g,tr("fiscal."+f.state)+" · "+tr("fiscal.net",f.samples(),f.net(1),f.net(2),f.net(3)),
+                21,189,265,f.stressed()?BAD:GOOD);
+            line(g,tr("fiscal.reserve",f.food,f.timber,f.rock),21,205,265,INK);
+            line(g,tr("fiscal.free",f.free(m,r,1),f.free(m,r,2),f.free(m,r,3)),21,221,265,INK);
+            paragraph(g,tr("fiscal.tip"),21,237,265,2,SOFT);
+        }else paragraph(g,tr("coffer_tip"),21,199,260,4,SOFT);
         line(g,tr("bread_route"),319,55,201,INK);
         grain(g,318,75,204,flow);
         paragraph(g,tr("chain"),319,124,201,5,SOFT);

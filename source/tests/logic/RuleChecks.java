@@ -174,6 +174,9 @@ public final class RuleChecks {
             z.govern(new int[]{45,72,94}[i],false);z.permit(true);
             ok(z.send(g,z.realms[0],q->false),"can depart");
             int next=z.realms[0].next;
+            // Compare construction speed with the same single active project.
+            // High loyalty otherwise launches the competing second charter first.
+            z.permit(false);
             ok(next>0,"schedule stored");
             var supply=new Provisioning(z,g);
             int done=0;
