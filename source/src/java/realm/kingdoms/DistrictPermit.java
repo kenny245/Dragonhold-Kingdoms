@@ -11,6 +11,7 @@ import static realm.kingdoms.Works.Reason.*;
 final class DistrictPermit {
     // Nine candidate entrances fit inside the marked 33 by 33 neighbourhood.
     private static final int[][] PLOTS={{0,0},{10,0},{-10,0},{0,10},{0,-10},{10,10},{-10,10},{10,-10},{-10,-10}};
+    static int[] offset(int index){return PLOTS[Math.floorMod(index,PLOTS.length)];}
     private static final Kind[] TASKS={Kind.GRANARY,Kind.HOME,Kind.MILL,Kind.MARKET,Kind.SMITH,Kind.BARRACKS};
     UUID ruler;
     int site,mode,mask,balance,turn,cursor,x,y,z;
@@ -83,6 +84,7 @@ final class DistrictPermit {
         var list=works.book.districts;
         if(list.isEmpty()||now%40!=0)return;
         var permit=list.get(Math.floorMod(now/40,list.size()));
+        if(works.f.sim.steward.running&&works.f.sim.steward.covers(permit.site==0))return;
         if(permit.mask==0)return;
         var result=permit.fund(works,works.f.watch.court.player(permit.ruler));
         if(result!=permit.hold){permit.hold=result;works.f.ledger.setDirty();}

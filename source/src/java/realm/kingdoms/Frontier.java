@@ -15,9 +15,10 @@ import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.registries.ForgeRegistries;
 import static realm.kingdoms.Expanse.*;
 
-/** No terrain generation or tickets are requested by the strategic layer. */
+/** Ordinary strategic turns never request chunks. The opt-in steward owns one short construction lease. */
 final class Frontier {
     final Watch watch;
+    final Steward manager=new Steward(this);
     final Capitals capitals=new Capitals(this);
     final ServerLevel world;
     final Ledger ledger;
@@ -98,6 +99,10 @@ final class Frontier {
         var events=MinecraftForge.EVENT_BUS;
         events.addListener(EventPriority.LOWEST,false,BlockEvent.BreakEvent.class,e->touched(e.getWorld(),e.getPos(),e.getState(),true));
         events.addListener(EventPriority.LOWEST,false,BlockEvent.EntityPlaceEvent.class,e->{
+            if(e.getWorld() instanceof ServerLevel level){
+                var border=Watch.border(level);
+                if(border!=null&&border.buildings.plots.preview==e)return;
+            }
             if(e.getEntity() instanceof net.minecraft.world.entity.player.Player){
                 if(e instanceof BlockEvent.EntityMultiPlaceEvent group){
                     for(var b:group.getReplacedBlockSnapshots())touched(e.getWorld(),b.getPos(),b.getReplacedBlock(),false);
@@ -237,7 +242,7 @@ final class Frontier {
         return owner;
     }
     public void step(){
-        if(world.getServer().getPlayerList().getPlayers().isEmpty())return;
+        if(world.getServer().getPlayerList().getPlayers().isEmpty()){manager.stop();return;}
         long stamp=world.getGameTime();
         ledger.claims.finish(world);
         capitals.tick(stamp);
@@ -299,8 +304,9 @@ final class Frontier {
             changed();
         }
         royal.step();
+        manager.tick(stamp);
         if((stamp%100)==0)ledger.setDirty();
-        if(world.players().isEmpty())return;
+        if(world.players().isEmpty()){if(sim.steward.running)buildNext(stamp);return;}
         yards.step(stamp);
         buildings.step(stamp);
         buildNext(stamp);
@@ -329,7 +335,7 @@ final class Frontier {
             var t=sim.towns.get((j+round)%n);
             if(t.invalidWork()||t.stage<=t.made||t.stage<=0||!t.fallen()&&!sim.active(t.occupier)||t.fallen()&&t.firstRound>0)continue;
             var center=new BlockPos(t.x,t.y,t.z);
-            if(!near(center,81))continue;
+            if(!manager.working(t)&&!near(center,81))continue;
             if(watch.court.stopped(t)){hold(t,ALARM);continue;}
             if(sim.contest(t.id)!=null){hold(t,SIEGE);continue;}
             if(t.awaitingSite())continue;

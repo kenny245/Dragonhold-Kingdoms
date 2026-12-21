@@ -289,8 +289,77 @@ public final class KingdomChecks {
         ok(zero==0&&low==0&&empty==0,"physical co-op supply");
         System.out.printf("Physical-only shifts zeroEnergy=%d lowWithSurplus=%d emptyTills=%d%n",zero,low,empty);
     }
+    static void stewardTests(int runs){
+        var player=new UUID(1,42);
+        var legacy=gson.toJsonTree(new Expanse()).getAsJsonObject();
+        legacy.remove("steward");legacy.addProperty("edition",22);
+        var m=gson.fromJson(legacy,Expanse.class);m.validate();
+        var order=m.steward;
+        ok(order.mode==0&&!order.running&&order.issuer==null,"old world opts out");
+        ok(!order.configure(player,false,0,1,3,31,48)&&!order.configure(player,true,0,1,0,31,48)&&
+           !order.configure(player,true,0,1,3,256,48)&&!order.configure(player,true,0,1,3,1,1000),"reject unauthorized settings");
+        ok(order.configure(player,true,0,1,1,1,24),"away");
+        ok(!order.configure(player,true,0,2,3,1,144),"stale edit");
+        for(int i=0;i<199;i++)ok(!order.tick(player,true,false),"boundary debounce");
+        ok(order.tick(player,true,false)&&!order.tick(player,true,true),"away then home");
+        var t=add(m,0,1);
+        ok(Stewardship.paidRank(m,t),"funded stage");
+        t.made=1;t.surveyed=true;
+        ok(!Stewardship.paidRank(m,t)&&Stewardship.autonomous(m,t),"civil town");
+        t.autonomy=2;ok(!Stewardship.autonomous(m,t),"manual rule");
+        t.autonomy=0;t.lord=1;ok(!Stewardship.autonomous(m,t),"vassal");
+        t.lord=0;t.occupier=1;t.stage=2;ok(!Stewardship.paidRank(m,t)&&!Stewardship.autonomous(m,t),"lost town");
+        int builds=0,refused=0;
+        int[] timber={12,10,16,16,18,14,12,18},stone={5,8,12,8,10,8,6,14},limits={24,48,96,144};
+        for(int seed=0;seed<runs;seed++){
+            var rnd=new Random(seed*1879L);
+            var sim=new Expanse();var s=sim.steward;
+            int scope=1+rnd.nextInt(3),mask=1+rnd.nextInt(255),limit=limits[rnd.nextInt(4)];
+            ok(s.configure(player,true,0,2,scope,mask,limit),"configure");
+            ok(!s.tick(new UUID(7,8),true,false)&&!s.tick(null,false,false)&&!s.tick(player,false,false),"no proxy");
+            ok(s.tick(player,true,true),"always");
+            int next=1;
+            for(int day=0;day<4;day++){
+                sim.turn=day*20+1;
+                var r=sim.realms[0];
+                ok(r.reserve("other",1,1,1),"reserve");
+                int cost=0;
+                for(int i=0;i<16;i++){
+                    if(i==8){
+                        int used=s.spentToday(sim.turn);
+                        ok(s.configure(player,false,s.revision,0,scope,mask,limit)&&!s.running,"stop");
+                        ok(s.configure(player,true,s.revision,2,scope,mask,limit)&&s.tick(player,true,false)&&
+                           s.spentToday(sim.turn)==used,"toggle cannot reset");
+                    }
+                    int k=rnd.nextInt(8);boolean capital=rnd.nextBoolean();
+                    int w=timber[k],b=stone[k],wood=r.wood,rock=r.stone,food=r.grain;
+                    boolean expected=(scope&(capital?1:2))!=0&&(mask&(1<<k))!=0&&cost+w+b<=limit&&
+                        wood>=w+12&&rock>=b+8&&food>=14;
+                    var kind=Stewardship.Task.values()[k];
+                    boolean signed=s.fund(sim,kind,capital,w,b,next,73,-4);
+                    ok(expected==signed,"independent purchase oracle");
+                    if(signed){
+                        ok(!s.fund(sim,kind,capital,w,b,next,73,-4),"duplicate debit");
+                        cost+=w+b;builds++;next++;
+                    }else refused++;
+                    ok(s.spentToday(sim.turn)==cost&&r.wood==wood-(signed?w:0)&&r.stone==rock-(signed?b:0)&&
+                       r.grain==food-(signed?2:0)&&r.held(1)==1&&r.held(2)==1&&r.held(3)==1,"conservation");
+                }
+                ok(r.collect("other","planned"),"other reservations intact");
+                r.accept(2,32,"delivery");r.accept(3,26,"delivery");r.accept(1,8,"delivery");
+                sim.turn+=19;ok(s.spentToday(sim.turn)==cost,"last watch");
+                if(day==1&&seed%10==0){
+                    sim=reload(sim);s=sim.steward;
+                    ok(!s.running&&s.tick(player,true,false)&&s.spentToday(sim.turn)==cost,"reload");
+                }
+            }
+            ok(s.valid(sim.turn)&&s.started==next-1,"ledger");
+        }
+        System.out.printf("Steward replays=%d days=%d funded=%d declined=%d%n",runs,runs*4,builds,refused);
+    }
     public static void main(String[] args)throws Exception{
         var geo=OutfarmChecks.mainland();
+        stewardTests(args.length==0?1000:Integer.parseInt(args[0]));
         receipts();physical();resources();stress(args.length==0?30:Integer.parseInt(args[0]));
         plots();succession(geo);posts();siege();settledContinent(geo);crowns(geo,args.length==0?120:Integer.parseInt(args[0]));
     }

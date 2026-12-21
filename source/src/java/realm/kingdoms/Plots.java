@@ -168,13 +168,16 @@ final class Plots {
     }
     // Forge protection sees the intended state before mutation. In particular,
     // a cancellation cannot leave an unregistered depot or a half-placed bed.
+    BlockEvent.EntityPlaceEvent preview;
     boolean permitted(Building.Part part,LivingEntity worker){
         var pos=part.pos();var old=w.getBlockState(pos);
         var snapshot=BlockSnapshot.create(w.dimension(),w,pos);
         var event=new BlockEvent.EntityPlaceEvent(snapshot,w.getBlockState(pos.below()),worker){
             @Override public BlockState getPlacedBlock(){return part.depot()?Mint.GRANARY.get().defaultBlockState():part.state();}
         };
-        return !MinecraftForge.EVENT_BUS.post(event)&&w.getBlockState(pos)==old;
+        var previous=preview;preview=event;
+        try{return !MinecraftForge.EVENT_BUS.post(event)&&w.getBlockState(pos)==old;}
+        finally{preview=previous;}
     }
     Reason place(Order o,Building.Part part,LivingEntity worker){
         var pos=part.pos();

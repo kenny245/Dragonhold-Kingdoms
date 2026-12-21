@@ -52,7 +52,7 @@ public final class Works {
         List<UUID> crew=new ArrayList<>();
         Kind kind;
         long seal,from,block,at,footings;
-        boolean paused,tampered;
+        boolean paused,tampered,delegated;
         Phase phase=Phase.DRAFT;
         Reason why=OK;
         transient Building building;
@@ -68,6 +68,7 @@ public final class Works {
         String ticket(){return "build/"+id;}
         boolean valid(){
             var d=draft();
+            if(delegated&&(parent!=0||kind==Kind.BARRACKS||kind==Kind.ROAD||kind.town()))return false;
             if(Long.bitCount(footings)>8||edition!=Building.EDITION||signer==null||id<=0||id>1_000_000||site<0||site>255||revision<0||
                 parent>=id||kind.town()&&phase!=Phase.DRAFT&&phase!=Phase.CANCELLED||phase==null||why==null||crew==null||crew.size()>hands||priority<0||priority>2||
                 crew.contains(null)||crew.size()!=new HashSet<>(crew).size()||cursor<0||cursor>(kind.town()?0:plan().parts.size())||
@@ -143,7 +144,7 @@ public final class Works {
         if(o.why!=why||o.block!=at.asLong()){o.why=why;o.block=at.asLong();o.revision++;}
         f.ledger.setDirty();
     }
-    private void phase(Order o,Phase phase){
+    void phase(Order o,Phase phase){
         o.phase=phase;o.revision++;o.at=world.getGameTime();
         change(o,OK,o.draft().anchor());f.changed();
     }
@@ -165,7 +166,7 @@ public final class Works {
         people.sort(Comparator.comparingDouble((LivingEntity v)->point.distToCenterSqr(v.position())).thenComparing(Entity::getUUID));
         return people;
     }
-    private void release(Order o,boolean carrier){
+    void release(Order o,boolean carrier){
         int keep=carrier?1:0;
         while(o.crew.size()>keep){
             var v=worker(o.crew.remove(o.crew.size()-1));
@@ -237,7 +238,7 @@ public final class Works {
         f.sim.note(0,-1,1,null,"营建令 #"+o.id+"  "+d.anchor().toShortString());
         return OK;
     }
-    private boolean authority(Order o){
+    boolean authority(Order o){
         return o.signer.equals(f.watch.court.book.ruler)&&f.sim.accepts()&&!f.watch.court.rebellion()&&
             (o.kind.town()||o.site==plots.owner(o.draft()))&&o.seal==Parley.seal(f.watch.court,o.site);
     }
@@ -305,6 +306,7 @@ public final class Works {
         boolean ordinary=cycle%4==0;
         for(int priority=ordinary?0:2;priority>=0&&available>0;priority--)for(int i=0;i<size&&available>0;i++){
             var o=book.orders.get((start+i)%size);
+            if(f.manager.owns(o))continue;
             if(!ordinary&&o.priority!=priority||!o.active()||o.paused||o.phase==Phase.LOST)continue;
             if(o.why!=OK&&tick-o.at<40)continue;
             if(!authority(o)){change(o,DENIED,o.draft().anchor());continue;}
@@ -384,18 +386,26 @@ public final class Works {
                 var part=plan.parts.get(o.cursor);
                 var why=plots.place(o,part,v);
                 if(why!=OK){change(o,why,part.pos());return;}
-                v.swing(InteractionHand.MAIN_HAND,true);o.cursor++;o.work++;o.revision++;
-                o.wood=d.wood()-spent(d.wood(),o.cursor,plan.parts.size());
-                o.stone=d.stone()-spent(d.stone(),o.cursor,plan.parts.size());
-                change(o,OK,part.pos());
+                v.swing(InteractionHand.MAIN_HAND,true);recordPart(o,part);
             }
             if(o.cursor==plan.parts.size()){
                 if(!plots.usable(o)){change(o,SERVICE,plan.facility);return;}
-                release(o,false);phase(o,Phase.OPEN);
-                f.sim.note(0,-1,1,null,"营建令 #"+o.id+" 验收启用 "+site.toShortString());return;
+                open(o);return;
             }
         }
         if(previous==o.cursor)change(o,ROUTE,plan.stand);
+    }
+    void recordPart(Order o,Building.Part part){
+        var d=o.draft();int total=o.plan().parts.size();
+        o.cursor++;o.work++;o.revision++;
+        o.wood=d.wood()-spent(d.wood(),o.cursor,total);
+        o.stone=d.stone()-spent(d.stone(),o.cursor,total);
+        change(o,OK,part.pos());
+    }
+    void open(Order o){
+        release(o,false);phase(o,Phase.OPEN);
+        if(o.delegated)f.sim.steward.completed++;
+        f.sim.note(0,-1,1,null,(o.delegated?"托管营建 #":"营建令 #")+o.id+" 验收启用 "+o.draft().anchor().toShortString());
     }
     static int spent(int cost,int cursor,int total){return cursor==0?0:(cost*cursor+total-1)/total;}
 }

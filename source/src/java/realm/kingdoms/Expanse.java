@@ -9,7 +9,7 @@ public final class Expanse {
     public static final int OPEN=0,DRAGON=1,OBSTRUCTED=2,PRIVATE=3,ALARM=4,SIEGE=5,CREW=6,TERRAIN=7,UNLOADED=8,INVALID_WORK=9,UNCERTAIN=10;
     public static final String UNCERTAIN_REASON="保护记录不足，暂无法核实";
     public static final int PERIOD=1200, DAY=20, CAP=4, LIMIT=32, FIRST_EDITION=2,
-        GOVERNMENT_EDITION=20, ARMY_EDITION=21, EDITION=22;
+        GOVERNMENT_EDITION=20, ARMY_EDITION=21, EDITION=23;
     public static final String[] RANK={"移民队","营地","农庄","工坊","村镇","关寨","城堡"};
     public static final String[] WORK={"移民抵达","设营","垦田","建工坊","筑民居","修城防","建城堡"};
     public static final String[] SEASONS={"播种季","盛夏","丰收季","霜降季"};
@@ -57,6 +57,7 @@ public final class Expanse {
         emigrants++;
         if(emigrants==1||emigrants%3==0)note(0,-1,4,origin,"民心不安，"+(origin==null?"龙冠堡":origin.name)+"有居民携物离乡");
     }
+    public final Stewardship steward=new Stewardship();
     public Expanse(){
         for(int i=0;i<8;i++)realms[i]=new Realm(i);
         for(var realm:realms)annals[realm.id]=new Annals(realm,turn,false);
@@ -1347,6 +1348,7 @@ public final class Expanse {
         return revivals==null?List.of():revivals;
     }
     public void validate(){
+        if(steward==null||!steward.valid(turn))throw new IllegalStateException("Invalid public works mandate");
         if(edition<FIRST_EDITION||edition>EDITION||turn<0||remainder<0||towns.size()>LIMIT||realms.length!=8||wars.size()>2||log.size()>100||journeys.size()>8)throw new IllegalStateException("Unexpected frontier ledger");
         for(int key:rejected)if(!LandGrid.valid(key)||!continent&&key>=LandGrid.TILES)
             throw new IllegalStateException("Invalid rejected parcel");

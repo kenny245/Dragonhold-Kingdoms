@@ -12,7 +12,7 @@ import net.minecraftforge.network.simple.SimpleChannel;
  * Requests carry the displayed decision, never an issuer or a balance. */
 public final class Chronicle {
     private static final SimpleChannel BUS=NetworkRegistry.newSimpleChannel(
-            ResourceLocation.tryParse(Kingdoms.ID+":frontier"),()->"14","14"::equals,"14"::equals);
+            ResourceLocation.tryParse(Kingdoms.ID+":frontier"),()->"15","15"::equals,"15"::equals);
     public static volatile Expanse current;
     public static boolean owner;
     public static Expanse.Launch launch=Expanse.Launch.UNSIGNED;
@@ -26,6 +26,7 @@ public final class Chronicle {
             // internal work queue are never displayed.
             if(f.getDeclaringClass()==Outworks.Yard.class)return f.getName().equals("signature");
             if(f.getDeclaringClass()==Convoys.Lane.class&&(f.getName().equals("health")||f.getName().equals("need")))return true;
+            if(f.getDeclaringClass()==Stewardship.class)return f.getName().equals("issuer")||f.getName().equals("absent");
             if(f.getDeclaringClass()==Expanse.class&&(f.getName().equals("annals")||f.getName().equals("army")))return true;
             if(f.getDeclaringClass()==Expanse.LocalLoad.class&&Set.of("cargo","carrier","replant").contains(f.getName()))return true;
             if(f.getDeclaringClass()==Expanse.Realm.class&&f.getName().equals("outfarm"))return true;
@@ -86,6 +87,16 @@ public final class Chronicle {
             });
             net.setPacketHandled(true);
         },Optional.of(NetworkDirection.PLAY_TO_SERVER));
+        BUS.registerMessage(3,Delegation.class,(p,buf)->{
+            buf.writeInt(p.revision);buf.writeByte(p.mode);buf.writeByte(p.scope);buf.writeInt(p.mask);buf.writeInt(p.budget);
+        },buf->new Delegation(buf.readInt(),buf.readUnsignedByte(),buf.readUnsignedByte(),buf.readInt(),buf.readInt()),(p,ctx)->{
+            var net=ctx.get();var sender=net.getSender();
+            if(sender!=null)net.enqueueWork(()->{
+                Frontier f=Watch.border(sender.getLevel());
+                if(f!=null)f.manager.configure(sender,p.revision,p.mode,p.scope,p.mask,p.budget);
+            });
+            net.setPacketHandled(true);
+        },Optional.of(NetworkDirection.PLAY_TO_SERVER));
     }
     static Expanse decode(byte[] data){
         var report=VIEW.fromJson(new String(data,StandardCharsets.UTF_8),Expanse.class);
@@ -102,6 +113,10 @@ public final class Chronicle {
     }
     static void send(ServerPlayer player,Frontier f){
         BUS.send(PacketDistributor.PLAYER.with(()->player),report(player,f));
+    }
+    private record Delegation(int revision,int mode,int scope,int mask,int budget){}
+    public static void delegate(int revision,int mode,int scope,int mask,int budget){
+        if(owner&&current!=null)BUS.sendToServer(new Delegation(revision,mode,scope,mask,budget));
     }
     public static void seal(boolean value){if(owner&&current!=null)BUS.sendToServer(new Permit(value));}
     public static void issue(Decree order){if(owner&&current!=null)BUS.sendToServer(order);}
