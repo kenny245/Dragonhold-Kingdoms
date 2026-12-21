@@ -1,4 +1,4 @@
-# 龙冠诸国 1.3.2 · 从源码复建 / Rebuilding release 1.3.2
+# 龙冠诸国 1.3.3 · 从源码复建 / Rebuilding release 1.3.3
 
 [P4.5 复核](P45.md) · [P4 验收记录](P4-ACCEPTANCE.md) · [第一次远行](P4-PLAY.md) · [检查点](P4.md) · [P4 迁移](P4-MIGRATION.md) · [七国与腹地](P4-CITIES.md) · [交易和恢复](P4-MARKET.md) · [边镇](P4-BORDER.md) · [王廷](DYNASTIES.md) · [图形试验](tests/visits/README.md) · [MITNC-1.0](LICENSE)
 
@@ -6,17 +6,17 @@
 
 This checkout builds the **1.18.2 mainline**. See the [Forge 1.20.1 port](https://github.com/kenny245/Dragonhold-Kingdoms/tree/forge-1.20.1/source) for the other artifact.
 
-本目录对应[正式版 1.3.2](https://github.com/kenny245/Dragonhold-Kingdoms/releases/tag/v1.3.2)。正式包用仓库根目录的 [SHA256SUMS](../SHA256SUMS) 校验。[版本记录](CHECKPOINTS.md)保留各历史包的复核信息。
+本目录对应[正式版 1.3.3](https://github.com/kenny245/Dragonhold-Kingdoms/releases/tag/v1.3.3)。正式包用仓库根目录的 [SHA256SUMS](../SHA256SUMS) 校验。[版本记录](CHECKPOINTS.md)保留各历史包的复核信息。
 
-Use tag `v1.3.2` and [SHA256SUMS](../SHA256SUMS) for the published JAR. The P4 and P4.5 checksums refer to their historical candidates. See [release history](CHECKPOINTS.md) for the comparison.
+Use tag `v1.3.3` and [SHA256SUMS](../SHA256SUMS) for the published JAR. The P4 and P4.5 checksums refer to their historical candidates. See [release history](CHECKPOINTS.md) for the comparison.
 
-[众生 · 游玩 / Play](P5-PLAY.md) · [本版验证 / Release checks](RELEASE-1.3.2.md) · [生产与物流](P5-RETURN.md) · [营建](P5-COURT.md) · [军务](P5-ARMY.md) · [诊断](P5-DIAGNOSTICS.md) · [迁移与回退 / Migration](P5-13-HISTORY.md)
+[众生 · 游玩 / Play](P5-PLAY.md) · [本版验证 / Release checks](RELEASE-1.3.3.md) · [生产与物流](P5-RETURN.md) · [营建](P5-COURT.md) · [军务](P5-ARMY.md) · [诊断](P5-DIAGNOSTICS.md) · [迁移与回退 / Migration](P5-13-HISTORY.md)
 
 ## 在干净环境中构建 / Clean build
 
-检出 `v1.3.2`，保留 `.gitattributes` 规定的文件字节。编译时请保留已经提交的资源，不要先重画贴图。以下 PowerShell 命令在含 `build.py` 的目录内执行。
+检出 `v1.3.3`，保留 `.gitattributes` 规定的文件字节。编译时请保留已经提交的资源，不要先重画贴图。以下 PowerShell 命令在含 `build.py` 的目录内执行。
 
-Use a fresh checkout of `v1.3.2`. Run these commands from the directory containing `build.py`. Keep the checked-in resource bytes. No graphical client or save is required for compilation.
+Use a fresh checkout of `v1.3.3`. Run these commands from the directory containing `build.py`. Keep the checked-in resource bytes. No graphical client or save is required for compilation.
 
 - Windows x64，Microsoft OpenJDK 21.0.9+10 LTS 编译，目标 Java 17。CPython 3.14.0，zlib 1.3.1.zlib-ng。无头游戏测试另用 Temurin 17.0.2+8。
 - Minecraft Java 1.18.2，Forge 40.3.12，MCP 1.18.2-20220404.173914。用合法安装生成游戏库、客户端补丁和映射。将 `MC_HOME` 指向有 `libraries` 与 `versions` 的游戏目录，将 `DK_INSTANCE` 设置为实际实例文件夹名。客户端文件为 `versions/<id>/<id>.jar`。若启动器使用继承式实例，可在独立构建目录按此布局提供原版客户端和库。
@@ -33,12 +33,12 @@ python -B build.py
 Get-ChildItem -LiteralPath .build -File -Filter 'DragonholdKingdoms-*.jar' | Get-FileHash -Algorithm SHA256
 ```
 
-在 `source` 目录核对输出与上级目录的 `SHA256SUMS`。构建不会自动安装模组或打开世界。标准开局无需模板。根目录的 `make_starter.py` 仅在复验早期新境时提供世界设置和空白标记。
+正式包由 GitHub Actions 在 Ubuntu 24.04 上用 JDK 17 构建。以上 Windows 命令用于本地开发。不同 JDK 和压缩库生成的字节可能不同。以下校验示例用于在 `source/.build` 中核对从发布页下载的 JAR。构建不会自动安装模组或打开世界。标准开局无需模板。根目录的 `make_starter.py` 仅在复验早期新境时提供世界设置和空白标记。
 
-Compare the release in `source/.build` with `SHA256SUMS` in the repository root. Building leaves your instance and worlds untouched. The legacy starter fixture uses `make_starter.py` from the repository root.
+Release builds used JDK 17 on Ubuntu 24.04. A local rebuild using a different toolchain may produce different bytes. The checksum example below verifies the downloaded release JAR in `source/.build`. Building leaves your instance and worlds untouched. The legacy starter fixture uses `make_starter.py` from the repository root.
 
 ```powershell
-$jar = '.\.build\DragonholdKingdoms-1.3.2-forge-1.18.2.jar'
+$jar = '.\.build\DragonholdKingdoms-1.3.3-forge-1.18.2.jar'
 $file = Split-Path -Leaf $jar
 $expected = ((Get-Content -LiteralPath ../SHA256SUMS | Where-Object { $_.EndsWith("  $file") }) -split '\s+')[0]
 if ((Get-FileHash -LiteralPath $jar -Algorithm SHA256).Hash -ne $expected) { throw 'JAR mismatch' }
@@ -46,9 +46,9 @@ if ((Get-FileHash -LiteralPath $jar -Algorithm SHA256).Hash -ne $expected) { thr
 
 ## 复验入口 / Repeating the checks
 
-普通回归不需要个人存档或旧版 JAR。下文两组升级对照需要旧包，全部使用临时世界。拓境账本 21、司法账本 2、商业账本 7。拓境志协议 14，商铺通道 7、声望通道 5、王廷通道 2，大陆图志协议 6。回退时同时恢复原版程序与升级前的完整世界。
+普通回归不需要个人存档或旧版 JAR。下文两组升级对照需要旧包，全部使用临时世界。拓境账本 21、司法账本 2、商业账本 7。拓境志协议 14，商铺通道 7、声望通道 5、王廷通道 2，大陆图志协议 6，对话协议 3，私人交接账本写入第 2 版并兼容读取第 1 版。回退时同时恢复原版程序与升级前的完整世界。
 
-The regular suite needs no old binaries or player saves. Only the optional upgrade comparisons require earlier builds. They create their own worlds. 1.3.2 uses frontier ledger 21, justice ledger 2, commercial ledger 7, shop protocol 7, accord protocol 5, royal protocol 2, frontier protocol 14 and map protocol 6. Match the client and server builds.
+The regular suite needs no old binaries or player saves. Only the optional upgrade comparisons require earlier builds. They create their own worlds. 1.3.3 uses frontier ledger 21, justice ledger 2, commercial ledger 7, shop protocol 7, accord protocol 5, royal protocol 2, frontier protocol 14 map protocol 6 and parley protocol 3. The handover journal reads editions 1 and 2 and writes edition 2. Match the client and server builds.
 
 ### 构建与推演 / Build and simulation
 

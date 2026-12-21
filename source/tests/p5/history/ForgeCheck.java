@@ -229,7 +229,7 @@ public final class ForgeCheck {
             else if(phase.startsWith("archiveP5")||phase.startsWith("archiveRollback"))fixture.reopen(phase.startsWith("archiveP5"));
             else throw new IllegalArgumentException(phase);
             if(phase.equals("archiveP5EntityAgain")){
-                Class.forName("realm.kingdoms.HandoverProof").getDeclaredMethod("run",Watch.class,ServerPlayer.class,Human.class)
+                Class.forName("realm.kingdoms.HandoverProof").getDeclaredMethod("run",Watch.class,ServerPlayer.class,Class.forName("realm.kingdoms.Human"))
                     .invoke(null,fixture.watch,fixture.p,fixture.keeper());
             }
             server.stopServer();say("FINISHED");System.exit(0);
