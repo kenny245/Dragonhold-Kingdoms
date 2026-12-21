@@ -5,6 +5,14 @@ final class PlotSearch {
     interface Probe { boolean fits(int x,int y,int z,int facing); }
     private static final int[][] DIR={{0,0},{1,0},{-1,0},{0,1},{0,-1},{1,1},{-1,1},{1,-1},{-1,-1}};
     record Choice(int x,int y,int z,int facing){}
+    static long bit(int dx,int dz,int depth){
+        int square=dx*depth+dz;
+        if(dx<0||dz<0||dz>=depth||square<0||square>=64)throw new IllegalArgumentException("Invalid footprint");
+        return 1L<<square;
+    }
+    static boolean overlap(int minA,int maxA,int minB,int maxB){
+        return minA<=maxB+1&&maxA+1>=minB;
+    }
     static Choice find(int x,int y,int z,int facing,Probe probe){
         int budget=132;
         for(int radius:new int[]{0,3,6,10,15})for(int level:new int[]{0,1,-1})for(var dir:DIR){

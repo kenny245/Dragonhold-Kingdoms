@@ -15,7 +15,7 @@ import static realm.kingdoms.Works.*;
 public final class BuildingWire {
     private BuildingWire(){}
     private static final SimpleChannel BUS=NetworkRegistry.newSimpleChannel(
-        ResourceLocation.tryParse(Kingdoms.ID+":build"),()->"3","3"::equals,"3"::equals);
+        ResourceLocation.tryParse(Kingdoms.ID+":build"),()->"4","4"::equals,"4"::equals);
     public enum Action { PREVIEW,FILE,LIST,SIGN,PAUSE,RESUME,PRIORITY,CANCEL,REMOVE,ADOPT,POLICY,APPROVE,CLOSE,DISTRICT,AREA,FIND,RETIRE }
     public record Query(long id,long proof,Action action,int order,int site,int value,Draft draft){
         public Query {
@@ -37,8 +37,9 @@ public final class BuildingWire {
                 Draft draft,int order,int site,int previous,int next,int count,Phase phase,Reason hold,boolean paused,
                 int priority,int cursor,int total,int workers,int timber,int rock,int stockWood,int stockStone,
                 int heldWood,int heldStone,int active,int blocked,BlockPos depot,
-                int policy,int funds,BlockPos center,Reason waiting) {
+                int policy,int funds,BlockPos center,Reason waiting,long footings) {
         public Page {
+            require(Long.bitCount(footings)<=8);
             require(policy>=0&&policy<=255&&funds>=0&&funds<=1024);
             require(query!=0&&order>=0&&order<=1_000_000&&previous>=0&&next>=0&&count>=0&&count<=256);
             require(priority>=0&&priority<=2&&cursor>=0&&cursor<=total&&total<=1024&&workers>=0&&workers<=4);
@@ -53,7 +54,7 @@ public final class BuildingWire {
             b.writeShort(cursor).writeShort(total).writeByte(workers).writeByte(timber).writeByte(rock);
             b.writeShort(stockWood).writeShort(stockStone).writeShort(heldWood).writeShort(heldStone);
             b.writeShort(active).writeShort(blocked);b.writeBlockPos(depot);
-            b.writeByte(policy).writeShort(funds);b.writeBlockPos(center);b.writeByte(waiting.ordinal());
+            b.writeByte(policy).writeShort(funds);b.writeBlockPos(center);b.writeByte(waiting.ordinal()).writeLong(footings);
             if(Inspector.ENABLED)Observation.bytes(b.writerIndex()-start);
         }
         static Page read(FriendlyByteBuf b){
@@ -64,7 +65,7 @@ public final class BuildingWire {
                 b.readUnsignedShort(),b.readUnsignedShort(),b.readUnsignedByte(),b.readUnsignedByte(),b.readUnsignedByte(),
                 b.readUnsignedShort(),b.readUnsignedShort(),b.readUnsignedShort(),b.readUnsignedShort(),
                 b.readUnsignedShort(),b.readUnsignedShort(),b.readBlockPos(),
-                b.readUnsignedByte(),b.readUnsignedShort(),b.readBlockPos(),readEnum(b,Reason.values()));
+                b.readUnsignedByte(),b.readUnsignedShort(),b.readBlockPos(),readEnum(b,Reason.values()),b.readLong());
             require(!b.isReadable());return p;
         }
     }

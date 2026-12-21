@@ -76,12 +76,12 @@ public final class Building {
     public int width(){return max.getX()-min.getX()+1;}
     public int depth(){return max.getZ()-min.getZ()+1;}
     private long foundation;
-    long bit(BlockPos p){
-        return 1L<<((p.getX()-min.getX())*depth()+p.getZ()-min.getZ());
+    public long bit(BlockPos p){
+        return PlotSearch.bit(p.getX()-min.getX(),p.getZ()-min.getZ(),depth());
     }
     boolean grounded(BlockPos p){return (foundation&bit(p))!=0;}
     public boolean intersects(Building b){
-        return min.getY()<=b.max.getY()+1&&max.getY()+1>=b.min.getY()&&min.getX()<=b.max.getX()&&max.getX()>=b.min.getX()&&min.getZ()<=b.max.getZ()&&max.getZ()>=b.min.getZ();
+        return PlotSearch.overlap(min.getY(),max.getY(),b.min.getY(),b.max.getY())&&min.getX()<=b.max.getX()&&max.getX()>=b.min.getX()&&min.getZ()<=b.max.getZ()&&max.getZ()>=b.min.getZ();
     }
     public boolean includes(BlockPos p){
         return p.getX()>=min.getX()&&p.getX()<=max.getX()&&p.getZ()>=min.getZ()&&p.getZ()<=max.getZ()

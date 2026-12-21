@@ -8,6 +8,8 @@ jobs:
   verify:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
+    env:
+      DRAGONHOLD_REPLAYS: "1000"
     defaults:
       run:
         working-directory: source

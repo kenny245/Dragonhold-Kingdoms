@@ -89,6 +89,14 @@ public final class Expanse {
         note(0,h,3,t,text);
         announcements.add(text);
     }
+    boolean postDown(int h,int post){
+        return h>0&&h<8&&post>=0&&post/20==h*3&&diplomacy.declared(h)&&
+            (realms[h].fallenPosts&(1<<(post%20)))!=0;
+    }
+    boolean losePost(int h,int post){
+        if(h<=0||h>=8||post<0||post/20!=h*3||held(h*3)||!diplomacy.declared(h)||postDown(h,post))return false;
+        realms[h].fallenPosts|=1<<(post%20);return true;
+    }
     boolean captureCapital(int h){
         if(h<=0||h>=8||held(h*3)||!diplomacy.declared(h))return false;
         Realm r=realms[h];

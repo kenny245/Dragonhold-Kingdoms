@@ -23,14 +23,21 @@ final class PublicDock implements Cooperative.Dock {
         }
         return total;
     }
+    @Override public int replenish(int amount,int people){
+        int limit=Math.min(amount,store.grain-Math.max(24,people));
+        return limit<=0?0:take(limit,"实交面包分拨");
+    }
     @Override public int emergency(int count){
         int limit=Math.min(count,Math.min(remaining,store.grain-FLOOR));
         if(limit<=0)return 0;
+        int total=take(limit,"家庭救济");remaining-=total;return total;
+    }
+    private int take(int limit,String reason){
         int total=0;
         for(var bay:stock.bays)if(!bay.broken&&bay.site==site){
-            total+=stock.take(store,bay,BREAD,limit-total,"家庭救济",false);
+            total+=stock.take(store,bay,BREAD,limit-total,reason,false);
             if(total==limit)break;
         }
-        remaining-=total;return total;
+        return total;
     }
 }

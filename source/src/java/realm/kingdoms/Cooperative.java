@@ -20,6 +20,7 @@ final class Cooperative {
     interface Dock {
         int deliver(int item,int amount);
         int emergency(int amount);
+        default int replenish(int amount,int people){return 0;}
     }
     // A remote crew leases land outside the world cells harvested by Fields.
     // Only facilities in service grant daily slots. One new shaft grants
@@ -30,6 +31,15 @@ final class Cooperative {
                 throw new IllegalArgumentException("Bad district capacity");
         }
     }
+    // Only newly verified physical loaves can enter this queue. Co-op
+    // exports never replenish it. Old receipts cannot be claimed on upgrade.
+    int waitingLoaves;
+    long transferred;
+    void delivered(int item,int amount){
+        if(item<1||item>3||amount<=0)return;
+        intake[item]+=amount;
+        if(item==1)waitingLoaves=Math.min(350,waitingLoaves+amount);
+    }
     long day=-1;
     int baked,logged,mined,timber,ore,forestRights,mineRights;
     long restored,cut,extracted;
@@ -39,7 +49,8 @@ final class Cooperative {
         if(today!=day){
             day=today;baked=logged=mined=0;
             if(open&&c.forests>0){
-                int gain=Math.max(0,Math.min(6*c.forests,36*c.forests-timber));
+                int existing=Math.min(forestRights,c.forests);
+                int gain=Math.max(0,Math.min(6*existing,36*existing-timber));
                 timber+=gain;restored+=gain;
             }
         }
@@ -51,7 +62,7 @@ final class Cooperative {
         }
     }
     boolean valid(){
-        return last>=-1&&day>=-1&&bread>=0&&price>=1&&price<=5&&till>=0&&relief>=0&&
+        return waitingLoaves>=0&&waitingLoaves<=350&&transferred>=0&&last>=-1&&day>=-1&&bread>=0&&price>=1&&price<=5&&till>=0&&relief>=0&&
             forestRights>=0&&forestRights<=2048&&mineRights>=0&&mineRights<=2048&&
             timber>=0&&ore>=0&&cut>=0&&extracted>=0&&restored>=0&&
             timber+cut==36L*forestRights+restored&&ore+extracted==240L*mineRights&&
@@ -166,12 +177,24 @@ final class Cooperative {
             if(!open||p.adult>now||p.body.pain>=500||p.sentUntil>now)continue;
             shift(p,population,turn,c,dock,actual);
         }
+        // Loaves checked in at the public door must be available to
+        // households even if every baker has used up the day's shift.
+        if(open&&waitingLoaves>0&&bread<population*2){
+            int asked=Math.min(waitingLoaves,Math.min(population*2-bread,Math.min(12,(population+4)/5)));
+            int supplied=dock.replenish(asked,population);
+            waitingLoaves-=supplied;transferred+=supplied;bread+=supplied;
+        }
         price=bread<population?5:bread<population*3?3:2;
         // Cover empty households before discretionary reserves. Under blockade
         // the mutual sells its remaining stock at the normal staple price.
         if(!open)price=Math.min(price,3);
         var orders=new ArrayList<>(families.entrySet());
-        orders.sort(Comparator.comparingInt(row->row.getKey().pantry*100/row.getValue().size()));
+        orders.sort(Comparator.<Map.Entry<Account,List<Person>>>comparingInt(row->row.getKey().pantry*100/row.getValue().size())
+            .thenComparingInt(row->{
+                int least=Integer.MAX_VALUE;
+                for(var member:row.getValue())least=Math.min(least,member.body.energy);
+                return least;
+            }));
         for(var row:orders){
             var head=row.getKey();var members=row.getValue();
             int size=members.size();

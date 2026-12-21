@@ -12,4 +12,5 @@ tests = [Path(__file__).with_name(f) for f in ['PeopleChecks.java','BodyChecks.j
 compile_to([src/'People.java',src/'Cooperative.java', src/'Body.java', src/'Temper.java',src/'Memories.java', *tests], out, [gson])
 for test in tests:
     run([J17,'-Djava.awt.headless=true','-XX:ActiveProcessorCount=2','-Xmx384M',
-         '-cp',os.pathsep.join(map(str,(out,gson))),'realm.kingdoms.'+test.stem])
+         '-cp',os.pathsep.join(map(str,(out,gson))),'realm.kingdoms.'+test.stem]+
+         ([os.environ["DRAGONHOLD_REPLAYS"]] if test.stem=="EconomyChecks" and "DRAGONHOLD_REPLAYS" in os.environ else []))

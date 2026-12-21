@@ -159,8 +159,14 @@ final class Fields {
         if(b.crop==BERRY)return s.getValue(SweetBerryBushBlock.AGE)==3;
         return true;
     }
-    boolean cultivated(int site){
-        for(var bed:plots.getOrDefault(site,List.of()))if(seed(bed.crop)!=0)return true;
+    boolean cultivated(Frontier f,int site){
+        // A blueprint is not evidence that a plot still exists. Check only
+        // resident chunks or the saved survey of an unloaded district.
+        for(var bed:plots.getOrDefault(site,List.of()))if(seed(bed.crop)!=0&&Watch.loaded(f.world,bed.at,0)&&
+            f.world.getBlockState(bed.at.below()).is(Blocks.FARMLAND)&&
+            (kind(f.world.getBlockState(bed.at))==bed.crop||gaps.contains(bed)))return true;
+        for(var page:f.ledger.harvest.land.pages.values())if(page.site==site&&page.squares.length>0&&!page.live&&
+            !Watch.loaded(f.world,page.pos(0),0))return true;
         return false;
     }
     void survey(Frontier f,int quota){

@@ -12,12 +12,10 @@ final class Capitals {
     private long last=-1;
     Capitals(Frontier f){this.f=f;}
     boolean defeated(int h,int post){
-        return h>0&&h<8&&post>=0&&post/20==h*3&&f.sim.diplomacy.declared(h)&&
-            (f.sim.realms[h].fallenPosts&(1<<(post%20)))!=0;
+        return f.sim.postDown(h,post);
     }
     void loss(int h,int post){
-        if(h<=0||h>=8||post<0||post/20!=h*3||f.sim.held(h*3)||!f.sim.diplomacy.declared(h)||defeated(h,post))return;
-        f.sim.realms[h].fallenPosts|=1<<(post%20);
+        if(!f.sim.losePost(h,post))return;
         var march=f.sim.army.besieging(h);
         if(march!=null&&march.opposition>0){
             march.opposition=Math.min(march.opposition-1,strength(h));
@@ -55,8 +53,8 @@ final class Capitals {
         return "—";
     }
     void tick(long now){
-        if(now%20!=0)return;
-        if(last!=now-20)progress=0;
+        if(progress==0&&now%20!=0)return;
+        if(last!=now-1)progress=0;
         last=now;
         ServerPlayer ruler=null;
         for(var p:f.world.players())if(Court.actual(p)&&f.allowed(p)&&p.getUUID().equals(f.watch.court.book.ruler)&&
@@ -77,16 +75,16 @@ final class Capitals {
             if(!f.watch.landmarks.status(site).valid())continue;
             int left=strength(h);
             if(left>0){
-                ruler.displayClientMessage(Component.literal("§6王宫 · 尚有 "+left+" 处守军 · 下一岗 "+nextPost(site)),true);
+                if(now%20==0)ruler.displayClientMessage(Component.literal("§6王宫 · 尚有 "+left+" 处守军 · 下一岗 "+nextPost(site)),true);
                 continue;
             }
             if(march!=null&&march.stage==Expedition.Stage.CONTACT){
-                ruler.displayClientMessage(Component.literal("§6围城军正在接管王都"),true);continue;
+                if(now%20==0)ruler.displayClientMessage(Component.literal("§6围城军正在接管王都"),true);continue;
             }
             claiming=true;
             if(occupying!=h||progress==0){occupying=h;progress=1;}else progress++;
-            ruler.displayClientMessage(Component.literal("§6占领王宫 · "+(progress-1)+" / 15 秒"),true);
-            if(progress>15&&f.sim.captureCapital(h)){
+            if((progress-1)%20==0)ruler.displayClientMessage(Component.literal("§6占领王宫 · "+((progress-1)/20)+" / 15 秒"),true);
+            if(progress>300&&f.sim.captureCapital(h)){
                 progress=0;Expedition.prune(f.sim);report();
             }
         }

@@ -594,7 +594,12 @@ public final class Expedition {
         }
         if(b==null){
             defence+=power;
-            while(opposition>0&&defence>=24){defence-=24;opposition--;}
+            while(opposition>0&&defence>=24){
+                defence-=24;opposition--;
+                if(duty==Duty.SIEGE&&goal.kind==Kind.CAPITAL){
+                    for(int i=0;i<20;i++)if(m.losePost(goal.owner,goal.key*20+i))break;
+                }
+            }
         }else{
             int i=0;while(i<b.local&&!b.alive(1,i))i++;
             if(i<b.local){
@@ -819,7 +824,7 @@ public final class Expedition {
         a.refresh(m);
     }
     void validate(Expanse m,Set<UUID> active,boolean report){
-        if(id<=0||id>=m.army.nextMarch||battle<0||turn<0||turn>last||last>m.turn||house<0||house>=8||
+        if(opposition<0||opposition>20||id<=0||id>=m.army.nextMarch||battle<0||turn<0||turn>last||last>m.turn||house<0||house>=8||
             !counter()&&actor==null||duty==null||stage==null||result==null||origin==null||goal==null||
             !origin.valid(m)||!goal.valid(m)||via!=null&&!via.valid(m)||diversion!=null&&!diversion.valid(m)||
             change!=null&&!change.valid(m)||report&&stage!=Stage.CLOSED||initial<0||held<0||spent<0||

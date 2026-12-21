@@ -279,7 +279,7 @@ public final class Planner extends PaperScreen {
 
         // Row 1: live buildability status + cost vs stock + elevation/facing/coords
         boolean ok=page!=null&&page.result()==Reason.OK;
-        String liveStatus=ok?"✓ "+tr("ok_short"):statusText();
+        String liveStatus=ok?"✓ "+tr("ok_short")+(footings()==0?"":" · "+tr("pads",Long.bitCount(footings()))):statusText();
         line(g,liveStatus,dx+8,dy+5,232,ok?0xff7ef0a6:wait>0||page==null?GOLD:0xffff8a7a);
         String mat=page==null?cost():tr("stock_short",draft.wood(),page.stockWood(),draft.stone(),page.stockStone());
         boolean shortMat=page!=null&&(draft.wood()>page.stockWood()||draft.stone()>page.stockStone());
@@ -422,6 +422,7 @@ public final class Planner extends PaperScreen {
         }else{
             line(g,cost(),x,y+36,w,INK);
             if(page!=null)line(g,tr("stock",page.stockWood(),page.stockStone(),page.heldWood(),page.heldStone()),x,y+52,w,SOFT);
+            if(a==Action.SIGN&&footings()!=0)line(g,tr("pads",Long.bitCount(footings())),x,y+68,w,INK);
             if(page.order()>0)line(g,"#"+page.order()+"  "+tr("cargo",page.timber(),page.rock(),page.priority()+1),x,y+68,w,SOFT);
         }
         paragraph(g,district()&&zoning==2?tr("stop_district"):tr("confirm."+a.name().toLowerCase(Locale.ROOT)),x,y+86,w,5,
@@ -449,6 +450,7 @@ public final class Planner extends PaperScreen {
     int labelWidth(String value){return font.width(value);}
     Building blueprint(){return blueprint;}
     Building ghost(){return field3d()?blueprint:null;}
+    long footings(){return page==null||!draft.equals(page.draft())?0:page.footings();}
     BlockPos problem(){return page!=null&&page.result()!=Reason.OK?page.problem():null;}
     @Override public boolean mouseClicked(double x,double y,int button){
         int a=px(x),b=py(y);
