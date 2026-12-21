@@ -26,14 +26,25 @@ final class HumanProof {
         var buyer=w.world.players().get(0);
         var market=Commerce.market(w.world);
         var line=Goods.get(3,"buy_bread");
+        market.close(buyer.getUUID());
+        h.day.visitor=null;
+        long before=h.day.visitUntil;
+        market.book.frozen.add(buyer.getUUID());
+        try{
+            var rejected=market.openResident(buyer,desk,keeper);
+            check(rejected.status()==TradeStatus.FROZEN&&market.session(buyer)==null&&
+                h.day.visitor==null&&h.day.visitUntil==before,"failed opening left a phantom customer");
+        }finally{market.book.frozen.remove(buyer.getUUID());}
         for(int replay=0;replay<2;replay++){
             var menu=market.openResident(buyer,desk,keeper);
             check(menu.status()==TradeStatus.OK,"old person can reopen market "+menu.status());
+            check(buyer.getUUID().equals(h.day.visitor),"successful visit missing");
             h.playAmbientSound();
             var bread=menu.view().rows().stream().filter(row->row.id().equals("buy_bread")).findFirst().orElseThrow();
             check(bread.left()==10&&market.book.stock.count(10,h.getUUID(),line.item())==30&&
                 market.book.sequence==1,"old stock retained without minting another batch");
             market.close(buyer.getUUID());
+            check(h.day.visitor==null,"closed visit left a phantom customer");
         }
         check(!h.canBreed()&&h.getInventory().getContainerSize()==8,"one household controller, original bag size");
         if("archiveP5Entity".equals(System.getProperty("check.phase"))){

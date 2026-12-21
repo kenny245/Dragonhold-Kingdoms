@@ -91,7 +91,7 @@ def suite(dev,qa,modern,outcomes=False):
         quiet.compile_to([ROOT/'tests/TestTarget.java'],out/'launch',libs)
         quiet.pack(out/'launch',qa/'tests.jar',True)
         java=[ROOT/'tests/forge/Household.java',HERE/'history/ForgeCheck.java']
-        if modern:java.append(HERE/'history/HumanProof.java')
+        if modern:java.extend([HERE/'history/HumanProof.java',HERE/'history/HandoverProof.java'])
         if outcomes:java.append(HERE/'history/Outcome.java')
         quiet.compile_to(java,out/'tests',[dev]+libs)
         quiet.pack(out/'tests',qa/'suite.jar')

@@ -16,8 +16,8 @@ import net.minecraft.world.level.ChunkPos;
  * receives immutable addresses, never a world, entity or live inventory.
  */
 final class HandoverCheckpoint {
-    private enum Kind { OWNER, PLAYER, RESIDENT, POST }
-    private record Probe(UUID id,long limit,Kind kind,ChunkPos chunk){}
+    enum Kind { OWNER, PLAYER, RESIDENT, POST }
+    record Probe(UUID id,long limit,Kind kind,ChunkPos chunk){}
     private CompletableFuture<Map<UUID,Long>> pending;
     private int offset;
 
@@ -45,7 +45,7 @@ final class HandoverCheckpoint {
             pending.join().forEach((id,n)->confirmed.merge(id,n,Math::max));
         pending=null;
     }
-    private static Map<UUID,Long> verify(Path root,UUID book,List<Probe> probes){
+    static Map<UUID,Long> verify(Path root,UUID book,List<Probe> probes){
         var result=new HashMap<UUID,Long>();
         Map<UUID,String> bags=null;
         for(var probe:probes)try{
