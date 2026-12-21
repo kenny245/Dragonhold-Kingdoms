@@ -7,8 +7,9 @@ import java.util.*;
 public final class Army {
     public static final int GROUPS=8, RANGE=48, WATCH_RADIUS=12;
     // Keep every pre-1.3.6 post/address intact. Above that range distinct
-    // prefixes avoid collisions with patrols, loaned guards and battle seats.
-    private static final int LEGACY_TOWNS=32, POSTS=0x01000000, SERVICE=0x02000000;
+    // prefixes avoid collisions with patrols, wanted squads, loaned guards and battle seats.
+    private static final int LEGACY_TOWNS=32, POSTS=0x01000000, SERVICE=0x02000000,
+        STATIONS=0x04000000, ESCORTS=0x05000000;
     static final int ROSTER=10+5*LandGrid.PARCELS;
     static int townPost(int town,int seat){
         return (town<=LEGACY_TOWNS?2000:POSTS)+8*town+seat;
@@ -25,6 +26,11 @@ public final class Army {
         if(post>3000&&post<=3000+LEGACY_TOWNS)return post-3000;
         return post>SERVICE+LEGACY_TOWNS&&post<=SERVICE+LandGrid.PARCELS?post-SERVICE:0;
     }
+    static int stationPost(int town,int member){return STATIONS+Expedition.SIZE*town+member;}
+    static boolean stationSlot(int slot){
+        return slot>=STATIONS&&slot<STATIONS+(LandGrid.PARCELS+1)*Expedition.SIZE;
+    }
+    static int escortPost(int town,int seat){return ESCORTS+town*4+seat;}
     public enum Task { FOLLOW, HOLD, MOVE, ATTACK, PROTECT, FORM, ENGAGE, RETREAT, RELEASE }
     public enum State {
         READY, HEARD, MARCHING, ARRIVED, BLOCKED, TIRED, WOUNDED, OUTSIDE, LAWFUL, SUMMONED,

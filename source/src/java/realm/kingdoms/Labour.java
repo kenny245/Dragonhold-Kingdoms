@@ -101,7 +101,7 @@ final class Labour {
         }
         return null;
     }
-    private static int guardKey(Town t,int i){return 4000+t.id*4+i;}
+    private static int guardKey(Town t,int i){return Army.escortPost(t.id,i);}
     private void restore(Town t,int seat,LivingEntity person){
         if(t.migrantIds[seat]!=null){
             person.setUUID(t.migrantIds[seat]);
@@ -269,12 +269,23 @@ final class Labour {
             hand.work(aim,t.name+" · "+WORK[t.made+1]+" "+t.stepPct+"%",!wait);
         }
     }
+    private BlockPos roadGround(int x,int z){
+        var p=Frontier.ground(w,x,z);
+        if(p!=null)return p;
+        for(int d=1;d<=8;d++){
+            int dx=(int)Math.round(Math.cos(d*2.4)*(d/2.0+1));
+            int dz=(int)Math.round(Math.sin(d*2.4)*(d/2.0+1));
+            p=Frontier.ground(w,x+dx,z+dz);
+            if(p!=null)return p;
+        }
+        return null;
+    }
     void road(Town t){
         if(t.stage>0||t.frozen||t.fallen()||!f.sim.active(t.occupier)||t.occupier==0&&f.sim.rebelling())return;
         float speed=(f.sim.turn-t.turns+f.sim.remainder/(float)PERIOD)/Math.max(1,t.due-t.turns);
         speed=Math.min(1,Math.max(0,speed));
         int x=Math.round(t.ax+(t.x-t.ax)*speed),z=Math.round(t.az+(t.z-t.az)*speed);
-        var p=Frontier.ground(w,x,z);
+        var p=roadGround(x,z);
         if(p==null||!f.near(p,85)||f.watch.court.response.unsafe(p))return;
         int count=t.stage==0?3:1;
         Human[] party=new Human[count];
@@ -325,7 +336,7 @@ final class Labour {
             var at=new BlockPos(x,site.waypoint().getY(),z);
             return Watch.loaded(w,at,0)&&Watch.clear(w,at)?at:null;
         }
-        return Frontier.ground(w,x,z);
+        return roadGround(x,z);
     }
     void mail(Convoys.Lane l){
         if(!l.moving())return;
@@ -358,7 +369,7 @@ final class Labour {
         double part=mission.fraction(f.sim.turn,f.sim.remainder);
         int x=(int)Math.round(mission.fromX+(mission.toX-mission.fromX)*part);
         int z=(int)Math.round(mission.fromZ+(mission.toZ-mission.fromZ)*part);
-        BlockPos a=Frontier.ground(w,x,z);
+        BlockPos a=roadGround(x,z);
         if(a==null||!f.near(a,85)||Math.max(Math.abs(x),Math.abs(z))<610)return;
         boolean back=mission.back(f.sim.turn);
         int tx=back?mission.fromX:mission.toX,tz=back?mission.fromZ:mission.toZ;
