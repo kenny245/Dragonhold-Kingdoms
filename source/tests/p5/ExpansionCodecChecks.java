@@ -1,0 +1,63 @@
+package realm.kingdoms;
+
+import java.util.*;
+import io.netty.buffer.Unpooled;
+import net.minecraft.network.FriendlyByteBuf;
+
+/** Real named Minecraft buffer, no game instance or save. */
+public final class ExpansionCodecChecks {
+    private static void same(Object sent,Object received,FriendlyByteBuf buf){
+        if(!sent.equals(received)||buf.isReadable())throw new AssertionError(sent+" -> "+received);
+        buf.clear();
+    }
+    public static void main(String[] args){
+        var b=new FriendlyByteBuf(Unpooled.buffer());
+        try{
+            int town=320,site=Justice.FRONTIER+town,post=Army.townPost(town,4);
+            var atlas=new AtlasFrames();
+            var body=new byte[2*AtlasFrames.FRAME+127];
+            new Random(136).nextBytes(body);
+            for(int start=0;start<body.length;start+=AtlasFrames.FRAME){
+                var frame=Chronicle.Report.frame(true,Expanse.Launch.READY,body,start);
+                frame.write(b);
+                var read=Chronicle.Report.read(b);
+                byte[] decoded=atlas.accept(read.size(),read.offset(),read.data());
+                if(!read.grant()||read.launch()!=Expanse.Launch.READY||b.isReadable()||
+                   (start+AtlasFrames.FRAME<body.length?decoded!=null:!Arrays.equals(decoded,body)))
+                    throw new AssertionError("atlas frame "+start);
+                b.clear();
+            }
+            var entry=new Reputation.Entry(site,Justice.CLEAR,"橙湾",Reputation.Notice.OPEN,0,0,false,false);
+            entry.write(b);same(entry,Reputation.Entry.read(b),b);
+            var options=new MarchWire.Options(0,site,-1,0,1,post,Expedition.Duty.MARCH,12,25,12,1,319);
+            var march=new MarchWire.Request(1,2,MarchWire.Action.PREVIEW,options);
+            MarchWire.write(march,b);same(march,MarchWire.read(b),b);
+            var place=new MarchWire.Place(site,Expedition.Kind.TOWN,0,40,50,"远方",10,true);
+            var ready=Expedition.Result.READY;
+            var page=new MarchWire.Page(1,2,10,options,ready,ready,null,place,null,320,List.of(place),
+                Collections.nCopies(Army.GROUPS,300),1000,5,4,5,6,7,8,0,List.of(),null,List.of());
+            MarchWire.page(page,b);same(page,MarchWire.decode(b),b);
+            var army=new MilitaryWire.Page(1,2,3,319,320,1600,1024,4,200,post,false,List.of(),
+                Collections.nCopies(Army.GROUPS,new MilitaryWire.Squad(400,300,1,0,0,false,false)),
+                Army.State.READY,0,320,1,"");
+            MilitaryWire.writePage(army,b);same(army,MilitaryWire.readPage(b),b);
+            var query=MilitaryWire.Request.view(1,false,319,-1);
+            MilitaryWire.write(query,b);same(query,MilitaryWire.read(b),b);
+            var draft=new Works.Draft(Works.Kind.HOME,1,64,2,0,2,100,0);
+            var works=new BuildingWire.Query(1,2,BuildingWire.Action.LIST,0,site,0,draft);
+            works.write(b);same(works,BuildingWire.Query.read(b),b);
+            var civic=new CivicWire.Query(5,CivicWire.Book.PEOPLE,site,1,0);
+            civic.write(b);same(civic,CivicWire.Query.read(b),b);
+            var court=new RoyalPages.Query(2,RoyalPages.Section.EVENTS,0,1,-1,0);
+            var milestone=new RoyalPages.Milestone(1,10,town,-1,"橙湾",0,Annals.Kind.TOWN,true);
+            var history=new RoyalPages.History(false,List.of(1),1,List.of(),List.of(milestone));
+            var events=new RoyalPages.Page(court,1,10,true,null,history);
+            RoyalWire.write(events,b);same(events,RoyalWire.read(b),b);
+            var trade=new TradeView(1,2,true,site,"橙湾","",0,0,0,1,0,0,0,0,0,TradeStatus.OK,0,List.of(),List.of(),List.of());
+            trade.write(b);same(trade,TradeView.read(b),b);
+            var talk=new ParleyWire.Page(1,2,0,3,new UUID(0,1),0,site,"橙湾",ParleyWire.Reply.values()[0],"",0,0,0,0,0);
+            talk.write(b);same(talk,ParleyWire.Page.read(b),b);
+            System.out.println("Expansion codecs PASS: three frames, site "+site+", guard "+post+", 320 pages");
+        }finally{b.release();}
+    }
+}

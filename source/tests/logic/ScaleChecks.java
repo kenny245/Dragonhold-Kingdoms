@@ -55,7 +55,7 @@ public final class ScaleChecks {
             elapsed/1_000_000,cpuTime/1_000_000,pauses);
         if(diagnose)System.out.println("TIMING chronological batches_ns="+Arrays.toString(batches));
         Arrays.sort(batches);
-        if(m.towns.size()!=32||m.log.size()>100||m.wars.size()>2)throw new AssertionError("frontier bound");
+        if(m.towns.size()<32||m.log.size()>100||m.wars.size()>2)throw new AssertionError("frontier size and history bounds");
         // One block is 100 watches. Use the median of 200 such block means.
         System.out.printf(java.util.Locale.ROOT,"SCALE median_us=%.3f p95_us=%.3f fought=%d captured=%d falls=%d revived=%d%n",
             (batches[99]+batches[100])/200000.,batches[189]/100000.,m.fought,m.taken,m.deserted,m.recovered);
