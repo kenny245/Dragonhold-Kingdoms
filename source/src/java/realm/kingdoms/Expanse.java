@@ -101,6 +101,8 @@ public final class Expanse {
         int h=r.id;
         r.extinct=turn+1;r.exile=r.liberation=r.fallenPosts=0;
         for(int other=0;other<8;other++)if(other!=h)standDown(h,other);
+        for(var e:army.marches)if(e.house==h)e.withdraw(this,Expedition.Result.PEACE);
+        for(var lane:convoys.lanes)if(lane.from==h||lane.to==h)Convoys.advance(this,lane,false);
         for(var j:List.copyOf(journeys))if(j.house==h||j.supplier==h&&j.load<0){
             freight(j,town(j.base),"因王国覆灭撤离，注销未入库货物 "+Math.max(0,j.load-j.signed));
             journeys.remove(j);
@@ -147,7 +149,7 @@ public final class Expanse {
     }
     void reconcile(boolean war){
         for(int h=1;h<8;h++)reconcile(realms[h],war);
-        Expedition.prune(this);
+        if(!army.marches.isEmpty())Expedition.prune(this);
     }
 
     public Diplomacy.Relation relation(int a,int b){return diplomacy.relation(a,b);}
@@ -698,7 +700,7 @@ public final class Expanse {
     }
     /** A charter controls departures, never the existence of a settlement. */
     public boolean active(int house){
-        return house>0&&!dead(house)||house==0&&(charter||realms[0].launches>0||count(0)>0);
+        return house>0&&house<8&&!dead(house)||house==0&&(charter||realms[0].launches>0||count(0)>0);
     }
     public boolean departures(int house){return house>0&&house<8&&!held(house*3)||house==0&&charter&&accepts();}
     private void assign(Survey world,Town t,Survey.Discovery d,int owner){

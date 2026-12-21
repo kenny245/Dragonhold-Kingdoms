@@ -53,16 +53,16 @@ public final class Building {
                 case GRANARY->put(side,1,0,BARREL.defaultBlockState(),true);
                 case MILL->add(side,1,0,SMOKER);
                 case CROFT->{
-                    add(side,1,0,COMPOSTER);
                     add(side,1,-1,HAY_BLOCK);
+                    add(side,1,0,COMPOSTER);
                 }
                 case WOODLOT->{
-                    add(side,1,0,FLETCHING_TABLE);
                     add(side,1,-1,SPRUCE_LOG);
+                    add(side,1,0,FLETCHING_TABLE);
                 }
                 case QUARRY->{
-                    add(side,1,0,STONECUTTER);
                     add(side,1,-1,ANDESITE);
+                    add(side,1,0,STONECUTTER);
                 }
                 case MARKET->add(side,1,0,COMPOSTER);
                 case SMITH->add(side,1,0,SMITHING_TABLE);

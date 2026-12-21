@@ -37,6 +37,23 @@ final class Capitals {
     private static BlockPos court(Site s){
         return s.districts()?CityPlan.of(s).first("court").feet(s):s.at(0,1,s.approach()-9);
     }
+    void guide(ServerPlayer p,int h){
+        if(h<1||h>7||f.sim.held(3*h))return;
+        for(var site:f.watch.chart.sites)if(site.house()==h&&site.type()==Site.CAPITAL){
+            if((f.watch.book.visited()&(1L<<site.key()))==0)return;
+            p.displayClientMessage(Component.literal("§6围城 · §f可派军围攻王都，或击败全部城防岗后，在王宫 "+
+                court(site).toShortString()+" 附近驻守 15 秒。"),false);
+            return;
+        }
+    }
+    private String nextPost(Site site){
+        int i=0;
+        for(var post:Blueprint.forSite(site).posts){
+            if(!defeated(site.house(),site.key()*20+i++))
+                return site.at(post.x(),post.floor()+1,post.z()).toShortString();
+        }
+        return "—";
+    }
     void tick(long now){
         if(now%20!=0)return;
         if(last!=now-20)progress=0;
@@ -60,17 +77,16 @@ final class Capitals {
             if(!f.watch.landmarks.status(site).valid())continue;
             int left=strength(h);
             if(left>0){
-                ruler.displayClientMessage(Component.literal("§6王宫 · 尚有 "+left+" 处守军，击破后在此驻守 15 秒"),true);
+                ruler.displayClientMessage(Component.literal("§6王宫 · 尚有 "+left+" 处守军 · 下一岗 "+nextPost(site)),true);
                 continue;
             }
             if(march!=null&&march.stage==Expedition.Stage.CONTACT){
                 ruler.displayClientMessage(Component.literal("§6围城军正在接管王都"),true);continue;
             }
             claiming=true;
-            if(occupying!=h){occupying=h;progress=0;}
-            progress++;
-            ruler.displayClientMessage(Component.literal("§6占领王宫 · "+progress+" / 15 秒"),true);
-            if(progress>=15&&f.sim.captureCapital(h)){
+            if(occupying!=h||progress==0){occupying=h;progress=1;}else progress++;
+            ruler.displayClientMessage(Component.literal("§6占领王宫 · "+(progress-1)+" / 15 秒"),true);
+            if(progress>15&&f.sim.captureCapital(h)){
                 progress=0;Expedition.prune(f.sim);report();
             }
         }

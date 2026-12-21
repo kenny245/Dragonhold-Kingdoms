@@ -356,6 +356,10 @@ public final class Planner extends PaperScreen {
             if(draft.parent()==0&&draft.kind()!=Kind.ROAD)button(g,315,201,210,tr("expand"),()->reopen(true));
             button(g,315,232,101,tr("remove"),()->request(Action.REMOVE,0));
             button(g,420,232,105,tr("retire"),()->request(Action.RETIRE,0));return;
+        }else if(phase==Phase.REMOVING){
+            button(g,315,201,101,tr(page.paused()?"resume":"pause"),()->request(page.paused()?Action.RESUME:Action.PAUSE,0));
+            button(g,420,201,105,tr("priority"),()->request(Action.PRIORITY,(page.priority()+1)%3));
+            button(g,315,232,210,tr("retire"),()->request(Action.RETIRE,0));return;
         }else if(phase!=Phase.CANCELLED&&phase!=Phase.REMOVED&&phase!=Phase.LOST){
             button(g,315,201,101,tr(page.paused()?"resume":"pause"),()->request(page.paused()?Action.RESUME:Action.PAUSE,0));
             button(g,420,201,105,tr("priority"),()->request(Action.PRIORITY,(page.priority()+1)%3));
