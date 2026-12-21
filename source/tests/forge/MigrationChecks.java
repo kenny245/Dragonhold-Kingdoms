@@ -150,9 +150,9 @@ final class MigrationChecks extends Migrants {
     }
     private void bounds()throws Exception{
         start();march();
-        // Stress the 32-charter cap with previously seen but now distant parties.
-        // No tickets, server ticks or entity simulation are used for these 31.
-        for(int i=2;i<=Expanse.LIMIT;i++){
+        // Cross the old 32-charter boundary with previously seen but now distant parties.
+        // No tickets, server ticks or entity simulation are used for these 63.
+        for(int i=2;i<=64;i++){
             var t=new Expanse.Town();t.id=i;t.stage=0;t.residents=4;t.name="远方"+i;
             t.x=1056+(i-2)%8*192;t.z=992+(i-2)/8*192;t.ax=t.x-16;t.az=t.z;
             t.builder=t.occupier=i%8;t.turns=x.m.turn;t.due=x.m.turn+3;
@@ -160,7 +160,7 @@ final class MigrationChecks extends Migrants {
             x.m.towns.add(t);
         }
         x.m.validate();var view=x.visible();
-        ok(view.towns.size()==Expanse.LIMIT,"full map");
+        ok(view.towns.size()==64,"full map");
         var before=survivors();int chunks=x.w.getChunkSource().getLoadedChunksCount();
         x.f.ledger.setDirty(false);
         for(var t:x.m.towns)if(t.id>1)x.f.workers.road(t);
@@ -172,8 +172,8 @@ final class MigrationChecks extends Migrants {
         delegates().get(1).setHealth(11.5f);x.f.checkMarches();
         ok(x.f.ledger.isDirty()&&x.town.migrantHealth[1]==11.5f,"real change recorded");
         x.saveAndReturn();show();
-        ok(delegates().get(1).getHealth()==11.5f&&x.m.town(32).migrantHealth[5]==13,"local and remote wounds preserved");
-        say("CP4 stress 32 charters, 20000 roster checks "+elapsed/1000000+" ms, no idle writes or extra chunks");
+        ok(delegates().get(1).getHealth()==11.5f&&x.m.town(64).migrantHealth[5]==13,"local and remote wounds preserved");
+        say("CP4 stress 64 charters, 20000 roster checks "+elapsed/1000000+" ms, no idle writes or extra chunks");
     }
     private void empty()throws Exception{
         start();march();wipe();for(var r:guards())fatal(r);

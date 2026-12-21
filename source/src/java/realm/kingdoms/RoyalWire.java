@@ -17,7 +17,7 @@ public final class RoyalWire {
     private RoyalWire(){}
     static final int LIMIT=4096;
     private static final SimpleChannel BUS=NetworkRegistry.newSimpleChannel(
-        ResourceLocation.tryParse(Kingdoms.ID+":royal"),()->"3","3"::equals,"3"::equals);
+        ResourceLocation.tryParse(Kingdoms.ID+":royal"),()->"4","4"::equals,"4"::equals);
     record Signature(long id,long token,Action action){}
     private record Close(long id){}
 
@@ -145,7 +145,7 @@ public final class RoyalWire {
             }
             b.writeByte(h.events().size());
             for(var e:h.events()){
-                b.writeInt(e.dynasty()).writeInt(e.at()).writeByte(e.site()).writeByte(e.other());
+                b.writeInt(e.dynasty()).writeInt(e.at()).writeInt(e.site()).writeByte(e.other());
                 name(b,e.name());
                 b.writeInt(e.value()).writeByte(e.kind().ordinal()).writeBoolean(e.active());
             }
@@ -167,7 +167,7 @@ public final class RoyalWire {
         Content content=switch(q.section()){
             case THRONE->new Throne(flag(b),number(b),number(b),number(b),number(b),
                 flag(b)?value(b,Annals.Accession.values()):null,name(b),name(b),number(b),name(b),
-                count(b,100),count(b,Expanse.CAP+3),count(b,Expanse.CAP+3));
+                count(b,100),count(b,Peerage.STAFF+1),count(b,Peerage.STAFF+1));
             case TREATIES->treaties(q,b);
             case REIGNS,EVENTS->history(q,b);
             case DIGEST->{
@@ -214,9 +214,9 @@ public final class RoyalWire {
         int events=count(b,q.section()==Section.EVENTS?ROWS:0);
         var lines=new ArrayList<Milestone>();
         for(int i=0;i<events;i++){
-            var e=new Milestone(number(b),number(b),count(b,Expanse.LIMIT),b.readByte(),name(b),number(b),
+            var e=new Milestone(number(b),number(b),number(b),b.readByte(),name(b),number(b),
                 value(b,Annals.Kind.values()),flag(b));
-            require(e.other()>=-1&&e.other()<8&&e.other()!=q.house());
+            require(e.site()<=LandGrid.PARCELS&&e.other()>=-1&&e.other()<8&&e.other()!=q.house());
             lines.add(e);
         }
         return new History(legacy,List.copyOf(dynasties),pages,List.copyOf(list),List.copyOf(lines));

@@ -152,9 +152,9 @@ public final class FrontierChecks {
         many=copy(many);
         var settled=new Provisioning(many,geo);
         while(many.turn<1000){settled.deliver(many);many.advance(geo,k->false,false);}
-        ok(many.realms[0].launches==4&&many.towns.stream().filter(a->a.builder==0&&a.stage==6&&!a.frozen).count()==4,
+        ok(many.realms[0].launches>4&&many.towns.stream().filter(a->a.builder==0&&a.stage==6&&!a.frozen).count()>=4,
             "1000 watches: original team recovers, other teams continue");
-        System.out.println("Fix2 original charter resumed, protected alternatives skipped, all four orange towns at rank 6 PASS");
+        System.out.println("Fix2 original charter resumed, protected alternatives skipped, multiple orange towns at rank 6 PASS");
     }
     static void oldCentre(){
         for(int edge:new int[]{0,1280,1408,1536,2048,3328,4096}){
@@ -178,7 +178,7 @@ public final class FrontierChecks {
             var supply=new Provisioning(m,geo);
             while(m.turn<1000){supply.deliver(m);m.advance(geo,used::get,true);}
             m=copy(m);
-            ok(m.realms[0].launches==(edge>3200?0:CAP)&&m.towns.stream().noneMatch(t->used.get(t.tile())),
+            ok((edge>3200?m.realms[0].launches==0:m.realms[0].launches>=4)&&m.towns.stream().noneMatch(t->used.get(t.tile())),
                 "after 1000 watches and reload, old centre "+edge);
             System.out.println("Old centre ±"+edge+" launches="+m.realms[0].launches+" towns="+m.towns.size());
         }
@@ -213,7 +213,7 @@ public final class FrontierChecks {
         s=copy(s);
         var supply=new Provisioning(s,geo);
         while(s.turn<1000){supply.deliver(s);s.advance(geo,x->false,true);s.validate();}
-        ok(s.realms[0].launches==4&&s.town(1).frozen,"saved first camp no longer vetoes the kingdom");
+        ok(s.realms[0].launches>4&&s.town(1).frozen,"saved first camp no longer vetoes the kingdom");
         System.out.println("frozen camp at round 1000 launches "+s.realms[0].launches);
     }
     static Expanse caravan(){
@@ -265,7 +265,7 @@ public final class FrontierChecks {
         ok(m.town(1).stage>1&&m.realms[0].launches==1&&m.journeys.stream().noneMatch(j->j.house==0),"settle already departed wave, no new orange departures");
         var resupply=new Provisioning(m,geo);
         m.permit(true);for(int i=0;i<80;i++){resupply.deliver(m);m.advance(geo,x->false,true);}
-        ok(m.realms[0].launches>1&&m.realms[0].launches<=CAP,"resume normally");
+        ok(m.realms[0].launches>1,"resume normally");
     }
     static void stores(){
         for(int role=1;role<=4;role++){
@@ -500,7 +500,7 @@ public final class FrontierChecks {
             }
         }
         System.out.printf("P5 long towns=%d wars=%d fought=%d halted=%d%n",plain.towns.size(),plain.wars.size(),plain.fought,plain.withdrawn);
-        ok(plain.towns.size()<=32&&plain.wars.size()<=2&&plain.log.size()<=100&&plain.withdrawn>0,"bounded long run");
+        ok(plain.towns.size()>32&&plain.wars.size()<=2&&plain.log.size()<=100&&plain.withdrawn>0,"bounded long run");
         System.out.printf("ENDURANCE 20000 rounds snapshots=%d peakState=%d towns=%d fought=%d halted=%d paid=%d lost=%d%n",
                 snapshots,peak,plain.towns.size(),plain.fought,plain.withdrawn,
                 Arrays.stream(plain.realms).mapToInt(x->x.missions).sum(),Arrays.stream(plain.realms).mapToInt(x->x.lostCrews).sum());
@@ -520,7 +520,7 @@ public final class FrontierChecks {
             r.grain=grain;int home=r.home;r.home=17;
             ok(m.preview(geo,k->false)==Launch.PEOPLE&&!m.send(geo,r,k->false),"short of households");
             r.home=home;r.next=m.turn+1;ok(m.preview(geo,k->false)==Launch.WAIT,"cooldown");
-            r.next=m.turn;r.launches=CAP;ok(m.preview(geo,k->false)==Launch.LIMIT_REACHED,"cap");r.launches=0;
+            r.next=m.turn;r.launches=4;ok(m.preview(geo,k->false)==Launch.READY,"fifth charter");r.launches=0;
             m.govern(99,true);ok(m.charter&&!m.accepts()&&m.preview(geo,k->false)==Launch.BLOCKED,"already signed in revolt");
             ok(!m.send(geo,r,k->false),"cannot leave during revolt");m.permit(false);ok(!m.charter,"pause while revolting");
         }
@@ -533,7 +533,7 @@ public final class FrontierChecks {
         var trip=caravan();trip.govern(12,false);trip.permit(false);
         trip.advance(geo,k->false,false);trip.advance(geo,k->false,false);
         ok(trip.realms[0].received==20,"existing shipment still settles");
-        System.out.println("CP8 signature, current order, funds, households, cap, site, cooldown, pause and existing routes PASS");
+        System.out.println("CP8 signature, current order, funds, households, fifth charter, site, cooldown, pause and existing routes PASS");
     }
     public static void main(String[] args)throws Exception{
         geo=OldBehaviour.survey();

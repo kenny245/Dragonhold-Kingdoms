@@ -7,7 +7,7 @@ import java.util.function.IntPredicate;
  * historical news is taken only from the newly appended part of the annals. */
 public final class CourtPost {
     private CourtPost(){}
-    public static final int RECENT=24, MAX_OPEN=Expanse.LIMIT*3+3, MAX_TEXT=192;
+    public static final int RECENT=24, MAX_OPEN=LandGrid.PARCELS*3+3, MAX_TEXT=192;
     public enum Kind {
         REVOLT, ALARM, WRIT, APPEAL, HUNGER, LOW, MUSTER, DEFIANCE, TIMBER, STONE, CRISIS,
         REPORT, WORKS, TREASURY;

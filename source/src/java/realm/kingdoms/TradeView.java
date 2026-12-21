@@ -51,7 +51,7 @@ public record TradeView(long session,long token,boolean opening,int site,String 
         }
     }
     public TradeView {
-        if(session==0||token==0||site<0||site>255||owner<0||owner>10||origin<0||origin>10||
+        if(session==0||token==0||site<0||site>Justice.LAST_SITE||owner<0||owner>10||origin<0||origin>10||
             label.length()>40||keeper.length()>64||services<0||services>Goods.ALL||turn<0||turn>=Long.MAX_VALUE/2||
             wallet<0||wallet>23_040_000||excluded<0||excluded>Wallet.SIZE||score< -100||score>100||
             reputation< -20||reputation>24||tariff<0||tariff>10_000||rows.size()>MAX_ROWS||routes.size()>7||
@@ -77,7 +77,7 @@ public record TradeView(long session,long token,boolean opening,int site,String 
     public void talk(){if(!chart())BUS.sendToServer(new Request(session,token,TALK,0));}
     public void close(){if(!chart())BUS.sendToServer(new Request(session,token,CLOSE,0));}
     static final SimpleChannel BUS=NetworkRegistry.newSimpleChannel(
-        ResourceLocation.tryParse(Kingdoms.ID+":trade"),()->"7","7"::equals,"7"::equals);
+        ResourceLocation.tryParse(Kingdoms.ID+":trade"),()->"8","8"::equals,"8"::equals);
     public static volatile TradeView incoming;
     static void register(){
         Coffer.register();
@@ -104,7 +104,7 @@ public record TradeView(long session,long token,boolean opening,int site,String 
     void write(FriendlyByteBuf b){
         int start=b.writerIndex();
         b.writeLong(session);b.writeLong(token);b.writeBoolean(opening);
-        b.writeByte(site);b.writeUtf(label,40);b.writeUtf(keeper,64);b.writeByte(owner);b.writeByte(origin);b.writeInt(services);
+        b.writeInt(site);b.writeUtf(label,40);b.writeUtf(keeper,64);b.writeByte(owner);b.writeByte(origin);b.writeInt(services);
         b.writeLong(turn);b.writeLong(wallet);b.writeByte(excluded);b.writeByte(score);b.writeByte(reputation);
         b.writeShort(tariff);b.writeByte(status.ordinal());b.writeShort(missing);b.writeByte(rows.size());
         for(var r:rows){
@@ -127,7 +127,7 @@ public record TradeView(long session,long token,boolean opening,int site,String 
     static TradeView read(FriendlyByteBuf b){
         if(b.readableBytes()>MAX_BYTES)throw new IllegalArgumentException("Shop packet too large");
         long session=b.readLong(),token=b.readLong();boolean opening=flag(b);
-        int site=b.readUnsignedByte();String label=b.readUtf(40),keeper=b.readUtf(64);
+        int site=b.readInt();String label=b.readUtf(40),keeper=b.readUtf(64);
         int owner=b.readUnsignedByte(),origin=b.readUnsignedByte(),services=b.readInt();
         long turn=b.readLong(),wallet=b.readLong();
         int ignored=b.readUnsignedByte(),score=b.readByte(),reputation=b.readByte(),tariff=b.readUnsignedShort();

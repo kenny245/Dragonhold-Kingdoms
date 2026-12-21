@@ -79,13 +79,13 @@ final class Harvest {
         for(int n:book.quarried.values())if(n<1||n>8)throw new IllegalStateException("Unknown quarry reserve");
         for(int kind:book.empty.values())if(Fields.seed(kind)==0)throw new IllegalStateException("Unknown seed");
         for(var load:book.carriers.values()){
-            if(load==null||load.site<0||load.site>255||load.house<0||load.house>7||load.step<0||load.step>SOW||
+            if(load==null||load.site<0||load.site>Justice.LAST_SITE||load.house<0||load.house>7||load.step<0||load.step>SOW||
                 load.ticket<=0||load.ticket>=book.next||load.goods.length!=GOODS||load.goods[0]!=0||load.goods[4]!=0)
                 throw new IllegalStateException("Unknown production task");
             for(int n:load.goods)if(n<0||n>64)throw new IllegalStateException("Invalid cargo");
         }
         var sites=new HashSet<UUID>();
-        for(var p:book.stalls)if(p.id<=0||p.id>=book.next||p.site<0||p.site>255||!sites.add(p.keeper)||p.keeper==null||
+        for(var p:book.stalls)if(p.id<=0||p.id>=book.next||p.site<0||p.site>Justice.LAST_SITE||!sites.add(p.keeper)||p.keeper==null||
             p.house<0||p.house>=8||p.units<1||p.units>64)throw new IllegalStateException("Invalid bakery shipment");
         book.durable=book.next-1;
         return book;

@@ -8,7 +8,7 @@ import static realm.kingdoms.Survey.*;
 public final class Expanse {
     public static final int OPEN=0,DRAGON=1,OBSTRUCTED=2,PRIVATE=3,ALARM=4,SIEGE=5,CREW=6,TERRAIN=7,UNLOADED=8,INVALID_WORK=9,UNCERTAIN=10;
     public static final String UNCERTAIN_REASON="保护记录不足，暂无法核实";
-    public static final int PERIOD=1200, DAY=20, CAP=4, LIMIT=32, FIRST_EDITION=2,
+    public static final int PERIOD=1200, DAY=20, FIRST_EDITION=2,
         GOVERNMENT_EDITION=20, ARMY_EDITION=21, EDITION=23;
     public static final String[] RANK={"移民队","营地","农庄","工坊","村镇","关寨","城堡"};
     public static final String[] WORK={"移民抵达","设营","垦田","建工坊","筑民居","修城防","建城堡"};
@@ -740,12 +740,12 @@ public final class Expanse {
             if(free)break;
             tries++;
         }while(tries<50);
-        if(t.stage<1||t.name.isEmpty())t.name=candidate;
+        if(t.stage<1||t.name.isEmpty())t.name=tries<50?candidate:candidate+"·"+t.id;
         t.relocating=false;t.reason="";
         realms[owner].explored+=t.examined;
     }
     public enum Launch {
-        UNSIGNED("尚不能出发"), BLOCKED("暂停新派遣"), LIMIT_REACHED("开拓名额已满"), WAIT("等候下轮派遣"),
+        UNSIGNED("尚不能出发"), BLOCKED("暂停新派遣"), WAIT("等候下轮派遣"),
         SUPPLIES("王库物资不足"), PEOPLE("王都人口不足"), PREVIOUS("前队尚未立稳"),
         NO_SITE("补给范围内暂无可用新地"), READY("已具备出发条件"), SCOUTING("正在勘测，找到新地后自动出发");
         public final String label;
@@ -754,7 +754,6 @@ public final class Expanse {
     private Launch preparation(Realm r){return preparation(r,false);}
     private Launch preparation(Realm r,boolean signed){
         if(!departures(r.id)&&!(signed&&r.id==0&&accepts()))return r.id==0&&!charter&&!signed?Launch.UNSIGNED:Launch.BLOCKED;
-        if(r.launches>=CAP||towns.size()>=LIMIT)return Launch.LIMIT_REACHED;
         if(turn<r.next)return Launch.WAIT;
         if(!r.fund(1))return Launch.SUPPLIES;
         if(r.home<18)return Launch.PEOPLE;
@@ -963,7 +962,7 @@ public final class Expanse {
             int chosen=-1,best=-100000;
             for(Hub h:geo.hubs)if(h.house()<8&&h.type()==0&&active(h.house())&&!held(h.house()*3)&&(h.house()!=0||accepts())){
                 Realm q=realms[h.house()];
-                if(q.grain<46||q.wood<36||q.stone<26||q.home<20||count(q.id)>6)continue;
+                if(q.grain<46||q.wood<36||q.stone<26||q.home<20)continue;
                 if(q.id==0&&t.builder!=0||q.id!=0&&t.builder==0)continue;
                 int d=dist(h.x(),h.z(),t.x,t.z);
                 int score=(q.id==t.builder?300:0)-d+q.grain+q.wood;
@@ -1076,7 +1075,7 @@ public final class Expanse {
             Realm r=realms[a];
             if(held(a*3))continue;
             int free=r.men-army.mobilized(a);
-            if(r.peace>turn||free<9||r.grain<34||r.treasury<9||count(a)>6)continue;
+            if(r.peace>turn||free<9||r.grain<34||r.treasury<9)continue;
             int ax=0,az=0,best=24,range=0;
             Town target=null;
             for(Town victim:towns){
@@ -1354,7 +1353,7 @@ public final class Expanse {
     }
     public void validate(){
         if(steward==null||!steward.valid(turn))throw new IllegalStateException("Invalid public works mandate");
-        if(edition<FIRST_EDITION||edition>EDITION||turn<0||remainder<0||towns.size()>LIMIT||realms.length!=8||wars.size()>2||log.size()>100||journeys.size()>8)throw new IllegalStateException("Unexpected frontier ledger");
+        if(edition<FIRST_EDITION||edition>EDITION||turn<0||remainder<0||towns.size()>LandGrid.PARCELS||realms.length!=8||wars.size()>2||log.size()>100||journeys.size()>8)throw new IllegalStateException("Unexpected frontier ledger");
         for(int key:rejected)if(!LandGrid.valid(key)||!continent&&key>=LandGrid.TILES)
             throw new IllegalStateException("Invalid rejected parcel");
         Set<Integer> unique=new HashSet<>();
@@ -1412,7 +1411,7 @@ public final class Expanse {
         }
         for(int i=0;i<realms.length;i++){
             Realm r=realms[i];
-            if(r==null||!r.valid()||r.outfarm==null||!r.outfarm.valid(i,turn)||r.id!=i||r.launches<0||r.launches>CAP||r.men<0||r.treasury<0||r.delivery==null||
+            if(r==null||!r.valid()||r.outfarm==null||!r.outfarm.valid(i,turn)||r.id!=i||r.launches<0||r.launches>towns.size()||r.men<0||r.treasury<0||r.delivery==null||
                 Math.min(r.grain,Math.min(r.wood,r.stone))<0)throw new IllegalStateException("Economy "+i);
             if(r.capitalLost<0||r.capitalLost>turn+1||r.extinct<0||r.extinct>turn+1||
                 r.liberation<0||r.liberation>DAY||r.sovereigntyRevision<0||(r.fallenPosts&~0xfffff)!=0||

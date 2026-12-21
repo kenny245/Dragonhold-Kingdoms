@@ -12,7 +12,7 @@ import net.minecraftforge.network.simple.SimpleChannel;
  * Requests carry the displayed decision, never an issuer or a balance. */
 public final class Chronicle {
     private static final SimpleChannel BUS=NetworkRegistry.newSimpleChannel(
-            ResourceLocation.tryParse(Kingdoms.ID+":frontier"),()->"16","16"::equals,"16"::equals);
+            ResourceLocation.tryParse(Kingdoms.ID+":frontier"),()->"17","17"::equals,"17"::equals);
     // Mail is connection-scoped. Do not clear it when the atlas unloads in another dimension.
     public static final CourtPost.Inbox mail=new CourtPost.Inbox();
     public static volatile Expanse current;
@@ -45,12 +45,19 @@ public final class Chronicle {
             return switch(f.getName()){case "preserve","rejected","clock","spent","cursor","effects","people","vitality","lastAt","nextFamily","claimUntil","cargoX","cargoY","cargoZ","migrantIds","migrantHealth"->true;default->false;};
         }
     }).create();
-    record Report(boolean grant,Expanse.Launch launch,byte[] data){
+    private static final AtlasFrames incoming=new AtlasFrames();
+    public static void resetAtlas(){incoming.reset();current=null;}
+    record Report(boolean grant,Expanse.Launch launch,byte[] data,int size,int offset){
+        static Report frame(boolean grant,Expanse.Launch launch,byte[] snapshot,int offset){
+            return new Report(grant,launch,AtlasFrames.pack(snapshot,offset),snapshot.length,offset);
+        }
         void write(FriendlyByteBuf buf){
-            buf.writeBoolean(grant);buf.writeEnum(launch);buf.writeByteArray(data);
+            buf.writeBoolean(grant);buf.writeEnum(launch);buf.writeInt(size);buf.writeInt(offset);buf.writeByteArray(data);
         }
         static Report read(FriendlyByteBuf buf){
-            return new Report(buf.readBoolean(),buf.readEnum(Expanse.Launch.class),buf.readByteArray(140000));
+            boolean grant=buf.readBoolean();var launch=buf.readEnum(Expanse.Launch.class);
+            int size=buf.readInt(),offset=buf.readInt();
+            return new Report(grant,launch,buf.readByteArray(AtlasFrames.PACKED),size,offset);
         }
     }
     private record Permit(boolean granted){}
@@ -66,8 +73,10 @@ public final class Chronicle {
                  var net=ctx.get();
                  net.enqueueWork(()->{
                      if(!net.getNetworkManager().isConnected())return;
-                     Expanse exp=decode(p.data);
-                     if(exp.realms.length!=8||exp.towns.size()>Expanse.LIMIT||exp.log.size()>100||exp.wars.size()>2)return;
+                     byte[] snapshot=incoming.accept(p.size,p.offset,p.data);
+                     if(snapshot==null)return;
+                     Expanse exp=decode(snapshot);
+                     if(exp.realms.length!=8||exp.towns.size()>LandGrid.PARCELS||exp.log.size()>100||exp.wars.size()>2)return;
                      owner=p.grant;launch=p.launch;current=exp;
                  });
                  net.setPacketHandled(true);
@@ -119,12 +128,12 @@ public final class Chronicle {
     }
     private static List<CourtPost.Letter> letters(FriendlyByteBuf buf,int limit){
         int count=buf.readVarInt();
-        if(count<0||count>limit)throw new IllegalArgumentException("Too many dispatches");
+        if(count<0||count>limit||count>buf.readableBytes()/5)throw new IllegalArgumentException("Too many dispatches");
         var result=new ArrayList<CourtPost.Letter>(count);
         for(int i=0;i<count;i++){
             var kind=buf.readEnum(CourtPost.Kind.class);
             int town=buf.readVarInt(),stamp=buf.readVarInt();
-            if(town<0||town>Expanse.LIMIT||stamp<0)throw new IllegalArgumentException("Invalid dispatch");
+            if(town<0||town>LandGrid.PARCELS||stamp<0)throw new IllegalArgumentException("Invalid dispatch");
             result.add(new CourtPost.Letter(kind,town,stamp,buf.readUtf(48),buf.readUtf(CourtPost.MAX_TEXT)));
         }
         return result;
@@ -143,13 +152,17 @@ public final class Chronicle {
         return report;
     }
     static byte[] view(Expanse sim){return VIEW.toJson(sim).getBytes(StandardCharsets.UTF_8);}
-    static Report report(ServerPlayer player,Frontier f){
+    record Snapshot(boolean grant,Expanse.Launch launch,byte[] data){}
+    static Snapshot report(ServerPlayer player,Frontier f){
         boolean allowed=f.allowed(player);
         var status=allowed?f.sim.preview(f.geo,f.ledger::reserved):Expanse.Launch.UNSIGNED;
-        return new Report(allowed,status,view(f.sim));
+        return new Snapshot(allowed,status,view(f.sim));
     }
     static void send(ServerPlayer player,Frontier f){
-        BUS.send(PacketDistributor.PLAYER.with(()->player),report(player,f));
+        var snapshot=report(player,f);
+        var recipient=PacketDistributor.PLAYER.with(()->player);
+        for(int offset=0;offset<snapshot.data.length;offset+=AtlasFrames.FRAME)
+            BUS.send(recipient,Report.frame(snapshot.grant,snapshot.launch,snapshot.data,offset));
     }
     private record Delegation(int revision,int mode,int scope,int mask,int budget){}
     public static void delegate(int revision,int mode,int scope,int mask,int budget){

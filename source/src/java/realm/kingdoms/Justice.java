@@ -8,7 +8,8 @@ import java.util.*;
  * are deliberately separate. Forwarding a seal can never sentence a player twice.
  */
 public final class Justice {
-    public static final int EDITION=2, FLAGS=10, FRONTIER=128;
+    public static final int EDITION=2, FLAGS=10, FRONTIER=LandGrid.FRONTIER;
+    static final int LAST_SITE=LandGrid.LAST_SITE;
     public static final int CLEAR=0, OBSERVE=1, REFUSE=2, EXPEL=3, WANTED=4;
     public static final int MINUTE=1200, COST=8, MAX_DEBT=12, PEACE_TICKS=300;
     public static int gemCost(int debt){return COST+4*Math.max(0,debt-1);}
@@ -423,7 +424,7 @@ public final class Justice {
             var f=row.getValue();
             if(!realm(row.getKey())||f==null||f.cause==null||f.where==null||f.grace==null||f.felony==null||
                    f.history.contains(null)||f.helped.containsValue(null)||f.debt<0||f.debt>MAX_DEBT||
-               f.loyalty<0||f.loyalty>100||f.seals.size()>64||f.history.size()>8||f.helped.size()>24)
+               f.loyalty<0||f.loyalty>100||f.seals.size()>LAST_SITE+1||f.history.size()>8||f.helped.size()>24)
                 throw new IllegalStateException("Invalid court ledger");
             for(var seal:f.seals.values())if(seal==null||seal.points<0||seal.points>100||seal.writ<0)
                 throw new IllegalStateException("Invalid local seal");

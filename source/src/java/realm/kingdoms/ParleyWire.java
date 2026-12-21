@@ -16,7 +16,7 @@ public final class ParleyWire {
     private ParleyWire(){}
     // The old villager carried an extra synced counter before occupation.
     // Reject mixed entity layouts at login, before a citizen is tracked.
-    private static final String PROTOCOL="3";
+    private static final String PROTOCOL="4";
     private static final SimpleChannel BUS=NetworkRegistry.newSimpleChannel(
         ResourceLocation.tryParse(Kingdoms.ID+":parley"),()->PROTOCOL,PROTOCOL::equals,PROTOCOL::equals);
     public enum Act { LOOK,CLOSE,WORK,NEWS,CHAT,COMFORT,PRAISE,SCOLD,GIFT,SWAP,HEAL,REWARD,ENLIST,DISMISS,CONFIRM,SHOP,FAMILY,HELP }
@@ -43,7 +43,7 @@ public final class ParleyWire {
     public record Page(long session,long token,long from,int entity,UUID person,int flags,int site,String place,
                        Reply reply,String story,int given,int count,int received,long wallet,long receipt) {
         public Page {
-            require(session!=0&&token!=0&&person!=null&&flags>=0&&flags<32&&site>=-1&&site<=255);
+            require(session!=0&&token!=0&&person!=null&&flags>=0&&flags<32&&site>=-1&&site<=Justice.LAST_SITE);
             require(place.length()<=48&&story.length()<=200&&given>=0&&received>=0&&count>=0&&count<=64);
             require(wallet>=0&&wallet<=23_040_000&&receipt>=0);
         }
@@ -52,7 +52,7 @@ public final class ParleyWire {
         void write(FriendlyByteBuf b){
             int start=Inspector.ENABLED?b.writerIndex():0;
             b.writeLong(session).writeLong(token).writeLong(from).writeInt(entity);b.writeUUID(person);
-            b.writeByte(flags).writeShort(site);b.writeUtf(place,192);
+            b.writeByte(flags).writeInt(site);b.writeUtf(place,192);
             b.writeByte(reply.ordinal());b.writeUtf(story,800).writeInt(given).writeByte(count).writeInt(received).writeLong(wallet).writeLong(receipt);
             if(Inspector.ENABLED)Observation.bytes(b.writerIndex()-start);
         }
@@ -60,7 +60,7 @@ public final class ParleyWire {
             require(b.readableBytes()<=1200);
             long session=b.readLong(),token=b.readLong(),from=b.readLong();
             int entity=b.readInt();UUID person=b.readUUID();
-            int flags=b.readUnsignedByte(),site=b.readShort();String place=b.readUtf(48);
+            int flags=b.readUnsignedByte(),site=b.readInt();String place=b.readUtf(48);
             int n=b.readUnsignedByte();require(n<Reply.values().length);
             var page=new Page(session,token,from,entity,person,flags,site,place,Reply.values()[n],b.readUtf(200),
                 b.readInt(),b.readUnsignedByte(),b.readInt(),b.readLong(),b.readLong());

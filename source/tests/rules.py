@@ -8,7 +8,7 @@ gson=next(p for p in CLASSPATH if p.name.startswith('gson-'))
 out=QA/'rules'
 src=ROOT/'src/java/realm/kingdoms'
 model=('Justice','Crown','Survey','LandGrid','Geography','Convoys','Outworks','Expanse','Warehouse','Outfarm','Mandate','Peerage','Manors','Accounts','Decree',
-       'Writ','Development','Petition','Service','Succession','Annals','Diplomacy','Army','Expedition')
+       'Writ','Development','Petition','Service','Succession','Annals','Diplomacy','Army','Expedition','Stewardship')
 compile_to([src/(n+'.java') for n in model]+sorted((ROOT/'tests/logic').glob('*.java')),out,[gson])
 run([J17,'-Dfile.encoding=UTF-8','-Djava.awt.headless=true','-XX:ActiveProcessorCount=2','-Xmx128M','-cp',os.pathsep.join(map(str,[out,gson,ROOT/'src/resources'])),'realm.kingdoms.ArmyChecks'])
 run([J17,'-Dfile.encoding=UTF-8','-Djava.awt.headless=true','-XX:ActiveProcessorCount=2','-Xmx350M','-cp',os.pathsep.join(map(str,[out,gson,ROOT/'src/resources'])),'realm.kingdoms.RuleChecks'])

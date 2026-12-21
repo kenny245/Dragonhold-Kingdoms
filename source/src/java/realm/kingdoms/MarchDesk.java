@@ -65,16 +65,16 @@ final class MarchDesk {
             var c=army.companies[i];
             if(!c.hasAssembly)continue;
             var pos=BlockPos.of(c.assembly);
-            add(out,192+i,new Point(Kind.RALLY,i+1,0,0,pos.getX(),pos.getY(),pos.getZ(),"#"+(i+1)),m.turn,false);
+            add(out,64+i,new Point(Kind.RALLY,i+1,0,0,pos.getX(),pos.getY(),pos.getZ(),"#"+(i+1)),m.turn,false);
         }
         int index=0;
         for(var pos:Works.facilities(f.world,0,Works.Kind.BARRACKS)){
             if(index==32)break;
-            add(out,224+index,new Point(Kind.BARRACKS,index+1,0,0,pos.getX(),pos.getY(),pos.getZ(),"#"+(index+1)),m.turn,false);
+            add(out,80+index,new Point(Kind.BARRACKS,index+1,0,0,pos.getX(),pos.getY(),pos.getZ(),"#"+(index+1)),m.turn,false);
             index++;
         }
         for(var e:army.marches)if(!e.counter()&&e.stage!=Stage.CLOSED&&e.stage!=Stage.HOMEBOUND){
-            add(out,256+e.id,new Point(Kind.SUPPLY,e.id,0,e.sequence,e.x,e.y,e.z,"#"+e.id),e.last,false);
+            add(out,SUPPLY_BASE+e.id,new Point(Kind.SUPPLY,e.id,0,e.sequence,e.x,e.y,e.z,"#"+e.id),e.last,false);
         }
         depots(out,0,0,m.realms[0]);
         for(var t:m.towns)if(t.occupier==0&&t.lord==0&&!t.fallen()&&t.made>=2)depots(out,t.id,t.seal,t.local);

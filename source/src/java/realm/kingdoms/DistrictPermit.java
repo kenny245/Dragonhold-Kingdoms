@@ -23,7 +23,7 @@ final class DistrictPermit {
     }
     boolean valid(){
         return ruler!=null&&hold!=null&&permitted(mode,mask)&&balance>=0&&balance<=1024&&
-            (site==0||site>Justice.FRONTIER&&site<=Justice.FRONTIER+Expanse.LIMIT)&&
+            (site==0||site>Justice.FRONTIER&&site<=Justice.LAST_SITE)&&
             cursor>=0&&cursor<PLOTS.length*TASKS.length&&turn>=0&&turn<4&&
             Math.abs((long)x)<29_999_950&&Math.abs((long)z)<29_999_950&&y>=-2048&&y<=2048;
     }

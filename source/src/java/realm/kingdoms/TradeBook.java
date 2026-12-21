@@ -27,7 +27,7 @@ final class TradeBook {
     record Receipt(long id,long turn,int site,int stall,int owner,int origin,String product,
                    int lots,int units,int debit,int tax,int before,int after){
         Receipt {
-            if(id<=0||turn<0||site<0||site>255||stall<0||owner<0||owner>10||origin<0||origin>10||
+            if(id<=0||turn<0||site<0||site>Justice.LAST_SITE||stall<0||owner<0||owner>10||origin<0||origin>10||
                 lots<1||lots>Goods.MAX_LOTS||units<1||units>6400||debit< -23_040_000||debit>23_040_000||
                 tax<0||tax>Math.max(0,debit)||before<0||before>Goods.MAX_LOTS||after<0||after>before)
                 throw new IllegalArgumentException("Invalid trade receipt");

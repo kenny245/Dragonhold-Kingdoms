@@ -32,7 +32,10 @@ final class ContinuityChecks {
         if(turn%11!=0)return;
         var towns=m.towns.stream().filter(t->t.occupier==0&&t.stage>0).toList();
         if(towns.isEmpty())return;
-        var t=towns.get((turn/11)%towns.size());
+        // As the atlas grows, target occupied seats for the transfer exercise.
+        var seats=towns.stream().filter(t->t.lord!=0).toList();
+        var pool=(turn/11)%9==1&&!seats.isEmpty()?seats:towns;
+        var t=pool.get((turn/11)%pool.size());
         var free=home.peers.members.stream().filter(n->m.candidate(0,n.id)).toList();
         if(t.lord==0&&!free.isEmpty()){
             if(Decree.request(m,t,APPOINT,free.get(0).id,0).apply(m,0).isEmpty())grants++;
@@ -86,7 +89,7 @@ final class ContinuityChecks {
             a.grants,a.changes,a.revocations,a.royalDeaths,a.regencies,a.couriers,live.towns.size());
         ok(a.grants>10&&a.changes>10&&a.revocations>10&&a.royalDeaths>300&&a.regencies>10&&a.couriers>0,
             "long scenario exercised all mandates");
-        ok(live.towns.size()==32&&live.log.size()<=100,"bounded atlas");
+        ok(live.towns.size()>32&&live.log.size()<=100,"expanded atlas");
         System.out.printf("P3 CP8 20000 watches, reads %d, peak %d, grants %d, swaps %d, revocations %d, deaths %d, regencies %d, supplies %d%n",
             a.reads,a.peak,a.grants,a.changes,a.revocations,a.royalDeaths,a.regencies,a.couriers);
     }

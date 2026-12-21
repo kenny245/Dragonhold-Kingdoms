@@ -29,7 +29,7 @@ public final class Works {
     public enum Reason {
         OK,DENIED,STALE,UNSEEN,OUTSIDE,CONTEST,PROTECTED,PRIVATE,GROUND,WATER,SLOPE,ROAD,CROP,ANIMAL,
         DANGER,OCCUPIED,BUDGET,STOCK,DEPOT,LABOUR,ROUTE,DELIVERY,CHANGED,IN_USE,PAUSED,SURVEY,WITHDRAWN,
-        SHORT,SERVICE,EXPIRED,CAPACITY,UPGRADE,SUPPLIES,PEOPLE,LIMIT,WAIT,PREVIOUS,NO_SITE,HELD,IN_TRANSIT
+        SHORT,SERVICE,EXPIRED,CAPACITY,UPGRADE,SUPPLIES,PEOPLE,WAIT,PREVIOUS,NO_SITE,HELD,IN_TRANSIT
     }
     record Check(Reason reason,BlockPos pos){
         boolean ok(){return reason==OK;}
@@ -69,7 +69,7 @@ public final class Works {
         boolean valid(){
             var d=draft();
             if(delegated&&(parent!=0||kind==Kind.BARRACKS||kind==Kind.ROAD||kind.town()))return false;
-            if(Long.bitCount(footings)>8||edition!=Building.EDITION||signer==null||id<=0||id>1_000_000||site<0||site>255||revision<0||
+            if(Long.bitCount(footings)>8||edition!=Building.EDITION||signer==null||id<=0||id>1_000_000||site<0||site>Justice.LAST_SITE||revision<0||
                 parent>=id||kind.town()&&phase!=Phase.DRAFT&&phase!=Phase.CANCELLED||phase==null||why==null||crew==null||crew.size()>hands||priority<0||priority>2||
                 crew.contains(null)||crew.size()!=new HashSet<>(crew).size()||cursor<0||cursor>(kind.town()?0:plan().parts.size())||
                 work<0||wood<0||wood>d.wood()||stone<0||stone>d.stone())return false;
@@ -204,7 +204,7 @@ public final class Works {
             if(!Watch.loaded(world,d.anchor(),36))return new Check(UNSEEN,d.anchor());
             var status=f.sim.pin(f.geo,f.ledger::reserved,d.x,d.z,d.kind.purpose(),d.turn,false);
             return new Check(switch(status){
-                case READY->OK;case SUPPLIES->SUPPLIES;case PEOPLE->PEOPLE;case LIMIT_REACHED->LIMIT;
+                case READY->OK;case SUPPLIES->SUPPLIES;case PEOPLE->PEOPLE;
                 case WAIT->WAIT;case PREVIOUS->PREVIOUS;case NO_SITE->NO_SITE;default->DENIED;
             },d.anchor());
         }

@@ -429,8 +429,77 @@ public final class KingdomChecks {
         }
         System.out.printf("Court mail replays=%d distinct petitions=%d repeated notifications=0%n",runs,cards);
     }
+    // These fixtures isolate dispatches from construction time and production.
+    // The long-running FrontierChecks also exercise the unmodified economy.
+    static void expansion(int runs){
+        var cells=new ArrayList<Survey.Cell>();
+        for(int row=0;row<16;row++)for(int col=0;col<20;col++)
+            cells.add(new Survey.Cell(928+256*col,32+256*row,70,1,8,8,8,0,0));
+        var hubs=List.of(new Survey.Hub(0,0,0,303,0),new Survey.Hub(1,6400,0,303,0));
+        var geo=new Survey(136,cells,hubs);
+        var m=new Expanse();m.continent=true;
+        var names=new HashSet<String>();var used=new HashSet<Integer>();
+        for(int n=1;n<=cells.size();n++){
+            var r=m.realms[0];var c=cells.get(n-1);
+            m.turn=r.next;
+            if(n==5||n==33){
+                ok(m.pin(geo,k->true,c.x(),c.z(),1,0,true)==Launch.NO_SITE,"protected pin");
+                ok(m.pin(geo,k->false,c.x(),c.z(),1,0,false)==Launch.READY&&m.towns.size()==n-1,"preview after reload");
+            }
+            ok(m.pin(geo,k->false,c.x(),c.z(),1,0,true)==Launch.READY,"pin "+n);
+            var t=m.town(n);
+            ok(t.pinned&&names.add(t.name)&&r.launches==n&&!m.charter,"identity "+n);
+            for(int i=0;i<5;i++){
+                int post=Army.townPost(n,i);
+                ok(used.add(post)&&Army.postTown(post)==n&&Army.serviceTown(post)==0&&
+                    (n>32||post==2000+8*n+i),"guard address");
+            }
+            int loan=Army.servicePost(n);
+            ok(used.add(loan)&&Army.serviceTown(loan)==n&&Army.postTown(loan)==0,"loan address");
+            t.stage=3;t.residents=6;
+            if(n==4||n==32||n==128||n==256||n==cells.size())m=reload(m);
+        }
+        ok(m.town(320).id==320&&m.town(1).id==1&&m.log.size()==100,"large save");
+        m.turn=m.realms[0].next;m.permit(true);
+        ok(m.preview(geo,k->false)==Launch.NO_SITE,"all land actually occupied");
+        var mail=CourtPost.pending(m,k->true);
+        ok(mail.size()>=320&&mail.stream().anyMatch(x->x.town()==320),"large court batch");
+        for(int seed=0;seed<runs;seed++){
+            // Eight owners with four paid charters each, choosing a fifth on a
+            // fresh survey. Blocked tiles and the previous column still matter.
+            var sim=new Expanse();sim.continent=true;sim.permit(true);
+            var land=new Survey(seed,cells,List.of(new Survey.Hub(0,0,0,303,0),
+                new Survey.Hub(1,6400,0,303,0)));
+            for(int i=0;i<32;i++){
+                var t=new Town(i%8,true);t.id=i+1;t.stage=3;t.residents=5;
+                var site=cells.get(i);t.x=site.x();t.z=site.z();t.name="Old "+t.id;
+                sim.towns.add(t);sim.realms[t.builder].launches++;
+            }
+            var owner=sim.realms[seed%8];sim.turn=100;
+            ok(sim.attempt(land,owner,k->true)==Launch.NO_SITE,"no land");
+            sim.turn=owner.next;
+            ok(sim.send(land,owner,k->false)&&owner.launches==5&&sim.town(33).builder==owner.id,"fifth automatic");
+            ok(sim.attempt(land,owner,k->false)==Launch.WAIT,"cooldown retained");
+            sim.turn=owner.next;
+            ok(sim.attempt(land,owner,k->false)==Launch.PREVIOUS,"unsettled column");
+        }
+        byte[] bytes=gson.toJson(m).getBytes(java.nio.charset.StandardCharsets.UTF_8);
+        var frames=new AtlasFrames();byte[] result=null;
+        ok(bytes.length>AtlasFrames.FRAME,"multiple frames required");
+        for(int p=0;p<bytes.length;p+=AtlasFrames.FRAME){
+            result=frames.accept(bytes.length,p,AtlasFrames.pack(bytes,p));
+            ok((result!=null)==(p+AtlasFrames.FRAME>=bytes.length),"atomic map update");
+        }
+        ok(Arrays.equals(result,bytes),"snapshot intact");
+        try{frames.accept(bytes.length,AtlasFrames.FRAME,AtlasFrames.pack(bytes,AtlasFrames.FRAME));
+            throw new AssertionError("orphan frame");}catch(IllegalArgumentException expected){}
+        System.out.println("Expansion replays="+runs+" fifth and #33, pinned="+m.towns.size()+
+            " reloads=5, unique posts="+used.size()+", framed bytes="+bytes.length);
+    }
+
     public static void main(String[] args)throws Exception{
         var geo=OutfarmChecks.mainland();
+        expansion(args.length==0?1000:Integer.parseInt(args[0]));
         dispatches(args.length==0?1000:Integer.parseInt(args[0]));
         stewardTests(args.length==0?1000:Integer.parseInt(args[0]));
         receipts();physical();resources();stress(args.length==0?30:Integer.parseInt(args[0]));

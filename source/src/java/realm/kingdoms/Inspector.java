@@ -39,7 +39,7 @@ final class Inspector {
         root.then(literal("stock")
             .then(literal("trace").then(argument("at",BlockPosArgument.blockPos()).executes(q->answer(q,"stock"))))
             .then(literal("ticket").then(argument("id",com.mojang.brigadier.arguments.LongArgumentType.longArg(1)).executes(q->answer(q,"ticket")))));
-        root.then(literal("town").then(literal("audit").then(argument("id",integer(0,255)).executes(q->answer(q,"town")))));
+        root.then(literal("town").then(literal("audit").then(argument("id",integer(0,Justice.LAST_SITE)).executes(q->answer(q,"town")))));
         root.then(literal("build").then(literal("inspect").then(argument("id",integer(1)).executes(q->answer(q,"build")))));
         root.then(literal("order").then(literal("trace").then(argument("id",integer(0)).executes(q->answer(q,"order")))));
         root.then(literal("campaign").then(literal("audit").then(argument("id",integer(1)).executes(q->answer(q,"campaign")))));
@@ -312,7 +312,7 @@ final class Inspector {
             " legacyScanPending="+w.book.index.checking()+" incomplete="+w.book.unverified);
         if(w.book!=null&&w.book.unknown()){
             int n=0;
-            for(int site=3;site<=Justice.FRONTIER+Expanse.LIMIT&&n<6;site++){
+            for(int site=3;site<=Justice.FRONTIER+(f==null?0:f.sim.towns.size())&&n<6;site++){
                 int unresolved=w.book.unverifiedAt(site);
                 if(unresolved>0){line("Missing identity evidence at site "+site+" slots="+unresolved);n++;}
             }

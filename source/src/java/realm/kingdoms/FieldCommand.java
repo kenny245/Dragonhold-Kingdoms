@@ -45,7 +45,7 @@ final class FieldCommand {
             if(b.attacker!=0||b.defender!=r.house()||f.sim.turn<b.arrival)continue;
             var e=f.sim.army.mission(b.marchId);
             if(e!=null&&e.personal&&e.actor.equals(p.getUUID())&&
-                (r.campaign==b.id||r.slot>=2008&&(r.slot-2000)/8==b.destination))return true;
+                (r.campaign==b.id||Army.postTown(r.slot)==b.destination))return true;
         }
         return false;
     }
@@ -60,8 +60,8 @@ final class FieldCommand {
     }
     boolean enrol(Human r){
         if(!r.guard()||r.resident()||r.house()!=0||r.sortie||r.slot<0||
-            r.slot>=10&&(r.slot<2008||r.slot>=2008+Expanse.LIMIT*8))return true;
-        if(r.slot>=2008&&f.sim.town((r.slot-2000)/8)==null)return true;
+            !Army.address(r.slot))return true;
+        if(r.slot>=10&&f.sim.town(Army.postTown(r.slot))==null)return true;
         var g=army.roll.get(r.slot);
         if(g==null){
             g=army.enlist(r.getUUID(),r.slot,r.duty(),r.start.getX(),r.start.getY(),r.start.getZ(),r.getHealth());
@@ -193,7 +193,7 @@ final class FieldCommand {
         return null;
     }
     private static boolean stationSlot(int slot){
-        return slot>=STATIONS&&slot<STATIONS+(Expanse.LIMIT+1)*Expedition.SIZE;
+        return slot>=STATIONS&&slot<STATIONS+(LandGrid.PARCELS+1)*Expedition.SIZE;
     }
     boolean stationEnded(Human r){
         return stationSlot(r.slot)&&counter(r)==null;

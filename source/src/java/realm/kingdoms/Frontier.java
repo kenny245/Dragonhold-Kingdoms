@@ -405,7 +405,7 @@ final class Frontier {
         for(int ix=0;ix<plan.posts.size();ix++){
             var post=plan.posts.get(ix);
             if(post.rank()>t.made)continue;
-            int slot=2000+t.id*8+ix;
+            int slot=Army.townPost(t.id,ix);
             var sentry=post.station();
             var a=site.at(sentry.x(),sentry.floor()+1,sentry.z());
             var b=site.at(sentry.toX(),sentry.floor()+1,sentry.toZ());

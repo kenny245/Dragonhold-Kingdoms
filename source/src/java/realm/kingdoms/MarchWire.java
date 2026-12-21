@@ -12,6 +12,9 @@ import static realm.kingdoms.Expedition.*;
  * page of public destinations. No world state is accepted from the UI. */
 public final class MarchWire {
     public static final int MARKS=10, MAX_BYTES=12288;
+    // Coordinates 0..32 are fixed places. Keep rallies and barracks below
+    // the first frontier site. Supply missions follow the entire survey grid.
+    public static final int SUPPLY_BASE=Justice.LAST_SITE+1;
     public static final int PERSONAL=1, STATION=2, ENGAGE=4;
     public enum Action { PREVIEW, DECLARE, ISSUE, RECALL, LEAD, DELEGATE, DIVERT, CLOSE }
     public record Options(int source,int target,int via,int mission,int groups,int leader,Duty duty,
@@ -55,25 +58,28 @@ public final class MarchWire {
     private static int count(FriendlyByteBuf b,int max){
         int n=b.readUnsignedByte();require(n<=max);return n;
     }
+    private static int wide(FriendlyByteBuf b,int max){
+        int value=b.readInt();require(value>=0&&value<=max);return value;
+    }
     private static boolean flag(FriendlyByteBuf b){return count(b,1)==1;}
     private static <T> T item(FriendlyByteBuf b,T[] values){return values[count(b,values.length-1)];}
     private static void settings(Options q,FriendlyByteBuf b){
         b.writeInt(q.source).writeInt(q.target).writeInt(q.via).writeInt(q.mission).writeInt(q.leader)
             .writeByte(q.groups).writeByte(q.duty.ordinal()).writeByte(q.radius).writeByte(q.retreat)
-            .writeByte(q.payload).writeByte(q.flags).writeByte(q.page);
+            .writeByte(q.payload).writeByte(q.flags).writeInt(q.page);
     }
     private static Options settings(FriendlyByteBuf b){
         int from=b.readInt(),to=b.readInt(),via=b.readInt(),mission=b.readInt(),leader=b.readInt();
         var q=new Options(from,to,via,mission,b.readUnsignedByte(),leader,item(b,Duty.values()),count(b,24),
-            count(b,90),count(b,128),count(b,7),count(b,31));
-        require(from>=-1&&to>=-1&&via>=-1&&mission>=0&&leader>=-1&&leader<=2260&&q.radius>=3);
+            count(b,90),count(b,128),count(b,7),wide(b,Integer.MAX_VALUE/MARKS));
+        require(from>=-1&&to>=-1&&via>=-1&&mission>=0&&Army.address(leader)&&q.radius>=3);
         return q;
     }
     static void write(Request q,FriendlyByteBuf b){
         b.writeLong(q.id).writeLong(q.token).writeByte(q.action.ordinal());settings(q.options,b);
     }
     static Request read(FriendlyByteBuf b){
-        require(b.readableBytes()==44);
+        require(b.readableBytes()==47);
         var q=new Request(b.readLong(),b.readLong(),item(b,Action.values()),settings(b));
         require(q.id!=0&&b.readableBytes()==0);return q;
     }
@@ -92,9 +98,9 @@ public final class MarchWire {
         b.writeLong(p.id).writeLong(p.token).writeInt(p.turn);settings(p.options,b);
         b.writeByte(p.check.ordinal()).writeByte(p.feedback.ordinal());
         marker(p.from,b);marker(p.to,b);marker(p.via,b);
-        b.writeByte(p.pages).writeByte(p.places.size());
+        b.writeInt(p.pages).writeByte(p.places.size());
         for(var location:p.places)marker(location,b);
-        for(int n:p.groups)b.writeByte(n);
+        for(int n:p.groups)b.writeInt(n);
         b.writeInt(p.free).writeInt(p.count).writeInt(p.reserved).writeInt(p.stock).writeInt(p.travel)
             .writeInt(p.leave).writeInt(p.risk).writeInt(p.relation).writeByte(p.missions.size());
         for(int id:p.missions)b.writeInt(id);
@@ -122,9 +128,9 @@ public final class MarchWire {
         long id=b.readLong(),token=b.readLong();int turn=b.readInt();var options=settings(b);
         var check=item(b,Result.values());var status=item(b,Result.values());
         var from=marker(b);var to=marker(b);var via=marker(b);
-        int pages=count(b,32),n=count(b,MARKS);
+        int pages=wide(b,Integer.MAX_VALUE/MARKS),n=count(b,MARKS);
         var places=new ArrayList<Place>();for(int i=0;i<n;i++)places.add(Objects.requireNonNull(marker(b)));
-        var groups=new ArrayList<Integer>();for(int i=0;i<Army.GROUPS;i++)groups.add((int)b.readUnsignedByte());
+        var groups=new ArrayList<Integer>();for(int i=0;i<Army.GROUPS;i++)groups.add(wide(b,Army.ROSTER));
         int free=b.readInt(),size=b.readInt(),reserved=b.readInt(),stock=b.readInt(),travel=b.readInt(),
             leave=b.readInt(),risk=b.readInt(),relation=b.readInt();
         var missions=new ArrayList<Integer>();int k=count(b,MAX_ACTIVE+REPORTS);

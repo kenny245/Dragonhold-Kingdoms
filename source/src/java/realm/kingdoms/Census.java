@@ -129,7 +129,7 @@ final class Census extends SavedData {
             return;
         }
         int slot=identify(v);
-        if(slot<0||slot>=776||!v.isAlive())return;
+        if(slot<0||slot>=ResidentIndex.SLOT_END||!v.isAlive())return;
         UUID old=homes.get(slot);
         if(old!=null&&!old.equals(v.getUUID()))return;
         if(old==null||empty.containsKey(slot)){
@@ -149,7 +149,7 @@ final class Census extends SavedData {
             if(ResidentIndex.site(v.getPersistentData())>=3)index.death(v.getUUID(),now);
             return false;
         }
-        if(k>=776||!settled.get(k)||empty.containsKey(k))return false;
+        if(k>=ResidentIndex.SLOT_END||!settled.get(k)||empty.containsKey(k))return false;
         var previous=homes.get(k);
         if(previous==null?ResidentIndex.fixed(k):!previous.equals(v.getUUID()))return false;
         homes.remove(k);empty.put(k,now);setDirty();
@@ -185,7 +185,7 @@ final class Census extends SavedData {
             var tag=list.getCompound(i);
             BookIO.require(tag,Tag.TAG_INT,"Slot");
             int k=tag.getInt("Slot");
-            if(k<0||k>=776||!settled.get(k)||homes.containsKey(k)||empty.containsKey(k)||
+            if(k<0||k>=ResidentIndex.SLOT_END||!settled.get(k)||homes.containsKey(k)||empty.containsKey(k)||
                     tag.hasUUID("Resident")==tag.contains("Vacant",Tag.TAG_LONG))
                 throw new IllegalStateException("Invalid resident slot "+k);
             if(tag.hasUUID("Resident"))homes.put(k,tag.getUUID("Resident"));
@@ -253,7 +253,7 @@ final class Census extends SavedData {
         d.shops.read(tag.getCompound("ShopSites"));
         d.seen.or(BitSet.valueOf(tag.getLongArray("Roads")));
         d.clashes=tag.getInt("Battles");d.news=tag.getString("News");d.when=tag.getLong("When");
-        if(d.settled.length()>776||d.seen.length()>64)throw new IllegalStateException("Unsupported census");
+        if(d.settled.length()>ResidentIndex.SLOT_END||d.seen.length()>64)throw new IllegalStateException("Unsupported census");
         var records=BookIO.list(tag,"Relief",Tag.TAG_COMPOUND);
         for(int i=0;i<records.size();i++){
             var t=records.getCompound(i);

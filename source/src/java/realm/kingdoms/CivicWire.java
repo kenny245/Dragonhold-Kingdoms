@@ -18,18 +18,18 @@ import net.minecraftforge.network.simple.SimpleChannel;
 public final class CivicWire {
     private CivicWire(){}
     private static final SimpleChannel BUS=NetworkRegistry.newSimpleChannel(
-        ResourceLocation.tryParse(Kingdoms.ID+":civic"),()->"3","3"::equals,"3"::equals);
+        ResourceLocation.tryParse(Kingdoms.ID+":civic"),()->"4","4"::equals,"4"::equals);
     private static final Map<ServerPlayer,Long> opened=new WeakHashMap<>();
     public static final int SIZE=6;
     public enum Book { OVERVIEW,PEOPLE,STORES,RECEIPTS }
     public record Query(long id,Book book,int site,int group,int index){
         public Query {
-            require(id!=0&&site>=-1&&site<=255&&group>=0&&group<=5&&index>=0&&index<4096);
+            require(id!=0&&site>=-1&&site<=Justice.LAST_SITE&&group>=0&&group<=5&&index>=0&&index<4096);
         }
-        void write(FriendlyByteBuf b){b.writeLong(id).writeByte(book.ordinal()).writeShort(site).writeByte(group).writeShort(index);}
+        void write(FriendlyByteBuf b){b.writeLong(id).writeByte(book.ordinal()).writeInt(site).writeByte(group).writeShort(index);}
         static Query read(FriendlyByteBuf b){
-            require(b.readableBytes()==14);long id=b.readLong();int n=b.readUnsignedByte();require(n<Book.values().length);
-            return new Query(id,Book.values()[n],b.readShort(),b.readUnsignedByte(),b.readUnsignedShort());
+            require(b.readableBytes()==16);long id=b.readLong();int n=b.readUnsignedByte();require(n<Book.values().length);
+            return new Query(id,Book.values()[n],b.readInt(),b.readUnsignedByte(),b.readUnsignedShort());
         }
     }
     public record Row(String name,String job,BlockPos where,int entity,int group,int status,int first,int second,int third,int extra){
