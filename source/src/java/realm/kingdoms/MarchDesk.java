@@ -55,7 +55,7 @@ final class MarchDesk {
         }
         for(var t:m.towns){
             if(t.occupier<0||t.occupier>=8||t.fallen()||t.stage<1||t.awaitingSite()||
-                t.occupier!=0&&t.firstVisit<0&&t.made==0&&t.lastNear<=0)continue;
+                t.occupier!=0&&m.realms[t.occupier].capitalLost==0&&t.firstVisit<0&&t.made==0&&t.lastNear<=0)continue;
             int y=t.surveyed?t.base+1:t.y+1;
             var gate=new Site(t.builder,0,t.x,y,t.z,t.azimuth).at(0,0,t.made>=5?24:t.made>0?14:0);
             add(out,128+t.id,new Point(Kind.TOWN,t.id,t.occupier,t.seal,gate.getX(),gate.getY(),gate.getZ(),t.name),
@@ -239,6 +239,7 @@ final class MarchDesk {
             Objects.equals(v.declaration,check.declaration)&&check.risk==v.page.risk()&&
             m.diplomacy.declare(m,v.declaration)==Diplomacy.Result.OK){
             verdict=Result.GRANTED;f.muster.recall();f.changed();f.send(p);
+            f.capitals.guide(p,v.declaration.other());
         }else if(req.action()==Action.ISSUE&&v.page.report()==null&&v.plan.result==Result.READY&&v.plan.matches(check.plan)){
             var e=Expedition.launch(m,check.plan);
             if(e!=null){

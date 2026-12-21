@@ -57,27 +57,9 @@ final class LocalEconomy {
             var town=site<Justice.FRONTIER?null:f.sim.town(site-Justice.FRONTIER);
             boolean open=!f.watch.court.response.sealed(site)&&
                 (town==null||!f.watch.court.stopped(town)&&f.sim.contest(town.id)==null);
-            var stock=store.warehouse;
             var residents=people.at(site);
-            market.step(people,residents,f.sim.turn,now,open,capacity(f,site,store,town),new Cooperative.Dock(){
-                public int deliver(int item,int count){
-                    int total=0;
-                    for(var bay:stock.bays)if(!bay.broken&&bay.site==site){
-                        total+=stock.put(store,bay,item,count-total,"合作社交仓");
-                        if(total==count)break;
-                    }
-                    return total;
-                }
-                int remaining=Math.max(1,residents.size()/20);
-                public int emergency(int count){
-                    if(remaining==0||store.grain<=12||f.watch.court.response.sealed(site))return 0;
-                    for(var bay:stock.bays)if(!bay.broken&&bay.site==site){
-                        int n=stock.take(store,bay,BREAD,Math.min(count,remaining),"家庭救济",false);
-                        if(n>0){remaining-=n;return n;}
-                    }
-                    return 0;
-                }
-            });
+            market.step(people,residents,f.sim.turn,now,open,capacity(f,site,store,town),new PublicDock(
+                store,site,residents.size(),f.watch.court.response.sealed(site)));
             // FarmShift has already advanced its own absentees. Never charge them twice.
             for(var p:residents)if(p.account.joined&&!p.present&&p.living()&&p.last<now&&p.dutyUntil<=now){
                 int hour=Math.floorMod(f.world.getDayTime(),24000);

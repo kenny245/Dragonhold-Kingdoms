@@ -1,0 +1,212 @@
+package realm.kingdoms;
+
+import com.google.gson.Gson;
+import java.util.*;
+import static realm.kingdoms.Expanse.*;
+import static realm.kingdoms.Expedition.*;
+
+/** Replay the actual ledger, expedition, household and plot-search code, without Forge. */
+public final class KingdomChecks {
+    static final Gson gson=new Gson();
+    static void ok(boolean value,String why){if(!value)throw new AssertionError(why);}
+    static Expanse reload(Expanse m){
+        m.validate();
+        var copy=gson.fromJson(gson.toJson(m),Expanse.class);
+        copy.validate();return copy;
+    }
+    static Town add(Expanse m,int h,int rank){
+        var t=new Town(h,false);
+        t.id=m.towns.size()+1;t.x=900+260*t.id;t.z=960;t.y=67;
+        t.name="Hold "+t.id;t.stage=rank;t.residents=8;t.soil=t.rock=t.forest=32;
+        m.towns.add(t);m.realms[h].launches++;
+        return t;
+    }
+    static void declare(Expanse m,int h){
+        ok(m.diplomacy.declare(m,m.diplomacy.preview(m,h))==Diplomacy.Result.OK,"war");
+    }
+    static void succession(Survey geo){
+        var m=new Expanse();m.edition=21;
+        m=reload(m);
+        var r=m.realms[1];
+        int old=r.peers.ruler;
+        ok(!m.captureCapital(0)&&!m.captureCapital(1)&&!m.captureCapital(10),"peace and wolves");
+        Succession.deaths(m,List.copyOf(r.peers.members));
+        for(int i=0;i<5;i++)m.advance(geo,x->true,true);
+        ok(!m.dead(1)&&r.peers.ruler!=0&&r.peers.ruler!=old,"regicide alone does not end a realm");
+        reload(m);
+    }
+    static void siege(){
+        for(int h=1;h<=7;h++){
+            var m=new Expanse();declare(m,h);
+            var from=new Point(Kind.CAPITAL,0,0,0,0,70,0,"Royal seat");
+            var to=new Point(Kind.CAPITAL,h*3,h,0,240,70,0,"Capital");
+            for(int i=0;i<7;i++){
+                var g=m.army.enlist(new UUID(91,i+1),i,1,0,70,0,24);
+                m.army.arrange(g,1,false);g.name="Guard "+i;
+            }
+            var q=Expedition.quote(m,new UUID(5,8),Duty.SIEGE,from,to,null,m.army.roll.values().stream().toList(),
+                0,false,false,true,12,25,0,h);
+            ok(q.result==Result.READY,"capital order "+q.result);
+            var march=Expedition.launch(m,q);ok(march!=null&&march.depart(m),"departure");
+            ok(m.army.besieging(h)!=null&&!m.army.targeted(h*3),"town and capital IDs are separate");
+            for(int i=0;i<32;i++){
+                m.turn++;Expedition.advance(m,true);m.reconcile(true);
+                if(i==3)m=reload(m);
+                m.validate();
+            }
+            ok(m.dead(h)&&!to.current(m)&&m.army.cleared.isEmpty()&&
+                m.army.reports.stream().anyMatch(e->e.result==Result.VICTORY),"captured "+h);
+            reload(m);
+        }
+    }
+    static void crowns(Survey geo,int games){
+        int moved=0,restored=0,extinct=0,blocked=0;
+        for(int seed=0;seed<games;seed++){
+            int h=1+seed%7;
+            var rng=new Random(seed*65537L+79);var m=new Expanse();declare(m,h);
+            int n=seed%5;
+            for(int i=0;i<n;i++)add(m,h,1+rng.nextInt(5));
+            if(n==0)add(m,h,0);
+            var r=m.realms[h];
+            int cash=r.treasury,food=r.grain;
+            ok(m.captureCapital(h)&&!m.captureCapital(h),"single capture");
+            ok(r.grain==food&&r.treasury==cash&&m.held(h*3),"no duplicate victory grant");
+            if(n>0){
+                ok(r.exile>0&&!m.dead(h)&&!m.departures(h),"exile");moved++;
+                int mode=rng.nextInt(3);
+                if(mode>0){
+                    var t=m.town(r.exile);t.stage=Math.max(2,t.stage);
+                    for(int i=0;i<3*DAY;i++){m.turn++;r.defended=mode==1;m.reconcile(true);}
+                    if(mode==2){
+                        ok(!m.held(h*3)&&r.exile==0&&r.grain==food-12&&r.treasury==cash-6&&
+                            !m.dead(h)&&m.captureCapital(h),"funded restoration");restored++;
+                    }else{ok(m.held(h*3)&&r.grain==food,"defended");blocked++;}
+                }
+                for(int i=0;i<n;i++){
+                    var t=m.town(r.exile);ok(m.besiegeable(t),"no inaccessible holdout");
+                    m.occupy(t,0);m.reconcile(true);
+                    ok(m.dead(h)==(i==n-1),"last holding");
+                }
+            }
+            ok(m.dead(h)&&m.held(h*3+1)&&m.held(h*3+2)&&!m.foes(h,0)&&!m.official(h,0)&&
+               !m.active(h)&&r.peers.ruler==0&&r.peers.members.isEmpty()&&!m.diplomacy.declared(h),"dissolution");
+            long notices=m.annals[h].events.stream().filter(e->e.kind==Annals.Kind.EXTINCTION).count();
+            ok(notices==1&&!m.captureCapital(h),"one terminal event");extinct++;
+            m=reload(m);
+            int launches=m.realms[h].launches;
+            for(int i=0;i<64;i++)m.advance(geo,x->true,true);
+            ok(m.dead(h)&&m.realms[h].launches==launches&&m.realms[h].peers.members.isEmpty()&&
+                m.realms[h].men==0&&m.diplomacy.canDeclare(m,m.diplomacy.preview(m,h))!=Diplomacy.Result.OK,"no resurrection");
+            m.validate();
+        }
+        System.out.printf("Crown replays=%d exiles=%d restorations=%d defended=%d dissolutions=%d%n",games,moved,restored,blocked,extinct);
+    }
+    static void plots(){
+        var set=new HashSet<PlotSearch.Choice>();
+        var result=PlotSearch.find(10,71,-32,3,(x,y,z,f)->{
+            ok(Math.abs(x-10)<=15&&Math.abs(y-71)<=1&&Math.abs(z+32)<=15,"outside radius");
+            ok(set.add(new PlotSearch.Choice(x,y,z,f)),"duplicate");return false;
+        });
+        ok(result==null&&set.size()==132,"bounded probe");
+        var hit=PlotSearch.find(4,65,-5,3,(x,y,z,f)->x==7&&y==64&&z==-5);
+        ok(hit!=null&&hit.y()==64&&hit.x()==7,"shallow shift");
+    }
+    static final Cooperative.Capacity FULL=new Cooperative.Capacity(4,2,2,2);
+    static final Cooperative.Capacity NONE=new Cooperative.Capacity(0,0,0,0);
+    static void receipts(){
+        var stock=new Stores();var w=stock.warehouse;
+        var dock=new PublicDock(stock,0,120,false);
+        ok(dock.deliver(1,20)==0,"missing address");
+        w.add(0,1);stock.grain=20;
+        ok(stock.reserve("orders",5,0,0),"reserve food");
+        ok(dock.emergency(6)==3&&stock.grain==12&&stock.release("orders")&&stock.grain==17,"protected food");
+        ok(new PublicDock(stock,0,20,true).emergency(1)==0,"sealed");
+        ok(new PublicDock(stock,1,20,false).deliver(2,20)==0,"wrong district");
+        var people=new People();var market=new Cooperative();people.markets.put(0,market);
+        var a=people.register(new UUID(0,1),"worker1",0,1);
+        var b=people.register(new UUID(0,2),"worker2",0,1);
+        var child=people.register(new UUID(0,3),"child",0,1);
+        a.partner=b.id;b.partner=a.id;child.first=a.id;child.second=b.id;child.adult=Long.MAX_VALUE;
+        a.account.role=1;a.account.delivered=6;
+        market.step(people,people.at(0),1,1200,true,FULL,dock);
+        ok(market.produced==0&&a.account.earned>0&&a.account.delivered==0,"one shift for physical receipts");
+        long coins=a.account.cash+b.account.cash;int pantry=a.account.pantry+b.account.pantry;
+        long ticket=a.arrive();
+        ok(people.death(a,ticket,1210)&&!people.death(a,ticket,1211),"one estate per identity");
+        ok(b.account.cash==coins&&b.account.pantry==pantry&&a.account.cash==0,"spousal estate");
+        ok(people.death(b,b.arrive(),1212)&&child.account.cash==coins+9,"child estate");
+        ok(people.death(child,child.arrive(),1213)&&market.reclaimed==coins+9,"escheat");
+        market.step(people,people.at(0),2,2400,true,FULL,dock);
+        ok(market.produced==0,"no workers");
+        var again=gson.fromJson(gson.toJson(people),People.class);again.rebuild();
+        ok(again.at(0).isEmpty()&&again.markets.get(0).relief+market.till==90,"estate reload");
+    }
+    static void resources(){
+        var p=new People();var s=new Stores();s.warehouse.add(0,1);
+        var m=new Cooperative();p.markets.put(0,m);
+        for(int i=0;i<30;i++)p.register(new UUID(1,i),"crew/"+i,0,1);
+        var jobs=new Cooperative.Capacity(0,0,1,1);
+        for(int t=1;t<=600;t++){
+            var capacity=t<=20||t==501?NONE:jobs;
+            m.step(p,p.at(0),t,t*1200L,true,capacity,new PublicDock(s,0,30,false));
+            if(t==20)ok(m.produced+m.cut+m.extracted==0,"no facility");
+            if(t==480)ok(m.ore==0&&m.extracted==240,"finite ore");
+            if(t==500){p=gson.fromJson(gson.toJson(p),People.class);p.rebuild();m=p.markets.get(0);}
+            ok(m.logged<=12&&m.mined<=12&&m.valid()&&s.valid(),"capacity and physical stock");
+        }
+        ok(m.ore==0&&s.stone==240&&m.produced==0&&m.restored>0&&m.cut==s.wood,"no ore reset");
+        m.capacity(new Cooperative.Capacity(0,0,1,2),601,true);
+        ok(m.ore==240,"added mine");
+        int wood=s.wood;s.receive(2,s.room(2));s.receive(3,s.room(3));
+        long cut=m.cut,stone=m.extracted;
+        for(int t=601;t<=620;t++)m.step(p,p.at(0),t,t*1200L,true,jobs,new PublicDock(s,0,30,false));
+        ok(wood>0&&cut==m.cut&&stone==m.extracted&&m.valid(),"full warehouse doesn't consume reserves");
+    }
+    static void stress(int runs){
+        long[] hours=new long[3],late=new long[3],maxCash=new long[3],depleted=new long[3];
+        for(int seed=0;seed<runs;seed++){
+            int mode=seed%3;var random=new Random(seed+307);
+            var p=new People();var m=new Cooperative();p.markets.put(0,m);
+            var s=new Stores();s.grain=60;s.warehouse.add(0,1);
+            int count=12+random.nextInt(49);
+            for(int i=0;i<count;i++){
+                var person=p.register(new UUID(random.nextLong(),random.nextLong()),"resident/"+i,0,1);
+                person.account.role=i%7<3?i%7+1:0;
+                if(i%5==4){person.adult=Long.MAX_VALUE;person.first=p.at(0).get(i-1).id;}
+                person.skill=i%3==1?24:0;
+            }
+            long eaten=0;
+            for(int t=1;t<=600;t++){
+                long now=1200L*t;
+                boolean sealed=mode==1&&t>120&&t<=320;
+                var capacity=mode==2&&t<=240?new Cooperative.Capacity(0,1,1,1):FULL;
+                for(var v:p.at(0))v.body.advance(1200,t%20>=12?Body.Effort.SLEEP:t%20<4?Body.Effort.WORK:Body.Effort.IDLE,true);
+                var dock=new PublicDock(s,0,count,sealed);
+                m.step(p,p.at(0),t,now,!sealed,capacity,dock);
+                long copper=m.till+m.relief,food=m.bread+s.grain;
+                for(var v:p.at(0)){
+                    if(v.body.hungry&&Cooperative.serve(p,v,now))eaten++;
+                    if(v.body.energy==0){hours[mode]++;if(t>500)late[mode]++;}
+                    copper+=v.account.cash;
+                    maxCash[mode]=Math.max(maxCash[mode],v.account.cash);
+                }
+                for(var v:p.at(0))food+=v.account.pantry;
+                ok(m.valid()&&s.valid()&&s.grain>=PublicDock.FLOOR&&copper==30*count&&food+eaten==60+m.produced&&
+                    m.cut==s.wood&&m.extracted==s.stone,"reconciliation seed="+seed+" turn="+t);
+                if(t==300&&seed%10==0){
+                    p=gson.fromJson(gson.toJson(p),People.class);p.rebuild();m=p.markets.get(0);
+                    s=gson.fromJson(gson.toJson(s),Stores.class);
+                }
+            }
+            if(m.till==0)depleted[mode]++;
+        }
+        for(int i=0;i<3;i++)System.out.printf("Real warehouse mode=%d zeroEnergyWatches=%d finalFiveDays=%d maxCash=%d emptyTills=%d%n",i,hours[i],late[i],maxCash[i],depleted[i]);
+        ok(hours[0]==0&&hours[1]>0&&hours[2]>0&&maxCash[0]>24,"meaningful shocks and paid labour");
+        ok(late[0]+late[1]+late[2]==0,"recovery");
+    }
+    public static void main(String[] args)throws Exception{
+        var geo=OutfarmChecks.mainland();
+        receipts();resources();stress(args.length==0?30:Integer.parseInt(args[0]));
+        plots();succession(geo);siege();crowns(geo,args.length==0?120:Integer.parseInt(args[0]));
+    }
+}
