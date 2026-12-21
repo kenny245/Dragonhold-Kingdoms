@@ -452,10 +452,18 @@ public final class KingdomChecks {
             for(int i=0;i<5;i++){
                 int post=Army.townPost(n,i);
                 ok(used.add(post)&&Army.postTown(post)==n&&Army.serviceTown(post)==0&&
-                    (n>32||post==2000+8*n+i),"guard address");
+                    !Army.stationSlot(post)&&(n>32||post==2000+8*n+i),"guard address");
             }
             int loan=Army.servicePost(n);
-            ok(used.add(loan)&&Army.serviceTown(loan)==n&&Army.postTown(loan)==0,"loan address");
+            ok(used.add(loan)&&Army.serviceTown(loan)==n&&Army.postTown(loan)==0&&!Army.stationSlot(loan),"loan address");
+            for(int i=0;i<Expedition.SIZE;i++){
+                int st=Army.stationPost(n,i);
+                ok(used.add(st)&&Army.stationSlot(st)&&Army.postTown(st)==0&&Army.serviceTown(st)==0&&!Army.address(st),"station address");
+            }
+            for(int i=0;i<3;i++){
+                int esc=Army.escortPost(n,i);
+                ok(used.add(esc)&&!Army.stationSlot(esc)&&Army.postTown(esc)==0&&Army.serviceTown(esc)==0&&!Army.address(esc),"escort address");
+            }
             t.stage=3;t.residents=6;
             if(n==4||n==32||n==128||n==256||n==cells.size())m=reload(m);
         }
