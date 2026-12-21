@@ -71,7 +71,7 @@ public final class Compass {
         Gazette.client=null;Reputation.currentBook=null;Chronicle.current=null;TradeView.incoming=null;
         Chronicle.owner=false;Chronicle.launch=Expanse.Launch.UNSIGNED;FrontierBook.reset();
     }
-    @SubscribeEvent public static void leave(ClientPlayerNetworkEvent.LoggedOutEvent event){reset();}
+    @SubscribeEvent public static void leave(ClientPlayerNetworkEvent.LoggedOutEvent event){reset();Chronicle.mail.reset();}
     @SubscribeEvent public static void unload(WorldEvent.Unload event){
         if(event.getWorld() instanceof ClientLevel)reset();
     }
@@ -107,6 +107,7 @@ public final class Compass {
         if(event.phase!=TickEvent.Phase.END||key==null)return;
         var mc=Minecraft.getInstance();
         if(mc.player==null||mc.level==null)return;
+        CourtMail.update(mc);
         boolean overworld=mc.level.dimension()==Level.OVERWORLD;
         var issue=Gazette.client;
         if(!overworld){
@@ -124,6 +125,9 @@ public final class Compass {
         }
         while(key.consumeClick()){
             if(mc.screen!=null)continue;
+            if(Screen.hasAltDown()&&Chronicle.mail.connected()){
+                CourtMail.shortcut(mc);continue;
+            }
             if(!overworld||issue==null){
                 mc.player.displayClientMessage(new TextComponent(tr("pending")),true);
                 continue;
@@ -225,7 +229,9 @@ public final class Compass {
         return tr("direction."+Math.floorMod((int)Math.round(angle(point)/45),8));
     }
     @SubscribeEvent public static void ribbon(RenderGameOverlayEvent.Post event){
-        if(event.getType()!=RenderGameOverlayEvent.ElementType.ALL||target<0||Gazette.client==null)return;
+        if(event.getType()!=RenderGameOverlayEvent.ElementType.ALL)return;
+        CourtMail.popup(event.getMatrixStack());
+        if(target<0||Gazette.client==null)return;
         var mc=Minecraft.getInstance();
         if(mc.level==null||mc.player==null||mc.screen!=null||mc.options.hideGui||mc.options.renderDebug||mc.level.dimension()!=Level.OVERWORLD)return;
         var pin=goal();

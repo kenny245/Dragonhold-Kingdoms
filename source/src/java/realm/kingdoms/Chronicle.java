@@ -12,7 +12,9 @@ import net.minecraftforge.network.simple.SimpleChannel;
  * Requests carry the displayed decision, never an issuer or a balance. */
 public final class Chronicle {
     private static final SimpleChannel BUS=NetworkRegistry.newSimpleChannel(
-            ResourceLocation.tryParse(Kingdoms.ID+":frontier"),()->"15","15"::equals,"15"::equals);
+            ResourceLocation.tryParse(Kingdoms.ID+":frontier"),()->"16","16"::equals,"16"::equals);
+    // Mail is connection-scoped. Do not clear it when the atlas unloads in another dimension.
+    public static final CourtPost.Inbox mail=new CourtPost.Inbox();
     public static volatile Expanse current;
     public static boolean owner;
     public static Expanse.Launch launch=Expanse.Launch.UNSIGNED;
@@ -97,6 +99,41 @@ public final class Chronicle {
             });
             net.setPacketHandled(true);
         },Optional.of(NetworkDirection.PLAY_TO_SERVER));
+        BUS.registerMessage(4,CourtPost.Batch.class,Chronicle::writeMail,Chronicle::readMail,(p,ctx)->{
+            var net=ctx.get();
+            net.enqueueWork(()->{
+                if(net.getNetworkManager().isConnected())mail.receive(p);
+            });
+            net.setPacketHandled(true);
+        },Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+    }
+    private static void writeMail(CourtPost.Batch packet,FriendlyByteBuf buf){
+        buf.writeVarInt(packet.turn());
+        for(var group:List.of(packet.open(),packet.recent())){
+            buf.writeVarInt(group.size());
+            for(var l:group){
+                buf.writeEnum(l.kind());buf.writeVarInt(l.town());buf.writeVarInt(l.stamp());
+                buf.writeUtf(l.place());buf.writeUtf(l.detail());
+            }
+        }
+    }
+    private static List<CourtPost.Letter> letters(FriendlyByteBuf buf,int limit){
+        int count=buf.readVarInt();
+        if(count<0||count>limit)throw new IllegalArgumentException("Too many dispatches");
+        var result=new ArrayList<CourtPost.Letter>(count);
+        for(int i=0;i<count;i++){
+            var kind=buf.readEnum(CourtPost.Kind.class);
+            int town=buf.readVarInt(),stamp=buf.readVarInt();
+            if(town<0||town>Expanse.LIMIT||stamp<0)throw new IllegalArgumentException("Invalid dispatch");
+            result.add(new CourtPost.Letter(kind,town,stamp,buf.readUtf(48),buf.readUtf(CourtPost.MAX_TEXT)));
+        }
+        return result;
+    }
+    private static CourtPost.Batch readMail(FriendlyByteBuf buf){
+        return new CourtPost.Batch(buf.readVarInt(),letters(buf,CourtPost.MAX_OPEN),letters(buf,CourtPost.RECENT));
+    }
+    static void deliver(ServerPlayer player,CourtPost.Batch batch){
+        BUS.send(PacketDistributor.PLAYER.with(()->player),batch);
     }
     static Expanse decode(byte[] data){
         var report=VIEW.fromJson(new String(data,StandardCharsets.UTF_8),Expanse.class);

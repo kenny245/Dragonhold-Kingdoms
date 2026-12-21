@@ -19,6 +19,8 @@ import static realm.kingdoms.Expanse.*;
 final class Frontier {
     final Watch watch;
     final Steward manager=new Steward(this);
+    private final CourtPost.Feed post=new CourtPost.Feed();
+    private UUID recipient;
     final Capitals capitals=new Capitals(this);
     final ServerLevel world;
     final Ledger ledger;
@@ -241,6 +243,21 @@ final class Frontier {
         }
         return owner;
     }
+    private void dispatchMail(){
+        var court=watch.court;
+        var ruler=court.book.ruler;
+        var player=ruler==null?null:world.getServer().getPlayerList().getPlayer(ruler);
+        // The existing decree screen still requires the overworld. Reading a
+        // message in the Nether does not grant the right to send a decree.
+        if(player==null||!Court.owner(player)){post.reset();recipient=null;return;}
+        if(!player.isAlive()||player.isRemoved()||player.isSpectator())return;
+        if(!ruler.equals(recipient)){post.reset();recipient=ruler;}
+        var batch=post.poll(sim,court.response::sealed);
+        if(batch!=null)Chronicle.deliver(player,batch);
+    }
+    void mailLogout(UUID id){
+        if(id.equals(recipient)){post.reset();recipient=null;}
+    }
     public void step(){
         if(world.getServer().getPlayerList().getPlayers().isEmpty()){manager.stop();return;}
         long stamp=world.getGameTime();
@@ -305,6 +322,7 @@ final class Frontier {
         }
         royal.step();
         manager.tick(stamp);
+        if(stamp%10==0)dispatchMail();
         if((stamp%100)==0)ledger.setDirty();
         if(world.players().isEmpty()){if(sim.steward.running)buildNext(stamp);return;}
         yards.step(stamp);

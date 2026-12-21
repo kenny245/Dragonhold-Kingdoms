@@ -158,6 +158,7 @@ public final class Watch {
     private static void logout(PlayerEvent.PlayerLoggedOutEvent e){
         if(live!=null&&e.getPlayer() instanceof ServerPlayer p){
             live.players.remove(p.getUUID());
+            if(live.frontier!=null)live.frontier.mailLogout(p.getUUID());
             if(live.court!=null)live.court.logout(p);
             if(live.frontier!=null)live.frontier.remove(p.getUUID());
         }
