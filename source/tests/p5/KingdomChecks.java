@@ -367,8 +367,71 @@ public final class KingdomChecks {
         }
         System.out.printf("Steward replays=%d days=%d funded=%d declined=%d%n",runs,runs*4,builds,refused);
     }
+    static void dispatches(int runs){
+        var m=new Expanse();var feed=new CourtPost.Feed();var in=new CourtPost.Inbox();
+        var home=add(m,0,2);var foreign=add(m,1,2);
+        m.note(0,-1,4,home,"旧消息");foreign.grainDebt=1;
+        in.receive(feed.poll(m,id->false));
+        ok(in.open().isEmpty()&&in.history().isEmpty()&&!in.tick(),"no historical or foreign pop-up");
+        m.note(1,-1,4,foreign,"foreign");m.note(0,1,3,foreign,"war");
+        ok(feed.poll(m,id->false)==null,"domestic events only");
+        m.note(0,-1,1,home,"营建完工");in.receive(feed.poll(m,id->false));
+        ok(in.tick()&&in.visible().kind()==CourtPost.Kind.WORKS,"construction bulletin");
+        home.grainDebt=2;in.receive(feed.poll(m,id->false));
+        ok(in.tick()&&in.visible().kind()==CourtPost.Kind.HUNGER,"urgent interrupts routine");
+        home.grainDebt=0;in.receive(feed.poll(m,id->false));
+        ok(in.visible()==null&&!in.tick(),"withdraw before timeout");
+        home.lord=1;home.waiting=2;home.local.grain=110;
+        in.receive(feed.poll(m,id->false));ok(in.tick()&&in.visible().kind()==CourtPost.Kind.TIMBER,"timber");
+        home.local.wood=110;
+        in.receive(feed.poll(m,id->false));ok(in.tick()&&in.visible().kind()==CourtPost.Kind.STONE,"stone");
+        home.accounts.owed=10;home.local.grain=5;home.writ=new Writ(Decree.request(m,home,Decree.Action.DEMAND,0,50));
+        home.writ.state=Writ.State.PETITION;
+        m.note(0,-1,0,home,"duplicate reply");in.receive(feed.poll(m,id->false));
+        ok(in.history().size()==1&&in.tick()&&in.extra()==1&&in.visible().kind()==CourtPost.Kind.WRIT&&
+            in.visible().stamp()==m.turn+5&&in.open().get(1).kind()==CourtPost.Kind.APPEAL,"one card for simultaneous requests");
+        for(int k=0;k<3;k++){m.turn++;in.receive(feed.poll(m,id->false));ok(!in.tick(),"no replay on countdown");}
+        ok(in.turn()==3&&CourtPost.hearing(m,home),"live deadline");
+        home.occupier=1;in.receive(feed.poll(m,id->false));
+        ok(in.open().isEmpty()&&in.visible()==null&&!CourtPost.hearing(m,home),"ownership change withdraws");
+        in.mode(CourtPost.Mode.URGENT);m.note(0,-1,2,null,"treasury");in.receive(feed.poll(m,id->false));
+        ok(!in.tick()&&in.history().size()==2,"filter preserves history");
+        in.receive(feed.poll(m,id->id==0));ok(in.tick()&&in.visible().kind()==CourtPost.Kind.ALARM,"bell");
+        in.mode(CourtPost.Mode.OFF);m.govern(19,true);in.receive(feed.poll(m,id->false));
+        ok(!in.tick()&&in.visible()==null&&in.open().get(0).kind()==CourtPost.Kind.REVOLT,"mute");
+        in.mode(CourtPost.Mode.ALL);m.govern(16,false);in.receive(feed.poll(m,id->false));
+        ok(in.tick()&&in.visible().kind()==CourtPost.Kind.LOW,"loyalty");
+        for(int i=0;i<CourtPost.Inbox.DURATION;i++)ok(!in.tick(),"only one chime");
+        ok(in.visible()==null,"automatic dismissal");
+        m.govern(80,false);
+        for(int i=0;i<150;i++)m.note(0,-1,1,null,"完工"+i);
+        in.receive(feed.poll(m,id->false));
+        ok(in.history().size()==24&&in.history().get(0).detail().equals("完工149")&&in.tick()&&in.extra()==23,"bounded report burst");
+        in.reset();feed.reset();in.receive(feed.poll(m,id->false));
+        ok(in.history().isEmpty()&&!in.tick(),"logout clears mail");
+        int cards=0;
+        for(int seed=0;seed<runs;seed++){
+            var random=new Random(90123L+seed);var world=new Expanse();var queue=new CourtPost.Inbox();
+            var source=new CourtPost.Feed();int n=1+random.nextInt(32);
+            for(int i=0;i<n;i++)add(world,0,2);
+            var town=world.towns.get(random.nextInt(n));
+            for(int phase=0;phase<8;phase++){
+                world.turn+=1;town.grainDebt=phase%2==0?1:0;
+                var packet=source.poll(world,id->false);
+                ok(packet!=null,"transition");queue.receive(packet);
+                for(int j=0;j<4;j++)ok(source.poll(world,id->false)==null,"idle polling");
+                if(phase%2==0){
+                    ok(queue.tick()&&queue.visible().town()==town.id&&queue.open().size()==1,"right town");
+                    cards++;
+                    for(int j=0;j<random.nextInt(18)+1;j++)ok(!queue.tick(),"stable request");
+                }else ok(!queue.tick()&&queue.visible()==null&&queue.open().isEmpty(),"resolved");
+            }
+        }
+        System.out.printf("Court mail replays=%d distinct petitions=%d repeated notifications=0%n",runs,cards);
+    }
     public static void main(String[] args)throws Exception{
         var geo=OutfarmChecks.mainland();
+        dispatches(args.length==0?1000:Integer.parseInt(args[0]));
         stewardTests(args.length==0?1000:Integer.parseInt(args[0]));
         receipts();physical();resources();stress(args.length==0?30:Integer.parseInt(args[0]));
         plots();succession(geo);posts();siege();settledContinent(geo);crowns(geo,args.length==0?120:Integer.parseInt(args[0]));

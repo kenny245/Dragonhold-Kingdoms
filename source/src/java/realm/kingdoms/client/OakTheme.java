@@ -294,7 +294,7 @@ final class OakTheme {
         int n=0;
         for(var t:m.towns){
             if(t.occupier!=Crown.HOME||t.stage<1)continue;
-            if(t.writ!=null&&t.writ.state==Writ.State.PETITION||Petition.current(m,t)!=Petition.NONE)n++;
+            if(realm.kingdoms.CourtPost.hearing(m,t))n++;
         }
         return n;
     }
@@ -304,7 +304,7 @@ final class OakTheme {
         if(m==null)return 0;
         for(var t:m.towns){
             if(t.occupier!=Crown.HOME||t.stage<1)continue;
-            if(t.writ!=null&&t.writ.state==Writ.State.PETITION||Petition.current(m,t)!=Petition.NONE)return t.id;
+            if(realm.kingdoms.CourtPost.hearing(m,t))return t.id;
         }
         return 0;
     }

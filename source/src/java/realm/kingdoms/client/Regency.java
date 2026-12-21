@@ -98,7 +98,10 @@ public final class Regency extends PaperScreen {
             line(g,tr("charter",tr(m.charter?"signed":"unsigned")),21,246,125,SOFT);
             if(page!=null&&page.allowed())line(g,tr("residents",page.residents(),page.young()),152,246,139,INK);
         }
-        line(g,tr("shortcuts"),319,55,89,INK);
+        if(Chronicle.owner&&Chronicle.mail.connected()){
+            int count=Chronicle.mail.open().size();
+            button(g,319,48,88,18,word("mail.book")+(count==0?"":"  "+count),count>0,()->CourtMail.open(this));
+        }else line(g,tr("shortcuts"),319,55,89,INK);
         button(g,411,48,109,18,tr("steward"),m!=null&&m.steward.mode!=0,
                 m!=null&&Chronicle.owner?this::editSteward:null);
         rect(g,319,71,201,1,BRASS);
