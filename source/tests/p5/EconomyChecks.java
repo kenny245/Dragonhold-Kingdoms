@@ -69,6 +69,7 @@ public final class EconomyChecks {
             if(market.till==0)empty[scenario]++;
             paid[scenario]+=market.sales;days[scenario]+=30L*size;
         }
+        check(missed[0]==0&&empty[0]==0);
         for(int i=0;i<2;i++)System.out.printf("blockade=%s personDays=%d meals=%d zeroEnergyWatches=%d sales=%d emptyTills=%d%n",
             i==1,days[i],meals[i],missed[i],paid[i],empty[i]);
     }

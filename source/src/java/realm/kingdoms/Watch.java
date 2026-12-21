@@ -395,6 +395,9 @@ public final class Watch {
             }
             String notice=condition==null?"":condition.warning().trim();
             String census=a.house()==0?"":book.fixedStatus(a,now);
+            if(frontier!=null&&frontier.sim.held(a.key()))census=frontier.sim.dead(a.house())?"原王国已覆灭 · 橙冠领地":"王都由橙冠控制";
+            else if(frontier!=null&&a.house()>0&&a.house()<8&&a.type()==Site.CAPITAL&&frontier.sim.diplomacy.declared(a.house()))
+                census="交战中 · 剩余城防岗 "+frontier.capitals.strength(a.house());
             if(!census.isEmpty())notice=notice.isEmpty()?census:notice+" · "+census;
             if(t.area!=area||!notice.equals(t.condition)){
                 if(book.discover(a)){

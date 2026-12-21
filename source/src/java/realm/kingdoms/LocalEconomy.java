@@ -3,7 +3,7 @@ package realm.kingdoms;
 import static realm.kingdoms.Warehouse.*;
 
 final class LocalEconomy {
-    private static Cooperative.Capacity capacity(Frontier f,int site,Expanse.Stores store,Expanse.Town t){
+    static Cooperative.Capacity capacity(Frontier f,int site,Expanse.Stores store,Expanse.Town t){
         int farms=0,mills=0,forests=0,mines=0;
         boolean dock=false;
         for(var b:store.warehouse.bays)if(!b.broken&&b.site==site){
@@ -22,18 +22,21 @@ final class LocalEconomy {
         if(t!=null&&f.sim.hasFarm(t)){
             farms=t.purpose==1?2:1;mills=1;
             if(t.made>=3){forests=t.purpose==2?2:1;mines=1;}
-        }else if(site>0&&site<Justice.FRONTIER&&dock){
+        }else if(site>0&&site<24&&dock){
             // A commissioned royal village provisions its linked capital.
-            var place=f.watch.court.map.sites.get(site);
-            var farm=f.sim.realms[place.house()].outfarm;
-            if(farm.commissioned()&&farm.active!=0&&site/3==place.house()){
+            var farm=f.sim.realms[site/3].outfarm;
+            if(!f.sim.held(site)&&farm.commissioned()&&farm.active!=0){
                 if(farm.working(0)||farm.working(1))farms=site%3==0?3:1;
                 if(farm.working(2))mills=2;
             }
-            if(f.ledger.harvest.fields.cultivated(site))farms++;
+            if(f.ledger.harvest.fields.cultivated(f,site))farms++;
             if(farms>0&&!store.warehouse.mills.isEmpty())mills=Math.max(mills,1);
         }
         for(var o:f.buildings.book.orders)if(o.site==site&&o.phase==Works.Phase.OPEN&&!o.tampered){
+            if(site>=Justice.FRONTIER&&(t==null||t.occupier!=0))continue;
+            var pos=o.plan().facility;
+            if(Watch.loaded(f.world,pos,0)&&o.kind!=Works.Kind.GRANARY&&
+                !f.world.getBlockState(pos).is(o.plan().parts.get(o.plan().parts.size()-1).state().getBlock()))continue;
             if(o.parent!=0){
                 var parent=f.buildings.book.find(o.parent);
                 if(parent==null||parent.tampered||parent.phase!=Works.Phase.OPEN)continue;

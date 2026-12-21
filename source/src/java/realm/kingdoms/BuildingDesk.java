@@ -11,7 +11,7 @@ import static realm.kingdoms.Works.Reason.*;
  * Each successful signed decision consumes exactly one proof, and a
  * replay can only return that decision's receipt. */
 final class BuildingDesk {
-    private record Terms(Query query,long expires,long authority,long stock,int revision,int stage,long token){}
+    private record Terms(Query query,long expires,long authority,long stock,int revision,int stage,long token,long footings){}
     private static final class Visit {
         Terms terms;Query signed;Page receipt;long tick;int reads;long searchAfter;
     }
@@ -19,6 +19,10 @@ final class BuildingDesk {
     private final Works works;
     private final Frontier f;
     BuildingDesk(Works works){this.works=works;f=works.f;}
+    private long pads(Draft d){
+        if(d.kind().town()||d.parent()!=0||!Watch.loaded(f.world,d.anchor(),9))return 0;
+        return works.plots.footings(d.plan());
+    }
     private static boolean policy(Query q){return q.action()==Action.POLICY||q.action()==Action.APPROVE;}
     private static boolean local(Query q){
         return switch(q.action()){case PAUSE,RESUME,PRIORITY,CANCEL,REMOVE,ADOPT,RETIRE->true;default->false;};
@@ -137,12 +141,13 @@ final class BuildingDesk {
             long proof=0;
             if(reason==OK&&q.action()!=Action.PREVIEW){
                 proof=ParleyWire.token();
-                visit.terms=new Terms(q,c.time()+600,seal,stock,revision,stage,proof);
+                visit.terms=new Terms(q,c.time()+600,seal,stock,revision,stage,proof,q.action()==Action.SIGN?pads(q.draft()):0);
             }
             return answer(q,o,reason,at,false,proof,true);
         }
         if(terms==null||!terms.query.equals(q.signed(0))||terms.token!=q.proof()||terms.expires<=c.time())reason=EXPIRED;
         else if(terms.authority!=seal||terms.revision!=revision||terms.stage!=stage||
+            reason==OK&&q.action()==Action.SIGN&&terms.footings!=pads(q.draft())||
             (q.action()==Action.SIGN||q.action()==Action.DISTRICT)&&terms.stock!=stock)reason=STALE;
         if(reason==OK){
             reason=submit(p,q,o);
@@ -184,6 +189,7 @@ final class BuildingDesk {
             allowed?r.wood:0,allowed?r.stone:0,allowed?r.held(2):0,allowed?r.held(3):0,active,blocked,
             o!=null&&o.from!=0?BlockPos.of(o.from):depot==null?BlockPos.ZERO:depot,
             area==null?2:area.mode|(area.mask<<2),area==null?0:area.balance,
-            area==null?BlockPos.ZERO:area.center(),area==null?OK:area.hold);
+            area==null?BlockPos.ZERO:area.center(),area==null?OK:area.hold,
+            o!=null?o.footings:allowed&&result==OK&&(q.action()==Action.PREVIEW||q.action()==Action.SIGN||q.action()==Action.FIND)?pads(d):0);
     }
 }

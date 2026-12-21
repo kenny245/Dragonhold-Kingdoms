@@ -86,9 +86,11 @@ public final class FieldOutline {
         if(mc.level==null||mc.player==null||mc.level.dimension()!=Level.OVERWORLD)return;
         Building plan;
         BlockPos problem=null;
+        long footings=0;
         if(mc.screen instanceof Planner planner){
             plan=planner.ghost();
             problem=planner.problem();
+            footings=planner.footings();
         }else if(mc.screen==null&&walking()){
             plan=walkPlan;
         }else return;
@@ -141,6 +143,11 @@ public final class FieldOutline {
 
         var lines=buffer;
         lines.begin(VertexFormat.Mode.LINES,DefaultVertexFormat.POSITION_COLOR_NORMAL);
+        if(footings!=0)for(var piece:plan.parts){
+            var at=piece.pos();
+            if(at.getY()==plan.min.getY()&&(footings&plan.bit(at))!=0)
+                LevelRenderer.renderLineBox(pose,lines,new AABB(at.below()).inflate(.015),1f,.68f,.12f,1f);
+        }
         var groundBox=new AABB(plan.min.getX(),plan.origin.y(),plan.min.getZ(),
             plan.max.getX()+1,plan.origin.y()+.09,plan.max.getZ()+1);
         LevelRenderer.renderLineBox(pose,lines,groundBox,blocked?1f:.98f,blocked?.28f:.82f,blocked?.22f:.34f,.95f);

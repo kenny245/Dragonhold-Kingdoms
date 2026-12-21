@@ -116,6 +116,15 @@ final class Granary extends Block {
                 line+=zh?" · 林木 "+market.timber+" · 矿藏 "+market.ore:
                     " · timber "+market.timber+" · ore "+market.ore;
                 p.displayClientMessage(new net.minecraft.network.chat.TextComponent(line),false);
+                int k=a.bay.site;
+                var capacity=LocalEconomy.capacity(a.f,k,a.owner,k<Justice.FRONTIER?null:a.f.sim.town(k-Justice.FRONTIER));
+                String counts=capacity.farms()+"/"+capacity.mills()+"/"+capacity.forests()+"/"+capacity.quarries();
+                String output=market.baked+"/"+market.logged+"/"+market.mined;
+                var state=zh?"在产设施（农/磨/林/矿） "+counts+" · 今日合作社产出（粮/木/石） "+output+
+                    " · 实交面包累计分拨 "+market.transferred:
+                    "Sites (farm/mill/grove/mine) "+counts+" · co-op today (bread/wood/stone) "+output+
+                    " · loaves redistributed "+market.transferred;
+                p.displayClientMessage(new net.minecraft.network.chat.TextComponent(state),false);
             }
             var receipts=a.owner.history();
             for(int i=Math.max(0,receipts.size()-5);i<receipts.size();i++)

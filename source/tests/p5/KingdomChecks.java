@@ -35,6 +35,16 @@ public final class KingdomChecks {
         ok(!m.dead(1)&&r.peers.ruler!=0&&r.peers.ruler!=old,"regicide alone does not end a realm");
         reload(m);
     }
+    static void posts(){
+        var m=new Expanse();
+        ok(!m.losePost(1,60),"no claims in peace");
+        declare(m,1);
+        ok(!m.losePost(1,80)&&!m.losePost(2,60)&&m.losePost(1,67)&&!m.losePost(1,67),"post identity");
+        m=reload(m);
+        ok(m.postDown(1,67)&&!m.postDown(1,66),"confirmed post survives reload");
+        m.realms[1].fallenPosts=0;
+        ok(!m.postDown(1,67),"new siege starts clean");
+    }
     static void siege(){
         for(int h=1;h<=7;h++){
             var m=new Expanse();declare(m,h);
@@ -45,7 +55,7 @@ public final class KingdomChecks {
                 m.army.arrange(g,1,false);g.name="Guard "+i;
             }
             var q=Expedition.quote(m,new UUID(5,8),Duty.SIEGE,from,to,null,m.army.roll.values().stream().toList(),
-                0,false,false,true,12,25,0,h);
+                0,false,false,true,12,25,0,8);
             ok(q.result==Result.READY,"capital order "+q.result);
             var march=Expedition.launch(m,q);ok(march!=null&&march.depart(m),"departure");
             ok(m.army.besieging(h)!=null&&!m.army.targeted(h*3),"town and capital IDs are separate");
@@ -102,6 +112,16 @@ public final class KingdomChecks {
         System.out.printf("Crown replays=%d exiles=%d restorations=%d defended=%d dissolutions=%d%n",games,moved,restored,blocked,extinct);
     }
     static void plots(){
+        for(int depth:new int[]{7,9}){
+            long mask=0;
+            for(int dx=0;dx<63/depth;dx++)for(int dz=0;dz<depth;dz++){
+                long bit=PlotSearch.bit(dx,dz,depth);ok((mask&bit)==0,"footing alias");mask|=bit;
+            }
+            ok(Long.bitCount(mask)==63,"all footing positions accessible");
+        }
+        ok(PlotSearch.overlap(0,6,7,13)&&!PlotSearch.overlap(0,6,8,14)&&
+            !PlotSearch.overlap(8,14,0,6),"foundation clearance");
+
         var set=new HashSet<PlotSearch.Choice>();
         var result=PlotSearch.find(10,71,-32,3,(x,y,z,f)->{
             ok(Math.abs(x-10)<=15&&Math.abs(y-71)<=1&&Math.abs(z+32)<=15,"outside radius");
@@ -146,6 +166,8 @@ public final class KingdomChecks {
         var m=new Cooperative();p.markets.put(0,m);
         for(int i=0;i<30;i++)p.register(new UUID(1,i),"crew/"+i,0,1);
         var jobs=new Cooperative.Capacity(0,0,1,1);
+        var newForest=new Cooperative();newForest.capacity(jobs,1,true);
+        ok(newForest.timber==36&&newForest.restored==0,"no first-day regrowth bonus");
         for(int t=1;t<=600;t++){
             var capacity=t<=20||t==501?NONE:jobs;
             m.step(p,p.at(0),t,t*1200L,true,capacity,new PublicDock(s,0,30,false));
@@ -204,9 +226,72 @@ public final class KingdomChecks {
         ok(hours[0]==0&&hours[1]>0&&hours[2]>0&&maxCash[0]>24,"meaningful shocks and paid labour");
         ok(late[0]+late[1]+late[2]==0,"recovery");
     }
+    static void settledContinent(Survey geo){
+        int falls=0,holdings=0;
+        for(int seed=0;seed<10;seed++){
+            var m=new Expanse();m.continent=true;
+            Outfarm.appoint(m,new UUID(98,seed+1),geo.hubs);
+            for(int i=0;i<180+seed*35;i++)m.advance(geo,x->false,true);
+            m=reload(m);
+            for(int j=0;j<7;j++){
+                int h=(j+seed)%7+1;
+                var p=m.diplomacy.pair(0,h);
+                if(p.pending!=null)p.mark(m.turn,Diplomacy.Reason.CROWN);
+                if(!m.diplomacy.declared(h))m.diplomacy.regicide(m,h);
+                ok(m.captureCapital(h),"developed capital");
+                while(!m.dead(h)){
+                    var t=m.town(m.realms[h].exile);
+                    ok(m.besiegeable(t),"developed refuge");
+                    var b=m.contest(t.id);
+                    if(b!=null)m.standDown(b.attacker,b.defender);
+                    m.occupy(t,0);m.reconcile(true);holdings++;
+                }
+                m=reload(m);falls++;
+            }
+            for(int i=0;i<200;i++){
+                m.advance(geo,x->false,true);
+                m.validate();
+            }
+            for(int h=1;h<=7;h++)ok(m.dead(h)&&m.count(h)==0&&m.realms[h].peers.ruler==0,"stays extinct");
+            ok(m.journeys.stream().noneMatch(j->j.house>0)&&m.wars.isEmpty(),"no orphan wars or merchants");
+        }
+        System.out.println("Established continents=10 fallen kingdoms="+falls+" transferred holdings="+holdings);
+    }
+    static void physical(){
+        int zero=0,low=0,empty=0;
+        for(int seed=0;seed<20;seed++){
+            var p=new People();var m=new Cooperative();p.markets.put(0,m);
+            var s=new Stores();s.grain=60;var bay=s.warehouse.add(0,1);
+            int n=28+seed;
+            for(int i=0;i<n;i++)p.register(new UUID(2,i+1),"field/"+i,0,1).account.role=1;
+            long receipts=0,eaten=0;
+            for(int t=1;t<=600;t++){
+                long now=t*1200L;
+                for(var v:p.at(0)){
+                    v.body.advance(1200,t%20>=12?Body.Effort.SLEEP:Body.Effort.WORK,true);
+                    if(Math.floorMod(v.id.hashCode(),20)==t%20){
+                        int sent=s.warehouse.put(s,bay,1,6,"physical bread");
+                        receipts+=sent;m.delivered(1,sent);v.account.delivered+=sent;
+                    }
+                }
+                m.step(p,p.at(0),t,now,true,FULL,new PublicDock(s,0,n,false));
+                long accounted=s.grain+m.bread;
+                for(var v:p.at(0)){
+                    if(v.body.hungry&&Cooperative.serve(p,v,now))eaten++;
+                    if(v.body.energy==0)zero++;
+                    if(v.body.energy<=200&&s.grain>100)low++;
+                    accounted+=v.account.pantry;
+                }
+                ok(accounted+eaten==60+m.produced+receipts,"two sources of food");
+            }
+            if(m.till==0)empty++;
+        }
+        ok(zero==0&&low==0&&empty==0,"physical co-op supply");
+        System.out.printf("Physical-only shifts zeroEnergy=%d lowWithSurplus=%d emptyTills=%d%n",zero,low,empty);
+    }
     public static void main(String[] args)throws Exception{
         var geo=OutfarmChecks.mainland();
-        receipts();resources();stress(args.length==0?30:Integer.parseInt(args[0]));
-        plots();succession(geo);siege();crowns(geo,args.length==0?120:Integer.parseInt(args[0]));
+        receipts();physical();resources();stress(args.length==0?30:Integer.parseInt(args[0]));
+        plots();succession(geo);posts();siege();settledContinent(geo);crowns(geo,args.length==0?120:Integer.parseInt(args[0]));
     }
 }

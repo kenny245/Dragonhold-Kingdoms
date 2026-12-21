@@ -156,12 +156,14 @@ final class Harvest {
             int n=a.store().put(a.owner(),a.bay(),id,l.goods[id],note+" 入仓 "+a.pos().toShortString());
             l.goods[id]-=n;shipped+=n;
             if(n>0&&id<=ROCK){
-                f.watch.book.people.markets.computeIfAbsent(l.site,k->new Cooperative()).intake[id]+=n;
+                f.watch.book.people.markets.computeIfAbsent(l.site,k->new Cooperative()).delivered(id,n);
                 if(person!=null)person.account.delivered=Math.min(64,person.account.delivered+n);
                 f.watch.book.setDirty();
             }
-            if(person!=null&&id==WHEAT&&n>0)
+            if(person!=null&&id==WHEAT&&n>0){
                 person.account.delivered=Math.min(64,person.account.delivered+(n+2)/3);
+                f.watch.book.setDirty();
+            }
             if(id==BREAD)restock(a,l,keeper,here,n,note);
         }
         if(shipped>0){
