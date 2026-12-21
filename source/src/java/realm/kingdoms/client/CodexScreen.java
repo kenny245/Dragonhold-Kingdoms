@@ -76,7 +76,6 @@ public final class CodexScreen extends PaperScreen {
         String atlasKey=keyLabel(Compass.key,"J");
         String talkKey=keyLabel(Compass.inspect,"K");
         String orderKey=findKey("key.dragonkingdoms.orders","V");
-        String toggleKey=findKey("key.dragonkingdoms.orders_toggle",tr("bound_none"));
 
         // Header bar
         line(g,tr("title"),38,9,200,GOLD);
@@ -107,21 +106,22 @@ public final class CodexScreen extends PaperScreen {
             keyCard(g,158,97,175,50,atlasKey,tr("k0.title"),tr("k0.desc",atlasKey));
             keyCard(g,341,97,175,50,talkKey,tr("k1.title"),tr("k1.desc"));
             keyCard(g,158,150,175,50,orderKey,tr("k2.title"),tr("k2.desc"));
-            keyCard(g,341,150,175,50,"R / F",tr("k3.title"),tr("k3.desc",talkKey,atlasKey));
+            keyCard(g,341,150,175,50,"R / F / G",tr("k3.title"),tr("k3.desc",talkKey,atlasKey));
             keyCard(g,158,203,175,50,tr("k4.badge"),tr("k4.title"),tr("k4.desc"));
-            keyCard(g,341,203,175,50,toggleKey,tr("k5.title"),tr("k5.desc",toggleKey));
+            keyCard(g,341,203,175,50,"Alt+"+atlasKey,tr("k5.title"),tr("k5.desc"));
         }else{
             int[] accents={OakTheme.COPPER,OakTheme.VERDIGRIS,OakTheme.BAR_GOLD,OakTheme.BAR_SKY};
             for(int i=0;i<4;i++){
                 String h=switch(chapter){
-                    case 1 -> i==0?tr("c1.h0",atlasKey):tr("c1.h"+i);
+                    case 1 -> i==0?tr("c1.h0",atlasKey):i==2?tr("c1.h2",talkKey):tr("c1.h"+i);
+                    case 4 -> i==2?tr("c4.h2",atlasKey):tr("c4.h"+i);
                     case 5 -> i==0?tr("c5.h0",orderKey):tr("c5.h"+i);
                     default -> tr("c"+chapter+".h"+i);
                 };
                 String b=switch(chapter){
-                    case 1 -> i==2?tr("c1.b2",talkKey):tr("c1.b"+i);
+                    case 1 -> i==0?tr("c1.b0",atlasKey):i==2?tr("c1.b2",talkKey):tr("c1.b"+i);
                     case 2 -> i==1?tr("c2.b1",talkKey,atlasKey):tr("c2.b"+i);
-                    case 4 -> i==2?tr("c4.b2",talkKey):tr("c4.b"+i);
+                    case 4 -> i==2?tr("c4.b2",atlasKey):tr("c4.b"+i);
                     case 5 -> i==0?tr("c5.b0",talkKey,orderKey):tr("c5.b"+i);
                     default -> tr("c"+chapter+".b"+i);
                 };
