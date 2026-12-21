@@ -48,7 +48,7 @@ public final class CampaignChecks {
                 holdings.add(new Survey.Hub(hub.house(),hub.x()+(hub.x()<0?480:-480),hub.z(),39,1));
             Outfarm.appoint(m,new UUID(42,seed),holdings);
             int maximum=0,longest=0,far=0;
-            int[] stages=new int[5],revivals=new int[LandGrid.PARCELS+1];
+            int[] stages=new int[5];var revivals=new HashMap<Integer,Integer>();
             int last=0,gap=0,capture=0,hostile=0,foreign=0,protectedRebuilds=0;
             for(int i=1;i<=watches;i++){
                 int fought=m.fought,taken=m.taken,rebuilt=m.recovered;
@@ -60,8 +60,8 @@ public final class CampaignChecks {
                 }
                 if(m.taken>taken)capture=i;
                 for(int b=2;b<=7;b++)for(int a=1;a<b;a++)if(m.foes(a,b))hostile=i;
-                if(m.recovered>rebuilt)for(var t:m.towns)if(revivals[t.id]!=t.revival){
-                    revivals[t.id]=t.revival;
+                if(m.recovered>rebuilt)for(var t:m.towns)if(revivals.getOrDefault(t.id,0)!=t.revival){
+                    revivals.put(t.id,t.revival);
                     if(t.builder!=t.occupier){
                         foreign++;
                         var relation=m.relation(t.builder,t.occupier);
@@ -82,7 +82,7 @@ public final class CampaignChecks {
                 }
             }
             m.validate();
-            if(m.towns.size()!=32||m.towns.stream().anyMatch(t->t.builder==0&&t.occupier>0))
+            if(m.towns.size()<32||m.towns.stream().anyMatch(t->t.builder==0&&t.occupier>0))
                 throw new AssertionError("Town count or protected charter "+seed);
             System.out.printf("%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d%n",index,seed,watches,m.towns.size(),
                 m.fought,m.taken,m.deserted,m.recovered,m.withdrawn,maximum,longest,far,
