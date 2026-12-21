@@ -80,6 +80,17 @@ final class Routine {
     private void dine(Watch w,Human h,long now){
         var item=meal(h);
         if(item==null){
+            if(h.resident()&&!h.guard()&&w.frontier!=null){
+                if(!Cooperative.serve(w.book.people,h.person,now)){
+                    askAfter=now+240+Math.floorMod(h.getUUID().hashCode(),180);
+                    if(!h.person.memory.recent(Memories.Kind.HUNGER,now-2400))
+                        h.person.memory.note(w.book.people.next(),now,Memories.Kind.HUNGER,null,true);
+                }else{
+                    h.swing(InteractionHand.MAIN_HAND);
+                    h.playSound(net.minecraft.sounds.SoundEvents.GENERIC_EAT,.5f,1.1f);
+                }
+                w.book.setDirty();return;
+            }
             var bread=new ItemStack(Items.BREAD);
             if(h.getInventory().canAddItem(bread)&&Provision.hasMeal(w.world,h)&&now-began<800){
                 if(Provision.takeMeal(w.world,h)){
@@ -176,6 +187,7 @@ final class Routine {
     }
     void step(Watch w,Human h,long now){
         if(now<next)return;
+        if(h.resident())h.person.account.role=Harvest.role(h);
         if(Inspector.ENABLED)Observation.street(h,now);
         int salt=h.getUUID().hashCode();
         next=now+15+Math.floorMod(salt,9);

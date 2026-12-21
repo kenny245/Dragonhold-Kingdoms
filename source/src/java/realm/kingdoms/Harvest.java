@@ -155,6 +155,7 @@ final class Harvest {
         for(int id:BAYS)if(l.goods[id]>0){
             int n=a.store().put(a.owner(),a.bay(),id,l.goods[id],note+" 入仓 "+a.pos().toShortString());
             l.goods[id]-=n;shipped+=n;
+            if(person!=null&&id<=ROCK)person.account.delivered=Math.min(64,person.account.delivered+n);
             if(id==BREAD)restock(a,l,keeper,here,n,note);
         }
         if(shipped>0){
@@ -272,7 +273,7 @@ final class Harvest {
         if(!approach(f,v,l,pos))return true;
         if(l.goods[WHEAT]<3){l.target=0;l.step=UNLOAD;return true;}
         show(v,Items.WHEAT,"和面烘焙");v.swing(InteractionHand.MAIN_HAND);
-        if(++l.work<workTime(v,3))return true;
+        if(++l.work<workTime(v,2))return true;
         l.loaf(v.person);
         owner.record(l.note(v)+" 烘焙 "+l.baked+" · 小麦 -3 面包 +1");
         if(l.goods[WHEAT]<3){l.target=0;l.step=UNLOAD;ovens.remove(l.station);}
@@ -377,7 +378,7 @@ final class Harvest {
         Item tool=job==BREAD?Items.STONE_HOE:job==WOOD?Items.IRON_AXE:Items.IRON_PICKAXE;
         show(v,tool,job==BREAD?"去收"+LABEL[b.crop]:job==WOOD?"采伐许可木料":"前往矿道采石");
         if(!approach(f,v,l,b.at))return true;
-        if(++l.work<workTime(v,job==BREAD?2:3)){
+        if(++l.work<workTime(v,job==BREAD?1:3)){
             v.swing(InteractionHand.MAIN_HAND);
             return show(v,tool,job==BREAD?"收获"+LABEL[b.crop]:job==WOOD?"采伐":"凿石");
         }

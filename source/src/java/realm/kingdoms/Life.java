@@ -63,6 +63,7 @@ final class Life {
         long ticket=who.arrive();
         if(ticket==0)return false;
         h.person=who;h.ticket=ticket;
+        if(h.resident())who.account.role=Harvest.role(h);
         if(h.resident())Harvest.putDown(h); // The last shipment may have arrived while away.
         if(who.name.isEmpty()){
             who.name=h.getName().getString();
@@ -458,6 +459,12 @@ final class Life {
         else if(h.day.action==Temper.Act.WORK||h.day.action==Temper.Act.TALK&&h.day.interrupted==Temper.Act.WORK)
             line=zh?"手里还有活。您想问点什么？":"I am still working. What would you like to know?";
         else line=zh?"我出来走走，看看街上有谁。":"I am out for a walk to see who is about.";
+        if(h.resident()&&who.account.joined){
+            var a=who.account;
+            var people=Watch.court(h.level()).watch.book.people;
+            int meals=Cooperative.pantry(people,who,who.last).pantry;
+            line+=zh?" 家中余粮 "+meals+" 份，我有 "+a.cash+" 铜。":" Home meals "+meals+", my balance "+a.cash+" copper.";
+        }
         return first+line;
     }
     /** The military ledger owns supplies and the battle. Only transfer the

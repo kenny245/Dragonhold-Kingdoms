@@ -219,12 +219,39 @@ public final class Watch {
             if(v instanceof Human r&&r.guard()&&!r.resident()){
                 active.remove(r.slot);
                 int post=frontier==null?r.slot:frontier.muster.lossPost(r);
-                if(!r.sortie&&post>=0)book.loss(post,now);
+                if(!r.sortie&&post>=0){
+                    book.loss(post,now);
+                    if(frontier!=null&&r.house()==Crown.WOLVES)campLoss(post,now);
+                }
             }
             if(v instanceof Human human)Life.died(this,human,now);
             if(frontier!=null)frontier.casualty(v,entry.getValue().getSource());
             else if(Scriptorium.profile(v)!=null)book.death(v,now);
         }
+    }
+    private void campLoss(int slot,long now){
+        var army=frontier.sim.army;
+        int key=slot/20;
+        for(var site:chart.sites)if(site.key()==key&&site.house()==Crown.WOLVES){
+            int count=Blueprint.forSite(site).posts.size();
+            if(count==0||slot%20>=count)return;
+            for(int i=0;i<count;i++)if(!book.depleted(key*20+i,now))return;
+            // Let a battle already in contact settle its own victory, loot and return.
+            for(var e:army.marches)if(e.duty==Expedition.Duty.RAID&&e.goal.key==key&&
+                e.stage==Expedition.Stage.CONTACT)return;
+            if(army.cleared.add(key)){frontier.changed();campReport();}
+        }
+    }
+    boolean wolvesGone(){
+        if(frontier==null||frontier.sim.army.cleared.isEmpty())return false;
+        for(var s:chart.sites)if(s.house()==Crown.WOLVES&&!frontier.sim.army.cleared.contains(s.key()))return false;
+        return true;
+    }
+    void campReport(){
+        int left=0;
+        for(var s:chart.sites)if(s.house()==Crown.WOLVES&&!frontier.sim.army.cleared.contains(s.key()))left++;
+        String news=left==0?"绯狼团覆灭，所有营寨均已攻破，残兵不再获得增援。":"绯狼团营寨被攻破，尚余 "+left+" 座。";
+        frontier.sim.note(0,-1,4,null,news);frontier.announce(news);
     }
     private void dispatch(){
         if(court==null){
@@ -511,6 +538,7 @@ public final class Watch {
                 for(int h=1;h<8;h++)if(foes(world,primary,h))opponents.add(h);
                 if(!opponents.isEmpty())enemy=opponents.get(patrolRng.nextInt(opponents.size()));
             }
+            if(wolvesGone()&&(primary==Crown.WOLVES||enemy==Crown.WOLVES))continue;
             boolean both=t.serial++%3!=2;
             for(int i=0;i<(both?6:3);i++){
                 int rival=both?(i<3?enemy:primary):-1;

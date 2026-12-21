@@ -10,7 +10,7 @@ public final class BodyChecks {
         b.energy=350;b.wants();
         check(b.hungry&&b.meal(1)&&!b.meal(1)&&!b.meal(1));
         b.advance(800,WALK,true);
-        check(b.energy==640&&!b.hungry);
+        check(b.energy==920&&!b.hungry);
         b=new Body();b.stress=100;
         b.alert(25,350);b.alert(25,650);b.alert(25,350);b.alert(25,650);
         check(b.shock==650&&b.startled);

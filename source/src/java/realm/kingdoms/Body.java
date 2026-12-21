@@ -28,7 +28,7 @@ final class Body {
     }
     boolean meal(long serial){
         if(serial<=lastMeal)return false;
-        lastMeal=serial;energy=clamp(energy+320);wants();return true;
+        lastMeal=serial;energy=clamp(energy+600);wants();return true;
     }
     void alert(long serial,int amount){
         if(serial<alarm)return;

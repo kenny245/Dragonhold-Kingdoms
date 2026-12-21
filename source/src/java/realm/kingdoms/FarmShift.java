@@ -46,6 +46,10 @@ final class FarmShift {
     }
     private void eat(){
         if(!person.body.hungry)return;
+        if(person.account.joined){
+            if(Cooperative.serve(f.watch.book.people,person,now))budget=Math.max(0,budget-60);
+            return;
+        }
         var road=nearest(r->stock.available(owner,r.bay,BREAD)>0||stock.available(owner,r.bay,CARROT)>0);
         if(road==null||budget<road.from(here)*STEP+60)return;
         int meal=stock.available(owner,road.bay,BREAD)>0?BREAD:CARROT;
@@ -129,7 +133,7 @@ final class FarmShift {
         ovens.add(l.station);l.at=now;
         int before=l.baked;
         while(l.goods[WHEAT]>=3&&l.goods[BREAD]<64){
-            int cost=Math.max(1,person.workTime(3)-l.work)*20;
+            int cost=Math.max(1,person.workTime(2)-l.work)*20;
             if(budget<cost)break;
             budget-=cost;l.loaf(person);
         }
@@ -193,7 +197,7 @@ final class FarmShift {
             var at=row.pos(i);
             if(f.watch.court.response.unsafe(at))continue;
             boolean bare=row.age[i]<0;
-            int cost=between(prior,plot)*STEP+20*(bare?1:1+person.workTime(2));
+            int cost=between(prior,plot)*STEP+20*(bare?1:1+person.workTime(1));
             if(cost>budget)continue;
             if(bare){
                 // Start a fresh trip to reseed. Never draw seeds from a
