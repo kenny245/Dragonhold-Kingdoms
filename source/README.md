@@ -1,12 +1,12 @@
-# 龙冠诸国 1.3.5 · Forge 1.20.1 适配版 / Forge 1.20.1 port
+# 龙冠诸国 1.3.7 · Forge 1.20.1 适配版 / Forge 1.20.1 port
 
-[双版本下载 / Downloads](https://github.com/kenny245/Dragonhold-Kingdoms/releases/tag/v1.3.5) · [主线 1.18.2 / Mainline](https://github.com/kenny245/Dragonhold-Kingdoms/tree/v1.3.5/source) · [SHA-256](../SHA256SUMS) · [交易](P5-COMMERCE.md) · [升级与回退](P5-13-HISTORY.md) · [MITNC-1.0](LICENSE)
+[双版本下载 / Downloads](https://github.com/kenny245/Dragonhold-Kingdoms/releases/tag/v1.3.7) · [主线 1.18.2 / Mainline](https://github.com/kenny245/Dragonhold-Kingdoms/tree/v1.3.7/source) · [SHA-256](../SHA256SUMS) · [交易](P5-COMMERCE.md) · [升级与回退](P5-13-HISTORY.md) · [MITNC-1.0](LICENSE)
 
-本分支构建 1.20.1 适配版。检出标签 `v1.3.5-forge-1.20.1` 即可取得本版源码。GitHub 自动生成的 `v1.3.5` 源码包对应 1.18.2 主线。两版共享商业账 7、拓境账 23 及人物、农业、营建和军事规则。1.20.1 在地形装饰阶段通过方块实体数据初始化招牌和集市告示。
+本分支构建 1.20.1 适配版。检出标签 `v1.3.7-forge-1.20.1` 即可取得本版源码。GitHub 自动生成的 `v1.3.7` 源码包对应 1.18.2 主线。两版共享商业账 7、拓境账 24 及人物、农业、营建和军事规则。1.20.1 在地形装饰阶段通过方块实体数据初始化招牌和集市告示。
 
-This branch builds the 1.20.1 port. Use the port commit linked from the release to rebuild this JAR. The automatic source archive for `v1.3.5` tracks the 1.18.2 mainline. Both builds use market edition 7, frontier edition 23 and the same population, production, government and campaign rules. Town generation on 1.20.1 initializes signs through block entity data.
+This branch builds the 1.20.1 port. Use the port commit linked from the release to rebuild this JAR. The automatic source archive for `v1.3.7` tracks the 1.18.2 mainline. Both builds use market edition 7, frontier edition 24 and the same population, production, government and campaign rules. Town generation on 1.20.1 initializes signs through block entity data.
 
-[众生 · 游玩 / Play](P5-PLAY.md) · [本版验证 / Release checks](RELEASE-1.3.5.md) · [生产与物流](P5-RETURN.md) · [营建](P5-COURT.md) · [军务](P5-ARMY.md) · [诊断](P5-DIAGNOSTICS.md) · [迁移与回退 / Migration](P5-13-HISTORY.md)
+[众生 · 游玩 / Play](P5-PLAY.md) · [本版验证 / Release checks](RELEASE-1.3.7.md) · [生产与物流](P5-RETURN.md) · [营建](P5-COURT.md) · [军务](P5-ARMY.md) · [诊断](P5-DIAGNOSTICS.md) · [迁移与回退 / Migration](P5-13-HISTORY.md)
 
 ## 在干净环境中构建 / Clean build
 
@@ -34,7 +34,7 @@ Get-ChildItem -LiteralPath .build -File -Filter 'DragonholdKingdoms-*.jar' | Get
 Release builds used JDK 17 on Ubuntu 24.04. A local rebuild using a different toolchain may produce different bytes. The checksum example below verifies the downloaded release JAR in `source/.build`. Building leaves your instance and worlds untouched.
 
 ```powershell
-$jar = '.\.build\DragonholdKingdoms-1.3.5-forge-1.20.1.jar'
+$jar = '.\.build\DragonholdKingdoms-1.3.7-forge-1.20.1.jar'
 $file = Split-Path -Leaf $jar
 $expected = ((Get-Content -LiteralPath ../SHA256SUMS | Where-Object { $_.EndsWith("  $file") }) -split '\s+')[0]
 if ((Get-FileHash -LiteralPath $jar -Algorithm SHA256).Hash -ne $expected) { throw 'JAR mismatch' }
