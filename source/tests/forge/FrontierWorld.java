@@ -301,7 +301,7 @@ final class FrontierWorld {
     }
     Expanse visible(){
         byte[] packet=Chronicle.view(m);
-        expect(packet.length<140000,"frontier report fits channel");
+        expect(packet.length<=AtlasFrames.MAX,"frontier report fits snapshot budget");
         String json=new String(packet,java.nio.charset.StandardCharsets.UTF_8);
         expect(!json.contains("\"people\":")&&!json.contains("\"lastAt\":")&&!json.contains("\"vitality\":"),"no internal positions, UUIDs or health sent");
         expect(!json.contains("\"migrantIds\":")&&!json.contains("\"migrantHealth\":"),"no migrant identity or health on atlas");

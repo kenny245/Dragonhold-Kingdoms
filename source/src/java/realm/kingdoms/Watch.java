@@ -474,7 +474,7 @@ public final class Watch {
         var u=Human.create(world);
         if(u==null)return false;
         u.muster(h,role,slot,a,b,field);
-        if(!field&&slot<3000)Life.recall(this,u,"watch/"+h+"/"+slot);
+        if(!field&&(slot<3000||Army.postTown(slot)>0))Life.recall(this,u,"watch/"+h+"/"+slot);
         if(bind!=null)bind.accept(u);
         if(!field&&frontier!=null)frontier.muster.restorePost(u);
         if(!field&&frontier!=null&&!frontier.field.enrol(u))return false;

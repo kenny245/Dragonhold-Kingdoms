@@ -48,7 +48,7 @@ public final class CampaignChecks {
                 holdings.add(new Survey.Hub(hub.house(),hub.x()+(hub.x()<0?480:-480),hub.z(),39,1));
             Outfarm.appoint(m,new UUID(42,seed),holdings);
             int maximum=0,longest=0,far=0;
-            int[] stages=new int[5],revivals=new int[Expanse.LIMIT+1];
+            int[] stages=new int[5],revivals=new int[LandGrid.PARCELS+1];
             int last=0,gap=0,capture=0,hostile=0,foreign=0,protectedRebuilds=0;
             for(int i=1;i<=watches;i++){
                 int fought=m.fought,taken=m.taken,rebuilt=m.recovered;

@@ -5,6 +5,10 @@ package realm.kingdoms;
 final class LandGrid {
     static final int LIMIT=16384;
     static final int TILES=128*128, CHUNKS=512*512, PAGES=16*16;
+    // The legacy inner grid aliases the central pages. Each 64x64 parcel can
+    // appear only once in a valid frontier ledger, including abandoned towns.
+    static final int PARCELS=PAGES*1024;
+    static final int FRONTIER=128, LAST_SITE=FRONTIER+PARCELS;
     private LandGrid(){}
     static boolean inside(int x,int z){
         return x>=-LIMIT&&x<LIMIT&&z>=-LIMIT&&z<LIMIT;

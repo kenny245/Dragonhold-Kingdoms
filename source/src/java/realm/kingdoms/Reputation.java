@@ -13,7 +13,7 @@ import static realm.kingdoms.Justice.*;
  * No witness identifiers, player list, town-assignment data or pursuit targets are sent. */
 public record Reputation(int current,int seat,String news,List<Row> rows){
     public static final int COIN_COST=800;
-    static final int MAX_BYTES=24_000;
+    static final int MAX_BYTES=960*1024;
     private static final long MAX_SECONDS=Long.MAX_VALUE/20+1;
     /** Public decisions only. The client neither parses court prose nor advances its own timer. */
     public enum Advice {
@@ -60,17 +60,17 @@ public record Reputation(int current,int seat,String news,List<Row> rows){
     public enum Notice { REBELS, WARRANT, EXILE, REFUSAL, WATCH, DISCOUNT, OPEN, MESSENGER, ALARM, IDENTIFIED, INVESTIGATION }
     public record Entry(int key,int grade,String site,Notice notice,long seconds,long tradeSeconds,boolean letter,boolean sealed){
         public Entry{
-            if(key<0||key>255||grade<CLEAR||grade>WANTED||seconds<0||seconds>MAX_SECONDS||
+            if(key<0||key>Justice.LAST_SITE||grade<CLEAR||grade>WANTED||seconds<0||seconds>MAX_SECONDS||
                 tradeSeconds<0||tradeSeconds>MAX_SECONDS||notice!=Notice.EXILE&&tradeSeconds!=0||
                 (letter||sealed)&&grade<REFUSE)throw new IllegalArgumentException("Bad station notice");
         }
         void write(FriendlyByteBuf b){
-            b.writeByte(key);b.writeByte(grade);b.writeUtf(site,40);
+            b.writeVarInt(key);b.writeByte(grade);b.writeUtf(site,40);
             b.writeByte(notice.ordinal());b.writeVarLong(seconds);b.writeVarLong(tradeSeconds);
             b.writeByte((letter?1:0)|(sealed?2:0));
         }
         static Entry read(FriendlyByteBuf b){
-            int key=b.readUnsignedByte(),grade=b.readUnsignedByte();String site=b.readUtf(40);
+            int key=b.readVarInt(),grade=b.readUnsignedByte();String site=b.readUtf(40);
             int code=b.readUnsignedByte();long seconds=b.readVarLong(),trade=b.readVarLong();
             int flags=b.readUnsignedByte();
             if(code>=Notice.values().length||flags>3)throw new IllegalArgumentException("Bad station code");
@@ -103,7 +103,7 @@ public record Reputation(int current,int seat,String news,List<Row> rows){
         }
     }
     private static final SimpleChannel BUS=NetworkRegistry.newSimpleChannel(
-            ResourceLocation.tryParse(Kingdoms.ID+":accord"),()->"5","5"::equals,"5"::equals);
+            ResourceLocation.tryParse(Kingdoms.ID+":accord"),()->"6","6"::equals,"6"::equals);
     public static volatile Reputation currentBook;
     static void register(){
         BUS.registerMessage(0,Reputation.class,Reputation::write,Reputation::read,(report,ctx)->{
@@ -127,7 +127,7 @@ public record Reputation(int current,int seat,String news,List<Row> rows){
     }
     void write(FriendlyByteBuf b){
         int start=b.writerIndex();
-        b.writeByte(current);b.writeShort(seat);b.writeUtf(news,96);
+        b.writeByte(current);b.writeInt(seat);b.writeUtf(news,96);
         for(var r:rows){
             b.writeByte(r.score);b.writeByte(r.debt);b.writeByte(r.loyalty);
             b.writeVarInt(r.deaths);b.writeBoolean(r.revolt);b.writeLong(r.stamp);
@@ -135,15 +135,15 @@ public record Reputation(int current,int seat,String news,List<Row> rows){
             r.timers.write(b);r.recovery.write(b);
             b.writeBoolean(r.pay);b.writeBoolean(r.coins);b.writeByte(r.coinStatus.ordinal());b.writeByte(r.history.size());
             for(String line:r.history)b.writeUtf(line,96);
-            b.writeByte(r.towns.size());
+            b.writeVarInt(r.towns.size());
             for(var t:r.towns)t.write(b);
         }
         if(b.writerIndex()-start>MAX_BYTES)throw new IllegalArgumentException("Personal report too large");
     }
     static Reputation read(FriendlyByteBuf b){
         if(b.readableBytes()>MAX_BYTES)throw new IllegalArgumentException("Personal report too large");
-        int h=b.readByte(),here=b.readShort();String news=b.readUtf(96);
-        if(h< -1||h>10||here< -1||here>255)throw new IllegalArgumentException("Bad report location");
+        int h=b.readByte(),here=b.readInt();String news=b.readUtf(96);
+        if(h< -1||h>10||here< -1||here>Justice.LAST_SITE)throw new IllegalArgumentException("Bad report location");
         List<Row> rows=new ArrayList<>();
         for(int i=0;i<11;i++){
             int score=b.readByte(),debt=b.readUnsignedByte(),loyalty=b.readByte(),dead=b.readVarInt();
@@ -157,8 +157,8 @@ public record Reputation(int current,int seat,String news,List<Row> rows){
             if(n>8)throw new IllegalArgumentException("Bad court history");
             List<String> history=new ArrayList<>();
             for(int j=0;j<n;j++)history.add(b.readUtf(96));
-            int count=b.readUnsignedByte();
-            if(count>36)throw new IllegalArgumentException("Bad station count");
+            int count=b.readVarInt();
+            if(count<0||count>Justice.LAST_SITE+1||count>b.readableBytes()/7)throw new IllegalArgumentException("Bad station count");
             var local=new ArrayList<Entry>();
             for(int k=0;k<count;k++)local.add(Entry.read(b));
             rows.add(new Row(score,debt,loyalty,dead,rebellion,last,rank,recent,thanks,timers,recovery,ok,coins,TradeStatus.values()[reason],List.copyOf(local),List.copyOf(history)));

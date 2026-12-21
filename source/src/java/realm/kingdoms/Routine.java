@@ -135,7 +135,7 @@ final class Routine {
                     point.store().take(owner,point.bay(),Warehouse.BREAD,1,Life.name(h)+" 岗哨领餐",false)==1){
                 h.getInventory().addItem(new ItemStack(Items.BREAD));w.frontier.changed();
                 Life.capture(w,h);
-            }else if(point!=null&&!w.frontier.field.detached(h.slot)&&h.slot<3000&&
+            }else if(point!=null&&!w.frontier.field.detached(h.slot)&&(h.slot<3000||Army.postTown(h.slot)>0)&&
                 Math.floorMod(now/2400+h.slot,5)==0&&h.getNavigation().isDone()&&
                 point.pos().distToCenterSqr(h.position())<24*24){
                 // Stagger breaks and let the normal sentry search interrupt this walk.

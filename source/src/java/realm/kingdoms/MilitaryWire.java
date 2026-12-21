@@ -14,7 +14,7 @@ import static realm.kingdoms.Army.*;
  * carry individual orders, reserve figures or position evidence. */
 public final class MilitaryWire {
     static final SimpleChannel BUS=NetworkRegistry.newSimpleChannel(
-        ResourceLocation.tryParse(Kingdoms.ID+":military"),()->"3","3"::equals,"3"::equals);
+        ResourceLocation.tryParse(Kingdoms.ID+":military"),()->"4","4"::equals,"4"::equals);
     public static final int ROWS=8;
     private static final int LIMIT=12288;
     public enum Action { VIEW, CLOSE, FIELD, GROUP, PROMOTE, RALLY, BASE, DRAFT, DISMISS }
@@ -60,25 +60,28 @@ public final class MilitaryWire {
     private static int count(FriendlyByteBuf b,int max){
         int n=b.readUnsignedByte();require(n<=max);return n;
     }
+    private static int wide(FriendlyByteBuf b,int max){
+        int value=b.readInt();require(value>=0&&value<=max);return value;
+    }
     private static boolean flag(FriendlyByteBuf b){return count(b,1)==1;}
     private static <T> T value(FriendlyByteBuf b,T[] values){return values[count(b,values.length-1)];}
     static void write(Request q,FriendlyByteBuf b){
         b.writeLong(q.id).writeLong(q.token).writeByte(q.action.ordinal()).writeBoolean(q.nearby)
-            .writeByte(q.page).writeInt(q.target).writeInt(q.post).writeByte(q.groups).writeInt(q.value);
+            .writeInt(q.page).writeInt(q.target).writeInt(q.post).writeByte(q.groups).writeInt(q.value);
         b.writeBlockPos(q.mark);b.writeByte(q.facing).writeByte(q.radius);
     }
     static Request read(FriendlyByteBuf b){
-        require(b.readableBytes()==42);
-        var q=new Request(b.readLong(),b.readLong(),value(b,Action.values()),flag(b),count(b,31),b.readInt(),b.readInt(),
+        require(b.readableBytes()==45);
+        var q=new Request(b.readLong(),b.readLong(),value(b,Action.values()),flag(b),wide(b,Army.ROSTER),b.readInt(),b.readInt(),
             b.readUnsignedByte(),b.readInt(),b.readBlockPos(),count(b,3),count(b,24));
-        require(q.id!=0&&q.target>=-1&&q.post>=-1&&q.post<=2260&&q.value>=0&&q.value<=255);
+        require(q.id!=0&&q.target>=-1&&Army.address(q.post)&&q.value>=0&&q.value<=255);
         return q;
     }
     static void writePage(Page p,FriendlyByteBuf b){
         int start=b.writerIndex();
         require(p.members.size()<=Watch.MAX&&p.groups.size()==GROUPS);
-        b.writeLong(p.id).writeLong(p.token).writeInt(p.turn).writeByte(p.page).writeByte(p.pages)
-            .writeByte(p.total).writeByte(p.available).writeByte(p.busy).writeInt(p.food)
+        b.writeLong(p.id).writeLong(p.token).writeInt(p.turn).writeInt(p.page).writeInt(p.pages)
+            .writeInt(p.total).writeInt(p.available).writeInt(p.busy).writeInt(p.food)
             .writeInt(p.focus).writeBoolean(p.draft).writeByte(p.members.size());
         for(var m:p.members){
             b.writeInt(m.post).writeInt(m.entity);b.writeUtf(m.name,192);
@@ -87,16 +90,16 @@ public final class MilitaryWire {
             .writeByte(m.state.ordinal()).writeByte(m.eligibility.ordinal()).writeLong(m.receipt).writeInt(m.mission)
             .writeByte(m.training).writeByte(m.resolve+1).writeBoolean(m.rallied).writeByte(m.refusal.ordinal()).writeByte(m.refusalResolve);
         }
-        for(var s:p.groups)b.writeByte(s.total).writeByte(s.available).writeByte(s.nearby)
+        for(var s:p.groups)b.writeInt(s.total).writeInt(s.available).writeInt(s.nearby)
             .writeLong(s.rally).writeLong(s.base).writeBoolean(s.setRally).writeBoolean(s.setBase);
-        b.writeByte(p.result.ordinal()).writeLong(p.number).writeByte(p.requested).writeByte(p.heard);b.writeUtf(p.name,192);
+        b.writeByte(p.result.ordinal()).writeLong(p.number).writeInt(p.requested).writeInt(p.heard);b.writeUtf(p.name,192);
         require(b.writerIndex()-start<=LIMIT);
         if(Inspector.ENABLED)Observation.bytes(b.writerIndex()-start);
     }
     static Page readPage(FriendlyByteBuf b){
         require(b.readableBytes()<=LIMIT);
-        long id=b.readLong(),token=b.readLong();int turn=b.readInt(),page=count(b,31),pages=count(b,32);
-        int total=b.readUnsignedByte(),available=count(b,total),busy=count(b,total),food=b.readInt(),focus=b.readInt();
+        long id=b.readLong(),token=b.readLong();int turn=b.readInt(),page=wide(b,Army.ROSTER),pages=wide(b,Army.ROSTER);
+        int total=wide(b,Army.ROSTER),available=wide(b,total),busy=wide(b,total),food=b.readInt(),focus=b.readInt();
         boolean draft=flag(b);
         int n=count(b,Watch.MAX);
         var members=new ArrayList<Member>(n);
@@ -110,11 +113,11 @@ public final class MilitaryWire {
         }
         var groups=new ArrayList<Squad>();
         for(int i=0;i<GROUPS;i++){
-            int size=count(b,total);
-            groups.add(new Squad(size,count(b,size),count(b,size),b.readLong(),b.readLong(),flag(b),flag(b)));
+            int size=wide(b,total);
+            groups.add(new Squad(size,wide(b,size),wide(b,size),b.readLong(),b.readLong(),flag(b),flag(b)));
         }
         var result=value(b,State.values());
-        long number=b.readLong();int requested=b.readUnsignedByte(),heard=count(b,requested);String name=b.readUtf(64);
+        long number=b.readLong();int requested=wide(b,Army.ROSTER),heard=wide(b,requested);String name=b.readUtf(64);
         require(id!=0&&token!=0&&turn>=0&&page<pages&&food>=0&&b.readableBytes()==0);
         return new Page(id,token,turn,page,pages,total,available,busy,food,focus,draft,
             List.copyOf(members),List.copyOf(groups),result,number,requested,heard,name);

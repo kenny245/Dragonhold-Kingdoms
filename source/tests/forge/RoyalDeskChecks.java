@@ -160,7 +160,7 @@ final class RoyalDeskChecks {
         String text=new String(map,StandardCharsets.UTF_8);
         for(String key:List.of("annals","reigns","legacyMemories","periods","pending","recipient","retry","credit"))
             check(!text.contains("\""+key+"\""),"non-public field "+key);
-        check(map.length<140000&&Chronicle.decode(map).foes(1,2),"map budget");
+        check(map.length<=AtlasFrames.MAX&&Chronicle.decode(map).foes(1,2),"map budget");
         say("GOV-03 pages="+pages+" largest="+peak+"/"+RoyalWire.LIMIT+" map="+map.length+" ledger="+
             saved.getBytes(StandardCharsets.UTF_8).length+" checks="+a.checks);
     }

@@ -6,7 +6,7 @@ from quiet import compile_to,QA,ROOT,J17,run
 
 QA.mkdir(exist_ok=True,parents=True)
 source=ROOT/'src/java/realm/kingdoms'
-models=('Wallet','Goods','Stockroom','Guild')
+models=('Wallet','Goods','Stockroom','Guild','LandGrid')
 cases=sorted((ROOT/'tests/economy').glob('*Checks.java'))
 out=QA/'economy'
 compile_to([source/(name+'.java') for name in models]+cases,out,[])

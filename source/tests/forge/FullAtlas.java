@@ -66,9 +66,16 @@ final class FullAtlas {
         var buf=new FriendlyByteBuf(Unpooled.buffer());
         try{
             var plain=Chronicle.view(read);
-            new Chronicle.Report(true,Launch.LIMIT_REACHED,plain).write(buf);
-            var view=Chronicle.decode(Chronicle.Report.read(buf).data());
-            a.ok(view.log.size()==100&&view.towns.size()==LIMIT&&view.town(32).service.away&&
+            var frames=new AtlasFrames();
+            byte[] snapshot=null;
+            for(int offset=0;offset<plain.length;offset+=AtlasFrames.FRAME){
+                buf.clear();
+                Chronicle.Report.frame(true,Launch.READY,plain,offset).write(buf);
+                var frame=Chronicle.Report.read(buf);
+                snapshot=frames.accept(frame.size(),frame.offset(),frame.data());
+            }
+            var view=Chronicle.decode(snapshot);
+            a.ok(view.log.size()==100&&view.towns.size()==read.towns.size()&&view.town(32).service.away&&
                 view.town(32).accounts.aid.remaining()==20&&buf.readableBytes()==0,"full report survives codec");
             String text=new String(plain,StandardCharsets.UTF_8);
             a.ok(!text.contains("migrantIds")&&!text.contains("\"health\"")&&!text.contains("\"person\"")&&

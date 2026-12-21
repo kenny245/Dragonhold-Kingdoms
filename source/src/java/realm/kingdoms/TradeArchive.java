@@ -161,8 +161,8 @@ final class TradeArchive {
         }else for(var t:b.pending)if(t.horse()!=null)
             b.mounts.put(t.horse(),new Handover(t.player(),t.receipt()));
         if(version>=5){
-            for(int i=count(in,256);i>0;i--){
-                int site=count(in,255);
+            for(int i=count(in,Justice.LAST_SITE+1);i>0;i--){
+                int site=count(in,Justice.LAST_SITE);
                 if(b.stock.shops.put(site,shop(in))!=null)throw new IOException("Duplicate public desk");
             }
             for(int i=0;i<b.stock.duties.length;i++){
@@ -180,7 +180,7 @@ final class TradeArchive {
             for(int i=count(in,Stockroom.MAX_BINS);i>0;i--){
                 var keeper=uuid(in);var shop=shop(in);
                 shop.site=in.readInt();shop.post=in.readUTF();
-                if(shop.site< -1||shop.site>255||shop.post.length()>256)throw new IOException("Invalid private shop");
+                if(shop.site< -1||shop.site>Justice.LAST_SITE||shop.post.length()>256)throw new IOException("Invalid private shop");
                 if(version>=7)workshop(in,shop);
                 b.stock.readKeeper(keeper,shop);
             }

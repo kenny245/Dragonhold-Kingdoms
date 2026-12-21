@@ -262,7 +262,7 @@ public final class SandTable extends AtlasCanvas {
         btn(g,273,169,106,words(r.personal()?"delegate":"takeover"),false,
             marching&&(r.personal()||r.present())?()->sign(r.personal()?Action.DELEGATE:Action.LEAD):null);
         btn(g,384,169,109,words("resupply"),false,active?()->{
-            target=256+r.id();mission=0;duty=Duty.ESCORT;flags=ENGAGE;mode=1;leader=-1;offset=0;refresh();
+            target=SUPPLY_BASE+r.id();mission=0;duty=Duty.ESCORT;flags=ENGAGE;mode=1;leader=-1;offset=0;refresh();
         }:null);
         btn(g,273,190,220,words("divert",place(view.via())),false,
             r.stage()==Stage.OUTBOUND&&view.via()!=null?()->sign(Action.DIVERT):null);

@@ -103,7 +103,8 @@ final class ResidentIndex {
         int[] pos=tag.getIntArray("pos");
         return pos.length==3?new BlockPos(pos[0],pos[1],pos[2]):null;
     }
-    static boolean border(int k){return k>=520&&k<512+8*(Expanse.LIMIT+1)&&(k-512)%8<6;}
+    static final int SLOT_END=512+8*(LandGrid.PARCELS+1);
+    static boolean border(int k){return k>=520&&k<SLOT_END&&(k-512)%8<6;}
     boolean checking(){return !attempted||pending!=null;}
     void cancel(){if(pending!=null)pending.cancel(true);}
     void check(ServerLevel world,Census book){

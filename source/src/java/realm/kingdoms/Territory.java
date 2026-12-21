@@ -115,7 +115,7 @@ final class Territory {
         if(who instanceof Human r&&r.guard()){
             if(!realm(r.house()))return null;
             int n=r.slot;
-            if(n>=2000&&n<2500)return owned(FRONTIER+(n-2000)/8,r.house(),x,z);
+            if(Army.postTown(n)>0)return owned(FRONTIER+Army.postTown(n),r.house(),x,z);
             if(!r.sortie&&n>=0&&n<1000)return owned(n/20,r.house(),x,z);
             return nearest(r.house(),x,z);
         }

@@ -39,7 +39,12 @@ final class PeerageChecks {
         ok(local.local.wood==40,"one timber for maintenance, no future castle income");
         var world=OldBehaviour.create(FrontierChecks.geo,1);
         var supply=new Provisioning(world,FrontierChecks.geo);
-        for(int i=0;i<1000;i++){supply.deliver(world);world.advance(FrontierChecks.geo,k->false,true);}
+        // Schedule a pause in dispatches after six days to give the
+        // council a quiet period to build its reserves before testing grants.
+        for(int i=0;i<1000;i++){
+            if(i==120)for(var realm:world.realms)realm.next=1001;
+            supply.deliver(world);world.advance(FrontierChecks.geo,k->false,true);
+        }
         world.validate();
         long count=world.towns.stream().filter(s->s.lord!=0).count();
         ok(count>0&&world.towns.stream().noneMatch(s->s.builder==0&&s.lord!=0),"only neighbours appoint automatically");

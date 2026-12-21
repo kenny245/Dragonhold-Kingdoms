@@ -10,7 +10,7 @@ public final class Peerage {
         "芮娜","洛安","贝尔","海伦","欧文","缇雅","德兰","艾达","温特","柯林","茉伊","费恩",
         "琳恩","希尔","伊森","安雅","维克","埃文","米拉","罗恩","蕾拉","奥兰","西尔","菲尔"
     };
-    private static final int STAFF=Expanse.CAP+2;
+    static final int STAFF=6;
     static int houseOf(int id){return id%8;}
     static boolean belongs(int id,int house){return id>=8&&houseOf(id)==house;}
 

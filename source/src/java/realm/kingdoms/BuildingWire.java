@@ -15,21 +15,21 @@ import static realm.kingdoms.Works.*;
 public final class BuildingWire {
     private BuildingWire(){}
     private static final SimpleChannel BUS=NetworkRegistry.newSimpleChannel(
-        ResourceLocation.tryParse(Kingdoms.ID+":build"),()->"4","4"::equals,"4"::equals);
+        ResourceLocation.tryParse(Kingdoms.ID+":build"),()->"5","5"::equals,"5"::equals);
     public enum Action { PREVIEW,FILE,LIST,SIGN,PAUSE,RESUME,PRIORITY,CANCEL,REMOVE,ADOPT,POLICY,APPROVE,CLOSE,DISTRICT,AREA,FIND,RETIRE }
     public record Query(long id,long proof,Action action,int order,int site,int value,Draft draft){
         public Query {
-            require(id!=0&&order>=0&&order<=1_000_000&&site>=0&&site<=255&&value>=0&&value<=255);
+            require(id!=0&&order>=0&&order<=1_000_000&&site>=0&&site<=Justice.LAST_SITE&&value>=0&&value<=255);
             Objects.requireNonNull(action);Objects.requireNonNull(draft);
         }
         public Query signed(long token){return new Query(id,token,action,order,site,value,draft);}
         void write(FriendlyByteBuf b){
-            b.writeLong(id).writeLong(proof).writeByte(action.ordinal()).writeInt(order).writeByte(site).writeByte(value);
+            b.writeLong(id).writeLong(proof).writeByte(action.ordinal()).writeInt(order).writeInt(site).writeByte(value);
             writeDraft(b,draft);
         }
         static Query read(FriendlyByteBuf b){
-            require(b.readableBytes()==44);
-            return new Query(b.readLong(),b.readLong(),readEnum(b,Action.values()),b.readInt(),b.readUnsignedByte(),
+            require(b.readableBytes()==47);
+            return new Query(b.readLong(),b.readLong(),readEnum(b,Action.values()),b.readInt(),b.readInt(),
                 b.readUnsignedByte(),readDraft(b));
         }
     }
@@ -41,6 +41,7 @@ public final class BuildingWire {
         public Page {
             require(Long.bitCount(footings)<=8);
             require(policy>=0&&policy<=255&&funds>=0&&funds<=1024);
+            require(site>=-1&&site<=Justice.LAST_SITE);
             require(query!=0&&order>=0&&order<=1_000_000&&previous>=0&&next>=0&&count>=0&&count<=256);
             require(priority>=0&&priority<=2&&cursor>=0&&cursor<=total&&total<=1024&&workers>=0&&workers<=4);
             require(stockWood>=0&&stockStone>=0&&heldWood>=0&&heldStone>=0&&active>=0&&blocked>=0);
@@ -49,7 +50,7 @@ public final class BuildingWire {
             int start=Inspector.ENABLED?b.writerIndex():0;
             b.writeLong(query).writeLong(proof).writeByte(action.ordinal()).writeByte(result.ordinal());
             b.writeBlockPos(problem);b.writeBoolean(signed);writeDraft(b,draft);
-            b.writeInt(order).writeByte(site).writeInt(previous).writeInt(next).writeShort(count);
+            b.writeInt(order).writeInt(site).writeInt(previous).writeInt(next).writeShort(count);
             b.writeByte(phase.ordinal()).writeByte(hold.ordinal()).writeBoolean(paused).writeByte(priority);
             b.writeShort(cursor).writeShort(total).writeByte(workers).writeByte(timber).writeByte(rock);
             b.writeShort(stockWood).writeShort(stockStone).writeShort(heldWood).writeShort(heldStone);
@@ -60,7 +61,7 @@ public final class BuildingWire {
         static Page read(FriendlyByteBuf b){
             require(b.readableBytes()<=128);
             var p=new Page(b.readLong(),b.readLong(),readEnum(b,Action.values()),readEnum(b,Reason.values()),
-                b.readBlockPos(),flag(b),readDraft(b),b.readInt(),b.readUnsignedByte(),b.readInt(),b.readInt(),b.readUnsignedShort(),
+                b.readBlockPos(),flag(b),readDraft(b),b.readInt(),b.readInt(),b.readInt(),b.readInt(),b.readUnsignedShort(),
                 readEnum(b,Phase.values()),readEnum(b,Reason.values()),flag(b),b.readUnsignedByte(),
                 b.readUnsignedShort(),b.readUnsignedShort(),b.readUnsignedByte(),b.readUnsignedByte(),b.readUnsignedByte(),
                 b.readUnsignedShort(),b.readUnsignedShort(),b.readUnsignedShort(),b.readUnsignedShort(),

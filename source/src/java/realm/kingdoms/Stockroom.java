@@ -12,7 +12,7 @@ final class Stockroom {
     record Key(int site,int stall,String id,UUID keeper){
         Key(int site,int stall,String id){this(site,stall,id,null);}
         Key {
-            if(site<0||site>255||stall<PERSONAL||(stall==PERSONAL)!=(keeper!=null)||id==null||id.length()>48)
+            if(site<0||site>LandGrid.LAST_SITE||stall<PERSONAL||(stall==PERSONAL)!=(keeper!=null)||id==null||id.length()>48)
                 throw new IllegalArgumentException("Invalid stock key");
         }
     }
@@ -133,7 +133,7 @@ final class Stockroom {
     }
     boolean admit(UUID id,String post,int site,int stall,int origin,int services){
         if(id==null||retired.containsKey(id)||post==null||post.isBlank()||post.length()>256||
-                origin<0||origin>=11||site<0||site>255||stall<0||services<1||services>Goods.ALL)return false;
+                origin<0||origin>=11||site<0||site>LandGrid.LAST_SITE||stall<0||services<1||services>Goods.ALL)return false;
         var existing=traders.get(id);
         UUID prior=posts.get(post);
         if(prior!=null&&!prior.equals(id)){

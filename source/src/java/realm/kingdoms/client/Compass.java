@@ -68,7 +68,7 @@ public final class Compass {
     }
     private static void reset(){
         clear();Planner.reset();last=-1;local=null;gates=List.of();entered=null;
-        Gazette.client=null;Reputation.currentBook=null;Chronicle.current=null;TradeView.incoming=null;
+        Gazette.client=null;Reputation.currentBook=null;Chronicle.resetAtlas();TradeView.incoming=null;
         Chronicle.owner=false;Chronicle.launch=Expanse.Launch.UNSIGNED;FrontierBook.reset();
     }
     @SubscribeEvent public static void leave(ClientPlayerNetworkEvent.LoggedOutEvent event){reset();Chronicle.mail.reset();}

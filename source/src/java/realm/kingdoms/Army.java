@@ -6,6 +6,25 @@ import java.util.*;
  * belongs to a person. The next occupant never inherits it, even on reload. */
 public final class Army {
     public static final int GROUPS=8, RANGE=48, WATCH_RADIUS=12;
+    // Keep every pre-1.3.6 post/address intact. Above that range distinct
+    // prefixes avoid collisions with patrols, loaned guards and battle seats.
+    private static final int LEGACY_TOWNS=32, POSTS=0x01000000, SERVICE=0x02000000;
+    static final int ROSTER=10+5*LandGrid.PARCELS;
+    static int townPost(int town,int seat){
+        return (town<=LEGACY_TOWNS?2000:POSTS)+8*town+seat;
+    }
+    static int postTown(int post){
+        if((post&7)>=5)return 0;
+        if(post>=2008&&post<2008+8*LEGACY_TOWNS)return (post-2000)/8;
+        if(post>=POSTS+8*(LEGACY_TOWNS+1)&&post<POSTS+8*(LandGrid.PARCELS+1))return (post-POSTS)/8;
+        return 0;
+    }
+    static boolean address(int post){return post>=-1&&post<10||postTown(post)>0;}
+    static int servicePost(int town){return (town<=LEGACY_TOWNS?3000:SERVICE)+town;}
+    static int serviceTown(int post){
+        if(post>3000&&post<=3000+LEGACY_TOWNS)return post-3000;
+        return post>SERVICE+LEGACY_TOWNS&&post<=SERVICE+LandGrid.PARCELS?post-SERVICE:0;
+    }
     public enum Task { FOLLOW, HOLD, MOVE, ATTACK, PROTECT, FORM, ENGAGE, RETREAT, RELEASE }
     public enum State {
         READY, HEARD, MARCHING, ARRIVED, BLOCKED, TIRED, WOUNDED, OUTSIDE, LAWFUL, SUMMONED,
@@ -54,7 +73,7 @@ public final class Army {
         transient Order route;
         transient int stalls,edge;
         boolean detached(){return order!=null||mission!=0;}
-        int town(){return post>=2000?(post-2000)/8:0;}
+        int town(){return postTown(post);}
         boolean atPost(){return (long)(x-homeX)*(x-homeX)+(long)(z-homeZ)*(z-homeZ)<=24*24;}
         boolean ready(){return fit(role,health)&&state!=State.WOUNDED&&state!=State.TIRED;}
         boolean drill(long now){
@@ -77,7 +96,7 @@ public final class Army {
         }
         boolean valid(Expanse sim,long serial){
             return person!=null&&name!=null&&name.length()<=64&&post>=0&&(post<10||
-                post>=2008&&post<2008+8*Expanse.LIMIT&&post%8<5&&sim.town(town())!=null)&&
+                sim.town(town())!=null)&&
                 role>=0&&role<=2&&group>=0&&group<=GROUPS&&(!leader||group>0)&&
                 Float.isFinite(health)&&health>0&&health<=32&&arrows>=0&&arrows<=32&&
                 training>=0&&training<=10&&trainedAt>=0&&careMeal>=0&&(refusal==null||refusal.time>=0&&refusal.resolve>=0&&refusal.resolve<=100&&
@@ -222,7 +241,7 @@ public final class Army {
         return true;
     }
     void validate(Expanse sim){
-        if(version!=1||revision<0||next<=0||next==Long.MAX_VALUE||roll.size()>10+5*Expanse.LIMIT||
+        if(version!=1||revision<0||next<=0||next==Long.MAX_VALUE||roll.size()>10+5*sim.towns.size()||
             companies.length!=GROUPS||Arrays.asList(companies).contains(null))
             throw new IllegalStateException("Invalid military register");
         var persons=new HashSet<UUID>();

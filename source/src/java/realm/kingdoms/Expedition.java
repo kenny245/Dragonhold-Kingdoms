@@ -769,7 +769,7 @@ public final class Expedition {
         }
         int n=0;
         for(int i=0;i<5;i++){
-            var g=army.roll.get(2000+t.id*8+i);
+            var g=army.roll.get(Army.townPost(t.id,i));
             if(g==null||g.detached()||!g.ready()||t.detached()&&i==t.service.post)continue;
             int seat=b.seat(1,n++);
             b.people[seat]=g.person;b.vitality[seat]=g.health;

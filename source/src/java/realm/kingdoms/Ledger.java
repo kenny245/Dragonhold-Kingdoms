@@ -61,7 +61,7 @@ final class Ledger extends SavedData {
             var a=BookIO.object(book,"version","house","serial","districts","legacy",
                 "reigns","claims","events","periods","priorReigns","priorEvents");
             if(a.getAsJsonArray("reigns").size()>Annals.REIGNS||a.getAsJsonArray("events").size()>Annals.EVENTS||
-                a.getAsJsonArray("periods").size()>Annals.PERIODS||a.getAsJsonArray("claims").size()>Expanse.CAP+3)
+                a.getAsJsonArray("periods").size()>Annals.PERIODS||a.getAsJsonArray("claims").size()>Peerage.STAFF+1)
                 throw new IllegalStateException("Oversized royal register");
             for(var r:a.getAsJsonArray("reigns")){
                 var row=BookIO.object(r,"dynasty","began","number","who","at","end","name","how");
@@ -99,7 +99,7 @@ final class Ledger extends SavedData {
             for(var entry:seats)BookIO.object(entry,"person","name","post","role","group","arrows","health","fate","injured","confirmed");
         }
         var guards=army.getAsJsonObject("roll");
-        if(guards.size()>10+5*Expanse.LIMIT||army.getAsJsonArray("companies").size()!=Army.GROUPS)
+        if(guards.size()>10+5*raw.getAsJsonArray("towns").size()||army.getAsJsonArray("companies").size()!=Army.GROUPS)
             throw new IllegalStateException("Invalid military register size");
         for(var c:army.getAsJsonArray("companies"))BookIO.object(c,"assembly","defence","hasAssembly","hasDefence");
         for(var row:guards.entrySet()){

@@ -101,7 +101,7 @@ public final class FrontierBook extends Screen {
         }
         if(Gazette.client!=null)for(Site p:Gazette.client.chart())if(p.house()<8&&p.type()==0){
             int dx=px(p.x())-x,dy=py(p.z())-y,d=dx*dx+dy*dy;
-            if(d<best){best=d;id=256+p.house();}
+            if(d<best){best=d;id=-2-p.house();}
         }
         return id;
     }
@@ -113,7 +113,7 @@ public final class FrontierBook extends Screen {
             if(p.type()==0&&p.house()<8){
                 if(p.house()==realm)pip(g,x,y,9,0xfff9d47c);
                 art(g,FLAGS[p.house()],x-5,y-6,11,13,32,40);
-                if(hover==256+p.house())tip=AtlasNames.realm(p.house())+" · "+AtlasNames.place(p);
+                if(hover==-2-p.house())tip=AtlasNames.realm(p.house())+" · "+AtlasNames.place(p);
             }else if(p.type()==0)box(g,x-2,y-2,5,5,INK,Crown.of(p.house()).rgb()|0xff000000);
         }
         Town selected=m.town(place);
@@ -375,7 +375,7 @@ public final class FrontierBook extends Screen {
             button(g,caption,344,236,133,charterTone,in(mx,my,344,236,133,15),confirm>0);
             if(in(mx,my,344,236,133,15)){
                 tip=ui("mandate."+m.mandate(),Mandate.MINIMUM)+" · "+ui(m.charter?"signed":"not.signed")+" · "+ui("launch."+Chronicle.launch);
-                tip+="\n"+(m.charter?ui("pause.tip"):ui("issue.tip",CAP));
+                tip+="\n"+(m.charter?ui("pause.tip"):ui("issue.tip"));
             }
         }else ink.right(g,ui("back"),RIGHT,240,132,OakTheme.INK_MUTE);
     }
@@ -506,7 +506,7 @@ public final class FrontierBook extends Screen {
         if(!m.outworks.plans.isEmpty()&&in(x,y,195,217,54,15)){turn();minecraft.setScreen(new YardBook(this));return true;}
         if(!m.convoys.lanes.isEmpty()&&in(x,y,195,235,54,15)){turn();minecraft.setScreen(new TradeRoads(this));return true;}
         int id=hit(m,x,y);
-        if(id>=256){select(id-256);return true;}
+        if(id<=-2){select(-2-id);return true;}
         if(id>0){focus(id);if(button==1)guide(id);return true;}
         if(in(x,y,459,11,18,15)){onClose();return true;}
         if(in(x,y,267,11,44,15)){back();return true;}

@@ -32,7 +32,7 @@ final class Commerce {
             this(site,stall,origin,owner,services,merchant,bed,paddock,revision,null);
         }
         Counter {
-            if(site<0||site>255||stall<0||origin<0||origin>10||owner<0||owner>10||services<1||services>Goods.ALL)
+            if(site<0||site>Justice.LAST_SITE||stall<0||origin<0||origin>10||owner<0||owner>10||services<1||services>Goods.ALL)
                 throw new IllegalArgumentException("Invalid shop location");
             if(bed!=null)bed=bed.immutable();
             if(paddock!=null)paddock=paddock.immutable();

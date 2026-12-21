@@ -14,13 +14,13 @@ final class Muster {
     final Watch watch;
     final ServerLevel w;
     Muster(Frontier f){this.f=f;watch=f.watch;w=f.world;}
-    private static int home(Town t,int post){return 2000+t.id*8+post;}
-    private static int temporary(Town t){return 3000+t.id;}
+    private static int home(Town t,int post){return Army.townPost(t.id,post);}
+    private static int temporary(Town t){return Army.servicePost(t.id);}
     private Town onDuty(Human r){
-        var t=f.sim.town(r.slot-3000);
+        var t=f.sim.town(Army.serviceTown(r.slot));
         return t!=null&&t.detached()&&!t.service.lost&&t.service.person.equals(r.getUUID())?t:null;
     }
-    boolean released(Human r){return r.slot>3000&&r.slot<=3000+LIMIT&&onDuty(r)==null;}
+    boolean released(Human r){return Army.serviceTown(r.slot)>0&&onDuty(r)==null;}
     int lossPost(Human r){
         var t=onDuty(r);
         if(t==null)return released(r)?-1:r.slot;
@@ -102,23 +102,23 @@ final class Muster {
         return -1;
     }
     private Battle post(Human r){
-        if(r.slot<2000||r.slot>=2500||r.sortie)return null;
-        var t=f.sim.town((r.slot-2000)/8);
+        if(Army.postTown(r.slot)==0||r.sortie)return null;
+        var t=f.sim.town(Army.postTown(r.slot));
         if(t==null||t.occupier!=r.house())return null;
         Battle b=siege(t);
         if(b!=null&&b.defender==0&&b.marchId!=0)return orangeSeat(b,r.slot)>=0?b:null;
-        int index=seat(t,(r.slot-2000)%8);
+        int index=seat(t,r.slot%8);
         return b!=null&&index>=0&&index<b.posts?b:null;
     }
     private int postSeat(Human r){
-        var t=f.sim.town((r.slot-2000)/8);
+        var t=f.sim.town(Army.postTown(r.slot));
         var b=f.sim.contest(t.id);
         if(b!=null&&b.defender==0&&b.marchId!=0)return orangeSeat(b,r.slot);
-        return seat(t,(r.slot-2000)%8);
+        return seat(t,r.slot%8);
     }
     void restorePost(Human r){
-        if(r.slot<2000||r.slot>=2500)return;
-        var t=f.sim.town((r.slot-2000)/8);
+        if(Army.postTown(r.slot)==0)return;
+        var t=f.sim.town(Army.postTown(r.slot));
         if(t!=null&&t.service!=null&&!t.detached()&&r.slot==home(t,t.service.post)){
             r.setUUID(t.service.person);r.setHealth(t.service.health);
         }
@@ -126,8 +126,8 @@ final class Muster {
         restore(b,r,1,postSeat(r));
     }
     void returned(Human r){
-        if(r.slot<2000||r.slot>=2500)return;
-        var t=f.sim.town((r.slot-2000)/8);
+        if(Army.postTown(r.slot)==0)return;
+        var t=f.sim.town(Army.postTown(r.slot));
         if(t!=null&&t.service!=null&&!t.detached()&&r.slot==home(t,t.service.post)){
             t.service=null;f.changed();
         }
@@ -182,8 +182,8 @@ final class Muster {
     }
     void remember(){
         for(var u:watch.active.values()){
-            if(!f.sim.wars.isEmpty()&&(u.campaign!=0||u.slot>=2000&&u.slot<2500))remember(u);
-            if(u.slot>3000&&u.slot<=3000+LIMIT&&u.isAlive()&&!u.isRemoved()){
+            if(!f.sim.wars.isEmpty()&&(u.campaign!=0||Army.postTown(u.slot)>0))remember(u);
+            if(Army.serviceTown(u.slot)>0&&u.isAlive()&&!u.isRemoved()){
                 var t=onDuty(u);
                 if(t==null)continue;
                 if(t.service.health!=u.getHealth()){t.service.health=u.getHealth();f.ledger.setDirty();}
@@ -200,8 +200,8 @@ final class Muster {
         if(u.campaign==0){
             if(f.field.stationEnded(u))return true;
             if(f.field.away(u))return false;
-            if(u.slot<2000||u.slot>=2500)return false;
-            var town=f.sim.town((u.slot-2000)/8);
+            if(Army.postTown(u.slot)==0)return false;
+            var town=f.sim.town(Army.postTown(u.slot));
             return town==null||town.occupier!=u.house();
         }
         var b=f.sim.battle(u.campaign);

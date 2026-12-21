@@ -28,7 +28,7 @@ final class Cropland {
         BlockPos pos(int n){return new BlockPos(x*16+(squares[n]&15),y,z*16+(squares[n]>>4));}
         boolean clear(int square){return (road[square>>6]&(1L<<(square&63)))!=0;}
         boolean valid(){
-            if(x< -1900000||x>1900000||z< -1900000||z>1900000||y< -63||y>318||site<0||site>255||
+            if(x< -1900000||x>1900000||z< -1900000||z>1900000||y< -63||y>318||site<0||site>Justice.LAST_SITE||
                 house<0||house>=8||road.length!=4||doors.size()>192||since<0)return false;
             for(long encoded:doors){
                 var at=BlockPos.of(encoded);

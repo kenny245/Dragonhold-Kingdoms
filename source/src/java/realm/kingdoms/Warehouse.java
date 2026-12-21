@@ -131,7 +131,7 @@ final class Warehouse {
             opening< -1||opening>80)return false;
         Set<Long> occupied=new HashSet<>();
         for(var bay:bays){
-            if(bay==null||!occupied.add(bay.at)||bay.site<0||bay.site>255||bay.bins==null||
+            if(bay==null||!occupied.add(bay.at)||bay.site<0||bay.site>Justice.LAST_SITE||bay.bins==null||
                 bay.bins.length!=GOODS||bay.bins[0]!=0||bay.bins[4]!=0)return false;
             var locked=bay.custody;
             if(locked!=null&&(!bay.broken||locked.length!=GOODS||locked[0]!=0||locked[4]!=0))return false;
