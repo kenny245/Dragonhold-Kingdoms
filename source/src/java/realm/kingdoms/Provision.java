@@ -209,6 +209,13 @@ public final class Provision {
         }
     }
     static void gates(Frontier f){
+        var markets=f.watch.book.people.markets;
+        for(var t:f.sim.towns){
+            if(t.fallen()||t.work.handed||!t.virgin())continue;
+            int district=Justice.FRONTIER+t.id;
+            t.work.present=markets.containsKey(district)||Watch.loaded(f.world,new BlockPos(t.x,t.y,t.z),0)||
+                f.watch.court.stopped(t)||f.watch.court.response.sealed(district);
+        }
         for(var r:f.sim.realms)if(r.outfarm.commissioned()){
             var bay=r.warehouse.primary();
             var door=bay==null?new BlockPos(r.outfarm.toX,70,r.outfarm.toZ):BlockPos.of(bay.at);

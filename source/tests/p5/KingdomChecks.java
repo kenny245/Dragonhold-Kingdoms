@@ -497,8 +497,98 @@ public final class KingdomChecks {
             " reloads=5, unique posts="+used.size()+", framed bytes="+bytes.length);
     }
 
+    static void fiscal(Survey geo){
+        var m=new Expanse();var r=m.realms[0];var f=r.fiscal;
+        ok(r.reserve("one",3,4,2)&&r.release("one"),"released pledge");
+        ok(r.reserve("two",3,4,2)&&r.collect("two","pickup")&&!r.collect("two","pickup"),"collect once");
+        ok(r.accept(1,2,"paid")==2&&r.issue(0,2,0,"work"),"income and expense");
+        f.close(DAY);
+        ok(f.samples()==1&&f.net(1)==-1&&f.net(2)==-6&&f.net(3)==-2,"signed receipts only");
+        for(int d=2;d<=5;d++)f.close(d*DAY);
+        ok(f.net(2)==-6&&f.samples()==5,"five full days");
+        f.close(6*DAY);
+        ok(f.net(2)==0&&f.samples()==5&&f.valid(6*DAY),"drop oldest day");
+        m.turn=121;r.grain=10;f.plan(m,r);
+        var mail=new CourtPost.Feed();
+        ok(mail.poll(m,k->false).open().stream().anyMatch(l->l.kind()==CourtPost.Kind.SHORTAGE)&&
+            mail.poll(m,k->false)==null,"one crisis notice");
+        r.grain=24;
+        for(int i=0;i<3;i++){m.turn++;f.plan(m,r);ok(f.stressed(),"premature recovery");}
+        m.turn++;f.plan(m,r);ok(!f.stressed()&&!f.canStart(m,r),"restored but not fully funded");
+        m.permit(true);
+        var cell=new Survey.Cell(928,32,70,1,8,8,8,0,0);
+        var map=new Survey(136,List.of(cell),List.of(new Survey.Hub(0,0,0,303,0),new Survey.Hub(1,6400,0,303,0)));
+        ok(m.preview(map,k->false)==Launch.FISCAL,"automated budget");
+        ok(m.pin(map,k->false,928,32,1,0,true)==Launch.READY,"manual risk");
+        ok(f.free(m,r,2)==r.wood-f.timber-20,"unpaid charter cost");
+        var old=gson.toJsonTree(m).getAsJsonObject();old.addProperty("edition",23);
+        for(var entry:old.getAsJsonArray("realms"))entry.getAsJsonObject().remove("fiscal");
+        for(var entry:old.getAsJsonArray("towns"))entry.getAsJsonObject().remove("work");
+        var migrated=reload(gson.fromJson(old,Expanse.class));
+        ok(migrated.realms[0].grain==24&&migrated.realms[0].fiscal.samples()==0&&
+            migrated.town(1).work.ore==240&&migrated.town(1).pinned,"upgrade in place");
+
+        m=new Expanse();r=m.realms[0];var t=add(m,0,3);
+        t.order=100;t.claimed=true;t.residents=10;
+        m.turn=4;t.work.step(m,t,k->true);
+        ok(t.work.shifts==0,"no road");
+        t.work.present=true;t.work.step(m,t,k->false);
+        ok(t.work.shifts==0,"no production through a loaded gate");
+        t.work.present=false;t.work.step(m,t,k->false);t.work.step(m,t,k->false);
+        ok(t.work.shifts==1&&t.work.ore<240&&r.grain>80,"one harvest per shift");
+        for(int i=5;i<=1500;i++){
+            m.turn=i;r.grain=r.wood=r.stone=0;t.work.step(m,t,k->false);
+        }
+        ok(t.work.ore==0&&t.work.valid(m.turn),"finite quarry");
+        var co=new Cooperative();
+        t.work.transfer(co,m.turn);t.work.transfer(co,m.turn);
+        co.capacity(new Cooperative.Capacity(1,1,1,1),m.turn,true);
+        ok(co.valid()&&co.ore==0&&co.extracted==240&&co.cut==t.work.cut,"same lease on materialisation");
+        long ran=t.work.shifts;m.turn=1504;t.work.step(m,t,k->false);
+        ok(t.work.shifts==ran,"one-way handoff");
+        m=new Expanse();cart(m,geo);
+        var home=add(m,1,6);var hungry=add(m,1,3);
+        home.order=100;home.local.grain=110;home.lord=m.realms[1].peers.members.get(0).id;
+        hungry.lord=m.realms[1].peers.members.get(1).id;
+        m.turn=DAY+1;Manors.relay(m,k->true);
+        ok(!hungry.accounts.supplying(),"no aid on a closed route");
+        Manors.relay(m,k->false);Manors.relay(m,k->false);
+        ok(home.local.grain==100&&hungry.accounts.supplying()&&hungry.local.grain==0,"one real cargo");
+        m.turn+=2;hungry.accounts.step(m,hungry);
+        ok(!hungry.accounts.supplying()&&hungry.local.grain==10,"relief received");
+        // 12 forts previously asked for 50 soldiers every other watch.
+        // The roster is limited to 45, so those hires could never arrive.
+        m=new Expanse();m.turn=1;r=m.realms[0];
+        for(int i=0;i<12;i++){var fort=add(m,0,6);fort.order=100;fort.residents=15;}
+        r.men=45;r.treasury=42;
+        m.advance(geo,k->true,false);
+        ok(r.men==45&&r.levy==0&&r.treasury==42,"no pay for discarded recruits");
+        r.men=20;r.treasury=8;m.turn=3;m.advance(geo,k->true,false);
+        ok(r.levy==0&&r.treasury==8,"guard expansion cannot spend the relief reserve");
+        m=new Expanse();r=m.realms[0];var market=add(m,0,4);
+        market.order=100;market.claimed=true;market.residents=10;r.treasury=0;
+        m.turn=4;market.work.step(m,market,k->true);
+        ok(r.treasury==0,"no market without a road");
+        market.work.step(m,market,k->false);market.work.step(m,market,k->false);
+        ok(r.treasury==1&&market.work.foodToday==market.work.harvest+2&&r.grain==80+market.work.harvest,
+            "sell two actual surplus, never also deposit them");
+        market.commission=5;
+        ok(r.fiscal.free(m,r,2)==r.wood-r.fiscal.timber-42,"signed defensive works take priority");
+        System.out.println("Fiscal: pay, market, signed works, rolling accounts, manual charter, recovery, edition 23, finite mine, handover, backhaul, relief PASS");
+    }
+
+    private static void cart(Expanse m,Survey geo){
+        Outfarm.appoint(m,new UUID(11,158),geo.hubs);
+        var r=m.realms[1];var cart=r.outfarm;
+        cart.step(r,1,k->false);
+        r.wood+=r.room(2);int wood=r.wood;r.grain=0;
+        for(int i=2;i<=80;i++)cart.step(r,i,k->false);
+        ok(cart.valid(1,80)&&r.wood==wood&&cart.woodAboard>0&&cart.received>0,"full wood bay must not block bread");
+    }
+
     public static void main(String[] args)throws Exception{
         var geo=OutfarmChecks.mainland();
+        fiscal(geo);
         expansion(args.length==0?1000:Integer.parseInt(args[0]));
         dispatches(args.length==0?1000:Integer.parseInt(args[0]));
         stewardTests(args.length==0?1000:Integer.parseInt(args[0]));

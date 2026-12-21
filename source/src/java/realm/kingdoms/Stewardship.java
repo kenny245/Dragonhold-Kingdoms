@@ -60,7 +60,8 @@ public final class Stewardship {
         if(timber+rock>remaining(m.turn))return FUNDS;
         var r=m.realms[0];
         if(capital&&r.home<12)return LABOUR;
-        return r.wood-timber<12||r.stone-rock<8||r.grain<14?STOCK:WAIT;
+        if(r.wood-timber<12||r.stone-rock<8||r.grain<14)return STOCK;
+        return r.fiscal.optional(m,r,2,timber,rock)?WAIT:STOCK;
     }
     boolean fund(Expanse m,Task task,boolean capital,int timber,int rock,int id,int x,int z){
         if(id<=lastId||id>1_000_000||check(m,task,capital,timber,rock)!=WAIT)return false;

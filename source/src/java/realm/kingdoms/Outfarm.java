@@ -113,16 +113,21 @@ public final class Outfarm {
             if(lane>0&&!detour){arrival++;detour=true;}
             // Leased plots have no world blocks. Work continues there, but
             // a visible receiving depot cannot take an invisible delivery.
-            if(!observed&&turn>=arrival)receive(r,turn);
-            return;
+            if(observed||turn<arrival)return;
+            receive(r,turn);
+            if(aboard()==0)return;
+            // Full bays must not hold the only cart forever. Keep every
+            // rejected unit on board on the next trip and load other bays.
+            detour=false;
         }
         int travel=1+Survey.dist(x,z,toX,toZ)/480+lane;
         int bread=Math.max(0,loaves-6);
-        foodAboard=Math.min(12,Math.min(bread,r.room(1)));
-        woodAboard=Math.min(16,Math.min(wood,r.room(2)));
-        rockAboard=Math.min(16,Math.min(rock,r.room(3)));
+        int a=Math.min(bread,Math.max(0,Math.min(12,r.room(1))-foodAboard));
+        int b=Math.min(wood,Math.max(0,Math.min(16,r.room(2))-woodAboard));
+        int c=Math.min(rock,Math.max(0,Math.min(16,r.room(3))-rockAboard));
+        foodAboard+=a;woodAboard+=b;rockAboard+=c;
         if(aboard()==0)return;
-        loaves-=foodAboard;wood-=woodAboard;rock-=rockAboard;
+        loaves-=a;wood-=b;rock-=c;
         journey++;arrival=turn+travel;detour=lane>0;
     }
     boolean valid(int house,int now){

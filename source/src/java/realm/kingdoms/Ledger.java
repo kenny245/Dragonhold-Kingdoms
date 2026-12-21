@@ -149,6 +149,11 @@ final class Ledger extends SavedData {
         // The two older releases predate precise edits and per-member rosters.
         // A partial *new* record cannot safely use their migration defaults.
         int edition=raw.get("edition").getAsInt();
+        if(edition>=24)for(var r:raw.getAsJsonArray("realms")){
+            var realm=BookIO.object(r,"fiscal");
+            BookIO.object(realm.get("fiscal"),"state","since","healthy","days","head","history","today",
+                "income","expense","food","timber","rock","grant");
+        }
         if(edition>=23)BookIO.object(raw.get("steward"),"mode","scope","mask","budget","revision","day","used",
                 "started","completed","ranks","lastId","lastX","lastZ");
         if(edition>=22)for(var r:raw.getAsJsonArray("realms"))
@@ -202,6 +207,8 @@ final class Ledger extends SavedData {
             var t=BookIO.object(entry,"id","builder","occupier","x","y","z","stage","residents",
                 "order","biome","azimuth","name","made","base","surveyed","preserve","hold","frozen","reroutes");
             if(edition>=19)BookIO.object(t,"layout");
+            if(edition>=24)BookIO.object(t.get("work"),"last","ore","trees","cut","regrown","harvest","shifts",
+                "day","foodToday","woodToday","stoneToday","handed");
             if(roster)BookIO.object(t,"escortLosses");
             if(edition>=6)BookIO.object(t,"lord");
             if(edition>=8){

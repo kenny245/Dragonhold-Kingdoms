@@ -66,6 +66,40 @@ public final class Manors {
             t.local.spend(job,moved,"收归直辖");r.accept(job,moved,"收归直辖 "+t.name);
         }
     }
+    private static Town district(Expanse m,int h){
+        Town seat=null;int direct=0;
+        for(var t:m.towns)if(t.occupier==h&&t.lord==0&&t.stage>0){
+            direct++;
+            if(t.facilities()>=3&&t.order>=60&&!t.expansionPaused()&&m.contest(t.id)==null&&
+                (seat==null||seat.age<t.age))seat=t;
+        }
+        return seat!=null&&direct>(m.count(h)+1)/2?seat:null;
+    }
+    static boolean prospect(Expanse m,Realm r){
+        if(r.peers.ruler==0||district(m,r.id)==null)return false;
+        for(var n:r.peers.members)if(m.candidate(r.id,n.id))return true;
+        return false;
+    }
+    // One real consignment per keep and day. The receiving account owns
+    // the shipment, including delay, cancellation and acknowledgement.
+    static void relay(Expanse m,java.util.function.IntPredicate blocked){
+        int h=m.turn%DAY;
+        if(h>=m.realms.length||h==0&&(!m.steward.running||!m.steward.covers(false)||m.rebelling()))return;
+        for(var from:m.towns){
+            if(from.occupier!=h||from.lord==0||from.facilities()<6||from.local.grain<from.provision()+10||
+                from.order<60||from.expansionPaused()||m.contest(from.id)!=null||
+                from.writ!=null&&from.writ.open()||from.accounts.owed>0)continue;
+            Town target=null;int nearest=Integer.MAX_VALUE;
+            for(var to:m.towns){
+                if(to==from||to.occupier!=h||to.lord==0||to.stage<1||to.local.grain>=12||
+                    to.accounts.supplying()||m.contest(to.id)!=null||
+                    blocked.test(Survey.tile((from.x+to.x)/2,(from.z+to.z)/2)))continue;
+                int distance=Survey.dist(from.x,from.z,to.x,to.z);
+                if(distance<nearest){target=to;nearest=distance;}
+            }
+            if(target!=null)target.accounts.support(m,from,target,10);
+        }
+    }
     static void council(Expanse m){
         for(var t:m.towns)if(t.occupier>0&&t.lord!=0){
             var request=Petition.current(m,t);
@@ -78,13 +112,8 @@ public final class Manors {
             if(m.turn%DAY!=h||m.realms[h].peers.ruler==0)continue;
             var r=m.realms[h];
             if(r.grain<90||r.wood<80||r.stone<50)continue;
-            Town seat=null;int direct=0;
-            for(var t:m.towns)if(t.occupier==h&&t.lord==0&&t.stage>0){
-                direct++;
-                if(t.facilities()>=3&&t.order>=60&&!t.expansionPaused()&&m.contest(t.id)==null&&
-                    (seat==null||seat.age<t.age))seat=t;
-            }
-            if(seat==null||direct<=(m.count(h)+1)/2)continue;
+            Town seat=district(m,h);
+            if(seat==null||!r.fiscal.canGrant(m,r,seat))continue;
             Peerage.Noble best=null;int score=-1;
             for(var n:r.peers.members)if(m.candidate(h,n.id)){
                 int fit=n.loyalty+n.honour()*3+(seat.soil<6?n.mercy():n.courage());

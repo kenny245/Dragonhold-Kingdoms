@@ -38,6 +38,9 @@ public final class ExpansionCodecChecks {
             for(int n=1;n<=320;n++){
                 var t=new Expanse.Town(0,true);t.name="镇"+n;t.id=n;sim.towns.add(t);
             }
+            sim.realms[0].fiscal.post(1,12);
+            sim.realms[0].fiscal.close(Expanse.DAY);
+            sim.realms[0].fiscal.state=Fiscal.State.TIGHT;
             var map=Chronicle.view(sim);byte[] received=null;
             for(int start=0;start<map.length;start+=AtlasFrames.FRAME){
                 Chronicle.Report.frame(true,Expanse.Launch.READY,map,start).write(b);
@@ -45,6 +48,10 @@ public final class ExpansionCodecChecks {
                 received=atlas.accept(frame.size(),frame.offset(),frame.data());b.clear();
             }
             if(!Chronicle.decode(received).town(320).name.equals("镇320"))throw new AssertionError("map");
+            var f=Chronicle.decode(received).realms[0].fiscal;
+            if(!f.stressed()||f.samples()!=1||f.net(1)!=12)throw new AssertionError("fiscal view");
+            if(new String(received,java.nio.charset.StandardCharsets.UTF_8).contains("woodToday"))
+                throw new AssertionError("internal lease in atlas");
             var options=new MarchWire.Options(0,site,-1,0,1,post,Expedition.Duty.MARCH,12,25,12,1,319);
             var march=new MarchWire.Request(1,2,MarchWire.Action.PREVIEW,options);
             MarchWire.write(march,b);same(march,MarchWire.read(b),b);

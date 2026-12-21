@@ -324,7 +324,11 @@ public final class Planner extends PaperScreen {
         pair(g,99,"Y "+draft.y()+"  ·  "+tr("face."+draft.turn()),fixed?null:()->move(0,-1,0),fixed?null:()->move(0,1,0));
         if(blueprint!=null)pair(g,120,tr("crew",draft.hands(),blueprint.width(),blueprint.depth(),
             (blueprint.parts.size()+draft.hands()-1)/draft.hands()),()->adjust(-1,0),()->adjust(1,0));
-        else line(g,tr("expedition"),315,126,210,INK);
+        else{
+            var m=Chronicle.current;
+            boolean risk=m!=null&&Chronicle.owner&&!m.realms[0].fiscal.canStart(m,m.realms[0]);
+            line(g,tr(risk?"risk":"expedition"),315,126,210,risk?BAD:INK);
+        }
         pair(g,141,cost(),()->adjust(0,-4),()->adjust(0,4));
         stock(g,165);
         int gap=page==null?0:Math.max(0,draft.wood()-page.stockWood())+Math.max(0,draft.stone()-page.stockStone());

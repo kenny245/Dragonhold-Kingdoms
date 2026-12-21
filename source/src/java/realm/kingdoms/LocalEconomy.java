@@ -60,6 +60,10 @@ final class LocalEconomy {
             var town=site<Justice.FRONTIER?null:f.sim.town(site-Justice.FRONTIER);
             boolean open=!f.watch.court.response.sealed(site)&&
                 (town==null||!f.watch.court.stopped(town)&&f.sim.contest(town.id)==null);
+            if(town!=null){
+                town.work.transfer(market,f.sim.turn);
+                if(town.work.last==f.sim.turn)open=false;
+            }
             var residents=people.at(site);
             market.step(people,residents,f.sim.turn,now,open,capacity(f,site,store,town),new PublicDock(
                 store,site,residents.size(),f.watch.court.response.sealed(site)));

@@ -12,7 +12,7 @@ import net.minecraftforge.network.simple.SimpleChannel;
  * Requests carry the displayed decision, never an issuer or a balance. */
 public final class Chronicle {
     private static final SimpleChannel BUS=NetworkRegistry.newSimpleChannel(
-            ResourceLocation.tryParse(Kingdoms.ID+":frontier"),()->"17","17"::equals,"17"::equals);
+            ResourceLocation.tryParse(Kingdoms.ID+":frontier"),()->"18","18"::equals,"18"::equals);
     // Mail is connection-scoped. Do not clear it when the atlas unloads in another dimension.
     public static final CourtPost.Inbox mail=new CourtPost.Inbox();
     public static volatile Expanse current;
@@ -31,6 +31,8 @@ public final class Chronicle {
             if(f.getDeclaringClass()==Stewardship.class)return f.getName().equals("issuer")||f.getName().equals("absent");
             if(f.getDeclaringClass()==Expanse.class&&(f.getName().equals("annals")||f.getName().equals("army")))return true;
             if(f.getDeclaringClass()==Expanse.LocalLoad.class&&Set.of("cargo","carrier","replant").contains(f.getName()))return true;
+            if(f.getDeclaringClass()==Expanse.Town.class&&f.getName().equals("work"))return true;
+            if(f.getDeclaringClass()==Fiscal.class&&Set.of("history","today","head","healthy","grant").contains(f.getName()))return true;
             if(f.getDeclaringClass()==Expanse.Realm.class&&f.getName().equals("outfarm"))return true;
             if(f.getDeclaringClass()==Expanse.Stores.class&&Set.of("receipts","reserved","collection","warehouse","serial").contains(f.getName()))return true;
             if(f.getDeclaringClass()==Diplomacy.class)return !f.getName().equals("pairs");
@@ -151,12 +153,16 @@ public final class Chronicle {
         for(var p:pairs)if(p==null||p.relation==null||p.revision<0)throw new IllegalArgumentException("Invalid relation");
         return report;
     }
+    private static final Gson PUBLIC=VIEW.newBuilder().addSerializationExclusionStrategy(new ExclusionStrategy(){
+        @Override public boolean shouldSkipClass(Class<?> type){return type==Fiscal.class;}
+        @Override public boolean shouldSkipField(FieldAttributes f){return f.getDeclaredClass()==Fiscal.class;}
+    }).create();
     static byte[] view(Expanse sim){return VIEW.toJson(sim).getBytes(StandardCharsets.UTF_8);}
     record Snapshot(boolean grant,Expanse.Launch launch,byte[] data){}
     static Snapshot report(ServerPlayer player,Frontier f){
         boolean allowed=f.allowed(player);
         var status=allowed?f.sim.preview(f.geo,f.ledger::reserved):Expanse.Launch.UNSIGNED;
-        return new Snapshot(allowed,status,view(f.sim));
+        return new Snapshot(allowed,status,allowed?view(f.sim):PUBLIC.toJson(f.sim).getBytes(StandardCharsets.UTF_8));
     }
     static void send(ServerPlayer player,Frontier f){
         var snapshot=report(player,f);

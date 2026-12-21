@@ -10,7 +10,7 @@ public final class CourtPost {
     public static final int RECENT=24, MAX_OPEN=LandGrid.PARCELS*3+3, MAX_TEXT=192;
     public enum Kind {
         REVOLT, ALARM, WRIT, APPEAL, HUNGER, LOW, MUSTER, DEFIANCE, TIMBER, STONE, CRISIS,
-        REPORT, WORKS, TREASURY;
+        REPORT, WORKS, TREASURY, AUSTERITY, SHORTAGE;
         public boolean urgent(){return this!=REPORT&&this!=WORKS&&this!=TREASURY;}
         public boolean hearing(){return switch(this){
             case WRIT,APPEAL,HUNGER,TIMBER,STONE,MUSTER,DEFIANCE->true;
@@ -46,6 +46,9 @@ public final class CourtPost {
         var list=new ArrayList<Letter>();
         if(!m.accepts())list.add(at(null,m.rebelling()?Kind.REVOLT:Kind.LOW,0,""));
         if(sealed.test(0))list.add(at(null,Kind.ALARM,0,""));
+        var fiscal=m.realms[0].fiscal;
+        if(fiscal.stressed())list.add(at(null,fiscal.state==Fiscal.State.CRISIS?
+            Kind.SHORTAGE:Kind.AUSTERITY,fiscal.since,""));
         for(var t:m.towns){
             if(t.occupier!=0||t.stage<1)continue;
             if(sealed.test(Justice.FRONTIER+t.id))list.add(at(t,Kind.ALARM,0,""));
