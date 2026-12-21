@@ -7,6 +7,7 @@ import static realm.kingdoms.People.Person;
  * never a second copy of a keeper's till or of the royal coffer. */
 final class Cooperative {
     int bread,price=3;
+    final long[] intake=new long[4];
     long till,relief,sales,payroll,aid,produced,exported;
     long last=-1;
     static final class Account {
@@ -61,9 +62,14 @@ final class Cooperative {
         last=turn;
         var families=new LinkedHashMap<Account,List<Person>>();
         int population=0;
+        boolean lumber=false,quarry=false;
         for(var p:town){
             if(!p.living()||p.source.startsWith("outfarm/")||p.dutyUntil>now)continue;
             enrol(p.account);population++;
+            if(p.adult<=now){
+                lumber|=p.account.role==2;
+                quarry|=p.account.role==3;
+            }
         }
         if(population==0)return;
         for(var p:town){
@@ -80,21 +86,39 @@ final class Cooperative {
             int quota=role==1||role==5?6:2;
             int units=Math.max(0,quota-actual);
             if(role==2||role==3){
-                if(units>0)dock.deliver(role,units);
+                if(units>0)intake[role]+=dock.deliver(role,units);
             }else{
+                // A general labourer rotates onto an unstaffed trade only
+                // if the bakery already holds a full ration per resident.
+                if(role==0&&units>0&&bread>=population&&(!lumber||!quarry)){
+                    int job=lumber?3:quarry?2:2+Math.floorMod(turn/20+p.id.hashCode(),2);
+                    int n=dock.deliver(job,1);
+                    intake[job]+=n;units-=n;
+                }
                 int made=Math.min(units,Math.max(0,population*5-bread));
                 bread+=made;produced+=made;
             }
             pay(a,actual>0?8:6);
         }
         price=bread<population?5:bread<population*3?3:2;
-        for(var row:families.entrySet()){
+        // Cover empty households before discretionary reserves. Under blockade
+        // the mutual sells its remaining stock at the normal staple price.
+        if(!open)price=Math.min(price,3);
+        var orders=new ArrayList<>(families.entrySet());
+        orders.sort(Comparator.comparingInt(row->row.getKey().pantry*100/row.getValue().size()));
+        for(var row:orders){
             var head=row.getKey();var members=row.getValue();
             int size=members.size();
             if(head.pantry<size*2){
-                for(var p:members)buyInto(head,p.account,size*3);
-                if(head.pantry<size&&bread>0&&relief>=price){
-                    head.pantry++;bread--;relief-=price;till+=price;aid++;
+                int target=bread<population?size:size*3;
+                for(var p:members)buyInto(head,p.account,target);
+                if(head.pantry<size&&bread>0){
+                    if(relief>=price){
+                        head.pantry++;bread--;relief-=price;till+=price;aid++;
+                    }else if(!open&&head.pantry==0){
+                        // In-kind emergency ration from unsold stock.
+                        bread--;head.pantry++;aid++;
+                    }
                 }
             }
             if(head.pantry==0&&members.stream().anyMatch(p->p.body.energy<=200))
@@ -102,7 +126,7 @@ final class Cooperative {
         }
         if(open&&bread>population*3){
             int given=dock.deliver(1,Math.min(bread-population*3,Math.max(1,population/40)));
-            bread-=given;exported+=given;
+            bread-=given;exported+=given;intake[1]+=given;
         }
         // Redistribute unused levy for next payroll, holding a relief reserve.
         long surplus=Math.max(0,relief-population*4L);

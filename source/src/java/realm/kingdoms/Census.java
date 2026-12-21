@@ -328,6 +328,10 @@ final class Census extends SavedData {
         if(depleted(key,now))return;
         relief.put(key,now+12000);setDirty();
     }
+    // Only confirmed, fixed wolf sentries can permanently vacate a camp.
+    void retireCampPost(int key){
+        if(key>=600&&key<660){relief.put(key,Long.MAX_VALUE);setDirty();}
+    }
     boolean depleted(int key,long now){return now<relief.getOrDefault(key,0L);}
     void clash(String message,long tick){clashes++;news=message;when=tick;setDirty();}
     String bulletin(){return news;}

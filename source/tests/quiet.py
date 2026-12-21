@@ -7,8 +7,8 @@ ROOT=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT))
 from build import JDK,LIB,FORGE,MCP,CACHE,INST,JAR,setup,remap,put,ID,CLASSPATH
 QA=CACHE/'checks'
-J17=Path(os.environ['DK_JAVA17_HOME'])/'bin'/'java.exe' if os.environ.get('DK_JAVA17_HOME') else JDK/'java.exe'
-WIN_FLAGS=sp.CREATE_NO_WINDOW|sp.BELOW_NORMAL_PRIORITY_CLASS
+J17=(Path(os.environ['DK_JAVA17_HOME'])/'bin' if os.environ.get('DK_JAVA17_HOME') else JDK)/('java.exe' if os.name=='nt' else 'java')
+WIN_FLAGS=(sp.CREATE_NO_WINDOW|sp.BELOW_NORMAL_PRIORITY_CLASS) if os.name=='nt' else 0
 def run(args,**kw):
  job=sp.run(args,stdout=sp.PIPE,stderr=sp.STDOUT,creationflags=WIN_FLAGS,**kw)
  if job.stdout:print(job.stdout.decode('utf-8',errors='replace'),end='',flush=True)
