@@ -96,6 +96,10 @@ public final class Planner extends PaperScreen {
     public static void receive(Page incoming){
         if(!(Minecraft.getInstance().screen instanceof Planner p)||p.query==null||p.query.id()!=incoming.query())return;
         p.page=incoming;p.wait=p.age=0;p.clearFocus();
+        if(incoming.action()==Action.FIND&&p.tab==0){
+            p.draft=incoming.draft();last=p.draft;p.loadBlueprint();p.map.center(p.draft.anchor());
+        }
+        if(incoming.signed()&&incoming.action()==Action.RETIRE){p.order=0;p.refresh();return;}
         if(incoming.signed()&&p.tab<2&&incoming.order()>0){p.tab=2;p.field=false;p.order=incoming.order();}
         if(p.tab==2&&incoming.order()>0){
             p.order=incoming.order();p.draft=incoming.draft();p.loadBlueprint();p.map.center(p.draft.anchor());
@@ -215,6 +219,7 @@ public final class Planner extends PaperScreen {
         if(page.signed())return tr("issued");
         if(page.result()!=Reason.OK){
             boolean entrance=page.result()==Reason.ROUTE&&page.order()==0&&tab==0;
+            if(page.result()==Reason.OCCUPIED&&page.order()>0)return "#"+page.order()+" "+label(page.result())+" "+page.problem().toShortString();
             return (entrance?tr("entry_blocked"):label(page.result()))+"  "+page.problem().toShortString();
         }
         if(page.order()>0)return label(page.hold())+(page.hold()==Reason.OK?"":"  "+page.problem().toShortString());
@@ -245,7 +250,7 @@ public final class Planner extends PaperScreen {
         if(!review()){
             hudPanel(g,14,33,512,22);
             if(draft.parent()==0){
-                int count=Kind.FARM.ordinal(); // 7 civic kinds: HOME..ROAD
+                int count=Kind.FARM.ordinal();
                 int bw=(500-(count-1)*3)/count;
                 for(int i=0;i<count;i++){
                     var k=Kind.values()[i];
@@ -307,9 +312,7 @@ public final class Planner extends PaperScreen {
         center(g,tr("budget_short",draft.budget()),dx+119,r3+4,52,0xfff2e3c8);
         pill(g,dx+172,r3,18,16,"+",false,false,()->adjust(0,4));
 
-        if(blueprint!=null){
-            line(g,blueprint.width()+"×"+blueprint.depth()+" · "+blueprint.parts.size(),dx+198,r3+4,88,0xffbda686);
-        }
+        if(!fixed)pill(g,dx+198,r3,92,16,tr("find"),false,false,wait==0?()->request(Action.FIND,0):null);
         pill(g,dx+296,r3,64,16,tr("file"),false,false,()->request(Action.FILE,0));
         pill(g,dx+364,r3,140,16,"✓ "+tr("review"),false,ok,ok&&wait==0?()->request(Action.SIGN,0):null);
     }
@@ -327,7 +330,8 @@ public final class Planner extends PaperScreen {
         int gap=page==null?0:Math.max(0,draft.wood()-page.stockWood())+Math.max(0,draft.stone()-page.stockStone());
         line(g,gap>0?tr("gap",gap):tr("budget"),315,179,210,gap>0?BAD:SOFT);
         status(g,196);
-        button(g,315,223,100,18,tr("inspect"),false,this::refresh);
+        if(tab==0&&!fixed)button(g,315,223,100,18,tr("find"),false,wait==0?()->request(Action.FIND,0):null);
+        else button(g,315,223,100,18,tr("inspect"),false,this::refresh);
         button(g,419,223,106,18,tr("file"),false,()->request(Action.FILE,0));
         primary(g,315,244,210,tr("review"),page!=null&&page.result()==Reason.OK?()->request(Action.SIGN,0):null);
     }
@@ -350,7 +354,8 @@ public final class Planner extends PaperScreen {
             button(g,315,201,210,tr("edit"),()->reopen(false));
         }else if(phase==Phase.OPEN){
             if(draft.parent()==0&&draft.kind()!=Kind.ROAD)button(g,315,201,210,tr("expand"),()->reopen(true));
-            button(g,315,232,210,tr("remove"),()->request(Action.REMOVE,0));return;
+            button(g,315,232,101,tr("remove"),()->request(Action.REMOVE,0));
+            button(g,420,232,105,tr("retire"),()->request(Action.RETIRE,0));return;
         }else if(phase!=Phase.CANCELLED&&phase!=Phase.REMOVED&&phase!=Phase.LOST){
             button(g,315,201,101,tr(page.paused()?"resume":"pause"),()->request(page.paused()?Action.RESUME:Action.PAUSE,0));
             button(g,420,201,105,tr("priority"),()->request(Action.PRIORITY,(page.priority()+1)%3));
@@ -416,7 +421,7 @@ public final class Planner extends PaperScreen {
             if(page.order()>0)line(g,"#"+page.order()+"  "+tr("cargo",page.timber(),page.rock(),page.priority()+1),x,y+68,w,SOFT);
         }
         paragraph(g,district()&&zoning==2?tr("stop_district"):tr("confirm."+a.name().toLowerCase(Locale.ROOT)),x,y+86,w,5,
-            a==Action.REMOVE||a==Action.CANCEL?BAD:GOOD);
+            a==Action.REMOVE||a==Action.RETIRE||a==Action.CANCEL?BAD:GOOD);
         int bw=(w-8)/2;
         button(g,x,y+h-21,bw,21,tr("edit"),false,wait==0?this::refresh:null);
         primary(g,x+bw+8,y+h-21,w-bw-8,tr("seal"),this::confirm);
@@ -465,6 +470,7 @@ public final class Planner extends PaperScreen {
             case GLFW.GLFW_KEY_DOWN-> {if(field3d())stepView(-1,0);else move(0,0,1);return true;}
             case GLFW.GLFW_KEY_PAGE_UP-> {move(0,1,0);return true;}
             case GLFW.GLFW_KEY_PAGE_DOWN-> {move(0,-1,0);return true;}
+            case GLFW.GLFW_KEY_G-> {if(tab==0&&!review()&&wait==0&&draft.parent()==0)request(Action.FIND,0);return true;}
             case GLFW.GLFW_KEY_R-> {rotate();return true;}
             case GLFW.GLFW_KEY_F-> {if(tab==0)field=!field;return true;}
         }

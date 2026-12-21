@@ -159,6 +159,10 @@ final class Fields {
         if(b.crop==BERRY)return s.getValue(SweetBerryBushBlock.AGE)==3;
         return true;
     }
+    boolean cultivated(int site){
+        for(var bed:plots.getOrDefault(site,List.of()))if(seed(bed.crop)!=0)return true;
+        return false;
+    }
     void survey(Frontier f,int quota){
         long now=f.world.getGameTime();
         int limit=Math.min(quota,beds.size());

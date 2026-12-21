@@ -18,6 +18,7 @@ import static realm.kingdoms.Works.Reason.*;
 public final class Works {
     public enum Kind {
         HOME(14,8),GRANARY(16,8),MILL(18,10),BARRACKS(24,16),MARKET(12,6),SMITH(18,14),ROAD(0,6),
+        CROFT(12,5),WOODLOT(10,8),QUARRY(16,12),
         FARM(20,7),FOREST(20,7),FORT(20,7);
         public final int wood,stone;
         Kind(int wood,int stone){this.wood=wood;this.stone=stone;}
@@ -50,7 +51,7 @@ public final class Works {
         UUID signer;
         List<UUID> crew=new ArrayList<>();
         Kind kind;
-        long seal,from,block,at;
+        long seal,from,block,at,footings;
         boolean paused,tampered;
         Phase phase=Phase.DRAFT;
         Reason why=OK;
@@ -67,7 +68,7 @@ public final class Works {
         String ticket(){return "build/"+id;}
         boolean valid(){
             var d=draft();
-            if(edition!=Building.EDITION||signer==null||id<=0||id>1_000_000||site<0||site>255||revision<0||
+            if(Long.bitCount(footings)>8||edition!=Building.EDITION||signer==null||id<=0||id>1_000_000||site<0||site>255||revision<0||
                 parent>=id||kind.town()&&phase!=Phase.DRAFT&&phase!=Phase.CANCELLED||phase==null||why==null||crew==null||crew.size()>hands||priority<0||priority>2||
                 crew.contains(null)||crew.size()!=new HashSet<>(crew).size()||cursor<0||cursor>(kind.town()?0:plan().parts.size())||
                 work<0||wood<0||wood>d.wood()||stone<0||stone>d.stone())return false;
@@ -223,6 +224,7 @@ public final class Works {
         }
         int site=plots.owner(d);
         var o=new Order(d,site,p.getUUID(),Parley.seal(f.watch.court,site),book.next);
+        if(d.parent()==0)o.footings=plots.footings(o.plan());
         if(hire(o,candidates(d))<o.hands){release(o,false);return LABOUR;}
         var foreman=worker(o.crew.get(0));
         if(foreman==null||!plots.permitted(o.plan().parts.get(0),foreman)){release(o,false);return PROTECTED;}
@@ -253,6 +255,14 @@ public final class Works {
         o.paused=value;o.revision++;
         if(value)release(o,o.phase==Phase.LOADED||o.phase==Phase.RETURNING);
         change(o,value?PAUSED:OK,o.draft().anchor());return OK;
+    }
+    Reason retire(Order o){
+        var reason=plots.vacant(o);
+        if(reason!=OK)return reason;
+        if(o.kind==Kind.MILL)realm.warehouse.mills.remove(o.plan().facility.asLong());
+        release(o,false);o.cursor=0;o.tampered=false;phase(o,Phase.REMOVED);
+        f.sim.note(0,-1,1,null,"注销废址 #"+o.id+"，未拆方块，未退料");
+        return OK;
     }
     Reason remove(Order o){
         if(o==null||o.phase!=Phase.OPEN)return STALE;

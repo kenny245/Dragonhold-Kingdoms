@@ -103,7 +103,7 @@ final class People {
     }
     void rebuild(){
         if(edition!=1||records==null||sequence<0)throw new IllegalStateException("Unsupported population register");
-        for(var m:markets.values())if(m==null||m.intake==null||m.intake.length!=4||m.bread<0||m.till<0||m.relief<0||m.price<1||m.price>5)
+        for(var m:markets.values())if(m==null||!m.valid())
             throw new IllegalStateException("Invalid cooperative balance");
         byId.clear();posts.clear();residents.clear();losses.clear();
         for(var who:records)index(who);
@@ -123,7 +123,10 @@ final class People {
     }
     boolean death(Person who,long ticket,long now){
         if(!who.leave(ticket))return false;
-        who.health=0;who.died=now;posts.remove(who.source,who);losses.put(who.source,now+12000);
+        who.health=0;who.died=now;
+        var market=markets.get(who.site);
+        if(market!=null)market.estate(this,who);
+        posts.remove(who.source,who);losses.put(who.source,now+12000);
         if(who.site>=0)residents.get(who.site).remove(who);
         return true;
     }

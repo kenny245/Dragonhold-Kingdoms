@@ -118,11 +118,18 @@ final class Households {
         var o=orders.get(Math.floorMod(scan,orders.size()));
         if(o.phase!=Works.Phase.OPEN||o.tampered)return;
         boolean home=o.kind==Works.Kind.HOME;
-        if(!home&&o.kind!=Works.Kind.MARKET&&o.kind!=Works.Kind.SMITH&&o.kind!=Works.Kind.MILL)return;
+        if(!home&&o.kind!=Works.Kind.MARKET&&o.kind!=Works.Kind.SMITH&&o.kind!=Works.Kind.MILL&&
+            o.kind!=Works.Kind.CROFT&&o.kind!=Works.Kind.WOODLOT&&o.kind!=Works.Kind.QUARRY)return;
         var at=o.plan().facility;
         if(!Watch.loaded(w.world,at,10)||!w.nearby(at,70)||!works.plots.usable(o)||
             works.plots.owner(o.draft())!=o.site||w.world.getPoiManager().getFreeTickets(at)<=0)return;
-        var profession=o.kind==Works.Kind.MARKET?FARMER:o.kind==Works.Kind.MILL?BUTCHER:TOOLSMITH;
+        var profession=switch(o.kind){
+            case MARKET,CROFT->FARMER;
+            case WOODLOT->FLETCHER;
+            case QUARRY->MASON;
+            case MILL->BUTCHER;
+            default->TOOLSMITH;
+        };
         var memory=home?MemoryModuleType.HOME:MemoryModuleType.JOB_SITE;
         var applicants=w.world.getEntitiesOfClass(Human.class,new AABB(at).inflate(38,6,38),
             h->h.person!=null&&h.person.site==o.site&&h.resident()&&!h.guard()&&Life.fit(h)&&

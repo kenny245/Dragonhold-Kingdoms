@@ -22,7 +22,7 @@ import static realm.kingdoms.Warehouse.*;
 @Mod.EventBusSubscriber(modid=Kingdoms.ID)
 public final class Provision {
     private Provision(){}
-    private static final BlockPos ORCHARD=new BlockPos(-228,71,141),INNER=new BlockPos(-111,71,101);
+    static final BlockPos ORCHARD=new BlockPos(-228,71,141),INNER=new BlockPos(-111,71,101);
     private static boolean install(Frontier f,Expanse.Stores owner,int site,BlockPos pos){
         var w=f.world;
         var storage=owner.warehouse;

@@ -112,6 +112,8 @@ final class Granary extends Block {
                     " · 本地累计交仓（粮/木/石） "+market.intake[1]+"/"+market.intake[2]+"/"+market.intake[3]:
                     "Co-op · meals "+market.bread+" · copper/meal "+market.price+" · payroll "+market.payroll+
                     " · total local deliveries (food/wood/stone) "+market.intake[1]+"/"+market.intake[2]+"/"+market.intake[3];
+                line+=zh?" · 林木 "+market.timber+" · 矿藏 "+market.ore:
+                    " · timber "+market.timber+" · ore "+market.ore;
                 p.displayClientMessage(net.minecraft.network.chat.Component.literal(line),false);
             }
             var receipts=a.owner.history();

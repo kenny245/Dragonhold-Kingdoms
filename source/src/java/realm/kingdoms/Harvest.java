@@ -160,6 +160,8 @@ final class Harvest {
                 if(person!=null)person.account.delivered=Math.min(64,person.account.delivered+n);
                 f.watch.book.setDirty();
             }
+            if(person!=null&&id==WHEAT&&n>0)
+                person.account.delivered=Math.min(64,person.account.delivered+(n+2)/3);
             if(id==BREAD)restock(a,l,keeper,here,n,note);
         }
         if(shipped>0){

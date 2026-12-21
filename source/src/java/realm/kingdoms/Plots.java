@@ -71,6 +71,37 @@ final class Plots {
             b.is(MYCELIUM)||b.is(ROOTED_DIRT)||b.is(SNOW_BLOCK)?OK:GROUND;
     }
     private static boolean live(Entity v){return v instanceof LivingEntity e&&e.isAlive()&&!e.isSpectator();}
+    // A supported, empty depression under an actual foundation may take
+    // one dirt footing. No trench, fluid displacement or claimed fill.
+    private boolean shallow(BlockPos p){
+        if(w.isOutsideBuildHeight(p.below())||!w.isEmptyBlock(p)||f.ledger.claims.at(w,p))return false;
+        var s=w.getBlockState(p.below());
+        return (s.is(DIRT)||s.is(GRASS_BLOCK)||s.is(COARSE_DIRT)||s.is(STONE)||s.is(ANDESITE)||
+            s.is(GRANITE)||s.is(DIORITE))&&!f.ledger.claims.at(w,p.below());
+    }
+    long footings(Building plan){
+        long mask=0;
+        for(var part:plan.parts){
+            var p=part.pos();
+            if(p.getY()==plan.min.getY()&&shallow(p.below()))mask|=plan.bit(p);
+        }
+        return mask;
+    }
+    Reason vacant(Order o){
+        if(o==null||o.phase!=Phase.OPEN&&o.phase!=Phase.REMOVING||o.wood+o.stone!=0)return STALE;
+        if(!Watch.loaded(w,o.plan().entry,10))return UNSEEN;
+        for(var child:works.book.orders)if(child.parent==o.id&&!child.closed())return UPGRADE;
+        var at=o.plan().facility.asLong();
+        if(works.realm.pendingAt(at)||f.ledger.harvest.delivering(at)||f.deposits.heldReceipt(o.plan().facility)!=0)return IN_USE;
+        var bay=works.realm.warehouse.find(at);
+        if(bay!=null&&!bay.broken)return IN_USE;
+        for(var part:o.plan().parts)if(!w.isEmptyBlock(part.pos()))return CHANGED;
+        return OK;
+    }
+    Order collision(Draft d,Order self,Building plan){
+        for(var o:works.book.orders)if(o!=self&&o.id!=d.parent()&&o.phase!=Phase.DRAFT&&!o.closed()&&plan.intersects(o.plan()))return o;
+        return null;
+    }
     Check inspect(Draft d,Order self){
         var at=d.anchor();int site=owner(d);
         if(site<0)return new Check(OUTSIDE,at);
@@ -85,8 +116,8 @@ final class Plots {
             if(parent==null||parent.phase!=Phase.OPEN||parent.parent!=0||parent.tampered||parent.kind!=d.kind()||
                 parent.turn!=d.turn()||!parent.draft().anchor().equals(at)||!usable(parent))return new Check(UPGRADE,at);
         }
-        for(var o:works.book.orders)if(o!=self&&o.id!=d.parent()&&o.phase!=Phase.DRAFT&&!o.closed()&&plan.intersects(o.plan()))
-            return new Check(OCCUPIED,o.draft().anchor());
+        var clash=collision(d,self,plan);
+        if(clash!=null)return new Check(OCCUPIED,clash.draft().anchor());
         // Passers-by are transient. place() still checks every affected cell.
         if(!Watch.clear(w,plan.stand))return new Check(ROUTE,plan.stand);
         if(d.parent()!=0){
@@ -98,12 +129,18 @@ final class Plots {
             }
             return new Check(OK,at);
         }
+        int dips=0;
         for(int x=plan.min.getX();x<=plan.max.getX();x++)for(int z=plan.min.getZ();z<=plan.max.getZ();z++){
             var foot=new BlockPos(x,at.getY(),z);
             var claim=f.ledger.claims.obstruction(w,foot,at.getY(),plan.max.getY());
             if(claim!=null)return new Check(PRIVATE,claim);
             var status=support(foot.below());
-            if(status!=OK)return new Check(status,foot.below());
+            if(status!=OK){
+                // A roof overhang needs clear space, not its own foundation.
+                if(status!=SLOPE||!w.isEmptyBlock(foot.below()))return new Check(status,foot.below());
+                if(plan.grounded(foot)&&(!shallow(foot.below())||++dips>8||
+                        self!=null&&(self.footings&plan.bit(foot))==0))return new Check(SLOPE,foot.below());
+            }
             for(int y=at.getY();y<=plan.max.getY();y++){
                 var cell=foot.atY(y);status=clear(w.getBlockState(cell));
                 if(status!=OK)return new Check(status,cell);
@@ -146,7 +183,16 @@ final class Plots {
         if(f.ledger.claims.at(w,pos))return PRIVATE;
         var status=clear(w.getBlockState(pos));
         if(status!=OK)return status;
-        if(pos.getY()==o.y&&support(pos.below())!=OK)return GROUND;
+        if(pos.getY()==o.y&&support(pos.below())!=OK){
+            var below=pos.below();long bit=o.plan().bit(pos);
+            if((o.footings&bit)==0||!shallow(below))return GROUND;
+            if(!w.getEntities((Entity)null,new AABB(below),Plots::live).isEmpty())return ANIMAL;
+            var pad=new Building.Part(below,DIRT.defaultBlockState(),false);
+            if(!permitted(pad,worker)||!shallow(below))return PROTECTED;
+            if(!w.setBlock(below,pad.state(),Masonry.FLAGS))return CHANGED;
+            o.footings&=~bit;works.change(o,OK,below);
+            if(clear(w.getBlockState(pos))!=OK||f.ledger.claims.at(w,pos))return CHANGED;
+        }
         if(!permitted(part,worker))return PROTECTED;
         if(part.depot()){
             if(!w.isEmptyBlock(pos)||!Provision.register(w,0,pos))return SERVICE;

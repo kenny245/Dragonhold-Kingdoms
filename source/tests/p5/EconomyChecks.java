@@ -44,8 +44,8 @@ public final class EconomyChecks {
                     if(p.account.role!=0&&rng.nextInt(100)==0)p.account.delivered+=2;
                     p.body.advance(1200,t%20>=12?Body.Effort.SLEEP:t%20<4?Body.Effort.WORK:Body.Effort.IDLE,true);
                 }
-                market.step(people,town,t,now,open,dock);
-                market.step(people,town,t,now,open,dock);
+                market.step(people,town,t,now,open,new Cooperative.Capacity(4,2,2,2),dock);
+                market.step(people,town,t,now,open,new Cooperative.Capacity(4,2,2,2),dock);
                 long copper=market.till+market.relief,food=market.bread;
                 for(var p:town){
                     if(p.body.hungry){
@@ -56,6 +56,7 @@ public final class EconomyChecks {
                     check(a.cash>=0&&a.pantry>=0&&a.cash==9+a.income-a.spent);
                     copper+=a.cash;
                 }
+                check(market.valid());
                 check(copper==30*size&&market.till>=0&&market.relief>=0);
                 for(var p:town)food+=p.account.pantry;
                 check(food+eaten+market.exported==market.produced+dock.aid);
