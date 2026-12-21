@@ -106,6 +106,15 @@ final class Granary extends Block {
         p.displayClientMessage(new TranslatableComponent("dragonkingdoms.depot.stock",a.count(BREAD),a.count(WHEAT),
             a.count(WOOD),a.count(ROCK),a.owner.held(1),a.owner.held(2),a.owner.held(3)),false);
         if(p.isShiftKeyDown()&&a.authorised(p)){
+            var market=a.f.watch.book.people.markets.get(a.bay.site);
+            if(market!=null){
+                boolean zh=p.getLanguage().startsWith("zh");
+                var line=zh?"合作社 · 余粮 "+market.bread+" · 每份 "+market.price+" 铜 · 累计工资 "+market.payroll+
+                    " · 本地累计交仓（粮/木/石） "+market.intake[1]+"/"+market.intake[2]+"/"+market.intake[3]:
+                    "Co-op · meals "+market.bread+" · copper/meal "+market.price+" · payroll "+market.payroll+
+                    " · total local deliveries (food/wood/stone) "+market.intake[1]+"/"+market.intake[2]+"/"+market.intake[3];
+                p.displayClientMessage(new net.minecraft.network.chat.TextComponent(line),false);
+            }
             var receipts=a.owner.history();
             for(int i=Math.max(0,receipts.size()-5);i<receipts.size();i++)
                 p.displayClientMessage(new net.minecraft.network.chat.TextComponent(receipts.get(i)),false);

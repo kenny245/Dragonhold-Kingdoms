@@ -221,7 +221,10 @@ public final class Watch {
                 int post=frontier==null?r.slot:frontier.muster.lossPost(r);
                 if(!r.sortie&&post>=0){
                     book.loss(post,now);
-                    if(frontier!=null&&r.house()==Crown.WOLVES)campLoss(post,now);
+                    if(frontier!=null&&r.house()==Crown.WOLVES){
+                        book.retireCampPost(post);
+                        campLoss(post,now);
+                    }
                 }
             }
             if(v instanceof Human human)Life.died(this,human,now);
