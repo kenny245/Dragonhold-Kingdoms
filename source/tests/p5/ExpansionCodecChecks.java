@@ -29,6 +29,22 @@ public final class ExpansionCodecChecks {
             }
             var entry=new Reputation.Entry(site,Justice.CLEAR,"橙湾",Reputation.Notice.OPEN,0,0,false,false);
             entry.write(b);same(entry,Reputation.Entry.read(b),b);
+            var row=new Reputation.Row(1,0,50,0,false,1,"","","",new Reputation.Timers(-1,-1),
+                new Reputation.Recovery(Reputation.Advice.TOWN,1),false,false,TradeStatus.OK,
+                Collections.nCopies(320,entry),List.of());
+            var personal=new Reputation(0,site,"",Collections.nCopies(11,row));
+            personal.write(b);same(personal,Reputation.read(b),b);
+            var sim=new Expanse();
+            for(int n=1;n<=320;n++){
+                var t=new Expanse.Town(0,true);t.name="镇"+n;t.id=n;sim.towns.add(t);
+            }
+            var map=Chronicle.view(sim);byte[] received=null;
+            for(int start=0;start<map.length;start+=AtlasFrames.FRAME){
+                Chronicle.Report.frame(true,Expanse.Launch.READY,map,start).write(b);
+                var frame=Chronicle.Report.read(b);
+                received=atlas.accept(frame.size(),frame.offset(),frame.data());b.clear();
+            }
+            if(!Chronicle.decode(received).town(320).name.equals("镇320"))throw new AssertionError("map");
             var options=new MarchWire.Options(0,site,-1,0,1,post,Expedition.Duty.MARCH,12,25,12,1,319);
             var march=new MarchWire.Request(1,2,MarchWire.Action.PREVIEW,options);
             MarchWire.write(march,b);same(march,MarchWire.read(b),b);
