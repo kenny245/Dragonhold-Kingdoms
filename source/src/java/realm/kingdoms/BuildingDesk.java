@@ -13,7 +13,7 @@ import static realm.kingdoms.Works.Reason.*;
 final class BuildingDesk {
     private record Terms(Query query,long expires,long authority,long stock,int revision,int stage,long token){}
     private static final class Visit {
-        Terms terms;Query signed;Page receipt;long tick;int reads;
+        Terms terms;Query signed;Page receipt;long tick;int reads;long searchAfter;
     }
     private final Map<ServerPlayer,Visit> visits=new WeakHashMap<>();
     private final Works works;
@@ -21,7 +21,7 @@ final class BuildingDesk {
     BuildingDesk(Works works){this.works=works;f=works.f;}
     private static boolean policy(Query q){return q.action()==Action.POLICY||q.action()==Action.APPROVE;}
     private static boolean local(Query q){
-        return switch(q.action()){case PAUSE,RESUME,PRIORITY,CANCEL,REMOVE,ADOPT->true;default->false;};
+        return switch(q.action()){case PAUSE,RESUME,PRIORITY,CANCEL,REMOVE,ADOPT,RETIRE->true;default->false;};
     }
     private int scope(Query q,Order o){
         if(policy(q))return q.site();
@@ -48,6 +48,7 @@ final class BuildingDesk {
                 case RESUME->o.active()&&o.paused?OK:STALE;
                 case PRIORITY->o.active()&&q.value()<=2?OK:STALE;
                 case CANCEL->o.phase==Phase.OPEN||o.phase==Phase.REMOVING||o.phase==Phase.RETURNING?STALE:OK;
+                case RETIRE->works.plots.vacant(o);
                 case REMOVE->o.phase==Phase.OPEN?works.plots.removable(o).reason():STALE;
                 case ADOPT->o.active()||o.phase==Phase.OPEN?OK:STALE;
                 default->STALE;
@@ -71,6 +72,7 @@ final class BuildingDesk {
             case SIGN->works.sign(p,q.draft());
             case FILE->works.draft(p,q.draft());
             case PAUSE,RESUME->works.pause(o,q.action()==Action.PAUSE);
+            case RETIRE->works.retire(o);
             case REMOVE->works.remove(o);
             case CANCEL->works.cancel(o);
             case PRIORITY->{o.priority=q.value();o.revision++;f.changed();yield OK;}
@@ -100,6 +102,22 @@ final class BuildingDesk {
         if(q.action()==Action.LIST)return answer(q,o,OK,at,false,0,true);
         if(q.action()==Action.AREA)return answer(q,null,site<0?OUTSIDE:OK,at,false,0,true);
         if(!Parley.orders(c,p)||!Court.actual(p))return answer(q,o,DENIED,at,false,0,true);
+        if(q.action()==Action.FIND){
+            var d=q.draft();
+            if(q.proof()!=0||d.kind().town()||d.parent()!=0||Math.abs(d.x())>29999880||
+                Math.abs(d.z())>29999880||Math.abs(d.y())>2000||c.time()<visit.searchAfter)
+                return answer(q,null,STALE,at,false,0,true);
+            visit.searchAfter=c.time()+20;
+            var pick=PlotSearch.find(d.x(),d.y(),d.z(),d.turn(),(x,y,z,r)->{
+                var test=new Draft(d.kind(),x,y,z,r,d.hands(),d.budget(),0);
+                return Watch.loaded(f.world,test.anchor(),9)&&works.plots.inspect(test,null).ok();
+            });
+            if(pick==null)return answer(q,null,NO_SITE,at,false,0,true);
+            var chosen=new Draft(d.kind(),pick.x(),pick.y(),pick.z(),pick.facing(),d.hands(),d.budget(),0);
+            var found=new Query(q.id(),0,Action.FIND,0,0,0,chosen);
+            var check=works.validate(p,chosen);
+            return answer(found,null,check.reason(),check.pos(),false,0,true);
+        }
         var t=policy(q)?f.sim.town(site-Justice.FRONTIER):null;
         // Progress alone cannot make a pause or queue change impossible
         // to sign. Destructive actions still bind the exact displayed cursor.
@@ -137,6 +155,11 @@ final class BuildingDesk {
     }
     private Page answer(Query q,Order selected,Reason result,BlockPos problem,boolean signed,long token,boolean allowed){
         var orders=allowed?works.book.orders.stream().filter(o->!o.closed()).toList():List.<Order>of();
+        int conflict=0;
+        if(allowed&&result==OCCUPIED&&!q.draft().kind().town()){
+            var other=works.plots.collision(q.draft(),null,q.draft().plan());
+            if(other!=null)conflict=other.id;
+        }
         int count=orders.size(),active=0,blocked=0,previous=0,next=0;
         for(var o:orders)if(o.active()){
             active++;if(o.why!=OK||o.paused)blocked++;
@@ -155,7 +178,7 @@ final class BuildingDesk {
         if(o!=null&&(o.active()||o.phase==Phase.OPEN)&&
             (!o.signer.equals(f.watch.court.book.ruler)||o.seal!=Parley.seal(f.watch.court,o.site)))hold=DENIED;
         var area=allowed?works.book.district(scope(q,o)):null;
-        return new Page(q.id(),token,q.action(),result,problem,signed,d,o==null?0:o.id,allowed?Math.max(0,scope(q,o)):0,previous,next,
+        return new Page(q.id(),token,q.action(),result,problem,signed,d,o==null?conflict:o.id,allowed?Math.max(0,scope(q,o)):0,previous,next,
             count,o==null?Phase.DRAFT:o.phase,hold,o!=null&&o.paused,o==null?0:o.priority,o==null?0:o.cursor,
             d.kind().town()?0:(o==null?d.plan():o.plan()).parts.size(),o==null?0:o.crew.size(),o==null?0:o.wood,o==null?0:o.stone,
             allowed?r.wood:0,allowed?r.stone:0,allowed?r.held(2):0,allowed?r.held(3):0,active,blocked,

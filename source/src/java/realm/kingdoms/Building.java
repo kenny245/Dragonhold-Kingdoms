@@ -10,7 +10,7 @@ import static realm.kingdoms.Works.Kind;
 
 /** One immutable blueprint drives the map, field ghost, commissioning and
  * owned-block cursor. Local +z is the entrance. y=0 is the raised floor.
- * Every plan has a short approach, no excavation, and no automatic grading. */
+ * Every plan has a short approach, no excavation and bounded shallow footings. */
 public final class Building {
     public static final int EDITION=1;
     public record Part(BlockPos pos,BlockState state,boolean depot){}
@@ -52,6 +52,18 @@ public final class Building {
                 }
                 case GRANARY->put(side,1,0,BARREL.defaultBlockState(),true);
                 case MILL->add(side,1,0,SMOKER);
+                case CROFT->{
+                    add(side,1,0,COMPOSTER);
+                    add(side,1,-1,HAY_BLOCK);
+                }
+                case WOODLOT->{
+                    add(side,1,0,FLETCHING_TABLE);
+                    add(side,1,-1,SPRUCE_LOG);
+                }
+                case QUARRY->{
+                    add(side,1,0,STONECUTTER);
+                    add(side,1,-1,ANDESITE);
+                }
                 case MARKET->add(side,1,0,COMPOSTER);
                 case SMITH->add(side,1,0,SMITHING_TABLE);
                 case BARRACKS->add(side,1,0,TARGET);
@@ -59,11 +71,17 @@ public final class Building {
             }
         }
         parts=List.copyOf(cells);
+        for(var part:parts)if(part.pos().getY()==min.getY())foundation|=bit(part.pos());
     }
     public int width(){return max.getX()-min.getX()+1;}
     public int depth(){return max.getZ()-min.getZ()+1;}
+    private long foundation;
+    long bit(BlockPos p){
+        return 1L<<((p.getX()-min.getX())*depth()+p.getZ()-min.getZ());
+    }
+    boolean grounded(BlockPos p){return (foundation&bit(p))!=0;}
     public boolean intersects(Building b){
-        return min.getX()<=b.max.getX()&&max.getX()>=b.min.getX()&&min.getZ()<=b.max.getZ()&&max.getZ()>=b.min.getZ();
+        return min.getY()<=b.max.getY()+1&&max.getY()+1>=b.min.getY()&&min.getX()<=b.max.getX()&&max.getX()>=b.min.getX()&&min.getZ()<=b.max.getZ()&&max.getZ()>=b.min.getZ();
     }
     public boolean includes(BlockPos p){
         return p.getX()>=min.getX()&&p.getX()<=max.getX()&&p.getZ()>=min.getZ()&&p.getZ()<=max.getZ()

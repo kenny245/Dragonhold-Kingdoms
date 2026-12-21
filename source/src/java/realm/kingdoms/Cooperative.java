@@ -11,7 +11,9 @@ final class Cooperative {
     long till,relief,sales,payroll,aid,produced,exported;
     long last=-1;
     static final class Account {
-        int cash,pantry,role,delivered;
+        long cash;
+        int pantry,role,delivered,earned,worked;
+        long inherited;
         long income,spent;
         boolean joined;
     }
@@ -19,17 +21,103 @@ final class Cooperative {
         int deliver(int item,int amount);
         int emergency(int amount);
     }
+    // A remote crew leases land outside the world cells harvested by Fields.
+    // Only facilities in service grant daily slots. One new shaft grants
+    // one finite reserve, never renewed by loading or toggling a building.
+    record Capacity(int farms,int mills,int forests,int quarries){
+        Capacity {
+            if((farms|mills|forests|quarries)<0||Math.max(Math.max(farms,mills),Math.max(forests,quarries))>2048)
+                throw new IllegalArgumentException("Bad district capacity");
+        }
+    }
+    long day=-1;
+    int baked,logged,mined,timber,ore,forestRights,mineRights;
+    long restored,cut,extracted;
+    long reclaimed,benefits;
+    void capacity(Capacity c,long turn,boolean open){
+        long today=(turn-1)/20;
+        if(today!=day){
+            day=today;baked=logged=mined=0;
+            if(open&&c.forests>0){
+                int gain=Math.max(0,Math.min(6*c.forests,36*c.forests-timber));
+                timber+=gain;restored+=gain;
+            }
+        }
+        if(c.forests>forestRights){
+            timber+=36*(c.forests-forestRights);forestRights=c.forests;
+        }
+        if(c.quarries>mineRights){
+            ore+=240*(c.quarries-mineRights);mineRights=c.quarries;
+        }
+    }
+    boolean valid(){
+        return last>=-1&&day>=-1&&bread>=0&&price>=1&&price<=5&&till>=0&&relief>=0&&
+            forestRights>=0&&forestRights<=2048&&mineRights>=0&&mineRights<=2048&&
+            timber>=0&&ore>=0&&cut>=0&&extracted>=0&&restored>=0&&
+            timber+cut==36L*forestRights+restored&&ore+extracted==240L*mineRights&&
+            baked>=0&&logged>=0&&mined>=0&&intake!=null&&intake.length==4;
+    }
+    private int trade(Dock dock,int job,int asked,Capacity c){
+        int n=job==2?Math.min(timber,c.forests*12-logged):Math.min(ore,c.quarries*12-mined);
+        if(n<=0||asked<=0)return 0;
+        n=dock.deliver(job,Math.min(n,asked));
+        if(job==2){logged+=n;timber-=n;cut+=n;}
+        else{mined+=n;ore-=n;extracted+=n;}
+        intake[job]+=n;
+        return n;
+    }
+    private int bake(int units,Capacity c,int population){
+        int limit=Math.min(c.farms*48,c.mills*96);
+        int n=Math.max(0,Math.min(units,Math.min(limit-baked,population*5-bread)));
+        bread+=n;produced+=n;baked+=n;return n;
+    }
+    private void shift(Person p,int population,long turn,Capacity c,Dock dock,int actual){
+        var a=p.account;
+        int role=a.role;
+        boolean baker=role==1||role==5;
+        // A physical receipt consumes the same labour allowance, including
+        // delivery before a profession change or a chunk boundary.
+        int quota=baker?6:role==0?3:2;
+        int units=Math.max(0,quota-actual);
+        int done=0;
+        if(role==2||role==3)done=trade(dock,role,units,c);
+        else if(role==0&&bread>=population*2&&units>0){
+            int first=2+Math.floorMod(turn/20+p.id.hashCode(),2);
+            done=trade(dock,first,1,c);
+            if(done==0)done=trade(dock,5-first,1,c);
+        }
+        if(done<units&&(baker||role==0||bread<population))
+            done+=bake(units-done,c,population);
+        a.worked=done+actual;a.earned=0;
+        if(a.worked>0)pay(a,Math.min(8,2+a.worked+(actual>0?1:0)+(p.skill>=24?1:0)),population);
+    }
+    void estate(People people,Person lost){
+        var a=lost.account;
+        if(!a.joined)return;
+        var heir=kin(people,lost,lost.partner);
+        if(heir==null)for(var child:people.at(lost.site))
+            if(child.living()&&lost.parentOf(child)&&child.account.joined){heir=child;break;}
+        if(heir!=null){
+            heir.account.cash+=a.cash;heir.account.inherited+=a.cash;
+            heir.account.pantry+=a.pantry;
+        }else{relief+=a.cash;bread+=a.pantry;reclaimed+=a.cash;}
+        a.cash=0;a.pantry=0;
+    }
     private void enrol(Account a){
         if(a.joined)return;
         // One founding stake per registered resident, including old saves.
         a.joined=true;a.cash=9;till+=18;relief+=3;
     }
-    private void pay(Account a,int wage){
-        int n=(int)Math.min(till,Math.min(wage,Math.max(0,24-a.cash)));
+    private void pay(Account a,int wage,int workers){
+        // Available sales finance the next shift. No cap on personal savings.
+        long floatTarget=Math.max(1,workers*3L);
+        long rate=till>=floatTarget*2?wage:till>=floatTarget?(wage+1)/2:1;
+        int n=(int)Math.min(till,rate);
+        a.earned=n;
         a.cash+=n;a.income+=n;till-=n;payroll+=n;
     }
     private void buy(Account a,int request){
-        int n=Math.min(bread,Math.min(request,a.cash/price));
+        int n=(int)Math.min(bread,Math.min(request,a.cash/price));
         if(n<=0)return;
         int cost=n*price,tax=cost/6;
         bread-=n;a.pantry+=n;a.cash-=cost;a.spent+=cost;
@@ -57,19 +145,15 @@ final class Cooperative {
         a.pantry--;return true;
     }
     // One twentieth of a day's roster per watch. A reload cannot replay wages.
-    void step(People people,List<Person> town,long turn,long now,boolean open,Dock dock){
+    void step(People people,List<Person> town,long turn,long now,boolean open,Capacity c,Dock dock){
         if(last>=turn)return;
-        last=turn;
+        last=turn;capacity(c,turn,open);
         var families=new LinkedHashMap<Account,List<Person>>();
         int population=0;
-        boolean lumber=false,quarry=false;
+        
         for(var p:town){
             if(!p.living()||p.source.startsWith("outfarm/")||p.dutyUntil>now)continue;
             enrol(p.account);population++;
-            if(p.adult<=now){
-                lumber|=p.account.role==2;
-                quarry|=p.account.role==3;
-            }
         }
         if(population==0)return;
         for(var p:town){
@@ -80,25 +164,7 @@ final class Cooperative {
             if(Math.floorMod(p.id.hashCode(),20)!=turn%20)continue;
             int actual=a.delivered;a.delivered=0;
             if(!open||p.adult>now||p.body.pain>=500||p.sentUntil>now)continue;
-            // Subsistence plots and trade guilds employ the remaining adults.
-            // Count delivered physical cargo against the day's leased quota.
-            int role=a.role;
-            int quota=role==1||role==5?6:2;
-            int units=Math.max(0,quota-actual);
-            if(role==2||role==3){
-                if(units>0)intake[role]+=dock.deliver(role,units);
-            }else{
-                // A general labourer rotates onto an unstaffed trade only
-                // if the bakery already holds a full ration per resident.
-                if(role==0&&units>0&&bread>=population&&(!lumber||!quarry)){
-                    int job=lumber?3:quarry?2:2+Math.floorMod(turn/20+p.id.hashCode(),2);
-                    int n=dock.deliver(job,1);
-                    intake[job]+=n;units-=n;
-                }
-                int made=Math.min(units,Math.max(0,population*5-bread));
-                bread+=made;produced+=made;
-            }
-            pay(a,actual>0?8:6);
+            shift(p,population,turn,c,dock,actual);
         }
         price=bread<population?5:bread<population*3?3:2;
         // Cover empty households before discretionary reserves. Under blockade
@@ -115,7 +181,10 @@ final class Cooperative {
                 if(head.pantry<size&&bread>0){
                     if(relief>=price){
                         head.pantry++;bread--;relief-=price;till+=price;aid++;
-                    }else if(!open&&head.pantry==0){
+                    }else if(head.pantry==0&&(!open||till>population*3L)){
+                        // Unsold bread is preferable to starvation while cash
+                        // accumulates in the till after a shortage.
+                        benefits++;
                         // In-kind emergency ration from unsold stock.
                         bread--;head.pantry++;aid++;
                     }

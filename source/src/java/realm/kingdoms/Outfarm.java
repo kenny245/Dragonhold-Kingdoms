@@ -18,6 +18,7 @@ public final class Outfarm {
     int seeds,wheat,loaves,wood,rock,trees,stone,initialTrees,initialStone;
     int mill,last,journey,arrival,foodAboard,woodAboard,rockAboard,due;
     int cut,baked,eaten,received,logs,blocks;
+    long regrown;
     boolean detour;
     transient boolean observed;
     public boolean commissioned(){return district>0;}
@@ -93,6 +94,9 @@ public final class Outfarm {
             due=0;
         }
         fields();
+        if(turn%Expanse.DAY==0&&working(3)&&trees<initialTrees){
+            int n=Math.min(12,initialTrees-trees);trees+=n;regrown+=n;
+        }
         if(working(3)&&trees>0&&wood<SPACE){
             int n=Math.min(4,Math.min(trees,SPACE-wood));
             trees-=n;wood+=n;
@@ -132,6 +136,6 @@ public final class Outfarm {
             if(n<0||n>SPACE)return false;
         return trees>=0&&stone>=0&&received>=0&&eaten>=0&&cut>=0&&baked>=0&&blocks>=0&&logs>=0&&
             cut==wheat+3L*baked&&baked==loaves+foodAboard+(long)received+eaten&&
-            initialTrees==trees+(long)wood+woodAboard+logs&&initialStone==stone+(long)rock+rockAboard+blocks;
+            regrown>=0&&initialTrees+regrown==trees+(long)wood+woodAboard+logs&&initialStone==stone+(long)rock+rockAboard+blocks;
     }
 }
