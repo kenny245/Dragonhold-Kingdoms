@@ -122,12 +122,12 @@ public final class Regency extends PaperScreen {
         }
     }
     private int mandate,when,where,types,cap,sentAt;
-    private boolean sending;
+    private boolean sending,saved;
     private void editSteward(){
         if(Chronicle.current==null||!Chronicle.owner)return;
         var s=Chronicle.current.steward;
         mandate=s.revision;when=s.mode;where=s.scope;types=s.mask;cap=s.budget;
-        sending=false;tab=8;clearFocus();
+        sending=false;saved=false;tab=8;clearFocus();
     }
     private void applySteward(){
         Chronicle.delegate(mandate,when,where,types,cap);
@@ -138,6 +138,12 @@ public final class Regency extends PaperScreen {
         var m=Chronicle.current;
         if(m==null||!Chronicle.owner){button(g,21,55,264,tr("steward.back"),()->select(0));return;}
         var s=m.steward;
+        if(sending&&s.revision!=mandate){
+            if(when==s.mode&&where==s.scope&&types==s.mask&&cap==s.budget){
+                mandate=s.revision;saved=true;
+            }
+            sending=false;
+        }
         boolean stale=s.revision!=mandate;
         boolean changed=when!=s.mode||where!=s.scope||types!=s.mask||cap!=s.budget;
         boolean lock=sending&&!stale&&ticks-sentAt<60;
@@ -159,9 +165,9 @@ public final class Regency extends PaperScreen {
         int col=0;
         for(int n:new int[]{24,48,96,144})button(g,119+43*col++,211,40,18,""+n,n==cap,lock?null:()->cap=n);
         button(g,21,237,98,tr("steward.back"),()->select(0));
-        String action=lock?"pending":stale?(changed?"refresh":"saved"):"apply";
+        String action=lock?"pending":stale?"refresh":changed?"apply":saved?"saved":"apply";
         button(g,124,237,165,20,tr("steward."+action),changed&&!stale,lock?null:
-            stale?(changed?this::editSteward:()->select(0)):changed?this::applySteward:null);
+            stale?this::editSteward:changed?this::applySteward:saved?()->select(0):null);
         line(g,tr("steward.active",tr("steward.mode."+s.mode)),319,53,201,INK);
         rect(g,319,67,201,1,BRASS);
         line(g,tr("steward.status."+s.status),319,75,201,s.running?GOOD:SOFT);

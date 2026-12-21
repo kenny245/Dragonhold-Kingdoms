@@ -302,6 +302,16 @@ public final class KingdomChecks {
         ok(!order.configure(player,true,0,2,3,1,144),"stale edit");
         for(int i=0;i<199;i++)ok(!order.tick(player,true,false),"boundary debounce");
         ok(order.tick(player,true,false)&&!order.tick(player,true,true),"away then home");
+        var stores=m.realms[0];
+        var bay=stores.warehouse.add(0,777L);
+        ok(stores.reserve("build/7",0,12,5)&&stores.bind("build/7",bay),"prepaid batch");
+        int available=stores.wood;
+        ok(!stores.collectBuilding("build/7",778L,12,5)&&!stores.collectBuilding("build/7",777L,10,5),"wrong pickup");
+        bay.broken=true;
+        ok(!stores.collectBuilding("build/7",777L,12,5),"depot lost");
+        bay.broken=false;
+        ok(stores.collectBuilding("build/7",777L,12,5)&&!stores.collectBuilding("build/7",777L,12,5)&&
+           stores.wood==available&&stores.held(2)==0&&order.used==0,"one prepaid handoff");
         var t=add(m,0,1);
         ok(Stewardship.paidRank(m,t),"funded stage");
         t.made=1;t.surveyed=true;

@@ -84,7 +84,7 @@ final class DistrictPermit {
         var list=works.book.districts;
         if(list.isEmpty()||now%40!=0)return;
         var permit=list.get(Math.floorMod(now/40,list.size()));
-        if(works.f.sim.steward.running&&works.f.sim.steward.covers(permit.site==0))return;
+        if(works.f.manager.handles(permit.site))return;
         if(permit.mask==0)return;
         var result=permit.fund(works,works.f.watch.court.player(permit.ruler));
         if(result!=permit.hold){permit.hold=result;works.f.ledger.setDirty();}
