@@ -40,8 +40,16 @@ final class Steward {
     private boolean home(ServerPlayer p){
         if(!f.world.players().contains(p))return false;
         var map=f.watch.court.map;
-        for(var place:map.sites.values())if(place.house()==0&&map.contains(place,p.getBlockX(),p.getBlockZ()))return true;
-        return false;
+        int x=p.getBlockX(),z=p.getBlockZ();
+        for(var place:map.sites.values())if(place.house()==0&&map.contains(place,x,z))return true;
+        // The meeting place of a generated world is deliberately not a
+        // residence. Use its construction boundary only for the travel test.
+        var seat=seat();
+        return seat!=null&&Math.max(Math.abs((long)x-seat.x()),Math.abs((long)z-seat.z()))<=seat.envelope();
+    }
+    private Site seat(){
+        for(var a:f.watch.chart.sites)if(a.house()==0&&a.type()==Site.CAPITAL)return a;
+        return null;
     }
     private void lease(BlockPos at,int radius,long now){
         this.center=at;this.radius=radius;chunk=new ChunkPos(at);
@@ -65,7 +73,7 @@ final class Steward {
         var p=f.world.getServer().getPlayerList().getPlayer(s.issuer);
         boolean eligible=p!=null&&p.isAlive()&&!p.isRemoved()&&!p.isSpectator()&&!p.isCreative()&&Court.owner(p)&&
             s.issuer.equals(f.watch.court.book.ruler)&&!f.watch.court.rebellion()&&f.sim.accepts();
-        if(!s.tick(s.issuer,eligible,eligible&&home(p))){
+        if(!s.tick(p==null?null:p.getUUID(),eligible,eligible&&s.mode==AWAY&&home(p))){
             if(chunk!=null)release();
             s.status=eligible?WAIT:SAFE;return;
         }
@@ -102,23 +110,37 @@ final class Steward {
         return false;
     }
     private boolean local(int id){
-        return id==0?f.watch.marked:autonomous(f.sim,f.sim.town(id-Justice.FRONTIER));
+        if(id==0)return seat()!=null;
+        var t=f.sim.town(id-Justice.FRONTIER);
+        return autonomous(f.sim,t)&&!f.watch.court.stopped(t);
+    }
+    boolean handles(int id){
+        return state().running&&state().covers(id==0)&&local(id);
+    }
+    private boolean signed(Order o){
+        if(o.paused||o.tampered||o.parent!=0||o.phase!=Phase.WORKING&&o.phase!=Phase.RESERVED||
+           !state().covers(o.site==0)||!state().permits(taskFor(o.kind))||
+           !o.signer.equals(state().issuer)||!f.buildings.authority(o))return false;
+        if(o.site!=0){
+            var t=f.sim.town(o.site-Justice.FRONTIER);
+            if(t==null||t.lord!=0||t.occupier!=0||t.fallen()||t.invalidWork()||f.sim.contest(t.id)!=null||
+               f.watch.court.stopped(t))return false;
+        }
+        return o.delegated||!f.near(o.draft().anchor(),81);
     }
     private void select(long now){
         var s=state();var book=f.buildings.book;
         if(preferRank&&chooseRank(now))return;
         preferRank=true;
-        // Only paid, delivered civilian jobs. Never take a cargo from a
-        // courier, reinterpret a draft, resume a pause or touch a demolition.
+        // A reserved batch or a delivered batch can change hands. Material
+        // actually carried by an entity stays on its original dispatch.
         for(var o:book.orders){
-            if(!o.delegated||o.phase!=Phase.WORKING||o.paused||o.tampered||!s.covers(o.site==0)||
-                now<retry.getOrDefault(o.site,0L)||!o.signer.equals(s.issuer)||!f.buildings.authority(o)||!local(o.site))continue;
-            var type=taskFor(o.kind);
-            if(!s.permits(type))continue;
-            site=o.site;task=type;job=o;lease(o.draft().anchor(),1,now);s.status=BUSY;return;
+            if(now<retry.getOrDefault(o.site,0L)||!signed(o))continue;
+            site=o.site;task=taskFor(o.kind);job=o;lease(o.draft().anchor(),1,now);s.status=BUSY;return;
         }
         if(chooseRank(now))return;
         nextTry=now+100;
+        if(f.watch.court.response.sealed(0)){s.status=SAFE;return;}
         if(book.orders.size()>=256||book.next>1_000_000){s.status=FULL;return;}
         int reason=DONE,count=f.sim.towns.size()+1;
         for(int i=0;i<count;i++){
@@ -132,7 +154,7 @@ final class Steward {
                 var kind=taskFor(o.kind);
                 // Remember even a cancelled or removed entrusted project.
                 if(kind!=null&&(!o.closed()||o.delegated))present|=1<<kind.ordinal();
-                if(o.active()&&o.phase!=Phase.LOST)busy=true;
+                if(o.delegated&&o.active()&&o.phase!=Phase.LOST)busy=true;
             }
             if(busy){reason=BLOCKED;continue;}
             for(var type:Task.values()){
@@ -161,8 +183,7 @@ final class Steward {
         // Bounded rings within the capital estate or the town's civilian belt.
         int x,z;
         if(id==0){
-            Site capital=null;
-            for(var p:f.watch.chart.sites)if(p.house()==0&&p.type()==Site.CAPITAL){capital=p;break;}
+            Site capital=seat();
             if(capital==null)return null;
             x=capital.x();z=capital.z();
         }else{
@@ -174,10 +195,10 @@ final class Steward {
     }
     private void search(ServerPlayer p,long now){
         var w=f.buildings;var book=w.book;var s=state();
-        if(!local(site)||book.district(site)!=district||book.orders.size()>=256||book.next>1_000_000||
+        if(!local(site)||f.watch.court.response.sealed(0)||book.district(site)!=district||book.orders.size()>=256||book.next>1_000_000||
            district!=null&&district.seal!=Parley.seal(f.watch.court,site)){finish(now,SAFE,100);return;}
         Kind k=Kind.valueOf(task.name());
-        for(var o:book.orders)if(o.site==site&&(o.active()||o.kind==k&&(!o.closed()||o.delegated))){
+        for(var o:book.orders)if(o.site==site&&(o.delegated&&o.active()&&o.phase!=Phase.LOST||o.kind==k&&(!o.closed()||o.delegated))){
             finish(now,BLOCKED,100);return;
         }
         if(district!=null&&((district.mask&(1<<k.ordinal()))==0||district.balance<k.wood+k.stone)){
@@ -200,6 +221,7 @@ final class Steward {
                 if(!support.is(Blocks.GRASS_BLOCK)&&!support.is(Blocks.DIRT)&&!support.is(Blocks.COARSE_DIRT)&&
                    !support.is(Blocks.PODZOL)&&!support.is(Blocks.STONE)&&!support.is(Blocks.SAND))continue;
             }else turn=district.turn;
+            if(Math.abs((long)x)>29_999_900||Math.abs((long)z)>29_999_900||y< -2048||y>2048)continue;
             var d=new Draft(k,x,y,z,turn,1,s.remaining(f.sim.turn),0);
             if(w.plots.owner(d)!=site||!w.plots.inspect(d,null).ok())continue;
             var o=new Order(d,site,s.issuer,Parley.seal(f.watch.court,site),book.next);
@@ -217,11 +239,21 @@ final class Steward {
     }
     private void advance(ServerPlayer p,long now){
         var w=f.buildings;var o=job;var at=o.draft().anchor();
-        if(o.paused||o.tampered||o.phase!=Phase.WORKING||!local(site)||!w.authority(o)||
-           !o.signer.equals(state().issuer)||!Watch.loaded(f.world,at,9)||f.watch.court.response.unsafe(at)||
+        if(!signed(o)||!Watch.loaded(f.world,at,9)||f.watch.court.response.unsafe(at)||
            Watch.nearDragon(f.world,at,16)){finish(now,SAFE,200);return;}
         var plan=o.plan();
         if(!Watch.loaded(f.world,plan.entry,10)){finish(now,BLOCKED,100);return;}
+        if(o.phase==Phase.RESERVED){
+            var check=w.plots.inspect(o.draft(),o);
+            if(!check.ok()){w.change(o,check.reason(),check.pos());finish(now,BLOCKED,600);return;}
+            if(!w.plots.permitted(plan.parts.get(0),p)){w.change(o,Reason.PROTECTED,at);finish(now,SAFE,600);return;}
+            var d=o.draft();
+            if(f.watch.court.response.sealed(0)||f.watch.court.response.unsafe(BlockPos.of(o.from))||
+               !w.realm.collectBuilding(o.ticket(),o.from,d.wood(),d.stone())){
+                w.change(o,Reason.HELD,at);finish(now,SAFE,600);return;
+            }
+            o.wood=d.wood();o.stone=d.stone();o.from=0;w.phase(o,Phase.WORKING);
+        }
         if(!o.crew.isEmpty())w.release(o,false);
         if(o.cursor<plan.parts.size()){
             var part=plan.parts.get(o.cursor);

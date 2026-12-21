@@ -255,6 +255,11 @@ public final class Expanse {
             return reserved.containsKey(ticket)?Arrays.toString(reserved.get(ticket)):"-";
         }
         boolean pendingAt(long pos){return collection.containsValue(pos);}
+        boolean collectBuilding(String ticket,long source,int wood,int stone){
+            if(wood<=0||stone<=0||!ticket.startsWith("build/")||!Objects.equals(collection.get(ticket),source)||
+               !Arrays.equals(reserved.get(ticket),new int[]{0,wood,stone}))return false;
+            return collect(ticket,"托管代领");
+        }
         public boolean collect(String ticket,String reason){
             if(reason==null||reason.isBlank())return false;
             Long source=collection.get(ticket);
