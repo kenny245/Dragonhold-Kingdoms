@@ -87,6 +87,7 @@ final class Frontier {
         if(c==null)return null;
         int y=c.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,x,z)+1;
         var p=new BlockPos(x,y,z);
+        if(world.getBlockState(p.below()).is(net.minecraft.world.level.block.Blocks.SNOW))p=p.below();
         return Watch.clear(world,p)?p:null;
     }
     void changed(){

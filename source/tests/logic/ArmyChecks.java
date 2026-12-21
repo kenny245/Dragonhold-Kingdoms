@@ -104,6 +104,20 @@ public final class ArmyChecks {
         var relief=a.enlist(new UUID(8,11),0,1,0,64,8,24);
         check(relief.order==null&&!relief.leader,"no inherited orders or leadership");
         m.validate();
-        System.out.println("Army: split, merge, leadership, detach, death, re-entry and damaged rolls pass");
+        // Guard slot ranges must stay strictly disjoint across uncapped town IDs,
+        // wild road patrols (10000..10000+0x7fffff), wanted squads (8200..8243) and battles (5000..7047).
+        for(int s=0;s<1000;s++)check(!Army.stationSlot(s),"fixed post "+s);
+        for(int s=5000;s<7048;s++)check(!Army.stationSlot(s),"battle slot "+s);
+        for(int s=8200;s<=8244;s++)check(!Army.stationSlot(s),"wanted squad slot "+s);
+        for(int off:new int[]{0,1,6,60,1000,100000,0x7fffff})
+            check(!Army.stationSlot(10000+off)&&Army.postTown(10000+off)==0&&Army.serviceTown(10000+off)==0,"wild patrol "+(10000+off));
+        for(int town:new int[]{1,32,33,250,800,1000,LandGrid.PARCELS}){
+            int st0=Army.stationPost(town,0),stN=Army.stationPost(town,Expedition.SIZE-1);
+            int esc0=Army.escortPost(town,0),esc2=Army.escortPost(town,2);
+            check(Army.stationSlot(st0)&&Army.stationSlot(stN)&&!Army.stationSlot(esc0)&&!Army.stationSlot(esc2),"station/escort range "+town);
+            check(st0>10000+0x7fffff&&esc0>stN&&Army.postTown(st0)==0&&Army.postTown(esc0)==0&&
+                Army.serviceTown(st0)==0&&Army.serviceTown(esc0)==0&&!Army.address(st0)&&!Army.address(esc0),"disjoint prefixes "+town);
+        }
+        System.out.println("Army: split, merge, leadership, detach, death, re-entry, disjoint slots and damaged rolls pass");
     }
 }

@@ -182,20 +182,16 @@ final class FieldCommand {
         g.state=BLOCKED;
     }
     private record Tally(int total,int done,Guard problem){}
-    private static final int STATIONS=7200;
     private Expedition counter(Human r){
-        if(r.house()==0||r.house()>=8||!stationSlot(r.slot)&&r.campaign==0)return null;
+        if(r.house()==0||r.house()>=8||!Army.stationSlot(r.slot)&&r.campaign==0)return null;
         for(var e:army.marches)if(e.house==r.house()&&(e.battle==r.campaign||e.stage==Expedition.Stage.STATION)){
             var row=e.person(r.getUUID());
             if(row!=null&&row.serving())return e;
         }
         return null;
     }
-    private static boolean stationSlot(int slot){
-        return slot>=STATIONS&&slot<STATIONS+(LandGrid.PARCELS+1)*Expedition.SIZE;
-    }
     boolean stationEnded(Human r){
-        return stationSlot(r.slot)&&counter(r)==null;
+        return Army.stationSlot(r.slot)&&counter(r)==null;
     }
     private void station(Expedition e){
         if(!e.counter()||e.stage!=Expedition.Stage.STATION||!e.goal.current(f.sim))return;
@@ -205,7 +201,7 @@ final class FieldCommand {
         if(!f.near(at,83)||!Watch.loaded(world,at,10))return;
         for(int i=0;i<e.members.size()&&f.watch.postBudget>0;i++){
             var row=e.members.get(i);
-            int key=STATIONS+Expedition.SIZE*t.id+i;
+            int key=Army.stationPost(t.id,i);
             if(!row.serving()||f.watch.active.containsKey(key)||world.getEntity(row.person)!=null)continue;
             var q=at.offset(i%5-2,0,2-i/5);
             if(!Watch.clear(world,q)||f.near(q,3)||!world.getEntitiesOfClass(LivingEntity.class,
