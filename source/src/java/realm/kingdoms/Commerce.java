@@ -74,6 +74,7 @@ final class Commerce {
         bus.addListener(EventPriority.NORMAL,false,PlayerEvent.PlayerChangedDimensionEvent.class,Commerce::close);
         bus.addListener(EventPriority.NORMAL,false,PlayerEvent.Clone.class,Commerce::close);
         bus.addListener(EventPriority.NORMAL,false,WorldEvent.Save.class,e->{
+            if(e.getWorld() instanceof ServerLevel world)PrivateTrade.saved(world);
             if(current!=null&&current.world==e.getWorld()){current.book.saveOrders();current.saved=true;}
         });
         bus.addListener(EventPriority.LOWEST,false,EntityJoinWorldEvent.class,e->{
