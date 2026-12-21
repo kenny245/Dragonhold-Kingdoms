@@ -337,7 +337,8 @@ final class Masonry {
         var todo=plan.phases.get(t.made+1);
         // When the traveller has been away for a season, restore prior simulation
         // work more quickly. Construction in front of a viewer is still sliced.
-        boolean fast=t.made<t.advanceTo||t.stage-t.made>1;
+        boolean remote=front.manager.working(t);
+        boolean fast=remote||t.made<t.advanceTo||t.stage-t.made>1;
         if(!fast&&!t.fallen()&&(t.made!=0||t.cursor>=18)&&!front.workers.staffed(t)){
             if(t.hold!=Expanse.OBSTRUCTED)front.hold(t,Expanse.CREW);
             if(w.getGameTime()%10==0)front.workers.worksite(t,site.at(1,1,0),false);
@@ -356,14 +357,14 @@ final class Masonry {
             if(used==WAIT){
                 front.hold(t,Expanse.OBSTRUCTED);
                 t.blockedAt=t.cursor;
-                if(!t.fallen()&&w.getGameTime()%24==0)front.workers.worksite(t,pos,true);
+                if(!remote&&!t.fallen()&&w.getGameTime()%24==0)front.workers.worksite(t,pos,true);
                 break;
             }
             if(used>0)target=pos;
             front.hold(t,Expanse.OPEN);t.blockedAt=-1;
             t.cursor++;units++;points+=used;
         }
-        if(!t.frozen&&!t.fallen()&&target!=null&&(w.getGameTime()%4==0||cur==0)){
+        if(!remote&&!t.frozen&&!t.fallen()&&target!=null&&(w.getGameTime()%4==0||cur==0)){
             front.workers.worksite(t,target,false);
             if(w.getGameTime()%12==0){
                 w.sendParticles(ParticleTypes.POOF,target.getX()+.5,target.getY()+1.12,target.getZ()+.5,3,.24,.1,.24,.014);

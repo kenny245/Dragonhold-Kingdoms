@@ -37,6 +37,7 @@ public final class Regency extends PaperScreen {
         }
     }
     @Override public void tick(){
+        ticks++;
         if(minecraft.player==null||!minecraft.player.isAlive()||minecraft.level==null||minecraft.level.dimension()!=Level.OVERWORLD||
             Gazette.client==null){minecraft.setScreen(null);return;}
         if(++age>=100){waiting=-1;load();}
@@ -97,7 +98,10 @@ public final class Regency extends PaperScreen {
             line(g,tr("charter",tr(m.charter?"signed":"unsigned")),21,246,125,SOFT);
             if(page!=null&&page.allowed())line(g,tr("residents",page.residents(),page.young()),152,246,139,INK);
         }
-        line(g,tr("shortcuts"),319,55,201,INK);rect(g,319,71,201,1,BRASS);
+        line(g,tr("shortcuts"),319,55,89,INK);
+        button(g,411,48,109,18,tr("steward"),m!=null&&m.steward.mode!=0,
+                m!=null&&Chronicle.owner?this::editSteward:null);
+        rect(g,319,71,201,1,BRASS);
         button(g,319,81,98,tr("frontier"),()->legacy(GLFW.GLFW_KEY_TAB));
         button(g,422,81,99,tr("standing"),()->minecraft.setScreen(new Standing(this,0)));
         button(g,319,108,98,tr("streets"),()->legacy(GLFW.GLFW_KEY_M));
@@ -116,6 +120,58 @@ public final class Regency extends PaperScreen {
             line(g,tr("inspect",Compass.inspect.getTranslatedKeyMessage().getString()),319,220,203,GOOD);
             paragraph(g,tr("hint"),319,235,203,2,SOFT);
         }
+    }
+    private int mandate,when,where,types,cap,sentAt;
+    private boolean sending;
+    private void editSteward(){
+        if(Chronicle.current==null||!Chronicle.owner)return;
+        var s=Chronicle.current.steward;
+        mandate=s.revision;when=s.mode;where=s.scope;types=s.mask;cap=s.budget;
+        sending=false;tab=8;clearFocus();
+    }
+    private void applySteward(){
+        Chronicle.delegate(mandate,when,where,types,cap);
+        sending=true;sentAt=ticks;
+    }
+    private int ticks;
+    private void steward(GuiGraphics g){
+        var m=Chronicle.current;
+        if(m==null||!Chronicle.owner){button(g,21,55,264,tr("steward.back"),()->select(0));return;}
+        var s=m.steward;
+        boolean stale=s.revision!=mandate;
+        boolean changed=when!=s.mode||where!=s.scope||types!=s.mask||cap!=s.budget;
+        boolean lock=sending&&!stale&&ticks-sentAt<60;
+        line(g,tr("steward"),21,53,267,INK);
+        for(int i=0;i<3;i++){
+            int k=i;
+            button(g,21+91*i,68,87,18,tr("steward.mode."+i),when==i,lock?null:()->when=k);
+            button(g,21+91*i,90,87,18,tr("steward.scope."+(i+1)),where==i+1,lock?null:()->where=k+1);
+        }
+        line(g,tr("steward.types"),21,115,270,SOFT);
+        for(var t:Stewardship.Task.values()){
+            int i=t.ordinal(),bit=1<<i;
+            boolean on=(types&bit)!=0;
+            var kind=Works.Kind.valueOf(t.name());
+            String label=(on?"✓ ":"")+word("works.kind."+t.name().toLowerCase(Locale.ROOT))+"  "+(kind.wood+kind.stone);
+            button(g,21+136*(i%2),129+20*(i/2),132,18,label,on,lock?null:()->types^=bit);
+        }
+        line(g,tr("steward.budget"),21,216,98,INK);
+        int col=0;
+        for(int n:new int[]{24,48,96,144})button(g,119+43*col++,211,40,18,""+n,n==cap,lock?null:()->cap=n);
+        button(g,21,237,98,tr("steward.back"),()->select(0));
+        String action=lock?"pending":stale?(changed?"refresh":"saved"):"apply";
+        button(g,124,237,165,20,tr("steward."+action),changed&&!stale,lock?null:
+            stale?(changed?this::editSteward:()->select(0)):changed?this::applySteward:null);
+        line(g,tr("steward.active",tr("steward.mode."+s.mode)),319,53,201,INK);
+        rect(g,319,67,201,1,BRASS);
+        line(g,tr("steward.status."+s.status),319,75,201,s.running?GOOD:SOFT);
+        line(g,tr("steward.used",s.spentToday(m.turn),s.budget),319,91,201,INK);
+        line(g,tr("steward.totals",s.completed,s.started,s.ranks),319,107,201,INK);
+        if(s.lastId>0)line(g,tr("steward.last",s.lastId,s.lastX,s.lastZ),319,123,201,SOFT);
+        rect(g,319,139,201,1,BRASS);
+        paragraph(g,tr("steward.travel"),319,147,201,3,INK);
+        paragraph(g,tr("steward.rules"),319,186,201,3,SOFT);
+        paragraph(g,tr("steward.reserve"),319,225,201,3,SOFT);
     }
     private void place(){
         var places=new ArrayList<Integer>();places.add(-1);places.add(0);
@@ -233,7 +289,7 @@ public final class Regency extends PaperScreen {
         }
         button(g,511,9,20,22,"×",false,()->minecraft.setScreen(null));
         paper(g,10,41,290,228);paper(g,307,41,223,228);
-        if(tab==0)overview(g);else records(g);
+        if(tab==0)overview(g);else if(tab==8)steward(g);else records(g);
         line(g,tr(Chronicle.owner?"owner":"guest"),14,282,144,GOLD);
         int hover=hit(37,9,472,22)?(mx-37)/59:-1;
         line(g,hover>=0?tr("about."+hover):tr("keys"),164,282,365,PALE);
@@ -246,7 +302,7 @@ public final class Regency extends PaperScreen {
         if(k==GLFW.GLFW_KEY_M||k==GLFW.GLFW_KEY_G||k==GLFW.GLFW_KEY_H||k==GLFW.GLFW_KEY_C||
            k==GLFW.GLFW_KEY_L||k==GLFW.GLFW_KEY_B){legacy(k);return true;}
         if(k==GLFW.GLFW_KEY_UP||k==GLFW.GLFW_KEY_DOWN){focusStep(k==GLFW.GLFW_KEY_UP?-1:1);return true;}
-        if(tab!=0&&!till&&(k==GLFW.GLFW_KEY_LEFT||k==GLFW.GLFW_KEY_RIGHT)){turnPage(k==GLFW.GLFW_KEY_LEFT?-1:1);return true;}
+        if(tab!=0&&tab!=8&&!till&&(k==GLFW.GLFW_KEY_LEFT||k==GLFW.GLFW_KEY_RIGHT)){turnPage(k==GLFW.GLFW_KEY_LEFT?-1:1);return true;}
         return super.keyPressed(k,scan,mods);
     }
 }
