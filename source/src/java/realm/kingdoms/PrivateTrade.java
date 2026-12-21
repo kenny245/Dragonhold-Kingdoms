@@ -134,37 +134,95 @@ final class PrivateTrade {
         var n=stamps(v).getCompound(MARK);
         return n.hasUUID("From")&&n.getUUID("From").equals(p.getUUID())?n.getLong("Gift"):0;
     }
+    static void saved(ServerLevel world){
+        if(active==world&&journal!=null&&!journal.failed)journal.saved(world);
+    }
     static final class Journal {
         private final Path path;
         private final List<CompoundTag> receipts=new ArrayList<>();
         private final Map<UUID,Long> durable=new HashMap<>();
         private final Set<UUID> disputed=new HashSet<>();
-        private final Set<UUID> recipients=new HashSet<>();
         private long next;
         private UUID world=UUID.randomUUID();
         private boolean failed,stored;
+        // Only the hot tail is rewritten on a normal handover. Older, still
+        // unacknowledged decisions live in immutable pages named by the index.
+        // A crash before publishing the index leaves the previous root valid.
+        private record Page(UUID key,long last,Map<UUID,Long> heads,Map<UUID,Long> social){
+            boolean settled(Map<UUID,Long> durable){
+                for(var e:heads.entrySet())if(durable.getOrDefault(e.getKey(),0L)<e.getValue())return false;
+                return true;
+            }
+        }
+        private final List<Page> pages=new ArrayList<>();
+        private final Map<UUID,Long> heads=new LinkedHashMap<>();
+        private final HandoverCheckpoint checkpoint=new HandoverCheckpoint();
+        private void saved(ServerLevel level){
+            checkpoint.collect(durable);
+            if(!pages.isEmpty()||receipts.size()>=64)checkpoint.schedule(level,world,heads,durable);
+        }
+        private long openedAt;
+        private Path page(UUID key){return path.resolveSibling(path.getFileName()+"."+key+".page");}
+        private static CompoundTag load(Path file)throws IOException{
+            if(!Files.isRegularFile(file,LinkOption.NOFOLLOW_LINKS)||Files.size(file)>MAX)
+                throw new IOException("Invalid handover file "+file.getFileName());
+            return decode(Files.readAllBytes(file));
+        }
+        private ListTag rows(UUID key,long end)throws IOException{
+            var tag=load(page(key));
+            if(!world.equals(tag.getUUID("World"))||!key.equals(tag.getUUID("Key"))||
+                    tag.getLong("Sequence")!=end||tag.getInt("Edition")!=2)
+                throw new IOException("Mismatched handover page");
+            return BookIO.list(tag,"Receipts",Tag.TAG_COMPOUND);
+        }
+        private void index(Map<UUID,Long> entries,CompoundTag r){
+            entries.put(r.getUUID("Player"),r.getLong("Id"));
+            entries.put(r.getUUID("Person"),r.getLong("Id"));
+        }
+        private void credit(Map<UUID,Long> social,CompoundTag r){
+            if(!r.getString("Act").equals("SWAP"))social.put(r.getUUID("Person"),r.getLong("Id"));
+        }
         Journal(Path path){
             this.path=path;
             if(Files.notExists(path,LinkOption.NOFOLLOW_LINKS))return;
             stored=true;
             try{
-                if(!Files.isRegularFile(path,LinkOption.NOFOLLOW_LINKS)||Files.size(path)>MAX)throw new IOException("Invalid handover file");
-                var data=decode(Files.readAllBytes(path));
-                world=data.getUUID("World");next=data.getLong("Sequence");
+                var data=load(path);
+                world=data.getUUID("World");openedAt=next=data.getLong("Sequence");
+                if(next<0||next==Long.MAX_VALUE||data.contains("Key"))throw new IOException("Invalid handover sequence");
                 long last=0;
-                for(var row:BookIO.list(data,"Receipts",Tag.TAG_COMPOUND)){
-                    var r=(CompoundTag)row;long id=r.getLong("Id");
-                    if(id<=last||id>next||!r.hasUUID("Player")||!r.hasUUID("Person")||
-                       r.getUUID("Player").equals(r.getUUID("Person")))throw new IOException("Invalid handover identity");
-                    BookIO.require(r,Tag.TAG_LONG,"At","PlayerPrevious","PersonPrevious");
-                    Act act=Act.valueOf(r.getString("Act"));
-                    if(act!=Act.GIFT&&act!=Act.SWAP&&act!=Act.REWARD&&act!=Act.HEAL)
-                        throw new IOException("Unknown handover action");
-                    if(read(r,"Player").isEmpty()||read(r,"Person").isEmpty()!=(act==Act.HEAL))throw new IOException("Invalid handover pair");
-                    receipts.add(r);recipients.add(r.getUUID("Person"));last=id;
+                if(data.getInt("Edition")==2){
+                    for(var item:BookIO.list(data,"Pages",Tag.TAG_COMPOUND)){
+                        var ref=(CompoundTag)item;
+                        var key=ref.getUUID("Key");long end=ref.getLong("Last");
+                        var entries=new HashMap<UUID,Long>();var social=new HashMap<UUID,Long>();
+                        var list=rows(key,end);
+                        if(list.isEmpty()||list.size()>128)throw new IOException("Invalid handover page");
+                        for(var row:list){
+                            var r=(CompoundTag)row;
+                            last=validate(r,last);index(entries,r);credit(social,r);
+                        }
+                        if(last!=end)throw new IOException("Invalid page end");
+                        pages.add(new Page(key,end,entries,social));
+                    }
                 }
-                if(next<0||next==Long.MAX_VALUE||receipts.size()>2048||last!=next)throw new IOException("Invalid handover sequence");
+                for(var row:BookIO.list(data,"Receipts",Tag.TAG_COMPOUND)){
+                    var r=(CompoundTag)row;
+                    last=validate(r,last);receipts.add(r);
+                }
+                if(receipts.size()>2048||last!=next)throw new IOException("Invalid handover sequence");
             }catch(Exception bad){disabled(bad);}
+        }
+        private long validate(CompoundTag r,long last)throws IOException{
+            long id=r.getLong("Id");
+            if(id<=last||id>next||!r.hasUUID("Player")||!r.hasUUID("Person")||
+                    r.getUUID("Player").equals(r.getUUID("Person")))throw new IOException("Invalid handover identity");
+            BookIO.require(r,Tag.TAG_LONG,"At","PlayerPrevious","PersonPrevious");
+            Act act=Act.valueOf(r.getString("Act"));
+            if(act!=Act.GIFT&&act!=Act.SWAP&&act!=Act.REWARD&&act!=Act.HEAL)
+                throw new IOException("Unknown handover action");
+            if(read(r,"Player").isEmpty()||read(r,"Person").isEmpty()!=(act==Act.HEAL))throw new IOException("Invalid handover pair");
+            index(heads,r);return id;
         }
         private void disabled(Exception bad){
             failed=true;LOG.error("Private handovers isolated. Keep the original {}",path,bad);
@@ -174,31 +232,72 @@ final class PrivateTrade {
             var crc=new CRC32();crc.update(bytes,0,bytes.length-4);
             var in=new DataInputStream(new ByteArrayInputStream(bytes));
             var n=NbtIo.read(in,new NbtAccounter(MAX*4L));
-            if(in.readInt()!=(int)crc.getValue()||in.available()!=0||n.getInt("Edition")!=1||!n.hasUUID("World"))
+            if(in.readInt()!=(int)crc.getValue()||in.available()!=0||(n.getInt("Edition")!=1&&n.getInt("Edition")!=2)||!n.hasUUID("World"))
                 throw new IOException("Unknown or damaged handover ledger");
             BookIO.require(n,Tag.TAG_LONG,"Sequence");return n;
         }
-        private boolean save(){
+        private CompoundTag document(List<CompoundTag> items,long end){
+            var tag=new CompoundTag();
+            tag.putInt("Edition",2);tag.putUUID("World",world);tag.putLong("Sequence",end);
+            var list=new ListTag();list.addAll(items);tag.put("Receipts",list);
+            return tag;
+        }
+        private void publish(Path target,CompoundTag tag,boolean replace)throws IOException{
+            var bytes=new ByteArrayOutputStream();var out=new DataOutputStream(bytes);NbtIo.write(tag,out);
+            var crc=new CRC32();crc.update(bytes.toByteArray());out.writeInt((int)crc.getValue());
+            if(!tag.equals(decode(bytes.toByteArray())))throw new IOException("Handover did not round trip");
+            if(replace?!Files.isRegularFile(target,LinkOption.NOFOLLOW_LINKS):!Files.notExists(target,LinkOption.NOFOLLOW_LINKS))
+                throw new IOException("Handover file replaced");
+            Files.createDirectories(target.getParent());
+            var temp=Files.createTempFile(target.getParent(),"dk-handover-",".pending");
             try{
-                var tag=new CompoundTag();tag.putInt("Edition",1);tag.putUUID("World",world);tag.putLong("Sequence",next);
-                var list=new ListTag();list.addAll(receipts);tag.put("Receipts",list);
-                var bytes=new ByteArrayOutputStream();var out=new DataOutputStream(bytes);NbtIo.write(tag,out);
-                var crc=new CRC32();crc.update(bytes.toByteArray());out.writeInt((int)crc.getValue());
-                if(!tag.equals(decode(bytes.toByteArray())))throw new IOException("Handover did not round trip");
-                if(stored?!Files.isRegularFile(path,LinkOption.NOFOLLOW_LINKS):!Files.notExists(path,LinkOption.NOFOLLOW_LINKS))
-                    throw new IOException("Handover file replaced");
-                Files.createDirectories(path.getParent());
-                var temp=Files.createTempFile(path.getParent(),"dk-handover-",".pending");
-                try{
-                    try(var stream=FileChannel.open(temp,StandardOpenOption.WRITE)){
-                        var buffer=ByteBuffer.wrap(bytes.toByteArray());
-                        while(buffer.hasRemaining())stream.write(buffer);
-                        stream.force(true);
-                    }
-                    TradeArchive.publish(temp,path);
-                }finally{Files.deleteIfExists(temp);}
-                stored=true;return true;
+                try(var stream=FileChannel.open(temp,StandardOpenOption.WRITE)){
+                    var buffer=ByteBuffer.wrap(bytes.toByteArray());
+                    while(buffer.hasRemaining())stream.write(buffer);
+                    stream.force(true);
+                }
+                TradeArchive.publish(temp,target);
+            }finally{Files.deleteIfExists(temp);}
+        }
+        private void seal()throws IOException{
+            var chunk=receipts.subList(0,128);
+            var key=UUID.randomUUID();
+            long end=chunk.get(chunk.size()-1).getLong("Id");
+            var tag=document(chunk,end);
+            tag.putUUID("Key",key);
+            publish(page(key),tag,false);
+            var entries=new HashMap<UUID,Long>();
+            var social=new HashMap<UUID,Long>();
+            for(var row:chunk){index(entries,row);credit(social,row);}
+            pages.add(new Page(key,end,entries,social));
+            chunk.clear();
+        }
+        private boolean save(){
+            var retired=new ArrayList<Page>();
+            try{
+                checkpoint.collect(durable);
+                if(receipts.size()>=128){
+                    receipts.removeIf(r->r.getLong("Id")<=next-64&&
+                        durable.getOrDefault(r.getUUID("Player"),0L)>=r.getLong("Id")&&
+                        durable.getOrDefault(r.getUUID("Person"),0L)>=r.getLong("Id"));
+                    for(var p:pages)if(p.settled(durable))retired.add(p);
+                    pages.removeAll(retired);
+                }
+                // Includes the first write to a full 1.3.2 ledger.
+                while(receipts.size()>=192)seal();
+                var root=document(receipts,next);
+                var refs=new ListTag();
+                for(var p:pages){
+                    var ref=new CompoundTag();ref.putUUID("Key",p.key);ref.putLong("Last",p.last);refs.add(ref);
+                }
+                root.put("Pages",refs);
+                publish(path,root,stored);stored=true;
             }catch(Exception bad){disabled(bad);return false;}
+            // Only the published index can retire a page. A leftover file is
+            // harmless and must never be discovered by directory enumeration.
+            for(var p:retired)try{Files.deleteIfExists(page(p.key));}
+            catch(IOException e){LOG.warn("Unused handover page retained {}",p.key,e);}
+            return true;
         }
         private long marker(LivingEntity v){
             var data=stamps(v);
@@ -235,19 +334,40 @@ final class PrivateTrade {
             return false;
         }
         boolean recover(LivingEntity v){
-            if(failed||disputed.contains(v.getUUID()))return false;
+            var id=v.getUUID();
+            if(failed||disputed.contains(id))return false;
             long stamp=marker(v);
             if(stamp<0||stamp>next)return isolate(v,stamp);
-            if(stamp==0&&v instanceof Human&&!recipients.contains(v.getUUID()))return true;
-            durable.putIfAbsent(v.getUUID(),stamp);
-            var who=v instanceof ServerPlayer?"Player":"Person";
-            for(var r:receipts)if(v.getUUID().equals(r.getUUID(who))){
-                if(r.getLong("Id")>stamp){
-                    if(r.getLong(who+"Previous")!=stamp||!apply(v,r))return isolate(v,r.getLong("Id"));
-                    stamp=r.getLong("Id");
-                }else if(v instanceof Human h)remember(h,r);
+            if(!heads.containsKey(id))return true;
+            // A first read can only vouch for an ID predating this journal
+            // instance. A subsequent in-memory receipt is never a disk proof.
+            if(stamp<=openedAt)durable.putIfAbsent(id,stamp);
+            String who=v instanceof ServerPlayer?"Player":"Person";
+            try{
+                for(var p:pages){
+                    long end=p.heads.getOrDefault(id,0L);
+                    if(end==0||end<=stamp&&(!(v instanceof Human h)||h.person==null||h.person.handover>=p.social.getOrDefault(id,0L)))continue;
+                    for(var item:rows(p.key,p.last)){
+                        stamp=replay(v,(CompoundTag)item,who,stamp);
+                        if(stamp<0)return false;
+                    }
+                }
+                for(var r:receipts){
+                    stamp=replay(v,r,who,stamp);
+                    if(stamp<0)return false;
+                }
+                return true;
+            }catch(Exception bad){disabled(bad);return false;}
+        }
+        private long replay(LivingEntity v,CompoundTag r,String who,long stamp){
+            if(!v.getUUID().equals(r.getUUID(who)))return stamp;
+            long id=r.getLong("Id");
+            if(id>stamp){
+                if(r.getLong(who+"Previous")!=stamp||!apply(v,r)){isolate(v,id);return -1;}
+                return id;
             }
-            return true;
+            if(v instanceof Human h)remember(h,r);
+            return stamp;
         }
         private static void remember(Human h,CompoundTag r){
             var kind=Act.valueOf(r.getString("Act"));
@@ -285,18 +405,12 @@ final class PrivateTrade {
         }
         long commit(ServerPlayer p,LivingEntity v,Plan plan,float health){
             if(!recover(p)||!recover(v)||!plan.matches(p,v))return 0;
-            if(receipts.size()>=128)receipts.removeIf(r->r.getLong("Id")<=next-64&&
-                durable.getOrDefault(r.getUUID("Player"),0L)>=r.getLong("Id")&&
-                durable.getOrDefault(r.getUUID("Person"),0L)>=r.getLong("Id"));
-            if(receipts.size()>=2048)return 0;
+            if(next>=Long.MAX_VALUE-1)return 0;
             var r=new CompoundTag();r.putLong("Id",++next);r.putString("Act",plan.act.name());
             r.putLong("At",v.level().getGameTime());
             add(r,"Player",p,plan.player);add(r,"Person",v,plan.person);
             if(plan.act==Act.HEAL){r.putFloat("BeforeHealth",plan.health);r.putFloat("AfterHealth",health);}
-            // A just-mutated in-memory actor cannot prove that a save
-            // already contains this handover. Pin the pre-commit stamp.
-            durable.putIfAbsent(v.getUUID(),marker(v));
-            receipts.add(r);recipients.add(v.getUUID());
+            receipts.add(r);index(heads,r);
             if(!save())return 0;
             if(!apply(p,r)||!apply(v,r)){isolate(p,next);isolate(v,next);return 0;}
             return next;

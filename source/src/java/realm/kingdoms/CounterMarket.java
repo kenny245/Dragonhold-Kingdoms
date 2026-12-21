@@ -180,7 +180,6 @@ final class CounterMarket {
         var court=Watch.court(world);
         var access=access(p,pos,counter,court,direct);
         if(access!=OK)return new Result(access,null);
-        if(direct)Life.face(counter.merchant(),p);
         var ready=book.recover(p,court);
         if(ready!=OK)return new Result(ready,null);
         var keeperId=counter.merchant().getUUID();
@@ -212,6 +211,8 @@ final class CounterMarket {
             profile.score,profile.discount,policy.tariffBasisPoints(),message,missing,rows,news,
             MarketSupply.news(court,book.stock,book.stock.traders.get(keeperId),rows));
         open.put(p.getUUID(),new Session(report,pos.immutable(),counter,policy,court.time()+VALID_TICKS,tray,List.copyOf(shelves),direct));
+        // Do not interrupt the keeper until a closeable session exists.
+        if(direct)Life.face(counter.merchant(),p);
         return new Result(message,report);
     }
 
