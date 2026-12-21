@@ -63,9 +63,10 @@ final class Plots {
         if(!b.getFluidState().isEmpty())return Reason.WATER;
         if(b.hasBlockEntity())return PRIVATE;
         if(b.is(FARMLAND)||b.is(BlockTags.CROPS))return CROP;
-        if(road(b))return ROAD;
+        if(b.is(DIRT_PATH)||b.is(BlockTags.RAILS))return ROAD;
         if(!b.isFaceSturdy(w,p,Direction.UP))return SLOPE;
-        return b.is(GRASS_BLOCK)||b.is(DIRT)||b.is(COARSE_DIRT)||b.is(PODZOL)||b.is(SAND)||b.is(RED_SAND)||
+        return b.is(BlockTags.PLANKS)||b.is(STONE_BRICKS)||b.is(COBBLESTONE)||b.is(GRAVEL)||b.is(BRICKS)||
+            b.is(GRASS_BLOCK)||b.is(DIRT)||b.is(COARSE_DIRT)||b.is(PODZOL)||b.is(SAND)||b.is(RED_SAND)||
             b.is(CLAY)||b.is(STONE)||b.is(ANDESITE)||b.is(GRANITE)||b.is(DIORITE)||b.is(MOSS_BLOCK)||
             b.is(MYCELIUM)||b.is(ROOTED_DIRT)||b.is(SNOW_BLOCK)?OK:GROUND;
     }
@@ -86,11 +87,7 @@ final class Plots {
         }
         for(var o:works.book.orders)if(o!=self&&o.id!=d.parent()&&o.phase!=Phase.DRAFT&&!o.closed()&&plan.intersects(o.plan()))
             return new Check(OCCUPIED,o.draft().anchor());
-        var bounds=new AABB(plan.min,plan.max.offset(1,1,1));
-        for(var e:w.getEntities((Entity)null,bounds,Plots::live)){
-            if(self!=null&&self.crew.contains(e.getUUID()))continue;
-            return new Check(ANIMAL,e.blockPosition());
-        }
+        // Passers-by are transient. place() still checks every affected cell.
         if(!Watch.clear(w,plan.stand))return new Check(ROUTE,plan.stand);
         if(d.parent()!=0){
             for(var part:plan.parts){
@@ -103,7 +100,7 @@ final class Plots {
         }
         for(int x=plan.min.getX();x<=plan.max.getX();x++)for(int z=plan.min.getZ();z<=plan.max.getZ();z++){
             var foot=new BlockPos(x,at.getY(),z);
-            var claim=f.ledger.claims.obstruction(w,foot,at.getY()-1,plan.max.getY());
+            var claim=f.ledger.claims.obstruction(w,foot,at.getY(),plan.max.getY());
             if(claim!=null)return new Check(PRIVATE,claim);
             var status=support(foot.below());
             if(status!=OK)return new Check(status,foot.below());

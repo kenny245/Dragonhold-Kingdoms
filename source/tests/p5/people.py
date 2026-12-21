@@ -8,8 +8,8 @@ QA.mkdir(exist_ok=True, parents=True)
 gson = next(p for p in CLASSPATH if p.name.startswith('gson-'))
 src = root / 'src/java/realm/kingdoms'
 out = QA / 'p5-person'
-tests = [Path(__file__).with_name(f) for f in ['PeopleChecks.java','BodyChecks.java','PopulationScale.java']]
-compile_to([src/'People.java', src/'Body.java', src/'Temper.java',src/'Memories.java', *tests], out, [gson])
+tests = [Path(__file__).with_name(f) for f in ['PeopleChecks.java','BodyChecks.java','PopulationScale.java','EconomyChecks.java']]
+compile_to([src/'People.java',src/'Cooperative.java', src/'Body.java', src/'Temper.java',src/'Memories.java', *tests], out, [gson])
 for test in tests:
     run([J17,'-Djava.awt.headless=true','-XX:ActiveProcessorCount=2','-Xmx384M',
          '-cp',os.pathsep.join(map(str,(out,gson))),'realm.kingdoms.'+test.stem])

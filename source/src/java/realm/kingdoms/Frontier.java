@@ -270,8 +270,11 @@ final class Frontier {
             int oldDepartures=sim.emigrants;
             field.beforeTurn();
             Provision.gates(this);
+            int cleared=sim.army.cleared.size();
             sim.advance(geo,ledger::reserved,watch.wildEnabled());
+            if(sim.army.cleared.size()>cleared)watch.campReport();
             ledger.harvest.land.step(this);
+            LocalEconomy.step(this,stamp);
             field.effects();
             muster.recall();workers.recall();
             watch.court.map.refresh();

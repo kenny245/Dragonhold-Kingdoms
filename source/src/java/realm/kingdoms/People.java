@@ -6,6 +6,8 @@ import java.util.*;
  * but its former occupant's health and memories never pass to a successor. */
 final class People {
     int edition=1;
+    final Map<Integer,Cooperative> markets=new LinkedHashMap<>();
+    Set<Integer> districts(){return residents.keySet();}
     private long sequence;
     private final List<Person> records=new ArrayList<>();
     private transient final Map<UUID,Person> byId=new HashMap<>();
@@ -20,6 +22,7 @@ final class People {
         long epoch, last, position, died=-1, handover;
         String belongings;
         Body body=new Body();
+        Cooperative.Account account=new Cooperative.Account();
         Memories memory=new Memories();
         long sentUntil, assigned, dutyUntil, home, station, nextFamily, adult, awayReceipt;
         int workplace;
@@ -87,7 +90,8 @@ final class People {
     Iterable<Person> records(){return Collections.unmodifiableList(records);}
     long next(){return ++sequence;}
     private void index(Person who){
-        if(who.id==null||who.body==null||who.memory==null||who.source==null||who.source.isBlank()||who.epoch<0||who.last<0||
+        if(who.account==null||who.account.cash<0||who.account.pantry<0||who.account.delivered<0||
+            who.account.income<0||who.account.spent<0||who.id==null||who.body==null||who.memory==null||who.source==null||who.source.isBlank()||who.epoch<0||who.last<0||
             who.died< -1||who.handover<0||who.skill<0||who.skill>1000||
             who.lessons<0||who.lessons>8||who.studyAfter<0||who.id.equals(who.partner)||
             who.id.equals(who.first)||who.id.equals(who.second)||who.quiver!=null&&(who.quiver<0||who.quiver>32)||
@@ -99,6 +103,8 @@ final class People {
     }
     void rebuild(){
         if(edition!=1||records==null||sequence<0)throw new IllegalStateException("Unsupported population register");
+        for(var m:markets.values())if(m==null||m.bread<0||m.till<0||m.relief<0||m.price<1||m.price>5)
+            throw new IllegalStateException("Invalid cooperative balance");
         byId.clear();posts.clear();residents.clear();losses.clear();
         for(var who:records)index(who);
     }
