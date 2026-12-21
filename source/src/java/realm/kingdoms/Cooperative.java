@@ -81,7 +81,7 @@ final class Cooperative {
         int units=Math.max(0,quota-actual);
         int done=0;
         if(role==2||role==3)done=trade(dock,role,units,c);
-        else if(role==0&&bread>=population*2&&units>0){
+        else if(role==0&&(bread>=population*2||c.farms==0||c.mills==0)&&units>0){
             int first=2+Math.floorMod(turn/20+p.id.hashCode(),2);
             done=trade(dock,first,1,c);
             if(done==0)done=trade(dock,5-first,1,c);

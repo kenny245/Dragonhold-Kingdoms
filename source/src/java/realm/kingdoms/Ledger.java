@@ -149,6 +149,8 @@ final class Ledger extends SavedData {
         // The two older releases predate precise edits and per-member rosters.
         // A partial *new* record cannot safely use their migration defaults.
         int edition=raw.get("edition").getAsInt();
+        if(edition>=22)for(var r:raw.getAsJsonArray("realms"))
+            BookIO.object(r,"capitalLost","exile","extinct","sovereigntyRevision","liberation","fallenPosts");
         if(edition>=Expanse.ARMY_EDITION)military(raw);
         if(edition>=18){
             var projects=BookIO.object(raw.get("outworks"),"plans").getAsJsonArray("plans");

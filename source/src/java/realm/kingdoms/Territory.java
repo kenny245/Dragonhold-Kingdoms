@@ -42,6 +42,14 @@ final class Territory {
     boolean refresh(){
         if(watch.frontier==null)return false;
         boolean changed=false;
+        for(var site:watch.chart.sites){
+            int k=site.key();
+            var p=sites.get(k);
+            int owner=watch.frontier.sim.held(k)?0:site.house();
+            if(p!=null&&p.house()!=owner){
+                sites.put(k,new Place(k,owner,p.x(),p.z(),p.label()));changed=true;
+            }
+        }
         for(var t:watch.frontier.sim.towns){
             int id=FRONTIER+t.id;
             if(t.fallen()||t.stage<1||t.frozen&&!t.surveyed){

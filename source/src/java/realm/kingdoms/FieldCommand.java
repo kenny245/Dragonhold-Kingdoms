@@ -38,6 +38,7 @@ final class FieldCommand {
             !(r.level() instanceof ServerLevel world))return false;
         var f=Watch.border(world);
         if(f==null||!f.watch.wildEnabled()||!f.sim.diplomacy.declared(r.house())||!f.allowed(p))return false;
+        if(!r.sortie&&r.slot>=0&&r.slot/20==r.house()*3&&!f.sim.held(r.house()*3))return true;
         for(var b:f.sim.wars){
             if(b.marchId==0)continue;
             if(r.campaign==b.id&&b.attacker==r.house()&&b.defender==0)return true;

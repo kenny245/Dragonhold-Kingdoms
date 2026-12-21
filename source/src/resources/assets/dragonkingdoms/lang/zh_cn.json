@@ -1,4 +1,6 @@
 {
+ "dragonkingdoms.atlas.desk.exile": "临时王都 · %s",
+ "dragonkingdoms.atlas.desk.dissolved": "已灭国 · 第%s轮",
  "dragonkingdoms.works.use.quarry": "新增矿区可采240石。拆除重建不重置储量。",
  "dragonkingdoms.works.use.woodlot": "经营可再生林地。每处起始36木，每天最多恢复6木。",
  "dragonkingdoms.works.use.croft": "登记一片农田和烤炉，每日最多加工48份口粮，需要当地劳力。",

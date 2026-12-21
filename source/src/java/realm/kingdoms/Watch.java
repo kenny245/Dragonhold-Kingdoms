@@ -221,6 +221,7 @@ public final class Watch {
                 int post=frontier==null?r.slot:frontier.muster.lossPost(r);
                 if(!r.sortie&&post>=0){
                     book.loss(post,now);
+                    if(frontier!=null)frontier.capitals.loss(r.house(),post);
                     if(frontier!=null&&r.house()==Crown.WOLVES){
                         book.retireCampPost(post);
                         campLoss(post,now);
@@ -306,6 +307,7 @@ public final class Watch {
             var center=place.at(0,-1,0);
             if(!nearby(center,place.districts()?place.envelope()+125:119)||!landmarks.inspect(place).valid())continue;
             court.map.discover(place);
+            if(frontier!=null&&frontier.sim.held(place.key()))continue;
             var plan=Blueprint.forSite(place);
             int i=0;
             for(var b:plan.beds){
@@ -321,6 +323,7 @@ public final class Watch {
                 var a=place.at(post.x(),post.floor()+1,post.z());
                 var b=place.at(post.toX(),post.floor()+1,post.toZ());
                 int key=place.key()*20+i++;
+                if(frontier!=null&&frontier.capitals.defeated(place.house(),key))continue;
                 if(Landmarks.post(world,a,b))garrison(place.house(),post.role(),key,a,b);
             }
         }
@@ -529,6 +532,7 @@ public final class Watch {
             if(!ok)continue;
             var closest=chart.nearest(x,z);
             int primary=frontier==null?closest.house():frontier.fieldOwner(x,z,closest.house()),enemy=Crown.WOLVES;
+            if(frontier!=null&&frontier.sim.held(closest.key())&&primary==closest.house())primary=0;
             if(primary==0&&frontier==null&&!marked)primary=1;
             double min=Double.MAX_VALUE;
             for(var site:chart.sites){

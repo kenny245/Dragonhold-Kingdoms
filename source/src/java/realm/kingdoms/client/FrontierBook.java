@@ -199,6 +199,11 @@ public final class FrontierBook extends Screen {
         }
         String stats=mode==0?ui("stats",m.count(realm),m.people(realm),m.realms[realm].men):
             mode==1?ui("history",m.log.size()):ui("battles",m.wars.size());
+        if(m.dead(realm))stats=ui("dissolved",m.realms[realm].extinct-1);
+        else if(m.realms[realm].exile>0){
+            var t=m.town(m.realms[realm].exile);
+            if(t!=null)stats=ui("exile",t.name);
+        }
         ink.pair(g,AtlasNames.realm(realm),stats,LEFT,61,RIGHT-LEFT,OakTheme.crestInk(realm),OakTheme.INK_SOFT);
         line(g,73);
     }

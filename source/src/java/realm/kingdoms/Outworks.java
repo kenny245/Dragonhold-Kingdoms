@@ -41,7 +41,7 @@ public final class Outworks {
     void step(Expanse m){
         int busy=0;
         for(var y:plans){
-            if(y.seen<0||y.open()||y.hold!=Hold.CLEAR)continue;
+            if(m.held(y.house*3)||y.seen<0||y.open()||y.hold!=Hold.CLEAR)continue;
             int city=1<<y.house;
             if((busy&city)!=0)continue;
             if(y.paid<0){

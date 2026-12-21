@@ -71,7 +71,7 @@ final class Granary extends Block {
         if(f==null)return null;
         for(var r:f.sim.realms){
             var b=r.warehouse.find(pos.asLong());
-            if(b!=null&&!b.broken)return new Address(f,r,b,r.id);
+            if(b!=null&&!b.broken)return new Address(f,r,b,f.sim.held(b.site)?0:r.id);
         }
         for(var t:f.sim.towns)if(!t.fallen()){
             var b=t.local.warehouse.find(pos.asLong());

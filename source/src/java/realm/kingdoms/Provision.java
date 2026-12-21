@@ -269,7 +269,7 @@ public final class Provision {
     static Expanse.Stores owner(Frontier f,int site){
         var place=f.watch.court.map.sites.get(site);
         if(place==null||place.house()>=8)return null;
-        if(site<Justice.FRONTIER)return f.sim.realms[place.house()];
+        if(site<Justice.FRONTIER)return f.sim.realms[f.sim.held(site)?site/3:place.house()];
         var town=f.sim.town(site-Justice.FRONTIER);
         return town==null||town.fallen()?null:town.local;
     }

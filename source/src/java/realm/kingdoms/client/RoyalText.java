@@ -142,6 +142,10 @@ final class RoyalText {
             case TRUCE->words("停战生效","Ceasefire signed");
             case EXPIRE->words("条约期满","Agreement expired");
             case BREACH->words("违约禁运","Embargo imposed");
+            case FALL->words("王都陷落","Capital occupied");
+            case EXILE->words("王廷迁都","Court in exile");
+            case RESTORE->words("王都光复","Capital retaken");
+            case EXTINCTION->words("王国覆灭","Kingdom dissolved");
             case WAR->words("橙旗宣战","Orange declared war");
         };
         if(e.other()>=0)text+=" · "+realm(e.other());
