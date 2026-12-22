@@ -19,15 +19,15 @@
 | Minecraft Java | Forge 验证环境 | 模组文件 | 源码 |
 | --- | --- | --- | --- |
 | 1.18.2 主线 | 40.3.12 | [下载 JAR](https://github.com/kenny245/Dragonhold-Kingdoms/releases/download/v1.3.9/DragonholdKingdoms-1.3.9-forge-1.18.2.jar) | [1.18.2](https://github.com/kenny245/Dragonhold-Kingdoms/tree/v1.3.9/source) |
-| 1.20.1 适配版 | 47.4.23 | [下载 JAR (1.3.8)](https://github.com/kenny245/Dragonhold-Kingdoms/releases/download/v1.3.8/DragonholdKingdoms-1.3.8-forge-1.20.1.jar) | [1.20.1](https://github.com/kenny245/Dragonhold-Kingdoms/tree/forge-1.20.1/source) |
+| 1.20.1 适配版 | 47.4.23 | [下载 JAR](https://github.com/kenny245/Dragonhold-Kingdoms/releases/download/v1.3.9/DragonholdKingdoms-1.3.9-forge-1.20.1.jar) | [1.20.1](https://github.com/kenny245/Dragonhold-Kingdoms/tree/v1.3.9-forge-1.20.1/source) |
 
-**完整整合包：** [HMCL / Forge 1.20.1（预建龙冠堡、琥珀潮，1.3.8）](https://github.com/kenny245/Dragonhold-Kingdoms/releases/download/v1.3.8/Dragonhold-Kingdoms-1.3.8-MC1.20.1-HMCL.zip)。导入新实例；原厂世界名保留 1.3.7，实际模组为 1.3.8。1.20.1 适配版与整合包的 1.3.9 同步待后续移植。
+**完整整合包：** [HMCL / Forge 1.20.1（预建龙冠堡、琥珀潮，1.3.9）](https://github.com/kenny245/Dragonhold-Kingdoms/releases/download/v1.3.9/Dragonhold-Kingdoms-1.3.9-MC1.20.1-HMCL.zip)。导入新实例；原厂世界名保留 1.3.7，实际模组为 1.3.9。
 
 两版都用 Java 17。把对应的一份 JAR 放进实例的 `mods` 目录。新世界保留默认地形和生成结构，种子可自定，推荐新境种子为 `-5377699103830758403`。七个邻国会自行拓境，橙旗由你决定何时出发。定制龙冠堡、原城居民、冰火传说和光影需要各自的地图或模组。
 
-**从已完成迁移的 1.3.x 更新**　退出游戏或停服，备份完整世界和原模组。客户端与服务端都换上同一 Minecraft 版本的 1.3.9（1.20.1 适配版暂为 1.3.8）JAR，保留配置，无需重新转换。请保留世界 data 目录下的交接账本及其所有 .page 文件。回退时恢复整份升级前备份和原模组。
+**从已完成迁移的 1.3.x 更新**　退出游戏或停服，备份完整世界和原模组。客户端与服务端都换上同一 Minecraft 版本的 1.3.9 JAR，保留配置，无需重新转换。请保留世界 data 目录下的交接账本及其所有 .page 文件。回退时恢复整份升级前备份和原模组。
 
-**从 1.2.x 等早期版本升级**　备份后下载并解压[旧世界迁移工具](https://github.com/kenny245/Dragonhold-Kingdoms/releases/download/v1.3.8/DragonholdKingdoms-1.3.8-world-upgrade.zip)，对已经关闭的世界副本运行。进入新生成的副本，保留原档。工具只处理有户籍证据的住户，原版村庄和身份未明的住户不会因为地处城内而被改写。转换器不改变 Minecraft 版本。回退时恢复升级前的整份备份和旧模组。[中文与英文操作说明](source/P5-13-HISTORY.md)
+**从 1.2.x 等早期版本升级**　备份后下载并解压[旧世界迁移工具](https://github.com/kenny245/Dragonhold-Kingdoms/releases/download/v1.3.9/DragonholdKingdoms-1.3.9-world-upgrade.zip)，对已经关闭的世界副本运行。进入新生成的副本，保留原档。工具只处理有户籍证据的住户，原版村庄和身份未明的住户不会因为地处城内而被改写。转换器不改变 Minecraft 版本。回退时恢复升级前的整份备份和旧模组。[中文与英文操作说明](source/P5-13-HISTORY.md)
 
 ## 从一袋小麦认识这座城
 
@@ -133,7 +133,7 @@
 
 **代码、测试、建筑蓝图、原创贴图、勘测输入及生成脚本均已按 [MITNC-1.0 许可](LICENSE) 开放。** [源码与复建步骤](source/README.md) · [检查点与回归记录](source/CHECKPOINTS.md)
 
-当前维护版本为 1.3.9（1.20.1 适配分支为 1.3.8，待同步本次修复）。历史标签保留用于源码追溯。Minecraft、Forge 与其他第三方作品仍按各自许可使用。
+当前维护版本为 1.3.9（1.18.2 主线与 1.20.1 适配分支同步发布）。历史标签保留用于源码追溯。Minecraft、Forge 与其他第三方作品仍按各自许可使用。
 
 欢迎通过 Issue 或 Pull Request 提交有相同起点的复现步骤，写明预期、实际结果和版本。请勿提交含账号、私密配置或个人世界的文件。
 

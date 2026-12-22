@@ -1,16 +1,22 @@
-"""Migrate the published HMCL 1.3.7 starter, never an installed game or user save."""
+"""Migrate the published HMCL starter (1.3.7 or 1.3.8), never an installed game or user save."""
 import argparse, collections, copy, hashlib, io, json, os, re, tempfile, zipfile
 from pathlib import Path
 
+SOURCES = {
+    "7afee7541b85825af8006684f5af9924cf27c3176808e51857c60152bc229440": "1.3.7",
+    "92af83d24149079ed602fd7e19e14eb1cc445d0f0c74de03a38b5591ce50f0f2": "1.3.8",
+}
 SOURCE = "7afee7541b85825af8006684f5af9924cf27c3176808e51857c60152bc229440"
+TARGET = "1.3.9"
 SHADER = "minecraft/shaderpacks/Dragonhold_AmberTide_1.20.1.zip"
 PROPS = "shaders/shaders.properties"
-OLD = "minecraft/mods/DragonholdKingdoms-1.3.7-forge-1.20.1.jar"
-NEW = OLD.replace("1.3.7", "1.3.8")
 MANIFEST = "SHA256SUMS.txt"
-OUTPUT = "Dragonhold-Kingdoms-1.3.8-MC1.20.1-HMCL.zip"
+NEW = "minecraft/mods/DragonholdKingdoms-" + TARGET + "-forge-1.20.1.jar"
+OUTPUT = "Dragonhold-Kingdoms-" + TARGET + "-MC1.20.1-HMCL.zip"
 BOOL = {"SHADOW":2,"SH_SKYLIGHT":1,"TAAU":3,"BLOOM":42,
         "DOF":3,"MOTION_BLUR":3,"FXAA":3,"COLORED_LIGHTS":7}
+TITLES = {"1.3.7":"自由拓境与王国财政", "1.3.8":"长局民生与边境勘址修复",
+          "1.3.9":"状态码双语守护与门禁加固"}
 RULE = re.compile(r"^([ \t]*program\.[\w./-]+\.enabled[ \t]*=[ \t]*)([A-Z][A-Z_0-9]*)[ \t]*$")
 
 def digest(data):
@@ -33,6 +39,11 @@ def rewired(text):
     if count != BOOL:
         raise ValueError(f"Unexpected shader stage list: {count}")
     return "".join(bodies)
+
+def is_rewired(text):
+    if RULE.search(text):
+        return False
+    return all(("#ifdef "+flag) in text for flag in BOOL)
 
 def replace_shader(data):
     src, target = io.BytesIO(data), io.BytesIO()
@@ -65,37 +76,51 @@ def checked(z):
     return listed
 
 def run(source, jar, out):
-    if digest(source.read_bytes()) != SOURCE:
-        raise ValueError("Use the unmodified public 1.3.7 HMCL download; do not use your installed instance")
+    version = SOURCES.get(digest(source.read_bytes()))
+    if version is None:
+        raise ValueError("Use an unmodified public 1.3.7 or 1.3.8 HMCL download; do not use your installed instance")
+    old = f"minecraft/mods/DragonholdKingdoms-{version}-forge-1.20.1.jar"
     if jar.name != Path(NEW).name:
-        raise ValueError("Expected the Forge 1.20.1 1.3.8 JAR")
+        raise ValueError("Expected the Forge 1.20.1 1.3.9 JAR")
     with zipfile.ZipFile(jar) as j:
         toml=j.read("META-INF/mods.toml").decode()
-        if 'version="1.3.8"' not in toml or "1.20.1" not in toml:
+        if 'version="1.3.9"' not in toml or "1.20.1" not in toml:
             raise ValueError("Incompatible mod metadata")
     out.mkdir(parents=True,exist_ok=True)
     with tempfile.TemporaryDirectory(dir=out) as temp:
         tmp=Path(temp)/OUTPUT
         with zipfile.ZipFile(source) as src, zipfile.ZipFile(tmp,"w") as dst:
             old_hashes=checked(src)
-            if OLD not in old_hashes or NEW in old_hashes or SHADER not in old_hashes:
+            if old not in old_hashes or NEW in old_hashes or SHADER not in old_hashes:
                 raise ValueError("Public mod pack layout changed")
             lines=[]
             dst.comment=src.comment
             for i in src.infolist():
                 n,info,b=i.filename,copy.copy(i),src.read(i)
                 if n==MANIFEST:continue
-                if n==OLD:info.filename=NEW;b=jar.read_bytes()
-                elif n==SHADER:b=replace_shader(b)
+                if n==old:info.filename=NEW;b=jar.read_bytes()
+                elif n==SHADER:
+                    if version=="1.3.7":
+                        b=replace_shader(b)
+                    else:
+                        with zipfile.ZipFile(io.BytesIO(b)) as shader:
+                            if not is_rewired(shader.read(PROPS).decode("utf-8")):
+                                raise ValueError("Published shader is not in rewired form")
                 elif n in ("modpack.json","minecraft/pack.json"):
                     doc=json.loads(b)
-                    attr, old=("version","1.3.7") if n=="modpack.json" else ("id","1.20.1-Forge-Dragonhold-1.3.7")
-                    if doc[attr]!=old or b.count(old.encode())!=1:raise ValueError("Unknown profile metadata")
-                    b=b.replace(old.encode(),old.replace("1.3.7","1.3.8").encode())
+                    attr, previous=("version",version) if n=="modpack.json" else ("id","1.20.1-Forge-Dragonhold-"+version)
+                    if doc[attr]!=previous or b.count(previous.encode())!=1:raise ValueError("Unknown profile metadata")
+                    b=b.replace(previous.encode(),previous.replace(version,TARGET).encode())
                 elif n=="minecraft/Dragonhold/README.txt":
-                    text=b.decode().replace("1.3.7","1.3.8").replace("自由拓境与王国财政","长局民生与边境勘址修复")
-                    # Keep ALL starter files and its in-game title unchanged.
-                    text=text.replace("龙冠堡 · 自由拓境 1.3.8」","龙冠堡 · 自由拓境 1.3.7」（沿用原厂预建存档名称，模组为 1.3.8）")
+                    text=b.decode()
+                    if version=="1.3.7":
+                        text=text.replace(version,TARGET).replace(TITLES[version],TITLES[TARGET])
+                        # Keep ALL starter files and its in-game title unchanged.
+                        text=text.replace("龙冠堡 · 自由拓境 "+TARGET+"」","龙冠堡 · 自由拓境 1.3.7」（沿用原厂预建存档名称，模组为 "+TARGET+"）")
+                    else:
+                        text=text.replace(version,TARGET).replace(TITLES[version],TITLES[TARGET])
+                    if TARGET not in text or TITLES[TARGET] not in text:
+                        raise ValueError("Starter notes were not updated")
                     b=text.encode()
                 dst.writestr(info,b)
                 lines.append(f"{digest(b)}  {info.filename}\n")
@@ -103,7 +128,7 @@ def run(source, jar, out):
         with zipfile.ZipFile(tmp) as z:
             current=checked(z)
             for k,h in old_hashes.items():
-                if k not in (OLD,SHADER,"modpack.json","minecraft/pack.json","minecraft/Dragonhold/README.txt") and current.get(k)!=h:
+                if k not in (old,SHADER,"modpack.json","minecraft/pack.json","minecraft/Dragonhold/README.txt") and current.get(k)!=h:
                     raise ValueError("Unexpected change to baseline pack: "+k)
             if z.read(NEW)!=jar.read_bytes():raise ValueError("Embedded JAR differs")
         h=digest(tmp.read_bytes()); dest=out/OUTPUT
