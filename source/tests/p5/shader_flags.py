@@ -16,12 +16,12 @@ def run(baseline,updated):
             original=a.read(pkg.PROPS).decode();patched=b.read(pkg.PROPS).decode()
         if patched!=pkg.rewired(original):raise ValueError("Unspecified shader transform")
         old=root/'old';out=root/'new';keys=root/'keys'
-        old.write_text(original);out.write_text(patched)
+        old.write_text(original,encoding='utf8');out.write_text(patched,encoding='utf8')
         mapped=[]
         for line in original.splitlines():
             match=pkg.RULE.match(line)
             if match and match[2] in pkg.BOOL:mapped.append(match[1].split('=')[0].strip()+' '+match[2])
-        keys.write_text('\n'.join(mapped))
+        keys.write_text('\n'.join(mapped),encoding='utf8')
         oc=root/'oculus.jar';oc.write_bytes(base.read("minecraft/mods/oculus-mc1.20.1-1.8.0.jar"));jars.append(oc)
         with zipfile.ZipFile(oc) as z:
             for name in z.namelist():
@@ -30,8 +30,10 @@ def run(baseline,updated):
         jars.extend((Path(os.environ.get("MC_HOME",ROOT.parent/".minecraft"))/"libraries").rglob("*.jar"))
         cp=os.pathsep.join(str(p) for p in jars);jdk=Path(os.environ["JAVA_HOME"])/"bin"
         src=Path(__file__).with_name('issue22')/'ShaderFlags.java'
-        subprocess.run([jdk/'javac','--release','17','-proc:none','-cp',cp,'-d',root,src],check=True)
-        subprocess.run([jdk/'java','-Xmx384M','-cp',str(root)+os.pathsep+cp,'ShaderFlags',old,out,keys],cwd=root,check=True)
+        env=dict(os.environ);env['CLASSPATH']=cp
+        subprocess.run([jdk/'javac','--release','17','-proc:none','-d',root,src],env=env,check=True)
+        env['CLASSPATH']=str(root)+os.pathsep+cp
+        subprocess.run([jdk/'java','-Xmx384M','ShaderFlags',old,out,keys],cwd=root,env=env,check=True)
 
 if __name__=="__main__":
     p=argparse.ArgumentParser();p.add_argument('baseline',type=Path);p.add_argument('updated',type=Path)
