@@ -263,12 +263,14 @@ final class Frontier {
     // harness. Freeze the choice before any material producer is run.
     void economyWatch(long stamp){
         Provision.gates(this);
+        Provision.route(this);
         int cleared=sim.army.cleared.size();
         sim.advance(geo,ledger::reserved,watch.wildEnabled());
         capitals.report();
         if(sim.army.cleared.size()>cleared)watch.campReport();
         ledger.harvest.land.step(this);
         LocalEconomy.step(this,stamp);
+        Provision.route(this);
     }
     public void step(){
         if(world.getServer().getPlayerList().getPlayers().isEmpty()){manager.stop();return;}

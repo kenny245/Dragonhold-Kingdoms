@@ -136,6 +136,244 @@ final class Warehouse {
         owner.record("关仓 "+b.at);
         return dropped;
     }
+    static int px(long p){return (int)(p>>38);}
+    static int py(long p){return (int)(p<<52>>52);}
+    static int pz(long p){return (int)(p<<26>>38);}
+    boolean isMillBay(Bay bay){
+        if(bay==null||bay.broken||mills.isEmpty())return false;
+        int bx=px(bay.at),by=py(bay.at),bz=pz(bay.at);
+        for(long m:mills){
+            int dx=bx-px(m),dy=by-py(m),dz=bz-pz(m);
+            if(Math.abs(dy)<=6&&(long)dx*dx+(long)dy*dy+(long)dz*dz<=40L*40L)return true;
+        }
+        return false;
+    }
+    /** Evenly distribute unreserved core stocks across all healthy unlocked bays
+     * of this settlement. Total physical balance and bound reservations never change. */
+    boolean balance(Stores owner,java.util.function.LongPredicate locked){
+        var main=primary();
+        if(main==null||locked.test(main.at)||bays.size()<2)return false;
+        var eligible=new ArrayList<Bay>(bays.size());
+        for(var b:bays)if(!b.broken&&!locked.test(b.at))eligible.add(b);
+        int k=eligible.size();
+        if(k<2||eligible.get(0)!=main)return false;
+        boolean changed=false;
+        for(int item=BREAD;item<=ROCK;item++){
+            int[] floor=new int[k],cur=new int[k],target=new int[k];
+            int pool=0;
+            boolean ok=true;
+            for(int i=0;i<k;i++){
+                var b=eligible.get(i);
+                floor[i]=owner.bound(b.at,item);
+                cur[i]=at(owner,b,item);
+                if(cur[i]<floor[i]){ok=false;break;}
+                pool+=cur[i]-floor[i];
+            }
+            if(!ok||pool==0)continue;
+            int base=pool/k,rem=pool%k,limit=capacity(item);
+            for(int i=0;i<k;i++){
+                target[i]=floor[i]+base+(i<rem?1:0);
+                if(target[i]>limit){ok=false;break;}
+            }
+            if(!ok)continue;
+            boolean need=false;
+            for(int i=0;i<k;i++)if(Math.abs(cur[i]-target[i])>=2||(cur[i]==0&&target[i]>0)){need=true;break;}
+            if(!need)continue;
+            for(int i=1;i<k;i++)eligible.get(i).bins[item]=target[i];
+            changed=true;
+        }
+        return changed;
+    }
+    /** Consolidate just enough unreserved stock from sibling unlocked bays into
+     * dest so an authorized construction order can bind and collect cleanly. */
+    boolean gather(Stores owner,Bay dest,String ticket,java.util.function.LongPredicate locked){
+        int[] need=owner.reservedBatch(ticket);
+        if(need==null||dest==null||dest.broken||locked.test(dest.at)||!bays.contains(dest))return false;
+        if(owner.canCollect(ticket,dest))return false;
+        var main=primary();
+        int[] miss=new int[3];
+        for(int item=BREAD;item<=ROCK;item++){
+            int req=need[item-1]+owner.bound(dest.at,item);
+            if(req>capacity(item))return false;
+            int deficit=req-at(owner,dest,item);
+            if(deficit<=0)continue;
+            int pullable=0;
+            for(var b:bays)if(b!=dest&&!b.broken&&!locked.test(b.at))
+                pullable+=Math.max(0,at(owner,b,item)-owner.bound(b.at,item));
+            if(pullable<deficit)return false;
+            miss[item-1]=deficit;
+        }
+        boolean moved=false;
+        for(int item=BREAD;item<=ROCK;item++){
+            int deficit=miss[item-1];
+            if(deficit<=0)continue;
+            if(dest==main){
+                for(var b:bays)if(b!=main&&!b.broken&&!locked.test(b.at)&&deficit>0){
+                    int n=Math.min(deficit,Math.max(0,b.bins[item]-owner.bound(b.at,item)));
+                    b.bins[item]-=n;deficit-=n;
+                }
+            }else{
+                if(main!=null&&!locked.test(main.at)){
+                    int fromMain=Math.min(deficit,Math.max(0,at(owner,main,item)-owner.bound(main.at,item)));
+                    dest.bins[item]+=fromMain;deficit-=fromMain;
+                }
+                for(var b:bays)if(b!=main&&b!=dest&&!b.broken&&!locked.test(b.at)&&deficit>0){
+                    int n=Math.min(deficit,Math.max(0,b.bins[item]-owner.bound(b.at,item)));
+                    b.bins[item]-=n;dest.bins[item]+=n;deficit-=n;
+                }
+            }
+            moved=true;
+        }
+        return moved;
+    }
+    /** Route wheat from non-mill bays to mill-adjacent bays and keep mill bays
+     * balanced so bakers always have 3 wheat per loaf. Total wheat is conserved. */
+    static boolean routeWheat(List<Stores> network,java.util.function.LongPredicate locked){
+        var millBays=new ArrayList<Bay>();
+        var millOwners=new ArrayList<Stores>();
+        var donors=new ArrayList<Bay>();
+        var donorOwners=new ArrayList<Stores>();
+        for(var s:network)for(var b:s.warehouse.bays){
+            if(b.broken||locked.test(b.at))continue;
+            if(s.warehouse.isMillBay(b)){millBays.add(b);millOwners.add(s);}
+            else if(b.bins[WHEAT]>0){donors.add(b);donorOwners.add(s);}
+        }
+        if(millBays.isEmpty())return false;
+        int cap=capacity(WHEAT);
+        boolean changed=false;
+        for(int d=0;d<donors.size();d++){
+            var src=donors.get(d);var owner=donorOwners.get(d);
+            while(src.bins[WHEAT]>0){
+                int best=-1;
+                for(int pass=0;pass<2&&best<0;pass++){
+                    for(int i=0;i<millBays.size();i++){
+                        if(pass==0&&millOwners.get(i)!=owner)continue;
+                        var dst=millBays.get(i);
+                        if(dst.bins[WHEAT]>=cap)continue;
+                        if(best<0||dst.bins[WHEAT]<millBays.get(best).bins[WHEAT])best=i;
+                    }
+                }
+                if(best<0)break;
+                var dst=millBays.get(best);
+                int n=Math.min(src.bins[WHEAT],cap-dst.bins[WHEAT]);
+                src.bins[WHEAT]-=n;dst.bins[WHEAT]+=n;changed=true;
+            }
+        }
+        int m=millBays.size();
+        if(m>=2){
+            int min=Integer.MAX_VALUE,max=Integer.MIN_VALUE,total=0;
+            for(var b:millBays){
+                int v=b.bins[WHEAT];
+                if(v<min)min=v;if(v>max)max=v;total+=v;
+            }
+            if(max-min>=3||(min<3&&max>=6)){
+                int base=total/m,rem=total%m;
+                for(int i=0;i<m;i++){
+                    int want=base+(i<rem?1:0);
+                    if(millBays.get(i).bins[WHEAT]!=want){millBays.get(i).bins[WHEAT]=want;changed=true;}
+                }
+            }
+        }
+        return changed;
+    }
+    private static List<Stores> kingdomNodes(Expanse sim){
+        var nodes=new ArrayList<Stores>();
+        nodes.add(sim.realms[0]);
+        for(var t:sim.towns)if(t.occupier==0&&!t.fallen()&&t.stage>=1&&!t.awaitingSite()&&(t.made>=2||t.lord!=0))
+            nodes.add(t.local);
+        return nodes;
+    }
+    private static int healthyBays(Stores s){
+        int n=0;
+        for(var b:s.warehouse.bays)if(!b.broken)n++;
+        return n;
+    }
+    /** Unconditional kingdom-wide auto-routing across the player capital and all
+     * active player towns: conserves total bread/wood/stone/wheat across all depots. */
+    static boolean routeKingdom(Expanse sim,java.util.function.LongPredicate locked){
+        var capital=sim.realms[0];
+        if(capital.warehouse.primary()==null)return false;
+        var nodes=kingdomNodes(sim);
+        boolean changed=false;
+        if(nodes.size()>=2){
+            var active=new ArrayList<Stores>(nodes.size());
+            var weights=new ArrayList<Integer>(nodes.size());
+            for(int idx=0;idx<nodes.size();idx++){
+                var s=nodes.get(idx);
+                boolean busy=false;
+                for(var b:s.warehouse.bays)if(!b.broken&&locked.test(b.at)){busy=true;break;}
+                if(busy)continue;
+                active.add(s);
+                int hb=healthyBays(s);
+                weights.add(idx==0?Math.max(4,hb):Math.max(2,hb*2));
+            }
+            int m=active.size();
+            if(m>=2){
+                for(int item=BREAD;item<=ROCK;item++){
+                    int[] cur=new int[m],cap=new int[m],target=new int[m];
+                    int total=0;
+                    for(int i=0;i<m;i++){
+                        var s=active.get(i);
+                        cur[i]=s.amount(item);
+                        cap[i]=cur[i]+s.room(item);
+                        total+=cur[i];
+                    }
+                    if(total==0)continue;
+                    boolean[] fixed=new boolean[m];
+                    int left=total;
+                    while(true){
+                        int ws=0;
+                        for(int i=0;i<m;i++)if(!fixed[i])ws+=weights.get(i);
+                        if(ws==0)break;
+                        boolean capped=false;
+                        for(int i=0;i<m;i++)if(!fixed[i]){
+                            long share=(long)left*weights.get(i)/ws;
+                            if(share>=cap[i]){target[i]=cap[i];fixed[i]=true;left-=cap[i];capped=true;}
+                        }
+                        if(!capped){
+                            int assigned=0;
+                            for(int i=0;i<m;i++)if(!fixed[i]){
+                                target[i]=(int)((long)left*weights.get(i)/ws);
+                                assigned+=target[i];
+                            }
+                            int rem=left-assigned;
+                            for(int i=0;i<m&&rem>0;i++)if(!fixed[i]&&target[i]<cap[i]){target[i]++;rem--;}
+                            break;
+                        }
+                    }
+                    int floor=item==BREAD?Expanse.SURVIVAL_GRAIN:1;
+                    for(int j=0;j<m;j++){
+                        int need=target[j]-cur[j];
+                        if(need<=0||(need<2&&cur[j]>=floor))continue;
+                        for(int i=0;i<m&&need>0;i++){
+                            int spare=cur[i]-target[i];
+                            if(spare<=0)continue;
+                            int move=Math.min(need,spare);
+                            if(active.get(i).issue(item==BREAD?move:0,item==WOOD?move:0,item==ROCK?move:0,"自动路由调出")){
+                                int got=active.get(j).accept(item,move,"自动路由入库");
+                                if(got<move)active.get(i).accept(item,move-got,"自动路由退回");
+                                cur[i]-=got;cur[j]+=got;need-=got;
+                                if(got>0)changed=true;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        for(var s:nodes)if(s.warehouse.balance(s,locked))changed=true;
+        if(routeWheat(nodes,locked))changed=true;
+        return changed;
+    }
+    /** Read-only summary [bread, wheat, wood, stone, activePlayerTowns] across the player network. */
+    static int[] kingdomTotals(Expanse sim){
+        var nodes=kingdomNodes(sim);
+        int bread=0,wheat=0,wood=0,stone=0;
+        for(var s:nodes){
+            bread+=s.grain;wood+=s.wood;stone+=s.stone;
+            for(var b:s.warehouse.bays)if(!b.broken)wheat+=b.bins[WHEAT];
+        }
+        return new int[]{bread,wheat,wood,stone,nodes.size()-1};
+    }
     boolean valid(Stores owner){
         if(bays==null||bays.size()>96||mills==null||mills.size()>96||endowed==null||endowed.size()>96||
             opening< -1||opening>80)return false;

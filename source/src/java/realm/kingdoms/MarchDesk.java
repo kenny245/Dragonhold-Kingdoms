@@ -76,19 +76,7 @@ final class MarchDesk {
         for(var e:army.marches)if(!e.counter()&&e.stage!=Stage.CLOSED&&e.stage!=Stage.HOMEBOUND){
             add(out,SUPPLY_BASE+e.id,new Point(Kind.SUPPLY,e.id,0,e.sequence,e.x,e.y,e.z,"#"+e.id),e.last,false);
         }
-        depots(out,0,0,m.realms[0]);
-        for(var t:m.towns)if(t.occupier==0&&t.lord==0&&!t.fallen()&&t.made>=2)depots(out,t.id,t.seal,t.local);
         return out;
-    }
-    private void depots(List<Location> places,int town,int seal,Expanse.Stores store){
-        int key=0x40000000+town*100;
-        for(var bay:store.warehouse.bays){
-            key++;
-            if(bay.broken)continue;
-            var at=BlockPos.of(bay.at);
-            var point=new Point(Kind.DEPOT,town,0,seal,at.getX(),at.getY(),at.getZ(),at.toShortString());
-            add(places,key,point,m.turn,true);
-        }
     }
     private static Location find(List<Location> options,int id){
         for(var place:options)if(place.place.id()==id)return place;
@@ -104,9 +92,6 @@ final class MarchDesk {
         if(options.source()==-1){
             int best=Integer.MAX_VALUE;
             for(var place:points)if(place.place.supply()){
-                boolean depot=target!=null&&target.point.kind==Kind.DEPOT;
-                if(depot!=(place.point.kind==Kind.DEPOT)||depot&&
-                    (place==target||place.point.available(m)<=options.payload()))continue;
                 int distance=place.point.distance(actor.getBlockX(),actor.getBlockY(),actor.getBlockZ());
                 if(distance<best){source=place;best=distance;}
             }

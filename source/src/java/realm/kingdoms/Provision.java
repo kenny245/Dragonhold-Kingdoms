@@ -206,7 +206,16 @@ public final class Provision {
             for(var t:f.sim.towns)if(!t.fallen()&&t.made>=2&&Watch.loaded(w,Charter.base(t).at(0,1,0),0)){
                 border(f,t);
             }
+            route(f,null);
         }
+    }
+    static boolean route(Frontier f){return route(f,null);}
+    static boolean route(Frontier f,ServerPlayer closing){
+        if(f==null||f.deposits.stopped())return false;
+        for(var sp:f.world.players())if(sp!=closing&&sp.containerMenu instanceof Granary.Menu)return false;
+        boolean moved=Warehouse.routeKingdom(f.sim,f.deposits::held);
+        if(moved)f.changed();
+        return moved;
     }
     static void gates(Frontier f){
         var markets=f.watch.book.people.markets;
@@ -243,6 +252,17 @@ public final class Provision {
             if(!Watch.loaded(w,pos,1)||!w.getBlockState(pos).is(Mint.GRANARY.get())||
                     !owner.canCollect(ticket,bay)||f.watch.court.response.unsafe(pos))continue;
             if(nearest==null||pos.distSqr(from)<BlockPos.of(nearest.at).distSqr(from))nearest=bay;
+        }
+        if(nearest==null&&house==0){
+            Bay fallback=null;
+            for(var bay:owner.warehouse.bays){
+                var pos=BlockPos.of(bay.at);
+                if(bay.broken||f.deposits.held(bay.at)||!Watch.loaded(w,pos,1)||
+                        !w.getBlockState(pos).is(Mint.GRANARY.get())||f.watch.court.response.unsafe(pos))continue;
+                if(fallback==null||pos.distSqr(from)<BlockPos.of(fallback.at).distSqr(from))fallback=bay;
+            }
+            if(fallback!=null&&owner.warehouse.gather(owner,fallback,ticket,f.deposits::held)&&owner.canCollect(ticket,fallback))
+                nearest=fallback;
         }
         if(nearest==null||!owner.bind(ticket,nearest))return null;
         f.ledger.setDirty();

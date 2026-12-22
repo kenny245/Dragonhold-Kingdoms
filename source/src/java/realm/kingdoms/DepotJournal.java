@@ -204,6 +204,8 @@ final class DepotJournal {
         LOG.error("Preserving disputed depot receipt #{} at {}",id,BlockPos.of(at));
     }
     long heldReceipt(BlockPos at){return heldBays.getOrDefault(at.asLong(),0L);}
+    boolean stopped(){return failed;}
+    boolean held(long at){return failed||heldBays.containsKey(at);}
     private boolean quarantine(ServerPlayer p){
         if(disputed.add(p.getUUID())){
             LOG.error("Unconfirmed player side of a depot receipt for {}. Preserved {}",p.getUUID(),file);

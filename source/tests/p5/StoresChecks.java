@@ -10,6 +10,7 @@ public final class StoresChecks {
         warehouses();
         pinned();
         seal();
+        autoRouting();
         var s=new Expanse.Stores();
         check(s.accept(1,12,"seed")==12&&s.accept(2,20,"seed")==20&&s.accept(3,16,"seed")==16);
         check(s.reserve("east",8,8,1)&&s.reserve("east",8,8,1));
@@ -111,5 +112,69 @@ public final class StoresChecks {
         check(s.warehouse.destroy(s,a)[wheat]==0&&s.warehouse.add(0,1L)==null);
         check(s.warehouse.destroy(s,b)[1]==5&&s.grain==0&&s.valid());
         System.out.println("WH-02/04 partial 7+5, restart, two locations, reserved stock and single destruction PASS");
+    }
+    private static long packPos(int x,int y,int z){
+        return ((long)x&0x3ffffffL)<<38|((long)z&0x3ffffffL)<<12|(y&0xfffL);
+    }
+    private static void autoRouting(){
+        var sim=new Expanse();
+        var cap=sim.realms[0];
+        // Pack/unpack negative coordinates (including deep mines) identically to BlockPos.asLong
+        long minePos=packPos(-169,-19,-29);
+        check(Warehouse.px(minePos)==-169&&Warehouse.py(minePos)==-19&&Warehouse.pz(minePos)==-29);
+        long millBayPos=packPos(-111,71,101),millPos=packPos(-111,71,103);
+        long millBay2Pos=packPos(-228,71,141),mill2Pos=packPos(-229,71,154);
+        var b0=cap.warehouse.add(0,packPos(-21,71,22));
+        var b1=cap.warehouse.add(0,millBayPos);
+        var b2=cap.warehouse.add(0,millBay2Pos);
+        var b3=cap.warehouse.add(0,minePos);
+        cap.warehouse.mills.add(millPos);
+        cap.warehouse.mills.add(mill2Pos);
+        check(!cap.warehouse.isMillBay(b0)&&cap.warehouse.isMillBay(b1)&&cap.warehouse.isMillBay(b2)&&!cap.warehouse.isMillBay(b3));
+        // Put wheat in non-mill bays (mine & market)
+        check(cap.warehouse.put(cap,b3,Warehouse.WHEAT,15,"mine wheat")==15);
+        check(cap.warehouse.put(cap,b0,Warehouse.WHEAT,9,"market wheat")==9);
+        // Add two active player frontier towns (one under active siege to prove unconditional routing)
+        var t1=new Expanse.Town(0,false);t1.id=1;t1.name="East";t1.stage=t1.made=2;t1.residents=8;t1.order=80;t1.x=800;t1.z=0;
+        var t2=new Expanse.Town(0,false);t2.id=2;t2.name="Sieged";t2.stage=t2.made=3;t2.residents=6;t2.order=70;t2.x=0;t2.z=800;
+        long t1BayPos=packPos(800,71,0);
+        long t2BayPos=packPos(0,71,800);
+        var tb1=t1.local.warehouse.add(Justice.FRONTIER+1,t1BayPos);
+        var tb2=t2.local.warehouse.add(Justice.FRONTIER+2,t2BayPos);
+        check(t1.local.warehouse.put(t1.local,tb1,Warehouse.WHEAT,6,"town wheat")==6);
+        sim.towns.add(t1);sim.towns.add(t2);
+        var siege=new Expanse.Battle();siege.destination=2;siege.attacker=1;siege.defender=0;sim.wars.add(siege);
+        // Snapshot exact totals before routing
+        int breadBefore=cap.physical(1)+t1.local.physical(1)+t2.local.physical(1);
+        int woodBefore=cap.physical(2)+t1.local.physical(2)+t2.local.physical(2);
+        int stoneBefore=cap.physical(3)+t1.local.physical(3)+t2.local.physical(3);
+        int wheatBefore=30;
+        check(Warehouse.routeKingdom(sim,pos->false));
+        // Strict conservation of all four resources
+        check(cap.physical(1)+t1.local.physical(1)+t2.local.physical(1)==breadBefore);
+        check(cap.physical(2)+t1.local.physical(2)+t2.local.physical(2)==woodBefore);
+        check(cap.physical(3)+t1.local.physical(3)+t2.local.physical(3)==stoneBefore);
+        int wheatAfter=b0.bins[5]+b1.bins[5]+b2.bins[5]+b3.bins[5]+tb1.bins[5]+tb2.bins[5];
+        check(wheatAfter==wheatBefore&&b0.bins[5]==0&&b3.bins[5]==0&&tb1.bins[5]==0&&b1.bins[5]==15&&b2.bins[5]==15);
+        // Both frontier towns (including besieged town) received bread/wood/stone and every capital bay has bread
+        check(t1.local.grain>0&&t2.local.grain>0&&t1.local.wood>0&&t2.local.stone>0);
+        for(var b:cap.warehouse.bays)check(cap.warehouse.at(cap,b,1)>0&&cap.warehouse.at(cap,b,2)>0&&cap.warehouse.at(cap,b,3)>0);
+        check(cap.valid()&&t1.local.valid()&&t2.local.valid());
+        // On-demand builder gather even when wood/stone are distributed thin across bays
+        check(cap.reserve("build/99",0,24,14));
+        check(!cap.canCollect("build/99",b3));
+        check(cap.warehouse.gather(cap,b3,"build/99",pos->false));
+        check(cap.canCollect("build/99",b3)&&cap.bind("build/99",b3));
+        // Subsequent rebalance must NEVER steal bound materials from b3
+        Warehouse.routeKingdom(sim,pos->false);
+        check(cap.canCollect("build/99",b3)&&cap.collect("build/99","build"));
+        check(cap.physical(2)+t1.local.physical(2)+t2.local.physical(2)==woodBefore-24);
+        check(cap.physical(3)+t1.local.physical(3)+t2.local.physical(3)==stoneBefore-14);
+        // Locked bay (DepotJournal hold) is untouched by intra-settlement balance
+        int lockedBread=cap.warehouse.at(cap,b3,1);
+        check(cap.warehouse.put(cap,b0,1,20,"deposit")==20);
+        Warehouse.routeKingdom(sim,pos->pos==minePos);
+        check(cap.warehouse.at(cap,b3,1)==lockedBread&&cap.valid());
+        System.out.println("Auto-routing: strict conservation, unconditional kingdom distribution, mill wheat routing, on-demand builder gather & locked bay safety PASS");
     }
 }
