@@ -7,7 +7,7 @@ LIB=Path(os.environ.get("MC_HOME",ROOT.parent/'.minecraft')).resolve()/'librarie
 MC=LIB.parent
 ID=os.environ.get('DK_INSTANCE','1.20.1-Forge-Dragonhold')
 INST=MC/'versions'/ID
-VERSION='1.3.8'
+VERSION='1.3.9'
 JAR='DragonholdKingdoms-'+VERSION+'-forge-1.20.1.jar'
 JDK=Path(os.environ['JAVA_HOME'])/'bin' if os.environ.get('JAVA_HOME') else Path()
 MCP='1.20.1-20230612.114412'
@@ -116,7 +116,7 @@ def assemble():
             for f in sorted((d/'classes').rglob('*.class')):put(z,f.relative_to(d/'classes').as_posix(),f.read_bytes())
         remap(dev,d/'mod.jar','named','srg',CACHE/'forge.jar',CACHE/'official.jar')
         with zipfile.ZipFile(d/'dest.jar','w') as z,zipfile.ZipFile(d/'mod.jar') as sub:
-            mixin='MixinConfigs: dragonkingdoms.mixins.json\r\n'
+            mixin='MixinConfigs: dragonkingdoms.mixins.json,dragonkingdoms.compat.mixins.json\r\n'
             put(z,'META-INF/MANIFEST.MF',('Manifest-Version: 1.0\r\nImplementation-Version: '+VERSION+'\r\n'+mixin+'\r\n').encode())
             put(z,'META-INF/LICENSE',(ROOT/'LICENSE').read_bytes())
             for entry in sorted(sub.namelist()):
@@ -176,7 +176,7 @@ def validate(jar):
             raise ValueError('Corrupt archive')
         if any(n.endswith('.class') and not n.startswith('realm/kingdoms/') for n in files):
             raise ValueError('Unexpected class')
-        if not {'realm/kingdoms/Kingdoms.class','META-INF/mods.toml','dragonkingdoms.mixins.json','pack.mcmeta'}<=files:
+        if not {'realm/kingdoms/Kingdoms.class','META-INF/mods.toml','dragonkingdoms.mixins.json','dragonkingdoms.compat.mixins.json','pack.mcmeta'}<=files:
             raise ValueError('Incomplete mod')
         reader=lambda n:z.read('realm/kingdoms/'+n).decode('utf8')
         entries=json.loads(reader('crowns.json'))
@@ -225,8 +225,18 @@ def validate(jar):
         if any(n.startswith('realm/kingdoms/tests/') or n.rsplit('/',1)[-1].split('$')[0].split('.')[0] in fixtures for n in files if n.endswith('.class')):
             raise ValueError('Test entry in mod')
         mixins=json.loads(z.read('dragonkingdoms.mixins.json'))
-        if fixtures.intersection(mixins['mixins']):raise ValueError('Test hook in production manifest')
-        if not {'CourtPrice','LocalGossip','SurfaceSpacing','TradeCheck','VillageSites','StreetCover'}.issubset(mixins['mixins']):raise ValueError('Missing runtime hooks')
+        compat=json.loads(z.read('dragonkingdoms.compat.mixins.json'))
+        if mixins.get('required') is not True or mixins.get('injectors',{}).get('defaultRequire')!=1:
+            raise ValueError('Runtime hooks must be required')
+        if compat.get('required') is not False or compat.get('injectors',{}).get('defaultRequire')!=0:
+            raise ValueError('Optional hooks must stay optional')
+        if fixtures.intersection(mixins['mixins']) or fixtures.intersection(compat['mixins']):raise ValueError('Test hook in production manifest')
+        if set(mixins['mixins'])!={'CourtPrice','LocalGossip','TradeCheck','VillageSites','StreetCover'}:
+            raise ValueError('Missing or misplaced runtime hooks')
+        if compat['mixins']!=['SurfaceSpacing'] or compat.get('plugin')!='realm.kingdoms.mixin.CompatMixinPlugin':
+            raise ValueError('Invalid optional compatibility manifest')
+        if 'realm/kingdoms/mixin/CompatMixinPlugin.class' not in files:
+            raise ValueError('Missing compatibility mixin plugin')
         if ('version="'+VERSION+'"') not in z.read('META-INF/mods.toml').decode():raise ValueError('Wrong release version')
         for c in ('Court','Justice','CourtBook','Reputation','Response','GuardOrder','Quote','Market','Territory',
                   'mixin/CourtPrice','mixin/LocalGossip','mixin/TradeCheck','Mandate','client/Standing','BookIO','Chronicle','Charter','Expanse','Watch','Ledger','Masonry','Causeway','People','Labour','Frontier','Muster','Claims','ResidentIndex','Census','Landmarks','Human','client/FrontierBook'):
