@@ -19,7 +19,7 @@
 | Minecraft Java | Forge 验证环境 | 模组文件 | 源码 |
 | --- | --- | --- | --- |
 | 1.18.2 主线 | 40.3.12 | [下载 JAR](https://github.com/kenny245/Dragonhold-Kingdoms/releases/download/v1.3.8/DragonholdKingdoms-1.3.8-forge-1.18.2.jar) | [1.18.2](https://github.com/kenny245/Dragonhold-Kingdoms/tree/v1.3.8/source) |
-| 1.20.1 适配版 | 47.4.23 | [下载 JAR](https://github.com/kenny245/Dragonhold-Kingdoms/releases/download/v1.3.8/DragonholdKingdoms-1.3.8-forge-1.20.1.jar) | [1.20.1](https://github.com/kenny245/Dragonhold-Kingdoms/tree/v1.3.8-forge-1.20.1/source) |
+| 1.20.1 适配版 | 47.4.23 | [下载 JAR](https://github.com/kenny245/Dragonhold-Kingdoms/releases/download/v1.3.8/DragonholdKingdoms-1.3.8-forge-1.20.1.jar) | [1.20.1](https://github.com/kenny245/Dragonhold-Kingdoms/tree/4db50dcfb0206aeacb4f3d842cd6e3f213f502ce/source) |
 
 **完整整合包：** [HMCL / Forge 1.20.1（预建龙冠堡、琥珀潮）](https://github.com/kenny245/Dragonhold-Kingdoms/releases/download/v1.3.8/Dragonhold-Kingdoms-1.3.8-MC1.20.1-HMCL.zip)。导入新实例；原厂世界名保留 1.3.7，实际模组为 1.3.8。
 
