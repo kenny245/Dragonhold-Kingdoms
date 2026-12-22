@@ -1,0 +1,9 @@
+{
+  "required": false,
+  "minVersion": "0.8",
+  "package": "realm.kingdoms.mixin",
+  "compatibilityLevel": "JAVA_17",
+  "plugin": "realm.kingdoms.mixin.CompatMixinPlugin",
+  "mixins": ["SurfaceSpacing"],
+  "injectors": { "defaultRequire": 0 }
+}

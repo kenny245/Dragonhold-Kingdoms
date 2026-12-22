@@ -1,8 +1,8 @@
 {
-  "required": false,
+  "required": true,
   "minVersion": "0.8",
   "package": "realm.kingdoms.mixin",
   "compatibilityLevel": "JAVA_17",
-  "mixins": ["SurfaceSpacing", "CourtPrice", "LocalGossip", "TradeCheck", "GenerationLights", "VillageSites", "StreetCover"],
-  "injectors": { "defaultRequire": 0 }
+  "mixins": ["CourtPrice", "LocalGossip", "TradeCheck", "GenerationLights", "VillageSites", "StreetCover"],
+  "injectors": { "defaultRequire": 1 }
 }
