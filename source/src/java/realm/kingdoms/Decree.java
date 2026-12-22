@@ -16,48 +16,51 @@ public record Decree(Action action,int town,int choice,int amount,int turn,int s
     public static Decree designate(Expanse m,int house,int person){
         return new Decree(Action.NOMINATE,0,person,0,m.turn,m.realms[house].peers.line.seal);
     }
-    public String refusal(Expanse m,int house){
+    public StatusNote refusalNote(Expanse m,int house){
         if(action==Action.NOMINATE){
             var peers=m.realms[house].peers;
-            if(town!=0||m.turn!=turn||peers.line.seal!=seal)return "继承名册有变";
-            if(house==0?m.rebelling():peers.ruler==0)return "当前无权指定";
-            if(choice==peers.line.heir)return "已是当前指定";
-            return choice==0?"":Succession.ineligible(m,house,choice);
+            if(town!=0||m.turn!=turn||peers.line.seal!=seal)return StatusNote.of(StatusNote.Code.DECREE_SUCCESSION_CHANGED);
+            if(house==0?m.rebelling():peers.ruler==0)return StatusNote.of(StatusNote.Code.DECREE_CANNOT_NOMINATE);
+            if(choice==peers.line.heir)return StatusNote.of(StatusNote.Code.DECREE_ALREADY_NOMINATED);
+            return choice==0?StatusNote.EMPTY:Succession.ineligibleNote(m,house,choice);
         }
         var t=m.town(town);
-        if(t==null||t.occupier!=house||t.stage<1)return "限本国已落营边镇";
-        if(t.seal!=seal||m.turn!=turn)return "情形有变，请重新核对";
+        if(t==null||t.occupier!=house||t.stage<1)return StatusNote.of(StatusNote.Code.DECREE_SETTLED_TOWN_REQUIRED);
+        if(t.seal!=seal||m.turn!=turn)return StatusNote.of(StatusNote.Code.DECREE_CONDITIONS_CHANGED);
         var r=m.realms[house];var a=t.accounts;
-        if(action==Action.APPOINT)return Manors.refusal(m,house,t,choice);
+        if(action==Action.APPOINT)return Manors.refusalNote(m,house,t,choice);
         if(action==Action.AID){
-            if(choice<1||choice>4||amount==0||!Accounts.rateAllowed(amount))return "无效的调拨额";
-            if(t.lord==0&&choice!=1)return "直辖地材料已由王库负担";
-            if(a.supplying())return "已有救济在途";
-            return r.amount(choice)<amount?"王库不足":"";
+            if(choice<1||choice>4||amount==0||!Accounts.rateAllowed(amount))return StatusNote.of(StatusNote.Code.DECREE_INVALID_AID_AMOUNT);
+            if(t.lord==0&&choice!=1)return StatusNote.of(StatusNote.Code.DECREE_CROWN_FUNDS_DIRECT);
+            if(a.supplying())return StatusNote.of(StatusNote.Code.DECREE_RELIEF_EN_ROUTE);
+            return r.amount(choice)<amount?StatusNote.of(StatusNote.Code.DECREE_INSUFFICIENT_STORES):StatusNote.EMPTY;
         }
         if(action==Action.RECALL){
-            if(!a.supplying())return "无在途救济";
-            if(a.aid.from!=0)return "援粮由友邻承运";
-            return r.room(a.aid.job)<a.aid.remaining()?"王库无处收回余货":"";
+            if(!a.supplying())return StatusNote.of(StatusNote.Code.DECREE_NO_RELIEF_EN_ROUTE);
+            if(a.aid.from!=0)return StatusNote.of(StatusNote.Code.DECREE_NEIGHBOUR_CARRYING);
+            return r.room(a.aid.job)<a.aid.remaining()?StatusNote.of(StatusNote.Code.DECREE_STORES_FULL):StatusNote.EMPTY;
         }
         if(action==Action.GRANT||action==Action.DENY){
             var plea=Petition.current(m,t);
-            if(plea==Petition.NONE||choice!=plea.ordinal())return "请愿已变，毋须复议";
-            if(action==Action.GRANT&&!plea.waive(t)&&r.amount(plea.job)<20)return "王库不足";
-            return "";
+            if(plea==Petition.NONE||choice!=plea.ordinal())return StatusNote.of(StatusNote.Code.DECREE_PETITION_CHANGED);
+            if(action==Action.GRANT&&!plea.waive(t)&&r.amount(plea.job)<20)return StatusNote.of(StatusNote.Code.DECREE_INSUFFICIENT_STORES);
+            return StatusNote.EMPTY;
         }
-        if(action!=Action.RATE&&action!=Action.WAIVE&&action!=Action.DEFER)return Writ.refusal(m,t,this);
-        if(t.lord==0)return "直辖地不纳贡";
-        if(t.writ!=null&&t.writ.action==Action.DEMAND&&t.writ.deciding())return "请先裁定当前征令";
-        if(action==Action.WAIVE)return (m.turn<a.exempt||a.rate==0)&&a.owed==0?"已免征":"";
-        if(action==Action.DEFER)return a.rate==0&&a.owed==0?"无应征粮":"";
-        if(house==0&&m.rebelling())return "叛乱中，暂缓征调";
-        if(!Accounts.rateAllowed(amount))return "无效的征粮额";
-        return a.rate==amount?"当前定额":"";
+        if(action!=Action.RATE&&action!=Action.WAIVE&&action!=Action.DEFER)return Writ.refusalNote(m,t,this);
+        if(t.lord==0)return StatusNote.of(StatusNote.Code.DECREE_DIRECT_NO_TRIBUTE);
+        if(t.writ!=null&&t.writ.action==Action.DEMAND&&t.writ.deciding())return StatusNote.of(StatusNote.Code.DECREE_RESOLVE_OPEN_LEVY);
+        if(action==Action.WAIVE)return (m.turn<a.exempt||a.rate==0)&&a.owed==0?StatusNote.of(StatusNote.Code.DECREE_ALREADY_EXEMPT):StatusNote.EMPTY;
+        if(action==Action.DEFER)return a.rate==0&&a.owed==0?StatusNote.of(StatusNote.Code.DECREE_NO_GRAIN_DUE):StatusNote.EMPTY;
+        if(house==0&&m.rebelling())return StatusNote.of(StatusNote.Code.DECREE_LEVY_PAUSED_REVOLT);
+        if(!Accounts.rateAllowed(amount))return StatusNote.of(StatusNote.Code.DECREE_INVALID_LEVY);
+        return a.rate==amount?StatusNote.of(StatusNote.Code.DECREE_SAME_RATE):StatusNote.EMPTY;
+    }
+    public String refusal(Expanse m,int house){
+        return refusalNote(m,house).server();
     }
     String apply(Expanse m,int house){
-        String why=refusal(m,house);
-        if(!why.isEmpty())return why;
+        StatusNote refusal=refusalNote(m,house);
+        if(!refusal.isEmpty())return refusal.server();
         if(action==Action.NOMINATE){
             var r=m.realms[house];r.peers.line.nominate(m,r,choice);return "";
         }

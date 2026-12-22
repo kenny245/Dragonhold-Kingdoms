@@ -18,9 +18,22 @@ public final class Writ {
     public State state=State.SENT;
     public Answer reply;
     public String reason="下一轮送达",result="";
+    public StatusNote.Code reasonCode;
+    public int reasonA,reasonB,reasonC,reasonD;
     private Writ(){}
     Writ(Decree order){
         action=order.action();choice=order.choice();amount=order.amount();issued=order.turn();
+        setReason(StatusNote.of(StatusNote.Code.WRIT_ARRIVES_NEXT_WATCH));
+    }
+    /** Typed reply/status reason. Old 1.3.8 saves only have the Chinese text. */
+    public StatusNote reasonNote(){
+        if(reasonCode!=null)return reasonCode==StatusNote.Code.NONE?StatusNote.EMPTY:
+            new StatusNote(reasonCode,reasonA,reasonB,reasonC,reasonD,"");
+        return StatusNote.fromLegacyWritReason(reason);
+    }
+    private void setReason(StatusNote note){
+        reasonCode=note.code();reasonA=note.a();reasonB=note.b();reasonC=note.c();reasonD=note.d();
+        reason=note.server();
     }
     public String subject(Expanse m){
         return switch(action){
@@ -45,26 +58,29 @@ public final class Writ {
         var dest=m.town(id);
         return dest!=null&&dest!=t&&dest.occupier==t.occupier&&dest.stage>0&&!dest.accounts.supplying();
     }
-    static String refusal(Expanse m,Town t,Decree d){
+    static StatusNote refusalNote(Expanse m,Town t,Decree d){
         var w=t.writ;
         if(d.action()==ALLOW||d.action()==INSIST){
-            if(w==null||w.state!=State.PETITION)return "请愿已经失效";
-            if(d.action()==ALLOW)return "";
-        }else if(w!=null&&w.open())return "上一道王令尚未结案";
-        if(t.occupier==0&&m.rebelling())return "叛乱中暂缓发令";
-        if(m.turn<t.defiantUntil)return "领主抗命，尚需 "+(t.defiantUntil-m.turn)+" 轮";
+            if(w==null||w.state!=State.PETITION)return StatusNote.of(StatusNote.Code.WRIT_PETITION_EXPIRED);
+            if(d.action()==ALLOW)return StatusNote.EMPTY;
+        }else if(w!=null&&w.open())return StatusNote.of(StatusNote.Code.WRIT_OPEN_ORDER_EXISTS);
+        if(t.occupier==0&&m.rebelling())return StatusNote.of(StatusNote.Code.WRIT_PAUSED_REVOLT);
+        if(m.turn<t.defiantUntil)return StatusNote.of(StatusNote.Code.WRIT_DEFIANT_COOLDOWN,t.defiantUntil-m.turn);
         return switch(d.action()){
             case DEMAND->{
-                if(t.lord==0||d.amount()!=50)yield "仅向封地征粮 50";
-                if(t.accounts.owed>0||t.accounts.collecting())yield "请先处理原欠与在途贡赋";
-                yield t.accounts.exempt>m.turn?"仍在免征期":"";
+                if(t.lord==0||d.amount()!=50)yield StatusNote.of(StatusNote.Code.WRIT_DEMAND_ONLY_FIEF,50);
+                if(t.accounts.owed>0||t.accounts.collecting())yield StatusNote.of(StatusNote.Code.WRIT_CLEAR_PRIOR_TRIBUTE);
+                yield t.accounts.exempt>m.turn?StatusNote.of(StatusNote.Code.WRIT_STILL_EXEMPT):StatusNote.EMPTY;
             }
-            case SUPPORT->t.lord!=0&&d.amount()==20&&other(m,t,d.choice())?"":"需另一座可接收救济的本国边镇";
-            case CALL->d.amount()!=0?"每次限一岗":t.service!=null?"已有服役者":t.made<1?"需先实地建成岗哨":m.contest(t.id)!=null?"围城中不得调离":"";
-            case FOCUS->d.amount()==0&&d.choice()>=0&&d.choice()<Development.values().length?"":"未知发展方向";
-            case INSIST->"";
-            default->"无效王令";
+            case SUPPORT->t.lord!=0&&d.amount()==20&&other(m,t,d.choice())?StatusNote.EMPTY:StatusNote.of(StatusNote.Code.WRIT_NEED_RECEIVER_TOWN);
+            case CALL->d.amount()!=0?StatusNote.of(StatusNote.Code.WRIT_ONE_POST_AT_A_TIME):t.service!=null?StatusNote.of(StatusNote.Code.WRIT_ALREADY_SERVING):t.made<1?StatusNote.of(StatusNote.Code.WRIT_NEED_BUILT_POST):m.contest(t.id)!=null?StatusNote.of(StatusNote.Code.WRIT_SIEGE_NO_CALL):StatusNote.EMPTY;
+            case FOCUS->d.amount()==0&&d.choice()>=0&&d.choice()<Development.values().length?StatusNote.EMPTY:StatusNote.of(StatusNote.Code.WRIT_UNKNOWN_FOCUS);
+            case INSIST->StatusNote.EMPTY;
+            default->StatusNote.of(StatusNote.Code.WRIT_INVALID_ORDER);
         };
+    }
+    static String refusal(Expanse m,Town t,Decree d){
+        return refusalNote(m,t,d).server();
     }
     static void issue(Expanse m,Town t,Decree d){
         t.writ=new Writ(d);
@@ -86,15 +102,15 @@ public final class Writ {
     }
     private Reply response(Expanse m,Town t,boolean insist){
         var n=m.realms[t.occupier].peers.find(t.lord);
-        if(n==null)return new Reply(ACCEPT,0,"王室直辖");
+        if(n==null)return new Reply(ACCEPT,0,StatusNote.of(StatusNote.Code.WRIT_DIRECT_RULE));
         if(action==DEMAND||action==SUPPORT)
             return n.answer(amount,t.local.grain,t.provision(),t.order,action==SUPPORT?m.town(choice).lord:0,insist);
-        if(n.loyalty+n.trust<55)return new Reply(insist?DEFY:REFUSE,0,"王室无信，难再听令");
+        if(n.loyalty+n.trust<55)return new Reply(insist?DEFY:REFUSE,0,StatusNote.of(StatusNote.Code.WRIT_LOST_TRUST));
         if(!insist&&action==CALL&&(t.order<40||n.courage()<3&&t.order<65))
-            return new Reply(Answer.DEFER,0,"当地不稳，请准留守");
+            return new Reply(Answer.DEFER,0,StatusNote.of(StatusNote.Code.WRIT_UNREST_STAY));
         if(!insist&&action==FOCUS&&choice>Development.FARM.ordinal()&&t.local.grain<t.provision()&&n.mercy()>=3)
-            return new Reply(REVIEW,0,"存粮未足，请先务农");
-        return new Reply(ACCEPT,0,"愿遵王命");
+            return new Reply(REVIEW,0,StatusNote.of(StatusNote.Code.WRIT_GRAIN_TIGHT_FARM));
+        return new Reply(ACCEPT,0,StatusNote.of(StatusNote.Code.WRIT_READY_TO_OBEY));
     }
     void step(Expanse m,Town t){
         if(deciding()&&t.occupier==0&&m.rebelling()){close(m,t,"因叛乱撤回");return;}
@@ -108,7 +124,7 @@ public final class Writ {
         if(t.occupier==0&&m.rebelling()){close(m,t,"因叛乱撤回");return;}
         if(action==SUPPORT&&!other(m,t,choice)){close(m,t,"受援地已有安排");return;}
         var offer=response(m,t,insist);
-        reply=offer.answer();proposed=offer.amount();reason=offer.reason();
+        reply=offer.answer();proposed=offer.amount();setReason(offer.note());
         if(reply==DEFY){
             t.defiantUntil=m.turn+DAY;
             close(m,t,"公开抗命一日 · "+reason);return;

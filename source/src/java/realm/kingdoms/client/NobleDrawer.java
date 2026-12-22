@@ -64,17 +64,17 @@ final class NobleDrawer extends Screen {
     }
 
     private void decreeBtn(PoseStack g,Expanse m,int x,int y,int w,String label,Tone tone,Decree req){
-        String refusal=allowed()?req.refusal(m,house):ui("court.refuse");
+        String refusal=allowed()?Council.humanize(req.refusalNote(m,house)):ui("court.refuse");
         if(!refusal.isEmpty()){
             drawBtn(g,x,y,w,17,label,tone,false,null);
-            if(in(mx,my,x,y,w,17))tip=label+" · "+Council.humanize(refusal);
+            if(in(mx,my,x,y,w,17))tip=label+" · "+refusal;
             return;
         }
         boolean second=req.equals(pending);
         String text=second?ui("court.confirm")+" · "+label:label;
         drawBtn(g,x,y,w,17,text,tone,second,()->{
             var cur=Chronicle.current;
-            if(cur==null||!allowed()||!req.refusal(cur,house).isEmpty())return;
+            if(cur==null||!allowed()||!req.refusalNote(cur,house).isEmpty())return;
             if(second&&req.equals(pending)){
                 Chronicle.issue(req);
                 pending=null;pendingLabel="";confirm=0;
@@ -88,7 +88,7 @@ final class NobleDrawer extends Screen {
         boolean zh=RoyalText.words("1","0").equals("1");
         if(fief!=null&&fief.writ!=null&&fief.writ.state==Writ.State.PETITION){
             int stock=m.stores(fief).grain,need=fief.provision();
-            String reason=Council.humanize(fief.writ.reason);
+            String reason=Council.humanize(fief.writ.reasonNote());
             return zh
                 ? "「陛下，"+fief.name+"眼下存粮 "+stock+"（保底须留 "+need+"）。"+reason+"」"
                 : "\""+fief.name+" holds "+stock+" grain (reserve "+need+"). "+reason+"\"";
@@ -96,8 +96,8 @@ final class NobleDrawer extends Screen {
         var plea=fief==null?Petition.NONE:Petition.current(m,fief);
         if(fief!=null&&plea!=Petition.NONE){
             return zh
-                ? "「陛下，"+fief.name+"眼下遇到难处："+Council.humanize(plea.text)+"，请您定夺！」"
-                : "\""+fief.name+" needs your word: "+Council.humanize(plea.text)+"\"";
+                ? "「陛下，"+fief.name+"眼下遇到难处："+Council.humanize(plea)+"，请您定夺！」"
+                : "\""+fief.name+" needs your word: "+Council.humanize(plea)+"\"";
         }
         String motto=Crown.of(house).motto();
         if(house==Crown.HOME){
@@ -158,7 +158,7 @@ final class NobleDrawer extends Screen {
                 decreeBtn(g,m,18,122,96,ui("court.allow"),Tone.EMERALD,Decree.request(m,fief,ALLOW,0,0));
                 decreeBtn(g,m,118,122,96,ui("court.insist"),Tone.CRIMSON,Decree.request(m,fief,INSIST,0,0));
             }else if(plea!=Petition.NONE&&allowed()){
-                String offer=Council.humanize(plea.remedy(fief));
+                String offer=Council.humanize(plea.remedyNote(fief));
                 decreeBtn(g,m,18,122,112,ui("court.fields",offer),Tone.EMERALD,Decree.request(m,fief,GRANT,plea.ordinal(),0));
                 decreeBtn(g,m,134,122,80,ui("court.deny"),Tone.CRIMSON,Decree.request(m,fief,DENY,plea.ordinal(),0));
             }else{
@@ -254,7 +254,7 @@ final class NobleDrawer extends Screen {
         if(code==GLFW.GLFW_KEY_ESCAPE){onClose();return true;}
         if((code==GLFW.GLFW_KEY_ENTER||code==GLFW.GLFW_KEY_KP_ENTER)&&pending!=null&&allowed()){
             var cur=Chronicle.current;
-            if(cur!=null&&pending.refusal(cur,house).isEmpty())Chronicle.issue(pending);
+            if(cur!=null&&pending.refusalNote(cur,house).isEmpty())Chronicle.issue(pending);
             pending=null;pendingLabel="";confirm=0;turn();return true;
         }
         return super.keyPressed(code,scan,mods);

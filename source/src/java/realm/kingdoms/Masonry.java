@@ -187,7 +187,7 @@ final class Masonry {
         int cause=unknown?Expanse.UNCERTAIN:Expanse.PRIVATE;
         if(t.frozen&&why.equals(t.reason)&&t.hold==cause&&at.equals(new BlockPos(t.frozenX,t.frozenY,t.frozenZ)))return;
         boolean first=!t.frozen;
-        t.frozen=true;front.hold(t,cause);t.reason=why;t.frozenX=at.getX();t.frozenY=at.getY();t.frozenZ=at.getZ();
+        t.frozen=true;front.hold(t,cause);t.reason=why;t.reasonCode=StatusNote.fromLegacyFreezeReason(why).code();t.frozenX=at.getX();t.frozenY=at.getY();t.frozenZ=at.getZ();
         if(first)front.sim.note(t.occupier,-1,4,t,t.name+"因"+why+"保留现状");
         front.changed();
     }
@@ -274,7 +274,7 @@ final class Masonry {
         if(t.pinned&&!t.surveyed){
             if(now<review.getOrDefault(t.id,0L))return false;
             review.put(t.id,now+200);
-            t.frozen=false;t.reason="";return true;
+            t.frozen=false;t.reason="";t.reasonCode=null;return true;
         }
         if(!t.surveyed||t.base<0||t.made<0||t.made>=6||now<review.getOrDefault(t.id,0L))return false;
         review.put(t.id,now+40);
@@ -283,7 +283,7 @@ final class Masonry {
         var at=Charter.base(t).at(task.x(),task.y(),task.z());
         int status=place(t,task,at,true);
         if(status==STOP)return false;
-        t.frozen=false;t.reason="";t.frozenX=t.frozenY=t.frozenZ=0;
+        t.frozen=false;t.reason="";t.reasonCode=null;t.frozenX=t.frozenY=t.frozenZ=0;
         front.hold(t,status==WAIT?Expanse.OBSTRUCTED:Expanse.OPEN);
         front.sim.note(t.occupier,-1,1,t,t.name+"已复核现场，继续施工");
         front.changed();return true;

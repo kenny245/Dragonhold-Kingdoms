@@ -12,6 +12,7 @@ final class RoyalText {
     private static boolean chinese(){
         return Minecraft.getInstance().getLanguageManager().getSelected().getCode().startsWith("zh");
     }
+    static boolean english(){return !chinese();}
     static String words(String zh,String en){return chinese()?zh:en;}
     static String realm(int h){return AtlasNames.realm(h);}
     static String badge(int h){return AtlasNames.badge(h);}

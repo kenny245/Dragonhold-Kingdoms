@@ -56,7 +56,14 @@ public record Reputation(int current,int seat,String news,List<Row> rows){
         static Timers read(FriendlyByteBuf b){return new Timers(b.readVarLong()-1,b.readVarLong()-1);}
     }
     public record Row(int score,int debt,int loyalty,int deaths,boolean revolt,long stamp,
-                      String rank,String recent,String thanks,Timers timers,Recovery recovery,boolean pay,boolean coins,TradeStatus coinStatus,List<Entry> towns,List<String> history){}
+                      StatusNote.Rank rankCode,StatusNote.RowNote recentKind,String recentText,
+                      StatusNote.RowNote thanksKind,String thanksText,Timers timers,Recovery recovery,
+                      boolean pay,boolean coins,TradeStatus coinStatus,List<Entry> towns,List<String> history){
+        /** Legacy Chinese view kept for diagnostics and older tests. */
+        public String rank(){return StatusNote.rankServer(rankCode);}
+        public String recent(){return StatusNote.recent(recentKind,recentText,false);}
+        public String thanks(){return StatusNote.thanks(thanksKind,thanksText,false);}
+    }
     public enum Notice { REBELS, WARRANT, EXILE, REFUSAL, WATCH, DISCOUNT, OPEN, MESSENGER, ALARM, IDENTIFIED, INVESTIGATION }
     public record Entry(int key,int grade,String site,Notice notice,long seconds,long tradeSeconds,boolean letter,boolean sealed){
         public Entry{
@@ -103,7 +110,7 @@ public record Reputation(int current,int seat,String news,List<Row> rows){
         }
     }
     private static final SimpleChannel BUS=NetworkRegistry.newSimpleChannel(
-            ResourceLocation.tryParse(Kingdoms.ID+":accord"),()->"6","6"::equals,"6"::equals);
+            ResourceLocation.tryParse(Kingdoms.ID+":accord"),()->"7","7"::equals,"7"::equals);
     public static volatile Reputation currentBook;
     static void register(){
         BUS.registerMessage(0,Reputation.class,Reputation::write,Reputation::read,(report,ctx)->{
@@ -131,7 +138,9 @@ public record Reputation(int current,int seat,String news,List<Row> rows){
         for(var r:rows){
             b.writeByte(r.score);b.writeByte(r.debt);b.writeByte(r.loyalty);
             b.writeVarInt(r.deaths);b.writeBoolean(r.revolt);b.writeLong(r.stamp);
-            b.writeUtf(r.rank,32);b.writeUtf(r.recent,96);b.writeUtf(r.thanks,96);
+            b.writeByte(r.rankCode.ordinal());
+            b.writeByte(r.recentKind.ordinal());b.writeUtf(r.recentText,96);
+            b.writeByte(r.thanksKind.ordinal());b.writeUtf(r.thanksText,96);
             r.timers.write(b);r.recovery.write(b);
             b.writeBoolean(r.pay);b.writeBoolean(r.coins);b.writeByte(r.coinStatus.ordinal());b.writeByte(r.history.size());
             for(String line:r.history)b.writeUtf(line,96);
@@ -148,7 +157,12 @@ public record Reputation(int current,int seat,String news,List<Row> rows){
         for(int i=0;i<11;i++){
             int score=b.readByte(),debt=b.readUnsignedByte(),loyalty=b.readByte(),dead=b.readVarInt();
             boolean rebellion=b.readBoolean();long last=b.readLong();
-            String rank=b.readUtf(32),recent=b.readUtf(96),thanks=b.readUtf(96);
+            int rankCode=b.readUnsignedByte();
+            if(rankCode>=StatusNote.Rank.values().length)throw new IllegalArgumentException("Bad reputation rank");
+            int recentKind=b.readUnsignedByte();String recentText=b.readUtf(96);
+            int thanksKind=b.readUnsignedByte();String thanksText=b.readUtf(96);
+            if(recentKind>=StatusNote.RowNote.values().length||thanksKind>=StatusNote.RowNote.values().length)
+                throw new IllegalArgumentException("Bad reputation note kind");
             var timers=Timers.read(b);var recovery=Recovery.read(b);
             boolean ok=b.readBoolean(),coins=b.readBoolean();
             int reason=b.readUnsignedByte();
@@ -161,7 +175,9 @@ public record Reputation(int current,int seat,String news,List<Row> rows){
             if(count<0||count>Justice.LAST_SITE+1||count>b.readableBytes()/7)throw new IllegalArgumentException("Bad station count");
             var local=new ArrayList<Entry>();
             for(int k=0;k<count;k++)local.add(Entry.read(b));
-            rows.add(new Row(score,debt,loyalty,dead,rebellion,last,rank,recent,thanks,timers,recovery,ok,coins,TradeStatus.values()[reason],List.copyOf(local),List.copyOf(history)));
+            rows.add(new Row(score,debt,loyalty,dead,rebellion,last,StatusNote.Rank.values()[rankCode],
+                StatusNote.RowNote.values()[recentKind],recentText,StatusNote.RowNote.values()[thanksKind],thanksText,
+                timers,recovery,ok,coins,TradeStatus.values()[reason],List.copyOf(local),List.copyOf(history)));
         }
         if(b.isReadable())throw new IllegalArgumentException("Trailing personal report data");
         return new Reputation(h,here,news,List.copyOf(rows));
@@ -207,7 +223,7 @@ public record Reputation(int current,int seat,String news,List<Row> rows){
         boolean owner=Court.owner(player);
         List<Row> rows=new ArrayList<>();
         String news=c.book.bulletin;
-        if(news.isEmpty()||now-c.book.bulletinAt>3600)news="各国独立记案。按 R 返回图志。";
+        if(news.isEmpty()||now-c.book.bulletinAt>3600)news="";
         for(int h=0;h<11;h++){
             var f=c.law.peek(who,h);var towns=new ArrayList<Entry>();
             boolean payment=false,coins=false;
@@ -219,11 +235,13 @@ public record Reputation(int current,int seat,String news,List<Row> rows){
             boolean rebel=h==0&&c.rebellion();
             int worst=0;
             for(var t:towns)worst=Math.max(worst,t.grade());
-            String rank=rebel?"叛乱":debt>0?"通缉":worst>=EXPEL?"驱逐":worst>=REFUSE?"拒市":
-                    worst==OBSERVE?"警戒":score<0?"戒备":h==0&&owner?"君主":score>=50?"英雄":score>=20?"恩人":score>=10?"友善":"旅客";
-            String recent=f==null||f.cause.isEmpty()?"没有已确认的过错":f.where+" · "+f.cause;
-            if(debt>0&&!f.felony.isEmpty())recent=f.felony+" · 通缉中";
-            String thanks=f==null||f.grace.isEmpty()?"尚无救护记录":f.grace+" · 累计 "+f.goodDeeds+" 次";
+            StatusNote.Rank rank=rebel?StatusNote.Rank.REVOLT:debt>0?StatusNote.Rank.WANTED:worst>=EXPEL?StatusNote.Rank.EXILE:worst>=REFUSE?StatusNote.Rank.REFUSAL:
+                    worst==OBSERVE?StatusNote.Rank.WATCH:score<0?StatusNote.Rank.WARY:h==0&&owner?StatusNote.Rank.SOVEREIGN:score>=50?StatusNote.Rank.HERO:score>=20?StatusNote.Rank.PATRON:score>=10?StatusNote.Rank.FRIEND:StatusNote.Rank.TRAVELLER;
+            var recentKind=StatusNote.RowNote.NONE;String recentText="";
+            if(f!=null&&!f.cause.isEmpty()){recentKind=StatusNote.RowNote.TEXT;recentText=f.where+" · "+f.cause;}
+            if(debt>0&&!f.felony.isEmpty()){recentKind=StatusNote.RowNote.TEXT;recentText=f.felony+" · 通缉中";}
+            var thanksKind=StatusNote.RowNote.NONE;String thanksText="";
+            if(f!=null&&!f.grace.isEmpty()){thanksKind=StatusNote.RowNote.TEXT;thanksText=f.grace+" · 累计 "+f.goodDeeds+" 次";}
             Recovery recovery=new Recovery(Advice.HELP);
             if(h==0){
                 if(c.watch.frontier==null)recovery=new Recovery(Advice.INACTIVE);
@@ -235,19 +253,20 @@ public record Reputation(int current,int seat,String news,List<Row> rows){
             long runner=c.law.firstReport(who,h);
             var timers=new Timers(runner==Long.MAX_VALUE?-1:Recovery.seconds(runner,now),
                 h==0&&f!=null&&f.riotAt>now?Recovery.seconds(f.riotAt,now):-1);
-            if(timers.testimony>=0&&debt==0)rank="待报";
+            if(timers.testimony>=0&&debt==0)rank=StatusNote.Rank.PENDING;
             if(f!=null&&f.needsRelief(h,now)){
                 var decision=Court.canSettle(player,h)?c.payment(player,h):Court.Payment.denied(Advice.HOST);
                 payment=decision.allowed();coins=decision.coins();coinStatus=decision.coinStatus();
                 recovery=payment||coins?new Recovery(debt>0?Advice.COMPENSATE:Advice.DONATE):decision.advice();
             }
             if(h==Crown.WOLVES){
-                rank="敌对";recent="绯狼团主动劫掠，正当自卫不会获罪。";
-                thanks="绯狼团不接受赈济，也不参与诸国通缉。";
+                rank=StatusNote.Rank.HOSTILE;
+                recentKind=StatusNote.RowNote.WOLVES;recentText="";
+                thanksKind=StatusNote.RowNote.WOLVES;thanksText="";
                 recovery=new Recovery(Advice.WOLVES);
             }
             rows.add(new Row(score,debt,loyalty,f==null?0:f.dead,rebel,f==null?0:f.quoteStamp(),
-                    rank,recent,thanks,timers,recovery,payment,coins,coinStatus,List.copyOf(towns),f==null?List.of():List.copyOf(f.history)));
+                    rank,recentKind,recentText,thanksKind,thanksText,timers,recovery,payment,coins,coinStatus,List.copyOf(towns),f==null?List.of():List.copyOf(f.history)));
         }
         return new Reputation(here==null?-1:here.house(),here==null?-1:here.key(),news,List.copyOf(rows));
     }
