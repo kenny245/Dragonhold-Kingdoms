@@ -29,7 +29,8 @@ public final class ExpansionCodecChecks {
             }
             var entry=new Reputation.Entry(site,Justice.CLEAR,"橙湾",Reputation.Notice.OPEN,0,0,false,false);
             entry.write(b);same(entry,Reputation.Entry.read(b),b);
-            var row=new Reputation.Row(1,0,50,0,false,1,"","","",new Reputation.Timers(-1,-1),
+            var row=new Reputation.Row(1,0,50,0,false,1,StatusNote.Rank.TRAVELLER,
+                StatusNote.RowNote.NONE,"",StatusNote.RowNote.NONE,"",new Reputation.Timers(-1,-1),
                 new Reputation.Recovery(Reputation.Advice.TOWN,1),false,false,TradeStatus.OK,
                 Collections.nCopies(320,entry),List.of());
             var personal=new Reputation(0,site,"",Collections.nCopies(11,row));

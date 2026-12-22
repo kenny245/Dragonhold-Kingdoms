@@ -23,7 +23,10 @@ public enum Petition {
         return NONE;
     }
     boolean waive(Town t){return this==APPEAL&&t.accounts.owed>0;}
-    public String remedy(Town t){return waive(t)?"免欠粮 "+t.accounts.owed:"拨"+Accounts.GOODS[job]+" 20";}
+    public StatusNote remedyNote(Town t){
+        return waive(t)?StatusNote.of(StatusNote.Code.PETITION_WAIVE_DEBT,t.accounts.owed):StatusNote.of(StatusNote.Code.PETITION_SEND_GOODS,job,20);
+    }
+    public String remedy(Town t){return remedyNote(t).server();}
     void rule(Expanse m,Town t,boolean grant){
         var r=m.realms[t.occupier];var n=r.peers.find(t.lord);
         if(grant){

@@ -76,98 +76,12 @@ public final class Council extends Screen {
         if(peers.ruler!=0)return ui("court.rules",peers.find(peers.ruler).name());
         return peers.line.regent==0?ui("court.regency"):ui("court.regent",peers.find(peers.line.regent).name());
     }
-    // Translate server-side status reasons into natural human prose for both Chinese and English.
-    static String humanize(String s){
-        return switch(s){
-            case "人选不在本国名册"->RoyalText.words("这位不在本国名册里","Not on this roster");
-            case "已在位"->RoyalText.words("已经在位了","Already reigning");
-            case "忠诚不足 30"->RoyalText.words("忠诚太低（需要至少 30）","Loyalty below 30");
-            case "仍在公开抗命"->RoyalText.words("正在抗命中，无法指定","Still in open defiance");
-            case "继承名册有变"->RoyalText.words("王廷人员有变动，请重新查看","Succession roster changed");
-            case "当前无权指定"->RoyalText.words("只有本国国王能指定继承人","Cannot name an heir now");
-            case "已是当前指定"->RoyalText.words("已经是当前继承人了","Already designated");
-            case "限本国已落营边镇"->RoyalText.words("得先在地图上建成边镇才行","Requires a settled town");
-            case "情形有变，请重新核对"->RoyalText.words("领地情况刚变了，请再点一次确认","Conditions changed. Review again");
-            case "无效的调拨额"->RoyalText.words("调拨数量不对","Invalid supply amount");
-            case "直辖地材料已由王库负担"->RoyalText.words("国王直管领地直接花国库，不用额外拨木材石料","Crown already funds direct towns");
-            case "已有救济在途"->RoyalText.words("上一批救济已经在路上了","Relief is already en route");
-            case "王库不足"->RoyalText.words("国库里存货不够","Insufficient royal stores");
-            case "无在途救济"->RoyalText.words("当前没有在路上的救济车队","No relief en route");
-            case "援粮由友邻承运"->RoyalText.words("这批援粮是邻镇发出的","Another town is carrying this grain");
-            case "王库无处收回余货"->RoyalText.words("国库装不下了，暂时收不回来","Royal stores are full");
-            case "请愿已变，毋须复议"->RoyalText.words("对方请愿已经解决了","The petition has already changed");
-            case "直辖地不纳贡"->RoyalText.words("这是你直管的城，不用自己给自己交税","Direct towns owe no tribute");
-            case "请先裁定当前征令"->RoyalText.words("先批复手里那封征粮回信吧","Resolve the open levy first");
-            case "已免征"->RoyalText.words("已经免过税了","Already exempt");
-            case "无应征粮"->RoyalText.words("眼下不欠粮","No grain due");
-            case "叛乱中，暂缓征调"->RoyalText.words("正在平叛中，暂时不能征调","Suspended during revolt");
-            case "无效的征粮额"->RoyalText.words("征粮数额不对","Invalid levy");
-            case "当前定额"->RoyalText.words("已经是这个税率了","Already at this rate");
-            case "叛乱中，暂缓任免"->RoyalText.words("正在平叛中，暂缓任免领主","Appointments paused during revolt");
-            case "当前已在任"->RoyalText.words("已经在管这座城了","Already governing here");
-            case "须选本国无封地的候选人"->RoyalText.words("请选一位还没分封领地的将领","Choose a candidate without a fief");
-            case "王库不足以承担首次拨款"->RoyalText.words("国库物资不够给新领主发启动资金","Not enough stores for startup grant");
-            case "余资归王库，溢出暂存本地"->RoyalText.words("收回后余粮归国库，装不下的留在城里","Surplus returns to Crown; extra stays local");
-            case "沿用地方库存，不再拨款"->RoyalText.words("换任直接接手城里现存物资，不花国库钱","Keeps local stores; no extra grant");
-            case "余资归王库，溢出暂存本地。撤换将损 12 民心"->RoyalText.words("收回后余资归国库，但撤换爱戴的领主会掉 12 民心","Returns surplus, but replacing costs 12 morale");
-            case "沿用地方库存，不再拨款。撤换将损 12 民心"->RoyalText.words("沿用地方库存，但撤换爱戴的领主会掉 12 民心","Keeps local stores; replacing costs 12 morale");
-            case "拨粮 20"->RoyalText.words("送 20 粮食","Send 20 grain");
-            case "拨木 20"->RoyalText.words("送 20 木材","Send 20 wood");
-            case "拨石 20"->RoyalText.words("送 20 石料","Send 20 stone");
-            case "请愿已经失效"->RoyalText.words("这份请愿已经过期了","Petition expired");
-            case "上一道王令尚未结案"->RoyalText.words("先等上一道命令办完吧","Wait for the current order to finish");
-            case "叛乱中暂缓发令"->RoyalText.words("正在平叛中，先稳住局面再发令","Orders paused during revolt");
-            case "仅向封地征粮 50"->RoyalText.words("只能向分封出去的领主征粮 50","Only fiefs can be levied 50 grain");
-            case "请先处理原欠与在途贡赋"->RoyalText.words("先结清之前的欠粮或等在途粮车送到","Wait for current tribute first");
-            case "仍在免征期"->RoyalText.words("这座城还在免税期内","Town is currently tax-exempt");
-            case "需另一座可接收救济的本国边镇"->RoyalText.words("需要选另一座能收粮的本国城镇","Choose another town to receive aid");
-            case "每次限一岗"->RoyalText.words("每次只能抽调一处岗哨","One post at a time");
-            case "已有服役者"->RoyalText.words("已经抽调过一队人马在王城值守了","A guard is already serving");
-            case "需先实地建成岗哨"->RoyalText.words("得先实地建起岗哨才能抽调守卫","Build a guard post on site first");
-            case "围城中不得调离"->RoyalText.words("城池正在被围攻，守军走不开","Cannot leave during a siege");
-            case "未知发展方向"->RoyalText.words("发展方向不对","Unknown priority");
-            case "无效王令"->RoyalText.words("这道命令当前用不了","Invalid order");
-            case "遵命"->RoyalText.words("愿意遵命","Agreed");
-            case "部分履行"->RoyalText.words("请求少交一点","Partial offer");
-            case "请缓征"->RoyalText.words("请求宽限几日","Asks to defer");
-            case "请重议"->RoyalText.words("请求重新商议","Asks to review");
-            case "拒绝"->RoyalText.words("婉言谢绝","Refused");
-            case "公开抗命"->RoyalText.words("公然抗命","Open defiance");
-            case "不再信任王室，不肯交出余量"->RoyalText.words("对你心存疑虑，不愿交出余粮","No longer trusts the Crown");
-            case "民心与忠诚不足，拒绝出资"->RoyalText.words("城里民心与忠诚太低，拒绝交粮","Low morale and loyalty");
-            case "留足生计后仍有余量"->RoyalText.words("留够百姓口粮后还有余粮可交","Has grain to spare after rations");
-            case "仓中已空，请待下次收成"->RoyalText.words("粮仓见底了，等下次收成再说","Granary is empty until harvest");
-            case "自治"->RoyalText.words("自由发展","Auto");
-            case "务农"->RoyalText.words("重点种田","Farm");
-            case "通商"->RoyalText.words("重点通商","Trade");
-            case "防务"->RoyalText.words("加强城防","Defend");
-            case "城里安稳，眼下没有急事"->RoyalText.words("城里一切安稳，眼下没有急事","All quiet — no petitions");
-            case "镇民申诉 · 征粮已影响口粮"->RoyalText.words("百姓告状：征粮太重，快吃不上饭了","Townsfolk appeal: levy cut into rations");
-            case "缺粮，请求赈济"->RoyalText.words("城里缺粮，请求王城拉一把","Short on food — asking for grain");
-            case "工程缺木，请求调拨"->RoyalText.words("建城缺木头，请求调拨一批","Short on timber for building");
-            case "工程缺石，请求调拨"->RoyalText.words("建城缺石料，请求调拨一批","Short on stone for building");
-            case "工地暂停"->RoyalText.words("工地暂停施工","Work halted");
-            case "粮仓不足"->RoyalText.words("粮仓快装满了","Granary full");
-            case "金库不足"->RoyalText.words("金库快装满了","Treasury full");
-            case "民心已满"->RoyalText.words("百姓民心已满","Morale at maximum");
-            case "须先建成农庄"->RoyalText.words("得先升到「农庄」再说","Upgrade to Farm first");
-            case "须先建成村镇"->RoyalText.words("得先升到「村镇」再说","Upgrade to Town first");
-            case "须先建成关寨"->RoyalText.words("得先升到「关寨」再说","Upgrade to Fort first");
-            case "需木 4"->RoyalText.words("需要 4 份木材","Needs 4 wood");
-            case "须备粮 10"->RoyalText.words("至少要备 10 份粮食","Needs 10 grain");
-            case "需木石各 4"->RoyalText.words("需要木材和石料各 4 份","Needs 4 wood & 4 stone");
-            case "下一轮送达"->RoyalText.words("下一轮就会送到","Arrives next watch");
-            case "王室直辖"->RoyalText.words("国王直管","Direct rule");
-            case "愿遵王命"->RoyalText.words("愿意听从调遣","Ready to obey");
-            case "王室无信，难再听令"->RoyalText.words("对你已失去信任，不愿听令","Lost trust in the Crown");
-            case "当地不稳，请准留守"->RoyalText.words("城里不太平，请求留守本地","Unrest at home — asks to stay");
-            case "存粮未足，请先务农"->RoyalText.words("存粮不够，得先种田稳住口粮","Grain is tight — farm first");
-            case "应召者阵亡 · 原岗待补"->RoyalText.words("来援的守卫阵亡了，原岗空缺","Guard fell in battle; post vacant");
-            case "役毕，待回原岗"->RoyalText.words("值守期满，正在回程","Duty done; heading home");
-            default->s;
-        };
-    }
-    private String label(String s){return humanize(s);}
+    // Render typed server status codes in natural Chinese or English. No raw-string matching.
+    static String humanize(StatusNote note){return note.render(RoyalText.english());}
+    static String humanize(Peerage.Answer answer){return StatusNote.answer(answer,RoyalText.english());}
+    static String humanize(Development development){return StatusNote.development(development,RoyalText.english());}
+    static String humanize(Petition petition){return StatusNote.petition(petition,RoyalText.english());}
+    static String humanize(Justice.Rule rule){return StatusNote.rule(rule,RoyalText.english());}
     private void line(GuiGraphics g,String s,int x,int y,int w,int color){ink.left(g,s,x,y,w,color);}
     private void button(GuiGraphics g,int x,int y,int w,String text,boolean selected,Runnable click){
         button(g,x,y,w,text,OakTheme.Tone.OAK,selected,click);
@@ -265,8 +179,8 @@ public final class Council extends Screen {
             if(selected.id!=peers.ruler&&seatTown!=null){
                 int stock=m.stores(seatTown).grain;
                 var reply=selected.answer(LEVY,stock,seatTown.provision(),seatTown.order,0,false);
-                line(g,ui("court.trial",LEVY,label(reply.answer().label),label(reply.reason())),212,228,254,OakTheme.INK);
-                if(in(mx,my,212,225,254,16))tip=ui("court.trial.tip",seatTown.name,stock)+"\n"+label(reply.reason());
+                line(g,ui("court.trial",LEVY,humanize(reply.answer()),humanize(reply.note())),212,228,254,OakTheme.INK);
+                if(in(mx,my,212,225,254,16))tip=ui("court.trial.tip",seatTown.name,stock)+"\n"+humanize(reply.note());
             }else line(g,ui("court.duties"),212,228,254,OakTheme.INK_SOFT);
         }
     }
@@ -277,20 +191,20 @@ public final class Council extends Screen {
         line(g,ui("court.heir",who),208,86,260,OakTheme.INK_GOLD);
         int i=0;
         for(var n:peers.members)if(n.id!=peers.ruler){
-            String reason=Succession.ineligible(m,house,n.id);
+            var reason=Succession.ineligibleNote(m,house,n.id);
             int x=208+(i%3)*88,y=101+(i/3)*19;i++;
             button(g,x,y,84,n.name()+(reason.isEmpty()?"":" ×"),OakTheme.Tone.CREAM,person==n.id,()->{person=n.id;pending=null;});
-            if(in(mx,my,x,y,84,16))tip=office(m,n)+" · "+attitude(n)+"\n"+(reason.isEmpty()?ui("court.eligible"):label(reason));
+            if(in(mx,my,x,y,84,16))tip=office(m,n)+" · "+attitude(n)+"\n"+(reason.isEmpty()?ui("court.eligible"):humanize(reason));
         }
         if(peers.find(person)==null||person==peers.ruler)person=history.heir;
-        String qualification=person==0?ui("court.select"):Succession.ineligible(m,house,person);
-        line(g,qualification.isEmpty()?ui("court.eligible")+" · "+peers.find(person).name():label(qualification),208,146,260,
+        var qualification=person==0?StatusNote.EMPTY:Succession.ineligibleNote(m,house,person);
+        line(g,qualification.isEmpty()?ui("court.eligible")+" · "+peers.find(person).name():humanize(qualification),208,146,260,
             qualification.isEmpty()?OakTheme.INK_EMERALD:OakTheme.INK_SOFT);
         if(allowed()){
             var select=Decree.designate(m,house,person);
-            command(g,208,161,126,ui("court.nominate"),OakTheme.Tone.EMERALD,select,person==0?ui("court.select"):select.refusal(m,house));
+            command(g,208,161,126,ui("court.nominate"),OakTheme.Tone.EMERALD,select,person==0?ui("court.select"):humanize(select.refusalNote(m,house)));
             var revoke=Decree.designate(m,house,0);
-            command(g,342,161,126,ui("court.revoke"),OakTheme.Tone.OAK,revoke,revoke.refusal(m,house));
+            command(g,342,161,126,ui("court.revoke"),OakTheme.Tone.OAK,revoke,humanize(revoke.refusalNote(m,house)));
         }else line(g,ui("court.vote"),208,164,260,OakTheme.INK_MUTE);
         line(g,history.report.isEmpty()?ui("court.no.change"):history.report,208,186,260,OakTheme.INK);
         line(g,ui("court.qualify"),208,202,260,OakTheme.INK_SOFT);
@@ -299,7 +213,7 @@ public final class Council extends Screen {
     }
     private String terms(Expanse m,Expanse.Town t,int who){
         return t.lord==0?ui("court.endow",Manors.endowment(t,1),Manors.endowment(t,2),Manors.endowment(t,3)):
-            label(Manors.terms(m,t,who));
+            humanize(Manors.termsNote(m,t,who));
     }
     private Review review(Expanse m,Decree request,String caption){
         var t=m.town(request.town());
@@ -327,7 +241,7 @@ public final class Council extends Screen {
     private void command(GuiGraphics g,int x,int y,int w,String label,OakTheme.Tone tone,Decree request,String reason){
         if(!reason.isEmpty()){
             button(g,x,y,w,label,tone,false,null);
-            if(in(mx,my,x,y,w,16))tip=label+" · "+label(reason);
+            if(in(mx,my,x,y,w,16))tip=label+" · "+reason;
             return;
         }
         var report=Chronicle.current;
@@ -345,7 +259,7 @@ public final class Council extends Screen {
     }
     private void order(GuiGraphics g,int x,int y,int w,String label,OakTheme.Tone tone,Expanse m,Expanse.Town t,Decree.Action act,int choice,int amount){
         var request=Decree.request(m,t,act,choice,amount);
-        command(g,x,y,w,label,tone,request,allowed()?request.refusal(m,house):ui("court.refuse"));
+        command(g,x,y,w,label,tone,request,allowed()?humanize(request.refusalNote(m,house)):ui("court.refuse"));
     }
     private void manor(GuiGraphics g,Expanse m,Expanse.Town t){
         OakTheme.card(g,205,83,268,61,OakTheme.VELLUM_CARD,OakTheme.BORDER_WARM);
@@ -368,7 +282,7 @@ public final class Council extends Screen {
         int who=pending!=null&&pending.request.town()==t.id?pending.request.choice():candidate==null?0:person;
         line(g,terms(m,t,who),208,207,260,Manors.popular(m,t)?OakTheme.INK_CRIMSON:OakTheme.INK_SOFT);
         command(g,208,228,126,ui(t.lord==0?"court.grant":"court.replace"),OakTheme.Tone.EMERALD,Decree.request(m,t,APPOINT,person,0),
-                candidate==null?ui("court.select"):Manors.refusal(m,house,t,person));
+                candidate==null?ui("court.select"):humanize(Manors.refusalNote(m,house,t,person)));
         if(t.lord!=0)order(g,342,228,126,ui("court.reclaim"),OakTheme.Tone.CRIMSON,m,t,APPOINT,0,0);
     }
     private String endpoint(Expanse m,Accounts.Shipment s,int town){
@@ -417,14 +331,14 @@ public final class Council extends Screen {
             case DEMAND->ui("court.demand",w.amount);
             case SUPPORT->ui("court.support",w.amount)+" → "+m.town(w.choice).name;
             case CALL->ui("court.call");
-            case FOCUS->label(Development.values()[w.choice].label);
+            case FOCUS->humanize(Development.values()[w.choice]);
             default->w.subject(m);
         };
-        return subject+" · "+ui("court.writ."+w.state)+(w.reply==null?"":" · "+label(w.reply.label));
+        return subject+" · "+ui("court.writ."+w.state)+(w.reply==null?"":" · "+humanize(w.reply));
     }
     private String service(Expanse m,Service s){
         if(s==null)return ui("court.duty");
-        if(s.lost||!s.away)return label(s.status(m.turn));
+        if(s.lost||!s.away)return humanize(s.statusNote(m.turn));
         return ui("court.officer",s.post+1)+" · "+(m.turn<s.until?ui("turns",s.until-m.turn):ui("court.wait"));
     }
     private void orders(GuiGraphics g,Expanse m,Expanse.Town t){
@@ -435,7 +349,7 @@ public final class Council extends Screen {
         String brief=w==null?ui("court.idle"):summary(m,w);
         if(m.turn<t.defiantUntil)brief+=" · "+ui("court.defy",t.defiantUntil-m.turn);
         line(g,t.name+" · "+brief,209,86,260,hearing?OakTheme.INK_CRIMSON:OakTheme.INK_GOLD);
-        line(g,w==null?ui("court.delivery"):(w.reply==null?"":ui("court.reply")+" · ")+label(w.reason),209,99,260,OakTheme.INK);
+        line(g,w==null?ui("court.delivery"):(w.reply==null?"":ui("court.reply")+" · ")+humanize(w.reasonNote()),209,99,260,OakTheme.INK);
         String progress=w==null?ui("court.options"):w.progress();
         if(w!=null&&w.state==Writ.State.ROAD)progress=ui("court.incoming",w.completed,w.proposed)+" · "+w.result;
         line(g,progress,209,111,260,hearing?OakTheme.INK_CRIMSON:OakTheme.INK_EMERALD);
@@ -456,18 +370,19 @@ public final class Council extends Screen {
             }
         }
         int i=0;
-        for(var d:Development.values())order(g,208+i++*66,146,62,label(d.label),OakTheme.Tone.CREAM,m,t,FOCUS,d.ordinal(),0);
+        for(var d:Development.values())order(g,208+i++*66,146,62,humanize(d),OakTheme.Tone.CREAM,m,t,FOCUS,d.ordinal(),0);
         var job=t.focus==Development.AUTO?t.project:t.focus;
-        String held=job.obstacle(m,t);
-        line(g,label(t.focus.label)+" · "+(job==Development.AUTO?ui("court.daily"):label(job.label)+" "+t.progressLocal+"/3")+
-            "  "+(held.isEmpty()?t.lastJob:label(held)),208,166,260,OakTheme.INK_SOFT);
+        var held=job.obstacleNote(m,t);
+        line(g,humanize(t.focus)+" · "+(job==Development.AUTO?ui("court.daily"):humanize(job)+" "+t.progressLocal+"/3")+
+            "  "+(held.isEmpty()?t.lastJob:humanize(held)),208,166,260,OakTheme.INK_SOFT);
         var plea=Petition.current(m,t);
         String source=plea==Petition.APPEAL||plea==Petition.NONE?"":ui(t.lord==0?"court.people":"court.noble")+" · ";
-        String request=hearing&&plea==Petition.NONE?ui("court.other"):source+label(plea.text);
+        String request=hearing&&plea==Petition.NONE?ui("court.other"):source+humanize(plea);
         line(g,request+"   "+ui("court.reserve",m.stores(t).grain,t.provision()),208,181,260,plea==Petition.NONE?OakTheme.INK_MUTE:OakTheme.INK_CRIMSON);
         if(plea!=Petition.NONE){
-            String remedy=plea.remedy(t);
-            String offer=remedy.equals("免欠粮 "+t.accounts.owed)?RoyalText.words(remedy,"Forgive "+t.accounts.owed+" grain"):label(remedy);
+            var remedy=plea.remedyNote(t);
+            String offer=remedy.code()==StatusNote.Code.PETITION_WAIVE_DEBT
+                ? RoyalText.words(remedy.server(),"Forgive "+remedy.a()+" grain"):humanize(remedy);
             order(g,208,195,126,ui("court.fields",offer),OakTheme.Tone.EMERALD,m,t,GRANT,plea.ordinal(),0);
             order(g,342,195,126,ui("court.deny"),OakTheme.Tone.CRIMSON,m,t,DENY,plea.ordinal(),0);
         }else line(g,ui("court.review"),208,199,260,OakTheme.INK_MUTE);

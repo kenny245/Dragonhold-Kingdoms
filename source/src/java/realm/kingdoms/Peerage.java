@@ -63,7 +63,10 @@ public final class Peerage {
         public final String label;
         Answer(String label){this.label=label;}
     }
-    public record Reply(Answer answer,int amount,String reason){}
+    public record Reply(Answer answer,int amount,StatusNote note){
+        public Reply(Answer answer,int amount,String reason){this(answer,amount,StatusNote.legacyText(reason));}
+        public String reason(){return note.server();}
+    }
 
     static String nameOf(int id){
         int i=id/8-1;
@@ -141,19 +144,18 @@ public final class Peerage {
             int free=Math.max(0,stock-reserve);
             int goodwill=(loyalty+trust)/2+affinity(neighbour)+(order-60)/4;
             int resolve=goodwill+honour()*3-ambition()*2-greed()*3+fear/(1+courage());
-            String needs="当时存粮 "+stock+"，须留 "+reserve;
             if(insist&&resolve<28&&courage()>=3)
-                return new Reply(Answer.DEFY,0,"宁失王宠也要守住本地，"+needs);
-            if(resolve<25)return new Reply(Answer.REFUSE,0,trust<40?"不再信任王室，不肯交出余量":"民心与忠诚不足，拒绝出资");
+                return new Reply(Answer.DEFY,0,StatusNote.of(StatusNote.Code.REPLY_DEFY_LOCAL,stock,reserve));
+            if(resolve<25)return new Reply(Answer.REFUSE,0,StatusNote.of(trust<40?StatusNote.Code.REPLY_NO_TRUST:StatusNote.Code.REPLY_LOW_MORALE_LOYALTY));
             if(free>=demand)
-                return new Reply(Answer.ACCEPT,demand,neighbour>0&&affinity(neighbour)>0?"友邻有难，愿以余粮相助":"留足生计后仍有余量");
-            if(stock==0)return new Reply(Answer.DEFER,0,"仓中已空，请待下次收成");
+                return new Reply(Answer.ACCEPT,demand,StatusNote.of(neighbour>0&&affinity(neighbour)>0?StatusNote.Code.REPLY_HELP_NEIGHBOUR:StatusNote.Code.REPLY_SPARE_AFTER_RATIONS));
+            if(stock==0)return new Reply(Answer.DEFER,0,StatusNote.of(StatusNote.Code.REPLY_GRANARY_EMPTY));
             if(insist&&stock>=demand&&resolve+fear/2>=34+mercy()*3)
-                return new Reply(Answer.ACCEPT,demand,(fear>trust?"畏惧惩处":"服从王命")+"，将动用口粮");
+                return new Reply(Answer.ACCEPT,demand,StatusNote.of(fear>trust?StatusNote.Code.REPLY_FEAR_RATIONS:StatusNote.Code.REPLY_OBEY_RATIONS));
             if(trust<40||resolve<36+mercy()*4)
-                return new Reply(Answer.REVIEW,0,(trust<40?"难信王室承诺。":"优先保全民生，请重议。")+needs);
-            if(free==0)return new Reply(Answer.DEFER,0,needs+"，请求延期");
-            return new Reply(Answer.PART,free,needs+"，先交 "+free+"，余 "+(demand-free)+" 请延期");
+                return new Reply(Answer.REVIEW,0,StatusNote.of(trust<40?StatusNote.Code.REPLY_DOUBT_PROMISE:StatusNote.Code.REPLY_PROTECT_PEOPLE,stock,reserve));
+            if(free==0)return new Reply(Answer.DEFER,0,StatusNote.of(StatusNote.Code.REPLY_DEFER_STOCK,stock,reserve));
+            return new Reply(Answer.PART,free,StatusNote.of(StatusNote.Code.REPLY_PARTIAL_STOCK,stock,reserve,free,demand-free));
         }
         boolean valid(){
             if(!Float.isFinite(health)||health<=0||health>20||memories.size()>4||

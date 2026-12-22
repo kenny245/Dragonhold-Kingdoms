@@ -19,7 +19,7 @@ with tempfile.TemporaryDirectory(dir=QA) as work:
     for name in ('crowns.json','northwind.tsv','surveys.bin'):
         (data/name).write_bytes(at(controls,assets+name))
     files=[logic/'OldBehaviour.java',ROOT/'tests/p5/CaptureSieges.java']
-    types=('Justice Crown Survey LandGrid Geography Convoys Outworks Expanse Mandate Peerage '
+    types=('Justice Crown Survey LandGrid Geography Convoys Outworks Expanse Mandate Peerage StatusNote '
            'Manors Accounts Decree Writ Development Petition Service Succession Annals Diplomacy')
     for name in types.split():
         path=tmp/(name+'.java');path.write_bytes(at(controls,java+path.name));files.append(path)

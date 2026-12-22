@@ -338,15 +338,28 @@ public final class Justice {
         }
         return dirty;
     }
+    public enum Rule { REVOLT, NEAR_REVOLT, GUARD_DEFIANCE, TEAMS_HALTED, FOLKS_LEAVING, UNREST, UNITED, STABLE }
+    public static Rule ruleCode(int value,boolean rebel){
+        if(rebel)return Rule.REVOLT;
+        if(value<=12)return Rule.NEAR_REVOLT;
+        if(value<22)return Rule.GUARD_DEFIANCE;
+        if(Mandate.assess(value,false)==Mandate.LOW_MORALE)return Rule.TEAMS_HALTED;
+        if(value<42)return Rule.FOLKS_LEAVING;
+        if(value<55)return Rule.UNREST;
+        if(value>=85)return Rule.UNITED;
+        return Rule.STABLE;
+    }
     public static String rule(int value,boolean rebel){
-        if(rebel)return "叛乱";
-        if(value<=12)return "濒临叛乱";
-        if(value<22)return "禁卫抗命";
-        if(Mandate.assess(value,false)==Mandate.LOW_MORALE)return "拒绝出征";
-        if(value<42)return "居民出走";
-        if(value<55)return "民心不安";
-        if(value>=85)return "万众一心";
-        return "安定";
+        return switch(ruleCode(value,rebel)){
+            case REVOLT->"叛乱";
+            case NEAR_REVOLT->"濒临叛乱";
+            case GUARD_DEFIANCE->"禁卫抗命";
+            case TEAMS_HALTED->"拒绝出征";
+            case FOLKS_LEAVING->"居民出走";
+            case UNREST->"民心不安";
+            case UNITED->"万众一心";
+            case STABLE->"安定";
+        };
     }
     private static void loyalty(UUID who,File f,int delta,long now,Sink sink){
         String before=rule(f.loyalty,f.revolt);

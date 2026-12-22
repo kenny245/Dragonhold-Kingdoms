@@ -17,22 +17,25 @@ public enum Development {
         if(t.local.treasury<20+10*n.greed()&&t.local.grain>t.provision()+6&&t.facilities()>=4)return TRADE;
         return AUTO;
     }
-    public String obstacle(Expanse m,Town t){
-        if(this==AUTO)return "";
-        if(t.facilities()<rank)return "须先建成"+Expanse.label(rank);
-        if(t.expansionPaused()||m.contest(t.id)!=null||t.occupier==0&&m.rebelling())return "工地暂停";
+    public StatusNote obstacleNote(Expanse m,Town t){
+        if(this==AUTO)return StatusNote.EMPTY;
+        if(t.facilities()<rank)return StatusNote.of(StatusNote.Code.DEV_NEEDS_RANK,rank);
+        if(t.expansionPaused()||m.contest(t.id)!=null||t.occupier==0&&m.rebelling())return StatusNote.of(StatusNote.Code.DEV_WORK_HALTED);
         var s=m.stores(t);
         return switch(this){
-            case FARM->s.room(1)<1?"粮仓不足":"";
-            case TRADE->s.grain<10?"须备粮 10":s.room(4)<6?"金库不足":"";
-            case DEFENCE->t.order>=100?"民心已满":s.wood<4||s.stone<4?"需木石各 4":"";
-            default->"";
+            case FARM->s.room(1)<1?StatusNote.of(StatusNote.Code.DEV_GRANARY_FULL):StatusNote.EMPTY;
+            case TRADE->s.grain<10?StatusNote.of(StatusNote.Code.DEV_NEEDS_GRAIN,10):s.room(4)<6?StatusNote.of(StatusNote.Code.DEV_TREASURY_FULL):StatusNote.EMPTY;
+            case DEFENCE->t.order>=100?StatusNote.of(StatusNote.Code.DEV_MORALE_MAX):s.wood<4||s.stone<4?StatusNote.of(StatusNote.Code.DEV_NEEDS_WOOD_STONE,4):StatusNote.EMPTY;
+            default->StatusNote.EMPTY;
         };
+    }
+    public String obstacle(Expanse m,Town t){
+        return obstacleNote(m,t).server();
     }
     static void work(Expanse m,Town t){
         var job=choose(m,t);
         if(t.project!=job){t.project=job;t.progressLocal=0;}
-        if(job==AUTO||!job.obstacle(m,t).isEmpty()||++t.progressLocal<3)return;
+        if(job==AUTO||!job.obstacleNote(m,t).isEmpty()||++t.progressLocal<3)return;
         var s=m.stores(t);
         switch(job){
             case FARM->t.lastJob="优先采收，按入仓计粮";

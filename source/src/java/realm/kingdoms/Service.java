@@ -14,10 +14,14 @@ public final class Service {
     Service(int post,int role,int until,UUID person,float health){
         this.post=post;this.role=role;this.until=until;this.person=person;this.health=health;
     }
+    public StatusNote statusNote(int turn){
+        if(lost)return StatusNote.of(StatusNote.Code.SERVICE_LOST);
+        if(!away)return StatusNote.of(StatusNote.Code.SERVICE_RETURNING);
+        if(turn<until)return StatusNote.of(StatusNote.Code.SERVICE_SERVING_TURNS,post+1,until-turn);
+        return StatusNote.of(StatusNote.Code.SERVICE_SERVING_SIEGE,post+1);
+    }
     public String status(int turn){
-        if(lost)return "应召者阵亡 · 原岗待补";
-        if(!away)return "役毕，待回原岗";
-        return "第 "+(post+1)+" 岗应召 · "+(turn<until?"余 "+(until-turn)+" 轮":"待解围归队");
+        return statusNote(turn).server();
     }
     void step(Expanse m,Town t){
         if(!away||m.turn<until||m.contest(t.id)!=null)return;

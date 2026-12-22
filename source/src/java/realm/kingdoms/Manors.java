@@ -15,23 +15,31 @@ public final class Manors {
         var n=m.realms[t.occupier].peers.find(t.lord);
         return n.mercy()+n.honour()>=6;
     }
+    public static StatusNote termsNote(Expanse m,Town t,int nominee){
+        if(t.lord==0)return StatusNote.of(StatusNote.Code.MANOR_TERMS_ENDOW,endowment(t,1),endowment(t,2),endowment(t,3));
+        boolean protest=popular(m,t);
+        if(nominee==0)return protest?StatusNote.of(StatusNote.Code.MANOR_TERMS_REVERT_PROTEST,12):StatusNote.of(StatusNote.Code.MANOR_TERMS_REVERT);
+        return protest?StatusNote.of(StatusNote.Code.MANOR_TERMS_KEEP_LOCAL_PROTEST,12):StatusNote.of(StatusNote.Code.MANOR_TERMS_KEEP_LOCAL);
+    }
     public static String terms(Expanse m,Town t,int nominee){
-        if(t.lord==0)return "拨粮 "+endowment(t,1)+" 木 "+endowment(t,2)+" 石 "+endowment(t,3)+"，此后地方自理";
-        return (nominee==0?"余资归王库，溢出暂存本地":"沿用地方库存，不再拨款")+(popular(m,t)?"。撤换将损 12 民心":"");
+        return termsNote(m,t,nominee).server();
+    }
+    public static StatusNote refusalNote(Expanse m,int house,Town t,int nominee){
+        if(t==null||m.town(t.id)!=t||t.occupier!=house||t.stage<1)return StatusNote.of(StatusNote.Code.DECREE_SETTLED_TOWN_REQUIRED);
+        if(house==0&&m.rebelling())return StatusNote.of(StatusNote.Code.MANOR_APPOINT_PAUSED_REVOLT);
+        if(t.lord==nominee)return StatusNote.of(StatusNote.Code.MANOR_ALREADY_GOVERNING);
+        if(nominee==0)return StatusNote.EMPTY;
+        if(t.lord==0&&t.surveyed&&t.made<2)return StatusNote.of(StatusNote.Code.MANOR_BUILD_FARM_FIRST);
+        if(!m.candidate(house,nominee))return StatusNote.of(StatusNote.Code.MANOR_CANDIDATE_WITHOUT_FIEF);
+        if(t.lord==0)for(int job=1;job<=3;job++)
+            if(m.realms[house].amount(job)<endowment(t,job))return StatusNote.of(StatusNote.Code.MANOR_INSUFFICIENT_STARTUP);
+        return StatusNote.EMPTY;
     }
     public static String refusal(Expanse m,int house,Town t,int nominee){
-        if(t==null||m.town(t.id)!=t||t.occupier!=house||t.stage<1)return "限本国已落营边镇";
-        if(house==0&&m.rebelling())return "叛乱中，暂缓任免";
-        if(t.lord==nominee)return "当前已在任";
-        if(nominee==0)return "";
-        if(t.lord==0&&t.surveyed&&t.made<2)return "先建成灌溉田庄，营地暂由王库供养";
-        if(!m.candidate(house,nominee))return "须选本国无封地的候选人";
-        if(t.lord==0)for(int job=1;job<=3;job++)
-            if(m.realms[house].amount(job)<endowment(t,job))return "王库不足以承担首次拨款";
-        return "";
+        return refusalNote(m,house,t,nominee).server();
     }
     static boolean appoint(Expanse m,int house,Town t,int nominee){
-        if(!refusal(m,house,t,nominee).isEmpty())return false;
+        if(!refusalNote(m,house,t,nominee).isEmpty())return false;
         var r=m.realms[house];
         boolean protest=popular(m,t);
         var former=r.peers.find(t.lord);

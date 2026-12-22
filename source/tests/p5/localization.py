@@ -1,0 +1,47 @@
+"""Localization guard for typed server status codes.
+
+1. Compiles and runs StatusNoteChecks on a plain JVM (no Forge or game assets).
+2. Statically proves every StatusNote.Code is handled by both the canonical
+   server text and the bilingual renderer, with no default passthrough.
+3. Rejects raw Chinese switch labels in the three client status screens.
+"""
+from pathlib import Path
+import os,re,sys
+root=Path(__file__).resolve().parents[2]
+sys.path.insert(0,str(root/'tests'))
+from quiet import QA,ROOT,CLASSPATH,J17,compile_to,run
+
+QA.mkdir(parents=True,exist_ok=True)
+out=QA/'localization'
+src=ROOT/'src/java/realm/kingdoms'
+gson=next(p for p in CLASSPATH if p.name.startswith('gson-'))
+models=('Justice Crown Survey Fiscal TownWork LandGrid AtlasFrames Geography Convoys Outworks Expanse Army Expedition '
+        'Warehouse Outfarm Mandate Peerage StatusNote Manors Accounts Decree Writ Development Petition Service '
+        'Succession Annals Diplomacy Wallet Goods Stockroom Guild PlotSearch PublicDock Stewardship CourtPost People '
+        'Body Temper Memories Cooperative').split()
+tests=[Path(__file__).with_name('StatusNoteChecks.java')]
+compile_to([src/(x+'.java') for x in models]+tests,out,[gson])
+run([J17,'-Dfile.encoding=UTF-8','-Djava.awt.headless=true','-XX:ActiveProcessorCount=2','-Xmx384M',
+     '-cp',os.pathsep.join(map(str,[out,ROOT/'src/resources',gson])),'realm.kingdoms.StatusNoteChecks'])
+
+note=(src/'StatusNote.java').read_text(encoding='utf8')
+body=re.search(r'enum\s+Code\s*\{(.*?)\}',note,re.S)
+assert body,'missing StatusNote.Code'
+codes=set(re.findall(r'\b[A-Z][A-Z0-9_]+\b',re.sub(r'//[^\n]*|/\*.*?\*/','',body[1],flags=re.S)))
+assert 'NONE' in codes and 'LEGACY_TEXT' in codes and len(codes)>80,codes
+server=note[note.index('public String server(){'):note.index('/** Exhaustive bilingual UI prose')]
+render=note[note.index('public String render(boolean english){'):note.index('public static String answer(')]
+for name,block in (('server()',server),('render()',render)):
+    assert not re.search(r'\bdefault\s*->',block),f'{name} must not use default passthrough'
+    missing=[c for c in sorted(codes) if not re.search(r'\bcase\s+'+re.escape(c)+r'\s*->',block)]
+    assert not missing,f'{name} missing codes: {missing}'
+    print(name,'covers',len(codes),'status codes')
+
+client=src/'client'
+for name in ('Council.java','Standing.java','FrontierBook.java'):
+    text=(client/name).read_text(encoding='utf8')
+    assert 'StatusNote' in text,f'{name} does not use typed StatusNote'
+    raw=re.findall(r'case\s*"[^"\n]*[\u4e00-\u9fff][^"\n]*"',text)
+    assert not raw,f'{name} still matches raw Chinese labels: {raw[:3]}'
+    assert not re.search(r'default\s*->\s*(?:s|reason|label|text)\s*;',text),f'{name} has a passthrough default'
+print('PASS typed status localization: all codes bilingual, no client raw-Chinese switch')

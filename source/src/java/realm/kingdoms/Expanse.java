@@ -473,6 +473,7 @@ public final class Expanse {
         public long[] preserve=new long[0];
         public int frozenX,frozenY,frozenZ;
         public String reason="";
+        public StatusNote.Code reasonCode;
         public int tile(){return Survey.tile(x,z);}
         // Seats 0..2 represent the households, 3..5 escort them. These six
         // field roles never replace the four households in the economy.
@@ -513,20 +514,40 @@ public final class Expanse {
         boolean expansionPaused(){
             return frozen||invalidWork()||stage>made&&hold!=OPEN;
         }
-        public String delayReason(){
-            if(invalidWork())return "工序编号越界";
-            if(awaitingSite())return "暂无合适地块，等候改址";
-            if(frozen)return reason.isEmpty()?"长期停工":reason;
+        public StatusNote freezeNote(){
+            if(reasonCode!=null)return reasonCode==StatusNote.Code.NONE?StatusNote.EMPTY:new StatusNote(reasonCode,0,0,0,0,"");
+            return StatusNote.fromLegacyFreezeReason(reason);
+        }
+        public StatusNote delayNote(){
+            if(invalidWork())return StatusNote.of(StatusNote.Code.DELAY_WORK_INDEX);
+            if(awaitingSite())return StatusNote.of(StatusNote.Code.DELAY_AWAITING_SITE);
+            if(frozen)return reason.isEmpty()?StatusNote.of(StatusNote.Code.DELAY_SUSPENDED):freezeNote();
             return switch(hold){
-                case DRAGON->"避龙";case OBSTRUCTED->"等待让路";case ALARM->"避险停工";case SIEGE->"战时停工";
-                case CREW->"等候工匠";case UNLOADED->"待抵达";default->"";
+                case DRAGON->StatusNote.of(StatusNote.Code.DELAY_DRAGON);
+                case OBSTRUCTED->StatusNote.of(StatusNote.Code.DELAY_OBSTRUCTED);
+                case ALARM->StatusNote.of(StatusNote.Code.DELAY_ALARM);
+                case SIEGE->StatusNote.of(StatusNote.Code.DELAY_SIEGE);
+                case CREW->StatusNote.of(StatusNote.Code.DELAY_CREW);
+                case UNLOADED->StatusNote.of(StatusNote.Code.DELAY_UNLOADED);
+                default->StatusNote.EMPTY;
+            };
+        }
+        public String delayReason(){
+            return delayNote().server();
+        }
+        public StatusNote roadNote(){
+            return switch(roadHold){
+                case DRAGON->StatusNote.of(StatusNote.Code.ROAD_DRAGON);
+                case OBSTRUCTED->StatusNote.of(StatusNote.Code.ROAD_OBSTRUCTED);
+                case PRIVATE->StatusNote.of(StatusNote.Code.ROAD_PRIVATE);
+                case UNCERTAIN->StatusNote.of(StatusNote.Code.ROAD_UNCERTAIN);
+                case TERRAIN->StatusNote.of(StatusNote.Code.ROAD_TERRAIN);
+                case UNLOADED->StatusNote.of(StatusNote.Code.ROAD_UNLOADED);
+                default->StatusNote.EMPTY;
             };
         }
         public String roadStatus(){
-            return switch(roadHold){
-                case DRAGON->"道路避龙";case OBSTRUCTED->"道路等候让路";case PRIVATE->"道路遇到设施";
-                case UNCERTAIN->"道路"+UNCERTAIN_REASON;case TERRAIN->"路段地形受阻";case UNLOADED->"待路段加载";default->"";
-            };
+            return roadNote().server();
         }
         /** Untouched sites advance remotely. Once surveyed, only completed
          * districts provide facilities. A blocked upgrade never unbuilds one. */
@@ -753,7 +774,7 @@ public final class Expanse {
             tries++;
         }while(tries<50);
         if(t.stage<1||t.name.isEmpty())t.name=tries<50?candidate:candidate+"·"+t.id;
-        t.relocating=false;t.reason="";
+        t.relocating=false;t.reason="";t.reasonCode=null;
         realms[owner].explored+=t.examined;
     }
     public enum Launch {
@@ -816,10 +837,11 @@ public final class Expanse {
     public String unsuitable(Survey world,Town t,String why,IntPredicate veto){
         if(!t.virgin()||t.invalidWork()||t.awaitingSite()||t.stage<1)return null;
         if(t.pinned){
-            t.frozen=true;t.reason=why;t.frozenX=t.x;t.frozenY=t.y;t.frozenZ=t.z;
+            t.frozen=true;t.reason=why;t.reasonCode=StatusNote.fromLegacyFreezeReason(why).code();
+            t.frozenX=t.x;t.frozenY=t.y;t.frozenZ=t.z;
             return t.name+"原址受阻，等待复核："+why;
         }
-        rejected.add(t.tile());t.reroutes++;t.reason=why;
+        rejected.add(t.tile());t.reroutes++;t.reason=why;t.reasonCode=StatusNote.fromLegacyFreezeReason(why).code();
         if(!relocate(world,t,veto)){
             t.frozen=true;
             note(t.occupier,-1,4,t,t.siteMessage());

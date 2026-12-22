@@ -226,30 +226,7 @@ public final class FrontierBook extends Screen {
         if(t.stage<1)return ui(t.stage<0?"scout":"settlers");
         return ui("progress",stage(t.stage),stage(t.made))+(!t.surveyed&&t.facilities()>0?" · "+ui("far"):"");
     }
-    private String delay(String reason){
-        return switch(reason){
-            case "工序编号越界"->RoyalText.words("施工蓝图异常","Work index out of range");
-            case "暂无合适地块，等候改址"->RoyalText.words("附近地势不适，正在另选新址","No suitable site. Picking another");
-            case "长期停工"->RoyalText.words("工程已暂停","Work suspended");
-            case "避龙"->RoyalText.words("附近有恶龙出没","Dragon nearby");
-            case "等待让路"->RoyalText.words("有人挡在工地","Path blocked");
-            case "避险停工"->RoyalText.words("城中拉响警报","Town alarm");
-            case "战时停工"->RoyalText.words("周边正在交战","Battle nearby");
-            case "等候工匠"->RoyalText.words("等待工匠赶到","Awaiting builders");
-            case "待抵达"->RoyalText.words("走近现场自动动工","Visit to resume");
-            case "玩家施工"->RoyalText.words("你在附近动过土，暂缓施工","Player built nearby");
-            case "地形变化"->RoyalText.words("地势有变，暂缓施工","Terrain changed");
-            case "已有建筑"->RoyalText.words("原地已有建筑","Building in the way");
-            case UNCERTAIN_REASON->RoyalText.words("地块记录不全，暂缓施工","Land record incomplete");
-            case "道路避龙"->RoyalText.words("道路附近有恶龙","Dragon near road");
-            case "道路等候让路"->RoyalText.words("路上有行人挡道","Road occupied");
-            case "道路遇到设施"->RoyalText.words("前方道路有建筑阻挡","Road obstructed");
-            case "道路"+UNCERTAIN_REASON->RoyalText.words("路段记录不全","Road record incomplete");
-            case "路段地形受阻"->RoyalText.words("前方地势太陡，修路暂停","Terrain blocks road");
-            case "待路段加载"->RoyalText.words("靠近路段后继续铺路","Visit road to continue");
-            default->reason;
-        };
-    }
+    private String delay(StatusNote note){return note.render(RoyalText.english());}
     private String cargo(LocalLoad lot,int house){
         String route=lot.source==lot.owner?AtlasNames.badge(lot.owner):AtlasNames.badge(lot.source)+" → "+AtlasNames.badge(lot.owner);
         String state=lot.needsTransfer(house)?ui("cargo.transfer",AtlasNames.badge(house)):ui("cargo."+lot.state);
@@ -259,7 +236,7 @@ public final class FrontierBook extends Screen {
         if(t.invalidWork())return ui("work.stop");
         if(t.fallen())return ui("revival");
         if(t.frozen)return ui(t.facilities()>0?"upgrade.stop":"camp.stop");
-        if(!t.delayReason().isEmpty())return delay(t.delayReason());
+        if(!t.delayReason().isEmpty())return delay(t.delayNote());
         if(!t.roadStatus().isEmpty())return ui("road.stop");
         if(t.stage<=0)return ui("turns",Math.max(0,t.due-m.turn));
         if(t.made<t.stage&&t.surveyed)return ui("building",t.stepPct);
@@ -309,8 +286,8 @@ public final class FrontierBook extends Screen {
             ink.right(g,progress(m,t),LEFT+153,y+3,52,OakTheme.INK_SOFT);
             String distance=AtlasNames.tr("blocks",distance(Compass.outpost(t)));
             ink.right(g,distance,RIGHT-4,y+3,51,OakTheme.INK_SKY);
-            if(hot)tip=t.name+" · "+development(t)+" · "+progress(m,t)+(t.frozen?" · "+delay(t.delayReason()):"")+
-                (t.roadStatus().isEmpty()?"":" · "+delay(t.roadStatus()))+"\n"+t.x+"  "+t.z+" · "+distance+" · "+ui("guide.tip");
+            if(hot)tip=t.name+" · "+development(t)+" · "+progress(m,t)+(t.frozen?" · "+delay(t.delayNote()):"")+
+                (t.roadStatus().isEmpty()?"":" · "+delay(t.roadNote()))+"\n"+t.x+"  "+t.z+" · "+distance+" · "+ui("guide.tip");
         }
         line(g,173);
         Town t=m.town(place);
@@ -320,7 +297,7 @@ public final class FrontierBook extends Screen {
             ink.pair(g,t.name+" · "+ui("climate."+t.biome),coords,LEFT+5,180,200,OakTheme.INK_GOLD,OakTheme.INK_MUTE);
             if(t.stage>=1)OakTheme.pixelBar(g,LEFT+5,191,64,7,t.stage,6,6,OakTheme.BAR_GOLD,OakTheme.BAR_GOLD_HI);
             boolean stopped=t.frozen||!t.delayReason().isEmpty();
-            String stage=t.awaitingSite()?delay(t.delayReason()):t.invalidWork()?ui("work.stop")+" · "+delay(t.delayReason()):
+            String stage=t.awaitingSite()?delay(t.delayNote()):t.invalidWork()?ui("work.stop")+" · "+delay(t.delayNote()):
                 t.fallen()?ui("fallen"):t.stage==0?ui("moving",t.residents,t.representatives(),t.escorts()):
                 t.stage<0?ui("origin",t.ax,t.az):development(t);
             int pending=0;
@@ -333,12 +310,12 @@ public final class FrontierBook extends Screen {
             String work;
             if(t.invalidWork())work=ui("repair");
             else if(t.awaitingSite())work=ui("retry");
-            else if(t.frozen)work=t.surveyed?delay(t.reason)+" "+t.frozenX+" / "+t.frozenY+" / "+t.frozenZ:ui("no.site");
+            else if(t.frozen)work=t.surveyed?delay(t.delayNote())+" "+t.frozenX+" / "+t.frozenY+" / "+t.frozenZ:ui("no.site");
             else if(t.fallen())work=ui("vacant");
             else if(t.stage==0)work=ui("arrival",Math.max(0,t.due-m.turn));
             else if(t.stage<0)work=ui("scouting");
-            else if(t.hold!=OPEN)work=delay(t.delayReason())+" · "+ui("building",t.stepPct);
-            else if(!t.roadStatus().isEmpty())work=ui("road",delay(t.roadStatus()),t.roads);
+            else if(t.hold!=OPEN)work=delay(t.delayNote())+" · "+ui("building",t.stepPct);
+            else if(!t.roadStatus().isEmpty())work=ui("road",delay(t.roadNote()),t.roads);
             else if(t.made<t.stage)work=t.surveyed?ui("work."+(t.made+1))+" · "+ui("building",t.stepPct):ui("survey.first",stage(t.stage));
             else if(t.stage==6)work=ui("complete",t.roads);
             else{

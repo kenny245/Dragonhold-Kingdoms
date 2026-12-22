@@ -13,17 +13,20 @@ public final class Succession {
         .comparingInt((Noble n)->n.honour()*6+n.loyalty+n.trust/4)
         .thenComparingInt(n->-n.id);
 
-    public static String ineligible(Expanse m,int house,int id){
+    public static StatusNote ineligibleNote(Expanse m,int house,int id){
         var peers=m.realms[house].peers;
         var n=peers.find(id);
-        if(n==null)return "人选不在本国名册";
-        if(n.id==peers.ruler)return "已在位";
-        if(n.loyalty<30)return "忠诚不足 30";
+        if(n==null)return StatusNote.of(StatusNote.Code.SUCCESSION_NOT_ON_ROSTER);
+        if(n.id==peers.ruler)return StatusNote.of(StatusNote.Code.SUCCESSION_ALREADY_REIGNING);
+        if(n.loyalty<30)return StatusNote.of(StatusNote.Code.SUCCESSION_LOYALTY_LOW,30);
         var t=m.fief(id);
-        return t!=null&&m.turn<t.defiantUntil?"仍在公开抗命":"";
+        return t!=null&&m.turn<t.defiantUntil?StatusNote.of(StatusNote.Code.SUCCESSION_OPEN_DEFIANCE):StatusNote.EMPTY;
+    }
+    public static String ineligible(Expanse m,int house,int id){
+        return ineligibleNote(m,house,id).server();
     }
     private static List<Noble> eligible(Expanse m,Realm r){
-        return r.peers.members.stream().filter(n->ineligible(m,r.id,n.id).isEmpty()).toList();
+        return r.peers.members.stream().filter(n->ineligibleNote(m,r.id,n.id).isEmpty()).toList();
     }
     void nominate(Expanse m,Realm r,int person){
         heir=person;seal++;
