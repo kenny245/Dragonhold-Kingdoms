@@ -1,6 +1,6 @@
 # 1.3.9｜状态码双语守护、协议对齐与门禁加固
 
-适用：Minecraft Java 1.18.2 / Forge 40.3.12（1.20.1 适配分支暂为 1.3.8，需按下方清单同步）。本版不要求重建 1.3.x 世界，不改动玩法数值。
+适用：Minecraft Java 1.18.2 / Forge 40.3.12 与 Minecraft Java 1.20.1 / Forge 47.4.23（两版同步发布）。本版不要求重建 1.3.x 世界，不改动玩法数值。
 
 ## 本版变化
 
@@ -19,7 +19,7 @@
 - 声望通道由 6 升至 **7**：`Reputation.Row` 改为发送状态码枚举与结构化备注，不再发送中文 `rank` / `recent` / `thanks` 文本。
 - 其余通道与账本版本不变：拓境账本 24、司法账本 2、商业账本 7，私人交接账本读写第 2 版并兼容第 1 版。
 - 1.3.8 旧存档可正常读取：缺失 `reasonCode` 或参数时由 `StatusNote.fromLegacyWritReason` / `fromLegacyFreezeReason` 兜底，`Writ.valid` 与 `Town` 校验保持兼容。
-- 1.20.1 分支（`forge-1.20.1`）需要同步本次修复后再发布 1.20.1 1.3.9 包；移植时注意 `Council.java`、`Standing.java`、`FrontierBook.java`、`NobleDrawer.java` 的界面 API 差异。
+- 1.20.1 适配版（`forge-1.20.1`）已同步本次全部修复，界面层改用 1.20.1 的 `GuiGraphics` 签名；构建产物为 `DragonholdKingdoms-1.3.9-forge-1.20.1.jar`，整合包为 `Dragonhold-Kingdoms-1.3.9-MC1.20.1-HMCL.zip`。
 
 ## 复核入口（在 `source/` 下，Java 17）
 
