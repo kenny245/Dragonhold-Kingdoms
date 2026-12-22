@@ -1,4 +1,4 @@
-# 龙冠诸国 1.3.8 · 从源码复建 / Rebuilding release 1.3.8
+# 龙冠诸国 1.3.9 · 从源码复建 / Rebuilding release 1.3.9
 
 [P4.5 复核](P45.md) · [P4 验收记录](P4-ACCEPTANCE.md) · [第一次远行](P4-PLAY.md) · [检查点](P4.md) · [P4 迁移](P4-MIGRATION.md) · [七国与腹地](P4-CITIES.md) · [交易和恢复](P4-MARKET.md) · [边镇](P4-BORDER.md) · [王廷](DYNASTIES.md) · [图形试验](tests/visits/README.md) · [MITNC-1.0](LICENSE)
 
@@ -6,17 +6,17 @@
 
 This checkout builds the **1.18.2 mainline**. See the [Forge 1.20.1 port](https://github.com/kenny245/Dragonhold-Kingdoms/tree/forge-1.20.1/source) for the other artifact.
 
-本目录对应[正式版 1.3.8](https://github.com/kenny245/Dragonhold-Kingdoms/releases/tag/v1.3.8)。正式包用仓库根目录的 [SHA256SUMS](../SHA256SUMS) 校验。[版本记录](CHECKPOINTS.md)保留各历史包的复核信息。
+本目录对应[正式版 1.3.9](https://github.com/kenny245/Dragonhold-Kingdoms/releases/tag/v1.3.9)。正式包用仓库根目录的 [SHA256SUMS](../SHA256SUMS) 校验。[版本记录](CHECKPOINTS.md)保留各历史包的复核信息。
 
-Use tag `v1.3.8` and [SHA256SUMS](../SHA256SUMS) for the published JAR. The P4 and P4.5 checksums refer to their historical candidates. See [release history](CHECKPOINTS.md) for the comparison.
+Use tag `v1.3.9` and [SHA256SUMS](../SHA256SUMS) for the published JAR. The P4 and P4.5 checksums refer to their historical candidates. See [release history](CHECKPOINTS.md) for the comparison.
 
-[众生 · 游玩 / Play](P5-PLAY.md) · [本版验证 / Release checks](RELEASE-1.3.8.md) · [生产与物流](P5-RETURN.md) · [营建](P5-COURT.md) · [军务](P5-ARMY.md) · [诊断](P5-DIAGNOSTICS.md) · [迁移与回退 / Migration](P5-13-HISTORY.md)
+[众生 · 游玩 / Play](P5-PLAY.md) · [本版验证 / Release checks](RELEASE-1.3.9.md) · [生产与物流](P5-RETURN.md) · [营建](P5-COURT.md) · [军务](P5-ARMY.md) · [诊断](P5-DIAGNOSTICS.md) · [迁移与回退 / Migration](P5-13-HISTORY.md)
 
 ## 在干净环境中构建 / Clean build
 
-检出 `v1.3.8`，保留 `.gitattributes` 规定的文件字节。编译时请保留已经提交的资源，不要先重画贴图。以下 PowerShell 命令在含 `build.py` 的目录内执行。
+检出 `v1.3.9`，保留 `.gitattributes` 规定的文件字节。编译时请保留已经提交的资源，不要先重画贴图。以下 PowerShell 命令在含 `build.py` 的目录内执行。
 
-Use a fresh checkout of `v1.3.8`. Run these commands from the directory containing `build.py`. Keep the checked-in resource bytes. No graphical client or save is required for compilation.
+Use a fresh checkout of `v1.3.9`. Run these commands from the directory containing `build.py`. Keep the checked-in resource bytes. No graphical client or save is required for compilation.
 
 - Windows x64，Microsoft OpenJDK 21.0.9+10 LTS 编译，目标 Java 17。CPython 3.14.0，zlib 1.3.1.zlib-ng。无头游戏测试另用 Temurin 17.0.2+8。
 - Minecraft Java 1.18.2，Forge 40.3.12，MCP 1.18.2-20220404.173914。用合法安装生成游戏库、客户端补丁和映射。将 `MC_HOME` 指向有 `libraries` 与 `versions` 的游戏目录，将 `DK_INSTANCE` 设置为实际实例文件夹名。客户端文件为 `versions/<id>/<id>.jar`。若启动器使用继承式实例，可在独立构建目录按此布局提供原版客户端和库。
@@ -38,7 +38,7 @@ Get-ChildItem -LiteralPath .build -File -Filter 'DragonholdKingdoms-*.jar' | Get
 Release builds used JDK 17 on Ubuntu 24.04. A local rebuild using a different toolchain may produce different bytes. The checksum example below verifies the downloaded release JAR in `source/.build`. Building leaves your instance and worlds untouched. The legacy starter fixture uses `make_starter.py` from the repository root.
 
 ```powershell
-$jar = '.\.build\DragonholdKingdoms-1.3.8-forge-1.18.2.jar'
+$jar = '.\.build\DragonholdKingdoms-1.3.9-forge-1.18.2.jar'
 $file = Split-Path -Leaf $jar
 $expected = ((Get-Content -LiteralPath ../SHA256SUMS | Where-Object { $_.EndsWith("  $file") }) -split '\s+')[0]
 if ((Get-FileHash -LiteralPath $jar -Algorithm SHA256).Hash -ne $expected) { throw 'JAR mismatch' }
@@ -46,9 +46,9 @@ if ((Get-FileHash -LiteralPath $jar -Algorithm SHA256).Hash -ne $expected) { thr
 
 ## 复验入口 / Repeating the checks
 
-普通回归不需要个人存档或旧版 JAR。下文两组升级对照需要旧包，全部使用临时世界。拓境账本 24、司法账本 2、商业账本 7。拓境志协议 18，商铺通道 7、声望通道 5、王廷通道 2，大陆图志协议 6，对话协议 3，私人交接账本写入第 2 版并兼容读取第 1 版。回退时同时恢复原版程序与升级前的完整世界。
+普通回归不需要个人存档或旧版 JAR。下文两组升级对照需要旧包，全部使用临时世界。拓境账本 24、司法账本 2、商业账本 7。拓境志协议 19，大陆图志协议 6，商铺通道 8、声望通道 7、王廷通道 4、对话通道 4、营建通道 5、民政通道 4、军务通道 4，私人交接账本写入第 2 版并兼容读取第 1 版。回退时同时恢复原版程序与升级前的完整世界。
 
-The regular suite needs no old binaries or player saves. Only the optional upgrade comparisons require earlier builds. They create their own worlds. 1.3.8 uses frontier ledger 24, justice ledger 2, commercial ledger 7, shop protocol 7, accord protocol 5, royal protocol 2, frontier protocol 18, map protocol 6 and parley protocol 3. The handover journal reads editions 1 and 2 and writes edition 2. Match the client and server builds.
+The regular suite needs no old binaries or player saves. Only the optional upgrade comparisons require earlier builds. They create their own worlds. 1.3.9 uses frontier ledger 24, justice ledger 2, commercial ledger 7, frontier protocol 19, map protocol 6, shop protocol 8, accord protocol 7, royal protocol 4, parley protocol 4, build protocol 5, civic protocol 4 and military protocol 4. The handover journal reads editions 1 and 2 and writes edition 2. Match the client and server builds.
 
 ### 构建与推演 / Build and simulation
 
