@@ -99,7 +99,11 @@ final class Cooperative {
         }
         if(done<units&&(baker||role==0||bread<population))
             done+=bake(units-done,c,population);
-        a.worked=done+actual;a.earned=0;
+        settle(p,population,done,actual);
+    }
+    private void settle(Person p,int population,int made,int actual){
+        var a=p.account;
+        a.worked=made+actual;a.earned=0;
         if(a.worked>0)pay(a,Math.min(8,2+a.worked+(actual>0?1:0)+(p.skill>=24?1:0)),population);
     }
     void estate(People people,Person lost){
@@ -157,6 +161,9 @@ final class Cooperative {
     }
     // One twentieth of a day's roster per watch. A reload cannot replay wages.
     void step(People people,List<Person> town,long turn,long now,boolean open,Capacity c,Dock dock){
+        step(people,town,turn,now,open,open,c,dock);
+    }
+    void step(People people,List<Person> town,long turn,long now,boolean open,boolean shifts,Capacity c,Dock dock){
         if(last>=turn)return;
         last=turn;capacity(c,turn,open);
         var families=new LinkedHashMap<Account,List<Person>>();
@@ -173,9 +180,13 @@ final class Cooperative {
             families.computeIfAbsent(head,k->new ArrayList<>()).add(p);
             var a=p.account;
             if(Math.floorMod(p.id.hashCode(),20)!=turn%20)continue;
-            int actual=a.delivered;a.delivered=0;
-            if(!open||p.adult>now||p.body.pain>=500||p.sentUntil>now)continue;
-            shift(p,population,turn,c,dock,actual);
+            int actual=a.delivered;
+            // Receipts, wage and the paid watch live in the same census.
+            // Mode changes, illness or blockade cannot void completed work.
+            if(open&&shifts&&p.adult<=now&&p.body.pain<500&&p.sentUntil<=now)
+                shift(p,population,turn,c,dock,actual);
+            else settle(p,population,0,actual);
+            a.delivered=0;
         }
         // Loaves checked in at the public door must be available to
         // households even if every baker has used up the day's shift.

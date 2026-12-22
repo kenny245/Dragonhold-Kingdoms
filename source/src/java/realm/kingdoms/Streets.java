@@ -41,6 +41,26 @@ final class Streets {
         if(Watch.clear(world,p))return true;
         return world.getBlockState(p.below()).is(Blocks.DIRT_PATH)&&world.isEmptyBlock(p)&&world.isEmptyBlock(p.above());
     }
+    static boolean escapeWall(ServerLevel world,Human person){
+        BlockPos at=person.blockPosition(),best=null;
+        double distance=Double.POSITIVE_INFINITY;
+        for(int dy=-2;dy<=2;dy++)for(int dx=-3;dx<=3;dx++)for(int dz=-3;dz<=3;dz++){
+            int squared=dx*dx+dy*dy+dz*dz;
+            if(squared>9)continue;
+            var to=at.offset(dx,dy,dz);
+            double x=to.getX()+.5,y=to.getY(),z=to.getZ()+.5;
+            double d=person.distanceToSqr(x,y,z);
+            if(d>=distance||d<.01||!floor(world,to)||!world.getWorldBorder().isWithinBounds(to))continue;
+            var box=person.getBoundingBox().move(x-person.getX(),y-person.getY(),z-person.getZ());
+            if(!world.noCollision(person,box)||!world.isUnobstructed(person,net.minecraft.world.phys.shapes.Shapes.create(box)))continue;
+            best=to;distance=d;
+        }
+        if(best==null)return false;
+        if(person.isSleeping())person.stopSleeping();
+        person.getNavigation().stop();
+        person.teleportTo(best.getX()+.5,best.getY(),best.getZ()+.5);
+        return true;
+    }
     /** The work position and home come from the character, not the nearest house. */
     static BlockPos address(Human h,boolean bed){
         long pos=bed?h.person.home:h.person.station;

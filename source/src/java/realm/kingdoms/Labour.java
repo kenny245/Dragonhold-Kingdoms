@@ -462,11 +462,14 @@ final class Labour {
            !net.minecraftforge.event.ForgeEventFactory.getMobGriefingEvent(w,u)||!state.canEntityDestroy(w,pos,u)||
            !net.minecraftforge.event.ForgeEventFactory.onEntityDestroyBlock(u,pos,state))return false;
         var drops=Block.getDrops(state,w,pos,null,u,u.getMainHandItem());
-        if(drops.isEmpty()||w.getBlockState(pos)!=state||!w.setBlock(pos,Blocks.AIR.defaultBlockState(),3))return false;
+        int site=Justice.FRONTIER+t.id;
+        int yield=drops.stream().filter(drop->!drop.hasTag()).mapToInt(net.minecraft.world.item.ItemStack::getCount).sum();
+        if(yield>Harvest.room(f,site,job)||drops.isEmpty()||w.getBlockState(pos)!=state||!w.setBlock(pos,Blocks.AIR.defaultBlockState(),3))return false;
         for(var drop:drops){
             if(drop.hasTag()||drop.getCount()>64-goods[job])Block.popResource(w,pos,drop);
             else goods[job]+=drop.getCount();
         }
+        Harvest.produced(f,site,job,goods[job]);
         u.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
         w.levelEvent(2001,pos,Block.getId(state));return goods[job]>0;
     }
@@ -479,7 +482,8 @@ final class Labour {
             int type=j==1?Human.FARMHAND:j==2?Human.LOGGER:Human.MINER;
             var lot=t.loads[j-1];
             if(lot.pending()){carry(t,base,lot,type);continue;}
-            if(Provision.border(f,t)==null)continue;
+            int site=Justice.FRONTIER+t.id;
+            if(!Harvest.mayProduce(f,site)||j>1&&Harvest.room(f,site,j)<1||Provision.border(f,t)==null)continue;
             int seat=gangKey(t.id,j+1);
             var u=at(t,j+1,type,base.at(j==1?-2:j==2?4:13,1,j==3?18:8),true);
             if(u==null||u.hiding())continue;

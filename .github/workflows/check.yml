@@ -1,7 +1,7 @@
-name: Dragonhold 1.3.7 development
+name: Dragonhold 1.3.8 development
 on:
   push:
-    branches: ['dev/1.3.7-*']
+    branches: ['dev/1.3.8-*']
 permissions:
   contents: read
 jobs:
@@ -29,10 +29,11 @@ jobs:
       - run: python3 -B tests/p5/people.py
       - run: python3 -B tests/p5/supply.py
       - run: python3 -B tests/p5/fiscal.py 120 600 2
-      - run: mkdir -p deliver && cp .build/DragonholdKingdoms-1.3.7-forge-*.jar deliver/ && sha256sum deliver/*.jar
+      - run: python3 -B tests/p5/issue22_runtime.py --production
+      - run: mkdir -p deliver && cp .build/DragonholdKingdoms-1.3.8-forge-*.jar deliver/ && sha256sum deliver/*.jar
       - uses: actions/upload-artifact@v4
         with:
-          name: dragonhold-1.3.7-1.18.2
+          name: dragonhold-1.3.8-1.18.2
           path: source/deliver/*.jar
           if-no-files-found: error
           retention-days: 7

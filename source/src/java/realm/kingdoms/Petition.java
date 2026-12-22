@@ -14,7 +14,7 @@ public enum Petition {
     Petition(String text,int job){this.text=text;this.job=job;}
     public static Petition current(Expanse m,Town t){
         if(t.fallen()||t.stage<1||t.residents<=0||t.accounts.supplying()||m.turn<t.reviewAfter)return NONE;
-        if(t.lord!=0&&(t.accounts.owed>0&&t.local.grain<=t.provision()||
+        if(t.lord!=0&&(t.accounts.owed>0&&t.local.grain<=(t.occupier==0?t.provision():Math.min(t.provision(),12+t.people()))||
             t.rationAppeal&&t.local.grain<t.provision()))return APPEAL;
         if(m.stores(t).grain<12||t.grainDebt>0)return HUNGER;
         if(t.lord!=0&&t.stage<6&&t.waiting!=0&&!t.expansionPaused())return switch(t.local.need(t.stage+1)){
@@ -34,6 +34,7 @@ public enum Petition {
         if(n!=null)n.remember(m,(this==APPEAL)==grant?OVERRULED:UPHELD,r.peers.ruler,Peerage.Source.DECREE);
         if(this==APPEAL)t.rationAppeal=false;
         t.reviewAfter=m.turn+DAY;
+        if(t.occupier!=0&&this==APPEAL)return; // routine NPC business stays in its local account
         m.note(t.occupier,-1,0,t,t.name+" · "+text+(grant?"，准奏，民心 +4":"，驳回，民心 −6"));
     }
     // A later shortage is a different event, even if the last writ is unchanged.

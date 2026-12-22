@@ -370,7 +370,7 @@ public final class Watch {
                 p.displayClientMessage(new TextComponent("§6◆ §e龙冠诸国 §7· §e"+opening.message),false);
             }else if(frontier.exhausted()){
                 p.displayClientMessage(new TextComponent("§6◆ §e龙冠传信 §7· §e"+Frontier.NO_LAND),false);
-            }else{
+            }else if(!frontier.sim.charter||!known&&frontier.sim.towns.stream().noneMatch(town->town.builder==0)){
                 String notice=frontier.sim.charter?"signed":frontier.allowed(p)?"owner":"guest";
                 p.displayClientMessage(new TranslatableComponent("dragonkingdoms.living."+notice),false);
             }

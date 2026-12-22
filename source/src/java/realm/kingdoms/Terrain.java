@@ -171,6 +171,7 @@ final class Terrain {
         for(int i=0;i<16&&!complete();i++){
             int id=activeTile(),x=x(id),z=z(id);
             if(samples==0&&(!map.available(x,z)||ledger.occupied.get(id))){cursor++;continue;}
+            if(Masonry.loadedObstruction(w,x+X[samples],z+Z[samples])){samples=0;cursor++;continue;}
             var range=LevelHeightAccessor.create(w.getMinBuildHeight(),w.getHeight());
             reading=request(g,range,x+X[samples],z+Z[samples]);
             break;

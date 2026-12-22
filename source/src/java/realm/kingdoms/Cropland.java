@@ -305,7 +305,9 @@ final class Cropland {
             if(job==0&&(load==null||load.step!=Harvest.UNLOAD||load.amount()==0)){
                 hands.remove(id);continue;
             }
-            new FarmShift(f,owner,who,row.house,job).work(load,ovens);
+            boolean produce=Harvest.mayProduce(f,row.site);
+            if(produce||load!=null&&load.amount()>0)
+                new FarmShift(f,owner,who,row.house,job).work(load,ovens,produce);
         }
     }
 }

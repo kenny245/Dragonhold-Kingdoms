@@ -211,10 +211,15 @@ public final class Provision {
     static void gates(Frontier f){
         var markets=f.watch.book.people.markets;
         for(var t:f.sim.towns){
-            if(t.fallen()||t.work.handed||!t.virgin())continue;
+            if(t.fallen())continue;
             int district=Justice.FRONTIER+t.id;
-            t.work.present=markets.containsKey(district)||Watch.loaded(f.world,new BlockPos(t.x,t.y,t.z),0)||
-                f.watch.court.stopped(t)||f.watch.court.response.sealed(district);
+            t.work.bind(markets.get(district),f.sim.turn);
+            boolean occupied=false;
+            for(int cx=(t.x-32)>>4;!occupied&&cx<=((t.x+32)>>4);cx++)
+                for(int cz=(t.z-32)>>4;cz<=((t.z+32)>>4);cz++)
+                    if(f.world.getChunkSource().getChunkNow(cx,cz)!=null){occupied=true;break;}
+            t.work.unsafe=f.watch.court.stopped(t)||f.watch.court.response.sealed(district);
+            t.work.present=occupied||t.work.unsafe||f.watch.book.people.at(district).stream().anyMatch(p->p.present);
         }
         for(var r:f.sim.realms)if(r.outfarm.commissioned()){
             var bay=r.warehouse.primary();
@@ -282,6 +287,34 @@ public final class Provision {
         if(site<Justice.FRONTIER)return f.sim.realms[f.sim.held(site)?site/3:place.house()];
         var town=f.sim.town(site-Justice.FRONTIER);
         return town==null||town.fallen()?null:town.local;
+    }
+    /** The local relief courier serves posts, the court and idle local
+     * workers in place. No path to a depot, forced chunk load or implicit
+     * ration for a distant patrol, caravan or army expedition. */
+    static boolean dutyRation(Watch w,Human h){
+        var f=w.frontier;
+        if(f==null||(!h.guard()&&!h.crew())||h.sortie||h.journey!=0||h.carriage!=0||
+            h.campaign!=0||h.convoy!=0||h.order.job!=GuardOrder.Job.POST||
+            !h.getInventory().canAddItem(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.BREAD)))return false;
+        if(h.guard()&&(f.field.away(h)||f.field.detached(h.slot)||h.slot<0&&!h.resident()))return false;
+        var home=w.court.map.home(h);
+        if(home==null||home.house()!=h.house()||!w.court.map.inSettlement(home.key(),h)||
+            w.court.response.sealed(home.key())||w.court.response.unsafe(h.blockPosition()))return false;
+        var owner=owner(f,home.key());
+        if(owner==null)return false;
+        if(home.key()>=Justice.FRONTIER){
+            var town=f.sim.town(home.key()-Justice.FRONTIER);
+            if(town==null||w.court.stopped(town)||f.sim.contest(town.id)!=null)return false;
+        }
+        boolean served=owner.warehouse.dutyRation(owner,home.key(),bay->{
+            var pos=BlockPos.of(bay.at);
+            // Unloaded certified bays use the same persistent stock as
+            // PublicDock. For a loaded bay also verify the physical block.
+            return !w.court.response.unsafe(pos)&&(!Watch.loaded(w.world,pos,0)||
+                w.world.getBlockState(pos).is(Mint.GRANARY.get()));
+        },Life.name(h)+" 驻地领餐");
+        if(served)f.changed();
+        return served;
     }
     private static Granary.Address meal(ServerLevel w,Human v){
         var f=Watch.border(w);

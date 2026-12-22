@@ -24,6 +24,7 @@ public final class Manors {
         if(house==0&&m.rebelling())return "叛乱中，暂缓任免";
         if(t.lord==nominee)return "当前已在任";
         if(nominee==0)return "";
+        if(t.lord==0&&t.surveyed&&t.made<2)return "先建成灌溉田庄，营地暂由王库供养";
         if(!m.candidate(house,nominee))return "须选本国无封地的候选人";
         if(t.lord==0)for(int job=1;job<=3;job++)
             if(m.realms[house].amount(job)<endowment(t,job))return "王库不足以承担首次拨款";

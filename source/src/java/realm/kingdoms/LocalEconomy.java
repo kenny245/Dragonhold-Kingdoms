@@ -60,12 +60,12 @@ final class LocalEconomy {
             var town=site<Justice.FRONTIER?null:f.sim.town(site-Justice.FRONTIER);
             boolean open=!f.watch.court.response.sealed(site)&&
                 (town==null||!f.watch.court.stopped(town)&&f.sim.contest(town.id)==null);
-            if(town!=null){
-                town.work.transfer(market,f.sim.turn);
-                if(town.work.last==f.sim.turn)open=false;
-            }
+            // A surveyed district already has exactly one production route.
+            // The co-op still distributes and pays actual receipts in both modes.
+            boolean shifts=town==null||!town.surveyed&&!town.work.summary(f.sim.turn);
+            if(town!=null)town.work.transfer(market,f.sim.turn);
             var residents=people.at(site);
-            market.step(people,residents,f.sim.turn,now,open,capacity(f,site,store,town),new PublicDock(
+            market.step(people,residents,f.sim.turn,now,open,shifts,capacity(f,site,store,town),new PublicDock(
                 store,site,residents.size(),f.watch.court.response.sealed(site)));
             // FarmShift has already advanced its own absentees. Never charge them twice.
             for(var p:residents)if(p.account.joined&&!p.present&&p.living()&&p.last<now&&p.dutyUntil<=now){

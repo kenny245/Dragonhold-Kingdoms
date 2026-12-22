@@ -146,10 +146,28 @@ final class Harvest {
         parcel.units=a.store().take(a.owner(),a.bay(),BREAD,n,note+" 交铺 #"+parcel.id,false);
         stalls.add(parcel);
     }
+    static TownWork lease(Frontier f,int site){
+        var town=site<Justice.FRONTIER?null:f.sim.town(site-Justice.FRONTIER);
+        return town!=null&&town.surveyed?town.work:null;
+    }
+    static boolean mayProduce(Frontier f,int site){
+        if(site<Justice.FRONTIER)return true;
+        var town=f.sim.town(site-Justice.FRONTIER);
+        return town!=null&&!town.work.summary(f.sim.turn)&&!f.watch.court.stopped(town)&&
+            !f.watch.court.response.sealed(site)&&!town.fallen()&&f.sim.contest(town.id)==null;
+    }
+    static int room(Frontier f,int site,int item){
+        var work=lease(f,site);
+        return work==null?Integer.MAX_VALUE:work.room(f.sim.turn,item);
+    }
+    static void produced(Frontier f,int site,int item,int units){
+        var work=lease(f,site);
+        if(work!=null)work.produced(f.sim.turn,item,units);
+    }
     /** One delivery path for a live arrival and a checked off-screen journey. */
     int receive(Granary.Address a,Load l,UUID keeper,Human here){
         var f=a.f();var person=f.watch.book.people.get(keeper);
-        String name=here!=null?here.getName().getString():person.name;
+        String name=here!=null?here.getName().getString():person==null?"已登记货件":person.name;
         String note="#"+l.ticket+" "+name;
         int shipped=0;
         for(int id:BAYS)if(l.goods[id]>0){
@@ -160,7 +178,7 @@ final class Harvest {
                 if(person!=null)person.account.delivered=Math.min(64,person.account.delivered+n);
                 f.watch.book.setDirty();
             }
-            if(person!=null&&id==WHEAT&&n>0){
+            if(person!=null&&id==WHEAT&&n>0&&l.cuts>0){
                 person.account.delivered=Math.min(64,person.account.delivered+(n+2)/3);
                 f.watch.book.setDirty();
             }
@@ -232,7 +250,7 @@ final class Harvest {
     /** Choose a local pair, not the nearest distant employee. A blocked
      * bakery cannot conscript all the mills on the other side of the city. */
     private boolean bakery(Frontier f,Human v,Expanse.Stores owner,Load l){
-        if(owner.room(BREAD)<1)return false;
+        if(owner.room(BREAD)<1||room(f,l.site,BREAD)<1)return false;
         long now=f.world.getGameTime();
         int cost=Integer.MAX_VALUE;
         BlockPos source=null,oven=null;
@@ -259,6 +277,13 @@ final class Harvest {
         return true;
     }
     private boolean bake(Frontier f,Human v,Expanse.Stores owner,Load l){
+        if(room(f,l.site,BREAD)<1){
+            var held=ovens.get(l.station);
+            if(held!=null&&held.ticket==l.ticket)ovens.remove(l.station);
+            l.target=0;
+            if(l.amount()==0)l.reset();
+            return l.amount()>0?unload(f,v,owner,l):false;
+        }
         var pos=BlockPos.of(l.target);
         long now=f.world.getGameTime();
         var held=ovens.get(l.station);
@@ -283,6 +308,7 @@ final class Harvest {
         show(v,Items.WHEAT,"和面烘焙");v.swing(InteractionHand.MAIN_HAND);
         if(++l.work<workTime(v,2))return true;
         l.loaf(v.person);
+        produced(f,l.site,BREAD,1);
         owner.record(l.note(v)+" 烘焙 "+l.baked+" · 小麦 -3 面包 +1");
         if(l.goods[WHEAT]<3){l.target=0;l.step=UNLOAD;ovens.remove(l.station);}
         return carry(v,l,l.step==UNLOAD?"送面包去分餐":"继续烘焙");
@@ -444,6 +470,8 @@ final class Harvest {
         var l=carriers.get(v.getUUID());
         if(owner==null||job==0&&(l==null||l.step!=UNLOAD)||v.isBaby()||v.isSleeping()||!v.isAlive()||v.isRemoved()||
                 f.world.isNight()||f.watch.court.response.unsafe(v.blockPosition()))return false;
+        boolean produce=mayProduce(f,site);
+        if(!produce&&(l==null||l.amount()==0))return false;
         if(site>0&&site<Justice.FRONTIER)for(var place:f.watch.chart.sites)if(place.key()==site)fields.district(place,v.blockPosition());
         if(l==null){
             if(carriers.size()>=8192)return false;
@@ -466,6 +494,19 @@ final class Harvest {
         if(now>=l.blocked)l.avoid=0;
         if(!l.impassable.isEmpty())l.impassable.values().removeIf(until->until<=now);
         l.at=now;f.ledger.setDirty();
+        if(!produce){
+            // Existing crop bags still travel; a second watch cannot bake or reap in the background.
+            if(l.plant!=0){
+                Fields.plant(f,v,BlockPos.of(l.plant),l.goods);l.plant=0;
+                if(l.amount()==0){carriers.remove(v.getUUID());return show(v,null,"已补种幼苗");}
+            }
+            if(l.step!=UNLOAD){
+                var held=ovens.get(l.station);
+                if(held!=null&&held.ticket==l.ticket)ovens.remove(l.station);
+                l.target=0;
+            }
+            return unload(f,v,owner,l);
+        }
         return switch(l.step){
             case UNLOAD->unload(f,v,owner,l);
             case TAKE,BAKE->bake(f,v,owner,l);

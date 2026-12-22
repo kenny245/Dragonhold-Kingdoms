@@ -15,6 +15,7 @@ public final class Expanse {
     public static final String[] SEASONS={"播种季","盛夏","丰收季","霜降季"};
     public static final String[] CLIMATES={"旷野","河岸","针叶林","密林","沙地","冷原","荒原","疏林","平原","山地"};
     private static final int[] WOOD={0,20,16,24,36,42,54}, ROCK={0,7,6,13,24,41,74}, FOOD={0,15,8,9,14,16,21};
+    static final int SURVIVAL_GRAIN=6;
     static int price(int rank,int item){
         return switch(item){
             case 1->FOOD[rank];case 2->WOOD[rank];case 3->ROCK[rank];
@@ -967,7 +968,7 @@ public final class Expanse {
         note(t.occupier,-1,4,t,t.name+"移民途中累计"+t.toll()+"，仍有 "+t.residents+" 户同行");
         return true;
     }
-    private void settle(Survey geo,Town t){
+    private void settle(Survey geo,Town t,boolean reliefInReach){
         if(t.blockedCamp())return;
         if(t.fallen()){
             if(turn<t.fallenAt+16||turn%3!=t.id%3)return;
@@ -1017,7 +1018,15 @@ public final class Expanse {
         t.age++;
         if(t.trauma>0){t.order-=t.trauma;t.trauma=0;}
         if(t.blight>0){t.blight--;t.order-=4;}
-        if(q.grain<6){t.grainDebt++;t.order-=6;if(t.grainDebt%3==0)t.residents--;}
+        if(q.grain<SURVIVAL_GRAIN){
+            // A purchased wagon gives this one hungry camp a reason to wait
+            // for its existing due date. Not a refill, immunity or countdown
+            // reset; actual losses from raids, blight and severed routes remain.
+            boolean hold=reliefInReach&&t.lord!=0&&t.order>0&&t.residents>0&&t.accounts.grainComing(this,t);
+            t.grainDebt++;
+            t.order=hold?Math.max(1,t.order-6):t.order-6;
+            if(t.grainDebt%3==0&&(!hold||t.residents>1))t.residents--;
+        }
         else{t.grainDebt=Math.max(0,t.grainDebt-1);if(contest(t.id)==null&&t.blight==0)t.order+=q.grain>35?2:1;}
         if(t.age>48&&dice(geo,576+t.id,420)==1){
             t.blight=7;t.order-=20;
@@ -1331,28 +1340,43 @@ public final class Expanse {
         Manors.council(this);
         for(var r:realms)r.peers.line.step(this,r);
         for(var t:revivals)diplomacy.resettled(this,t);
-        diplomacy.step(this,geo);
+        diplomacy.step(this,geo,allowWar);
         convoys.step(this);
         outworks.step(this);
         for(var r:realms)r.fiscal.close(turn);
+    }
+    private boolean reliefRoad(Town t,IntPredicate veto){
+        if(!t.surveyed||!t.claimed||t.fallen()||t.frozen||t.invalidWork()||!active(t.occupier)||
+            t.work.unsafe||contest(t.id)!=null||t.occupier==0&&rebelling())return false;
+        int x=(t.x+t.ax)/2,z=(t.z+t.az)/2;
+        return !veto.test(Survey.tile(x,z))||!veto.test(Survey.tile(x+64,z))||!veto.test(Survey.tile(x,z+64));
     }
     /** The ordinary watch, also used by the fixed-government siege replay. */
     List<Town> develop(Survey geo,IntPredicate veto,boolean allowWar){
         List<Town> revivals=null;
         turn++;
         diplomacy.expire(this);
-        for(var t:towns)t.accounts.step(this,t);
+        for(var t:towns){
+            var aid=t.accounts.aid;
+            if(aid!=null&&aid.emergency&&aid.moving()&&!reliefRoad(t,veto))t.accounts.recall(this,t);
+            t.accounts.step(this,t);
+        }
         for(var t:towns){
             if(t.writ!=null)t.writ.step(this,t);
             if(t.service!=null)t.service.step(this,t);
         }
         migration();
         for(Realm r:realms){if(!held(r.id*3))r.outfarm.step(r,turn,veto);economy(r);}
-        for(var t:towns)t.work.step(this,t,veto);
+        for(var t:towns){
+            t.work.step(this,t,veto);
+            if(t.lord!=0&&t.residents>0&&t.order>0&&t.local.grain<(t.made<2?12:SURVIVAL_GRAIN)&&
+                !t.accounts.supplying()&&realms[t.occupier].grain>=44&&reliefRoad(t,veto))
+                t.accounts.emergency(this,t);
+        }
         for(var r:realms)r.fiscal.plan(this,r);
         for(Town t:towns){
             boolean fallen=t.fallen();
-            settle(geo,t);
+            settle(geo,t,t.accounts.grainComing(this,t)&&reliefRoad(t,veto));
             if(fallen&&!t.fallen()){
                 if(revivals==null)revivals=new ArrayList<>();
                 revivals.add(t);

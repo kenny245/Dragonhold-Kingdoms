@@ -17,6 +17,7 @@ public final class Accounts {
     public static final class Shipment {
         public int house,from,to,job,amount,sent,due,received,returned,lost;
         int donor;
+        boolean emergency;
         // Old waybills have no record of the governor. Zero records direct Crown rule.
         private static final int UNRECORDED=-1;
         private int promisedTo=UNRECORDED;
@@ -37,6 +38,7 @@ public final class Accounts {
         }
         boolean valid(Expanse m,Town t,boolean tribute){
             return house>=0&&house<8&&job>=1&&job<=4&&amount>0&&amount<=50&&sent>=0&&sent<=m.turn&&
+                (!emergency||!tribute&&from==0&&job==1&&amount==20)&&
                 due==sent+2&&received>=0&&received<=amount&&returned>=0&&returned<=amount&&lost>=0&&lost<=amount&&
                 remaining()>=0&&(received==0||m.turn>=due)&&(returned+lost==0||!moving())&&
                 (donor==0||Peerage.belongs(donor,house))&&
@@ -67,7 +69,7 @@ public final class Accounts {
             notice="免去欠粮 "+owed+"，下一日停征";
             owed=0;exempt=m.turn+DAY;next=exempt+1;
         }
-        m.note(t.occupier,-1,2,t,t.name+" · "+notice);
+        if(t.occupier==0||defer)m.note(t.occupier,-1,2,t,t.name+" · "+notice);
     }
     void levy(Expanse m,Town t,int units){
         t.local.spend(1,units,"贡粮起运 "+t.name);owed-=units;
@@ -79,6 +81,13 @@ public final class Accounts {
         aid.donor=m.realms[t.occupier].peers.ruler;
         aid.promisedTo=t.lord;
         m.note(t.occupier,-1,2,t,aid.route(m)+" 起运");
+    }
+    void emergency(Expanse m,Town t){
+        supply(m,t,1,20);
+        aid.emergency=true;
+    }
+    boolean grainComing(Expanse m,Town t){
+        return aid!=null&&aid.from==0&&aid.house==t.occupier&&aid.job==1&&aid.remaining()>=6&&m.turn<aid.due;
     }
     void support(Expanse m,Town source,Town target,int units){
         source.local.spend(1,units,"接济 "+target.name);
