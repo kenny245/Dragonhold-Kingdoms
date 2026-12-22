@@ -258,6 +258,7 @@ public final class Expanse {
         List<String> claimsAt(long pos){
             return collection.entrySet().stream().filter(e->e.getValue()==pos).limit(12).map(Map.Entry::getKey).toList();
         }
+        int[] reservedBatch(String ticket){return reserved.get(ticket);}
         String reservation(String ticket){
             return reserved.containsKey(ticket)?Arrays.toString(reserved.get(ticket)):"-";
         }

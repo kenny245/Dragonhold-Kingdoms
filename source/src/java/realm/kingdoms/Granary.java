@@ -104,6 +104,11 @@ final class Granary extends Block {
         var title=Component.translatable("dragonkingdoms.depot.title",place,a.store().bays.indexOf(a.bay)+1);
         p.displayClientMessage(Component.translatable("dragonkingdoms.depot.stock",a.count(BREAD),a.count(WHEAT),
             a.count(WOOD),a.count(ROCK),a.owner.held(1),a.owner.held(2),a.owner.held(3)),false);
+        if(a.house()==0){
+            int[] net=Warehouse.kingdomTotals(a.f.sim);
+            p.displayClientMessage(Component.translatable("dragonkingdoms.depot.network",
+                net[0],net[1],net[2],net[3],net[4]),false);
+        }
         if(p.isShiftKeyDown()&&a.authorised(p)){
             var market=a.f.watch.book.people.markets.get(a.bay.site);
             if(market!=null){
@@ -242,6 +247,7 @@ final class Granary extends Block {
             int[] before=DepotJournal.snapshot(user,getCarried());
             super.removed(who);
             address.f.deposits.moved(user,before,ItemStack.EMPTY);
+            Provision.route(address.f,user);
         }
         @Override public ItemStack quickMoveStack(Player who,int index){
             var from=getSlot(index);var stack=from.getItem();
