@@ -34,7 +34,7 @@ public final class CampaignChecks {
     public static void main(String[] args)throws Exception{
         var rows=Files.readAllLines(Path.of(args[0]));
         int size=Integer.parseInt(args[1]),watches=Integer.parseInt(args[2]);
-        System.out.println("index,seed,turns,towns,fought,taken,abandoned,recovered,withdrawn,max_blocks,max_watches,departures_over_1470,first1000,next4000,next5000,next5000b,last5000,last_campaign,longest_gap,last_capture,last_hostile,foreign_rebuilds,protected_rebuilds");
+        System.out.println("index,seed,turns,towns,fought,taken,abandoned,recovered,withdrawn,max_blocks,max_watches,departures_over_1470,first1000,next4000,next5000,next5000b,last5000,last_campaign,longest_gap,last_capture,last_hostile,foreign_rebuilds,protected_rebuilds,renewed_after_500,peace_after_500,hostile_turns_after_500,npc_appeal_lines_after_500");
         for(int index=0;index<size;index++){
             var row=rows.get(index+1).split(",",10);
             long seed=Long.parseLong(row[1]);
@@ -50,10 +50,21 @@ public final class CampaignChecks {
             int maximum=0,longest=0,far=0;
             int[] stages=new int[5];var revivals=new HashMap<Integer,Integer>();
             int last=0,gap=0,capture=0,hostile=0,foreign=0,protectedRebuilds=0;
+            int renewed=0,peace=0,hostileTurns=0,npcSpam=0;
+            var edges=new HashMap<Integer,Diplomacy.Relation>();
             for(int i=1;i<=watches;i++){
                 int fought=m.fought,taken=m.taken,rebuilt=m.recovered;
                 supplies.deliver(m);
                 m.advance(geo,k->false,true);
+                boolean hot=false;
+                for(int b=2;b<=7;b++)for(int a=1;a<b;a++){
+                    var r=m.relation(a,b);var old=edges.put(a*8+b,r);
+                    if(i<=500)continue;
+                    if(r==Diplomacy.Relation.HOSTILE){hot=true;if(old==Diplomacy.Relation.NORMAL)renewed++;}
+                    if(old==Diplomacy.Relation.HOSTILE&&r==Diplomacy.Relation.TRUCE)peace++;
+                }
+                if(hot)hostileTurns++;
+                for(var e:m.log)if(e.at==i&&i>500&&e.a>0&&(e.text.contains("镇民申诉")||e.text.contains("免去欠粮")))npcSpam++;
                 if(m.fought>fought){
                     stages[i<=1000?0:i<=5000?1:i<=10000?2:i<=15000?3:4]+=m.fought-fought;
                     gap=Math.max(gap,i-last-1);last=i;
@@ -84,10 +95,10 @@ public final class CampaignChecks {
             m.validate();
             if(m.towns.size()<32||m.towns.stream().anyMatch(t->t.builder==0&&t.occupier>0))
                 throw new AssertionError("Town count or protected charter "+seed);
-            System.out.printf("%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d%n",index,seed,watches,m.towns.size(),
+            System.out.printf("%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d,%d%n",index,seed,watches,m.towns.size(),
                 m.fought,m.taken,m.deserted,m.recovered,m.withdrawn,maximum,longest,far,
                 stages[0],stages[1],stages[2],stages[3],stages[4],last,Math.max(gap,watches-last),
-                capture,hostile,foreign,protectedRebuilds);
+                capture,hostile,foreign,protectedRebuilds,renewed,peace,hostileTurns,npcSpam);
         }
     }
 }

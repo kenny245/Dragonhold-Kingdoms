@@ -230,6 +230,8 @@ final class Fields {
         var w=f.world;var p=b.at;
         if(!Provision.arrived(w,v,p)||!available(f,b)||f.ledger.claims.at(w,p)||
                 b.assigned!=null&&!v.getUUID().equals(b.assigned)||cargo[b.crop]>48)return false;
+        if(!Harvest.mayProduce(f,b.site)||Harvest.room(f,b.site,b.crop)<1)return false;
+        int already=cargo[b.crop];
         var old=w.getBlockState(p);
         boolean allowed=ForgeEventFactory.getMobGriefingEvent(w,v)&&old.canEntityDestroy(w,p,v)&&
             ForgeEventFactory.onEntityDestroyBlock(v,p,old);
@@ -248,24 +250,29 @@ final class Fields {
                 next=old.setValue(SweetBerryBushBlock.AGE,1);
                 drops.add(new ItemStack(Items.SWEET_BERRIES,2+w.random.nextInt(2)));
             }else drops.addAll(Block.getDrops(old,w,p,null,v,new ItemStack(tool)));
-            if(drops.isEmpty()||w.getBlockState(p)!=old||!w.setBlock(p,next,3))return false;
+            if(drops.isEmpty()||b.crop==WOOD&&drops.stream().filter(s->kind(s,b.crop)==WOOD).mapToInt(ItemStack::getCount).sum()>Harvest.room(f,b.site,WOOD)||
+                w.getBlockState(p)!=old||!w.setBlock(p,next,3))return false;
             if(seed(b.crop)!=0){
                 f.ledger.harvest.empty.put(p.toShortString(),b.crop);
                 f.ledger.harvest.land.changed(f,p,b.crop,-1);
             }
         }
         for(var stack:drops){
-            int kind=Granary.kind(stack);
-            if(kind==0&&b.crop==WOOD&&stack.is(Items.SPRUCE_LOG)&&!stack.hasTag())kind=WOOD;
+            int kind=kind(stack,b.crop);
             if(kind==0||stack.getCount()>64-cargo[kind])Block.popResource(w,p,stack);
             else cargo[kind]+=stack.getCount();
         }
+        if(b.crop==WOOD||b.crop==ROCK)Harvest.produced(f,b.site,b.crop,cargo[b.crop]-already);
         b.ripe=-1;
         release(b,w.getGameTime()+20);
         v.swing(InteractionHand.MAIN_HAND);
         w.levelEvent(2001,p,Block.getId(old));
         f.ledger.setDirty();
         return true;
+    }
+    private static int kind(ItemStack stack,int crop){
+        int kind=Granary.kind(stack);
+        return kind==0&&crop==WOOD&&stack.is(Items.SPRUCE_LOG)&&!stack.hasTag()?WOOD:kind;
     }
     static boolean plant(Frontier f,Mob worker,BlockPos pos,int[] carried){
         var w=f.world;

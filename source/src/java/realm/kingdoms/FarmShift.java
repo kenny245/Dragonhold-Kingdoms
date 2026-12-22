@@ -57,7 +57,7 @@ final class FarmShift {
         if(receipt<=person.body.lastMeal||stock.take(owner,road.bay,meal,1,person.name+" 领餐",false)!=1)return;
         travel(road);budget-=60;person.body.meal(receipt);
     }
-    void work(Load l,Set<Long> ovens){
+    void work(Load l,Set<Long> ovens,boolean produce){
         int elapsed=(int)Math.min(Expanse.PERIOD,now-person.last);
         var body=person.body;
         body.advance(now-person.last-elapsed,Body.Effort.IDLE,true);
@@ -73,9 +73,9 @@ final class FarmShift {
         int start=budget;
         if(budget>=20){
             if(l!=null&&l.amount()>0){
-                if(l.step==BAKE&&job!=0)bake(l,ovens);
+                if(produce&&l.step==BAKE&&job!=0&&Harvest.room(f,person.site,BREAD)>0)bake(l,ovens);
                 else unload(l);
-            }else if(job!=0&&(time>=1150&&time<5300||time>=6800&&time<10100)){
+            }else if(produce&&job!=0&&(time>=1150&&time<5300||time>=6800&&time<10100)){
                 if(body.energy<200)budget/=2; // hungry workers can still rescue a stalled harvest
                 start=budget;
                 begin(l,ovens);
@@ -106,7 +106,7 @@ final class FarmShift {
     }
     private String note(Load l){return "#"+l.ticket+" "+person.name;}
     private long mill(FarmRoute road,Set<Long> ovens){
-        if(stock.at(owner,road.bay,WHEAT)<3||owner.room(BREAD)<1)return 0;
+        if(stock.at(owner,road.bay,WHEAT)<3||owner.room(BREAD)<1||Harvest.room(f,person.site,BREAD)<1)return 0;
         int cost=41;
         long best=0;
         for(long pos:stock.mills)if(!ovens.contains(pos)&&orders.land.door(pos)){
@@ -132,10 +132,10 @@ final class FarmShift {
         travel(route);budget-=trip*STEP;
         ovens.add(l.station);l.at=now;
         int before=l.baked;
-        while(l.goods[WHEAT]>=3&&l.goods[BREAD]<64){
+        while(l.goods[WHEAT]>=3&&l.goods[BREAD]<64&&Harvest.room(f,person.site,BREAD)>0){
             int cost=Math.max(1,person.workTime(2)-l.work)*20;
             if(budget<cost)break;
-            budget-=cost;l.loaf(person);
+            budget-=cost;l.loaf(person);Harvest.produced(f,person.site,BREAD,1);
         }
         int done=l.baked-before;
         if(done>0)owner.record(note(l)+" 烘焙 · 小麦 -"+(3*done)+" 面包 +"+done);

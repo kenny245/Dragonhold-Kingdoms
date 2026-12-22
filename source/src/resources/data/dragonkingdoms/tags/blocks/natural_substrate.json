@@ -1,0 +1,17 @@
+{
+  "replace": false,
+  "values": [
+    {
+      "id": "alexscaves:limestone",
+      "required": false
+    },
+    {
+      "id": "alexscaves:guanostone",
+      "required": false
+    },
+    {
+      "id": "alexscaves:abyssmarine",
+      "required": false
+    }
+  ]
+}

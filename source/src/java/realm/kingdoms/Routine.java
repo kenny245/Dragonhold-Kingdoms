@@ -20,13 +20,28 @@ final class Routine {
     long next, began, routeAt, safeAfter, askAfter, visitUntil, sleepAfter;
     UUID visitor;
     Meeting meeting;
-    long greetAt,restUntil,familyAfter;
+    long greetAt,restUntil,familyAfter,companyCheck;
+    boolean companyNear;
     Body.Effort doing(Human h){
         if(h.isSleeping()||action==SLEEP&&h.person!=null&&h.person.home!=0&&
                 BlockPos.of(h.person.home).distToCenterSqr(h.position())<=12)return Body.Effort.SLEEP;
         if(h.getTarget()!=null||action==COVER&&!h.guard())return Body.Effort.SPRINT;
         if(!h.getNavigation().isDone())return Body.Effort.WALK;
         if(h.crew()&&h.swinging||action==WORK&&h.swinging)return Body.Effort.WORK;
+        if(h.crew()&&h.getTarget()==null&&h.hurtTime==0&&h.level().getGameTime()>=safeAfter){
+            // Off-shift rest is physiological, not a fake bed POI. A moving
+            // worker or one actually using a tool has already returned above.
+            if(h.level().isNight())return Body.Effort.SLEEP;
+            if(h.peer!=0){
+                long now=h.level().getGameTime();
+                if(now>=companyCheck){
+                    companyCheck=now+160+Math.floorMod(h.getId(),47);
+                    companyNear=!h.level().getEntitiesOfClass(Human.class,h.getBoundingBox().inflate(8,3,8),
+                        v->v!=h&&v.isAlive()&&v.house()==h.house()&&h.hasLineOfSight(v)).isEmpty();
+                }
+                if(companyNear&&Math.floorMod(now/200+h.getId(),4)==0)return Body.Effort.TALK;
+            }
+        }
         if(h.guard()||h.crew())return Body.Effort.REST;
         return switch(action){
             case TALK,HELP -> Body.Effort.TALK;
@@ -124,23 +139,12 @@ final class Routine {
         if(!h.person.body.hungry||now<next)return;
         next=now+20;
         if(meal(h)!=null)dine(w,h,now);
-        else if(h.guard()&&!h.sortie&&h.slot>=0&&w.frontier!=null&&!w.frontier.field.away(h)
-                &&h.order.job==GuardOrder.Job.POST&&h.getInventory().canAddItem(new ItemStack(Items.BREAD))){
-            var home=w.court.map.home(h);
-            if(home==null)return;
-            var owner=Provision.owner(w.frontier,home.key());
-            if(owner==null||owner.grain==0)return;
-            var point=Provision.closest(w.frontier,owner,h.blockPosition(),Warehouse.BREAD,false,0);
-            if(point!=null&&Provision.arrived(w.world,h,point.pos())&&
-                    point.store().take(owner,point.bay(),Warehouse.BREAD,1,Life.name(h)+" 岗哨领餐",false)==1){
-                h.getInventory().addItem(new ItemStack(Items.BREAD));w.frontier.changed();
-                Life.capture(w,h);
-            }else if(point!=null&&!w.frontier.field.detached(h.slot)&&(h.slot<3000||Army.postTown(h.slot)>0)&&
-                Math.floorMod(now/2400+h.slot,5)==0&&h.getNavigation().isDone()&&
-                point.pos().distToCenterSqr(h.position())<24*24){
-                // Stagger breaks and let the normal sentry search interrupt this walk.
-                Provision.walk(w.world,h,point.pos());
-            }
+        else if(w.frontier!=null&&Provision.dutyRation(w,h)){
+            // Once-only: the store debit happened first. Even if the entity
+            // unloads before the next bite, recover this same loaf in its bag.
+            var left=h.getInventory().addItem(new ItemStack(Items.BREAD));
+            if(!left.isEmpty())h.spawnAtLocation(left);
+            Life.capture(w,h);
         }
     }
     private boolean bedtime(Watch w,Human h,long now){

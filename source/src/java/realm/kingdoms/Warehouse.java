@@ -65,6 +65,16 @@ final class Warehouse {
         if(item>ROCK)return n;
         return Math.max(0,Math.min(owner.amount(item),n-owner.bound(bay.at,item)));
     }
+    /** Public duty rations are district-local, never a debit from whatever
+     * treasury happens to be closest. available() protects every pledge. */
+    boolean dutyRation(Stores owner,int site,java.util.function.Predicate<Bay> usable,String reason){
+        Bay best=null;int stock=0;
+        for(var bay:bays)if(!bay.broken&&bay.site==site){
+            int n=available(owner,bay,BREAD);
+            if(n>stock&&usable.test(bay)){best=bay;stock=n;}
+        }
+        return best!=null&&take(owner,best,BREAD,1,reason,false)==1;
+    }
     int room(Stores owner,Bay bay,int item){
         if(bay.broken||item==4||!bays.contains(bay))return 0;
         return item<=ROCK?owner.room(item):capacity(item)-bay.bins[item];

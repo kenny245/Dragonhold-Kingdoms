@@ -371,8 +371,12 @@ public final class Watch {
             }else if(frontier.exhausted()){
                 p.displayClientMessage(Component.literal("§6◆ §e龙冠传信 §7· §e"+Frontier.NO_LAND),false);
             }else{
-                String notice=frontier.sim.charter?"signed":frontier.allowed(p)?"owner":"guest";
-                p.displayClientMessage(Component.translatable("dragonkingdoms.living."+notice),false);
+                // The charter itself is world state; welcomed is persisted per
+                // player. Existing towns are stronger evidence than a login.
+                if(!frontier.sim.charter||!known&&frontier.sim.towns.stream().noneMatch(town->town.builder==0)){
+                    String notice=frontier.sim.charter?"signed":frontier.allowed(p)?"owner":"guest";
+                    p.displayClientMessage(Component.translatable("dragonkingdoms.living."+notice),false);
+                }
             }
             chartTo(p);
         }

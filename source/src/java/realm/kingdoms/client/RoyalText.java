@@ -81,6 +81,7 @@ final class RoyalText {
             case EXPIRED->"Agreement expired";
             case BREACH->"Pact broken under an embargo";
             case DECLARED->"Orange formally declared war";
+            case FRONTIER->"Renewed contest over the frontier";
             case CLAIM->"Dispute over resettled lands";
             case FOOD->"Grain shortage";
             case NEAR->"The route is short";
@@ -147,6 +148,7 @@ final class RoyalText {
             case RESTORE->words("王都光复","Capital retaken");
             case EXTINCTION->words("王国覆灭","Kingdom dissolved");
             case WAR->words("橙旗宣战","Orange declared war");
+            case FRONTIER->words("边境敌对再起","Frontier rivalry renewed");
         };
         if(e.other()>=0)text+=" · "+realm(e.other());
         if(!e.name().isEmpty())text+=" · "+e.name();

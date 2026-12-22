@@ -490,6 +490,8 @@ public final class Human extends HumanBase implements Uniform {
     }
     @Override public boolean hurt(DamageSource cause,float amount){
         if(staleBody())return false;
+        if(cause.is(net.minecraft.world.damagesource.DamageTypes.IN_WALL)&&resident()&&!guard()&&!isPassenger()&&!isVehicle()&&
+            level() instanceof ServerLevel server&&Streets.escapeWall(server,this))return false;
         float before=getHealth();
         boolean result=super.hurt(cause,amount);
         if(result&&before>getHealth()&&!level().isClientSide)Life.hurt(this,cause,before-getHealth());

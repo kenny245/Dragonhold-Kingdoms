@@ -16,7 +16,7 @@ public final class Annals {
     }
     public enum Kind {
         REGENCY, DEPUTY, FOUND, TOWN, CASTLE, DISTRICT, WON, LOST, REBUILT, RECOVERED,
-        TRADE, RENEW, END, TRUCE, EXPIRE, BREACH, WAR, FALL, EXILE, RESTORE, EXTINCTION
+        TRADE, RENEW, END, TRUCE, EXPIRE, BREACH, WAR, FALL, EXILE, RESTORE, EXTINCTION, FRONTIER
     }
 
     /** Serial numbers belong to this realm. A restoration resumes the old
@@ -144,6 +144,7 @@ public final class Annals {
             case WON,LOST->town&&partner;
             case TRADE,RENEW,END,TRUCE,EXPIRE,BREACH->e.site==0&&partner&&e.value>0;
             case FALL,EXILE,RESTORE,EXTINCTION->e.site==0&&partner&&e.value>0&&(e.other==0||house==0)&&m.edition>=22;
+            case FRONTIER->e.site==0&&partner&&e.value>0&&house>0&&e.other>0&&m.edition>=ARMY_EDITION;
             case WAR->e.site==0&&partner&&e.value>0&&(e.other==0||house==0)&&m.edition>=ARMY_EDITION;
         };
     }

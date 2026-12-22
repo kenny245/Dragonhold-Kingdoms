@@ -102,7 +102,7 @@ def launch(ice=False,phase='full',saved=None):
  j=json.loads((INST/(ID+'.json')).read_text('utf-8'))
  files=[LIB/k['downloads']['artifact']['path'] for k in j['libraries'] if 'artifact' in k.get('downloads',{})]
  cp=os.pathsep.join(str(f)for f in dict.fromkeys([QA/'tests.jar']+files+[INST/(ID+'.jar')])if f.exists())
- variables=dict(version_name=ID,primary_jar_name=ID+'.jar',natives_directory=(QA/'no-natives'),library_directory=LIB,classpath_separator=';',launcher_name='ForgeChecks',launcher_version='1.0',classpath=cp)
+ variables=dict(version_name=ID,primary_jar_name=ID+'.jar',natives_directory=(QA/'no-natives'),library_directory=LIB,classpath_separator=os.pathsep,launcher_name='ForgeChecks',launcher_version='1.0',classpath=cp)
  def expand(v):
   for name,rep in variables.items():v=v.replace(chr(36)+'{'+name+'}',str(rep))
   return v.replace('\\','/')

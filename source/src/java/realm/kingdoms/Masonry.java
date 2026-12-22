@@ -26,6 +26,26 @@ final class Masonry {
     final ServerLevel w;
     final Map<Integer,Check> checks=new HashMap<>();
     int delay;
+    private static final int REPORT_PERIOD=2400;
+    private record Report(long at,int count,String latest){}
+    private final Map<Integer,Report> reports=new HashMap<>();
+    void reports(long now){
+        if(now%20!=0)return;
+        for(var it=reports.entrySet().iterator();it.hasNext();){
+            var e=it.next();var r=e.getValue();
+            if(now>=r.at()&&now-r.at()<REPORT_PERIOD)continue;
+            if(r.count()==0){it.remove();continue;}
+            front.announce("勘址汇总（"+r.count()+"次变更），最新："+r.latest());
+            e.setValue(new Report(now,0,""));
+        }
+    }
+    private void report(int id,String message){
+        long now=w.getGameTime();var prior=reports.get(id);
+        if(prior==null||now<prior.at()){
+            front.announce(message);reports.put(id,new Report(now,0,""));return;
+        }
+        reports.put(id,new Report(prior.at(),prior.count()+1,message));
+    }
     static final int INSPECTION_COLUMNS=93;
     private static final int[] TURNS={0,1,3,2};
     private static class Check {
@@ -43,7 +63,7 @@ final class Masonry {
     }
     static boolean cover(BlockState b){
         if(b.isAir())return true;
-        if(b.hasBlockEntity())return false;
+        if(GroundCover.protectedSurface(b))return false;
         var k=b.getBlock();
         if(b.is(BlockTags.LOGS)&&BuiltInRegistries.BLOCK.getKey(k).getNamespace().equals("minecraft"))return true;
         if(k instanceof LeavesBlock)return !b.getValue(LeavesBlock.PERSISTENT);
@@ -77,6 +97,28 @@ final class Masonry {
         }
         return -1000;
     }
+    private String rejectedGround(BlockPos p,int top,int expected){
+        int water=0;
+        var q=p.mutable();
+        for(int y=top;y>=expected-11;y--){
+            var s=w.getBlockState(q.setY(y));
+            if(s.is(WATER)&&++water>3)return "深水";
+            if(!cover(s))return GroundCover.obstruction(s);
+        }
+        return water>0?"深水":"未探到坚实地基";
+    }
+    // Coarse rejection for an already loaded column. No new terrain tickets.
+    static boolean loadedObstruction(ServerLevel world,int x,int z){
+        var chunk=world.getChunkSource().getChunkNow(x>>4,z>>4);
+        if(chunk==null)return false;
+        int top=chunk.getHeight(Heightmap.Types.WORLD_SURFACE,x,z);
+        var q=new BlockPos.MutableBlockPos(x,top,z);
+        for(int h=top;h>=Math.max(world.getMinBuildHeight(),top-48);h--){
+            var b=chunk.getBlockState(q.setY(h));
+            if(!cover(b))return !filler(b);
+        }
+        return false;
+    }
     boolean safeCell(Expanse.Town t){
         // Four by four whole chunks, one extra safe ring for lighting and neighbour updates.
         return Watch.loaded(w,new BlockPos(t.x,t.y,t.z),36);
@@ -87,7 +129,7 @@ final class Masonry {
         if(message==null)return;
         front.reserve();front.watch.court.map.refresh();front.changed();
         if(t.pinned)return;
-        front.announce(t.awaitingSite()?message:"原址遇到"+cause+"，"+message);
+        report(t.id,t.awaitingSite()?message:"原址遇到"+cause+"，"+message);
     }
     private boolean canTurn(Expanse.Town t){
         return !t.pinned&&front.sim.continent&&t.virgin()&&!t.fallen()&&t.preserve.length==0&&!front.ledger.reserved(t.tile());
@@ -122,7 +164,7 @@ final class Masonry {
             if(!withinReach(pos,height,t.y))return blocked(t,check,"高差过大");
             int ground=soil(pos,height,t.y);
             if(ground<t.y-10||ground>t.y+10){
-                return blocked(t,check,ground!=-1000?"陡坡":w.getBlockState(pos.atY(height)).is(WATER)?"深水":"旧址或巢穴");
+                return blocked(t,check,ground!=-1000?"陡坡":rejectedGround(pos,height,t.y));
             }
             check.min=Math.min(check.min,ground);check.max=Math.max(check.max,ground);
             if(w.getBlockState(pos.atY(height)).is(WATER))check.wet++;

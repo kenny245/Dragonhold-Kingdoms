@@ -27,7 +27,7 @@ def content(rel):
 
 
 def package():
-    path = ROOT / ".build" / "DragonholdKingdoms-1.3.7-world-upgrade.zip"
+    path = ROOT / ".build" / "DragonholdKingdoms-1.3.8-world-upgrade.zip"
     path.parent.mkdir(exist_ok=True)
     with zipfile.ZipFile(path, "w") as kit:
         for name, rel in FILES.items():

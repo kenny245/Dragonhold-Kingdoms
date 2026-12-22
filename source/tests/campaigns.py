@@ -44,7 +44,7 @@ if options.contours:
     with layouts.open('w',encoding='utf8',newline='') as dest:
         csv.writer(dest,lineterminator='\n').writerows(before)
 compile_to([src/'CampaignChecks.java',src/'Provisioning.java'],out,[jar,gson])
-data=run([J17,'-Dfile.encoding=UTF-8','-Djava.awt.headless=true','-XX:ActiveProcessorCount=2','-Xmx420M',
+data=run([J17,'-Dfile.encoding=UTF-8','-Djava.awt.headless=true','-XX:ActiveProcessorCount=2','-XX:-UsePerfData','-Xmx420M',
           '-cp',os.pathsep.join(map(str,[out,jar,gson])),'realm.kingdoms.CampaignChecks',
           layouts,str(options.maps),str(options.watches)]).stdout
 name='campaigns-'+options.contours.stem if options.contours else 'campaigns'
@@ -61,3 +61,12 @@ print('starts by period (1000, 5000, 10000, 15000, later)',
 for n in (5000,10000):
     if options.watches>=n:
         print('no expedition over final',n,sum(int(r['last_campaign'])<=options.watches-n for r in rows))
+
+if options.watches>500:
+    for key in ('renewed_after_500','peace_after_500','hostile_turns_after_500','npc_appeal_lines_after_500'):
+        series=[int(r[key]) for r in rows]
+        print(key,'worlds',sum(v>0 for v in series),'total',sum(series),'range',min(series),statistics.median(series),max(series))
+    if options.maps==100 and options.watches>=1000:
+        assert sum(int(r['renewed_after_500'])>0 for r in rows)>=75, 'not enough worlds resumed conflict'
+        assert sum(int(r['peace_after_500'])>0 for r in rows)>=75, 'not enough worlds made peace'
+        assert all(int(r['npc_appeal_lines_after_500'])==0 for r in rows), 'routine NPC petition flooded global history'

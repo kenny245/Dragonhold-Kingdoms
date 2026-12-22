@@ -1,0 +1,38 @@
+"""Exercise the pinned package's actual Oculus preprocessor without a GPU."""
+import argparse,io,os,sys,tempfile,subprocess,zipfile
+from pathlib import Path
+ROOT=Path(__file__).resolve().parents[2]
+sys.path.insert(0,str(ROOT/'tools'))
+import package_hmcl as pkg
+
+def run(baseline,updated):
+    if pkg.digest(baseline.read_bytes())!=pkg.SOURCE:raise ValueError('Expected official 1.3.7 input')
+    with tempfile.TemporaryDirectory() as tmp,zipfile.ZipFile(baseline) as base,zipfile.ZipFile(updated) as new:
+        root=Path(tmp); jars=[]
+        with zipfile.ZipFile(io.BytesIO(base.read(pkg.SHADER))) as a,zipfile.ZipFile(io.BytesIO(new.read(pkg.SHADER))) as b:
+            if a.namelist()!=b.namelist():raise ValueError('Shader members changed')
+            for n in a.namelist():
+                if n!=pkg.PROPS and a.read(n)!=b.read(n):raise ValueError(n)
+            original=a.read(pkg.PROPS).decode();patched=b.read(pkg.PROPS).decode()
+        if patched!=pkg.rewired(original):raise ValueError("Unspecified shader transform")
+        old=root/'old';out=root/'new';keys=root/'keys'
+        old.write_text(original);out.write_text(patched)
+        mapped=[]
+        for line in original.splitlines():
+            match=pkg.RULE.match(line)
+            if match and match[2] in pkg.BOOL:mapped.append(match[1].split('=')[0].strip()+' '+match[2])
+        keys.write_text('\n'.join(mapped))
+        oc=root/'oculus.jar';oc.write_bytes(base.read("minecraft/mods/oculus-mc1.20.1-1.8.0.jar"));jars.append(oc)
+        with zipfile.ZipFile(oc) as z:
+            for name in z.namelist():
+                if name.startswith("META-INF/jars/") and name.endswith(".jar"):
+                    p=root/Path(name).name;p.write_bytes(z.read(name));jars.append(p)
+        jars.extend((Path(os.environ.get("MC_HOME",ROOT.parent/".minecraft"))/"libraries").rglob("*.jar"))
+        cp=os.pathsep.join(str(p) for p in jars);jdk=Path(os.environ["JAVA_HOME"])/"bin"
+        src=Path(__file__).with_name('issue22')/'ShaderFlags.java'
+        subprocess.run([jdk/'javac','--release','17','-proc:none','-cp',cp,'-d',root,src],check=True)
+        subprocess.run([jdk/'java','-Xmx384M','-cp',str(root)+os.pathsep+cp,'ShaderFlags',old,out,keys],cwd=root,check=True)
+
+if __name__=="__main__":
+    p=argparse.ArgumentParser();p.add_argument('baseline',type=Path);p.add_argument('updated',type=Path)
+    a=p.parse_args();run(a.baseline,a.updated)

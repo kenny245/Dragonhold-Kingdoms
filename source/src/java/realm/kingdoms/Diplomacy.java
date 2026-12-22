@@ -33,7 +33,7 @@ public final class Diplomacy {
         FATIGUE("久战求和"), MERCY("君主体恤民生"), REST("双方休整"),
         DISTRUST("前约失信，暂不愿再签"), DISTANT("路远，暂难维持商路"),
         BESIEGED("边地有战事，先保库藏"), RESOLVE("争端尚新，暂不愿罢战"),
-        REGICIDE("君主遇害，兴兵问罪"), DECLARED("橙旗正式宣战");
+        REGICIDE("君主遇害，兴兵问罪"), DECLARED("橙旗正式宣战"), FRONTIER("边境竞争再起");
         public final String text;
         Reason(String text){this.text=text;}
         boolean refusal(){return this==REFUSED||this==DISTRUST||this==DISTANT||this==BESIEGED||this==RESOLVE;}
@@ -299,7 +299,49 @@ public final class Diplomacy {
         if(adjacent(geo,p))return Reason.NEAR;
         return king.greed()+king.ambition()>=5?Reason.MERCHANT:Reason.DISTANT;
     }
-    private void consider(Expanse m,Survey geo,int index){
+    /** A truce, a live trade pact and the player's own diplomatic choices
+     * are never overridden. Friction is occasional, tied to real neighbours
+     * or old rivals, with at most two new active NPC fronts per country. */
+    private static long cell(int x,int z){return ((long)x<<32)^(z&0xffffffffL);}
+    private static boolean localBorder(Expanse m,int a,int b){
+        // Town counts are uncapped. Index occupied neighbourhoods once
+        // instead of comparing every settlement with every other settlement.
+        var where=new HashMap<Long,List<Town>>();
+        for(var t:m.towns)if(t.occupier==b&&t.stage>=1)
+            where.computeIfAbsent(cell(Math.floorDiv(t.x,1200),Math.floorDiv(t.z,1200)),k->new ArrayList<>()).add(t);
+        for(var t:m.towns)if(t.occupier==a&&t.stage>=1){
+            int x=Math.floorDiv(t.x,1200),z=Math.floorDiv(t.z,1200);
+            for(int dx=-1;dx<=1;dx++)for(int dz=-1;dz<=1;dz++){
+                var next=where.get(cell(x+dx,z+dz));if(next==null)continue;
+                for(var other:next)if(Survey.dist(t.x,t.z,other.x,other.z)<=1200)return true;
+            }
+        }
+        return false;
+    }
+    private boolean friction(Expanse m,Survey geo,Pair p,int index){
+        if(p.low==0||p.pending!=null||p.relation!=Relation.NORMAL||m.turn<8*DAY||
+            signer(m,p.low)<0||signer(m,p.high)<0||m.turn-p.since<DAY)return false;
+        int pulse=Survey.noise(geo.seed+0x51c3b17L*index+0x7139a1L*(m.turn/DAY),100);
+        if(pulse>=32)return false;
+        var a=m.realms[p.low];var b=m.realms[p.high];
+        boolean readyA=a.grain>=45&&a.men>=10,readyB=b.grain>=45&&b.men>=10;
+        if(!readyA&&!readyB)return false;
+        int frontsA=0,frontsB=0;
+        for(var q:pairs)if(q.low!=0&&q.relation==Relation.HOSTILE){
+            if(q.low==p.low||q.high==p.low)frontsA++;
+            if(q.low==p.high||q.high==p.high)frontsB++;
+        }
+        if(frontsA>=2||frontsB>=2)return false;
+        boolean old=Crown.foes(p.low,p.high),near=adjacent(geo,p);
+        if(!old&&!near)near=localBorder(m,p.low,p.high);
+        if(!old&&!near)return false;
+        int ambition=Math.max(readyA?a.peers.find(a.peers.ruler).ambition():0,readyB?b.peers.find(b.peers.ruler).ambition():0);
+        int chance=(old?17:7)+(near?4:0)+ambition*2-Math.max(0,p.credit)*2;
+        if(pulse>=chance)return false;
+        change(m,p,Relation.HOSTILE,Reason.FRONTIER,Annals.Kind.FRONTIER,"边境对峙，重燃敌对");
+        return true;
+    }
+    private void consider(Expanse m,Survey geo,int index,boolean allowWar){
         var p=pairs[index];
         if(m.dead(p.low)||m.dead(p.high))return;
         if(p.pending!=null||p.last==m.turn||p.relation==Relation.TRUCE)return;
@@ -314,6 +356,7 @@ public final class Diplomacy {
             if(p.until-m.turn>OFFER||roll>=6)return;
             action=Action.RENEW;
         }else{
+            if(allowWar&&friction(m,geo,p,index))return;
             if(roll>=(p.low==0?1:3))return;
             action=Action.OPEN;
         }
@@ -330,14 +373,15 @@ public final class Diplomacy {
     }
     /** NPC letters get an answer in the next watch. Rotate all pairs once
      * each day, in batches of one or two. No loaded terrain is consulted. */
-    void step(Expanse m,Survey geo){
+    void step(Expanse m,Survey geo){step(m,geo,true);}
+    void step(Expanse m,Survey geo,boolean allowWar){
         for(var p:pairs){
             var q=p.pending;
             if(q==null)continue;
             if(!q.current(m,p))p.mark(m.turn,Reason.CROWN);
             else if(q.to!=0&&m.turn>q.offered)answer(m,p,assess(m,geo,p,q.to,q.action));
         }
-        if(m.turn>=DAY)for(int i=m.turn%DAY;i<COUNT;i+=DAY)consider(m,geo,i);
+        if(m.turn>=DAY)for(int i=m.turn%DAY;i<COUNT;i+=DAY)consider(m,geo,i,allowWar);
     }
     private boolean valid(Expanse m,Pair p,int index,Set<Long> ids){
         if(p==null||p.low>=p.high||key(p.low,p.high)!=index||p.relation==null||p.reason==null||

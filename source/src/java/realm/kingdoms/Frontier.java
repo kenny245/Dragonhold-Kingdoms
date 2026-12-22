@@ -259,9 +259,21 @@ final class Frontier {
     void mailLogout(UUID id){
         if(id.equals(recipient)){post.reset();recipient=null;}
     }
+    // The production/watch path used by the live server and its regression
+    // harness. Freeze the choice before any material producer is run.
+    void economyWatch(long stamp){
+        Provision.gates(this);
+        int cleared=sim.army.cleared.size();
+        sim.advance(geo,ledger::reserved,watch.wildEnabled());
+        capitals.report();
+        if(sim.army.cleared.size()>cleared)watch.campReport();
+        ledger.harvest.land.step(this);
+        LocalEconomy.step(this,stamp);
+    }
     public void step(){
         if(world.getServer().getPlayerList().getPlayers().isEmpty()){manager.stop();return;}
         long stamp=world.getGameTime();
+        works.reports(stamp);
         ledger.claims.finish(world);
         capitals.tick(stamp);
         if(geo.scouting){
@@ -294,13 +306,7 @@ final class Frontier {
             int count=sim.towns.size(),captures=sim.taken,falls=sim.deserted,last=sim.claimed,before=sim.completed;
             int oldDepartures=sim.emigrants;
             field.beforeTurn();
-            Provision.gates(this);
-            int cleared=sim.army.cleared.size();
-            sim.advance(geo,ledger::reserved,watch.wildEnabled());
-            capitals.report();
-            if(sim.army.cleared.size()>cleared)watch.campReport();
-            ledger.harvest.land.step(this);
-            LocalEconomy.step(this,stamp);
+            economyWatch(stamp);
             field.effects();
             muster.recall();workers.recall();
             watch.court.map.refresh();
