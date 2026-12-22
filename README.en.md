@@ -19,7 +19,7 @@ Read your current controls in the [Dragonhold Codex](images/codex-132-en.png). P
 | Minecraft Java | Forge tested | Mod | Source |
 | --- | --- | --- | --- |
 | 1.18.2 mainline | 40.3.12 | [Get JAR](https://github.com/kenny245/Dragonhold-Kingdoms/releases/download/v1.3.8/DragonholdKingdoms-1.3.8-forge-1.18.2.jar) | [1.18.2](https://github.com/kenny245/Dragonhold-Kingdoms/tree/v1.3.8/source) |
-| 1.20.1 port | 47.4.23 | [Get JAR](https://github.com/kenny245/Dragonhold-Kingdoms/releases/download/v1.3.8/DragonholdKingdoms-1.3.8-forge-1.20.1.jar) | [1.20.1](https://github.com/kenny245/Dragonhold-Kingdoms/tree/v1.3.8-forge-1.20.1/source) |
+| 1.20.1 port | 47.4.23 | [Get JAR](https://github.com/kenny245/Dragonhold-Kingdoms/releases/download/v1.3.8/DragonholdKingdoms-1.3.8-forge-1.20.1.jar) | [1.20.1](https://github.com/kenny245/Dragonhold-Kingdoms/tree/4db50dcfb0206aeacb4f3d842cd6e3f213f502ce/source) |
 
 **Full HMCL pack:** [Forge 1.20.1 with the prebuilt Northwind starter and Amber Tide](https://github.com/kenny245/Dragonhold-Kingdoms/releases/download/v1.3.8/Dragonhold-Kingdoms-1.3.8-MC1.20.1-HMCL.zip). Import as a new instance; the starter world name is kept, but the mod is 1.3.8.
 
