@@ -7,7 +7,7 @@ import package_hmcl as pkg
 
 def run(baseline,updated):
     version=pkg.SOURCES.get(pkg.digest(baseline.read_bytes()))
-    if version is None:raise ValueError('Expected official 1.3.7 or 1.3.8 input')
+    if version is None:raise ValueError('Expected official 1.3.7, 1.3.8 or 1.3.9 input')
     with tempfile.TemporaryDirectory() as tmp,zipfile.ZipFile(baseline) as base,zipfile.ZipFile(updated) as new:
         root=Path(tmp); jars=[]
         with zipfile.ZipFile(io.BytesIO(base.read(pkg.SHADER))) as a,zipfile.ZipFile(io.BytesIO(new.read(pkg.SHADER))) as b:
@@ -15,10 +15,10 @@ def run(baseline,updated):
             for n in a.namelist():
                 if n!=pkg.PROPS and a.read(n)!=b.read(n):raise ValueError(n)
             original=a.read(pkg.PROPS).decode();patched=b.read(pkg.PROPS).decode()
-        if version=='1.3.8':
+        if version in ('1.3.8','1.3.9'):
             if original!=patched:raise ValueError('Shader properties changed')
             if not pkg.is_rewired(patched):raise ValueError('Shader is not in rewired form')
-            print('Oculus 1.8.0 PASS: 1.3.8 starter shader preserved unchanged (8 rewired stage flags).')
+            print(f'Oculus 1.8.0 PASS: {version} starter shader preserved unchanged (8 rewired stage flags).')
             return
         if patched!=pkg.rewired(original):raise ValueError("Unspecified shader transform")
         old=root/'old';out=root/'new';keys=root/'keys'

@@ -2,15 +2,15 @@
 
 ## 正式版 · [v1.3.2](https://github.com/kenny245/Dragonhold-Kingdoms/releases/tag/v1.3.2) · 龙冠魔典与实景营建 / Dragonhold Codex and building previews
 
-合入 [#16](https://github.com/kenny245/Dragonhold-Kingdoms/pull/16) 和 [#17](https://github.com/kenny245/Dragonhold-Kingdoms/pull/17)。两版沿用 1.3.0 的王国账本与通信协议。更新后首次进入会记录个人领书标记。按原游戏版本备份后替换模组即可。[修复、图形复测和回退](RELEASE-1.3.2.md) · [校验清单](../SHA256SUMS)
+合入 [#16](https://github.com/kenny245/Dragonhold-Kingdoms/pull/16) 和 [#17](https://github.com/kenny245/Dragonhold-Kingdoms/pull/17)。两版沿用 1.3.0 的王国账本与通信协议。更新后首次进入会记录个人领书标记。按原游戏版本备份后替换模组即可。[修复、图形复测和回退](RELEASE-1.3.2.md) · [校验清单](../../SHA256SUMS)
 
 ## 正式版 · [v1.3.0](https://github.com/kenny245/Dragonhold-Kingdoms/releases/tag/v1.3.0) · 众生 / Living Realms
 
 从 1.2.54 接续战时司法、守军和冰火传说城防。由同一个人承接职业、家庭、工作货物和服役。商铺要进货，离城后的公田仍受劳力、种子和通路约束。新设划区营建与王室钱箱，远征队可护送物资、换将或撤军。[完整验证记录](RELEASE-1.3.md)区分规则、无头 Forge、图形客户端及跨进程恢复。[PR #11](https://github.com/kenny245/Dragonhold-Kingdoms/pull/11) 的中英文词条与界面建议按游戏中的实际条件接入。
 
-第一次升级先保留完整备份，按照[迁移指南](P5-13-HISTORY.md)生成副本。商业档为 7，拓境账为 21。两版安装文件分开下载。服务器与客户端请同步升级。实机主要覆盖单人集成服。
+第一次升级先保留完整备份，按照[迁移指南](../guides/P5-13-HISTORY.md)生成副本。商业档为 7，拓境账为 21。两版安装文件分开下载。服务器与客户端请同步升级。实机主要覆盖单人集成服。
 
-The two Forge builds share the same occupational, settlement and campaign rules. Keep the old world and mod set intact. Use the [world-copy guide](P5-13-HISTORY.md) to upgrade in the same Minecraft version.
+The two Forge builds share the same occupational, settlement and campaign rules. Keep the old world and mod set intact. Use the [world-copy guide](../guides/P5-13-HISTORY.md) to upgrade in the same Minecraft version.
 
 | 版本 | 文件 | 字节 | SHA-256 |
 | --- | --- | ---: | --- |
@@ -32,7 +32,7 @@ The two Forge builds share the same occupational, settlement and campaign rules.
 
 ## 正式版 · [v1.2.53](https://github.com/kenny245/Dragonhold-Kingdoms/releases/tag/v1.2.53) · 王城市集 · 职业交易修正版
 
-此版替换了同号初版。请按散列区分。原店主直接营业和制图台增开商铺的入口保留。各职业分别选品，每位店主分开记库存和收购额度，公开商单仍由全城共同履约。详见[行当和商品](P4-MARKET.md)以及[存档升级](P4-MIGRATION.md)。
+此版替换了同号初版。请按散列区分。原店主直接营业和制图台增开商铺的入口保留。各职业分别选品，每位店主分开记库存和收购额度，公开商单仍由全城共同履约。详见[行当和商品](../guides/P4-MARKET.md)以及[存档升级](../guides/P4-MIGRATION.md)。
 
 - 商业账本 4，商铺协议 5。两个版本均已编译并完成静态链接检查。独立规则检查覆盖 14 套货架、同职业店主分别买卖、换柜台、补货以及公开订单。使用临时账本验证格式 1、2、3 升级和格式 4 重读。本次未启动游戏，未进行图形或实机复验。
 - `DragonholdKingdoms-1.2.53-forge-1.18.2.jar` · SHA-256 `3bea800c198117b675d47c98c984b2b25f164c9051a04ac8f4203a80712f9d3a`
@@ -40,7 +40,7 @@ The two Forge builds share the same occupational, settlement and campaign rules.
 
 ## 已撤换 · [v1.2.53 初版](https://github.com/kenny245/Dragonhold-Kingdoms/commit/c39154f4ace00ed5089492a57103e5783808d465) · 王城市集 / The Capital Market
 
-- 定制龙冠堡的登记居民可以在城内直接接待顾客。按名册匹配居民与原工位，玩家增开的制图台商铺仍需挂图。所有王城店铺共用原有零售库存和收购额度，商业账本及协议不变。详见[商铺与铜币](P4-MARKET.md)。
+- 定制龙冠堡的登记居民可以在城内直接接待顾客。按名册匹配居民与原工位，玩家增开的制图台商铺仍需挂图。所有王城店铺共用原有零售库存和收购额度，商业账本及协议不变。详见[商铺与铜币](../guides/P4-MARKET.md)。
 - [Forge 1.20.1 适配分支](https://github.com/kenny245/Dragonhold-Kingdoms/tree/forge-1.20.1/source) 使用新版职业工位、界面与群系接口。生成城镇时通过方块实体数据写入告示牌，避免尚未关联世界时触发方块更新。
 - 发布时只做构建和静态检查。1.18.2 核对 74 个输入、287 个类和 33,254 处引用。1.20.1 核对 83 个输入、285 个类和 33,333 处引用。两包都通过 29 组城镇资源、84 组居民与工位、989 个双语键的检查。没有启动游戏。
 - 适配版与此前验证过的 1.20.1 修正版仅有两个版本声明不同。此前在独立副本里，离柜且没有床的店主完成了两笔交易，卖出 32 个圆石收 12 铜，再花 9 铜买入 3 个面包。重进后余额与两笔凭据相符。增开制图台挂图后营业，取图后停业。风盐集市的招牌和告示在重进后仍可读取。1.18.2 的本次变更尚未实机复验。
@@ -53,7 +53,7 @@ The two Forge builds share the same occupational, settlement and campaign rules.
 ## 正式版 · [v1.2.52](https://github.com/kenny245/Dragonhold-Kingdoms/releases/tag/v1.2.52) · 王廷来信 / Letters from Court
 
 - [#9](https://github.com/kenny245/Dragonhold-Kingdoms/pull/9) 和 [#10](https://github.com/kenny245/Dragonhold-Kingdoms/pull/10) 带来新的界面、双语文案、贵族交互、确认倒计时和初封修正。
-- 合入 [店主营业修复](https://github.com/kenny245/Dragonhold-Kingdoms/commit/66a808919a5aab33a64c68516b8c0547ede443ec)。户籍可附带已核实的公共铺位，旧档无此记录可读取。升级和回退见[迁移说明](P4-MIGRATION.md)。
+- 合入 [店主营业修复](https://github.com/kenny245/Dragonhold-Kingdoms/commit/66a808919a5aab33a64c68516b8c0547ede443ec)。户籍可附带已核实的公共铺位，旧档无此记录可读取。升级和回退见[迁移说明](../guides/P4-MIGRATION.md)。
 - 发布复核覆盖 74 份构建输入、346 项中英文标签检查、贵族和分封断言、地图检查以及无头 Forge 交易场景。图形界面的实测范围见 [#10](https://github.com/kenny245/Dragonhold-Kingdoms/pull/10) 作者记录。发布构建未另做完整图形走查。
 
 `DragonholdKingdoms-1.2.52-forge-1.18.2.jar` · 33,241,945 bytes · SHA-256 `8fc2e0825ee230e5059c171114bd6cecf60771c9c4f59020c4c17f86d2191e86`
@@ -63,13 +63,13 @@ The two Forge builds share the same occupational, settlement and campaign rules.
 - **交互**　在所属城镇内右击登记店主打开商铺，右击柜台查看店主姓名和位置。普通村民、流浪商人和雇用普通制图师的自设柜台沿用原有入口。
 - **结算**　开店、刷新及付款时复核店主身份和玩家距离。原铺位继续承担库存、订单与服务校验。店主换人时旧报价失效。请愿和救助继续优先处理。
 - **兼容**　从 1.2.5 升级不改变存档和通信格式。保留原有村民的职业、床位、交易记录及经验。
-- **复核**　基于 [098c525](https://github.com/kenny245/Dragonhold-Kingdoms/commit/098c5255f4a1a21d6da1f0032b84833aeade92cb)，核验 74 份构建输入。解压后逐项比较 994 个条目，只有 `META-INF/MANIFEST.MF` 与 `META-INF/mods.toml` 的版本号有变化。测试入口见[构建说明](README.md)与[交易说明](P4-MARKET.md)。
+- **复核**　基于 [098c525](https://github.com/kenny245/Dragonhold-Kingdoms/commit/098c5255f4a1a21d6da1f0032b84833aeade92cb)，核验 74 份构建输入。解压后逐项比较 994 个条目，只有 `META-INF/MANIFEST.MF` 与 `META-INF/mods.toml` 的版本号有变化。测试入口见[构建说明](../../source/README.md)与[交易说明](../guides/P4-MARKET.md)。
 
 `DragonholdKingdoms-1.2.51-forge-1.18.2.jar` · 33,210,417 bytes · SHA-256 `743717f1fe41bdb1eeaefdf17c289cf43babad81b868d9113176c1f21e547d87`
 
 ## 正式版 · [v1.2.5](https://github.com/kenny245/Dragonhold-Kingdoms/releases/tag/v1.2.5) · 七国与商路 / Seven Realms and Trade Routes
 
-[第一次远行](P4-PLAY.md) · [升级与回退](P4-MIGRATION.md) · [P4 验收](P4-ACCEPTANCE.md) · [P4.5 复核与样本](P45.md) · [复建步骤](README.md)
+[第一次远行](../guides/P4-PLAY.md) · [升级与回退](../guides/P4-MIGRATION.md) · [P4 验收](../dev/P4-ACCEPTANCE.md) · [P4.5 复核与样本](../dev/P45.md) · [复建步骤](../../source/README.md)
 
 - **本版变化**　合入 [P4](https://github.com/kenny245/Dragonhold-Kingdoms/commit/f477fb2) 和 [P4.5](https://github.com/kenny245/Dragonhold-Kingdoms/commit/e6b4a4c528dcc6f47fb841fe5127ba1fa7d20ee8)。七国王都、地区商铺、商队、特色边镇、王朝和条约进入正式版。新大陆七都及龙冠会面点水平中心间距至少 5,000 格，沿途可生成六个独立势力聚落。旧世界沿用原规划。
 - **维护成本**　沿用审查包的存档与协议。大陆规划 2 兼读 1，拓境账本 20、司法账本 2、商业账本 3、拓境志协议 14、大陆图志协议 6。回退请恢复升级前的完整世界和原程序。
@@ -80,7 +80,7 @@ The two Forge builds share the same occupational, settlement and campaign rules.
 
 ## 正式版 · [v1.2.3](https://github.com/kenny245/Dragonhold-Kingdoms/releases/tag/v1.2.3) · 王冠与封臣 / Crown and Vassals
 
-[单 JAR 开局与地形设置](P25.md) · [领主、王令与继承](P3.md) · [整合修复对照](INTEGRATION.md) · [复建与复验](README.md)
+[单 JAR 开局与地形设置](../dev/P25.md) · [领主、王令与继承](../dev/P3.md) · [整合修复对照](../dev/INTEGRATION.md) · [复建与复验](../../source/README.md)
 
 **本版变化**　合入 [P3-CP8](https://github.com/kenny245/Dragonhold-Kingdoms/commit/31881b6bf0f3a5056b19036af23d4bc785b56e8e) 与 [P2.5-D](https://github.com/kenny245/Dragonhold-Kingdoms/commit/668e7ce046fc75f33483b7ad5c406f5e91eae321)，包含旧档首发、口粮申诉、退运消息与免征期延期四项修复。默认地形开启生成结构，新世界不需要模板。已有普通生存世界由主人确认接入。既有新境沿用进度。按 **J → Tab → 4** 查王廷。
 
@@ -98,13 +98,13 @@ The two Forge builds share the same occupational, settlement and campaign rules.
 | 无头 Forge · 旧档接入 | 原模板、接入中断及远地首发共 9 次启动。种子 42 写入接入账本后中断，恢复和重进后原农夫经验 23、一次交易和箱内 13 颗绿宝石、4 颗钻石均保留。另在推荐种子保留真实旧屋，用占用位模拟已探索的中心 ±1,408 格。第 1,000 轮存盘，第 1,100 轮确认橙旗 4 队、全图 32 镇，首队在 (−1440, −96) 通过实勘，旧屋与交易保持原样。 |
 | 无头 Forge · 两条开发线 | `branch_upgrade.py` 共 12 次启动。P2.5-D 的格式 7 和 P3-CP8 的格式 12 迁入格式 15，原领主、经历、签令和坐标保持，勘测从 2,840 继续至 2,877。每组 20 粮援助重启后只收一次。另验 P3 的摄政中断，重读后王位唯一、税粮与援助各签收一次。 |
 | 无头 Forge · 基础与冰火联动 | 14 次启动。`full` 和 `border` 分别完成 390、420 项断言，另验王令、请愿、公账、王位交接、弑君报案和玩家重生。冰火传说 2.1.13、Citadel 1.11.3、Dragonhold Ward 1.0.0 与绯契 1.1.0 同装时，`full ice` 完成 398 项断言，`crownReview ice` 复核口粮、退运和延期。 |
-| 图形客户端 | 两次独立启动，使用未修改的正式 JAR 和单独的临时操作工具。简体中文、1100 × 680、视距与模拟距离 5、普通难度、生存模式，无时间加速。推荐种子选择、撤销、建世、[签令](../images/release-123-frontier.png)、[名册](../images/release-123-council.png)、继承页和保存重进均通过。读盘时八国及所有城镇记录一致，橙旗只出发一次。 |
+| 图形客户端 | 两次独立启动，使用未修改的正式 JAR 和单独的临时操作工具。简体中文、1100 × 680、视距与模拟距离 5、普通难度、生存模式，无时间加速。推荐种子选择、撤销、建世、[签令](../../images/release-123-frontier.png)、[名册](../../images/release-123-council.png)、继承页和保存重进均通过。读盘时八国及所有城镇记录一致，橙旗只出发一次。 |
 
 首次图形检查时，临时操作工具缺少 `pack.mcmeta`，Forge 停在加载警告页。补齐测试工具资源声明后在新目录重跑。两次正式检查都在启动前和退出后核对了模组文件哈希。测试工具、临时世界与任何第三方模组都不随包分发。
 
-**检查点建议**　以 `v1.2.3` 作为后续基线。拓境账本 15、司法账本 2、拓境志协议 9。升级前请备份整份世界与原版模组，回退时同时恢复。地形模组结果沿用[整合验收](INTEGRATION.md)，分别测试了 Terralith、Biomes O’ Plenty 和 Regions Unexplored。未验证地形包混装、中途更换生成器、多人服或光影。冰火传说 2.1.13 的龙锻炉重复注册和恐惧女王战利品表解析提示仍可能出现。
+**检查点建议**　以 `v1.2.3` 作为后续基线。拓境账本 15、司法账本 2、拓境志协议 9。升级前请备份整份世界与原版模组，回退时同时恢复。地形模组结果沿用[整合验收](../dev/INTEGRATION.md)，分别测试了 Terralith、Biomes O’ Plenty 和 Regions Unexplored。未验证地形包混装、中途更换生成器、多人服或光影。冰火传说 2.1.13 的龙锻炉重复注册和恐惧女王战利品表解析提示仍可能出现。
 
-The release uses the approved integration code and resources. A fresh build matched the published JAR byte for byte. Its two embedded version strings are the only changes inside the archive. The 59 headless Forge starts include 49 release runs, eight runs with older builds, and two initial runs without the mod. The graphical client opened the unmodified JAR with a separate input fixture. A new survival campaign and a fresh process reopening a copy of that world preserved all realm and town records. Use complete world backups and the matching mod for rollback. See [integration results](INTEGRATION.md) for the individual terrain mod combinations.
+The release uses the approved integration code and resources. A fresh build matched the published JAR byte for byte. Its two embedded version strings are the only changes inside the archive. The 59 headless Forge starts include 49 release runs, eight runs with older builds, and two initial runs without the mod. The graphical client opened the unmodified JAR with a separate input fixture. A new survival campaign and a fresh process reopening a copy of that world preserved all realm and town records. Use complete world backups and the matching mod for rollback. See [integration results](../dev/INTEGRATION.md) for the individual terrain mod combinations.
 
 ---
 
@@ -122,9 +122,9 @@ The v1.2.2 release keeps the runtime and assets of CP8-Fix3 intact. The only dif
 
 ---
 
-以下为 1.2.1 及更早的验收记录。这些旧版成品已停止分发，检查点标签保留源码和当时的测试说明。下方历史文件名与散列仅供审查。当前命令见[复建说明](README.md)。
+以下为 1.2.1 及更早的验收记录。这些旧版成品已停止分发，检查点标签保留源码和当时的测试说明。下方历史文件名与散列仅供审查。当前命令见[复建说明](../../source/README.md)。
 
-The entries below preserve results for 1.2.1 and earlier. Those binaries are retired. Source tags and historical hashes remain available for review. Use the current [build instructions](README.md) for active checks.
+The entries below preserve results for 1.2.1 and earlier. Those binaries are retired. Source tags and historical hashes remain available for review. Use the current [build instructions](../../source/README.md) for active checks.
 
 ## CP0 · v1.2.1-cp0
 
@@ -139,13 +139,13 @@ The reference build reproduces the published v1.2.1 JAR byte for byte from a cle
 ## CP1 · v1.2.1-cp1
 
 - **变化**　区分缺失和不可读的户籍、司法与拓境账本。核心账本无法信任时，会提示具体文件并暂停依赖它们的王国活动，避免以空账派遣、补员或结案。只有工序越界时，先保留原始输入，再单独暂停受影响的施工。其他镇仍可推进。
-- **维护**　三个入口共用相同的新建条件，业务校验仍由各账本负责。蓝图提供实际工序边界。可用旧字段继续沿用，未对不明确的数据做猜测性修补。该历史版本的游戏内模组信息标注 MIT，并随包附上当时的许可。1.3.0 使用 [MITNC-1.0](LICENSE)。
+- **维护**　三个入口共用相同的新建条件，业务校验仍由各账本负责。蓝图提供实际工序边界。可用旧字段继续沿用，未对不明确的数据做猜测性修补。该历史版本的游戏内模组信息标注 MIT，并随包附上当时的许可。1.3.0 使用 [MITNC-1.0](../../source/LICENSE)。
 - **文件**　`DragonholdKingdoms-1.2.1-cp1-forge-1.18.2.jar` · 23,783,445 字节。
 - **SHA-256**　`4d13c96118e7f9d50f4e204ab4eaa64816cd7b207e0d217ad83f8e493026c788`
 - **验证**　存储异常与新建对照通过 227 项断言。重复启动三次并在进程退出后复核字节。已测试截断、版本不支持、局部非法记录、多账同时异常及无法保留原始输入。越界工序 −1、320（恰好到末端）、1,000,000 均停止，旁边的工地继续推进，保留的原件逐字节一致且仅有一份。1.2.1 混合世界重启后，住户身份与商品使用次数、受伤的行军队及运货人、工程进度、证词与通缉均可接续。全新目录的 21 个无头测试进程全部正常退出，含 1.1.0 / 1.2.0 对照、基础与冰火联动回归。12,467 个代码引用无缺失，未测试图形客户端。
 - **回退**　此检查点可作为同刻战损修复的起点。回退到 CP0 时要恢复先前的完整世界，不能让旧版写入已知的异常账本。恢复目录只保存受影响账本的原始输入。
 
-CP1 distinguishes a missing register from an unreadable one. When a core register cannot be trusted, the dependent simulation pauses with a warning instead of reinitializing. An invalid construction cursor is isolated locally only after retaining the exact input file. If that copy cannot be verified, the ledger stays protected. Restore a full matching world on rollback. See the [verification guide](README.md) for the controlled fault cases.
+CP1 distinguishes a missing register from an unreadable one. When a core register cannot be trusted, the dependent simulation pauses with a warning instead of reinitializing. An invalid construction cursor is isolated locally only after retaining the exact input file. If that copy cannot be verified, the ledger stays protected. Restore a full matching world on rollback. See the [verification guide](../../source/README.md) for the controlled fault cases.
 
 ## CP2 · v1.2.1-cp2
 

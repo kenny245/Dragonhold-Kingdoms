@@ -49,7 +49,7 @@
 
 ## 工程复核
 
-以下命令仅使用按历史提交复建的模组与测试程序生成的隔离世界。普通玩家不需要运行。按[复建说明](README.md)准备候选包。`$cp0Source` 指向基线提交 `c9a1d0f` 的 `source`，该目录先完成构建和 `tests/quiet.py compile`。其他参数只接受列明散列的原包。
+以下命令仅使用按历史提交复建的模组与测试程序生成的隔离世界。普通玩家不需要运行。按[复建说明](../../source/README.md)准备候选包。`$cp0Source` 指向基线提交 `c9a1d0f` 的 `source`，该目录先完成构建和 `tests/quiet.py compile`。其他参数只接受列明散列的原包。
 
 ```powershell
 python -B tests/upgrade.py $v122
@@ -70,7 +70,7 @@ python -B tests/quiet.py reuse missingPlan
 
 ## 相邻检查点的地图对照
 
-选取两个相邻的 P4 检查点和本候选版，按各自提交的说明构建模组和无头测试。使用 CP6 时选修正 1。每个版本在独立目录内执行 `python -B build.py` 与 `python -B tests/quiet.py compile`，避免复用另一个版本的测试类。以下参数均指向对应的 `source` 目录。旧包摘要须与[逐版记录](P4.md)一致。
+选取两个相邻的 P4 检查点和本候选版，按各自提交的说明构建模组和无头测试。使用 CP6 时选修正 1。每个版本在独立目录内执行 `python -B build.py` 与 `python -B tests/quiet.py compile`，避免复用另一个版本的测试类。以下参数均指向对应的 `source` 目录。旧包摘要须与[逐版记录](../dev/P4.md)一致。
 
 ```powershell
 python -B tests/upgrade_layouts.py $cp1Source --via $cp2Source

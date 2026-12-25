@@ -35,7 +35,7 @@ def launch(source, phase, folder):
         return
     if not (source/'.build/checks/suite-srg.jar').is_file():
         raise SystemExit('Compile the original test driver before opening a fixture.')
-    subprocess.run([sys.executable,'-B','-u','-c',LAUNCH,str(quiet.ROOT/'P4.md'),phase,str(folder)],
+    subprocess.run([sys.executable,'-B','-u','-c',LAUNCH,str(quiet.ROOT.parent/'docs/dev/P4.md'),phase,str(folder)],
                    cwd=source,check=True,creationflags=quiet.WIN_FLAGS,stdout=sys.stdout,stderr=sys.stderr)
 
 

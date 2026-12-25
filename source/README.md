@@ -1,22 +1,22 @@
-# 龙冠诸国 1.3.9 · 从源码复建 / Rebuilding release 1.3.9
+# 龙冠诸国 1.3.10 · 从源码复建 / Rebuilding release 1.3.10
 
-[P4.5 复核](P45.md) · [P4 验收记录](P4-ACCEPTANCE.md) · [第一次远行](P4-PLAY.md) · [检查点](P4.md) · [P4 迁移](P4-MIGRATION.md) · [七国与腹地](P4-CITIES.md) · [交易和恢复](P4-MARKET.md) · [边镇](P4-BORDER.md) · [王廷](DYNASTIES.md) · [图形试验](tests/visits/README.md) · [MITNC-1.0](LICENSE)
+[P4.5 复核](../docs/dev/P45.md) · [P4 验收记录](../docs/dev/P4-ACCEPTANCE.md) · [第一次远行](../docs/guides/P4-PLAY.md) · [检查点](../docs/dev/P4.md) · [P4 迁移](../docs/guides/P4-MIGRATION.md) · [七国与腹地](../docs/guides/P4-CITIES.md) · [交易和恢复](../docs/guides/P4-MARKET.md) · [边镇](../docs/guides/P4-BORDER.md) · [王廷](../docs/guides/DYNASTIES.md) · [图形试验](tests/visits/README.md) · [MITNC-1.0](LICENSE)
 
 这里是 **1.18.2 主线**。如需构建 1.20.1 适配版，前往[适配分支](https://github.com/kenny245/Dragonhold-Kingdoms/tree/forge-1.20.1/source)。
 
 This checkout builds the **1.18.2 mainline**. See the [Forge 1.20.1 port](https://github.com/kenny245/Dragonhold-Kingdoms/tree/forge-1.20.1/source) for the other artifact.
 
-本目录对应[正式版 1.3.9](https://github.com/kenny245/Dragonhold-Kingdoms/releases/tag/v1.3.9)。正式包用仓库根目录的 [SHA256SUMS](../SHA256SUMS) 校验。[版本记录](CHECKPOINTS.md)保留各历史包的复核信息。
+本目录对应[正式版 1.3.10](https://github.com/kenny245/Dragonhold-Kingdoms/releases/tag/v1.3.10)。正式包用仓库根目录的 [SHA256SUMS](../SHA256SUMS) 校验。[版本记录](../docs/releases/CHECKPOINTS.md)保留各历史包的复核信息。
 
-Use tag `v1.3.9` and [SHA256SUMS](../SHA256SUMS) for the published JAR. The P4 and P4.5 checksums refer to their historical candidates. See [release history](CHECKPOINTS.md) for the comparison.
+Use tag `v1.3.10` and [SHA256SUMS](../SHA256SUMS) for the published JAR. The P4 and P4.5 checksums refer to their historical candidates. See [release history](../docs/releases/CHECKPOINTS.md) for the comparison.
 
-[众生 · 游玩 / Play](P5-PLAY.md) · [本版验证 / Release checks](RELEASE-1.3.9.md) · [生产与物流](P5-RETURN.md) · [营建](P5-COURT.md) · [军务](P5-ARMY.md) · [诊断](P5-DIAGNOSTICS.md) · [迁移与回退 / Migration](P5-13-HISTORY.md)
+[众生 · 游玩 / Play](../docs/guides/P5-PLAY.md) · [本版验证 / Release checks](../docs/releases/RELEASE-1.3.10.md) · [生产与物流](../docs/guides/P5-RETURN.md) · [营建](../docs/guides/P5-COURT.md) · [军务](../docs/guides/P5-ARMY.md) · [诊断](../docs/guides/P5-DIAGNOSTICS.md) · [迁移与回退 / Migration](../docs/guides/P5-13-HISTORY.md)
 
 ## 在干净环境中构建 / Clean build
 
-检出 `v1.3.9`，保留 `.gitattributes` 规定的文件字节。编译时请保留已经提交的资源，不要先重画贴图。以下 PowerShell 命令在含 `build.py` 的目录内执行。
+检出 `v1.3.10`，保留 `.gitattributes` 规定的文件字节。编译时请保留已经提交的资源，不要先重画贴图。以下 PowerShell 命令在含 `build.py` 的目录内执行。
 
-Use a fresh checkout of `v1.3.9`. Run these commands from the directory containing `build.py`. Keep the checked-in resource bytes. No graphical client or save is required for compilation.
+Use a fresh checkout of `v1.3.10`. Run these commands from the directory containing `build.py`. Keep the checked-in resource bytes. No graphical client or save is required for compilation.
 
 - Windows x64，Microsoft OpenJDK 21.0.9+10 LTS 编译，目标 Java 17。CPython 3.14.0，zlib 1.3.1.zlib-ng。无头游戏测试另用 Temurin 17.0.2+8。
 - Minecraft Java 1.18.2，Forge 40.3.12，MCP 1.18.2-20220404.173914。用合法安装生成游戏库、客户端补丁和映射。将 `MC_HOME` 指向有 `libraries` 与 `versions` 的游戏目录，将 `DK_INSTANCE` 设置为实际实例文件夹名。客户端文件为 `versions/<id>/<id>.jar`。若启动器使用继承式实例，可在独立构建目录按此布局提供原版客户端和库。
@@ -38,7 +38,7 @@ Get-ChildItem -LiteralPath .build -File -Filter 'DragonholdKingdoms-*.jar' | Get
 Release builds used JDK 17 on Ubuntu 24.04. A local rebuild using a different toolchain may produce different bytes. The checksum example below verifies the downloaded release JAR in `source/.build`. Building leaves your instance and worlds untouched. The legacy starter fixture uses `make_starter.py` from the repository root.
 
 ```powershell
-$jar = '.\.build\DragonholdKingdoms-1.3.9-forge-1.18.2.jar'
+$jar = '.\.build\DragonholdKingdoms-1.3.10-forge-1.18.2.jar'
 $file = Split-Path -Leaf $jar
 $expected = ((Get-Content -LiteralPath ../SHA256SUMS | Where-Object { $_.EndsWith("  $file") }) -split '\s+')[0]
 if ((Get-FileHash -LiteralPath $jar -Algorithm SHA256).Hash -ne $expected) { throw 'JAR mismatch' }
@@ -48,7 +48,7 @@ if ((Get-FileHash -LiteralPath $jar -Algorithm SHA256).Hash -ne $expected) { thr
 
 普通回归不需要个人存档或旧版 JAR。下文两组升级对照需要旧包，全部使用临时世界。拓境账本 24、司法账本 2、商业账本 7。拓境志协议 19，大陆图志协议 6，商铺通道 8、声望通道 7、王廷通道 4、对话通道 4、营建通道 5、民政通道 4、军务通道 4，私人交接账本写入第 2 版并兼容读取第 1 版。回退时同时恢复原版程序与升级前的完整世界。
 
-The regular suite needs no old binaries or player saves. Only the optional upgrade comparisons require earlier builds. They create their own worlds. 1.3.9 uses frontier ledger 24, justice ledger 2, commercial ledger 7, frontier protocol 19, map protocol 6, shop protocol 8, accord protocol 7, royal protocol 4, parley protocol 4, build protocol 5, civic protocol 4 and military protocol 4. The handover journal reads editions 1 and 2 and writes edition 2. Match the client and server builds.
+The regular suite needs no old binaries or player saves. Only the optional upgrade comparisons require earlier builds. They create their own worlds. 1.3.10 uses frontier ledger 24, justice ledger 2, commercial ledger 7, frontier protocol 19, map protocol 6, shop protocol 8, accord protocol 7, royal protocol 4, parley protocol 4, build protocol 5, civic protocol 4 and military protocol 4. The handover journal reads editions 1 and 2 and writes edition 2. Match the client and server builds.
 
 ### 构建与推演 / Build and simulation
 
@@ -90,11 +90,11 @@ foreach ($scene in 'royals','ownerOrders','crownLand','crownTax','crownWrits','c
 }
 ```
 
-- `northwind` 新建推荐世界，`random` 用指定种子，`starter` 复核早期模板。`adoptionCut` 检查接入中断恢复，`remoteAdoption` 检查旧地外的橙旗首发。地形模组和其他设置的复验命令见 [P2.5](P25.md) 与[整合记录](INTEGRATION.md)。
+- `northwind` 新建推荐世界，`random` 用指定种子，`starter` 复核早期模板。`adoptionCut` 检查接入中断恢复，`remoteAdoption` 检查旧地外的橙旗首发。地形模组和其他设置的复验命令见 [P2.5](../docs/dev/P25.md) 与[整合记录](../docs/dev/INTEGRATION.md)。
 - `quiet.py` 在真实 Forge GameTestServer 的临时副本里运行。只有 `ownerOrders`、`crown*` 和 `world*` 场景模拟房主。`throne` 连续启动四次。`atlas` 构造满额图志，`scale` 实写并读回 SavedData。两者均不代表同时加载 32 个实体城镇。
 - `books` 故意构造错误输入，进程退出后核对原件字节。冰火联动使用 Ice and Fire 2.1.13 与 Citadel 1.11.3。本地如有 Dragonhold Ward、绯契，测试也会加载。可对照 `build-inputs.json` 中的 `optionalTestMods`。
 
-The sequence covers Northwind, seed 42, the original starter, interrupted opt-in, distant settlement and the court. A fresh process opens each saved stage. The test harness simulates the integrated host only in selected fixtures. See [P2.5](P25.md) and [integration checks](INTEGRATION.md) for terrain combinations. Ice and Fire and Citadel are optional. The integration harness also loads Dragonhold Ward and Higan if present.
+The sequence covers Northwind, seed 42, the original starter, interrupted opt-in, distant settlement and the court. A fresh process opens each saved stage. The test harness simulates the integrated host only in selected fixtures. See [P2.5](../docs/dev/P25.md) and [integration checks](../docs/dev/INTEGRATION.md) for terrain combinations. Ice and Fire and Citadel are optional. The integration harness also loads Dragonhold Ward and Higan if present.
 
 | 场景 / Scenario | 核对内容 / Coverage |
 | --- | --- |
@@ -169,4 +169,4 @@ The generators in `art/` are optional. Normal builds use the tracked resources. 
 python -B tools/package_upgrade.py
 ```
 
-此命令生成同一份迁移压缩包，无需提供世界文件。解压后按照 README 操作。The ZIP is source only. It contains no player world or game files. See [the copy procedure](P5-13-HISTORY.md) for requirements.
+此命令生成同一份迁移压缩包，无需提供世界文件。解压后按照 README 操作。The ZIP is source only. It contains no player world or game files. See [the copy procedure](../docs/guides/P5-13-HISTORY.md) for requirements.

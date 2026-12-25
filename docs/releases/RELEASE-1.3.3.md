@@ -1,10 +1,10 @@
 # 龙冠诸国 1.3.3 · 居民与交易修复
 
-[正式发布](https://github.com/kenny245/Dragonhold-Kingdoms/releases/tag/v1.3.3) · [双版本构建与验证](https://github.com/kenny245/Dragonhold-Kingdoms/actions/runs/50706729315) · [SHA256SUMS](../SHA256SUMS)
+[正式发布](https://github.com/kenny245/Dragonhold-Kingdoms/releases/tag/v1.3.3) · [双版本构建与验证](https://github.com/kenny245/Dragonhold-Kingdoms/actions/runs/50706729315) · [SHA256SUMS](../../SHA256SUMS)
 
 ## 更新和回退
 
-停服或退出游戏，备份整个世界与原模组。已完成迁移的 1.3.x 世界可直接替换同一 Minecraft 版本的 JAR。对话协议由 2 升至 3，客户端与服务端应同时更新。1.2.x 等旧世界请先阅读[迁移说明](P5-13-HISTORY.md)。
+停服或退出游戏，备份整个世界与原模组。已完成迁移的 1.3.x 世界可直接替换同一 Minecraft 版本的 JAR。对话协议由 2 升至 3，客户端与服务端应同时更新。1.2.x 等旧世界请先阅读[迁移说明](../guides/P5-13-HISTORY.md)。
 
 私人交接账本可以读取旧格式，写入时会使用第 2 版。请将世界目录内的 `data/dragonkingdoms_handovers.dat` 和配套的 `data/dragonkingdoms_handovers.dat.*.page` 一并备份。请勿单独删除分页，或将旧 JAR 直接装回已经写入新版账本的世界。需要回退时，恢复完整的升级前备份和原模组。
 

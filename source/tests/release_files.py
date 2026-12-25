@@ -27,16 +27,22 @@ def verify(folder):
             raise ValueError("Wrong release artifact: " + name)
         with zipfile.ZipFile(asset) as archive:
             jar = name.endswith(".jar")
+            hmcl = name.endswith("-HMCL.zip")
             notice = "META-INF/LICENSE" if jar else "LICENSE"
             contents = archive.namelist()
-            if archive.testzip() or len(contents) != len(set(contents)) or archive.read(notice) != license_text:
-                raise ValueError("Invalid archive or changed licence text: " + name)
+            if archive.testzip() or len(contents) != len(set(contents)):
+                raise ValueError("Invalid archive: " + name)
+            if hmcl:
+                if "modpack.json" not in contents or "SHA256SUMS.txt" not in contents:
+                    raise ValueError("Invalid HMCL pack layout: " + name)
+            elif archive.read(notice) != license_text:
+                raise ValueError("Changed licence text: " + name)
             if jar:
                 if b'license="MITNC-1.0"' not in archive.read("META-INF/mods.toml"):
                     raise ValueError("Wrong Forge metadata: " + name)
                 if any(s.endswith(("Visit.class","ForgeCheck.class","EvidenceEncoder.class")) and "$" not in s for s in contents):
                     raise ValueError("Contains a test entry point: " + name)
-            print(name, expected, "notice OK")
+            print(name, expected, "OK" if hmcl else "notice OK")
     if sum(s.endswith(".jar") for s in names) != 2 or sum(s.endswith("world-upgrade.zip") for s in names) != 1:
         raise ValueError("Expected two mod files and a shared world upgrade kit")
 

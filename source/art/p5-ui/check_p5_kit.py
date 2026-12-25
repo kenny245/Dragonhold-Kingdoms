@@ -8,7 +8,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent
 ZH_FILE = ROOT / "p5-lang.zh_cn.json"
 EN_FILE = ROOT / "p5-lang.en_us.json"
-BIBLE_FILE = ROOT.parent.parent / "P5-COPY-BIBLE.md"
+BIBLE_FILE = ROOT.parents[2] / "docs" / "dev" / "P5-COPY-BIBLE.md"
 
 # 12 banned ChatGPT defensive-disclaimer & engineer-jargon substrings in player-facing zh_cn copy
 BANNED_ZH_SUBSTRINGS = [

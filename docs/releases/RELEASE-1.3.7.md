@@ -36,9 +36,9 @@
 | 1.18.2 | [GitHub Actions](https://github.com/kenny245/Dragonhold-Kingdoms/actions/runs/50729547103) | [117544c7](https://github.com/kenny245/Dragonhold-Kingdoms/commit/117544c72c39977e6a46b40425775e03f089566f) |
 | 1.20.1 | [GitHub Actions](https://github.com/kenny245/Dragonhold-Kingdoms/actions/runs/50729544882) | [286c31e6](https://github.com/kenny245/Dragonhold-Kingdoms/commit/286c31e6868d4c25de66b634578430266b5b34b2) |
 
-- 每版完成 10,000 局战略模拟，每局 1,000 轮。场景包括普通、贫瘠、富饶、持续战争、灾荒断路和离境托管。两版的逐局结果完全一致，另通过 20,000 轮长测和存读档对照。详见[沙盘报告与复跑方法](DEV-1.3.7.md)。
+- 每版完成 10,000 局战略模拟，每局 1,000 轮。场景包括普通、贫瘠、富饶、持续战争、灾荒断路和离境托管。两版的逐局结果完全一致，另通过 20,000 轮长测和存读档对照。详见[沙盘报告与复跑方法](../dev/DEV-1.3.7.md)。
 - 这些数据来自固定测试场景。多人联机、实际区块加载和第三方模组兼容性仍需实机验证。
-- 发布使用上表构建产生的原始 JAR。发行提交仅更新说明、校验清单和迁移工具的打包文件名。用 [SHA256SUMS](../SHA256SUMS) 核对两份 JAR 和共用迁移包。
+- 发布使用上表构建产生的原始 JAR。发行提交仅更新说明、校验清单和迁移工具的打包文件名。用 [SHA256SUMS](../../SHA256SUMS) 核对两份 JAR 和共用迁移包。
 
 ## English
 

@@ -1,9 +1,9 @@
-name: Dragonhold 1.3.9 CI
+name: Dragonhold CI
 on:
   push:
-    branches: ['main', 'dev/1.3.8-*', 'dev/1.3.9-*']
-  pull_request:
     branches: ['main', 'forge-1.20.1', 'dev/*']
+  pull_request:
+    branches: ['main', 'forge-1.20.1', 'dev/*', 'fix/*']
 permissions:
   contents: read
 concurrency:
@@ -34,16 +34,17 @@ jobs:
       - run: python3 -B tests/p5/expansion.py
       - run: python3 -B tests/p5/people.py
       - run: python3 -B tests/p5/supply.py
+      - run: python3 -B tests/p5/hotfix1310.py --jvm-only
       - run: python3 -B tests/economy.py
       - run: python3 -B tests/rules.py
       - run: python3 -B tests/p5/fiscal.py 120 600 2
       - run: python3 -B tests/p5/issue22_runtime.py --production
       - if: github.event_name == 'push'
-        run: mkdir -p deliver && cp .build/DragonholdKingdoms-1.3.9-forge-*.jar deliver/ && sha256sum deliver/*.jar
+        run: mkdir -p deliver && cp .build/DragonholdKingdoms-1.3.10-forge-*.jar deliver/ && sha256sum deliver/*.jar
       - if: github.event_name == 'push'
         uses: actions/upload-artifact@v4
         with:
-          name: dragonhold-1.3.9-1.18.2
+          name: dragonhold-1.3.10-1.18.2
           path: source/deliver/*.jar
           if-no-files-found: error
           retention-days: 7
