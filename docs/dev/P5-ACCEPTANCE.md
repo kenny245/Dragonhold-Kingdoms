@@ -1,8 +1,8 @@
 # 众生 · 双版本开发验收记录
 
-> 本文为前一轮开发试玩的基线，保留当时的限制和实测结果。1.3.0 后续增加及修正的项目请看[正式版验收](RELEASE-1.3.md)。
+> 本文为前一轮开发试玩的基线，保留当时的限制和实测结果。1.3.0 后续增加及修正的项目请看[正式版验收](../releases/RELEASE-1.3.md)。
 
-2026-12-20　[原企划与验收定义](https://github.com/kenny245/Dragonhold-Kingdoms/issues/8)　·　[试玩指南](P5-PLAY.md)　·　[基线与人物](P5.md)　·　[仓储和交易](P5-LOGISTICS.md)　·　[交谈与政务](P5-COURT.md)　·　[军务](P5-ARMY.md)
+2026-12-20　[原企划与验收定义](https://github.com/kenny245/Dragonhold-Kingdoms/issues/8)　·　[试玩指南](../guides/P5-PLAY.md)　·　[基线与人物](P5.md)　·　[仓储和交易](../guides/P5-LOGISTICS.md)　·　[交谈与政务](../guides/P5-COURT.md)　·　[军务](../guides/P5-ARMY.md)
 
 **状态为开发试玩，尚未做正式发布判定。** 1.18.2 分支 `p5-living-realms` 从 `c135eb6` 起步。1.20.1 分支 `p5-port` 从 `a04d4c9` 起步。两版生产源码、资源与测试独立保留。开发时按功能并行，依赖交汇处在本地整合。没有变更正式分支、发行标签或玩家实例。
 

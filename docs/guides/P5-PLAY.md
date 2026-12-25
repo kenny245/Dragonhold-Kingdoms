@@ -56,7 +56,7 @@
 
 ## 带队出门
 
-军事页选人编队。操练会改善服从表现，疲惫、受伤和目睹阵亡会影响行动。撤退时健康盾卫会靠近伤员掩护，队长可以稳住见得到他的队友。去远征沙盘选两个公仓可发护粮令，出发仓、收货仓、护卫口粮和运抵的余粮分别记账。围城要先到场，等边镇的两级设施实际完工。仍在打地基的营地受保护。先[下战书](../images/living-declare.png)，再另签出征令。对照同一张军报里的[集结](../images/living-muster.png)和[召回](../images/living-recall.png)，能逐人核对去向与退回的口粮。要停战还得另行交涉。详见[军务](P5-ARMY.md)。
+军事页选人编队。操练会改善服从表现，疲惫、受伤和目睹阵亡会影响行动。撤退时健康盾卫会靠近伤员掩护，队长可以稳住见得到他的队友。去远征沙盘选两个公仓可发护粮令，出发仓、收货仓、护卫口粮和运抵的余粮分别记账。围城要先到场，等边镇的两级设施实际完工。仍在打地基的营地受保护。先[下战书](../../images/living-declare.png)，再另签出征令。对照同一张军报里的[集结](../../images/living-muster.png)和[召回](../../images/living-recall.png)，能逐人核对去向与退回的口粮。要停战还得另行交涉。详见[军务](P5-ARMY.md)。
 
 ## 从 1.2.x 等早期版本迁移和回退
 
@@ -83,4 +83,4 @@ Open **J** for the kingdom, **Shift + J** for the previous atlas, **K** to speak
 
 Meet each licensed keeper in person, even away from the original counter. Personal purses, stock and quotas are separate. Help a carrier by asking nearby neighbours to take the load. Children can learn by watching a real worker. The economy page lists royal stores, receipts, spendable copper and remittances in transit. Use a capital granary with an empty hand while sneaking for the coffer. A district permit funds at most one building of each selected type inside its 33 × 33 area. Local lords remain subject to the town’s authority. Use **J → Military** for formations, supply escorts and campaign reports. A siege requires a known town with two completed stages. Recall and truce are separate decisions. With an empty hand, right-click a noble for the court profile or sneak and right-click to talk.
 
-Right-click the Codex and press **1–6** for a chapter. If your world already runs Living Realms 1.3.0, quit, back up the world and mods and replace the matching JAR. For pre-1.3 worlds, shut down the game, keep a full backup and run the two commands above on a **copy** using Python 3.10+ and nbtlib 2.0.4. Inspect the report before converting. Keep unresolved records and the original files. To roll back, restore the entire pre-upgrade world and matching dependencies. Progress made after conversion will be lost. See the [1.3.2 release checks](RELEASE-1.3.2.md) for tested versions and limits on interruptions, multiplayer and third-party compatibility.
+Right-click the Codex and press **1–6** for a chapter. If your world already runs Living Realms 1.3.0, quit, back up the world and mods and replace the matching JAR. For pre-1.3 worlds, shut down the game, keep a full backup and run the two commands above on a **copy** using Python 3.10+ and nbtlib 2.0.4. Inspect the report before converting. Keep unresolved records and the original files. To roll back, restore the entire pre-upgrade world and matching dependencies. Progress made after conversion will be lost. See the [1.3.2 release checks](../releases/RELEASE-1.3.2.md) for tested versions and limits on interruptions, multiplayer and third-party compatibility.

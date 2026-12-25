@@ -5,7 +5,7 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[1]
 FILES = {
-    "README.md": "P5-13-HISTORY.md",
+    "README.md": "../docs/guides/P5-13-HISTORY.md",
     "LICENSE": "LICENSE",
     "tools/choose_world.pyw": "tools/choose_world.pyw",
     "tools/citizens.py": "tools/citizens.py",
@@ -15,8 +15,8 @@ FILES = {
 
 
 def content(rel):
-    path = ROOT / rel
-    if rel == "P5-13-HISTORY.md":
+    path = (ROOT / rel).resolve()
+    if rel.endswith("P5-13-HISTORY.md"):
         # Players need the same instructions on both branches. The rest of
         # this file covers rebuilding one particular historical test tree.
         guide, section, _ = path.read_text("utf8").partition("## 开发复验")
@@ -27,7 +27,7 @@ def content(rel):
 
 
 def package():
-    path = ROOT / ".build" / "DragonholdKingdoms-1.3.9-world-upgrade.zip"
+    path = ROOT / ".build" / "DragonholdKingdoms-1.3.10-world-upgrade.zip"
     path.parent.mkdir(exist_ok=True)
     with zipfile.ZipFile(path, "w") as kit:
         for name, rel in FILES.items():

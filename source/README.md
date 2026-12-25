@@ -1,12 +1,12 @@
-# 龙冠诸国 1.3.9 · Forge 1.20.1 适配版 / Forge 1.20.1 port
+# 龙冠诸国 1.3.10 · Forge 1.20.1 适配版 / Forge 1.20.1 port
 
-[双版本下载 / Downloads](https://github.com/kenny245/Dragonhold-Kingdoms/releases/tag/v1.3.9) · [主线 1.18.2 / Mainline](https://github.com/kenny245/Dragonhold-Kingdoms/tree/v1.3.9/source) · [SHA-256](../SHA256SUMS) · [交易](P5-COMMERCE.md) · [升级与回退](P5-13-HISTORY.md) · [MITNC-1.0](LICENSE)
+[双版本下载 / Downloads](https://github.com/kenny245/Dragonhold-Kingdoms/releases/tag/v1.3.10) · [主线 1.18.2 / Mainline](https://github.com/kenny245/Dragonhold-Kingdoms/tree/v1.3.10/source) · [SHA-256](../SHA256SUMS) · [交易](../docs/guides/P5-COMMERCE.md) · [升级与回退](../docs/guides/P5-13-HISTORY.md) · [MITNC-1.0](LICENSE)
 
-本分支构建 1.20.1 适配版。检出标签 `v1.3.9-forge-1.20.1` 即可取得本版源码。GitHub 自动生成的 `v1.3.9` 源码包对应 1.18.2 主线。两版共享商业账 7、拓境账 24 及人物、农业、营建和军事规则。1.20.1 在地形装饰阶段通过方块实体数据初始化招牌和集市告示。
+本分支构建 1.20.1 适配版。检出标签 `v1.3.10-forge-1.20.1` 即可取得本版源码。GitHub 自动生成的 `v1.3.10` 源码包对应 1.18.2 主线。两版共享商业账 7、拓境账 24 及人物、农业、营建和军事规则。1.20.1 在地形装饰阶段通过方块实体数据初始化招牌和集市告示。
 
-This branch builds the 1.20.1 port. Use the port commit linked from the release to rebuild this JAR. The automatic source archive for `v1.3.9` tracks the 1.18.2 mainline. Both builds use market edition 7, frontier edition 24 and the same population, production, government and campaign rules. Town generation on 1.20.1 initializes signs through block entity data.
+This branch builds the 1.20.1 port. Use the port commit linked from the release to rebuild this JAR. The automatic source archive for `v1.3.10` tracks the 1.18.2 mainline. Both builds use market edition 7, frontier edition 24 and the same population, production, government and campaign rules. Town generation on 1.20.1 initializes signs through block entity data.
 
-[众生 · 游玩 / Play](P5-PLAY.md) · [本版验证 / Release checks](RELEASE-1.3.9.md) · [生产与物流](P5-RETURN.md) · [营建](P5-COURT.md) · [军务](P5-ARMY.md) · [诊断](P5-DIAGNOSTICS.md) · [迁移与回退 / Migration](P5-13-HISTORY.md)
+[众生 · 游玩 / Play](../docs/guides/P5-PLAY.md) · [本版验证 / Release checks](../docs/releases/RELEASE-1.3.10.md) · [生产与物流](../docs/guides/P5-RETURN.md) · [营建](../docs/guides/P5-COURT.md) · [军务](../docs/guides/P5-ARMY.md) · [诊断](../docs/guides/P5-DIAGNOSTICS.md) · [迁移与回退 / Migration](../docs/guides/P5-13-HISTORY.md)
 
 ## 在干净环境中构建 / Clean build
 
@@ -34,7 +34,7 @@ Get-ChildItem -LiteralPath .build -File -Filter 'DragonholdKingdoms-*.jar' | Get
 Release builds used JDK 17 on Ubuntu 24.04. A local rebuild using a different toolchain may produce different bytes. The checksum example below verifies the downloaded release JAR in `source/.build`. Building leaves your instance and worlds untouched.
 
 ```powershell
-$jar = '.\.build\DragonholdKingdoms-1.3.9-forge-1.20.1.jar'
+$jar = '.\.build\DragonholdKingdoms-1.3.10-forge-1.20.1.jar'
 $file = Split-Path -Leaf $jar
 $expected = ((Get-Content -LiteralPath ../SHA256SUMS | Where-Object { $_.EndsWith("  $file") }) -split '\s+')[0]
 if ((Get-FileHash -LiteralPath $jar -Algorithm SHA256).Hash -ne $expected) { throw 'JAR mismatch' }
@@ -44,7 +44,7 @@ if ((Get-FileHash -LiteralPath $jar -Algorithm SHA256).Hash -ne $expected) { thr
 
 普通回归不需要个人存档或旧版 JAR。拓境账本 24、司法账本 2、商业账本 7。拓境志协议 19，大陆图志协议 6，商铺通道 8、声望通道 7、王廷通道 4、对话通道 4、营建通道 5、民政通道 4、军务通道 4，私人交接账本写入第 2 版并兼容读取第 1 版。
 
-The regular suite needs no old binaries or player saves. 1.3.9 uses frontier ledger 24, justice ledger 2, commercial ledger 7, frontier protocol 19, map protocol 6, shop protocol 8, accord protocol 7, royal protocol 4, parley protocol 4, build protocol 5, civic protocol 4 and military protocol 4. The handover journal reads editions 1 and 2 and writes edition 2. Match the client and server builds.
+The regular suite needs no old binaries or player saves. 1.3.10 uses frontier ledger 24, justice ledger 2, commercial ledger 7, frontier protocol 19, map protocol 6, shop protocol 8, accord protocol 7, royal protocol 4, parley protocol 4, build protocol 5, civic protocol 4 and military protocol 4. The handover journal reads editions 1 and 2 and writes edition 2. Match the client and server builds.
 
 ```powershell
 python -B tests/links.py
@@ -56,9 +56,9 @@ python -B tests/defence.py
 python -B tests/economy.py
 ```
 
-上述命令检查重映射后的引用、商业账本升级与职业货架。复建与静态检查只需本地依赖，不需要个人存档。其余主线游戏场景和历史文档保留用于对照，其中的 1.18.2 运行指令只适用于主线。详见[版本记录](CHECKPOINTS.md)。
+上述命令检查重映射后的引用、商业账本升级与职业货架。复建与静态检查只需本地依赖，不需要个人存档。其余主线游戏场景和历史文档保留用于对照，其中的 1.18.2 运行指令只适用于主线。详见[版本记录](../docs/releases/CHECKPOINTS.md)。
 
-This command checks remapped references with ASM. Building and checking links require no player save. The historical gameplay fixtures still target 1.18.2. Run those scenarios on the mainline only. See the [verification record](CHECKPOINTS.md).
+This command checks remapped references with ASM. Building and checking links require no player save. The historical gameplay fixtures still target 1.18.2. Run those scenarios on the mainline only. See the [verification record](../docs/releases/CHECKPOINTS.md).
 
 ## 旧世界工具 / World upgrade kit
 
@@ -66,4 +66,4 @@ This command checks remapped references with ASM. Building and checking links re
 python -B tools/package_upgrade.py
 ```
 
-此命令生成同一份迁移压缩包，无需提供世界文件。解压后按照 README 操作。The ZIP is source only. It contains no player world or game files. See [the copy procedure](P5-13-HISTORY.md) for requirements.
+此命令生成同一份迁移压缩包，无需提供世界文件。解压后按照 README 操作。The ZIP is source only. It contains no player world or game files. See [the copy procedure](../docs/guides/P5-13-HISTORY.md) for requirements.

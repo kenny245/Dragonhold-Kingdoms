@@ -8,7 +8,7 @@
 
 ## 在 source 目录复建
 
-按 [构建环境](README.md) 设置 Java 与本机游戏依赖。默认编译七国。只检查已提交二进制时可跳过第一行，另可用 `--output` 指向临时目录。
+按 [构建环境](../../source/README.md) 设置 Java 与本机游戏依赖。默认编译七国。只检查已提交二进制时可跳过第一行，另可用 `--output` 指向临时目录。
 
 ```powershell
 python -B art/charters.py

@@ -1,13 +1,14 @@
-"""Migrate the published HMCL starter (1.3.7 or 1.3.8), never an installed game or user save."""
+"""Migrate the published HMCL starter (1.3.7, 1.3.8 or 1.3.9), never an installed game or user save."""
 import argparse, collections, copy, hashlib, io, json, os, re, tempfile, zipfile
 from pathlib import Path
 
 SOURCES = {
     "7afee7541b85825af8006684f5af9924cf27c3176808e51857c60152bc229440": "1.3.7",
     "92af83d24149079ed602fd7e19e14eb1cc445d0f0c74de03a38b5591ce50f0f2": "1.3.8",
+    "44ec4500df66f1386e7e08590e6b3c1b5c933ef2a50a235bd08db61bfe4194fe": "1.3.9",
 }
 SOURCE = "7afee7541b85825af8006684f5af9924cf27c3176808e51857c60152bc229440"
-TARGET = "1.3.9"
+TARGET = "1.3.10"
 SHADER = "minecraft/shaderpacks/Dragonhold_AmberTide_1.20.1.zip"
 PROPS = "shaders/shaders.properties"
 MANIFEST = "SHA256SUMS.txt"
@@ -16,7 +17,7 @@ OUTPUT = "Dragonhold-Kingdoms-" + TARGET + "-MC1.20.1-HMCL.zip"
 BOOL = {"SHADOW":2,"SH_SKYLIGHT":1,"TAAU":3,"BLOOM":42,
         "DOF":3,"MOTION_BLUR":3,"FXAA":3,"COLORED_LIGHTS":7}
 TITLES = {"1.3.7":"自由拓境与王国财政", "1.3.8":"长局民生与边境勘址修复",
-          "1.3.9":"状态码双语守护与门禁加固"}
+          "1.3.9":"状态码双语守护与门禁加固", "1.3.10":"冰火兼容与生成期热修复"}
 RULE = re.compile(r"^([ \t]*program\.[\w./-]+\.enabled[ \t]*=[ \t]*)([A-Z][A-Z_0-9]*)[ \t]*$")
 
 def digest(data):
@@ -78,13 +79,13 @@ def checked(z):
 def run(source, jar, out):
     version = SOURCES.get(digest(source.read_bytes()))
     if version is None:
-        raise ValueError("Use an unmodified public 1.3.7 or 1.3.8 HMCL download; do not use your installed instance")
+        raise ValueError("Use an unmodified public 1.3.7, 1.3.8 or 1.3.9 HMCL download; do not use your installed instance")
     old = f"minecraft/mods/DragonholdKingdoms-{version}-forge-1.20.1.jar"
     if jar.name != Path(NEW).name:
-        raise ValueError("Expected the Forge 1.20.1 1.3.9 JAR")
+        raise ValueError("Expected the Forge 1.20.1 " + TARGET + " JAR")
     with zipfile.ZipFile(jar) as j:
         toml=j.read("META-INF/mods.toml").decode()
-        if 'version="1.3.9"' not in toml or "1.20.1" not in toml:
+        if f'version="{TARGET}"' not in toml or "1.20.1" not in toml:
             raise ValueError("Incompatible mod metadata")
     out.mkdir(parents=True,exist_ok=True)
     with tempfile.TemporaryDirectory(dir=out) as temp:

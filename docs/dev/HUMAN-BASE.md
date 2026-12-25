@@ -1,6 +1,6 @@
 # 独立人物基类与声音验证
 
-本次从 1.3.2 分出两个开发分支。主线是 `feature/human-base-1.18.2`，适配版是 `feature/human-base-1.20.1`。以下是开发阶段的验证记录。这项改动已纳入 [1.3.3](RELEASE-1.3.3.md)。
+本次从 1.3.2 分出两个开发分支。主线是 `feature/human-base-1.18.2`，适配版是 `feature/human-base-1.20.1`。以下是开发阶段的验证记录。这项改动已纳入 [1.3.3](../releases/RELEASE-1.3.3.md)。
 
 ## 玩家能听到什么
 
@@ -8,13 +8,13 @@
 
 ## 实现与边界
 
-* **身体。** [HumanBase](src/java/realm/kingdoms/HumanBase.java) 直接继承 `AgeableMob`。[Human](src/java/realm/kingdoms/Human.java) 沿用原有 `dragonkingdoms:human` 实体 ID 和岗位。继承成长和移动能力，保留成人与幼童的视线高度。基础类没有原版商人接口或村民行为包。生活调度仍由 [Life](src/java/realm/kingdoms/Life.java) 与 Routine 负责，家庭系统独自决定出生和扣粮。
+* **身体。** [HumanBase](../../source/src/java/realm/kingdoms/HumanBase.java) 直接继承 `AgeableMob`。[Human](../../source/src/java/realm/kingdoms/Human.java) 沿用原有 `dragonkingdoms:human` 实体 ID 和岗位。继承成长和移动能力，保留成人与幼童的视线高度。基础类没有原版商人接口或村民行为包。生活调度仍由 [Life](../../source/src/java/realm/kingdoms/Life.java) 与 Routine 负责，家庭系统独自决定出生和扣粮。
 * **职业和住址。** `VillagerData` 继续充当职业、等级与地域的值对象，兼容原有职业注册表。Brain 只登记旧地址和必要的记忆，没有原版工作、社交或繁殖传感器。死亡生效后归还对应的床、工位等占用，卸载时不释放。职业交易依照户籍和实际经营者结算。普通村民、流浪商人和挂图开店的原版绘图师保留独立入口。
 * **存档。** 原 UUID、职业经验、旧报价和闲谈数据保留。旧报价只存档，不能再生成第二份村民交易。八格私人物品继续使用 `Inventory`，新写入的每件物品附带 `Slot`，保留空格和分开的同类物品。1.3.2 的紧凑列表仍可直接读取，过去没有记录的空格位置无法反推。临时服役、护送货物与个人财物各沿用原持有人。
-* **敌对生物。** 原版部分敌人按 `AbstractVillager` 类型选敌。[CitizenTarget](src/java/realm/kingdoms/CitizenTarget.java) 给僵尸、尸壳、溺尸、僵尸村民、掠夺者、卫道士、唤魔者、幻术师和劫掠兽补上对王国人物的目标识别，保留原版村民目标和玩家优先级。不对所有怪物统一加仇恨。原版依赖村民类的感染、雷击转化或第三方插件不会自动作用于王国人物。
-* **联机。** 移除村民父类后，原来排在职业数据之前的摇头计数器不复存在。为避免旧端按错误字段顺序读人，复用 [交谈通道](src/java/realm/kingdoms/ParleyWire.java) 的登录检查，版本从 2 调为 3。没有新增消息。客户端与服务端需同时使用对应构建。
+* **敌对生物。** 原版部分敌人按 `AbstractVillager` 类型选敌。[CitizenTarget](../../source/src/java/realm/kingdoms/CitizenTarget.java) 给僵尸、尸壳、溺尸、僵尸村民、掠夺者、卫道士、唤魔者、幻术师和劫掠兽补上对王国人物的目标识别，保留原版村民目标和玩家优先级。不对所有怪物统一加仇恨。原版依赖村民类的感染、雷击转化或第三方插件不会自动作用于王国人物。
+* **联机。** 移除村民父类后，原来排在职业数据之前的摇头计数器不复存在。为避免旧端按错误字段顺序读人，复用 [交谈通道](../../source/src/java/realm/kingdoms/ParleyWire.java) 的登录检查，版本从 2 调为 3。没有新增消息。客户端与服务端需同时使用对应构建。
 
-已经完成 1.3.0 迁移的世界无需再次转换。更早的 `minecraft:villager` 住户仍沿用[原有迁移流程](P5-13-HISTORY.md)。回退时使用旧模组和升级前的完整世界备份。
+已经完成 1.3.0 迁移的世界无需再次转换。更早的 `minecraft:villager` 住户仍沿用[原有迁移流程](../guides/P5-13-HISTORY.md)。回退时使用旧模组和升级前的完整世界备份。
 
 ## 1.20.1 图形对照
 
@@ -47,7 +47,7 @@ Forge 47.4.23、Java 21.0.9、1280 × 720、简体中文、缩放 3，独立桌�
 
 ### 复验入口
 
-按[源码构建指引](README.md)配置本地依赖，在当前分支的 `source` 目录运行。开发分支的校验值见上表，仓库根目录的正式版校验清单保留不动。
+按[源码构建指引](../../source/README.md)配置本地依赖，在当前分支的 `source` 目录运行。开发分支的校验值见上表，仓库根目录的正式版校验清单保留不动。
 
 ```powershell
 python -B build.py inputs

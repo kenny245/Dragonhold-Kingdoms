@@ -1,8 +1,8 @@
 # 世界兼容与王冠 · 整合修复
 
-[Issue #5](https://github.com/kenny245/Dragonhold-Kingdoms/issues/5) · [构建与复验](README.md) · [开局、地形与已有世界](P25.md) · [治理、王令与继承](P3.md)
+[Issue #5](https://github.com/kenny245/Dragonhold-Kingdoms/issues/5) · [构建与复验](../../source/README.md) · [开局、地形与已有世界](P25.md) · [治理、王令与继承](P3.md)
 
-[1.2.3 正式版](https://github.com/kenny245/Dragonhold-Kingdoms/releases/tag/v1.2.3) 采用[本次整合验收](https://github.com/kenny245/Dragonhold-Kingdoms/commit/5dee3934e69fcf670f4a7b6e544cd3bfe0dc3492)的游戏代码和资源。正式包与整合包的差异及复验范围见[发布记录](CHECKPOINTS.md)。以下内容保留各次开发检查点的原始结论。
+[1.2.3 正式版](https://github.com/kenny245/Dragonhold-Kingdoms/releases/tag/v1.2.3) 采用[本次整合验收](https://github.com/kenny245/Dragonhold-Kingdoms/commit/5dee3934e69fcf670f4a7b6e544cd3bfe0dc3492)的游戏代码和资源。正式包与整合包的差异及复验范围见[发布记录](../releases/CHECKPOINTS.md)。以下内容保留各次开发检查点的原始结论。
 
 当时的整合包同时提供两条开发线的功能，使用 Minecraft Java 1.18.2、Forge 40.3.12 和 Java 17。默认主世界开启生成结构，支持推荐种子、自填种子和随机种子。已有普通生存档须由主人按 **J → Tab** 主动确认，橙旗拓境令另行签发。按 **J → Tab → 4** 管理王廷。
 
@@ -12,7 +12,7 @@
 
 合入 [P3-CP8](https://github.com/kenny245/Dragonhold-Kingdoms/commit/31881b6bf0f3a5056b19036af23d4bc785b56e8e) 和 [P2.5-D](https://github.com/kenny245/Dragonhold-Kingdoms/commit/668e7ce046fc75f33483b7ad5c406f5e91eae321)。保留了服务器的王令处理、地块提示，以及临时测试服的主人身份、无模组旧档写入和两组场景入口。该检查点用于复现问题。
 
-按[构建说明](README.md)准备依赖，在 source 目录依次执行。测试所用临时世界与玩家存档隔离。
+按[构建说明](../../source/README.md)准备依赖，在 source 目录依次执行。测试所用临时世界与玩家存档隔离。
 
 ```powershell
 python -B build.py inputs
@@ -125,7 +125,7 @@ python -B tests/quiet.py reuse cargoRestart
 
 ### 两条分支写出的账本
 
-从 [P2.5-D](https://github.com/kenny245/Dragonhold-Kingdoms/commit/668e7ce046fc75f33483b7ad5c406f5e91eae321) 和 [P3-CP8](https://github.com/kenny245/Dragonhold-Kingdoms/commit/31881b6bf0f3a5056b19036af23d4bc785b56e8e) 分别构建原包，再执行[跨分支升级](README.md)中的命令。脚本按 SHA-256 校验原包，先由旧包写一个隔离世界，升级程序只打开副本。每组写入、升级读回、交货、再次读回使用四个独立进程。
+从 [P2.5-D](https://github.com/kenny245/Dragonhold-Kingdoms/commit/668e7ce046fc75f33483b7ad5c406f5e91eae321) 和 [P3-CP8](https://github.com/kenny245/Dragonhold-Kingdoms/commit/31881b6bf0f3a5056b19036af23d4bc785b56e8e) 分别构建原包，再执行[跨分支升级](../../source/README.md)中的命令。脚本按 SHA-256 校验原包，先由旧包写一个隔离世界，升级程序只打开副本。每组写入、升级读回、交货、再次读回使用四个独立进程。
 
 | 观测点 | P2.5-D | P3-CP8 |
 | --- | --- | --- |
@@ -168,12 +168,12 @@ foreach ($seed in '42','-5377699103830758403') {
 
 在 1100 × 680、简体中文、无第三方地形包的真实单人整合服中，从无龙冠诸国的推荐种子测试世界进入。临时脚本点击游戏界面、设置已探索区域的占用位、加速经营和保存退出，没有替玩家补足王库或改变裁决结果。以下为这个世界的实际数值，有别于规则对照的固定余额。
 
-1. 主人在图志暂缓接入，重新打开后确认。模拟中心 ±1,408 格已探索，签发一次后[橙湾松坡选址 (−1440, −96)](../images/i5-dispatch.png)。第一次试到第 160 轮，王库只有 13 粮，不足以分封。复测在第 80 轮操作，王库有粮 170、木 42、石 63。
-2. 任命芮娜，拨粮 50 后再要求交粮 50。她在回函中说明库存 84，留粮 80，可先交 4。坚持征收、签收后再发务农令。重启游戏，[新令与镇民申诉同屏](../images/i5-restored-appeal.png)，现粮 40、留粮 80。准奏仅扣 20。
-3. 免征后点延期，[日贡 10、欠粮 0，下一次从 108 改到 128](../images/i5-deferred.png)。第 87、88 轮对前后两任各退运一次。[前任芮娜](../images/i5-former.png)于第 89 轮得知，[现任贝尔](../images/i5-incumbent.png)于第 90 轮得知。两人得到消息前均为 52，信任依次变为 26、52 和 26、26。这里前任此前另有赈济与裁决经历，和规则对照的初始信任不同。
+1. 主人在图志暂缓接入，重新打开后确认。模拟中心 ±1,408 格已探索，签发一次后[橙湾松坡选址 (−1440, −96)](../../images/i5-dispatch.png)。第一次试到第 160 轮，王库只有 13 粮，不足以分封。复测在第 80 轮操作，王库有粮 170、木 42、石 63。
+2. 任命芮娜，拨粮 50 后再要求交粮 50。她在回函中说明库存 84，留粮 80，可先交 4。坚持征收、签收后再发务农令。重启游戏，[新令与镇民申诉同屏](../../images/i5-restored-appeal.png)，现粮 40、留粮 80。准奏仅扣 20。
+3. 免征后点延期，[日贡 10、欠粮 0，下一次从 108 改到 128](../../images/i5-deferred.png)。第 87、88 轮对前后两任各退运一次。[前任芮娜](../../images/i5-former.png)于第 89 轮得知，[现任贝尔](../../images/i5-incumbent.png)于第 90 轮得知。两人得到消息前均为 52，信任依次变为 26、52 和 26、26。这里前任此前另有赈济与裁决经历，和规则对照的初始信任不同。
 4. 第三次启动后确认在任领主仍为贝尔，欠额为 0。两人的失信记忆与信任均未重算。
 
-另取原测试档副本，把中心 ±3,328 格标记为已探索。签发后无队伍出发，[图志说明补给范围限制与另一种开局选择](../images/i5-no-site.png)。王库仍有粮 80、木 76、石 45、金 42。
+另取原测试档副本，把中心 ±3,328 格标记为已探索。签发后无队伍出发，[图志说明补给范围限制与另一种开局选择](../../images/i5-no-site.png)。王库仍有粮 80、木 76、石 45、金 42。
 
 - **本版变化**　同一测试包支持普通建世、旧档接入、王廷任免和征令，已运行的新境仍能继续。
 - **维护成本**　复用原世界测试服和王位交接用例。跨版本脚本额外需要两份固定版本的开发包，不参与日常构建。
@@ -207,7 +207,7 @@ foreach ($seed in '42','-5377699103830758403') {
 
 ### 重跑地形组合
 
-从 [P2.5 的版本表](P25.md)取得指定组合，按 [terrain-inputs.json](tests/terrain-inputs.json) 的文件名放入 `source/.build/compat`。先构建开发包，在 `source` 下执行。每次调用都会重新核对依赖哈希，创建全新的世界并在第二个 JVM 重新打开。
+从 [P2.5 的版本表](P25.md)取得指定组合，按 [terrain-inputs.json](../../source/tests/terrain-inputs.json) 的文件名放入 `source/.build/compat`。先构建开发包，在 `source` 下执行。每次调用都会重新核对依赖哈希，创建全新的世界并在第二个 JVM 重新打开。
 
 ```powershell
 python -B tests/quiet.py compile
@@ -250,7 +250,7 @@ foreach ($profile in 'terralith','biomesoplenty','terralith','regions_unexplored
 | 规模 | 在两万轮远方推演对照中，1.2.2 与整合版的拓境文件分别为 6,763 和 9,524 字节，已加载区块均保持 2,209。另测 32 封地、64 运单的图志为 99,413 字节。 |
 | 图形客户端 | 第 5 节的隔离旧档和治理流程。实拍用临时操作脚本控制，无命令式补款。 |
 
-复验时，按[复建说明](README.md)中的王廷与补充场景清单执行，含 `crownReview ice`。上述 44 次世界专项为 `northwind`、`random`、`starter`、两种种子的 `adoptionCut`、`adopt`、`remoteAdoption`，以及种子 42 的 `fixedAdoption` 和 `settings`，最后将 `DK_TEST_SEED` 设为 `26751987` 执行 `original`。1.2.2 的额外对照使用 `python -B tests/upgrade.py <原版JAR>`。
+复验时，按[复建说明](../../source/README.md)中的王廷与补充场景清单执行，含 `crownReview ice`。上述 44 次世界专项为 `northwind`、`random`、`starter`、两种种子的 `adoptionCut`、`adopt`、`remoteAdoption`，以及种子 42 的 `fixedAdoption` 和 `settings`，最后将 `DK_TEST_SEED` 设为 `26751987` 执行 `original`。1.2.2 的额外对照使用 `python -B tests/upgrade.py <原版JAR>`。
 
 - **本版变化**　保留玩家的旧地、王廷治理和既有生产规则。三组地形均在实际目标群系建镇，提供分工种的验收结果。
 - **维护成本**　只在测试服等待被测实体的回调，正式包不添加等待、额外开区块、补人或补粮逻辑。
