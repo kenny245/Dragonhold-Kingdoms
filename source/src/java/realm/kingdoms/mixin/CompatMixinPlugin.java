@@ -2,22 +2,35 @@ package realm.kingdoms.mixin;
 
 import java.util.List;
 import java.util.Set;
+import net.minecraftforge.fml.loading.LoadingModList;
 import org.objectweb.asm.tree.ClassNode;
 import org.spongepowered.asm.mixin.extensibility.IMixinConfigPlugin;
 import org.spongepowered.asm.mixin.extensibility.IMixinInfo;
 
 /** Only load the Ice and Fire compatibility mixin when that optional mod is present. */
 public final class CompatMixinPlugin implements IMixinConfigPlugin {
-    private static final String ICE_AND_FIRE="com.github.alexthe666.iceandfire.world.IafWorldRegistry";
+    private static final String ICE_AND_FIRE_MOD="iceandfire";
+    private static final String ICE_AND_FIRE_RESOURCE="com/github/alexthe666/iceandfire/world/IafWorldRegistry.class";
     private boolean available;
 
-    private static boolean present(){
+    private static boolean modListPresent(){
+        var mods=LoadingModList.get();
+        return mods!=null&&mods.getModFileById(ICE_AND_FIRE_MOD)!=null;
+    }
+
+    static boolean present(ClassLoader loader){
         try{
-            Class.forName(ICE_AND_FIRE,false,CompatMixinPlugin.class.getClassLoader());
-            return true;
+            if(modListPresent())return true;
         }catch(Throwable ignored){
-            return false;
         }
+        return loader!=null&&loader.getResource(ICE_AND_FIRE_RESOURCE)!=null;
+    }
+
+    private static boolean present(){
+        ClassLoader loader=CompatMixinPlugin.class.getClassLoader();
+        if(present(loader))return true;
+        ClassLoader ctx=Thread.currentThread().getContextClassLoader();
+        return ctx!=null&&ctx!=loader&&ctx.getResource(ICE_AND_FIRE_RESOURCE)!=null;
     }
 
     @Override public void onLoad(String mixinPackage){available=present();}

@@ -32,7 +32,7 @@ final class Discovery {
         if(p.variant()==0||p.house()<8)return;
         if(p.house()==Crown.MARKET){
             var notice=p.at(2,1,32);
-            if(notice.getX()==x&&notice.getZ()==z&&world.getBlockState(notice).isAir()&&
+            if(notice.getX()==x&&notice.getZ()==z&&TownFeature.canWrite(world,notice)&&world.getBlockState(notice).isAir()&&
                 world.setBlock(notice,Blocks.SPRUCE_SIGN.defaultBlockState().rotate(p.rotation()),flags)&&
                 world.getBlockEntity(notice) instanceof SignBlockEntity sign){
                 for(int i=0;i<4;i++)sign.setMessage(i,new TranslatableComponent("dragonkingdoms.market.board."+i));
@@ -42,7 +42,7 @@ final class Discovery {
         int side=p.house()==8?-5:p.house()==9?10:8;
         int depth=p.house()==8?25:p.house()==9?19:23;
         var at=p.at(side,1,depth);
-        if(at.getX()!=x||at.getZ()!=z||!world.getBlockState(at).isAir()||
+        if(at.getX()!=x||at.getZ()!=z||!TownFeature.canWrite(world,at)||!world.getBlockState(at).isAir()||
                 !world.getBlockState(at.above()).isAir()||!world.getBlockState(at.below()).getMaterial().isSolid())return;
         if(world.setBlock(at,Blocks.CHEST.defaultBlockState().rotate(p.rotation()),flags)&&
                 world.getBlockEntity(at) instanceof ChestBlockEntity chest)

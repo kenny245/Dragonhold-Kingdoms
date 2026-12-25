@@ -175,6 +175,33 @@ public final class StoresChecks {
         check(cap.warehouse.put(cap,b0,1,20,"deposit")==20);
         Warehouse.routeKingdom(sim,pos->pos==minePos);
         check(cap.warehouse.at(cap,b3,1)==lockedBread&&cap.valid());
-        System.out.println("Auto-routing: strict conservation, unconditional kingdom distribution, mill wheat routing, on-demand builder gather & locked bay safety PASS");
+        // Cross-kingdom isolation: foreign realm & foreign-occupied town bays are NEVER touched or drained
+        var foreign=sim.realms[1];
+        long fCapPos=packPos(5000,70,5000),fMillBayPos=packPos(5005,70,5000),fMillPos=packPos(5006,70,5000);
+        var fb0=foreign.warehouse.add(3,fCapPos);
+        var fb1=foreign.warehouse.add(3,fMillBayPos);
+        foreign.warehouse.mills.add(fMillPos);
+        check(foreign.warehouse.put(foreign,fb0,Warehouse.WHEAT,18,"foreign wheat")==18);
+        var tForeign=new Expanse.Town(1,false);tForeign.id=3;tForeign.name="ForeignHold";
+        tForeign.stage=tForeign.made=3;tForeign.residents=8;tForeign.order=80;tForeign.x=5200;tForeign.z=5000;
+        var ftb=tForeign.local.warehouse.add(Justice.FRONTIER+3,packPos(5200,70,5000));
+        check(tForeign.local.warehouse.put(tForeign.local,ftb,Warehouse.BREAD,41,"foreign bread")==41);
+        check(tForeign.local.warehouse.put(tForeign.local,ftb,Warehouse.WOOD,177,"foreign wood")==177);
+        check(tForeign.local.warehouse.put(tForeign.local,ftb,Warehouse.ROCK,304,"foreign stone")==304);
+        check(tForeign.local.warehouse.put(tForeign.local,ftb,Warehouse.WHEAT,12,"foreign town wheat")==12);
+        sim.towns.add(tForeign);
+        // Drain player capital completely to stress-test whether routeKingdom could ever pull from foreign stores
+        check(cap.issue(cap.grain,cap.wood,cap.stone,"drain capital"));
+        int fCapBread=foreign.grain,fCapWood=foreign.wood,fCapStone=foreign.stone,fCapWheat=fb0.bins[Warehouse.WHEAT]+fb1.bins[Warehouse.WHEAT];
+        long fCapRev=foreign.revision(),fTownRev=tForeign.local.revision();
+        Warehouse.routeKingdom(sim,pos->false);
+        check(foreign.grain==fCapBread&&foreign.wood==fCapWood&&foreign.stone==fCapStone);
+        check(fb0.bins[Warehouse.WHEAT]==18&&fb1.bins[Warehouse.WHEAT]==0&&fCapWheat==18&&foreign.revision()==fCapRev);
+        check(tForeign.local.grain==41&&tForeign.local.wood==177&&tForeign.local.stone==304);
+        check(ftb.bins[Warehouse.WHEAT]==12&&tForeign.local.revision()==fTownRev);
+        int[] totals=Warehouse.kingdomTotals(sim);
+        check(totals[0]==cap.grain+t1.local.grain+t2.local.grain&&totals[4]==2);
+        check(foreign.valid()&&tForeign.local.valid());
+        System.out.println("Auto-routing: strict conservation, unconditional kingdom distribution, cross-kingdom isolation, mill wheat routing, on-demand builder gather & locked bay safety PASS");
     }
 }
