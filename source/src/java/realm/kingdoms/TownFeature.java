@@ -9,6 +9,8 @@ import net.minecraft.world.level.*;
 import net.minecraft.world.level.block.*;
 import net.minecraft.world.level.chunk.*;
 import net.minecraftforge.event.level.ChunkDataEvent;
+import net.minecraftforge.event.level.ChunkEvent;
+import net.minecraftforge.event.level.LevelEvent;
 import net.minecraft.world.level.block.entity.*;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.*;
@@ -18,7 +20,10 @@ import net.minecraft.world.level.storage.loot.BuiltInLootTables;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.registries.*;
+import java.lang.ref.WeakReference;
 import java.util.*;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentLinkedQueue;
 import static net.minecraft.world.level.block.Blocks.*;
 
 /** Runs only in decoration of new chunks. Buildings touch the central chunk.
@@ -30,19 +35,63 @@ public final class TownFeature extends Feature<NoneFeatureConfiguration> {
     // The neighbour can finish in a later session. Keep the 256 successful
     // column bits with the unfinished chunk, never with a playable chunk.
     private static final String EDGE="DragonholdConstruction";
-    private static final Map<ProtoChunk,BitSet> builtColumns=Collections.synchronizedMap(new WeakHashMap<>());
+    private static final int MAX_BUILT_CHUNKS=4096;
+    private record BuiltEntry(WeakReference<ProtoChunk> owner,long[] words){}
+    private static final ConcurrentHashMap<Long,BuiltEntry> builtColumns=new ConcurrentHashMap<>();
+    private static final ConcurrentLinkedQueue<Long> builtOrder=new ConcurrentLinkedQueue<>();
     public TownFeature(){super(NoneFeatureConfiguration.CODEC);}
+    static boolean canWrite(WorldGenLevel level,BlockPos pos){
+        return !(level instanceof net.minecraft.server.level.WorldGenRegion region)||region.ensureCanWrite(pos);
+    }
+    static void recordBuilt(ProtoChunk chunk,long[] words){
+        if(words==null||words.length==0||words.length>4)return;
+        long key=chunk.getPos().toLong();
+        var entry=new BuiltEntry(new WeakReference<>(chunk),Arrays.copyOf(words,words.length));
+        if(builtColumns.put(key,entry)==null)builtOrder.add(key);
+        int budget=64;
+        while(builtColumns.size()>MAX_BUILT_CHUNKS&&budget-->0){
+            Long oldest=builtOrder.poll();
+            if(oldest==null)break;
+            if(oldest==key){builtOrder.add(oldest);continue;}
+            builtColumns.remove(oldest);
+        }
+    }
+    static long[] builtSnapshot(ProtoChunk chunk){
+        long key=chunk.getPos().toLong();
+        var entry=builtColumns.get(key);
+        if(entry==null)return null;
+        ProtoChunk owner=entry.owner().get();
+        if(owner==chunk)return entry.words();
+        if(owner==null)builtColumns.remove(key,entry);
+        return null;
+    }
+    static void dropBuilt(ProtoChunk chunk){
+        long key=chunk.getPos().toLong();
+        var entry=builtColumns.get(key);
+        if(entry!=null){
+            ProtoChunk owner=entry.owner().get();
+            if(owner==chunk||owner==null)builtColumns.remove(key,entry);
+        }
+    }
     public static void listen(){
         MinecraftForge.EVENT_BUS.addListener(EventPriority.NORMAL,false,ChunkDataEvent.Save.class,e->{
             if(e.getChunk() instanceof ProtoChunk chunk&&!(chunk instanceof ImposterProtoChunk)){
-                var built=builtColumns.get(chunk);
-                if(built!=null)e.getData().putLongArray(EDGE,built.toLongArray());
+                var built=builtSnapshot(chunk);
+                if(built!=null)e.getData().putLongArray(EDGE,built.clone());
             }
         });
         MinecraftForge.EVENT_BUS.addListener(EventPriority.NORMAL,false,ChunkDataEvent.Load.class,e->{
             if(e.getChunk() instanceof ProtoChunk chunk&&!(chunk instanceof ImposterProtoChunk)&&e.getData().contains(EDGE)){
                 var bits=e.getData().getLongArray(EDGE);
-                if(bits.length<=4)builtColumns.put(chunk,BitSet.valueOf(bits));
+                if(bits.length>0&&bits.length<=4)recordBuilt(chunk,bits);
+            }
+        });
+        MinecraftForge.EVENT_BUS.addListener(EventPriority.NORMAL,false,ChunkEvent.Unload.class,e->{
+            if(e.getChunk() instanceof ProtoChunk chunk&&!(chunk instanceof ImposterProtoChunk))dropBuilt(chunk);
+        });
+        MinecraftForge.EVENT_BUS.addListener(EventPriority.NORMAL,false,LevelEvent.Unload.class,e->{
+            if(e.getLevel() instanceof net.minecraft.server.level.ServerLevel sl&&sl.dimension()==Level.OVERWORLD){
+                builtColumns.clear();builtOrder.clear();
             }
         });
     }
@@ -66,7 +115,7 @@ public final class TownFeature extends Feature<NoneFeatureConfiguration> {
             }
         }
         if(!built.isEmpty()&&gen.getChunk(cp.x,cp.z) instanceof ProtoChunk chunk&&!(chunk instanceof ImposterProtoChunk))
-            builtColumns.put(chunk,built);
+            recordBuilt(chunk,built.toLongArray());
         // An unbuilt parcel beside a street can itself be the source of a tree.
         if(!built.isEmpty()||p.districts())finishEdges(region,atlas,p,plan,cp);
         return !built.isEmpty();
@@ -80,8 +129,9 @@ public final class TownFeature extends Feature<NoneFeatureConfiguration> {
             int cx=cp.x+i,cz=cp.z+j;
             if(atlas.atChunk(cx,cz)!=p||!(gen.getChunk(cx,cz) instanceof ProtoChunk chunk)||
                     chunk instanceof ImposterProtoChunk)continue;
-            var built=builtColumns.get(chunk);
-            if(built==null)continue;
+            var words=builtSnapshot(chunk);
+            if(words==null)continue;
+            var built=BitSet.valueOf(words);
             // Ore disks can reach the far half of a neighbouring chunk.
             // Visit only columns previously written by this same plan.
             int width=p.districts()?16:5;
@@ -139,6 +189,7 @@ public final class TownFeature extends Feature<NoneFeatureConfiguration> {
         int top=Math.max(level.getHeight(Heightmap.Types.WORLD_SURFACE,x,z),level.getHeight(Heightmap.Types.WORLD_SURFACE_WG,x,z))-1;
         int surface=top;
         var work=new BlockPos.MutableBlockPos(x,top,z);
+        if(!canWrite(level,work))return false;
         while(surface>level.getMinBuildHeight()+1&&surface>p.y()-50&&plant(level.getBlockState(work.setY(surface))))surface--;
         double factor=col.margin*.01;
         int baseY=p.y()+col.heights[0];
@@ -178,7 +229,7 @@ public final class TownFeature extends Feature<NoneFeatureConfiguration> {
             if(h<surface&&h<y-1&&old.isSolid())continue;
             var fill=(sand?SANDSTONE:p.house()==7?DEEPSLATE:h<y-4?STONE:DIRT).defaultBlockState();
             if(h==p.y()-1&&x==p.x()&&z==p.z())fill=CHISELED_POLISHED_BLACKSTONE.defaultBlockState();
-            if(old!=fill)level.setBlock(work.immutable(),fill,FLAGS);
+            if(old!=fill&&canWrite(level,work))level.setBlock(work.immutable(),fill,FLAGS);
         }
         int cursor=0,last=Math.max(top,roof);
         for(int h=y;h<=last;h++){
@@ -188,6 +239,7 @@ public final class TownFeature extends Feature<NoneFeatureConfiguration> {
             work.setY(h);
             if(level.getBlockState(work)==state)continue;
             BlockPos at=work.immutable();
+            if(!canWrite(level,at))continue;
             level.setBlock(at,state,FLAGS);
             if(state.hasBlockEntity())details(level,p,at);
         }

@@ -352,12 +352,26 @@ public final class Human extends HumanBase implements Uniform {
                 var arrow=new WatchArrow((ServerLevel)level(),Human.this);
                 double x=t.getX()-getX(),z=t.getZ()-getZ(),y=t.getY(.51)-arrow.getY();
                 boolean dragon=Court.wildDragon(t);
-                arrow.shoot(x,y+Math.hypot(x,z)*(dragon?.11:.15),z,dragon?2.15f:1.58f,dragon?2:3);
+                if(!aimArrow(arrow,x,y,z,dragon))return;
                 if(!level().addFreshEntity(arrow))return;
                 FieldCommand.shot(Human.this);
                 playSound(SoundEvents.ARROW_SHOOT,.62f,.94f+random.nextFloat()*.13f);
             }
         }
+    }
+    static boolean aimArrow(Projectile arrow,double dx,double dy,double dz,boolean dragon){
+        double vx=dx,vy=dy+Math.hypot(dx,dz)*(dragon?.11:.15),vz=dz;
+        double len=Math.sqrt(vx*vx+vy*vy+vz*vz);
+        if(!Double.isFinite(len)||!(len>1.0E-4)){
+            arrow.discard();
+            return false;
+        }
+        arrow.shoot(vx,vy,vz,dragon?2.15f:1.58f,dragon?2:3);
+        if(!Float.isFinite(arrow.getYRot())||!Float.isFinite(arrow.getXRot())){
+            arrow.discard();
+            return false;
+        }
+        return true;
     }
     /** The server projectile keeps vanilla client visuals, cannot harm bystanders or remain in a block. */
     static final class WatchArrow extends Arrow {
