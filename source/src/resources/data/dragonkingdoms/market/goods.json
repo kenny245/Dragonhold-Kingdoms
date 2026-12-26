@@ -1,7 +1,7 @@
 {
   "price": {"low": 60, "high": 168, "elasticity": 38, "local": 25, "shortage": 22, "bid": 72, "step": 1, "spread": 84},
   "towns": [["AGRICULTURE", "TIMBER_MASONRY", "FRONTIER_GARRISON"], ["TIMBER_MASONRY", "TIMBER_MASONRY", "FRONTIER_GARRISON"], ["MINING", "AGRICULTURE", "MINING"], ["AGRICULTURE", "AGRICULTURE", "FRONTIER_GARRISON"], ["TIMBER_MASONRY", "TIMBER_MASONRY", "FISHERY_RIVER"], ["FISHERY_RIVER", "FISHERY_RIVER", "FRONTIER_GARRISON"], ["TIMBER_MASONRY", "AGRICULTURE", "TIMBER_MASONRY"], ["MINING", "MINING", "FRONTIER_GARRISON"]],
-  "wood": ["oak", "spruce", "birch", "oak", "dark_oak", "mangrove", "acacia", "spruce"],
+  "wood": [["oak"], ["spruce"], ["birch", "cherry"], ["oak"], ["dark_oak"], ["mangrove", "jungle"], ["acacia"], ["spruce"]],
   "demand": {"MINING": ["AGRICULTURE", "TIMBER_MASONRY", "FISHERY_RIVER"], "TIMBER_MASONRY": ["MINING", "FRONTIER_GARRISON"], "AGRICULTURE": ["MINING", "TIMBER_MASONRY", "FRONTIER_GARRISON"], "FISHERY_RIVER": ["MINING", "AGRICULTURE", "TIMBER_MASONRY"], "FRONTIER_GARRISON": ["AGRICULTURE", "FISHERY_RIVER", "MINING", "TIMBER_MASONRY"]},
   "products": [
     {"slot": 1, "item": "bread", "group": "CORE", "lot": 3, "value": 10, "target": 6, "industry": "AGRICULTURE", "yield": 2, "inputs": {"wheat": 6}},

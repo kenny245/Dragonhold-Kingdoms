@@ -59,7 +59,7 @@ final class Charter {
                 String state=in.readUTF();
                 if(state.equals("dk_specialty"))state=switch(branch){
                     case MINING->"raw_iron_block";
-                    case TIMBER_MASONRY->MarketGoods.CONFIG.wood()[builder]+"_log axis=x";
+                    case TIMBER_MASONRY->MarketGoods.CONFIG.wood()[builder][0]+"_log axis=x";
                     case AGRICULTURE->"dk_carrot_crate";
                     case FISHERY_RIVER->"barrel facing=south";
                     case FRONTIER_GARRISON->"target";

@@ -16,7 +16,28 @@ public final class RegionalChecks {
         for(var d:n.docks.values())value+=d.price();
         return value;
     }
+    // No supplied stock and no player. Every configured good must be
+    // obtainable by the lot in at least one of the fourteen settlements.
+    private static void coverage(boolean delight){
+        var s=new Stockroom();s.opening();
+        var net=new TradeNetwork();
+        var goods=CONFIG.products().stream().filter(p->delight||!p.optional()).toList();
+        var missing=new LinkedHashSet<String>();
+        for(var p:goods)missing.add(p.item());
+        for(int h=1;h<=7;h++)for(int type=1;type<=2;type++){
+            var t=net.admit(s,3*h+type,h,h,h*850,type*540,profile(h,type),type==1?16:14);
+            var desk=s.shops.get(t.site);
+            for(int day=0;day<60;day++){
+                net.produce(s,t,day,true,goods);
+                for(var p:goods)if(desk.count(p.item())>=p.lot())missing.remove(p.item());
+            }
+        }
+        net.validate(s,1200);
+        ok(missing.isEmpty(),"no local source for "+missing);
+        System.out.println("Production coverage: "+goods.size()+" goods available by the lot without player deliveries");
+    }
     public static void main(String[] args){
+        coverage(false);coverage(true);
         int cases=0;
         for(var p:CONFIG.products()){
             for(boolean buy:List.of(true,false)){

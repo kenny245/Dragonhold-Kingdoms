@@ -14,7 +14,7 @@ public final class MarketGoods {
     enum Group { CORE, MINERALS, TIMBER, MASONRY, FOOD, KITCHEN }
     enum Source { QUARRY, GROVE, FIELD, RIVER, RANCH }
     record Rates(int low,int high,int elasticity,int local,int shortage,int bid,int step,int spread){}
-    record Config(Rates price,Industry[][] towns,String[] wood,Map<Industry,List<Industry>> demand,List<Product> products){}
+    record Config(Rates price,Industry[][] towns,String[][] wood,Map<Industry,List<Industry>> demand,List<Product> products){}
     record Product(int slot,String item,Group group,int lot,int value,int target,Industry industry,
                    int yield,Source source,Map<String,Integer> inputs,String role,String tag){
         Product {
@@ -51,7 +51,10 @@ public final class MarketGoods {
             group==Group.CORE&&slot!=2&&slot!=3&&slot!=13;}
         boolean optional(){return item.startsWith("farmersdelight:");}
         boolean wood(){return role.equals("log")||role.equals("plank")||slot==2;}
-        boolean localWood(int country){return wood()&&item.startsWith(CONFIG.wood[country]+"_");}
+        boolean localWood(int country){
+            for(String species:CONFIG.wood[country])if(item.startsWith(species+"_"))return true;
+            return false;
+        }
         boolean local(Industry kind,int country){return wood()?localWood(country):industry==kind;}
         boolean needed(Industry kind){return CONFIG.demand.get(kind).contains(industry);}
         int goal(Industry kind,int country){
@@ -104,6 +107,11 @@ public final class MarketGoods {
             throw new IllegalArgumentException("Bad market configuration");
         for(var i:Industry.values())Objects.requireNonNull(CONFIG.demand.get(i));
         for(var a:CONFIG.towns)if(a.length!=3)throw new IllegalArgumentException("Incomplete industry table");
+        for(var forest:CONFIG.wood){
+            if(forest.length==0)throw new IllegalArgumentException("Missing regional timber");
+            for(String species:forest)if(!items.containsKey(species+"_log")||!items.containsKey(species+"_planks"))
+                throw new IllegalArgumentException("Unknown regional timber "+species);
+        }
         BY_ITEM=Collections.unmodifiableMap(items);BY_SLOT=Map.copyOf(slots);LINES=Map.copyOf(lines);
         var levels=new HashMap<String,Integer>();
         for(var product:items.values())stage(product,levels,new HashSet<>());

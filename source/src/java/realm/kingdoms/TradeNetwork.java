@@ -160,7 +160,9 @@ final class TradeNetwork {
         for(int pass=0;pass<2&&shifts>0;pass++)for(int i=0;i<goods.size()&&shifts>0;i++){
             var p=goods.get((base+i)%goods.size());
             if(STAGE.get(p.item())!=level||pass==1&&!t.local(p))continue;
-            if(p.wood()&&!p.localWood(t.origin)&&!p.item().startsWith("oak_"))continue;
+            // A sawmill may process imported logs. Only logging requires
+            // a local concession, with oak as shared construction timber.
+            if(p.wood()&&p.source()==Source.GROVE&&!p.localWood(t.origin)&&!p.item().equals("oak_log"))continue;
             int runs=pass==0?1:6;
             for(int j=0;j<runs&&shifts>0;j++){
                 int n=p.yield();
