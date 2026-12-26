@@ -66,7 +66,7 @@ final class MarketSupply {
         return true;
     }
 
-    private static boolean blocked(Court court,int site){
+    static boolean blocked(Court court,int site){
         if(court.response.sealed(site))return true;
         if(site<Justice.FRONTIER)return false;
         var f=court.watch.frontier;
@@ -83,7 +83,7 @@ final class MarketSupply {
         for(var line:Goods.lines(shop.origin))if(line.kind()==kind&&line.item().equals(c.item()))return line;
         throw new IllegalStateException("Unknown cargo");
     }
-    private static boolean licensed(Court court,UUID id,Shop shop){
+    static boolean licensed(Court court,UUID id,Shop shop){
         if(shop.services==0)return false;
         var person=court.watch.book.people.get(id);
         if(person!=null)return person.living()&&person.site==shop.site&&
@@ -97,7 +97,7 @@ final class MarketSupply {
         var counter=Counters.findResident(court.watch,desk);
         return counter!=null&&counter.merchant()==keeper&&counter.posting()!=null;
     }
-    private static boolean disputed(TradeBook book,UUID id,Shop shop){
+    static boolean disputed(TradeBook book,UUID id,Shop shop){
         for(var t:book.disputed.values())if(t.shelf()!=null){
             var key=t.shelf().key();
             if(key.keeper()==null?key.site()==shop.site:id.equals(key.keeper()))return true;
@@ -126,11 +126,14 @@ final class MarketSupply {
     }
     static void step(Court c,TradeBook book){
         if(book.failed||book.prepared!=null)return;
+        if(c.watch.frontier!=null)RegionalMarkets.clear(c.watch.frontier,book);
+        if(book.failed)return;
         var stock=book.stock;var guild=stock.guild;
         long turn=book.turn(c.world);
         if(turn<=guild.lastRun)return;
         guild.lastRun=turn;
         long before=stock.revision();
+        if(turn/Stockroom.PERIOD>0&&turn%Stockroom.PERIOD==0)stock.expireRegional(turn);
         int[] wagons=new int[11];
         for(int h=0;h<wagons.length;h++)guild.collect(h,taxRoute(c,h));
         for(var entry:stock.traders.entrySet()){
@@ -161,7 +164,9 @@ final class MarketSupply {
                         best!=shop.origin&&order(c,stock,shop,line,shop.origin,town,wagons))break;
             }
         }
-        if(stock.revision()!=before)book.saveOrders();
+        RegionalMarkets.step(c,book,turn);
+        if(stock.revision()!=before&&!book.saveOrders())return;
+        if(c.watch.frontier!=null)RegionalMarkets.clear(c.watch.frontier,book);
     }
     private static boolean order(Court c,Stockroom stock,Shop shop,Goods.Line line,int source,Justice.Place town,int[] wagons){
         if(wagons[source]>=Guild.WAGONS||stock.grants.get(source).count(line.item())<line.count()||
@@ -173,11 +178,19 @@ final class MarketSupply {
         if(!stock.guild.ship(shop,line,source,duration,taxable))return false;
         wagons[source]++;return true;
     }
-    static List<TradeView.Freight> news(Court court,Stockroom stock,Shop shop,List<TradeView.Row> rows){
+    static List<TradeView.Freight> news(Court court,TradeBook book,Shop shop,List<TradeView.Row> rows){
+        var stock=book.stock;
         var list=new ArrayList<TradeView.Freight>();
         for(var row:rows){
             var line=Goods.get(shop.origin,row.id());
             if(line==null)continue;
+            var product=MarketGoods.product(line);
+            if(product!=null){
+                if(!line.bid())for(var w:book.network.wagons)if(w.to==shop.site&&w.slot==product.slot())
+                    list.add(new TradeView.Freight(row.id(),w.wait>0?"halted":"caravan",w.seller,w.units,
+                        (int)Math.max(0,w.due-book.clock)));
+                continue;
+            }
             var crate=shop.crate;
             if(line.kind()==Goods.Kind.SELL&&crate!=null&&crate.backhaul()&&shop.cash<row.unit())
                 list.add(new TradeView.Freight(row.id(),"backhaul",crate.supplier(),crate.units(),crate.remaining()));

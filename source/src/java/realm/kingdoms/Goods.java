@@ -43,7 +43,7 @@ public final class Goods {
                 standing<0||standing>100)throw new IllegalArgumentException("Invalid goods "+id);
         }
         public boolean bid(){return kind==Kind.ORDER||kind==Kind.SELL;}
-        boolean luxury(){return standing>0||(services&(WORKSHOP|JEWEL))!=0;}
+        boolean luxury(){return standing>0||(services&(WORKSHOP|JEWEL))!=0&&!id.startsWith("ask_")&&!id.startsWith("bid_");}
         boolean food(){return item.equals("wheat")||item.equals("bread")||item.equals("cooked_beef");}
         public boolean limited(){return kind!=Kind.CHANGE;}
         public boolean single(){return kind==Kind.HORSE||kind==Kind.REPAIR||kind==Kind.REST;}
@@ -97,7 +97,10 @@ public final class Goods {
         }
         return result;
     }
-    public static Line get(int origin,String id){return TABLE.get(origin).get(id);}
+    public static Line get(int origin,String id){
+        if(id.startsWith("ask_")||id.startsWith("bid_"))return MarketGoods.LINES.get(id);
+        return TABLE.get(origin).get(id);
+    }
     private final Map<String,Line> rows=new LinkedHashMap<>();
     private void add(Line line){
         if(rows.putIfAbsent(line.id,line)!=null)throw new IllegalArgumentException("Duplicate goods "+line.id);

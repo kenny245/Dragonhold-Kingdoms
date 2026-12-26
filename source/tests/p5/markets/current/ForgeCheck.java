@@ -1,0 +1,152 @@
+package realm.kingdoms;
+
+import java.nio.file.*;
+import java.util.*;
+import net.minecraft.SharedConstants;
+import net.minecraft.core.BlockPos;
+import net.minecraft.gametest.framework.*;
+import net.minecraft.server.Bootstrap;
+import net.minecraft.server.level.*;
+import net.minecraft.server.packs.repository.ServerPacksSource;
+import net.minecraft.world.inventory.ClickType;
+import net.minecraft.world.item.*;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.storage.LevelStorageSource;
+import net.minecraftforge.server.loading.ServerModLoader;
+
+public final class ForgeCheck {
+    static final UUID KEEPER=new UUID(90,140);
+    static void ok(boolean condition,String why){if(!condition)throw new AssertionError(why);}
+    public static void run(){
+        try{
+            ok(Boolean.getBoolean("java.awt.headless")&&Path.of("").toAbsolutePath()
+                .equals(Path.of(System.getProperty("check.where"))),"server test fixture");
+            SharedConstants.tryDetectVersion();Bootstrap.bootStrap();Bootstrap.validate();ServerModLoader.load();
+            var arena=Path.of(System.getProperty("check.sandbox"));
+            var access=LevelStorageSource.createDefault(arena).createAccess("court");
+            var packs=ServerPacksSource.createPackRepository(access);
+            var batch=List.of(new GameTestBatch("regression",List.of(new TestFunction("regression","markets","empty",1200,0L,true,h->h.succeed())),null,null));
+            var server=GameTestServer.create(Thread.currentThread(),access,packs,batch,new BlockPos(0,6,0));
+            ok(server.initServer(),"GameTestServer init");
+            test(server.overworld(),System.getProperty("check.phase"));
+            server.stopServer();
+            System.out.println("CHECK FINISHED");
+            System.exit(0);
+        }catch(Throwable e){e.printStackTrace();System.exit(4);}
+    }
+    static void set(Object obj,String name,Object value)throws Exception{
+        var f=Watch.class.getDeclaredField(name);f.setAccessible(true);f.set(obj,value);
+    }
+    static void upgrade(ServerLevel w){
+        var pos=new BlockPos(4,64,4);w.getChunkAt(pos);
+        var ledger=Ledger.get(w);var realm=ledger.sim.realms[0];
+        ok(w.getBlockState(pos).is(Blocks.CHISELED_STONE_BRICKS),"old building preserved");
+        var bay=realm.warehouse.find(pos.east().asLong());
+        ok(realm.grain==47&&bay.raw(Warehouse.CARROT)==26&&bay.merchandise.isEmpty(),"old bins");
+        var book=new TradeBook(w);var shop=book.stock.traders.get(KEEPER);
+        ok(!book.failed&&shop.cash==157&&shop.count("bread")==13&&book.network.towns.isEmpty(),"previous keeper");
+        book.stock.changed();ok(book.saveOrders(),"upgrade");
+        var reloaded=new TradeBook(w);
+        ok(!reloaded.failed&&reloaded.stock.traders.get(KEEPER).cash==157,"reopen");
+        System.out.println("CHECK 1.3.9 -> 1.4.0 actual server save, existing block, public stock and private purse preserved");
+    }
+    static void test(ServerLevel w,String phase)throws Exception{
+        if(phase.equals("marketUpgrade")){upgrade(w);return;}
+        boolean fd=phase.equals("marketDelight");
+        ok(Delight.loaded()==fd,"optional environment");
+        var goods=Delight.goods();
+        int count=0;
+        for(var p:MarketGoods.CONFIG.products()){
+            if(p.optional()&&!fd){ok(!goods.contains(p)&&Delight.item(p)==Items.AIR,"optional item leaked");continue;}
+            ok(goods.contains(p)&&Delight.item(p)!=Items.AIR,"missing item or tag "+p.item());
+            ok(Granary.kind(new ItemStack(Delight.item(p)))==p.slot(),"warehouse item "+p.item());
+            if(p.optional())count++;
+        }
+        ok(count==(fd?16:0),"FD product count");
+        System.out.println("CHECK registry, tags and depot round-trip: "+goods.size()+" goods ("+count+" optional)");
+        var constructor=Watch.class.getDeclaredConstructor(ServerLevel.class);constructor.setAccessible(true);
+        var watch=constructor.newInstance(w);set(null,"live",watch);set(watch,"marked",true);
+        if(watch.frontier==null)set(watch,"frontier",new Frontier(watch,w));
+        var c=watch.court;var f=watch.frontier;
+        var pos=new BlockPos(4,64,4);w.getChunkAt(pos);
+        c.map.sites.put(0,new Justice.Place(0,0,4,4,"Town"));c.map.radii.put(0,100);c.map.established.add(0);
+        var r=f.sim.realms[0];var b=r.warehouse.add(0,pos.asLong());
+        w.setBlock(pos,Mint.GRANARY.get().defaultBlockState(),2);
+        var address=Granary.at(f,pos);
+        ok(address.open(),"depot physical block");
+        var book=Commerce.market(w).book;
+        var network=book.network;var stock=book.stock;
+        var t=network.admit(stock,0,0,0,4,4,MarketGoods.Industry.MINING,12);
+        network.produce(stock,t,0,true,goods);
+        var p=MarketGoods.BY_ITEM.get("coal");
+        var shop=stock.shops.get(0);int before=shop.count("coal");
+        ok(before>=4,"coal produced from deposit");
+        var transfer=network.order(stock,t,pos.asLong(),p,4,7);
+        ok(transfer!=null&&book.saveOrders(),"saved dock intent");
+        long copper=shop.cash;
+        RegionalMarkets.clear(f,book);RegionalMarkets.clear(f,book);
+        ok(address.count(p.slot())==4&&shop.cash==copper&&shop.count("coal")==before-4&&
+            network.docks.size()==1,"no early settlement or reapplication");
+        w.getDataStorage().save();
+        var copy=Ledger.read(f.ledger.save(new net.minecraft.nbt.CompoundTag()));
+        ok(copy.applied.equals(f.ledger.applied)&&copy.sim.realms[0].warehouse.find(pos.asLong()).raw(p.slot())==4,"read back typed bays");
+        var restarted=new TradeBook(w);
+        ok(!restarted.failed&&restarted.network.docks.size()==1,"reopen published order");
+        RegionalMarkets.clear(f,restarted);RegionalMarkets.clear(f,restarted);
+        var settled=new TradeBook(w);
+        ok(!settled.failed&&settled.network.docks.isEmpty()&&settled.stock.shops.get(0).cash==copper+7&&
+            address.count(p.slot())==4,"only pay once");
+        var mine=settled.network.towns.get(0);
+        ok(settled.network.order(settled.stock,mine,pos.asLong(),p,-4,7)!=null,"public sale");
+        RegionalMarkets.clear(f,settled);w.getDataStorage().save();RegionalMarkets.clear(f,settled);
+        ok(address.count(p.slot())==0&&settled.stock.shops.get(0).count("coal")==before&&settled.stock.shops.get(0).cash==copper,
+            "public purchase reconciled");
+        System.out.println("CHECK durable deposit and withdrawal, reload, coin and cargo conservation");
+        var player=new net.minecraftforge.common.util.FakePlayer(w,new com.mojang.authlib.GameProfile(new UUID(1,140),"MarketTester"));
+        player.moveTo(4.5,64,6.5,0,0);w.addNewPlayer(player);
+        ok(f.deposits.recover(player),"journal entry");
+        var menu=new Granary.Menu(1,player.getInventory(),address);
+        ok(menu.stillValid(player),"reachable public depot");
+        player.getInventory().setItem(9,new ItemStack(Items.IRON_INGOT,9));
+        var quick=ClickType.QUICK_MOVE;
+        menu.clicked(54,0,quick,player);
+        ok(address.count(19)==9&&player.getInventory().countItem(Items.IRON_INGOT)==0,"shift deposit");
+        int slot=-1;
+        for(int i=0;i<54;i++)if(menu.getSlot(i).getItem().is(Items.IRON_INGOT))slot=i;
+        ok(slot>=0,"mineral tab selected");
+        menu.clicked(slot,0,quick,player);
+        ok(address.count(19)==0&&player.getInventory().countItem(Items.IRON_INGOT)==9,"shift withdrawal");
+        menu.clicked(8,0,quick,player);ok(player.getInventory().countItem(Items.BREAD)==0,"non-transferable navigation");
+        menu.removed(player);
+        System.out.println("CHECK paged public depot and real player inventory");
+        var seller=Human.create(w);seller.moveTo(5.5,64,6.5,0,0);
+        seller.setVillagerData(seller.getVillagerData().setProfession(net.minecraft.world.entity.npc.VillagerProfession.TOOLSMITH));
+        ok(watch.book.people.register(seller.getUUID(),"district/test/smith",0,w.getGameTime())!=null,"keeper registration");
+        ok(w.addFreshEntity(seller)&&Life.managed(seller),"attached shopkeeper");
+        var counter=Counters.personal(c,seller);
+        ok(counter!=null,"licensed keeper");
+        var market=new CounterMarket(w);
+        player.getInventory().setItem(10,new ItemStack(Mint.coin(Wallet.SILVER),5));
+        var result=market.openResident(player,seller.blockPosition(),counter);
+        ok(result.view()!=null,"open shop "+result.status());
+        var view=result.view();
+        var row=view.rows().stream().filter(e->e.id().equals("ask_coal")).findFirst().orElseThrow();
+        ok(row.left()>0&&row.reason()==TradeStatus.OK&&view.industry()==MarketGoods.Industry.MINING,"stocked coal "+row);
+        var keeper=market.book.stock.traders.get(seller.getUUID());
+        int oldCoal=keeper.count("coal");long purse=keeper.cash;
+        var request=new TradeView.Request(view.session(),view.token(),view.rows().indexOf(row),1);
+        var paid=market.act(player,request,counter);
+        ok(paid.status()==TradeStatus.BOUGHT&&keeper.count("coal")==oldCoal-4&&
+            player.getInventory().countItem(Items.COAL)==4&&keeper.cash==purse+row.unit()-row.tax(),"purchased regional coal "+paid.status());
+        ok(market.act(player,request,counter).status()!=TradeStatus.BOUGHT&&keeper.count("coal")==oldCoal-4,"spent request");
+        var offer=paid.view().rows().stream().filter(e->e.id().equals("bid_coal")).findFirst().orElseThrow();
+        ok(offer.unit()<row.unit(),"local spread");
+        var sale=market.act(player,new TradeView.Request(paid.view().session(),paid.view().token(),
+            paid.view().rows().indexOf(offer),1),counter);
+        ok(sale.status()==TradeStatus.SOLD&&keeper.count("coal")==oldCoal&&player.getInventory().countItem(Items.COAL)==0&&
+            keeper.cash==purse+row.unit()-row.tax()-offer.unit(),"sale settled "+sale.status());
+        ok(!new TradeBook(w).failed,"reopen live bid and receipt");
+        System.out.println("CHECK keeper buy/sell, inventory, tax, replay token and archive");
+
+    }
+}

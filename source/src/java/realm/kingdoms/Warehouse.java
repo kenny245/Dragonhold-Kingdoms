@@ -12,6 +12,9 @@ import static realm.kingdoms.Expanse.Stores;
 final class Warehouse {
     static final int BREAD=1,WOOD=2,ROCK=3,WHEAT=5,SEED=6,CARROT=7,POTATO=8,
         BEET=9,BEET_SEED=10,PUMPKIN=11,MELON=12,CANE=13,BERRY=14,GOODS=15;
+    // The first 15 entries are also carried by old farm and Army receipts.
+    // New public stock is sparse, indexed by permanent goods.json numbers.
+    static final int SLOTS=128;
     static final int[] BAYS={BREAD,WOOD,ROCK,WHEAT,SEED,CARROT,POTATO,BEET,BEET_SEED,PUMPKIN,MELON,CANE,BERRY};
     static final String[] LABEL={"","面包","木材","石料","","小麦","麦种","胡萝卜","马铃薯","甜菜","甜菜种子","南瓜","西瓜片","甘蔗","甜浆果"};
     static int capacity(int id){return id<=SEED?384:192;}
@@ -19,6 +22,13 @@ final class Warehouse {
         long at;
         int site;
         int[] bins=new int[GOODS];
+        final Map<Integer,Integer> merchandise=new LinkedHashMap<>();
+        int raw(int id){return id<GOODS?bins[id]:merchandise.getOrDefault(id,0);}
+        void set(int id,int n){
+            if(id<GOODS)bins[id]=n;
+            else if(n==0)merchandise.remove(id);
+            else merchandise.put(id,n);
+        }
         boolean broken;
         // Frozen units are evidence on a closed bay. They never re-enter live bins.
         int[] custody;
@@ -55,7 +65,7 @@ final class Warehouse {
     }
     int at(Stores owner,Bay bay,int item){
         if(bay.broken)return 0;
-        if(item>ROCK||bay!=primary())return bay.bins[item];
+        if(item>ROCK||bay!=primary())return bay.raw(item);
         int count=owner.physical(item);
         for(var b:bays)if(b!=bay)count-=b.bins[item];
         return count;
@@ -77,11 +87,12 @@ final class Warehouse {
     }
     int room(Stores owner,Bay bay,int item){
         if(bay.broken||item==4||!bays.contains(bay))return 0;
-        return item<=ROCK?owner.room(item):capacity(item)-bay.bins[item];
+        return item<=ROCK?owner.room(item):capacity(item)-bay.raw(item);
     }
     void collected(Bay source,int[] units){
         if(source!=primary())for(int i=BREAD;i<=ROCK;i++)source.bins[i]-=units[i-1];
     }
+    private static String label(int item){return item<GOODS?LABEL[item]:"#"+item;}
     int put(Stores owner,Bay bay,int item,int count,String reason){
         int n=Math.min(room(owner,bay,item),count);
         if(n<=0||reason==null||reason.isBlank())return 0;
@@ -89,8 +100,8 @@ final class Warehouse {
             n=owner.accept(item,n,reason);
             if(bay!=primary())bay.bins[item]+=n;
         }else{
-            bay.bins[item]+=n;
-            owner.record(reason+" "+LABEL[item]+" +"+n);
+            bay.set(item,bay.raw(item)+n);
+            owner.record(reason+" "+label(item)+" +"+n);
         }
         return n;
     }
@@ -102,9 +113,9 @@ final class Warehouse {
         if(force&&item<=ROCK&&n>0)owner.revoke(bay.at,item,n,at(owner,bay,item)-n);
         n=Math.min(n,available(owner,bay,item));
         if(n<=0)return 0;
-        if(item>ROCK||bay!=primary())bay.bins[item]-=n;
+        if(item>ROCK||bay!=primary())bay.set(item,bay.raw(item)-n);
         if(item<=ROCK)owner.spend(item,n,reason);
-        else owner.record(reason+" "+LABEL[item]+" -"+n);
+        else owner.record(reason+" "+label(item)+" -"+n);
         return n;
     }
     /** General levies draw the principal balance first. Reconcile only
@@ -127,9 +138,11 @@ final class Warehouse {
     }
     int[] destroy(Stores owner,Bay b){return close(owner,b,"仓毁");}
     private int[] close(Stores owner,Bay b,String reason){
-        int[] dropped=new int[GOODS];
+        int[] dropped=new int[b.merchandise.isEmpty()?GOODS:SLOTS];
         if(!bays.contains(b)||b.broken)return dropped;
         for(int i:BAYS)dropped[i]=take(owner,b,i,at(owner,b,i),reason,true);
+        for(int id:List.copyOf(b.merchandise.keySet()))
+            dropped[id]=take(owner,b,id,at(owner,b,id),reason,true);
         b.broken=true;
         var replacement=primary();
         if(replacement!=null)for(int i=BREAD;i<=ROCK;i++)replacement.bins[i]=0;
@@ -362,7 +375,41 @@ final class Warehouse {
         }
         for(var s:nodes)if(s.warehouse.balance(s,locked))changed=true;
         if(routeWheat(nodes,locked))changed=true;
+        if(routeCargo(nodes,locked))changed=true;
         return changed;
+    }
+    // Only the Crown network is eligible. A bay under a depot receipt never
+    // participates, and a single item is left at its source until demand exists.
+    private static boolean routeCargo(List<Stores> nodes,java.util.function.LongPredicate locked){
+        var bays=new ArrayList<Bay>();
+        var owners=new ArrayList<Stores>();
+        var kinds=new BitSet(SLOTS);
+        for(var s:nodes)for(var b:s.warehouse.bays)if(!b.broken&&!locked.test(b.at)){
+            bays.add(b);owners.add(s);
+            for(int i:b.merchandise.keySet())kinds.set(i);
+        }
+        if(bays.size()<2||kinds.isEmpty())return false;
+        boolean moved=false;
+        for(int id=kinds.nextSetBit(GOODS);id>=0;id=kinds.nextSetBit(id+1)){
+            int sum=0;for(var b:bays)sum+=b.raw(id);
+            int floor=sum/bays.size(),extra=sum%bays.size();
+            int donor=0;
+            for(int i=0;i<bays.size();i++){
+                var dst=bays.get(i);
+                int need=floor+(i<extra?1:0)-dst.raw(id);
+                if(need<1||need==1&&dst.raw(id)>0)continue;
+                while(need>0&&donor<bays.size()){
+                    var src=bays.get(donor);
+                    int n=Math.min(need,src.raw(id)-floor-(donor<extra?1:0));
+                    if(n<=0||src.raw(id)==1&&floor==0){donor++;continue;}
+                    src.set(id,src.raw(id)-n);dst.set(id,dst.raw(id)+n);
+                    owners.get(donor).record("#"+id+" -"+n+" → "+dst.site);
+                    owners.get(i).record("#"+id+" +"+n+" ← "+src.site);
+                    need-=n;moved=true;
+                }
+            }
+        }
+        return moved;
     }
     /** Read-only summary [bread, wheat, wood, stone, activePlayerTowns] across the player network. */
     static int[] kingdomTotals(Expanse sim){
@@ -381,8 +428,13 @@ final class Warehouse {
         for(var bay:bays){
             if(bay==null||!occupied.add(bay.at)||bay.site<0||bay.site>Justice.LAST_SITE||bay.bins==null||
                 bay.bins.length!=GOODS||bay.bins[0]!=0||bay.bins[4]!=0)return false;
+            if(bay.merchandise==null||bay.broken&&!bay.merchandise.isEmpty())return false;
+            for(var e:bay.merchandise.entrySet())if(e.getKey()<GOODS||e.getKey()>=SLOTS||
+                e.getValue()<1||e.getValue()>capacity(e.getKey()))return false;
             var locked=bay.custody;
-            if(locked!=null&&(!bay.broken||locked.length!=GOODS||locked[0]!=0||locked[4]!=0))return false;
+            if(locked!=null&&(!bay.broken||locked.length!=GOODS&&locked.length!=SLOTS||locked[0]!=0||locked[4]!=0))return false;
+            if(locked!=null)for(int i=GOODS;i<locked.length;i++)
+                if(locked[i]<0||locked[i]>capacity(i))return false;
             for(int item:BAYS){
                 if(locked!=null&&(locked[item]<0||locked[item]>capacity(item)))return false;
                 int n=bay.bins[item];

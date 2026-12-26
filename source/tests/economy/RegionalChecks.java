@@ -1,0 +1,89 @@
+package realm.kingdoms;
+
+import java.util.*;
+import static realm.kingdoms.MarketGoods.*;
+import static realm.kingdoms.MarketGoods.Industry.*;
+
+/** Real stock and escrow, deterministic tests with neither Minecraft nor a registry. */
+public final class RegionalChecks {
+    static void ok(boolean result,String message){if(!result)throw new AssertionError(message);}
+    static long cash(Stockroom s,TradeNetwork n){
+        long value=0;
+        for(var pool:List.of(s.shops,s.grants,s.traders))for(var x:pool.values())value+=x.cash;
+        for(var o:s.guild.offices)value+=o.cash+o.moving;
+        for(long duty:s.duties)value+=duty;
+        for(var w:n.wagons)value+=w.cost();
+        for(var d:n.docks.values())value+=d.price();
+        return value;
+    }
+    public static void main(String[] args){
+        int cases=0;
+        for(var p:CONFIG.products()){
+            for(boolean buy:List.of(true,false)){
+                var l=Goods.get(1,p.id(buy));
+                ok(l.count()==p.lot()&&l.item().equals(p.item())&&l.bid()!=buy,"line");
+            }
+            for(var type:Industry.values())for(int owner=0;owner<8;owner++){
+                int last=Integer.MAX_VALUE;
+                for(int count:new int[]{0,1,p.lot(),p.goal(type,owner),p.goal(type,owner)*2,65535,Integer.MAX_VALUE}){
+                    int factor=index(p,type,owner,count);
+                    ok(factor<=last&&factor>=CONFIG.price().low()&&factor<=CONFIG.price().high(),"elasticity "+p);
+                    var bid=price(p,factor,true,24,10000);
+                    var cheap=price(p,factor,false,-20,0);
+                    var expensive=price(p,factor,false,24,10000);
+                    ok(bid.unit()>0&&bid.tax()==0&&cheap.unit()>=bid.unit()+CONFIG.price().step(),"no same-town loop "+p);
+                    ok(expensive.unit()-expensive.tax()==price(p,factor,false,24,0).unit(),"tariff");
+                    last=factor;cases++;
+                }
+            }
+        }
+        var stock=new Stockroom();stock.opening();var n=new TradeNetwork();
+        long before=cash(stock,n);
+        var a=n.admit(stock,22,7,7,0,0,MINING,12);
+        var b=n.admit(stock,10,3,3,100,0,AGRICULTURE,12);
+        var far=n.admit(stock,4,1,1,3000,0,AGRICULTURE,12);
+        var seller=stock.shops.get(a.site);var buyer=stock.shops.get(b.site);
+        ok(cash(stock,n)==before,"regional stake is a transfer");
+        var p=BY_ITEM.get("iron_ingot");
+        seller.goods.put(p.item(),80);
+        var totals=Map.of(a.site,n.inventory(stock,a),b.site,n.inventory(stock,b),far.site,n.inventory(stock,far));
+        var route=n.best(stock,a,List.of(far,b),CONFIG.products(),totals,h->true);
+        ok(route!=null&&route.to()==b&&route.p()==p&&route.margin()>0,"nearest profitable sale");
+        var cart=n.depart(stock,route,1);
+        ok(80==seller.count(p.item())+cart.units&&buyer.count(p.item())==0&&cash(stock,n)==before,"in transit");
+        ok(n.depart(stock,route,1)==null,"no double booking");
+        n.advance(stock,cart,2,false);
+        n.advance(stock,cart,cart.due,true);n.advance(stock,cart,cart.due,true);
+        ok(seller.count(p.item())+buyer.count(p.item())==80&&buyer.count(p.item())==cart.units&&
+            n.delivered==1&&stock.duties[b.owner]==cart.tax&&cash(stock,n)==before,"arrives once");
+        long turn=cart.due;
+        var back=n.depart(stock,route,turn);
+        for(int i=1;i<=Guild.MAX_WAIT;i++)n.advance(stock,back,turn+i,false);
+        ok(n.returned==1&&n.wagons.isEmpty()&&seller.count(p.item())+buyer.count(p.item())==80&&cash(stock,n)==before,"blocked cargo returned");
+        int from=seller.count(p.item());
+        var d=n.order(stock,a,47,p,4,12);
+        ok(d!=null&&!n.confirm(stock,d,0)&&n.confirm(stock,d,-d.id())&&!n.confirm(stock,d,d.id()),"dock rollback exactly once");
+        ok(cash(stock,n)==before&&seller.count(p.item())==from,"repaid reserved goods");
+        d=n.order(stock,a,47,p,-4,12);
+        ok(n.confirm(stock,d,d.id())&&seller.count(p.item())==from+4&&cash(stock,n)==before,"real import paid");
+        int ore=a.quarry;
+        ok(n.produce(stock,a,1,true,CONFIG.products())&&!n.produce(stock,a,1,true,CONFIG.products()),"one day only");
+        ok(a.quarry<ore&&a.quarry+a.quarried==a.depth,"mine depleted");
+        long strokes=a.worked;
+        n.produce(stock,a,2,false,CONFIG.products());
+        ok(strokes==a.worked&&cash(stock,n)==before,"no work while blocked");
+        n.validate(stock,60);
+        var network=new TradeNetwork();var world=new Stockroom();world.opening();
+        var board=new LinkedHashMap<Integer,Map<String,Integer>>();
+        for(int h=1;h<=7;h++)for(int type=1;type<=2;type++){
+            var t=network.admit(world,h*3+type,h,h,h*1000,type*300,profile(h,type),12);
+            network.produce(world,t,0,true,CONFIG.products());
+            board.put(t.site,network.inventory(world,t));
+        }
+        int opportunities=0;
+        for(var t:network.towns.values())if(network.best(world,t,new ArrayList<>(network.towns.values()),
+                CONFIG.products(),board,h->h!=t.owner)!=null)opportunities++;
+        ok(opportunities>=7,"unassisted trade after the first production cycle");
+        System.out.println("Regional markets PASS: "+cases+" price cases, "+opportunities+" spontaneous routes, paid delivery, blockade and escrow");
+    }
+}

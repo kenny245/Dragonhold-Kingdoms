@@ -19,7 +19,7 @@ import static realm.kingdoms.TradeStatus.*;
  * without a durable receipt, nor an auto-retry of an external service.
  */
 final class TradeBook {
-    static final int EDITION=7,RECEIPTS=64,TAIL=128,ACCOUNTS=256;
+    static final int EDITION=8,RECEIPTS=64,TAIL=128,ACCOUNTS=256;
     static final String NAME="dragonkingdoms_market.dat";
     private static final String MARK="DragonholdTrade";
     private static final org.slf4j.Logger LOG=com.mojang.logging.LogUtils.getLogger();
@@ -75,6 +75,7 @@ final class TradeBook {
         long id(){return receipt.id;}
     }
     final Stockroom stock=new Stockroom();
+    TradeNetwork network=new TradeNetwork();
     final Deque<Receipt> recent=new ArrayDeque<>();
     final List<Ticket> pending=new ArrayList<>();
     // Last transaction known to exist in the saved player, by account.

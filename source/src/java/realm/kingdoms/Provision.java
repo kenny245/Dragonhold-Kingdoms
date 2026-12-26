@@ -53,6 +53,7 @@ public final class Provision {
         }
         var b=storage.find(pos.asLong());
         if(b==null||b.broken||!w.getBlockState(pos).is(Mint.GRANARY.get()))return false;
+        if(!b.merchandise.isEmpty())return false;
         for(int i:BAYS)if(storage.at(owner,b,i)>0)return false;
         if(commit){
             storage.destroy(owner,b);

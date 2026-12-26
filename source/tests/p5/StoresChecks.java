@@ -202,6 +202,22 @@ public final class StoresChecks {
         int[] totals=Warehouse.kingdomTotals(sim);
         check(totals[0]==cap.grain+t1.local.grain+t2.local.grain&&totals[4]==2);
         check(foreign.valid()&&tForeign.local.valid());
+        var all=java.util.List.of(b0,b1,b2,b3,tb1,tb2);
+        for(var p:MarketGoods.CONFIG.products())if(p.slot()>=Warehouse.GOODS){
+            int k=p.slot();
+            check(cap.warehouse.put(cap,b0,k,85,"local consignment")==85);
+            check(foreign.warehouse.put(foreign,fb0,k,23,"foreign consignment")==23);
+            check(Warehouse.routeKingdom(sim,pos->pos==minePos));
+            check(b3.raw(k)==0&&tb1.raw(k)==17&&tb2.raw(k)==17);
+            check(fb0.raw(k)==23&&ftb.raw(k)==0&&all.stream().mapToInt(b->b.raw(k)).sum()==85);
+        }
+        check(Warehouse.routeKingdom(sim,pos->false));
+        for(var p:MarketGoods.CONFIG.products())if(p.slot()>=Warehouse.GOODS){
+            int k=p.slot();
+            check(b3.raw(k)>=14&&fb0.raw(k)==23&&all.stream().mapToInt(b->b.raw(k)).sum()==85);
+        }
+        check(cap.valid()&&t1.local.valid()&&t2.local.valid());
+        System.out.println("Regional goods: all depot codes, locked bay and foreign isolation PASS");
         System.out.println("Auto-routing: strict conservation, unconditional kingdom distribution, cross-kingdom isolation, mill wheat routing, on-demand builder gather & locked bay safety PASS");
     }
 }

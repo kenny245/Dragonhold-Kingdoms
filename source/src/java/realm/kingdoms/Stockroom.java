@@ -50,7 +50,7 @@ final class Stockroom {
         long cash,received;
         int lastBread;
         int site=-1,owner,services,stall;
-        boolean established;
+        boolean established,stocked;
         Guild.Batch work;
         Guild.Crate crate;
         String post="";
@@ -216,6 +216,17 @@ final class Stockroom {
     long revision(){return revision;}
     void changed(){revision++;}
     Map<Key,Bin> entries(){return Collections.unmodifiableMap(bins);}
+    // Only new regional lines refill completely at the end of one period.
+    // Legacy orders and partial refills retain their exact, longer-lived bins.
+    void expireRegional(long turn){
+        for(var it=bins.entrySet().iterator();it.hasNext();){
+            var e=it.next();var key=e.getKey();var bin=e.getValue();
+            if(bin.due>turn||key.keeper==null||!MarketGoods.LINES.containsKey(key.id))continue;
+            var byKeeper=personal.get(key.keeper);
+            if(byKeeper!=null)byKeeper.remove(bin.origin+"/"+key.id,bin);
+            it.remove();revision++;
+        }
+    }
     void store(Shelf shelf){
         if(!shelf.line().limited())throw new IllegalArgumentException("Exchange has no inventory");
         if(!bins.containsKey(shelf.key)&&bins.size()>=MAX_BINS)throw new IllegalStateException("Stock capacity");

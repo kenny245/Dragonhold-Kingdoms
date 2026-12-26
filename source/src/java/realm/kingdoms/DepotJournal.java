@@ -54,7 +54,7 @@ final class DepotJournal {
                 var r=(CompoundTag)value;
                 long id=r.getLong("Id");
                 int kind=r.getInt("Kind"),delta=r.getInt("Delta");
-                if(id<=previous||id>serial||kind<1||kind>=GOODS||kind==4||delta==0||Math.abs((long)delta)>capacity(kind)
+                if(id<=previous||id>serial||!Granary.known(kind)||delta==0||Math.abs((long)delta)>capacity(kind)
                     ||!r.hasUUID("Actor")||r.getIntArray("Before").length!=HAND+1||r.getIntArray("After").length!=HAND+1)
                     throw new IOException("Invalid depot receipt");
                 if(!balanced(r.getIntArray("Before"),r.getIntArray("After"),kind,delta))
@@ -91,6 +91,7 @@ final class DepotJournal {
     private boolean anchor(){
         var ledger=f.ledger;
         var shipments=ledger.harvest.durable;
+        var receipts=new HashMap<>(ledger.confirmed);
         try{
             Files.createDirectories(file.getParent());
             var tmp=Files.createTempFile(file.getParent(),"dk-opening-",".pending");
@@ -103,7 +104,9 @@ final class DepotJournal {
                 return true;
             }finally{Files.deleteIfExists(tmp);}
         }catch(Exception bad){
-            ledger.harvest.durable=shipments;ledger.setDirty();stop(bad);return false;
+            ledger.harvest.durable=shipments;
+            ledger.confirmed.clear();ledger.confirmed.putAll(receipts);
+            ledger.setDirty();stop(bad);return false;
         }
     }
     private boolean publish(){
@@ -259,10 +262,10 @@ final class DepotJournal {
     // two clicks. Keep the intervening slot layouts until the next depot change.
     private static boolean plain(int value){
         int id=value/128,n=value%128;
-        return value==0||id>=1&&id<GOODS&&id!=4&&n>0&&n<=64;
+        return value==0||Granary.known(id)&&n>0&&n<=64;
     }
     private static boolean balanced(int[] before,int[] after,int kind,int delta){
-        int[] net=new int[GOODS];
+        int[] net=new int[SLOTS];
         net[kind]=delta;
         for(int i=0;i<=HAND;i++)if(before[i]!=after[i]){
             int a=before[i],b=after[i];

@@ -46,6 +46,7 @@ public record StatusNote(Code code,int a,int b,int c,int d,String legacy) {
         DELAY_HEIGHT_DIFF, DELAY_SLOPE, DELAY_WATER_WIDE, DELAY_FOUNDATION_HIGH,
         DELAY_DEEP_WATER, DELAY_NO_GROUND, DELAY_PRIVATE_PLOT,
         ROAD_DRAGON, ROAD_OBSTRUCTED, ROAD_PRIVATE, ROAD_UNCERTAIN, ROAD_TERRAIN, ROAD_UNLOADED,
+        MINING, TIMBER_MASONRY, AGRICULTURE, FISHERY_RIVER, FRONTIER_GARRISON, DEPOT_CORE, DEPOT_MINERALS, DEPOT_TIMBER, DEPOT_MASONRY, DEPOT_FOOD, DEPOT_KITCHEN, MARKET_FREIGHT, MARKET_DELAY, MARKET_LOCAL, MARKET_DEMAND,
         // Legacy fallback solely for unknown persisted text from pre-1.3.9 saves
         LEGACY_TEXT
     }
@@ -206,6 +207,21 @@ public record StatusNote(Code code,int a,int b,int c,int d,String legacy) {
             case ROAD_UNCERTAIN->"道路"+Expanse.UNCERTAIN_REASON;
             case ROAD_TERRAIN->"路段地形受阻";
             case ROAD_UNLOADED->"待路段加载";
+            case MINING->"矿镇";
+            case TIMBER_MASONRY->"林石建材镇";
+            case AGRICULTURE->"粮仓农镇";
+            case FISHERY_RIVER->"渔港镇";
+            case FRONTIER_GARRISON->"边境军镇";
+            case DEPOT_CORE->"粮草与基材";
+            case DEPOT_MINERALS->"矿石与原料";
+            case DEPOT_TIMBER->"原木与木板";
+            case DEPOT_MASONRY->"砖石与工料";
+            case DEPOT_FOOD->"农产与熟食";
+            case DEPOT_KITCHEN->"农夫乐事食材与菜肴";
+            case MARKET_FREIGHT->"商队将送达 "+a+" 件货物，还需 "+b+" 轮";
+            case MARKET_DELAY->"商队正等候道路恢复通行";
+            case MARKET_LOCAL->"本地特产";
+            case MARKET_DEMAND->"本地紧缺";
             case LEGACY_TEXT->legacy==null?"":legacy;
         };
     }
@@ -320,6 +336,21 @@ public record StatusNote(Code code,int a,int b,int c,int d,String legacy) {
             case ROAD_UNCERTAIN->english?"Road record incomplete":"路段记录不全";
             case ROAD_TERRAIN->english?"Terrain blocks road":"前方地势太陡，修路暂停";
             case ROAD_UNLOADED->english?"Visit road to continue":"靠近路段后继续铺路";
+            case MINING->english?"Mining town":"矿镇";
+            case TIMBER_MASONRY->english?"Timber and stone":"林石建材镇";
+            case AGRICULTURE->english?"Farming town":"粮仓农镇";
+            case FISHERY_RIVER->english?"Fishing port":"渔港镇";
+            case FRONTIER_GARRISON->english?"Garrison town":"边境军镇";
+            case DEPOT_CORE->english?"Staples":"粮草与基材";
+            case DEPOT_MINERALS->english?"Ores and supplies":"矿石与原料";
+            case DEPOT_TIMBER->english?"Logs and planks":"原木与木板";
+            case DEPOT_MASONRY->english?"Masonry and fittings":"砖石与工料";
+            case DEPOT_FOOD->english?"Produce and meals":"农产与熟食";
+            case DEPOT_KITCHEN->english?"Farmer's Delight pantry":"农夫乐事食材与菜肴";
+            case MARKET_FREIGHT->english?"Caravan bringing "+a+" items in "+b+" watches":"商队将送达 "+a+" 件货物，还需 "+b+" 轮";
+            case MARKET_DELAY->english?"Caravan waiting for a clear road":"商队正等候道路恢复通行";
+            case MARKET_LOCAL->english?"Local specialty":"本地特产";
+            case MARKET_DEMAND->english?"Local demand":"本地紧缺";
             case LEGACY_TEXT->legacy==null?"":legacy;
         };
     }

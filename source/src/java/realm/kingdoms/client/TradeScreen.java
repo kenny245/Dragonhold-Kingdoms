@@ -283,6 +283,8 @@ public final class TradeScreen extends Screen {
     private static String label(Goods.Line line,ItemStack icon){
         return line.item().isEmpty()||line.id().equals("binding")?tr(line.id()):icon.getHoverName().getString();
     }
+    private static boolean english(){return !Minecraft.getInstance().getLanguageManager().getSelected().startsWith("zh");}
+    private static String note(StatusNote.Code code){return StatusNote.of(code).render(english());}
     private String fees(){
         String rep=(report.reputation()>0?"+":"")+report.reputation()+"%";
         String tax=(report.tariff()/100)+(report.tariff()%100==0?"":String.format(Locale.ROOT,".%02d",report.tariff()%100))+"%";
@@ -295,7 +297,10 @@ public final class TradeScreen extends Screen {
         text(g,title,45,13,222,GOLD);
         int trade=Integer.highestOneBit(report.services()&~Goods.FACILITIES);
         String role=trade==0?"":tr("service"+trade)+"  ·  ";
-        text(g,chart?tr("issue"):role+tr("owner",AtlasNames.realm(report.owner())),45,29,222,SUB);
+        String district=report.industry()==null?tr("owner",AtlasNames.realm(report.owner())):
+                note(StatusNote.Code.valueOf(report.industry().name()))+" · "+AtlasNames.realm(report.owner());
+        text(g,chart?tr("issue"):role+district,45,29,222,SUB);
+        if(!chart&&hit(45,27,222,13))tip=role+district;
         right(g,chart?tr("public"):tr("wallet",report.wallet()),443,13,173,PALE);
         right(g,chart?tr("quote",report.turn()):fees(),443,29,174,SUB);
         if(!chart&&report.excluded()>0){
@@ -346,7 +351,12 @@ public final class TradeScreen extends Screen {
         icon(g,item,238,82);text(g,label(line,item),261,81,229,GOLD);
         String service=tr("service"+Integer.lowestOneBit(line.services()&report.services()));
         String role=line.bid()?tr("recipient",town(),service):service+(line.standing()>0?"  ·  "+tr("rank",line.standing()):"");
+        if(MarketGoods.specialty(line,report.industry(),report.origin()))
+            role=note(StatusNote.Code.MARKET_LOCAL)+" · "+role;
+        else if(line.bid()&&MarketGoods.demand(line,report.industry()))
+            role=note(StatusNote.Code.MARKET_DEMAND)+" · "+role;
         text(g,role,261,95,231,SUB);
+        if(hit(261,94,231,12))tip=role;
         box(g,237,109,257,1,BORDER);
         if(exchange){
             text(g,tr("money"),238,118,253,PALE);
@@ -382,6 +392,8 @@ public final class TradeScreen extends Screen {
         for(var load:report.freight())if(load.id().equals(row.id())){
             String key="freight."+load.reason();
             return switch(load.reason()){
+                case "caravan"->StatusNote.of(StatusNote.Code.MARKET_FREIGHT,load.units(),load.watches()).render(english());
+                case "halted"->note(StatusNote.Code.MARKET_DELAY);
                 case "coming"->tr(key,AtlasNames.capital(load.source()),load.units(),load.watches());
                 case "delayed"->tr(key,AtlasNames.capital(load.source()),load.units());
                 case "making"->tr(key,load.units());

@@ -25,6 +25,30 @@ final class Ledger extends SavedData {
     Harvest harvest=new Harvest();
     UUID workforce=UUID.randomUUID();
     long transferred;
+    // Signed high-water marks per district. Only a read-back acknowledgement
+    // may release the escrow in the separately committed market archive.
+    UUID exchange;
+    final Map<Integer,Long> applied=new TreeMap<>(),confirmed=new TreeMap<>();
+    private long[] acknowledgements(){
+        long[] pairs=new long[applied.size()*2];
+        int i=0;
+        for(var e:applied.entrySet()){pairs[i++]=e.getKey();pairs[i++]=e.getValue();}
+        return pairs;
+    }
+    private void readReceipts(CompoundTag n){
+        if(!n.contains("Exchange")&&!n.contains("MarketReceipts"))return;
+        if(!n.hasUUID("Exchange")||!n.contains("MarketReceipts",Tag.TAG_LONG_ARRAY))
+            throw new IllegalStateException("Missing market receipts");
+        exchange=n.getUUID("Exchange");
+        var pairs=n.getLongArray("MarketReceipts");
+        if(pairs.length%2!=0||pairs.length>16384)throw new IllegalStateException("Broken market receipts");
+        for(int i=0;i<pairs.length;i+=2){
+            int site=Math.toIntExact(pairs[i]);long id=pairs[i+1];
+            if(site<0||site>Justice.LAST_SITE||id==0||id==Long.MIN_VALUE||applied.put(site,id)!=null)
+                throw new IllegalStateException("Bad market receipt");
+        }
+        confirmed.putAll(applied);
+    }
     final Set<Long> depotHolds=new HashSet<>();
     Terrain terrain; // Optional generator journal lives outside P3 history.
     static Ledger get(ServerLevel w){
@@ -111,6 +135,7 @@ final class Ledger extends SavedData {
     static Ledger read(CompoundTag n){return read(n,null);}
     static Ledger read(CompoundTag n,List<Site> sites){
         var data=new Ledger();
+        data.readReceipts(n);
         BookIO.require(n,Tag.TAG_BYTE_ARRAY,"History");
         if(n.contains("SupplyFormat")){
             BookIO.require(n,Tag.TAG_INT,"SupplyFormat");
@@ -327,9 +352,17 @@ final class Ledger extends SavedData {
      * saved market before the matching debit can be read from disk. */
     @Override public void save(java.io.File file){
         super.save(file);
-        if(harvest.stalls.isEmpty()||harvest.stalls.stream().allMatch(p->p.id<=harvest.durable))return;
+        boolean market=!applied.equals(confirmed);
+        boolean bakery=harvest.stalls.stream().anyMatch(p->p.id>harvest.durable);
+        if(!market&&!bakery)return;
         try{
             var n=net.minecraft.nbt.NbtIo.readCompressed(file).getCompound("data");
+            if(market){
+                if(!n.hasUUID("Exchange")||!exchange.equals(n.getUUID("Exchange"))||
+                    !Arrays.equals(acknowledgements(),n.getLongArray("MarketReceipts"))){setDirty();return;}
+                confirmed.putAll(applied);
+            }
+            if(!bakery)return;
             var saved=Harvest.read(n.getByteArray("Production"));
             for(var p:harvest.stalls)if(saved.stalls.stream().noneMatch(r->r.id==p.id&&r.site==p.site&&
                 r.units==p.units&&r.keeper.equals(p.keeper)))return;
@@ -352,6 +385,9 @@ final class Ledger extends SavedData {
             history=tree.toString();
         }
         n.putByteArray("History",history.getBytes(StandardCharsets.UTF_8));
+        if(exchange!=null){
+            n.putUUID("Exchange",exchange);n.putLongArray("MarketReceipts",acknowledgements());
+        }
         n.putInt("SupplyFormat",1);n.putUUID("Workforce",workforce);
         if(transferred!=0)n.putLong("Transferred",transferred);
         if(!depotHolds.isEmpty())n.putLongArray("DepotHolds",depotHolds.stream().mapToLong(Long::longValue).sorted().toArray());

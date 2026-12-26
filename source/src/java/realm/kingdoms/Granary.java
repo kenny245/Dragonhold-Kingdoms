@@ -26,13 +26,19 @@ final class Granary extends Block {
             case POTATO->Items.POTATO;case BEET->Items.BEETROOT;case BEET_SEED->Items.BEETROOT_SEEDS;
             case MELON->Items.MELON_SLICE;case PUMPKIN->Items.PUMPKIN;case CANE->Items.SUGAR_CANE;
             case BERRY->Items.SWEET_BERRIES;
-            default->throw new IllegalArgumentException("Unknown produce "+kind);
+            default->Delight.item(MarketGoods.BY_SLOT.get(kind));
         };
     }
+    static boolean known(int kind){
+        return kind>0&&kind<GOODS&&kind!=4||MarketGoods.BY_SLOT.containsKey(kind);
+    }
     static int kind(ItemStack stack){
-        if(!stack.isEmpty()&&!stack.hasTag())for(int i:BAYS)if(stack.is(item(i))&&
-            ItemStack.isSameItemSameTags(stack,new ItemStack(item(i))))return i;
-        return 0;
+        if(stack.isEmpty()||stack.hasTag()||!ItemStack.isSameItemSameTags(stack,new ItemStack(stack.getItem())))return 0;
+        for(int i:BAYS)if(stack.is(item(i)))return i;
+        var id=net.minecraftforge.registries.ForgeRegistries.ITEMS.getKey(stack.getItem());
+        if(id==null)return 0;
+        var p=MarketGoods.BY_ITEM.get(id.getNamespace().equals("minecraft")?id.getPath():id.toString());
+        return p!=null&&stack.is(item(p.slot()))?p.slot():0;
     }
     record Address(Frontier f,Expanse.Stores owner,Bay bay,int house){
         Warehouse store(){return owner.warehouse;}
@@ -148,17 +154,17 @@ final class Granary extends Block {
             var a=at(Watch.border(w),pos);
             if(a!=null){
                 int[] cargo=a.store().destroy(a.owner,a.bay);
-                for(int i:BAYS)for(int count=cargo[i];count>0;count-=64)
-                    popResource(w,pos,new ItemStack(item(i),Math.min(64,count)));
+                for(int i=1;i<cargo.length;i++)if(cargo[i]>0){
+                    var stack=new ItemStack(item(i));
+                    if(stack.isEmpty())continue;
+                    int size=stack.getMaxStackSize();
+                    for(int count=cargo[i];count>0;count-=size)
+                        popResource(w,pos,new ItemStack(item(i),Math.min(size,count)));
+                }
                 a.f.changed();
             }
         }
         super.onRemove(old,world,pos,now,moving);
-    }
-    // Five six-stack columns, then four columns split into two three-stack shelves.
-    private static int product(int index){
-        int column=index%9;
-        return BAYS[column<5||index<27?column:column+4];
     }
     /**
      * A click executes solely on the server thread. The vanilla inventory,
@@ -170,16 +176,46 @@ final class Granary extends Block {
         private final Address address;
         private final SimpleContainer shelves=new SimpleContainer(54);
         private long revision=-1;
+        static final Item[] TABS={Items.BREAD,Items.RAW_IRON,Items.SPRUCE_LOG,Items.BRICKS,Items.COOKED_SALMON,Items.BOWL};
+        private final int[][] layout=new int[TABS.length][54];
+        private final int[] shown=new int[SLOTS];
+        private final ItemStack[] buttons=new ItemStack[TABS.length];
+        private int page;
+        private int product(int slot){return layout[page][slot];}
+        private void pages(Inventory inventory){
+            // Six navigation buttons occupy only the right edge. The first
+            // five staples retain their original six-stack columns.
+            for(int row=0;row<6;row++)for(int col=0;col<8;col++)
+                layout[0][row*9+col]=BAYS[col<5||row<3?col:col+3];
+            int[] next=new int[TABS.length];
+            for(var p:MarketGoods.CONFIG.products()){
+                int tab=p.group().ordinal();
+                if(p.slot()==CANE||p.slot()==BERRY)tab=MarketGoods.Group.FOOD.ordinal();
+                if(tab==0||Delight.item(p)==Items.AIR)continue;
+                int n=next[tab]++;
+                if(n>=16)throw new IllegalStateException("Too many depot products in "+p.group());
+                for(int j=0;j<3;j++)layout[tab][n%8+9*(n/8*3+j)]=p.slot();
+            }
+            boolean en=!(inventory.player instanceof ServerPlayer sp)||!sp.getLanguage().startsWith("zh");
+            for(int i=0;i<TABS.length;i++){
+                var code=StatusNote.Code.valueOf("DEPOT_"+MarketGoods.Group.values()[i].name());
+                buttons[i]=i>0&&next[i]==0?ItemStack.EMPTY:new ItemStack(TABS[i])
+                    .setHoverName(Component.literal(StatusNote.of(code).render(en)));
+            }
+        }
         Menu(int id,Inventory inventory,Address a){
             super(MenuType.GENERIC_9x6,id);
-            address=a;
+            address=a;pages(inventory);
             for(int n=0;n<54;n++){
-                int kind=product(n);
+                int slot=n;
                 addSlot(new Slot(shelves,n,8+n%9*18,18+n/9*18){
-                    @Override public boolean mayPlace(ItemStack stack){return kind(stack)==kind;}
+                    @Override public boolean mayPickup(Player who){return product(slot)>0;}
+                    @Override public boolean mayPlace(ItemStack stack){return product(slot)>0&&kind(stack)==product(slot);}
                     @Override public int getMaxStackSize(){
-                        int limit=a.count(kind)+a.room(kind);
-                        return Math.max(0,Math.min(64,limit-total(kind)+getItem().getCount()));
+                        int k=product(slot);
+                        if(k==0)return 0;
+                        int room=a.room(k)+shown[k]-total(k);
+                        return Math.max(0,Math.min(new ItemStack(item(k)).getMaxStackSize(),room+getItem().getCount()));
                     }
                 });
             }
@@ -194,12 +230,17 @@ final class Granary extends Block {
             return n;
         }
         private void read(){
-            int[] count=new int[GOODS];
-            for(int i:BAYS)count[i]=address.count(i);
+            java.util.Arrays.fill(shown,0);
             for(int i=0;i<54;i++){
-                int kind=product(i),n=Math.min(count[kind],64);
-                shelves.setItem(i,n==0?ItemStack.EMPTY:new ItemStack(item(kind),n));
-                count[kind]-=n;
+                int k=product(i);
+                if(k==0){
+                    shelves.setItem(i,i%9==8?buttons[i/9].copy():ItemStack.EMPTY);
+                    continue;
+                }
+                var stack=new ItemStack(item(k));
+                int n=Math.min(address.count(k)-shown[k],stack.getMaxStackSize());
+                stack.setCount(n);shelves.setItem(i,n==0?ItemStack.EMPTY:stack);
+                shown[k]+=n;
             }
             revision=address.owner.revision();
         }
@@ -218,6 +259,12 @@ final class Granary extends Block {
             if(revision!=address.owner.revision()){
                 resetQuickCraft();read();broadcastFullState();return;
             }
+            if(index>=0&&index<54&&product(index)==0){
+                if(index%9==8&&mode==ClickType.PICKUP&&!buttons[index/9].isEmpty()){
+                    resetQuickCraft();page=index/9;read();
+                }
+                broadcastFullState();return;
+            }
             // Drop from the player's inventory, never from an independently saved public stack.
             if(mode==ClickType.THROW&&index>=0&&index<54)return;
             var user=(ServerPlayer)who;
@@ -225,8 +272,8 @@ final class Granary extends Block {
             var cursor=getCarried().copy();
             int[] before=DepotJournal.snapshot(user,cursor);
             super.clicked(index,button,mode,who);
-            for(int i:BAYS){
-                int delta=total(i)-address.count(i);
+            for(int i=1;i<SLOTS;i++){
+                int delta=total(i)-shown[i];
                 if(delta==0)continue;
                 int[] after=DepotJournal.snapshot(user,getCarried());
                 if(!journal.commit(address,user,i,delta,before,after)){
@@ -251,13 +298,18 @@ final class Granary extends Block {
         }
         @Override public ItemStack quickMoveStack(Player who,int index){
             var from=getSlot(index);var stack=from.getItem();
-            if(stack.isEmpty())return ItemStack.EMPTY;
+            if(stack.isEmpty()||index<54&&product(index)==0)return ItemStack.EMPTY;
             var original=stack.copy();
             if(index<54){
                 if(!moveItemStackTo(stack,54,90,true))return ItemStack.EMPTY;
             }else{
                 int kind=kind(stack);
                 if(kind==0)return ItemStack.EMPTY;
+                // Shift-click deposits select the right page automatically.
+                find:for(int tab=0;tab<layout.length;tab++)for(int k:layout[tab])if(k==kind){
+                    if(page!=tab){page=tab;read();}
+                    break find;
+                }
                 for(int i=0;i<54&&!stack.isEmpty();i++)if(product(i)==kind){
                     var target=getSlot(i);
                     int n=Math.min(stack.getCount(),target.getMaxStackSize()-target.getItem().getCount());

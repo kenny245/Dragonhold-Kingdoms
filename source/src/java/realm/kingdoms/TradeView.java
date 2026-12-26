@@ -11,8 +11,8 @@ import net.minecraftforge.network.simple.SimpleChannel;
  * credentials, raw item NBT nor personal and remote inventories are sent. */
 public record TradeView(long session,long token,boolean opening,int site,String label,String keeper,int owner,int origin,
                         int services,long turn,long wallet,int excluded,int score,int reputation,int tariff,
-                        TradeStatus status,int missing,List<Row> rows,List<Route> routes,List<Freight> freight){
-    static final int MAX_ROWS=40,MAX_BYTES=8192;
+                        TradeStatus status,int missing,List<Row> rows,List<Route> routes,List<Freight> freight,MarketGoods.Industry industry){
+    static final int MAX_ROWS=240,MAX_BYTES=40960;
     static final int CLOSE=-1,REFRESH=-2,TALK=-3;
     public record Row(String id,int unit,int tax,int left,int available,long opened,long due,boolean shortage,
                       int repairItem,int damage,int maximum,TradeStatus reason){
@@ -27,7 +27,7 @@ public record TradeView(long session,long token,boolean opening,int site,String 
     public record Freight(String id,String reason,int source,int units,int watches){
         public Freight {
             if(source<0||source>10||units<0||units>64||watches<0||watches>200000||
-                    !Set.of("making","coming","pickup","delayed","empty","cash","blocked","waiting","backhaul").contains(reason))
+                    !Set.of("making","coming","pickup","delayed","empty","cash","blocked","waiting","backhaul","caravan","halted").contains(reason))
                 throw new IllegalArgumentException("Invalid supply note");
         }
     }
@@ -44,10 +44,10 @@ public record TradeView(long session,long token,boolean opening,int site,String 
             if(session==0||token==0||choice<TALK||choice>=MAX_ROWS||
                 (choice>=0?(lots<1||lots>Goods.MAX_LOTS):lots!=0))throw new IllegalArgumentException("Invalid shop choice");
         }
-        void write(FriendlyByteBuf b){b.writeLong(session);b.writeLong(token);b.writeByte(choice);b.writeByte(lots);}
+        void write(FriendlyByteBuf b){b.writeLong(session);b.writeLong(token);b.writeShort(choice);b.writeByte(lots);}
         static Request read(FriendlyByteBuf b){
-            if(b.readableBytes()!=18)throw new IllegalArgumentException("Invalid choice length");
-            return new Request(b.readLong(),b.readLong(),b.readByte(),b.readUnsignedByte());
+            if(b.readableBytes()!=19)throw new IllegalArgumentException("Invalid choice length");
+            return new Request(b.readLong(),b.readLong(),b.readShort(),b.readUnsignedByte());
         }
     }
     public TradeView {
@@ -70,14 +70,14 @@ public record TradeView(long session,long token,boolean opening,int site,String 
     public boolean chart(){return services==0&&opening;}
     public boolean ended(){return services==0&&!opening;}
     static TradeView end(long session,TradeStatus reason){
-        return new TradeView(session,session,false,0,"","",0,0,0,0,0,0,0,0,0,reason,0,List.of(),List.of(),List.of());
+        return new TradeView(session,session,false,0,"","",0,0,0,0,0,0,0,0,0,reason,0,List.of(),List.of(),List.of(),null);
     }
     public void buy(int index,int lots){BUS.sendToServer(new Request(session,token,index,lots));}
     public void refresh(){if(!chart())BUS.sendToServer(new Request(session,token,REFRESH,0));}
     public void talk(){if(!chart())BUS.sendToServer(new Request(session,token,TALK,0));}
     public void close(){if(!chart())BUS.sendToServer(new Request(session,token,CLOSE,0));}
     static final SimpleChannel BUS=NetworkRegistry.newSimpleChannel(
-        ResourceLocation.tryParse(Kingdoms.ID+":trade"),()->"8","8"::equals,"8"::equals);
+        ResourceLocation.tryParse(Kingdoms.ID+":trade"),()->"9","9"::equals,"9"::equals);
     public static volatile TradeView incoming;
     static void register(){
         Coffer.register();
@@ -106,7 +106,7 @@ public record TradeView(long session,long token,boolean opening,int site,String 
         b.writeLong(session);b.writeLong(token);b.writeBoolean(opening);
         b.writeInt(site);b.writeUtf(label,40);b.writeUtf(keeper,64);b.writeByte(owner);b.writeByte(origin);b.writeInt(services);
         b.writeLong(turn);b.writeLong(wallet);b.writeByte(excluded);b.writeByte(score);b.writeByte(reputation);
-        b.writeShort(tariff);b.writeByte(status.ordinal());b.writeShort(missing);b.writeByte(rows.size());
+        b.writeShort(tariff);b.writeByte(status.ordinal());b.writeShort(missing);b.writeByte(industry==null?0:industry.ordinal()+1);b.writeByte(rows.size());
         for(var r:rows){
             b.writeUtf(r.id,48);b.writeInt(r.unit);b.writeInt(r.tax);b.writeByte(r.left);b.writeShort(r.available);
             b.writeLong(r.opened);b.writeLong(r.due);b.writeBoolean(r.shortage);
@@ -132,6 +132,9 @@ public record TradeView(long session,long token,boolean opening,int site,String 
         long turn=b.readLong(),wallet=b.readLong();
         int ignored=b.readUnsignedByte(),score=b.readByte(),reputation=b.readByte(),tariff=b.readUnsignedShort();
         var state=status(b);int missing=b.readUnsignedShort();
+        int kind=b.readUnsignedByte();
+        if(kind>MarketGoods.Industry.values().length)throw new IllegalArgumentException("Unknown industry");
+        var industry=kind==0?null:MarketGoods.Industry.values()[kind-1];
         int count=b.readUnsignedByte();if(count>MAX_ROWS)throw new IllegalArgumentException("Too many quotes");
         var rows=new ArrayList<Row>();
         for(int i=0;i<count;i++)rows.add(new Row(b.readUtf(48),b.readInt(),b.readInt(),b.readUnsignedByte(),b.readUnsignedShort(),
@@ -144,6 +147,6 @@ public record TradeView(long session,long token,boolean opening,int site,String 
         var freight=new ArrayList<Freight>();
         for(int i=0;i<count;i++)freight.add(new Freight(b.readUtf(48),b.readUtf(12),b.readUnsignedByte(),b.readUnsignedByte(),b.readInt()));
         if(b.readableBytes()!=0)throw new IllegalArgumentException("Trailing shop data");
-        return new TradeView(session,token,opening,site,label,keeper,owner,origin,services,turn,wallet,ignored,score,reputation,tariff,state,missing,rows,routes,freight);
+        return new TradeView(session,token,opening,site,label,keeper,owner,origin,services,turn,wallet,ignored,score,reputation,tariff,state,missing,rows,routes,freight,industry);
     }
 }

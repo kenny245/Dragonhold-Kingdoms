@@ -17,7 +17,7 @@ src=ROOT/'src/java/realm/kingdoms'
 gson=next(p for p in CLASSPATH if p.name.startswith('gson-'))
 models=('Justice Crown Survey Fiscal TownWork LandGrid AtlasFrames Geography Convoys Outworks Expanse Army Expedition '
         'Warehouse Outfarm Mandate Peerage StatusNote Manors Accounts Decree Writ Development Petition Service '
-        'Succession Annals Diplomacy Wallet Goods Stockroom Guild PlotSearch PublicDock Stewardship CourtPost People '
+        'Succession Annals Diplomacy Wallet Goods MarketGoods Stockroom Guild PlotSearch PublicDock Stewardship CourtPost People '
         'Body Temper Memories Cooperative').split()
 tests=[Path(__file__).with_name('StatusNoteChecks.java')]
 compile_to([src/(x+'.java') for x in models]+tests,out,[gson])

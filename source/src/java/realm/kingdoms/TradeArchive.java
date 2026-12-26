@@ -2,6 +2,7 @@ package realm.kingdoms;
 
 import java.io.*;
 import java.nio.ByteBuffer;
+import java.nio.charset.StandardCharsets;
 import java.nio.channels.FileChannel;
 import java.nio.file.*;
 import java.util.*;
@@ -182,6 +183,7 @@ final class TradeArchive {
                 shop.site=in.readInt();shop.post=in.readUTF();
                 if(shop.site< -1||shop.site>Justice.LAST_SITE||shop.post.length()>256)throw new IOException("Invalid private shop");
                 if(version>=7)workshop(in,shop);
+                if(version>=8)shop.stocked=bool(in);
                 b.stock.readKeeper(keeper,shop);
             }
             for(int i=count(in,Stockroom.MAX_BINS);i>0;i--){
@@ -203,6 +205,14 @@ final class TradeArchive {
                 throw new IOException("Invalid tax delivery");
             for(int j=0;j<office.owed.length;j++)office.owed[j]=money(in);
             if(Arrays.stream(office.owed).sum()!=b.stock.duties[i])throw new IOException("Missing tax source");
+        }
+        if(version>=8){
+            int size=count(in,MAX_BYTES);
+            if(size!=in.available()-4)throw new IOException("Invalid freight manifest");
+            var rawNetwork=com.google.gson.JsonParser.parseString(new String(in.readNBytes(size),StandardCharsets.UTF_8));
+            BookIO.object(rawNetwork,"next","towns","wagons","docks","delivered","returned","losses");
+            b.network=BookIO.JSON.fromJson(rawNetwork,TradeNetwork.class);
+            b.network.validate(b.stock,b.clock);
         }
         if(in.readInt()!=(int)checksum.getValue()||in.available()!=0)throw new IOException("Trailing market data");
     }
@@ -299,7 +309,7 @@ final class TradeArchive {
         out.writeInt(b.stock.traders.size());
         for(var row:b.stock.traders.entrySet()){
             var shop=row.getValue();
-            uuid(out,row.getKey());shop(out,shop);out.writeInt(shop.site);out.writeUTF(shop.post);workshop(out,shop);
+            uuid(out,row.getKey());shop(out,shop);out.writeInt(shop.site);out.writeUTF(shop.post);workshop(out,shop);out.writeBoolean(shop.stocked);
         }
         out.writeInt(b.stock.retired.size());
         for(var prior:b.stock.retired.entrySet()){uuid(out,prior.getKey());out.writeUTF(prior.getValue());}
@@ -309,6 +319,9 @@ final class TradeArchive {
             out.writeByte(office.from);out.writeByte(office.source);
             for(long owed:office.owed)out.writeLong(owed);
         }
+        b.network.validate(b.stock,b.clock);
+        byte[] routes=BookIO.JSON.toJson(b.network).getBytes(StandardCharsets.UTF_8);
+        out.writeInt(routes.length);out.write(routes);
         if(data.size()+4>MAX_BYTES)throw new IOException("Market archive full");
         var sum=new CRC32();sum.update(data.toByteArray());out.writeInt((int)sum.getValue());
         Files.createDirectories(b.file.getParent());

@@ -77,8 +77,14 @@ public final class ExpansionCodecChecks {
             var history=new RoyalPages.History(false,List.of(1),1,List.of(),List.of(milestone));
             var events=new RoyalPages.Page(court,1,10,true,null,history);
             RoyalWire.write(events,b);same(events,RoyalWire.read(b),b);
-            var trade=new TradeView(1,2,true,site,"橙湾","",0,0,0,1,0,0,0,0,0,TradeStatus.OK,0,List.of(),List.of(),List.of());
+            var trade=new TradeView(1,2,true,site,"橙湾","",0,0,0,1,0,0,0,0,0,TradeStatus.OK,0,List.of(),List.of(),List.of(),MarketGoods.Industry.FISHERY_RIVER);
             trade.write(b);same(trade,TradeView.read(b),b);
+            var rows=MarketGoods.LINES.values().stream().map(l->new TradeView.Row(l.id(),11,0,2,0,0,20,false,0,0,0,TradeStatus.OK)).toList();
+            if(rows.size()<128)throw new AssertionError("missing extended catalogue");
+            var large=new TradeView(4,5,true,4,"Markets","Smith",1,1,Goods.ALL,1,200,0,0,0,0,TradeStatus.OK,0,rows,List.of(),List.of(),MarketGoods.Industry.MINING);
+            large.write(b);same(large,TradeView.read(b),b);
+            var request=new TradeView.Request(4,5,rows.size()-1,2);
+            request.write(b);same(request,TradeView.Request.read(b),b);
             var talk=new ParleyWire.Page(1,2,0,3,new UUID(0,1),0,site,"橙湾",ParleyWire.Reply.values()[0],"",0,0,0,0,0);
             talk.write(b);same(talk,ParleyWire.Page.read(b),b);
             System.out.println("Expansion codecs PASS: three frames, site "+site+", guard "+post+", 320 pages");
