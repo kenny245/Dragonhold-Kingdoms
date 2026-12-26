@@ -2,9 +2,9 @@
 
 [P4.5 复核](../docs/dev/P45.md) · [P4 验收记录](../docs/dev/P4-ACCEPTANCE.md) · [第一次远行](../docs/guides/P4-PLAY.md) · [检查点](../docs/dev/P4.md) · [P4 迁移](../docs/guides/P4-MIGRATION.md) · [七国与腹地](../docs/guides/P4-CITIES.md) · [交易和恢复](../docs/guides/P4-MARKET.md) · [边镇](../docs/guides/P4-BORDER.md) · [王廷](../docs/guides/DYNASTIES.md) · [图形试验](tests/visits/README.md) · [MITNC-1.0](LICENSE)
 
-这里是 **1.18.2 主线**。如需构建 1.20.1 适配版，前往[适配分支](https://github.com/kenny245/Dragonhold-Kingdoms/tree/forge-1.20.1/source)。
+这里维护 **Forge 1.18.2 的 1.3.10**。请从 [v1.4.0](https://github.com/kenny245/Dragonhold-Kingdoms/tree/v1.4.0/source) 构建 1.20.1 正式版，从 [forge-1.20.1](https://github.com/kenny245/Dragonhold-Kingdoms/tree/forge-1.20.1/source) 参与后续开发。
 
-This checkout builds the **1.18.2 mainline**. See the [Forge 1.20.1 port](https://github.com/kenny245/Dragonhold-Kingdoms/tree/forge-1.20.1/source) for the other artifact.
+This branch builds **1.3.10 for Forge 1.18.2**. For Forge 1.20.1 use the [v1.4.0 source](https://github.com/kenny245/Dragonhold-Kingdoms/tree/v1.4.0/source) or the [development branch](https://github.com/kenny245/Dragonhold-Kingdoms/tree/forge-1.20.1/source).
 
 本目录对应[正式版 1.3.10](https://github.com/kenny245/Dragonhold-Kingdoms/releases/tag/v1.3.10)。正式包用仓库根目录的 [SHA256SUMS](../SHA256SUMS) 校验。[版本记录](../docs/releases/CHECKPOINTS.md)保留各历史包的复核信息。
 
