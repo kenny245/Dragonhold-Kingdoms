@@ -1,5 +1,6 @@
 package realm.kingdoms;
 
+import java.nio.file.Files;
 import net.minecraft.core.*;
 import net.minecraft.nbt.*;
 import net.minecraft.server.level.ServerLevel;
@@ -9,6 +10,7 @@ import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.level.block.*;
 import net.minecraft.world.phys.*;
 import net.minecraftforge.common.MinecraftForge;
+import net.minecraftforge.common.util.FakePlayer;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 import static realm.kingdoms.ForgeCheck.*;
 
@@ -62,11 +64,24 @@ final class OptionalClaims {
             p.load(NbtIo.readCompressed(JournalChecks.file(p).toFile()));
             if(id==85&&!Delight.loaded()){
                 for(int i=9;i<36;i++)p.getInventory().setItem(i,new ItemStack(Items.DIAMOND,64));
-                ok(book.recover(p,watch.court)==TradeStatus.SPACE&&p.getInventory().countItem(item)==0&&
+                var shortage=book.recover(p,watch.court);
+                ok(shortage==TradeStatus.SPACE&&p.getInventory().countItem(item)==0&&
                     p.getInventory().countItem(Items.DIAMOND)==27*64,"no partial delivery into a full bag");
+                ok(Commerce.recoveryMessage(p,shortage).equals(net.minecraft.network.chat.Component.translatable(
+                    "dragonkingdoms.depot.hold")),"pending public delivery notice");
                 p.getInventory().clearContent();
             }
+            if(id==88&&!Delight.loaded()){
+                var inv=p.getInventory();
+                for(int i=5;i<36;i++)if(i!=10)inv.setItem(i,new ItemStack(Items.DIAMOND,64));
+                var before=new Tray(p);
+                var shortage=book.recover(p,watch.court);
+                ok(shortage==TradeStatus.SPACE&&before.matches(p)&&Commerce.recoveryMessage(p,shortage).equals(
+                    TradeStatus.SPACE.message()),"shop-only receipt does not claim a depot debt");
+                for(int i=5;i<36;i++)if(i!=10)inv.setItem(i,ItemStack.EMPTY);
+            }
             var current=id==87||id==91?new TradeBook(BookIO.directory(w).resolve("bread-offer-"+id+".dat")):book;
+            if(!Delight.loaded()&&(id==87||id==91))quoteRecovery(watch,current,p,a,id==87);
             var state=current.recover(p,watch.court);
             ok(state==TradeStatus.OK&&current.recover(p,watch.court)==TradeStatus.OK,"changed stack size "+id+" "+state);
             if(id==87||id==91){
@@ -88,6 +103,48 @@ final class OptionalClaims {
             JournalChecks.save(p);
         }
         System.out.println("CHECK 48 public + 8 purchased + 16 private bowls across main, cursor and off-hand");
+    }
+    private static void quoteRecovery(Watch watch,TradeBook book,FakePlayer p,Granary.Address a,boolean owed)throws Exception{
+        var tray=new Tray(p);var hand=p.getInventory().getItem(40).copy();
+        var marks=p.getPersistentData().copy();
+        p.containerMenu=new Granary.Menu(6,p.getInventory(),a);
+        ok(book.recover(p,watch.court)==TradeStatus.MENU&&book.prepared!=null,"quote waits for menu close");
+        p.containerMenu=p.inventoryMenu;
+
+        // Deterministic failure on Windows and Linux: move only the test
+        // copy after reading it. The writer must refuse a missing original.
+        var file=book.file;
+        var copy=Files.copy(file,file.resolveSibling("failed-"+file.getFileName()));
+        var failed=new TradeBook(copy);
+        ok(!failed.failed&&failed.prepared!=null,"valid preparation before write failure");
+        Files.move(copy,copy.resolveSibling("held-"+file.getFileName()));
+        ok(failed.recover(p,watch.court)==TradeStatus.FROZEN&&failed.failed&&Files.notExists(copy)&&
+            tray.matches(p)&&ItemStack.matches(hand,p.getInventory().getItem(40))&&marks.equals(p.getPersistentData()),
+            "failed publication leaves the player at the saved boundary");
+        JournalChecks.save(p);
+        p.load(NbtIo.readCompressed(JournalChecks.file(p).toFile()));
+
+        // Leave 14 slots for 15 bowls. A real withdrawal remains due,
+        // whereas a private swap need not be repeated for a cancelled sale.
+        var other=new FakePlayer(watch.world,p.getGameProfile());
+        other.load(NbtIo.readCompressed(JournalChecks.file(p).toFile()));
+        var inv=other.getInventory();
+        for(int i=15;i<36;i++)inv.setItem(i,new ItemStack(Items.DIAMOND,64));
+        var before=new Tray(other);
+        var shortBag=new TradeBook(Files.copy(file,file.resolveSibling("full-"+file.getFileName())));
+        var expected=owed?TradeStatus.SPACE:TradeStatus.OK;
+        ok(shortBag.recover(other,watch.court)==expected&&shortBag.prepared==null,"no uncommitted order left");
+        var again=new TradeBook(shortBag.file);
+        ok(again.prepared==null&&again.recover(other,watch.court)==expected&&before.matches(other)&&
+            ItemStack.matches(hand,inv.getItem(40))&&marks.equals(other.getPersistentData()),"stable retry without space");
+        if(owed){
+            var removed=inv.removeItemNoUpdate(35);
+            ok(removed.is(Items.DIAMOND)&&removed.getCount()==64&&again.recover(other,watch.court)==TradeStatus.OK&&
+                again.recover(other,watch.court)==TradeStatus.OK&&inv.countItem(Items.DIAMOND)==20*64&&
+                inv.countItem(Items.BEETROOT_SOUP)==16&&inv.getItem(40).getCount()==1&&
+                new Tray(other).total()==100&&inv.countItem(Items.BREAD)==0,"last slot freed, exact delivery");
+        }
+        System.out.println("CHECK quote menu and failed write kept player intact, owed="+owed+" short bag twice="+expected);
     }
     private static void prepareBread(ServerLevel w,Human seller,net.minecraft.server.level.ServerPlayer p){
         var book=new TradeBook(BookIO.directory(w).resolve("bread-offer-"+p.getUUID().getLeastSignificantBits()+".dat"));
@@ -203,6 +260,8 @@ final class OptionalClaims {
                     BookIO.directory(w).resolve("without-registry.nbt").toFile());
                 ok(status==TradeStatus.UNAVAILABLE&&!f.deposits.blocked()&&!book.frozen.contains(p.getUUID()),
                     "temporary missing item "+id+" "+status);
+                ok(Commerce.recoveryMessage(p,status).getString().equals(StatusNote.of(StatusNote.Code.DEPOT_MISSING)
+                    .render(!p.getLanguage().startsWith("zh"))),"missing item shows backup advice");
             }else{
                 ok(status==TradeStatus.OK&&book.recover(p,court)==TradeStatus.OK&&p.getInventory().countItem(tomato)==
                     (id==2?4:id==4?1:0),"reinstall delivered exactly once "+id+" "+status);
@@ -210,7 +269,7 @@ final class OptionalClaims {
                 if(id==3){
                     // Compare the saved missing-mod player with the untouched
                     // original on independent copies of the same journal.
-                    var erased=new net.minecraftforge.common.util.FakePlayer(w,p.getGameProfile());
+                    var erased=new FakePlayer(w,p.getGameProfile());
                     erased.load(NbtIo.readCompressed(BookIO.directory(w).resolve("without-registry.nbt").toFile()));
                     var copy=new Frontier(watch,w,Ledger.read(f.ledger.save(new CompoundTag())));
                     var old=Granary.at(copy,pos);

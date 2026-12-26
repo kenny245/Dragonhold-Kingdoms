@@ -119,8 +119,10 @@ final class Scenario {
         tableTime(w.getGameTime()+dt);
         c.step();
     }
-    <T extends LivingEntity>T add(EntityType<T> type,int x,int z){
+    <T extends LivingEntity>T add(EntityType<T> type,int x,int z){return add(type,x,z,null);}
+    <T extends LivingEntity>T add(EntityType<T> type,int x,int z,UUID identity){
         T entity=type.create(w);
+        if(identity!=null)entity.setUUID(identity);
         entity.moveTo(x+.5,Y,z+.5,45,0);
         if(entity instanceof Human h){
             h.setVillagerData(h.getVillagerData().setProfession(VillagerProfession.FARMER));

@@ -55,7 +55,7 @@ public final class Coffer {
         var market=Commerce.market(at.f().world);
         market.close(p.getUUID());
         var status=market.book.recover(p,at.f().watch.court);
-        if(status!=OK){p.displayClientMessage(status.message(),true);return null;}
+        if(status!=OK){p.displayClientMessage(Commerce.recoveryMessage(p,status),false);return null;}
         return present(market,p,at,0,0,OK);
     }
     private static Page present(CounterMarket m,ServerPlayer p,Granary.Address at,long old,int moved,TradeStatus status){

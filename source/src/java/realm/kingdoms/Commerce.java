@@ -120,7 +120,10 @@ final class Commerce {
         var id=p.getUUID();current.close(id);current.seen.remove(id);current.book.leave(id);
     }
     static Component recoveryMessage(ServerPlayer p,TradeStatus state){
-        if(state==SPACE)return Component.translatable("dragonkingdoms.depot.hold");
+        if(state==SPACE){
+            var f=Watch.border(p.serverLevel());
+            if(f!=null&&!f.deposits.settled(p))return Component.translatable("dragonkingdoms.depot.hold");
+        }
         if(state==UNAVAILABLE)return Component.literal(StatusNote.of(StatusNote.Code.DEPOT_MISSING)
             .render(!p.getLanguage().startsWith("zh")));
         return state.message();
@@ -196,7 +199,7 @@ final class Commerce {
     private static void deliver(ServerPlayer p,CounterMarket.Result result){
         if(result==null)return;
         if(result.view()!=null)result.view().send(p);
-        else if(result.status()!=OK)p.displayClientMessage(result.status().message(),false);
+        else if(result.status()!=OK)p.displayClientMessage(recoveryMessage(p,result.status()),false);
     }
     static void handle(ServerPlayer p,TradeView.Request action){
         var market=current;

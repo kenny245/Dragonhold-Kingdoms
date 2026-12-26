@@ -29,7 +29,10 @@ final class CounterChecks {
     int size;
     CounterChecks(Scenario a)throws Exception{
         this.s=a;s.reset();p=s.hero;
-        vendor=s.add(EntityType.VILLAGER,2,0);
+        // A reopened service counter must quote the same keeper's stock.
+        // Replacement villagers in the other tests still get their own IDs.
+        var keeper=new UUID(140,14001);
+        vendor=s.w.getEntity(keeper) instanceof Villager saved?saved:s.add(EntityType.VILLAGER,2,0,keeper);
         s.w.setBlock(desk,Blocks.SMITHING_TABLE.defaultBlockState(),3);
         var sites=new ArrayList<Site>();
         for(int h=1;h<=Crown.MARKET;h++){
@@ -434,7 +437,7 @@ final class CounterChecks {
         var row=held.rows().get(index(held,"horse"));
         say("ECO-04 "+phase+" paid balance="+balance()+" receipts="+shop.book.recent.size()+
             " pending="+shop.book.pending.size()+" horse="+row.reason());
-        ok(row.reason()==FROZEN,"unconfirmed horse still needs evidence");
+        ok(row.reason()==FROZEN&&row.left()==1,"original keeper has one remaining lot, horse still needs evidence");
         ok(open(counter(3,FARM)).wallet()==9720,"other shop unaffected");
         var guest=anotherGuest();
         guest.getInventory().items.set(0,new ItemStack(Mint.GOLD.get()));
@@ -449,8 +452,10 @@ final class CounterChecks {
                 new net.minecraftforge.event.entity.EntityJoinLevelEvent(horse,s.w,true));
             var screen=open(stable);
             var restored=screen.rows().get(index(screen,"horse"));
-            ok(restored.reason()==HORSE_SPACE&&restored.left()==1&&shop.book.recent.size()==1&&balance()==9720,
+            ok(restored.reason()==HORSE_SPACE&&restored.left()==1&&shop.book.recent.size()==1&&balance()==9720&&
+               p.getUUID().equals(horse.getOwnerUUID())&&!shop.book.mounts.containsKey(horse.getUUID()),
                "resolved original, occupied pen, no refund or new sale");
+            say("ECO-04 same keeper, original horse present, one lot left, 9720 copper, one receipt");
         }
         say("ECO-04 "+phase+" PASS");
     }

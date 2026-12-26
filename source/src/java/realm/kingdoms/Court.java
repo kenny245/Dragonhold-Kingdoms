@@ -519,7 +519,7 @@ final class Court implements Justice.Sink {
     void pay(ServerPlayer p,int h,int quotedDebt,long stamp,boolean coin){
         if(!canSettle(p,h)||p.level()!=world||!realm(h))return;
         var ready=Commerce.market(world).book.recover(p,this);
-        if(ready!=TradeStatus.OK){p.displayClientMessage(ready.message(),false);return;}
+        if(ready!=TradeStatus.OK){p.displayClientMessage(Commerce.recoveryMessage(p,ready),false);return;}
         var f=law.peek(p.getUUID(),h);
         if(f==null||!f.matches(quotedDebt,stamp)){
             p.displayClientMessage(Component.translatable("dragonkingdoms.relief.changed"),false);update=true;return;

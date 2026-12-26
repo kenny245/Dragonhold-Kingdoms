@@ -320,9 +320,24 @@ final class TradeBook {
             // infer delivery from a matching total alone.
             if(prepared.previous!=previous||!tray.matchesBefore(prepared.edits))return quarantine(id,"Unknown preparation");
         }
-        boolean restore=newStamp>saved||behind||replay!=null&&replay.relocated;
-        if(restore&&(!tray.splitDeliveries()||replay!=null&&!replay.fit()))return interrupted(id,saved,SPACE);
+        boolean owed=newStamp>saved||behind;
+        boolean restore=owed||replay!=null&&replay.relocated;
+        if(restore&&(!tray.splitDeliveries()||replay!=null&&!replay.fit())){
+            if(owed)return interrupted(id,saved,SPACE);
+            // Only a private rearrangement preceded the unpaid quote. Its
+            // original items are still in the bag, so no delivery is due.
+            restore=false;
+        }
         if(prepared!=null){prepared=null;changed=true;}
+        // The loaded marker proves durability of the player side only.
+        // Keep a repaired case until the next world save also has it.
+        if(saved>checkpoint.getOrDefault(id,0L)&&courtActions.isEmpty()){
+            acknowledge(id,saved);changed=true;
+        }
+        if(observed(player))changed=true;
+        // Publish cancellation before exposing any rearranged slots. If
+        // writing fails, the old quote must still match the player save.
+        if(changed&&!flush())return FROZEN;
         if(restore){
             tray.commit(player);
             if(replay!=null)replay.commit();
@@ -332,13 +347,6 @@ final class TradeBook {
             if(!court.law.pay(id,t.receipt.owner,t.relief.paid,court))return quarantine(id,"Cannot apply case");
             court.dirty();
         }
-        // The loaded marker proves durability of the player side only.
-        // Keep a repaired case until the next world save also has it.
-        if(saved>checkpoint.getOrDefault(id,0L)&&courtActions.isEmpty()){
-            acknowledge(id,saved);changed=true;
-        }
-        if(observed(player))changed=true;
-        if(changed&&!flush())return FROZEN;
         checked.add(id);return OK;
     }
 
