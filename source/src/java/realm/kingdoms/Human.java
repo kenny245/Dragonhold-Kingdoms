@@ -181,7 +181,10 @@ public final class Human extends HumanBase implements Uniform {
         // The archer handles a live fuse without bringing it into the crowd.
         if(e instanceof Creeper&&!ranged())return false;
         var court=Watch.court(level());
-        if(!hostileMob(e)&&(court==null||!court.attacked(e,house()))){
+        // Neither a recent attack nor a stale target makes a carcass fightable.
+        boolean dragon=Court.wildDragon(threat);
+        if(dragon&&!Court.dragonAlive(threat))return false;
+        if(!dragon&&!hostileOther(threat)&&(court==null||!court.attacked(e,house()))){
             var victim=threat.getTarget();
             if(court==null||!Court.citizen(victim))return false;
             var home=court.map.home(victim);
@@ -190,7 +193,6 @@ public final class Human extends HumanBase implements Uniform {
         if(!sortie||convoy==0)return true;
         // Keep a moving screen around actual migrants; an unrelated monster in
         // the distance, even on the same road, cannot pull the escort away.
-        boolean dragon=Court.wildDragon(e);
         if(party==null||distanceToSqr(e)>(dragon?32*32:20*20))return false;
         for(Human civilian:party)if(civilian!=null&&civilian.isAlive()&&!civilian.isRemoved()&&
             civilian.project==convoy&&civilian.house()==house()&&distanceToSqr(civilian)<=24*24){
@@ -205,7 +207,9 @@ public final class Human extends HumanBase implements Uniform {
     }
     static boolean hostileMob(Entity e){
         if(!(e instanceof Mob m)||protectedAnimal(e))return false;
-        if(Court.wildDragon(e))return true;
+        return Court.wildDragon(m)?Court.dragonAlive(m):hostileOther(m);
+    }
+    private static boolean hostileOther(Mob m){
         if(m instanceof NeutralMob||m instanceof Piglin)
             return Court.citizen(m.getTarget())||m.getTarget() instanceof Player;
         return m instanceof net.minecraft.world.entity.monster.Enemy||m.getType().getCategory()==MobCategory.MONSTER;

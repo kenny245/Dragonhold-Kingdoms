@@ -10,6 +10,8 @@
 
 [远征沙盘](images/living-march.png) · [王室钱箱](images/living-coffer.png)　截图使用龙冠堡地图与可选光影。
 
+**2026-12-26 同版更新**　冰火传说的龙尸和龙骨不再让边镇停工、惊扰居民或引来卫兵射击。旧档中因龙尸停工的边镇，在你回到附近、工地重新检查安全后即可复工。已安装早期 1.3.10 的玩家请重新下载同名 JAR，并核对[校验清单](SHA256SUMS)。
+
 **1.3.10**　修复 `CompatMixinPlugin` 提前加载 `IafWorldRegistry` 导致冰火传说龙巢避让（`SurfaceSpacing`）失效的回归，补齐弓手零向量/NaN 旋转防护与世界生成 `ensureCanWrite` / 并发保护，复核外邦公仓跨国自动调拨隔离，并将历史文档归档至 [docs/](docs/README.md)。[修复与验证](docs/releases/RELEASE-1.3.10.md)
 
 [翻开龙冠魔典](images/codex-132.png)查看当前按键。遇到居民，按 **K** 就能边看着他边聊。在 [实景营建](images/works-132.png) 里绕着图纸走一圈，再决定大门朝哪开。

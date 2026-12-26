@@ -10,6 +10,8 @@ Follow him to the workshop or call him up for half a day at the gate. When he re
 
 [Campaign table](images/living-march.png) · [Royal coffer](images/living-coffer.png) · Screenshots use the custom Dragonhold world and optional shaders.
 
+**December 26, 2026 · 1.3.10 hotfix**　Ice and Fire dragon carcasses and skeletons no longer halt construction, alarm residents or draw guard fire. Revisit a stalled town so the worksite can check for danger again. If you already installed 1.3.10, download the updated JAR under the same filename and check its [SHA-256](SHA256SUMS).
+
 **New in 1.3.10**　Fixes `CompatMixinPlugin` loading `IafWorldRegistry` too early so Ice and Fire `SurfaceSpacing` applies cleanly, guards `Human.Shoot` against degenerate zero/NaN arrow vectors, adds `ensureCanWrite` and bounded concurrent `builtColumns` snapshots in worldgen, verifies cross-kingdom depot auto-routing isolation, and organizes documentation under [docs/](docs/README.md). [Fixes and verification](docs/releases/RELEASE-1.3.10.md)
 
 Read your current controls in the [Dragonhold Codex](images/codex-132-en.png). Press **K** to talk, choose a numbered reply or [walk around a proposed building](images/works-132.png) before signing the order.

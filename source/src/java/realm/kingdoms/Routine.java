@@ -208,7 +208,8 @@ final class Routine {
         }
         if(now>=safeAfter&&Math.floorMod(h.tickCount/20+salt,3)==0){
             for(var m:w.world.getEntitiesOfClass(Mob.class,h.getBoundingBox().inflate(10,5,10),
-                    v->v!=h&&v.isAlive()&&(v.getTarget()==h||Human.hostileMob(v)))){
+                    v->v!=h&&v.isAlive()&&(v.getTarget()==h
+                            ? !Court.isDragon(v)||Court.dragonAlive(v) : Human.hostileMob(v)))){
                 if(!Court.sees(h,m,10))continue;
                 b.alert(now+1,650);alarm(h,m.blockPosition(),now+130);break;
             }
