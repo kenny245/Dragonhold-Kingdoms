@@ -1,4 +1,4 @@
-"""Opt-in graphical smoke test, private Windows desktop and fresh world only.
+"""Opt-in graphical smoke test, private Windows desktop with a fresh world or published starter.
 Run after build.py in an isolated Forge installation. No user credentials or save.
 """
 import argparse, hashlib, json, os, shutil, sys, tempfile, zipfile
@@ -11,9 +11,27 @@ import quiet as q
 from windows_client import isolated
 from build import MC, INST, LIB, CACHE, ID, FORGE, MCP
 
-def run(delight,lang,tour=False):
+def unpack(starter,desk):
+    sys.path.insert(0,str(ROOT/'tools'))
+    import package_hmcl as pkg
+    sums=(ROOT.parent/'SHA256SUMS').read_text('utf8').splitlines()
+    if f"{pkg.digest(starter.read_bytes())}  {pkg.OUTPUT}" not in sums:
+        raise ValueError('Use the release starter verified by SHA256SUMS')
+    with zipfile.ZipFile(starter) as z:
+        members=pkg.checked(z)
+        if z.read(pkg.NEW)!=(CACHE/q.JAR).read_bytes():raise ValueError('Rebuild the matching release JAR')
+        for key in members:
+            if key==pkg.NEW or not key.startswith(('minecraft/mods/','minecraft/config/','minecraft/shaderpacks/',pkg.WORLD)):
+                continue
+            dest=desk/key.removeprefix('minecraft/')
+            if not dest.resolve().is_relative_to(desk) or dest.exists():raise ValueError(key)
+            dest.parent.mkdir(parents=True,exist_ok=True)
+            dest.write_bytes(z.read(key))
+    return Path(pkg.WORLD).name
+
+def run(delight,lang,tour=False,hmcl=None):
     home=CACHE/'market-visits';home.mkdir(parents=True,exist_ok=True)
-    desk=Path(tempfile.mkdtemp(prefix='delight-' if delight else 'plain-',dir=home)).resolve()
+    desk=Path(tempfile.mkdtemp(prefix='pack-' if hmcl else 'delight-' if delight else 'plain-',dir=home)).resolve()
     assert desk.parent==home.resolve()
     q.QA=desk
     mods=desk/'mods';mods.mkdir()
@@ -39,6 +57,8 @@ def run(delight,lang,tour=False):
     if delight:
         with zipfile.ZipFile(delight) as z:assert b'farmersdelight' in z.read('META-INF/mods.toml')
         shutil.copyfile(delight,mods/delight.name)
+    assert not (desk/'saves').exists()
+    world=unpack(hmcl,desk) if hmcl else None
     j=json.loads((INST/(ID+'.json')).read_bytes())
     assert j['mainClass']=='cpw.mods.bootstraplauncher.BootstrapLauncher'
     jars=[]
@@ -53,13 +73,14 @@ def run(delight,lang,tour=False):
                 for name in z.namelist():
                     if name.endswith('.dll'):(native/Path(name).name).write_bytes(z.read(name))
     cp=os.pathsep.join(str(p) for p in dict.fromkeys(jars+[INST/(ID+'.jar')]))
-    args=['-Ddk.sandbox='+desk.as_posix(),'-Ddk.delight='+str(bool(delight)).lower(),
-          '-Xms320M','-Xmx3100M','-XX:ActiveProcessorCount=3','-Dfile.encoding=UTF-8',
+    args=['-Ddk.sandbox='+desk.as_posix(),'-Ddk.delight='+str(bool(delight or hmcl)).lower(),
+          '-Xms320M','-Xmx5G' if hmcl else '-Xmx3100M','-XX:ActiveProcessorCount=3','-Dfile.encoding=UTF-8',
           '-Dfml.earlyprogresswindow=false','-Dforge.logging.console.level=warn','-Dforge.disableVersionCheck=true',
           '-Dhttps.proxyHost=127.0.0.1','-Dhttps.proxyPort=9','-Dhttp.proxyHost=127.0.0.1','-Dhttp.proxyPort=9',
           '-Dsun.net.client.defaultConnectTimeout=1500','-Dsun.net.client.defaultReadTimeout=1500',
           '-Duser.home='+desk.as_posix(),'-Djava.io.tmpdir='+native.as_posix()]
     if tour:args.append('-Ddk.tour=true')
+    if world:args.append('-Ddk.starter='+world)
     replacements=dict(version_name=ID,primary_jar_name=ID+'.jar',natives_directory=native,library_directory=LIB,
                       classpath_separator=';',launcher_name='MarketChecks',launcher_version='1.0',classpath=cp)
     for value in j['arguments']['jvm']:
@@ -84,7 +105,7 @@ def run(delight,lang,tour=False):
     os.environ['ALSOFT_DRIVERS']='null'
     os.environ.pop('JAVA_TOOL_OPTIONS',None)
     java=q.J17.with_name('javaw.exe')
-    assert java.is_file() and not (desk/'saves').exists()
+    assert java.is_file()
     print('Candidate SHA-256',hashlib.sha256((CACHE/q.JAR).read_bytes()).hexdigest(),flush=True)
     code=isolated(java,['@client.args'],desk,timeout_ms=1200000 if tour else 720000)
     log=(desk/'client.log').read_text('utf8',errors='replace').splitlines()
@@ -96,8 +117,10 @@ def run(delight,lang,tour=False):
 
 if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--delight',type=Path)
+    mode=parser.add_mutually_exclusive_group()
+    mode.add_argument('--delight',type=Path)
+    mode.add_argument('--hmcl',type=Path,help='Run the signed-off HMCL starter with pack mods, config and shaders')
     parser.add_argument('--lang',choices=['zh_cn','en_us'],default='zh_cn')
     parser.add_argument('--tour',action='store_true',help='Visit all fourteen new villages and outposts in a fresh world')
     args=parser.parse_args()
-    run(args.delight,args.lang,args.tour)
+    run(args.delight,args.lang,args.tour,args.hmcl)

@@ -261,6 +261,8 @@ public final class ForgeCheck {
         var sites=new ArrayList<Site>();
         for(int i=0;i<rows.length;i+=7)
             sites.add(new Site(rows[i],rows[i+1],rows[i+2],rows[i+3],rows[i+4],rows[i+5],rows[i+6],(districts&(1L<<(rows[i]*3+rows[i+1])))!=0));
+        ok(sites.size()==31&&sites.stream().filter(MarketLife::borough).map(Site::key).distinct().count()==14,"seven new villages and seven outposts");
+        ok(Delight.loaded()&&Delight.goods().stream().anyMatch(MarketGoods.Product::optional),"Farmer's Delight market");
         var state=net.minecraft.nbt.NbtIo.readCompressed(data.resolve("dragonkingdoms_frontier.dat").toFile());
         Ledger.read(state.getCompound("data"),sites).sim.validate();
         var reg=net.minecraft.core.registries.BuiltInRegistries.BLOCK;
@@ -270,7 +272,7 @@ public final class ForgeCheck {
         ok(stone!=Blocks.AIR&&Masonry.filler(stone.defaultBlockState()),"real Alex's Caves substrate");
         ok(cut!=Blocks.AIR&&!Masonry.filler(cut.defaultBlockState()),"real Alex's Caves architecture");
         ok(roost!=Blocks.AIR&&!Masonry.filler(roost.defaultBlockState())&&GroundCover.protectedSurface(roost.defaultBlockState()),"real Ice & Fire roost protection");
-        System.out.println("CHECK HMCL original charter and "+sites.size()+" preplanned sites, validated frontier; real mineral, decorated block and dragon-den registry.");
+        System.out.println("CHECK HMCL original charter and "+sites.size()+" preplanned sites, 14 new markets, Farmer's Delight, validated frontier; real mineral, decorated block and dragon-den registry.");
     }
     public static void run(){
         try{

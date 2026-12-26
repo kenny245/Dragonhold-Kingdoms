@@ -23,7 +23,7 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 import realm.kingdoms.client.TradeScreen;
 
-/** Only loaded from the private test JAR. No OS input, player profile or previous save. */
+/** Only loaded from the private test JAR. No OS input, personal profile or player save. */
 @Mod.EventBusSubscriber(modid=Kingdoms.ID,value=Dist.CLIENT)
 public final class MarketVisit {
     private static final Minecraft MC=Minecraft.getInstance();
@@ -36,7 +36,7 @@ public final class MarketVisit {
     private static volatile BlockPos depot;
     private static int inserted;
     private static volatile int stackLimit,openingStock;
-    private static boolean ended;
+    private static boolean ended,checkedStarter;
     private static CompletableFuture<Void> task;
     private static final long[] samples=new long[400];
     private static long started,first;
@@ -195,6 +195,14 @@ public final class MarketVisit {
             if(task!=null){if(!task.isDone())return;task.join();task=null;}
             if(phase==0&&MC.screen instanceof TitleScreen&&ticks>14){
                 ok(Delight.loaded()==Boolean.getBoolean("dk.delight"),"optional environment");
+                String starter=System.getProperty("dk.starter");
+                if(starter!=null){
+                    ok(Files.isRegularFile(DIR.resolve("saves").resolve(starter).resolve("level.dat")),"pack starter");
+                    info("opening "+starter);
+                    next(1);
+                    MC.createWorldOpenFlows().loadLevel(MC.screen,starter);
+                    return;
+                }
                 var rules=new GameRules();
                 rules.getRule(GameRules.RULE_DAYLIGHT).set(false,null);
                 rules.getRule(GameRules.RULE_WEATHER_CYCLE).set(false,null);
@@ -205,6 +213,17 @@ public final class MarketVisit {
                 return;
             }
             if(MC.player==null||MC.level==null)return;
+            if(!checkedStarter&&System.getProperty("dk.starter")!=null&&phase==1&&ticks>80&&MC.screen==null&&Gazette.client!=null){
+                shot("00-castle");
+                server(p->{
+                    var w=Watch.running(p.serverLevel());
+                    ok(w.chart.sites.stream().filter(MarketLife::borough).count()==14,"starter markets");
+                    p.serverLevel().getGameRules().getRule(GameRules.RULE_DAYLIGHT).set(false,null);
+                    info("starter has 14 new markets, spawn "+p.position());
+                });
+                checkedStarter=true;
+                return;
+            }
             if(TOUR){
                 if(phase==1&&ticks>80&&MC.screen==null&&Gazette.client!=null){
                     MC.options.hideGui=true;server(MarketVisit::approach);next(30);

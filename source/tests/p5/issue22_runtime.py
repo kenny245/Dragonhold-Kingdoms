@@ -19,7 +19,7 @@ def run(old=None,hmcl=None,production=False):
         quiet.remap(quiet.QA/'suite.jar',quiet.QA/'suite-srg.jar','named','srg',quiet.CACHE/'official.jar',quiet.CACHE/'forge.jar',dev)
         if hmcl is not None:
             if not quiet.FORGE.startswith('1.20.1-'):raise ValueError('HMCL is the 1.20.1 edition')
-            from package_hmcl import checked, NEW
+            from package_hmcl import checked, NEW, WORLD
             scene=quiet.QA/'issue22pack';mods=scene/'mods';copied=[]
             mods.mkdir(parents=True,exist_ok=True)
             arena=out/'pack-test';world=arena/'court';world.mkdir(parents=True)
@@ -28,8 +28,8 @@ def run(old=None,hmcl=None,production=False):
                     checked(z)
                     if z.read(NEW)!=(quiet.CACHE/quiet.JAR).read_bytes():raise ValueError('HMCL candidate mismatch')
                     for n in z.namelist():
-                        if n.startswith('minecraft/saves/Northwind_Seven_137/'):
-                            rel=Path(n.removeprefix('minecraft/saves/Northwind_Seven_137/'))
+                        if n.startswith(WORLD):
+                            rel=Path(n.removeprefix(WORLD))
                             if rel.is_absolute() or '..' in rel.parts:raise ValueError(n)
                             to=world/rel;to.parent.mkdir(parents=True,exist_ok=True);to.write_bytes(z.read(n))
                         elif n.startswith('minecraft/mods/') and n.endswith('.jar') and n!=NEW:
