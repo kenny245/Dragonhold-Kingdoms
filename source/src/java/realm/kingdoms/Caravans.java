@@ -82,7 +82,7 @@ final class Caravans {
     }
     void pulse(){
         var book=Commerce.existing(w.world);
-        if(book==null||book.failed||w.world.players().isEmpty()){
+        if(book==null||book.failed||w.frontier==null||w.world.players().isEmpty()){
             for(var h:present.values())if(h.isAlive())h.discard();
             present.clear();return;
         }

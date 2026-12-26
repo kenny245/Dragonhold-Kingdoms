@@ -24,17 +24,31 @@ public final class RegionalChecks {
                 ok(l.count()==p.lot()&&l.item().equals(p.item())&&l.bid()!=buy,"line");
             }
             for(var type:Industry.values())for(int owner=0;owner<8;owner++){
+                var town=new TradeNetwork.Town();town.industry=type;town.origin=owner;town.site=owner*3+1;
                 int last=Integer.MAX_VALUE;
+                var trough=town.quote(p,Integer.MAX_VALUE,false,-20,0);
+                var peak=town.quote(p,0,true,24,0);
+                ok(trough.unit()>=peak.unit()+CONFIG.price().step(),"whole shelf round trip "+p.item());
                 for(int count:new int[]{0,1,p.lot(),p.goal(type,owner),p.goal(type,owner)*2,65535,Integer.MAX_VALUE}){
                     int factor=index(p,type,owner,count);
                     ok(factor<=last&&factor>=CONFIG.price().low()&&factor<=CONFIG.price().high(),"elasticity "+p);
-                    var bid=price(p,factor,true,24,10000);
-                    var cheap=price(p,factor,false,-20,0);
-                    var expensive=price(p,factor,false,24,10000);
+                    var bid=town.quote(p,count,true,24,10000);
+                    var cheap=town.quote(p,count,false,-20,0);
+                    var expensive=town.quote(p,count,false,24,10000);
                     ok(bid.unit()>0&&bid.tax()==0&&cheap.unit()>=bid.unit()+CONFIG.price().step(),"no same-town loop "+p);
-                    ok(expensive.unit()-expensive.tax()==price(p,factor,false,24,0).unit(),"tariff");
+                    ok(expensive.unit()-expensive.tax()==town.quote(p,count,false,24,0).unit(),"tariff");
                     last=factor;cases++;
                 }
+            }
+        }
+        for(int h=1;h<=7;h++){
+            var town=new TradeNetwork.Town();
+            town.site=3*h;town.origin=h;town.industry=profile(h,0);
+            for(var order:Goods.lines(h))if(order.kind()==Goods.Kind.ORDER){
+                var p=BY_ITEM.get(order.item());if(p==null)continue;
+                var floor=town.quote(p,Integer.MAX_VALUE,false,-20,0);
+                ok((long)floor.unit()*order.count()>(long)(order.base()+(order.food()?2:0))*p.lot(),
+                    "cannot complete public order from local retail "+order.id());
             }
         }
         var stock=new Stockroom();stock.opening();var n=new TradeNetwork();
@@ -97,6 +111,7 @@ public final class RegionalChecks {
         var settled=network.towns.values().stream().filter(s->s.site<128).toList();
         for(var t:settled)if(network.best(world,t,settled,
                 CONFIG.products(),board,h->h!=t.owner)!=null)opportunities++;
+        System.out.println("First day independent suppliers: "+opportunities);
         ok(opportunities>=7,"unassisted trade after the first production cycle");
         System.out.println("Regional markets PASS: "+cases+" price cases, "+opportunities+" spontaneous routes, paid delivery, blockade and escrow");
     }

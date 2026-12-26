@@ -13,7 +13,7 @@ public final class MarketGoods {
     public enum Industry { MINING, TIMBER_MASONRY, AGRICULTURE, FISHERY_RIVER, FRONTIER_GARRISON }
     enum Group { CORE, MINERALS, TIMBER, MASONRY, FOOD, KITCHEN }
     enum Source { QUARRY, GROVE, FIELD, RIVER, RANCH }
-    record Rates(int low,int high,int elasticity,int local,int shortage,int bid,int step){}
+    record Rates(int low,int high,int elasticity,int local,int shortage,int bid,int step,int spread){}
     record Config(Rates price,Industry[][] towns,String[] wood,Map<Industry,List<Industry>> demand,List<Product> products){}
     record Product(int slot,String item,Group group,int lot,int value,int target,Industry industry,
                    int yield,Source source,Map<String,Integer> inputs,String role,String tag){
@@ -97,7 +97,7 @@ public final class MarketGoods {
         for(var p:items.values())if(!items.keySet().containsAll(p.inputs.keySet()))
             throw new IllegalArgumentException("Missing recipe input "+p.item);
         var rate=CONFIG.price;
-        if(rate.step<1||rate.step>4||rate.bid<1||rate.bid>78||rate.low<40||rate.low>=100||
+        if(rate.step<1||rate.step>4||rate.spread<=rate.bid||rate.spread>100||rate.bid<1||rate.bid>78||rate.low<40||rate.low>=100||
             rate.high<=100||rate.high>200||rate.elasticity<1||rate.elasticity>80||
             rate.local<0||rate.local>40||rate.shortage<0||rate.shortage>40||
             CONFIG.towns.length!=8||CONFIG.wood.length!=8||CONFIG.products.size()>100)
@@ -130,12 +130,14 @@ public final class MarketGoods {
         int step=CONFIG.price.step;
         return Math.max(step,((p.value*index+50*step)/(100*step))*step);
     }
-    // Keep a full tick between any local bid and the cheapest reputation discount.
-    static Price price(Product p,int index,boolean bid,int reputation,int tariff){
+    // Even a whole shelf bought at the glut price must cost more than
+    // its post-sale bid. Keep the spread local so trade between towns pays.
+    static Price price(Product p,int index,int normal,boolean bid,int reputation,int tariff,int floor){
         int step=CONFIG.price.step,base=mid(p,index);
         int intake=Math.max(step,(base*CONFIG.price.bid/(100*step))*step);
-        if(bid)return new Price(intake,0);
-        int retail=Math.max(intake+step,((base*(100+reputation)+100*step-1)/(100*step))*step);
+        int split=Math.max(step,(mid(p,normal)*CONFIG.price.spread/(100*step))*step);
+        if(bid)return new Price(Math.min(intake,split),0);
+        int retail=Math.max(Math.max(floor,split+step),((base*(100+reputation)+100*step-1)/(100*step))*step);
         int duty=(int)(((long)retail*tariff+9999)/10000);
         return new Price(retail+duty,duty);
     }

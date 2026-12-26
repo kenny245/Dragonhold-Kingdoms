@@ -17,6 +17,9 @@ final class RegionalMarkets {
         return t.soil>=9?Industry.AGRICULTURE:Industry.FRONTIER_GARRISON;
     }
     private static Town enrol(Court c,TradeBook b,int site,List<Product> goods){
+        // The court also exists in worlds which have not opted into the
+        // frontier economy. A conversation alone cannot issue a land grant.
+        if(c.watch.frontier==null)return null;
         var place=c.map.sites.get(site);
         if(place==null||place.house()>7)return null;
         int origin,hands;
@@ -108,6 +111,7 @@ final class RegionalMarkets {
         }
     }
     static Board board(Court c,TradeBook b,Commerce.Counter counter,boolean openShop){
+        if(c.watch.frontier==null)return new Board(null,Map.of(),List.of());
         var products=Delight.goods();
         var t=openShop?enrol(c,b,counter.site(),products):b.network.towns.get(counter.site());
         if(t==null)return new Board(null,Map.of(),List.of());
@@ -121,6 +125,7 @@ final class RegionalMarkets {
         return new Board(t,counts,products);
     }
     static void step(Court c,TradeBook b,long turn){
+        if(c.watch.frontier==null)return;
         var net=b.network;var stock=b.stock;
         var goods=Delight.goods();
         var open=new ArrayList<Town>();

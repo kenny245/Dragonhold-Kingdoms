@@ -158,11 +158,7 @@ final class CounterMarket {
             int units=market.count(product);
             int limit=product.lots(town.industry,town.origin,line.bid());
             allowance=Math.max(0,limit-(line.limit()-bin.left()));
-            // Price bids at the end of the batch. Limit one trade to part
-            // of the deficit to prevent a cheap round trip through two tills.
-            if(line.bid())allowance=Math.min(allowance,Math.max(1,(town.target(product)-units)/(2*product.lot())));
-            int after=units+(line.bid()?allowance*product.lot():0);
-            price=MarketGoods.price(product,town.rate(product,after),line.bid(),profile.discount,policy.tariffBasisPoints());
+            price=town.quote(product,units,line.bid(),profile.discount,policy.tariffBasisPoints());
         }else price=Goods.price(line,repair.fee(),profile.discount,policy.tariffBasisPoints(),bin.shortage(),bin.left());
         int left=book.stock.sellable(shelf.key(),line,allowance,price.unit());
         if(status==OK&&left==0)status=STOCK;

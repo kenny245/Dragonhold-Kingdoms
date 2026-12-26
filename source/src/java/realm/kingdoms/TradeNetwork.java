@@ -21,6 +21,16 @@ final class TradeNetwork {
         int target(Product p){return p.goal(industry,origin);}
         int rate(Product p,int units){return index(p,industry,origin,units);}
         boolean local(Product p){return p.local(industry,origin);}
+        Goods.Price quote(Product p,int units,boolean bid,int reputation,int tariff){
+            int floor=0;
+            if(!bid&&site==origin*3){
+                for(var order:Goods.lines(origin))if(order.kind()==Goods.Kind.ORDER&&order.item().equals(p.item())){
+                    int ceiling=order.base()+(order.food()?2:0);
+                    floor=Math.max(floor,ceiling*p.lot()/order.count()+1);
+                }
+            }
+            return price(p,rate(p,units),rate(p,target(p)),bid,reputation,tariff,floor);
+        }
         long distance(Town to){return Math.round(Math.hypot((double)x-to.x,(double)z-to.z));}
     }
     static final class Wagon {
@@ -230,9 +240,9 @@ final class TradeNetwork {
                 int missing=target.target(p)-totals.get(target.site).getOrDefault(p.item(),0);
                 int lots=Math.min(64/p.lot(),Math.min(spare,Math.min(missing,buyer.room(p.item())))/p.lot());
                 if(lots<1)continue;
-                int here=source.rate(p,totals.get(source.site).getOrDefault(p.item(),0));
-                int there=target.rate(p,totals.get(target.site).getOrDefault(p.item(),0));
-                int ask=price(p,here,false,0,0).unit(),bid=price(p,there,true,0,0).unit();
+                int here=totals.get(source.site).getOrDefault(p.item(),0);
+                int there=totals.get(target.site).getOrDefault(p.item(),0);
+                int ask=source.quote(p,here,false,0,0).unit(),bid=target.quote(p,there,true,0,0).unit();
                 if(bid<=ask)continue;
                 int unit=ask+(bid-ask)/2;
                 lots=(int)Math.min(lots,buyer.cash/unit);
