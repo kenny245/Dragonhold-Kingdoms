@@ -108,7 +108,7 @@ final class BoroughChecks {
 
     static void border(ServerLevel w,Frontier f){
         var t=new Expanse.Town(7,true);
-        t.id=20;t.x=t.ax=352;t.z=t.az=352;t.y=63;t.base=64;t.stage=6;t.surveyed=t.claimed=true;
+        t.id=f.sim.towns.size()+1;t.x=t.ax=352;t.z=t.az=352;t.y=63;t.base=64;t.stage=6;t.surveyed=t.claimed=true;
         t.azimuth=3;t.residents=10;t.order=95;t.name="Testing";
         for(int x=-2;x<=2;x++)for(int z=-2;z<=2;z++)w.getChunk(22+x,22+z);
         var base=Charter.base(t);var plan=Charter.plan(t);
@@ -123,6 +123,28 @@ final class BoroughChecks {
         }
         for(var entry:plan.homes)ok(Landmarks.house(w,base,entry.home()),"frontier workstation");
         for(var shop:plan.shops)ok(Watch.clear(w,shop.point().feet(base)),"frontier stall access");
-        System.out.println("CHECK all six real construction phases: four stalls, six households");
+        // On a return visit the page is durable but the index is transient.
+        // The chunk entry path must not look for ripe blocks via ServerLevel.
+        var crop=plan.crops.get(0);
+        var at=base.at(crop.x(),crop.y(),crop.z());
+        var land=f.ledger.harvest.land;
+        var fields=f.ledger.harvest.fields;
+        var row=new Cropland.Page();
+        row.site=Justice.FRONTIER+t.id;row.house=t.paint=t.occupier;
+        row.x=at.getX()>>4;row.z=at.getZ()>>4;row.y=at.getY();
+        row.squares=new int[]{(at.getX()&15)+16*(at.getZ()&15)};
+        row.crop=new int[]{Warehouse.WHEAT};row.before=new int[]{7};row.age=new int[]{7};row.season=new int[]{0};
+        f.sim.towns.add(t);
+        f.watch.court.map.sites.put(row.site,new Justice.Place(row.site,t.occupier,t.x,t.z,t.name));
+        land.pages.put(Long.toString(row.key()),row);
+        ok(row.valid()&&fields.get(at)==null,"fresh crop index");
+        land.apply(f,w.getChunkAt(at));
+        var bed=fields.get(at);
+        ok(row.live&&row.verified&&bed!=null&&bed.ripe<0,"entry verifies plots without observing an unfinished chunk");
+        fields.survey(f,64);
+        ok(bed.ripe==w.getGameTime(),"first normal survey sees mature wheat");
+        land.pages.remove(Long.toString(row.key()));
+        f.sim.towns.remove(t);f.watch.court.map.sites.remove(row.site);
+        System.out.println("CHECK all six real construction phases, deferred crop survey, four stalls, six households");
     }
 }

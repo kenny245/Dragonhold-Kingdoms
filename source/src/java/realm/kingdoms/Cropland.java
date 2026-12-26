@@ -233,7 +233,7 @@ final class Cropland {
             if(row.site==0&&f.watch.marked)fields.crown();
             else if(row.site>=Justice.FRONTIER){
                 var town=f.sim.town(row.site-Justice.FRONTIER);
-                if(town!=null&&!town.fallen())fields.charter(f,town);
+                if(town!=null&&!town.fallen())fields.indexCharter(town);
             }else{
                 var site=f.watch.chart.atChunk(row.x,row.z);
                 if(site!=null&&site.key()==row.site)fields.district(site,row.pos(0));
