@@ -61,14 +61,14 @@ final class Parley {
         return ((long)f.sim.realms[0].peers.line.seal<<32)|(t==null?0L:Integer.toUnsignedLong(t.seal));
     }
     private static boolean commands(Court c,ServerPlayer p,LivingEntity v,Justice.Place at){
-        return at!=null&&at.house()==0&&!v.isBaby()&&orders(c,p);
+        return at!=null&&at.house()==0&&!v.isBaby()&&!(v instanceof Human h&&h.freight!=0)&&orders(c,p);
     }
     private static int flags(Court c,ServerPlayer p,LivingEntity v,Justice.Place at){
         int flags=v.getHealth()<v.getMaxHealth()?HURT:0;
         if(Human.guard(v))flags|=GUARD;
         if(watchable(v))flags|=CIVIL;
         if(commands(c,p,v,at))flags|=ORDERS;
-        if(civilian(v)&&Commerce.market(c.world).canOffer(c,p,v))flags|=TRADE;
+        if((civilian(v)||v instanceof Human h&&h.freight!=0)&&Commerce.market(c.world).canOffer(c,p,v))flags|=TRADE;
         return flags;
     }
     private static String clip(String s,int limit){

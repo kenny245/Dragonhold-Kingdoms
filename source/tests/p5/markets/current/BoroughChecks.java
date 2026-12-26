@@ -47,6 +47,9 @@ final class BoroughChecks {
         var place=new Site(3,1,144,64,144,1,2,true);
         var city=CityPlan.of(place);
         watch.chart.sites=List.of(place);
+        // Mirror Continent.open's index pass, used by actual counter discovery.
+        var index=Site.Atlas.class.getDeclaredMethod("index");index.setAccessible(true);index.invoke(watch.chart);
+        ok(watch.chart.atChunk(place.x()>>4,place.z()>>4)==place,"market in chart index");
         int key=place.key();
         watch.court.map.sites.put(key,new Justice.Place(key,3,place.x(),place.z(),place.label()));
         watch.court.map.radii.put(key,48);watch.court.map.established.add(key);
@@ -62,6 +65,9 @@ final class BoroughChecks {
             w.setBlock(at.below(),Blocks.GRASS_BLOCK.defaultBlockState(),Masonry.FLAGS);
             ok((boolean)write.invoke(feature,w,place,at.getX(),at.getZ(),column,city.palette),"write "+at);
         }
+        var belowCanopy=place.at(-2,1,0);
+        ok(belowCanopy.equals(Frontier.ground(w,belowCanopy.getX(),belowCanopy.getZ())),"scout walks under the well roof");
+        ok(Frontier.ground(w,place.x(),place.z())==null,"no roof spawn over water");
         var state=watch.landmarks.inspect(place);
         ok(state.valid()&&state.houses()==city.homes.size()&&state.posts()==city.posts.size(),"built house checks "+state);
         for(var shop:city.shops){
@@ -97,6 +103,7 @@ final class BoroughChecks {
         ok(prior.improved.get(key)==63,"all completed bills persisted");
         System.out.println("CHECK real rotated 16-home village, counters, public depot, edited road protection and six paid upgrades");
         border(w,f);
+        new StreetLifeChecks(watch,place,w.players().get(0)).verify();
     }
 
     static void border(ServerLevel w,Frontier f){

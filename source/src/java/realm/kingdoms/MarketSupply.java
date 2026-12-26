@@ -84,7 +84,7 @@ final class MarketSupply {
         throw new IllegalStateException("Unknown cargo");
     }
     static boolean licensed(Court court,UUID id,Shop shop){
-        if(shop.services==0)return false;
+        if(shop.services==0||shop.post.startsWith("caravan/"))return false;
         var person=court.watch.book.people.get(id);
         if(person!=null)return person.living()&&person.site==shop.site&&
             person.dutyUntil<=court.time()&&person.adult<=court.time();

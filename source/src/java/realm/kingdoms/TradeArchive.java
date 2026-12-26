@@ -210,7 +210,7 @@ final class TradeArchive {
             int size=count(in,MAX_BYTES);
             if(size!=in.available()-4)throw new IOException("Invalid freight manifest");
             var rawNetwork=com.google.gson.JsonParser.parseString(new String(in.readNBytes(size),StandardCharsets.UTF_8));
-            BookIO.object(rawNetwork,"next","towns","wagons","docks","delivered","returned","losses");
+            BookIO.object(rawNetwork,"next","towns","wagons","visits","docks","delivered","returned","losses","lostUnits");
             b.network=BookIO.JSON.fromJson(rawNetwork,TradeNetwork.class);
             b.network.validate(b.stock,b.clock);
         }

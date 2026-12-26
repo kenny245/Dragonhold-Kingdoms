@@ -45,18 +45,18 @@ final class People {
         transient Temper traits;
         Temper traits(){if(traits==null)traits=new Temper(id);return traits;}
         float health;
-        transient boolean present;
+        transient boolean present,distant;
 
         boolean living(){return died<0;}
         boolean current(long ticket){return living()&&present&&epoch==ticket;}
         long arrive(){
             if(!living()||present)return 0;
-            present=true;
+            present=true;distant=false;
             return ++epoch;
         }
         boolean leave(long ticket){
             if(!current(ticket))return false;
-            present=false;
+            present=false;distant=false;
             return true;
         }
     }

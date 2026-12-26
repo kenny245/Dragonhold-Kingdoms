@@ -84,11 +84,11 @@
     "variant": "A"
   },
   {
-    "blocks": 9072,
+    "blocks": 9075,
     "columns": 5821,
     "files": {
-      "4-1-B.dki": "083ebf3c10ac327f488e92c4d0f4595000f668c4260cb70b395f2299528fb463",
-      "4-1-B.dks": "0ba548c72b3678a55d145dab1e7e100de8f5f6d70889a5795d2225ff0863d445"
+      "4-1-B.dki": "117e1416b612de884c925d70cc4013b53ac8db7ab7729ba37f6bbd56e10072b0",
+      "4-1-B.dks": "d243c884a2bea8021cbedc8f49d6943811687235c038056934f7ea4b95417da0"
     },
     "house": 4,
     "markers": {
@@ -105,7 +105,7 @@
       "upgrade": 92
     },
     "site": "village",
-    "states": 140,
+    "states": 139,
     "tiles": 33,
     "variant": "B"
   },
@@ -135,11 +135,11 @@
     "variant": "A"
   },
   {
-    "blocks": 7346,
+    "blocks": 7349,
     "columns": 3717,
     "files": {
-      "4-2-B.dki": "72b16e909c610f7f6592c04927e8e52bd4332637062568f9a6fa3150d6b1cfe2",
-      "4-2-B.dks": "a2e03ec1c4c7c9948f7fd2396c8673a9619326f747fd4d5f91594a4c90818afe"
+      "4-2-B.dki": "2a75f0942b4418f3fc9bf0474fbf94585a13c483b4f5ace5d0db63a70b894c47",
+      "4-2-B.dks": "98669a63882782e37d4a25e640ff6885c1b49ba5923d1273d7da355b9d576724"
     },
     "house": 4,
     "markers": {
@@ -156,7 +156,7 @@
       "upgrade": 77
     },
     "site": "keep",
-    "states": 138,
+    "states": 137,
     "tiles": 16,
     "variant": "B"
   }

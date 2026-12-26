@@ -226,7 +226,13 @@ public final class Provision {
                 for(int cz=(t.z-32)>>4;cz<=((t.z+32)>>4);cz++)
                     if(f.world.getChunkSource().getChunkNow(cx,cz)!=null){occupied=true;break;}
             t.work.unsafe=f.watch.court.stopped(t)||f.watch.court.response.sealed(district);
-            t.work.present=occupied||t.work.unsafe||f.watch.book.people.at(district).stream().anyMatch(p->p.present);
+            var locals=f.watch.book.people.at(district);
+            boolean active=locals.stream().anyMatch(p->p.present&&!p.distant);
+            // A distant but still entity-ticking district can lease the shift to
+            // TownWork. Harvest.mayProduce fences off the same watch on return.
+            boolean resting=!active&&locals.stream().anyMatch(p->p.present&&p.distant)&&
+                !f.near(new BlockPos(t.x,t.base,t.z),MarketLife.RULES.sleepRadius()+32);
+            t.work.present=t.work.unsafe||active||occupied&&!resting;
         }
         for(var r:f.sim.realms)if(r.outfarm.commissioned()){
             var bay=r.warehouse.primary();
@@ -311,7 +317,7 @@ public final class Provision {
      * ration for a distant patrol, caravan or army expedition. */
     static boolean dutyRation(Watch w,Human h){
         var f=w.frontier;
-        if(f==null||(!h.guard()&&!h.crew())||h.sortie||h.journey!=0||h.carriage!=0||
+        if(f==null||(!h.guard()&&!h.crew())||h.sortie||h.journey!=0||h.carriage!=0||h.freight!=0||
             h.campaign!=0||h.convoy!=0||h.order.job!=GuardOrder.Job.POST||
             !h.getInventory().canAddItem(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.BREAD)))return false;
         if(h.guard()&&(f.field.away(h)||f.field.detached(h.slot)||h.slot<0&&!h.resident()))return false;

@@ -1,5 +1,7 @@
 # 龙冠诸国 · 众生
 
+**1.4.0 开发版 · Forge 1.20.1**　[地区贸易](docs/dev/MARKETS-1.4.0.md) · [七国市集](docs/dev/BOROUGHS-1.4.0.md) · [游商与居民作息](docs/dev/MARKET-LIFE-1.4.0.md) · [构建与检查](source/README.md)。建议使用独立实例和新世界体验市集。下方正式下载链接仍指向 1.3.10。
+
 简体中文 · [English](README.en.md) · [1.3.10 下载](https://github.com/kenny245/Dragonhold-Kingdoms/releases/tag/v1.3.10) · [文档索引](docs/README.md) · [校验清单](SHA256SUMS) · [反馈问题](https://github.com/kenny245/Dragonhold-Kingdoms/issues) · [MIT + NO CLAUDE · MITNC-1.0](LICENSE)
 
 **早上收你粗铁的那位工具匠，傍晚会去哪里？**

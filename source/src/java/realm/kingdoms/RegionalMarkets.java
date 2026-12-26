@@ -26,6 +26,17 @@ final class RegionalMarkets {
             if(origin>7)return null;
             industry=profile(origin,site%3);
             hands=site%3==0?24:site%3==1?14:11;
+            for(var s:c.watch.chart.sites)if(s.key()==site&&MarketLife.borough(s)){
+                // The unvisited charter has a finite roster. After first arrival
+                // count actual adult workers, excluding hired-out and farm crews.
+                hands=CityPlan.of(s).homes.size();
+                if((c.watch.book.visited()&(1L<<site))!=0){
+                    hands=0;
+                    for(var p:c.watch.book.people.at(site))if(p.living()&&p.adult<=c.time()&&
+                        p.dutyUntil<=c.time()&&p.sentUntil<=c.time()&&!p.source.startsWith("outfarm/"))hands++;
+                }
+                break;
+            }
         }else{
             var f=c.watch.frontier;
             var t=f==null?null:f.sim.town(site-Justice.FRONTIER);
@@ -34,7 +45,7 @@ final class RegionalMarkets {
             hands=t.residents;
         }
         var t=b.network.admit(b.stock,site,origin,place.house(),place.x(),place.z(),industry,hands);
-        if(t.day<0)b.network.produce(b.stock,t,b.clock/20,open(c,t),goods);
+        if(t.day<0)b.network.produce(b.stock,t,t.workDay(b.clock),open(c,t),goods);
         return t;
     }
     private static boolean open(Court c,Town t){
@@ -60,15 +71,23 @@ final class RegionalMarkets {
     // Visible public stock affects prices, but never counts as a keeper's saleable stack.
     static Map<String,Integer> inventory(Court c,TradeBook b,Town town){
         var counts=b.network.inventory(b.stock,town);
+        publicCounts(c,town,counts);
+        return counts;
+    }
+    private static void publicCounts(Court c,Town town,Map<String,Integer> counts){
         var f=c.watch.frontier;
         var owner=f==null?null:Provision.owner(f,town.site);
         if(owner!=null)for(var bay:owner.warehouse.bays)if(!bay.broken&&bay.site==town.site&&!f.deposits.held(bay.at)){
-            for(var p:CONFIG.products()){
-                int n=owner.warehouse.available(owner,bay,p.slot());
+            for(int slot:Warehouse.BAYS){
+                var p=BY_SLOT.get(slot);if(p==null)continue;
+                int n=owner.warehouse.available(owner,bay,slot);
                 if(n>0)counts.merge(p.item(),n,Integer::sum);
             }
+            for(var e:bay.merchandise.entrySet()){
+                var p=BY_SLOT.get(e.getKey());
+                if(p!=null)counts.merge(p.item(),e.getValue(),Integer::sum);
+            }
         }
-        return counts;
     }
     record Board(Town town,Map<String,Integer> counts,List<Product> products){
         int count(Product p){return counts.getOrDefault(p.item(),0);}
@@ -110,17 +129,31 @@ final class RegionalMarkets {
             var town=enrol(c,b,place.key(),goods);
             if(town==null)continue;
             boolean active=open(c,town);
-            net.produce(stock,town,turn/20,active,goods);
+            net.produce(stock,town,town.workDay(turn),active,goods);
             if(active)open.add(town);
         }
         open.sort(Comparator.comparingInt(t->t.site));
         var accessible=new HashSet<>(open);
+        for(var v:List.copyOf(net.visits.values())){
+            var w=v.trip;
+            var source=net.towns.get(w.from);var destination=net.towns.get(w.to);
+            if(!v.returning&&(w.health==0||turn>=v.until||w.buyer!=destination.owner||!accessible.contains(destination)||
+                !permitted(c,source,destination)||!Delight.active(w.product()))&&
+                !MarketSupply.disputed(b,source.merchant,stock.traders.get(source.merchant))){
+                net.close(stock,v,turn);
+                if(w.health==0)source.merchant=null;
+            }
+            if(v.returning&&turn>=v.home)net.returnHome(stock,v);
+        }
         for(var wagon:List.copyOf(net.wagons)){
             var a=net.towns.get(wagon.from);var z=net.towns.get(wagon.to);
-            net.advance(stock,wagon,turn,accessible.contains(a)&&accessible.contains(z)&&permitted(c,a,z)
-                &&Delight.active(wagon.product()));
+            if(net.advance(stock,wagon,turn,accessible.contains(a)&&accessible.contains(z)&&permitted(c,a,z)
+                &&Delight.active(wagon.product())))net.present(stock,wagon,turn);
         }
-        for(var town:open)totals.put(town.site,new HashMap<>(stock.shops.get(town.site).goods));
+        for(var town:open){
+            var counts=new HashMap<>(stock.shops.get(town.site).goods);
+            publicCounts(c,town,counts);totals.put(town.site,counts);
+        }
         // One scan over all traders per watch, never one per destination.
         for(var shop:stock.traders.values()){
             var counts=totals.get(shop.site);
@@ -136,7 +169,8 @@ final class RegionalMarkets {
             shop.stocked=true;
         }
         int sent=0;
-        for(var t:open){
+        for(int i=0;i<open.size();i++){
+            var t=open.get(Math.floorMod(i+turn/4,open.size()));
             if(c.watch.frontier!=null)order(c.watch.frontier,b,t,goods,turn);
             if(sent>=3||(t.site+turn)%4!=0||net.serving(t.site))continue;
             var neighbours=open.stream().filter(to->to!=t&&!net.serving(to.site)&&permitted(c,t,to))

@@ -65,6 +65,18 @@ public final class MarketGoods {
     static final Map<String,Product> BY_ITEM;
     static final Map<Integer,Product> BY_SLOT;
     static final Map<String,Line> LINES;
+    static final Map<String,Integer> STAGE;
+    static final int LAST_STAGE;
+    private static int stage(Product p,Map<String,Integer> levels,Set<String> path){
+        Integer known=levels.get(p.item);
+        if(known!=null)return known;
+        if(!path.add(p.item))throw new IllegalArgumentException("Cyclic market recipe "+p.item);
+        int level=0;
+        for(String ingredient:p.inputs.keySet())
+            level=Math.max(level,1+stage(BY_ITEM.get(ingredient),levels,path));
+        path.remove(p.item);levels.put(p.item,level);
+        return level;
+    }
     static {
         try(var in=new InputStreamReader(Objects.requireNonNull(MarketGoods.class.getResourceAsStream(
                 "/data/dragonkingdoms/market/goods.json")),UTF_8)){
@@ -93,6 +105,9 @@ public final class MarketGoods {
         for(var i:Industry.values())Objects.requireNonNull(CONFIG.demand.get(i));
         for(var a:CONFIG.towns)if(a.length!=3)throw new IllegalArgumentException("Incomplete industry table");
         BY_ITEM=Collections.unmodifiableMap(items);BY_SLOT=Map.copyOf(slots);LINES=Map.copyOf(lines);
+        var levels=new HashMap<String,Integer>();
+        for(var product:items.values())stage(product,levels,new HashSet<>());
+        STAGE=Map.copyOf(levels);LAST_STAGE=Collections.max(levels.values());
     }
     static Industry profile(int house,int type){return CONFIG.towns[house][type];}
     public static boolean specialty(Line line,Industry industry,int origin){

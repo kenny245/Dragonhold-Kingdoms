@@ -47,6 +47,7 @@ public record StatusNote(Code code,int a,int b,int c,int d,String legacy) {
         DELAY_DEEP_WATER, DELAY_NO_GROUND, DELAY_PRIVATE_PLOT,
         ROAD_DRAGON, ROAD_OBSTRUCTED, ROAD_PRIVATE, ROAD_UNCERTAIN, ROAD_TERRAIN, ROAD_UNLOADED,
         MINING, TIMBER_MASONRY, AGRICULTURE, FISHERY_RIVER, FRONTIER_GARRISON, DEPOT_CORE, DEPOT_MINERALS, DEPOT_TIMBER, DEPOT_MASONRY, DEPOT_FOOD, DEPOT_KITCHEN, MARKET_FREIGHT, MARKET_DELAY, MARKET_LOCAL, MARKET_DEMAND,
+        CARAVAN_TRAVEL, CARAVAN_SELL, CARAVAN_RETURN, CARAVAN_FACTOR, CARAVAN_PORTER, STALL_TRADING, SQUARE_VISIT,
         // Legacy fallback solely for unknown persisted text from pre-1.3.9 saves
         LEGACY_TEXT
     }
@@ -222,6 +223,13 @@ public record StatusNote(Code code,int a,int b,int c,int d,String legacy) {
             case MARKET_DELAY->"商队正等候道路恢复通行";
             case MARKET_LOCAL->"本地特产";
             case MARKET_DEMAND->"本地紧缺";
+            case CARAVAN_TRAVEL->"我在押送这批货，到市集再开箱。";
+            case CARAVAN_SELL->"这批货刚从邻镇运来，可以看看货单。";
+            case CARAVAN_RETURN->"货款已经交清，我们正在返程。";
+            case CARAVAN_FACTOR->"游商";
+            case CARAVAN_PORTER->"脚夫";
+            case STALL_TRADING->"今天轮到我看摊，傍晚就收市。";
+            case SQUARE_VISIT->"我正要去广场和邻居碰面。";
             case LEGACY_TEXT->legacy==null?"":legacy;
         };
     }
@@ -351,6 +359,13 @@ public record StatusNote(Code code,int a,int b,int c,int d,String legacy) {
             case MARKET_DELAY->english?"Caravan waiting for a clear road":"商队正等候道路恢复通行";
             case MARKET_LOCAL->english?"Local specialty":"本地特产";
             case MARKET_DEMAND->english?"Local demand":"本地紧缺";
+            case CARAVAN_TRAVEL->english?"I am guarding this load. We trade at the next market.":"我在押送这批货，到市集再开箱。";
+            case CARAVAN_SELL->english?"This load just arrived from a nearby town. Have a look.":"这批货刚从邻镇运来，可以看看货单。";
+            case CARAVAN_RETURN->english?"The accounts are settled. We are heading home.":"货款已经交清，我们正在返程。";
+            case CARAVAN_FACTOR->english?"Traveling merchant":"游商";
+            case CARAVAN_PORTER->english?"Porter":"脚夫";
+            case STALL_TRADING->english?"I am tending the stall until dusk.":"今天轮到我看摊，傍晚就收市。";
+            case SQUARE_VISIT->english?"I am meeting the neighbours in the square.":"我正要去广场和邻居碰面。";
             case LEGACY_TEXT->legacy==null?"":legacy;
         };
     }

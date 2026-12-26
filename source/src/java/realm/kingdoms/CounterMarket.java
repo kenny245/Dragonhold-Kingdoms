@@ -72,7 +72,7 @@ final class CounterMarket {
         if(!direct&&!Watch.loaded(world,pos,0))return DISTANCE;
         if(c==null||c.merchant()==null)return CLOSED;
         var seller=c.merchant();
-        if(seller instanceof Human h&&(!h.resident()||h.guard()||court.map.residence(h)<0))return CLOSED;
+        if(seller instanceof Human h&&h.freight==0&&(!h.resident()||h.guard()||court.map.residence(h)<0))return CLOSED;
         if(!reachable(p,pos,c,direct)||direct&&!p.hasLineOfSight(seller))return DISTANCE;
         if(direct&&!c.equals(Counters.personal(court,seller)))return CHANGED;
         if(seller.level()!=world||seller.isRemoved()||!seller.isAlive()||
@@ -196,20 +196,27 @@ final class CounterMarket {
         var ready=book.recover(p,court);
         if(ready!=OK)return new Result(ready,null);
         var keeperId=counter.merchant().getUUID();
-        // A chart certifies a service, not a transfer of ownership. Only
-        // a rostered household or lease may pass stock to a successor.
-        String post=counter.posting()!=null?"posted/"+keeperId:
-            Scriptorium.profile(counter.merchant())!=null?Life.shop(counter.merchant()):"keeper/"+keeperId;
-        if(!book.admit(keeperId,post,counter.site(),counter.stall(),counter.origin(),counter.services()))return new Result(FROZEN,null);
-        MarketSupply.licence(book,counter);
+        TradeNetwork.Wagon freight=null;
+        if(counter.merchant() instanceof Human carrier&&carrier.freight!=0){
+            var visit=book.network.visits.get(carrier.tradeOrigin);
+            if(visit==null||visit.returning||visit.trip.id!=carrier.freight)return new Result(CLOSED,null);
+            freight=visit.trip;
+        }else{
+            String post=counter.posting()!=null?"posted/"+keeperId:
+                Scriptorium.profile(counter.merchant())!=null?Life.shop(counter.merchant()):"keeper/"+keeperId;
+            if(!book.admit(keeperId,post,counter.site(),counter.stall(),counter.origin(),counter.services()))return new Result(FROZEN,null);
+            MarketSupply.licence(book,counter);
+        }
         var tray=new Tray(p);long funds=tray.total(),turn=book.turn(world);
         var policy=Counters.policy(p,counter.owner());
         var profile=profile(p,counter,court,policy);
         int origin=counter.origin(),site=counter.site(),services=counter.services();
         var shelves=new ArrayList<Stockroom.Shelf>();
         var rows=new ArrayList<TradeView.Row>();
-        var market=RegionalMarkets.board(court,book,counter,true);
-        for(var line:market.lines(lines(site,origin,turn),services)){
+        var market=RegionalMarkets.board(court,book,counter,freight==null);
+        var catalogue=freight==null?market.lines(lines(site,origin,turn),services):
+            List.of(Goods.get(origin,freight.product().id(true)));
+        for(var line:catalogue){
             if(!Goods.offered(line,services,site,origin))continue;
             var offer=book.stock.quote(site,counter.stall(),counter.merchant().getUUID(),origin,line,turn,shortage(counter.site(),counter.owner(),counter.merchant().getUUID()),
                 line.kind()==Goods.Kind.ORDER?distance(origin):0);
@@ -220,6 +227,8 @@ final class CounterMarket {
         List<TradeView.Route> news=(services&(FARM|GUILD|INN|BOOKS|Goods.CARTOGRAPHER|Goods.LIBRARIAN|Goods.SCRIBE))!=0?routes(p,turn):List.of();
         if(!book.saveOrders())return new Result(FROZEN,null);
         String keeper=counter.merchant().getName().getString();
+        if(freight!=null)keeper=Life.name(counter.merchant())+" · "+
+            StatusNote.of(StatusNote.Code.CARAVAN_FACTOR).render(!p.getLanguage().startsWith("zh"));
         if(keeper.length()>64)keeper=keeper.substring(0,63)+"…";
         var report=new TradeView(session,token(),opening,site,label,keeper,counter.owner(),origin,services,turn,funds,tray.excluded(),
             profile.score,profile.discount,policy.tariffBasisPoints(),message,missing,rows,news,

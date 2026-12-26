@@ -1,4 +1,6 @@
 {
+  "dragonkingdoms.market.factor": "Traveling merchant",
+  "dragonkingdoms.market.porter": "Porter",
   "dragonkingdoms.mail.kind.austerity": "Tight reserves",
   "dragonkingdoms.mail.text.austerity": "Reserves are low. New automatic charters and higher upgrades will resume when stocks recover. Check the treasury for details.",
   "dragonkingdoms.mail.kind.shortage": "Food shortage",

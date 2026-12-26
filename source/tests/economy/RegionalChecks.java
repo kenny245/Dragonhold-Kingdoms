@@ -80,8 +80,22 @@ public final class RegionalChecks {
             network.produce(world,t,0,true,CONFIG.products());
             board.put(t.site,network.inventory(world,t));
         }
+        var first=network.admit(world,129,3,3,0,0,AGRICULTURE,0);
+        ok(!network.produce(world,first,1,false,CONFIG.products())&&first.day==-1&&first.worked==0,"empty arrival");
+        network.admit(world,129,3,3,0,0,AGRICULTURE,16);
+        ok(network.produce(world,first,1,true,CONFIG.products())&&first.worked>0&&
+            !network.produce(world,first,1,true,CONFIG.products()),"first staffed day exactly once");
+        var inn=new UUID(104,103);
+        ok(world.admit(inn,"home/test",129,1,3,Goods.INN|Goods.BUTCHER),"food venue");
+        var goods=world.traders.get(inn);
+        network.counter(world,first,goods,CONFIG.products(),network.inventory(world,first));
+        long stocked=CONFIG.products().stream().filter(p1->p1.optional()&&p1.role().equals("meal")&&
+            goods.count(p1.item())>=p1.lot()).count();
+        ok(stocked>0,"tavern must actually stock a cooked dish");
+        System.out.println("Prepared Farmer's Delight dishes ready for sale="+stocked);
         int opportunities=0;
-        for(var t:network.towns.values())if(network.best(world,t,new ArrayList<>(network.towns.values()),
+        var settled=network.towns.values().stream().filter(s->s.site<128).toList();
+        for(var t:settled)if(network.best(world,t,settled,
                 CONFIG.products(),board,h->h!=t.owner)!=null)opportunities++;
         ok(opportunities>=7,"unassisted trade after the first production cycle");
         System.out.println("Regional markets PASS: "+cases+" price cases, "+opportunities+" spontaneous routes, paid delivery, blockade and escrow");

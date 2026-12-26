@@ -1,4 +1,6 @@
 {
+  "dragonkingdoms.market.factor": "游商",
+  "dragonkingdoms.market.porter": "脚夫",
   "dragonkingdoms.mail.kind.austerity": "王库吃紧",
   "dragonkingdoms.mail.text.austerity": "物资低于安全储备，自动开拓和高阶建设暂缓。请在王库查看缺口。储备恢复后会自动复工。",
   "dragonkingdoms.mail.kind.shortage": "王国缺粮",

@@ -1,0 +1,224 @@
+package realm.kingdoms;
+
+import java.nio.file.*;
+import java.util.*;
+import java.util.concurrent.CompletableFuture;
+import com.mojang.blaze3d.platform.InputConstants;
+import net.minecraft.client.*;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Difficulty;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.*;
+import net.minecraft.world.level.levelgen.WorldOptions;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
+import net.minecraft.world.phys.EntityHitResult;
+import net.minecraftforge.api.distmarker.Dist;
+import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.eventbus.api.SubscribeEvent;
+import net.minecraftforge.fml.common.Mod;
+import realm.kingdoms.client.TradeScreen;
+
+/** Only loaded from the private test JAR. No OS input, player profile or previous save. */
+@Mod.EventBusSubscriber(modid=Kingdoms.ID,value=Dist.CLIENT)
+public final class MarketVisit {
+    private static final Minecraft MC=Minecraft.getInstance();
+    private static final Path DIR=Path.of(System.getProperty("dk.sandbox"));
+    private static int phase,ticks,frames,ready;
+    private static volatile int trader;
+    private static MarketGoods.Product order;
+    private static long expected;
+    private static volatile Site town;
+    private static boolean ended;
+    private static CompletableFuture<Void> task;
+    private static final long[] samples=new long[400];
+    private static long started,first;
+    private static volatile int count=-1;
+    private static void info(String s){System.out.println("DK140 "+s);System.out.flush();}
+    private static void ok(boolean b,String message){if(!b)throw new AssertionError(message);}
+    private static void next(int n){phase=n;ticks=0;ready=frames+4;info("stage "+n);}
+    private static void shot(String label)throws Exception{
+        try(var img=Screenshot.takeScreenshot(MC.getMainRenderTarget())){img.writeToFile(DIR.resolve(label+".png"));}
+    }
+    private static void server(java.util.function.Consumer<ServerPlayer> action){
+        var s=MC.getSingleplayerServer();
+        task=s.submit(()->{action.accept(s.getPlayerList().getPlayers().get(0));return null;});
+    }
+    private static void finish(boolean success){
+        ended=true;
+        if(MC.level!=null){MC.level.disconnect();MC.clearLevel();}
+        info(success?"PASS":"FAIL");MC.stop();
+    }
+    private static void key(int code){
+        var s=MC.screen;s.keyPressed(code,0,0);s.keyReleased(code,0,0);
+    }
+    private static void go(ServerPlayer p,BlockPos spot,float yaw,float pitch,boolean fly){
+        var a=p.getAbilities();a.mayfly=true;a.flying=fly;p.onUpdateAbilities();
+        p.fallDistance=0;
+        p.teleportTo(p.serverLevel(),spot.getX()+.5,spot.getY()+.02,spot.getZ()+.5,yaw,pitch);
+    }
+    private static void find(ServerPlayer p){
+        var w=Watch.running(p.serverLevel());var s=town;
+        ok(w!=null&&w.court!=null&&w.frontier!=null&&w.chart.continent,"active new continent");
+        var plan=CityPlan.of(s);
+        int staff=0;
+        Human seller=null;BlockPos front=null;
+        for(var mark:plan.shops){
+            var desk=mark.block(s);var feet=mark.feet(s);
+            var counter=Counters.findResident(w,desk);
+            if(counter==null||!(counter.merchant() instanceof Human h))continue;
+            staff++;
+            if(mark.id().equals("stall_supper")){seller=h;front=desk.offset(desk.subtract(feet));}
+        }
+        var status=w.landmarks.inspect(s);
+        info("real district="+s.label()+" homes="+status.houses()+" live residents="+w.book.people.at(s.key()).stream().filter(person->person.present).count()+
+            " stalls="+staff+" guards="+w.active.size()+" paths="+w.streets.paths);
+        ok(status.valid()&&staff>=3&&seller!=null,"staffed food counter");
+        trader=seller.getId();
+        double dx=seller.getX()-front.getX()-.5,dz=seller.getZ()-front.getZ()-.5;
+        go(p,front,(float)Math.toDegrees(Math.atan2(-dx,dz)),3,false);
+        p.getInventory().setItem(10,new ItemStack(Mint.coin(Wallet.SILVER),5));
+        info("counter seller="+seller.getUUID()+" at "+seller.position()+" customer="+p.position());
+    }
+    @SubscribeEvent public static void rendered(TickEvent.RenderTickEvent e){
+        if(e.phase==TickEvent.Phase.END)frames++;
+    }
+    @SubscribeEvent public static void serverTime(TickEvent.ServerTickEvent e){
+        if(count<0||count>=samples.length)return;
+        if(e.phase==TickEvent.Phase.START){started=System.nanoTime();if(count==0)first=started;return;}
+        if(started==0)return;
+        samples[count++]=System.nanoTime()-started;
+        if(count==samples.length){
+            long span=started-first;Arrays.sort(samples);
+            info(String.format(Locale.ROOT,"sample ticks=%d TPS=%.2f p50=%.3fms p95=%.3fms max=%.3fms",
+                count,(count-1)*1e9/span,samples[200]/1e6,samples[380]/1e6,samples[399]/1e6));
+        }
+        started=0;
+    }
+    @SubscribeEvent public static void tick(TickEvent.ClientTickEvent e){
+        if(e.phase!=TickEvent.Phase.END||ended)return;
+        try{
+            ok(MC.gameDirectory.toPath().toAbsolutePath().normalize().equals(DIR)&&
+                DIR.getParent().getFileName().toString().equals("market-visits")&&
+                Files.isRegularFile(DIR.resolve("sandbox")),"private test fixture only");
+            if(frames<ready)return;
+            ++ticks;
+            if(ticks%360==0)info("waiting stage="+phase+" ticks="+ticks+" screen="+MC.screen+" overlay="+MC.getOverlay());
+            if(ticks>(phase==1?5800:phase==2?2100:phase==5||phase==10?160:950)){
+                shot("blocked");throw new IllegalStateException("timeout "+phase+" "+MC.screen);
+            }
+            if(MC.getOverlay()!=null)return;
+            if(task!=null){if(!task.isDone())return;task.join();task=null;}
+            if(phase==0&&MC.screen instanceof TitleScreen&&ticks>14){
+                ok(Delight.loaded()==Boolean.getBoolean("dk.delight"),"optional environment");
+                var rules=new GameRules();
+                rules.getRule(GameRules.RULE_DAYLIGHT).set(false,null);
+                rules.getRule(GameRules.RULE_WEATHER_CYCLE).set(false,null);
+                var settings=new LevelSettings("Markets",GameType.SURVIVAL,false,Difficulty.NORMAL,true,rules,WorldDataConfiguration.DEFAULT);
+                next(1);
+                MC.createWorldOpenFlows().createFreshLevel("Markets",settings,new WorldOptions(Crown.NORTHWIND,true,false),
+                    WorldPresets::createNormalWorldDimensions);
+                return;
+            }
+            if(MC.player==null||MC.level==null)return;
+            if(phase==1&&ticks>80&&MC.screen==null&&Gazette.client!=null){
+                MC.options.hideGui=true;
+                server(p->{
+                    var watch=Watch.running(p.serverLevel());
+                    town=watch.chart.sites.stream().filter(s->s.house()==3&&s.type()==1).findFirst().orElseThrow();
+                    ok(town.variant()==2&&town.districts(),"new village variant B");
+                    p.serverLevel().setDayTime(3400);
+                    info("new world "+town+" FD="+Delight.loaded());
+                    go(p,town.at(0,34,36),180+90*town.turn(),38,true);
+                });next(2);
+            }else if(phase==2&&MC.screen==null&&ticks>350){
+                server(p->go(p,town.at(-23,43,49),205+90*town.turn(),37,true));next(20);
+            }else if(phase==20&&ticks>50){
+                shot("01-town");
+                server(p->go(p,town.at(-10,9,14),215+90*town.turn(),23,true));next(3);
+            }else if(phase==3&&ticks>100){
+                shot("02-square");count=0;next(4);
+            }else if(phase==4&&count>=samples.length){
+                MC.options.hideGui=false;server(MarketVisit::find);next(5);
+            }else if(phase==5&&ticks>40&&MC.screen==null){
+                var h=MC.level.getEntity(trader);
+                if(h==null||MC.player.distanceToSqr(h)>36)return;
+                if(ticks==41)info("aim distance="+MC.player.distanceTo(h)+" target="+MC.hitResult);
+                if(!(MC.hitResult instanceof EntityHitResult hit)||hit.getEntity()!=h)return;
+                shot("03-stall");MC.gameMode.interact(MC.player,h,InteractionHand.MAIN_HAND);next(6);
+            }else if(phase==6&&ticks>10&&MC.screen instanceof TradeScreen){
+                var field=TradeScreen.class.getDeclaredField("report");field.setAccessible(true);
+                var view=(TradeView)field.get(MC.screen);
+                long optional=view.rows().stream().filter(r->r.id().startsWith("ask_fd_")).count();
+                var stocked=view.rows().stream().filter(r->r.id().startsWith("ask_fd_")&&r.left()>0).count();
+                long available=view.rows().stream().filter(r->r.id().startsWith("ask_")&&r.left()>0).count();
+                info("trade rows="+view.rows().size()+" FD="+optional+" stocked FD="+stocked+" stocked total="+available+" industry="+view.industry());
+                ok(available>=5&&(!Delight.loaded()||stocked>0),"usable first-day stock");
+                ok(view.industry()==MarketGoods.Industry.AGRICULTURE&&optional==(Delight.loaded()?16:0),"food catalogue");
+                shot("04-trade");
+                int index=0;
+                for(var row:view.rows()){
+                    var line=Goods.get(view.origin(),row.id());
+                    if(line.kind()!=Goods.Kind.BUY)continue;
+                    var product=MarketGoods.product(line);
+                    if(product!=null&&row.reason()==TradeStatus.OK&&(Delight.loaded()?product.role().equals("meal"):
+                        product.group()==MarketGoods.Group.FOOD)){
+                        order=product;expected=view.wallet()-row.unit();break;
+                    }
+                    index++;
+                }
+                ok(order!=null,"a prepared food must be in stock");
+                for(int k=0;k<index;k++)key(264);
+                next(21);
+            }else if(phase==21&&ticks>12&&MC.screen instanceof TradeScreen){
+                shot("04b-cuisine");key(257);key(257);next(22);
+            }else if(phase==22&&ticks>16&&MC.screen instanceof TradeScreen){
+                var field=TradeScreen.class.getDeclaredField("report");field.setAccessible(true);
+                var view=(TradeView)field.get(MC.screen);
+                if(view.status()==TradeStatus.OK)return;
+                ok(view.status()==TradeStatus.BOUGHT&&view.wallet()==expected,"food receipt "+view.status());
+                info("purchase "+order.item()+" amount="+order.lot()+" cash after="+expected);
+                server(p->ok(p.getInventory().countItem(Delight.item(order))==order.lot()&&
+                    new Tray(p).total()==expected,"server-side player inventory and money"));
+                shot("04c-paid");key(84);next(7);
+            }else if(phase==7&&ticks>10&&talk()){
+                shot("05-conversation");key(51);next(8);
+            }else if(phase==8&&ticks>9&&talk()){
+                key(50);next(9);
+            }else if(phase==9&&ticks>24&&talk()){
+                shot("06-greeting");
+                server(p->{
+                    var h=(Human)p.serverLevel().getEntity(trader);
+                    ok(h!=null&&h.person.memory.find(p.getUUID())!=null,"server greeting remembered");
+                    info("greeting at "+h.person.id+" remembered");
+                });
+                MC.screen.onClose();next(10);
+            }else if(phase==10&&ticks>14&&MC.screen==null){
+                if(!(MC.hitResult instanceof EntityHitResult hit)||hit.getEntity().getId()!=trader)return;
+                KeyMapping.click(InputConstants.Type.KEYSYM.getOrCreate(75));next(11);
+            }else if(phase==11&&ticks>15&&talk()){
+                shot("07-inspect");info("direct K conversation passed");MC.screen.onClose();next(12);
+            }else if(phase==12&&ticks>10){
+                MC.options.hideGui=true;
+                server(p->{p.serverLevel().setDayTime(5900);go(p,town.at(9,6,11),141+90*town.turn(),19,true);});next(13);
+            }else if(phase==13&&ticks>290){
+                shot("08-noon");
+                server(p->{
+                    var watch=Watch.running(p.serverLevel());
+                    var people=watch.book.people.at(town.key());
+                    long near=people.stream().filter(x->p.serverLevel().getEntity(x.id) instanceof Human h&&
+                        town.at(0,1,0).distToCenterSqr(h.position())<13*13).count();
+                    info("noon at market="+near+"/"+people.stream().filter(x->x.present).count());ok(near>=7,"active square");
+                });next(14);
+            }else if(phase==14&&ticks>15)finish(true);
+        }catch(Throwable error){
+            error.printStackTrace();
+            info("error "+phase+" "+error);
+            try{shot("failure");}catch(Exception ignored){}
+            finish(false);
+        }
+    }
+    static boolean talk(){return MC.screen!=null&&MC.screen.getClass().getSimpleName().equals("Conversation");}
+}

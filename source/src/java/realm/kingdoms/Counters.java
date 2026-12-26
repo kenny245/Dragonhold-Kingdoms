@@ -111,6 +111,7 @@ public final class Counters {
     /** Trade follows the registered person. Public services still require
      * their actual facilities. A missing counter never disables a profession. */
     static Counter personal(Court court,LivingEntity seller){
+        if(seller instanceof Human h&&h.freight!=0)return court.watch.caravans.counter(h);
         int key=court.map.residence(seller);
         if(key<0||seller.isBaby()||seller instanceof Villager v&&v.isTrading())return null;
         var w=court.watch;
@@ -205,6 +206,7 @@ public final class Counters {
             if(!intact)return null;
             var stand=mark.feet(site);
             var owner=standReady(w,stand)?staff(w,site,plan.city,mark):null;
+            if(!MarketLife.trading(w,mark,stand,owner))owner=null;
             var guest=plan.city.first("guest");var pad=plan.city.first("paddock");
             int capability=service(mark.profile());
             if(site.type()==0&&w.frontier!=null){
@@ -248,7 +250,7 @@ public final class Counters {
         if(h.person==null||h.person.site<3||h.person.site>=Justice.FRONTIER)return null;
         for(var site:w.chart.sites)if(site.key()==h.person.site&&site.districts()){
             var plan=CityPlan.of(site);
-            for(var mark:plan.shops)if(mark.phase()==0&&mark.profile().equals("inn")){
+            for(var mark:plan.shops)if(mark.phase()==0&&!MarketLife.outdoor(mark)&&mark.profile().equals("inn")){
                 int i=plan.trader(mark);
                 if(i>=0&&h.getUUID().equals(w.book.tenant(site,i)))return plan.lots.get(i).feet(site);
             }
@@ -321,6 +323,8 @@ public final class Counters {
     private static Counter local(Watch w,Expanse.Town t,Site site,Blueprint.Bed home,int slot,int services,boolean ready){
         LivingEntity keeper=ready&&workplace(w,site,home)&&!w.court.stopped(t)?
                 keeper(w,Justice.FRONTIER+t.id,w.book.household(t.id,slot)):null;
+        if(keeper!=null&&t.layout==2)for(var shop:Charter.plan(t).shops)if(shop.slot()==slot&&
+            !MarketLife.trading(w,shop.point(),shop.point().feet(site),keeper))keeper=null;
         if(keeper!=null&&t.layout!=0){
             var job=keeper.getBrain().getMemory(MemoryModuleType.JOB_SITE).orElse(null);
             if(job==null||job.dimension()!=w.world.dimension()||

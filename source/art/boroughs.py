@@ -227,7 +227,7 @@ def house(p,x,z,turn,name,job=None,partner=None,loot=None):
             p.set(2,2,-2,'stone_bricks')
         if name in ('inn','smith') or name.startswith('lane'):
             p.post(3,-3,1,10,'bricks' if p.h not in (6,7) else p.stone)
-            p.set(3,10,-3,'campfire lit=false')
+            p.set(3,10,-3,p.stone)
             p.set(3,11,-3,slab(p.rib))
         cornice(p,name)
         if name in ('inn','smith','yard','store'):
@@ -281,6 +281,8 @@ def well(p,z):
             p.set(a,3,1,front(p.flag,'south'))
         p.set(0,4,0,bark(p.beam,'x'))
         p.set(0,3,0,'chain')
+        p.line(-1,5,0,1,0,bark(p.beam,'x'))
+        p.set(0,6,0,bark(p.beam))
         for a in (-2,-1,0,1,2):
             r=5+2-abs(a)
             p.line(a,r,-1,a,1,stair(p.roof,'east' if a<0 else 'west') if a else full(p.rib))
@@ -397,7 +399,7 @@ def finial(p):
         for r in range(4):
             for d in range(1,5):
                 x,y=step(0,d,r)
-                p.set(x,10+y,2,p.fence)
+                p.set(x,10+y,2,bark(p.wood,'x' if x else 'y'))
                 if d>1:
                     x,y=step(1,d,r)
                     p.set(x,10+y,2,'white_wool' if d<4 else p.col)

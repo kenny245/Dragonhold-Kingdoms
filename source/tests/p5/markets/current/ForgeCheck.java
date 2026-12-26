@@ -74,7 +74,7 @@ public final class ForgeCheck {
         w.setBlock(pos,Mint.GRANARY.get().defaultBlockState(),2);
         var address=Granary.at(f,pos);
         ok(address.open(),"depot physical block");
-        var book=Commerce.market(w).book;
+        var book=new TradeBook(w);
         var network=book.network;var stock=book.stock;
         var t=network.admit(stock,0,0,0,4,4,MarketGoods.Industry.MINING,12);
         network.produce(stock,t,0,true,goods);
@@ -125,7 +125,7 @@ public final class ForgeCheck {
         ok(w.addFreshEntity(seller)&&Life.managed(seller),"attached shopkeeper");
         var counter=Counters.personal(c,seller);
         ok(counter!=null,"licensed keeper");
-        var market=new CounterMarket(w);
+        var market=Commerce.market(w);
         player.getInventory().setItem(10,new ItemStack(Mint.coin(Wallet.SILVER),5));
         var result=market.openResident(player,seller.blockPosition(),counter);
         ok(result.view()!=null,"open shop "+result.status());

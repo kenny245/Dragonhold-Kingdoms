@@ -67,7 +67,7 @@ final class Life {
         if(h.resident())Harvest.putDown(h); // The last shipment may have arrived while away.
         if(who.name.isEmpty()){
             who.name=h.getName().getString();
-            if(!h.resident()&&h.peer==0)who.name=Census.freshName(h.getUUID())+" · "+who.name;
+            if(!h.resident()&&h.peer==0&&h.freight==0)who.name=Census.freshName(h.getUUID())+" · "+who.name;
         }
         if(!h.resident()&&h.peer==0)h.setCustomName(net.minecraft.network.chat.Component.literal(who.name));
         h.uniform();
@@ -96,6 +96,7 @@ final class Life {
         if(!h.person.current(h.ticket))return false;
         long now=w.world.getGameTime();
         var who=h.person;
+        if(h.day.light(w,h,now))return false;
         if(now>who.last){
             who.body.advance(now-who.last,h.day.doing(h),now>=h.day.safeAfter&&h.getTarget()==null);
             who.last=now;
@@ -141,6 +142,7 @@ final class Life {
     static void capture(Watch w,Human h){
         var who=h.person;
         if(who==null||!who.current(h.ticket)||h.isDeadOrDying())return;
+        if(h.day.coarse)h.day.advanceSummary(w,h,w.world.getGameTime());
         who.health=h.getHealth();
         who.last=w.world.getGameTime();
         who.position=h.blockPosition().asLong();
@@ -255,7 +257,8 @@ final class Life {
         h.day.set(Watch.court(h.level()).watch,h,Temper.Act.COVER,h.level().getGameTime());
     }
     static void face(LivingEntity e,ServerPlayer player){
-        if(!(e instanceof Human h)||!managed(h)||h.guard()||h.crew())return;
+        if(!(e instanceof Human h)||!managed(h)||h.guard()||h.crew()&&h.freight==0)return;
+        h.day.wake(Watch.court(e.level()).watch,h,h.level().getGameTime());
         h.day.visitor=player.getUUID();h.day.visitUntil=h.level().getGameTime()+1200;
         h.day.next=0;
         h.getNavigation().stop();
@@ -453,7 +456,10 @@ final class Life {
         else if(h.guard())line=h.resident()?(zh?"在这里临时值勤，换班后回去。":"I am on temporary watch."):
             (zh?"我负责这段路的安全。":"I keep watch on this road.");
         else if(h.isBaby())line=zh?"我想去找家里人。":"I am looking for my family.";
+        else if(h.freight!=0)line=StatusNote.of(h.tripState).render(!zh);
         else if(h.crew())line=zh?h.assignmentText():"I am on assignment.";
+        else if(Watch.court(h.level()).watch.markets.onDuty(h))line=StatusNote.of(StatusNote.Code.STALL_TRADING).render(!zh);
+        else if(h.day.gather!=null&&h.day.action==Temper.Act.WALK)line=StatusNote.of(StatusNote.Code.SQUARE_VISIT).render(!zh);
         else if(h.day.action==Temper.Act.BUILD||who.sentUntil>e.level().getGameTime())line=zh?"工地那边还等着我。":"I am expected at the building site.";
         else if(b.tired||b.sleepy)line=zh?"得歇一歇，等会儿再干活。":"A short rest and I can get back to work.";
         else if(h.day.action==Temper.Act.WORK||h.day.action==Temper.Act.TALK&&h.day.interrupted==Temper.Act.WORK)

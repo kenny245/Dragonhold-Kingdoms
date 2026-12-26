@@ -1,5 +1,7 @@
 # Dragonhold Kingdoms · Living Realms
 
+**1.4.0 development · Forge 1.20.1**　[Regional markets](docs/dev/MARKETS-1.4.0.md) · [Town plans](docs/dev/BOROUGHS-1.4.0.md) · [Daily life](docs/dev/MARKET-LIFE-1.4.0.md) · [Build and verify](source/README.md). Try the new layouts in a fresh world. The published downloads below are for 1.3.10.
+
 [简体中文](README.md) · English · [Get 1.3.10](https://github.com/kenny245/Dragonhold-Kingdoms/releases/tag/v1.3.10) · [Docs](docs/README.md) · [Checksums](SHA256SUMS) · [Report an issue](https://github.com/kenny245/Dragonhold-Kingdoms/issues) · [MIT + NO CLAUDE · MITNC-1.0](LICENSE)
 
 **Where does the smith go after you sell him iron?**

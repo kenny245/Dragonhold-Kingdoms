@@ -146,7 +146,7 @@ final class Stockroom {
             shop=new Shop(origin,0);traders.put(id,shop);
         }
         var pool=grants.get(origin);
-        boolean founder=!post.startsWith("child/")&&pool!=null;
+        boolean founder=!post.startsWith("child/")&&!post.startsWith("caravan/")&&pool!=null;
         if(shop.post.isEmpty()){
             shop.post=post;posts.put(post,id);shop.site=site;shop.services=services;shop.stall=stall;
             if(founder){

@@ -132,7 +132,7 @@ final class Commerce {
     }
     static boolean resident(Court court,PlayerInteractEvent.EntityInteract event,ServerPlayer p,LivingEntity seller){
         int key=court.map.residence(seller);
-        if(key<0)return false;
+        if(key<0&&!(seller instanceof Human h&&h.freight!=0))return false;
         event.setCanceled(true);event.setCancellationResult(InteractionResult.SUCCESS);
         if(event.getHand()!=InteractionHand.MAIN_HAND)return true;
         if(!Court.actual(p)){p.displayClientMessage(WORLD.message(),true);return true;}

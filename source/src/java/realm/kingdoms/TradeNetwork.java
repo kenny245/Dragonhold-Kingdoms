@@ -11,11 +11,13 @@ final class TradeNetwork {
         int site,origin,owner,x,z;
         Industry industry;
         int hands;
+        UUID merchant,porter;
         long day=-1;
         // Separate surveyed guild concessions, never the cooperative's lease.
         int quarry,grove,river;
         long quarried,logged,fished,regrown,spawned,worked,meals;
         int depth;
+        long workDay(long turn){return (turn+site%20)/20;}
         int target(Product p){return p.goal(industry,origin);}
         int rate(Product p,int units){return index(p,industry,origin,units);}
         boolean local(Product p){return p.local(industry,origin);}
@@ -24,7 +26,7 @@ final class TradeNetwork {
     static final class Wagon {
         long id,start,due;
         int from,to,seller,buyer,slot,units,price,tax,wait;
-        float health=20;
+        float health=20,helper=20;
         int cost(){return price+tax;}
         Product product(){return BY_SLOT.get(slot);}
         double progress(long turn,double fraction){
@@ -34,7 +36,53 @@ final class TradeNetwork {
     // Positive units go to the public bay. An escrow has one corresponding
     // durable receipt in the frontier ledger, even after a server restart.
     record Dock(long id,int site,int owner,long bay,int slot,int units,int price){}
-    long next=1,delivered,returned,losses;
+    long next=1,delivered,returned,losses,lostUnits;
+    final Map<Integer,Visit> visits=new LinkedHashMap<>();
+    /** A delivered lot belongs to the destination. Its travelling factor may
+     * sell that same lot at the square. The desk receives the unsold balance
+     * and actual net takings together, before the empty trip home. */
+    static final class Visit {
+        Wagon trip;
+        long arrived,until,home;
+        boolean returning;
+    }
+    static String post(int site,boolean leader){return "caravan/"+site+(leader?"/factor":"/porter");}
+    void present(Stockroom stock,Wagon w,long turn){
+        var town=towns.get(w.from);
+        var buyer=stock.shops.get(w.to);
+        String item=w.product().item();
+        if(town.merchant==null||buyer.count(item)<w.units||visits.containsKey(w.from))return;
+        if(!stock.admit(town.merchant,post(w.from,true),w.to,0,town.origin,Goods.GUILD))return;
+        var shop=stock.traders.get(town.merchant);
+        if(shop.cash!=0||!shop.goods.isEmpty())throw new IllegalStateException("Unsettled consignment");
+        shop.site=w.to;shop.owner=w.buyer;shop.services=Goods.GUILD;shop.stocked=true;
+        buyer.goods.merge(item,-w.units,Integer::sum);
+        shop.goods.put(item,w.units);
+        var v=new Visit();
+        v.trip=w;v.arrived=turn;v.until=turn+5;v.home=v.until+(w.due-w.start);
+        visits.put(w.from,v);stock.changed();
+    }
+    void close(Stockroom stock,Visit v,long turn){
+        var w=v.trip;
+        if(v.returning||visits.get(w.from)!=v)return;
+        var town=towns.get(w.from);
+        var shop=stock.traders.get(town.merchant);
+        var buyer=stock.shops.get(w.to);
+        shop.goods.forEach((item,n)->buyer.goods.merge(item,n,Math::addExact));
+        shop.goods.clear();buyer.cash=Math.addExact(buyer.cash,shop.cash);shop.cash=0;
+        v.until=turn;v.home=turn+(w.due-w.start);
+        v.returning=true;stock.changed();
+    }
+    void returnHome(Stockroom stock,Visit v){
+        if(v.returning&&visits.remove(v.trip.from,v))stock.changed();
+    }
+    void wreck(Stockroom stock,Wagon w){
+        if(!wagons.remove(w))return;
+        stock.shops.get(w.to).cash+=w.cost();
+        losses++;lostUnits+=w.units;
+        stock.changed();
+    }
+
     final Map<Integer,Town> towns=new LinkedHashMap<>();
     final List<Wagon> wagons=new ArrayList<>();
     final Map<Integer,Dock> docks=new LinkedHashMap<>();
@@ -82,7 +130,9 @@ final class TradeNetwork {
     // The daily bill is a finite number of shifts on this charter's land.
     // A closed market forfeits that day. No production per quote or catch-up.
     boolean produce(Stockroom stock,Town t,long day,boolean open,List<Product> goods){
-        if(t.day>=day)return false;
+        // Discovery precedes the first POI leases. Do not spend the first
+        // shift on the empty tick between a survey and its actual arrivals.
+        if(t.day>=day||t.day<0&&t.hands==0)return false;
         boolean first=t.day<0;
         t.day=day;stock.changed();
         if(!open||t.hands<1)return false;
@@ -94,13 +144,14 @@ final class TradeNetwork {
         }
         int shifts=Math.min(180,t.hands*10);
         int base=Math.floorMod(day+t.site*17,goods.size());
-        // Extract before processing. Local work has priority, then other
-        // feasible recipes. An artisan never sells the same input twice.
-        for(int pass=0;pass<4&&shifts>0;pass++)for(int i=0;i<goods.size()&&shifts>0;i++){
+        // Process the recipe graph in ingredient order. Share each first run
+        // before spending the remaining labour on the regional specialty.
+        for(int level=0;level<=LAST_STAGE&&shifts>0;level++)
+        for(int pass=0;pass<2&&shifts>0;pass++)for(int i=0;i<goods.size()&&shifts>0;i++){
             var p=goods.get((base+i)%goods.size());
-            if((pass<2)!=p.inputs().isEmpty()||(pass%2==0)!=t.local(p))continue;
+            if(STAGE.get(p.item())!=level||pass==1&&!t.local(p))continue;
             if(p.wood()&&!p.localWood(t.origin)&&!p.item().startsWith("oak_"))continue;
-            int runs=t.local(p)?7:1;
+            int runs=pass==0?1:6;
             for(int j=0;j<runs&&shifts>0;j++){
                 int n=p.yield();
                 if(desk.count(p.item())>=t.target(p)*(t.local(p)?3:1)/2||
@@ -200,6 +251,8 @@ final class TradeNetwork {
         return best;
     }
     boolean serving(int site){
+        if(visits.containsKey(site))return true;
+        for(var v:visits.values())if(!v.returning&&v.trip.to==site)return true;
         for(var w:wagons)if(w.from==site||w.to==site)return true;
         return false;
     }
@@ -209,6 +262,8 @@ final class TradeNetwork {
         int units=route.p.lot()*route.lots;
         if(units<1||units>64||seller.count(route.p.item())<units||
            buyer.room(route.p.item())<units||buyer.cash<route.price+route.tax)return null;
+        if(route.from.merchant==null)route.from.merchant=UUID.randomUUID();
+        if(route.from.porter==null)route.from.porter=UUID.randomUUID();
         var w=new Wagon();
         w.id=next++;w.start=turn;w.due=turn+2+(route.distance+299)/300;
         w.from=route.from.site;w.to=route.to.site;w.seller=route.from.owner;w.buyer=route.to.owner;
@@ -217,23 +272,24 @@ final class TradeNetwork {
         buyer.cash-=w.cost();
         wagons.add(w);stock.changed();return w;
     }
-    void advance(Stockroom stock,Wagon w,long turn,boolean clear){
-        if(!wagons.contains(w))return;
+    boolean advance(Stockroom stock,Wagon w,long turn,boolean clear){
+        if(!wagons.contains(w))return false;
         var seller=stock.shops.get(w.from);var buyer=stock.shops.get(w.to);
         String item=w.product().item();
         boolean seized=towns.get(w.from).owner!=w.seller||towns.get(w.to).owner!=w.buyer;
         if(!clear&&!seized&&++w.wait<Guild.MAX_WAIT){
-            w.start++;w.due++;stock.changed();return;
+            w.start++;w.due++;stock.changed();return false;
         }
         if(clear&&!seized&&w.wait>0){w.wait=0;stock.changed();}
-        if(clear&&!seized&&turn<w.due)return;
-        if(!clear||seized||buyer.room(item)<w.units){
+        if(clear&&!seized&&turn<w.due)return false;
+        boolean accepted=clear&&!seized&&buyer.room(item)>=w.units;
+        if(!accepted){
             seller.goods.merge(item,w.units,Integer::sum);buyer.cash+=w.cost();returned++;
         }else{
             buyer.goods.merge(item,w.units,Integer::sum);seller.cash+=w.price;
             stock.guild.assess(w.buyer,w.seller,w.tax);delivered++;
         }
-        wagons.remove(w);stock.changed();
+        wagons.remove(w);stock.changed();return accepted;
     }
 
     Dock order(Stockroom stock,Town t,long bay,Product p,int quantity,int price){
@@ -264,11 +320,13 @@ final class TradeNetwork {
     void validate(Stockroom stock,long clock){
         if(next<1||next==Long.MAX_VALUE||towns.size()>8192||wagons.size()>24||docks.size()>towns.size()||
             delivered<0||returned<0||losses<0)throw new IllegalStateException("Invalid trade network");
+        var crew=new HashSet<UUID>();
         for(var e:towns.entrySet()){
             var t=e.getValue();
             if(t.site<0||t.site>LandGrid.LAST_SITE||e.getKey()!=t.site||t.industry==null||t.origin<0||t.origin>7||
-               t.owner<0||t.owner>7||t.day< -1||t.day>clock/20||t.hands<0||t.hands>32||
+               t.owner<0||t.owner>7||t.day< -1||t.day>t.workDay(clock)||t.hands<0||t.hands>32||
                Math.abs((long)t.x)>30000000||Math.abs((long)t.z)>30000000||
+               t.merchant!=null&&!crew.add(t.merchant)||t.porter!=null&&!crew.add(t.porter)||
                !stock.shops.containsKey(t.site)||t.depth!=(t.industry==Industry.MINING?4800:1200)||
                t.quarry<0||t.quarried<0||t.quarry+t.quarried!=t.depth||t.grove<0||t.grove>96||
                t.logged<0||t.regrown<0||t.grove+t.logged!=96+t.regrown||t.river<0||t.river>120||
@@ -282,7 +340,23 @@ final class TradeNetwork {
                 w.product()==null||w.units<1||w.units>64||w.units%w.product().lot()!=0||
                 w.price<1||w.price>1000000||w.tax<0||w.tax>w.price||w.wait<0||w.wait>=Guild.MAX_WAIT||
                 w.start<0||w.start>clock||w.due<=w.start||w.due-w.start>500000||
-                !Float.isFinite(w.health)||w.health<=0||w.health>20)throw new IllegalStateException("Invalid trade wagon");
+                !Float.isFinite(w.health)||w.health<=0||w.health>20||!Float.isFinite(w.helper)||w.helper<0||w.helper>20)throw new IllegalStateException("Invalid trade wagon");
+        }
+        if(visits.size()>towns.size()||lostUnits<0)throw new IllegalStateException("Invalid merchants");
+        for(var e:visits.entrySet()){
+            var v=e.getValue();var w=v.trip;
+            var t=towns.get(w.from);
+            if(e.getKey()!=w.from||!busy.add(w.from)||!v.returning&&!busy.add(w.to)||
+                t==null||!towns.containsKey(w.to)||!ids.add(w.id)||w.id<1||w.id>=next||w.product()==null||
+                w.units<1||w.units>64||w.seller<0||w.seller>7||w.buyer<0||w.buyer>7||
+                w.start<0||w.due<=w.start||w.due>v.arrived||v.arrived>clock||v.until<v.arrived||v.home<=v.until)
+                throw new IllegalStateException("Invalid visiting merchant");
+            if(!v.returning){
+                var shop=stock.traders.get(t.merchant);
+                if(shop==null||shop.site!=w.to||!shop.post.equals(post(w.from,true))||shop.goods.size()!=1||
+                    !shop.goods.containsKey(w.product().item())||shop.count(w.product().item())>w.units)
+                    throw new IllegalStateException("Invalid consignment stock");
+            }
         }
         for(var e:docks.entrySet()){
             var d=e.getValue();
