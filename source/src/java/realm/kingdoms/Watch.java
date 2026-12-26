@@ -40,6 +40,11 @@ public final class Watch {
     final String unavailable;
     static Watch running(ServerLevel level){return live!=null&&live.world==level?live:null;}
     static Frontier border(ServerLevel w){return live!=null&&live.world==w?live.frontier:null;}
+    static int banner(Level world,int house){
+        var f=world instanceof ServerLevel w?border(w):null;
+        var sim=f!=null?f.sim:world.isClientSide?Chronicle.current:null;
+        return sim==null?house:sim.original(house);
+    }
     static boolean foes(Level world,int a,int b){
         var f=world instanceof ServerLevel w?border(w):null;
         var sim=f!=null?f.sim:world.isClientSide?Chronicle.current:null;
@@ -87,6 +92,7 @@ public final class Watch {
                     ResidentIndex.site(v.getPersistentData())>=3&&live!=null&&live.court!=null&&live.world==w.getServer().overworld())
                     live.book.residence(v);
             });
+        Accession.bind(f);
         Frontier.register();
         Court.register();
     }
@@ -142,7 +148,7 @@ public final class Watch {
             if(live.book!=null)live.book.index.cancel();
             if(live.frontier!=null&&live.frontier.ledger.terrain!=null)live.frontier.ledger.terrain.detach();
         }
-        live=null;Site.clear();
+        live=null;Accession.clear();Site.clear();
     }
     private static void returnToAtlas(PlayerEvent.PlayerChangedDimensionEvent event){
         if(event.getTo()==Level.OVERWORLD&&event.getEntity() instanceof ServerPlayer p&&live!=null&&
@@ -170,7 +176,9 @@ public final class Watch {
         if(server==null)return;
         var level=server.overworld();
         if(level==null||server.getPlayerList().getPlayers().isEmpty()&&live==null)return;
+        if(Accession.waiting(level))return;
         if(live==null||live.world!=level)live=new Watch(level);
+        if(Accession.arrive(live))return;
         if(live.court==null){
             if(server.getTickCount()%20==0)live.dispatch();
             return;
@@ -329,8 +337,8 @@ public final class Watch {
                 var a=place.at(post.x(),post.floor()+1,post.z());
                 var b=place.at(post.toX(),post.floor()+1,post.toZ());
                 int key=place.key()*20+i++;
-                if(frontier!=null&&frontier.capitals.defeated(place.house(),key))continue;
-                if(Landmarks.post(world,a,b))garrison(place.house(),post.role(),key,a,b);
+                if(frontier!=null&&frontier.capitals.defeated(frontier.sim.original(place.house()),key))continue;
+                if(Landmarks.post(world,a,b))garrison(frontier==null?place.house():frontier.sim.ownerOf(place.key()),post.role(),key,a,b);
             }
         }
         if(frontier!=null){
@@ -405,9 +413,9 @@ public final class Watch {
             }
             String notice=condition==null?"":condition.warning().trim();
             String census=a.house()==0?"":book.fixedStatus(a,now);
-            if(frontier!=null&&frontier.sim.held(a.key()))census=frontier.sim.dead(a.house())?"原王国已覆灭 · 橙冠领地":"王都由橙冠控制";
-            else if(frontier!=null&&a.house()>0&&a.house()<8&&a.type()==Site.CAPITAL&&frontier.sim.diplomacy.declared(a.house()))
-                census="交战中 · 剩余城防岗 "+frontier.capitals.strength(a.house());
+            if(frontier!=null&&frontier.sim.held(a.key()))census=frontier.sim.dead(frontier.sim.original(a.house()))?"原王国已覆灭 · 橙冠领地":"王都由橙冠控制";
+            else if(frontier!=null&&a.house()>0&&a.house()<8&&a.type()==Site.CAPITAL&&frontier.sim.diplomacy.declared(frontier.sim.original(a.house())))
+                census="交战中 · 剩余城防岗 "+frontier.capitals.strength(frontier.sim.original(a.house()));
             if(!census.isEmpty())notice=notice.isEmpty()?census:notice+" · "+census;
             if(t.area!=area||!notice.equals(t.condition)){
                 if(book.discover(a)){
@@ -544,14 +552,14 @@ public final class Watch {
             }
             if(!ok)continue;
             var closest=chart.nearest(x,z);
-            int primary=frontier==null?closest.house():frontier.fieldOwner(x,z,closest.house()),enemy=Crown.WOLVES;
-            if(frontier!=null&&frontier.sim.held(closest.key())&&primary==closest.house())primary=0;
+            int primary=frontier==null?closest.house():frontier.fieldOwner(x,z,frontier.sim.ownerOf(closest.key())),enemy=Crown.WOLVES;
             if(primary==0&&frontier==null&&!marked)primary=1;
             double min=Double.MAX_VALUE;
             for(var site:chart.sites){
-                if(site.house()==0||!foes(world,primary,site.house()))continue;
+                int flag=frontier==null?site.house():frontier.sim.ownerOf(site.key());
+                if(flag==0||!foes(world,primary,flag))continue;
                 double d=site.d2(x,z);
-                if(d<min){enemy=site.house();min=d;}
+                if(d<min){enemy=flag;min=d;}
             }
             if(primary>0&&primary<=7&&enemy==Crown.WOLVES&&t.serial%2==0){
                 var opponents=new ArrayList<Integer>();

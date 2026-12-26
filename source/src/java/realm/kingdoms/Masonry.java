@@ -387,6 +387,8 @@ final class Masonry {
             return;
         }
         int max=fast?118:switch(t.made){case 0,1->2;case 2->3;case 4->7;default->5;};
+        // Affect the ordinary staffed slice only. Retain the time and unit ceilings below.
+        if(!fast&&!t.fallen())max=front.sim.realms[t.occupier].construction(max);
         int points=0,units=0,cur=t.cursor;
         long budget=System.nanoTime()+1_800_000L;
         BlockPos target=null;

@@ -48,7 +48,7 @@ final class Steward {
         return seat!=null&&Math.max(Math.abs((long)x-seat.x()),Math.abs((long)z-seat.z()))<=seat.envelope();
     }
     private Site seat(){
-        for(var a:f.watch.chart.sites)if(a.house()==0&&a.type()==Site.CAPITAL)return a;
+        for(var a:f.watch.chart.sites)if(a.key()==f.sim.capital(0))return a;
         return null;
     }
     private void lease(BlockPos at,int radius,long now){
@@ -92,7 +92,7 @@ final class Steward {
         }
         if(now>=expiry){finish(now,BLOCKED,600);return;}
         if(now%40==0)refresh();
-        if(rank!=0||now%5!=0)return;
+        if(rank!=0||now%f.sim.realms[0].stewardInterval()!=0)return;
         if(!Watch.loaded(f.world,center,9))return;
         if(job!=null)advance(p,now);
         else search(p,now);
@@ -140,7 +140,7 @@ final class Steward {
         }
         if(chooseRank(now))return;
         nextTry=now+100;
-        if(f.watch.court.response.sealed(0)){s.status=SAFE;return;}
+        if(f.watch.court.response.sealed(f.sim.capital(0))){s.status=SAFE;return;}
         if(book.orders.size()>=256||book.next>1_000_000){s.status=FULL;return;}
         int reason=DONE,count=f.sim.towns.size()+1;
         for(int i=0;i<count;i++){
@@ -195,7 +195,7 @@ final class Steward {
     }
     private void search(ServerPlayer p,long now){
         var w=f.buildings;var book=w.book;var s=state();
-        if(!local(site)||f.watch.court.response.sealed(0)||book.district(site)!=district||book.orders.size()>=256||book.next>1_000_000||
+        if(!local(site)||f.watch.court.response.sealed(f.sim.capital(0))||book.district(site)!=district||book.orders.size()>=256||book.next>1_000_000||
            district!=null&&district.seal!=Parley.seal(f.watch.court,site)){finish(now,SAFE,100);return;}
         Kind k=Kind.valueOf(task.name());
         for(var o:book.orders)if(o.site==site&&(o.delegated&&o.active()&&o.phase!=Phase.LOST||o.kind==k&&(!o.closed()||o.delegated))){
@@ -248,7 +248,7 @@ final class Steward {
             if(!check.ok()){w.change(o,check.reason(),check.pos());finish(now,BLOCKED,600);return;}
             if(!w.plots.permitted(plan.parts.get(0),p)){w.change(o,Reason.PROTECTED,at);finish(now,SAFE,600);return;}
             var d=o.draft();
-            if(f.watch.court.response.sealed(0)||f.watch.court.response.unsafe(BlockPos.of(o.from))||
+            if(f.watch.court.response.sealed(f.sim.capital(0))||f.watch.court.response.unsafe(BlockPos.of(o.from))||
                !w.realm.collectBuilding(o.ticket(),o.from,d.wood(),d.stone())){
                 w.change(o,Reason.HELD,at);finish(now,SAFE,600);return;
             }

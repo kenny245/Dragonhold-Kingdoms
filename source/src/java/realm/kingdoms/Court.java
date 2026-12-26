@@ -83,6 +83,14 @@ final class Court implements Justice.Sink {
                 c.hands.put(p.getUUID(),new Hand(c.time(),++c.handId,friendly));
             }
         });
+        // The same feudal drill bonus as an unobserved battle. Damage is dealt by
+        // a soldier (including a fired arrow), never by his player's own weapon.
+        bus.addListener(EventPriority.NORMAL,false,LivingHurtEvent.class,e->{
+            if(!(e.getSource().getEntity() instanceof Human h)||!h.guard()||h.house()<0||h.house()>=8||
+                !(h.level() instanceof ServerLevel w))return;
+            var f=Watch.border(w);
+            if(f!=null)e.setAmount(f.sim.realms[h.house()].military(e.getAmount()));
+        });
         bus.addListener(EventPriority.LOWEST,false,LivingDamageEvent.class,e->{
             LivingEntity v=e.getEntity();
             if(!(v.level() instanceof ServerLevel w))return;
@@ -489,7 +497,7 @@ final class Court implements Justice.Sink {
     }
     static boolean owner(ServerPlayer p){
         var server=p.getServer();
-        return server!=null&&!server.isDedicatedServer()&&server.isSingleplayerOwner(p.getGameProfile());
+        return server!=null&&(server.isDedicatedServer()?Accession.ruler(p):server.isSingleplayerOwner(p.getGameProfile()));
     }
     static boolean canSettle(ServerPlayer p,int h){
         var server=p.getServer();

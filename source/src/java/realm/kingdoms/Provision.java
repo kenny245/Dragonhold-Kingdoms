@@ -39,7 +39,7 @@ public final class Provision {
     }
     static boolean register(ServerLevel w,int house,BlockPos pos){
         var f=Watch.border(w);
-        return f!=null&&house>=0&&house<8&&install(f,f.sim.realms[house],house*3,pos);
+        return f!=null&&house>=0&&house<8&&install(f,f.sim.realms[house],f.sim.capital(house),pos);
     }
     static boolean retire(ServerLevel w,int house,BlockPos pos,boolean commit){
         var f=Watch.border(w);
@@ -124,7 +124,7 @@ public final class Provision {
      * public storage. Leave doors, work blocks, loot and player edits alone. */
     private static void city(Frontier f,Site s){
         if(s.house()<1||s.house()>7||!f.watch.landmarks.status(s).valid())return;
-        var owner=f.sim.realms[s.house()];
+        var owner=f.sim.realms[f.sim.original(s.house())];
         if(s.districts()){
             for(var p:CityPlan.of(s).points){
                 if(!p.kind().equals("delivery")||p.phase()!=0)continue;
@@ -307,7 +307,7 @@ public final class Provision {
     static Expanse.Stores owner(Frontier f,int site){
         var place=f.watch.court.map.sites.get(site);
         if(place==null||place.house()>=8)return null;
-        if(site<Justice.FRONTIER)return f.sim.realms[f.sim.held(site)?site/3:place.house()];
+        if(site<Justice.FRONTIER)return f.sim.realms[f.sim.original(site/3)];
         var town=f.sim.town(site-Justice.FRONTIER);
         return town==null||town.fallen()?null:town.local;
     }

@@ -40,7 +40,7 @@ def works(launch,work):
         launch(phase,trial)
         if phase=='worksPartial':launch('worksPartialBack',trial)
 
-def test(delight=None,old=None,prior=None,baseline=None):
+def test(delight=None,old=None,prior=None,baseline=None,layouts=False):
     cache=q.CACHE/'markets'
     cache.mkdir(parents=True,exist_ok=True)
     libs=q.setup()
@@ -98,6 +98,9 @@ def test(delight=None,old=None,prior=None,baseline=None):
             upgrades.append((tag,after))
         compile_suite('current')
         launch('marketVanilla')
+        if layouts:
+            if delight:launch('marketDelight')
+            return
         launch('marketShifts')
         works(launch,work)
         journals(launch,work)
@@ -114,5 +117,6 @@ if __name__=='__main__':
     parser.add_argument('--old',type=Path)
     parser.add_argument('--prior',type=Path)
     parser.add_argument('--baseline',type=Path)
+    parser.add_argument('--layouts',action='store_true',help='Only exercise the markets and all architecture palettes')
     args=parser.parse_args()
-    test(args.delight,args.old,args.prior,args.baseline)
+    test(args.delight,args.old,args.prior,args.baseline,args.layouts)

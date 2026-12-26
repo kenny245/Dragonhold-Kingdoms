@@ -209,7 +209,7 @@ public final class Peerage {
             m.note(e.house(),-1,4,null,Expanse.flag(e.house())+"先王"+nameOf(e.monarch())+"遇害，证词已送达，弑君案立案");
         for(var n:members){
             var t=m.fief(n.id);
-            int seat=t==null?e.house()*3:Justice.FRONTIER+t.id;
+            int seat=t==null?m.capital(e.house()):Justice.FRONTIER+t.id;
             if(seat!=e.key())continue;
             boolean mourns=n.memories.stream().anyMatch(v->v.peer==e.monarch()&&v.deed==Deed.MOURN);
             n.remember(m,e.defending()?Deed.DEFENCE:mourns?Deed.VOW:Deed.RESTRAINT,e.monarch(),Source.WRIT);

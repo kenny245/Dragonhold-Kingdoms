@@ -121,10 +121,12 @@ final class CounterMarket {
             int h=site.house();
             if(site.type()!=Site.CAPITAL||h<1||h>7)continue;
             for(var item:lines(site.key(),h,turn))if(item.kind()==Goods.Kind.ORDER){
-                var shelf=book.stock.quote(site.key(),0,null,h,item,turn,shortage(site.key(),h,null),distance(h));
+                var frontier=Watch.border(world);
+                int owner=frontier==null?h:frontier.sim.ownerOf(site.key());
+                var shelf=book.stock.quote(site.key(),0,null,h,item,turn,shortage(site.key(),owner,null),distance(h));
                 var bin=shelf.bin();var gate=site.waypoint();
                 int price=Goods.price(item,0,0,0,bin.shortage(),bin.left()).unit();
-                var status=Counters.policy(player,h).permission(item);
+                var status=Counters.policy(player,owner).permission(item);
                 int left=book.stock.sellable(shelf.key(),item,bin.left(),price);
                 if(status==OK&&left==0)status=STOCK;
                 result.add(new TradeView.Route(h,gate.getX(),gate.getZ(),item.id(),left,price,
@@ -157,7 +159,7 @@ final class CounterMarket {
         if(product!=null){
             var town=market.town();
             int units=market.count(product);
-            int limit=product.lots(town.industry,town.origin,line.bid());
+            int limit=town.allowance(product,line.bid());
             allowance=book.stock.allowance(shelf,counter.stall(),limit,book.clock);
             price=town.quote(product,units,line.bid(),profile.discount,policy.tariffBasisPoints());
         }else price=Goods.price(line,repair.fee(),profile.discount,policy.tariffBasisPoints(),bin.shortage(),bin.left());

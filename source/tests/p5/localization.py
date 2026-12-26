@@ -53,3 +53,21 @@ for locale in ('zh_cn','en_us'):
         assert strings.get('dragonkingdoms.'+key,'').strip(),(locale,key)
     assert VERSION in strings['dragonkingdoms.codex.subtitle'],locale
 print('PASS market points, caravan roles and codex version in both languages')
+
+# Crown GUI: dynamic translation keys must agree in names and placeholders.
+locales=[json.loads((ROOT/'src/resources/assets/dragonkingdoms/lang'/(loc+'.json')).read_text(encoding='utf8'))
+         for loc in ('zh_cn','en_us')]
+prefixes=tuple('dragonkingdoms.'+p for p in ('founding.','rule.','founded','status.','border.','siege.','forces.','aerie.'))
+keys=[{k for k in loc if k.startswith(prefixes)} for loc in locales]
+assert keys[0]==keys[1] and {f'dragonkingdoms.rule.{i}' for i in range(4)}<=keys[0]
+for key in keys[0]:
+    zh,en=(loc[key] for loc in locales)
+    assert zh.strip() and en.strip() and not re.search(r'[一-鿿]',en),key
+    def slots(text):return sorted(re.findall(r'%(?:[0-9]+[$])?[sd]',text))
+    assert slots(zh)==slots(en),key
+ui=(client/'FoundingScreen.java').read_text('utf8')
+assert 'word("rule."+' in ui
+for code in codes:
+    if code.startswith(('FOUND_','CONTROL_','ALARM_','BANNER_','RIDER_')):
+        assert 'dragonkingdoms.status.'+code.lower() in keys[0],code
+print('PASS rule names and bilingual crown messages:',len(keys[0]))

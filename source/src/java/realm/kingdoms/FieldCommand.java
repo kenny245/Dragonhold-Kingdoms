@@ -38,7 +38,7 @@ final class FieldCommand {
             !(r.level() instanceof ServerLevel world))return false;
         var f=Watch.border(world);
         if(f==null||!f.watch.wildEnabled()||!f.sim.diplomacy.declared(r.house())||!f.allowed(p))return false;
-        if(!r.sortie&&r.slot>=0&&r.slot/20==r.house()*3&&!f.sim.held(r.house()*3))return true;
+        if(!r.sortie&&r.slot>=0&&r.slot/20==f.sim.capital(r.house())&&!f.sim.held(r.slot/20))return true;
         for(var b:f.sim.wars){
             if(b.marchId==0)continue;
             if(r.campaign==b.id&&b.attacker==r.house()&&b.defender==0)return true;
@@ -54,14 +54,14 @@ final class FieldCommand {
         return town!=null&&town.detached()&&town.service.post==g.post%8;
     }
     private boolean ours(Guard g){
-        if(g.town()==0)return f.watch.marked;
+        if(g.town()==0)return f.watch.marked||f.sim.homePost(g.post);
         var t=f.sim.town(g.town());
         return t!=null&&t.occupier==0&&t.made>0;
     }
     boolean enrol(Human r){
         if(!r.guard()||r.resident()||r.house()!=0||r.sortie||r.slot<0||
             !Army.address(r.slot))return true;
-        if(r.slot>=10&&f.sim.town(Army.postTown(r.slot))==null)return true;
+        if(r.slot>=10&&!f.sim.homePost(r.slot)&&f.sim.town(Army.postTown(r.slot))==null)return true;
         var g=army.roll.get(r.slot);
         if(g==null){
             g=army.enlist(r.getUUID(),r.slot,r.duty(),r.start.getX(),r.start.getY(),r.start.getZ(),r.getHealth());
@@ -365,7 +365,7 @@ final class FieldCommand {
                         b.shock=Math.max(0,b.shock-24);b.wants();f.watch.book.setDirty();
                     }
                 }
-                if(drill&&g.drill(now)){
+                if(drill&&g.drill(now,f.sim.realms[0].government)){
                     r.swing(InteractionHand.MAIN_HAND);f.ledger.setDirty();
                 }
                 if(aid&&r.distanceToSqr(friend)<nearest){
@@ -441,7 +441,7 @@ final class FieldCommand {
         if(person==null)return -1;
         var b=person.body;
         return g.resolve(person.traits().courage,person.traits().duty,f.watch.court.loyalty(),
-            trust(person,issuer),b.shock,b.stress,b.pain);
+            trust(person,issuer),b.shock,b.stress,b.pain,f.sim.realms[0].government);
     }
     private static State body(Human r){
         if(!Life.managed(r)||r.isBaby()||r.isSleeping()||!Army.fit(r.duty(),r.getHealth())||r.person.body.pain>=500)return WOUNDED;

@@ -137,7 +137,7 @@ final class NobleDrawer extends Screen {
         art(g,FLAGS[house],16,15,16,20,32,40);
         String role=n.id==peers.ruler?ui("court.king"):fief==null?ui(n.id==peers.line.regent?"court.acting":"court.candidate"):ui("court.estate",fief.name);
         ink.left(g,n.name(),41,14,152,crestInk(house));
-        ink.left(g,AtlasNames.realm(house)+" · "+role,41,27,152,INK_SOFT);
+        ink.left(g,AtlasNames.nation(house)+" · "+role,41,27,152,INK_SOFT);
         drawBtn(g,W-28,13,16,16,"×",Tone.OAK,false,this::onClose);
 
         divider(g,12,44,W-24);

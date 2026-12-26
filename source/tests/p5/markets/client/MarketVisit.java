@@ -37,6 +37,69 @@ public final class MarketVisit {
     private static int inserted;
     private static volatile int stackLimit,openingStock;
     private static boolean ended,checkedStarter;
+    private static final boolean FOUND=Boolean.getBoolean("dk.founding"),ICE=Boolean.getBoolean("dk.ice");
+    private static long ticket;
+    private static int pageTick;
+    private static boolean again;
+    private static void checkCrown(ServerPlayer p){
+        var w=Watch.running(p.serverLevel());
+        ok(w!=null&&w.frontier!=null,"running court");
+        var sim=w.frontier.sim;
+        var crown=sim.founding;
+        ok(crown!=null&&crown.house==3&&crown.government==1&&crown.wealth==2&&crown.population==2,"selected terms");
+        var palace=w.chart.sites.stream().filter(s->s.key()==9).findFirst().orElseThrow();
+        ok(palace.style()==(ICE?1:0)&&crown.style==palace.style(),"personal palette persists");
+        ok(palace.d2(p.getX(),p.getZ())<310*310&&p.isAlive()&&!p.isInWall(),"safe landing");
+        ok(w.court.map.sites.get(9).house()==0&&w.court.map.sites.get(10).house()==0&&w.court.map.sites.get(0).house()==3,"origin and holder");
+        ok(sim.realms[0].government==Expanse.Government.MERCHANT_REPUBLIC&&w.frontier.allowed(p),"ruling office");
+        ok(p.getInventory().countItem(Items.BREAD)==12&&p.getInventory().countItem(Items.OAK_LOG)==12,"unique supplies");
+        ok(crown.egg==(ICE?2:0)&&(!ICE||p.getInventory().countItem(Accession.egg(2))==1),"only one seed egg");
+        if(again)ok(!sim.army.roll.isEmpty(),"royal guard command roster");
+        info("founding house=3 at="+p.blockPosition()+" registered="+sim.army.roll.size()+" egg="+crown.egg+
+             " site="+palace+" treasury="+sim.realms[0].treasury+" replay/reload="+again);
+    }
+    private static boolean coronation()throws Exception{
+        if(MC.screen instanceof realm.kingdoms.client.FoundingScreen){
+            ok(!again&&System.getProperty("dk.starter")==null,"a returning player must never be reprompted");
+            if(++pageTick==12){
+                for(int i=0;i<4;i++){
+                    var key="dragonkingdoms.rule."+i;
+                    ok(net.minecraft.client.resources.language.I18n.exists(key)&&!net.minecraft.client.resources.language.I18n.get(key).contains("dragonkingdoms."),"government translation "+i);
+                }
+                ticket=Accession.invitation.ticket();ok(ticket!=0&&Accession.invitation.ice()==ICE,"egg selector visibility");
+                shot("00-a-crowns");
+                server(p->{ok(Watch.running(p.serverLevel())==null,"no royal tick before signature");
+                    float before=p.getHealth();p.hurt(p.damageSources().magic(),3f);
+                    ok(p.getHealth()==before,"protected");});
+                key(FOUND?52:49);key(262);
+            }else if(pageTick==28){
+                if(FOUND){key(50);if(ICE)key(73);}
+            }else if(pageTick==35&&FOUND&&ICE){
+                var c=MC.screen;double x=c.width/2.0+240,y=c.height/2.0-58;
+                c.mouseClicked(x,y,0);c.mouseReleased(x,y,0);
+            }else if(pageTick==42){shot("00-b-terms");key(262);}
+            else if(pageTick==60){shot("00-c-confirm");key(257);}
+            else if(pageTick>1200)throw new AssertionError("stalled at confirmation "+Accession.problem());
+            return true;
+        }
+        if(!FOUND)return false;
+        if(phase==1&&MC.screen==null&&Gazette.client!=null&&ticks>100){
+            ok(pageTick>=60,"new world was not offered a charter");
+            server(MarketVisit::checkCrown);
+            Accession.choose(ticket,1,0,3,0,2,2);
+            next(61);
+        }else if(phase==61&&ticks>240&&MC.screen==null){
+            shot("00-d-capital");server(MarketVisit::checkCrown);next(62);
+        }else if(phase==62&&ticks>10){
+            MC.level.disconnect();MC.clearLevel();again=true;
+            MC.setScreen(new TitleScreen());next(63);
+        }else if(phase==63&&MC.screen instanceof TitleScreen&&ticks>30){
+            next(64);MC.createWorldOpenFlows().loadLevel(MC.screen,"Markets");
+        }else if(phase==64&&MC.screen==null&&MC.level!=null&&MC.player!=null&&Gazette.client!=null&&ticks>120){
+            server(MarketVisit::checkCrown);next(65);
+        }else if(phase==65&&ticks>10)finish(true);
+        return true;
+    }
     private static CompletableFuture<Void> task;
     private static final long[] samples=new long[400];
     private static long started,first;
@@ -188,7 +251,7 @@ public final class MarketVisit {
             if(frames<ready)return;
             ++ticks;
             if(ticks%360==0)info("waiting stage="+phase+" ticks="+ticks+" screen="+MC.screen+" overlay="+MC.getOverlay());
-            if(ticks>(phase==1?5800:phase==2?2100:phase==5||phase==10?160:950)){
+            if(ticks>(phase==1||phase==64?5800:phase==2?2100:phase==5||phase==10?160:950)){
                 shot("blocked");throw new IllegalStateException("timeout "+phase+" "+MC.screen);
             }
             if(MC.getOverlay()!=null)return;
@@ -212,7 +275,9 @@ public final class MarketVisit {
                     WorldPresets::createNormalWorldDimensions);
                 return;
             }
+            if(phase==63||phase==64){coronation();return;}
             if(MC.player==null||MC.level==null)return;
+            if(coronation())return;
             if(!checkedStarter&&System.getProperty("dk.starter")!=null&&phase==1&&ticks>80&&MC.screen==null&&Gazette.client!=null){
                 shot("00-castle");
                 server(p->{

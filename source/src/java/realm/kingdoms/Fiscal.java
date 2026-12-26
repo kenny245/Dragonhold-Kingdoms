@@ -69,7 +69,7 @@ public final class Fiscal {
                 if(r.id==0&&t.stage<6&&t.commission==t.stage+1)sum+=Expanse.price(t.commission,job);
                 continue;
             }
-            if(t.stage<0)sum+=Expanse.price(1,job);
+            if(t.stage<0)sum+=r.costAt(1,job);
             if(t.pinned&&!t.permitsRank())continue;
             if(t.pinned&&t.stage<1)continue;
             for(int k=Math.max(2,t.stage+1);k<=(t.pinned?t.stage+1:3);k++)sum+=Expanse.price(k,job);
@@ -82,7 +82,7 @@ public final class Fiscal {
     public boolean canStart(Expanse m,Realm r){
         if(stressed())return false;
         for(int job=1;job<=3;job++)
-            if(free(m,r,job)<Expanse.price(1,job)+Expanse.price(2,job)+Expanse.price(3,job))return false;
+            if(free(m,r,job)<r.costAt(1,job)+Expanse.price(2,job)+Expanse.price(3,job))return false;
         return true;
     }
     boolean optional(Expanse m,Realm r,int grain,int wood,int stone){

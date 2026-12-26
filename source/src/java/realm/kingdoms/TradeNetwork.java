@@ -11,6 +11,9 @@ final class TradeNetwork {
         int site,origin,owner,x,z;
         Industry industry;
         int hands;
+        // Derived from the current sovereign at enrolment, never from the
+        // original goods catalogue. In-flight prices and duty remain fixed.
+        transient boolean merchantRepublic;
         UUID merchant,porter;
         long day=-1;
         // Separate surveyed guild concessions, never the cooperative's lease.
@@ -21,6 +24,14 @@ final class TradeNetwork {
         int target(Product p){return p.goal(industry,origin);}
         int rate(Product p,int units){return index(p,industry,origin,units);}
         boolean local(Product p){return p.local(industry,origin);}
+        int allowance(Product p,boolean bid){
+            int n=p.lots(industry,origin,bid);
+            return merchantRepublic&&bid?Math.min(16,n+n/4):n;
+        }
+        boolean canDispatch(int sent){return sent<3||sent==3&&merchantRepublic;}
+        long transit(long distance){
+            return merchantRepublic?1+(distance+399)/400:2+(distance+299)/300;
+        }
         Goods.Price quote(Product p,int units,boolean bid,int reputation,int tariff){
             int floor=0;
             if(!bid&&site==origin*3){
@@ -270,7 +281,7 @@ final class TradeNetwork {
                 int unit=ask+(bid-ask)/2;
                 lots=(int)Math.min(lots,buyer.cash/unit);
                 while(lots>0){
-                    int amount=unit*lots,tax=duty?(amount+19)/20:0;
+                    int amount=unit*lots,tax=Guild.duty(amount,duty,target.merchantRepublic);
                     if(buyer.cash>=amount+tax){
                         int spread=lots*(bid-ask)-tax;
                         var r=new Route(source,target,p,lots,amount,tax,spread,distance);
@@ -307,7 +318,7 @@ final class TradeNetwork {
         if(route.from.merchant==null)route.from.merchant=UUID.randomUUID();
         if(route.from.porter==null)route.from.porter=UUID.randomUUID();
         var w=new Wagon();
-        w.id=next++;w.start=turn;w.due=turn+2+(route.distance+299)/300;
+        w.id=next++;w.start=turn;w.due=turn+route.from.transit(route.distance);
         w.from=route.from.site;w.to=route.to.site;w.seller=route.from.owner;w.buyer=route.to.owner;
         w.units=units;w.slot=route.p.slot();w.price=route.price;w.tax=route.tax;
         seller.goods.merge(route.p.item(),-units,Integer::sum);
@@ -329,7 +340,9 @@ final class TradeNetwork {
             seller.goods.merge(item,w.units,Integer::sum);buyer.cash+=w.cost();returned++;
         }else{
             buyer.goods.merge(item,w.units,Integer::sum);seller.cash+=w.price;
-            stock.guild.assess(w.buyer,w.seller,w.tax);delivered++;
+            // The payee is the buyer's government. Provenance in an office
+            // receipt always refers to the geographic catalogue, as with shop crates.
+            stock.guild.assess(w.buyer,towns.get(w.from).origin,w.tax);delivered++;
         }
         wagons.remove(w);stock.changed();return accepted;
     }

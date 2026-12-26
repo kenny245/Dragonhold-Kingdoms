@@ -94,7 +94,7 @@ final class Audience {
             }
         }
         for(var site:f.watch.chart.sites){
-            int h=site.house();
+            int h=f.sim.original(site.house());
             if(h>=8||site.type()!=Site.CAPITAL)continue;
             if(f.sim.held(site.key())){
                 var seat=f.sim.town(f.sim.realms[h].exile);
@@ -106,13 +106,13 @@ final class Audience {
                 continue;
             }
             var court=site.districts()?CityPlan.of(site).first("court").feet(site):site.at(0,0,0);
-            if(!f.near(court,112)||h!=0&&!f.watch.landmarks.status(site).valid())continue;
+            if(!f.near(court,112)||site.house()!=0&&!f.watch.landmarks.status(site).valid())continue;
             int i=0;
             for(var n:f.sim.realms[h].peers.members)if(f.sim.fief(n.id)==null){
                 // The public Northwind starter has open terrain at the royal seat.
                 var p=site.districts()?court.offset(site.dx((i%3-1)*3,i/3*3),0,site.dz((i%3-1)*3,i/3*3)):
                     site.at((i%3-1)*3,1,(h==0?0:site.approach()-9)+i/3*3);
-                invite(n,0,p,h==0);i++;
+                invite(n,0,p,site.house()==0);i++;
             }
         }
         for(var t:f.sim.towns)if(t.lord!=0&&t.made>0&&t.surveyed){

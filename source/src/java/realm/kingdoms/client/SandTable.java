@@ -30,7 +30,8 @@ public final class SandTable extends AtlasCanvas {
             var town=Chronicle.current.town(site-128);
             if(town!=null)duty=town.occupier==0?Duty.RELIEF:Duty.SIEGE;
         }else if(site>=30&&site<=32)duty=Duty.RAID;
-        else if(site>=3&&site<=21&&site%3==0)duty=Duty.SIEGE;
+        else if(site>=0&&site<=21&&site%3==0&&
+            (Chronicle.current==null?site!=0:Chronicle.current.ownerOf(site)!=0))duty=Duty.SIEGE;
     }
     static void open(Screen back,int site,int group){
         Minecraft.getInstance().setScreen(new SandTable(back,site,group));
@@ -90,8 +91,8 @@ public final class SandTable extends AtlasCanvas {
     private static String place(Place p){
         if(p==null)return words("none");
         String label=p.name();
-        if(p.kind()==Kind.CAPITAL)label=AtlasNames.capital(p.owner());
-        if(p.kind()==Kind.CAMP)label=AtlasNames.realm(p.owner());
+        if(p.kind()==Kind.CAPITAL)label=AtlasNames.seat(p.owner());
+        if(p.kind()==Kind.CAMP)label=AtlasNames.nation(p.owner());
         return words("kind."+p.kind())+" · "+label;
     }
     private void choose(Place point){
@@ -275,7 +276,7 @@ public final class SandTable extends AtlasCanvas {
             place(view.from())+" → "+place(view.to());
         text(g,who,29,83,455,INK);
         if(war){
-            text(g,AtlasNames.realm(0)+" × "+AtlasNames.realm(view.to().owner()),29,104,455,textColor);
+            text(g,AtlasNames.nation(0)+" × "+AtlasNames.nation(view.to().owner()),29,104,455,textColor);
             text(g,words("war_risk",view.risk()),29,124,455,RED);
             text(g,words("war_scope"),29,144,455,INK);
             text(g,words("war_effect"),29,164,455,INK);

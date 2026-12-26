@@ -61,6 +61,9 @@ public final class Works {
             this.id=id;this.site=site;signer=actor;this.seal=seal;
             kind=d.kind;turn=d.turn;x=d.x;y=d.y;z=d.z;hands=d.hands;budget=d.budget;parent=d.parent;
         }
+        // Site 0 denotes the royal works district. Census, trade and
+        // warehouse addresses use the capital's actual geographic site key.
+        int district(Expanse sim){return site==0?sim.capital(0):site;}
         Draft draft(){return new Draft(kind,x,y,z,turn,hands,budget,parent);}
         Building plan(){if(building==null)building=draft().plan();return building;}
         boolean active(){return !closed()&&phase!=Phase.OPEN&&phase!=Phase.DRAFT;}
@@ -199,7 +202,8 @@ public final class Works {
     }
     Check validate(ServerPlayer p,Draft d){
         if(!Parley.orders(f.watch.court,p)||!Court.actual(p))return new Check(DENIED,d.anchor());
-        if(d.cost()>d.budget)return new Check(BUDGET,d.anchor());
+        int bill=d.kind.town()?realm.costAt(1,2)+realm.costAt(1,3):d.cost();
+        if(bill>d.budget)return new Check(BUDGET,d.anchor());
         if(d.kind.town()){
             if(!Watch.loaded(world,d.anchor(),36))return new Check(UNSEEN,d.anchor());
             var status=f.sim.pin(f.geo,f.ledger::reserved,d.x,d.z,d.kind.purpose(),d.turn,false);

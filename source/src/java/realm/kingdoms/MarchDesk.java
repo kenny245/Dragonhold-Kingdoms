@@ -35,11 +35,12 @@ final class MarchDesk {
     private List<Location> markers(){
         var out=new ArrayList<Location>();
         for(var s:f.watch.chart.sites){
-            if(s.house()!=0&&(f.watch.book.visited()&(1L<<s.key()))==0)continue;
-            if(s.house()==0){
+            boolean home=s.key()==m.capital(0);
+            if(!home&&(f.watch.book.visited()&(1L<<s.key()))==0)continue;
+            if(home){
                 var gate=s.waypoint();
-                var point=new Point(Kind.CAPITAL,0,0,0,gate.getX(),gate.getY(),gate.getZ(),s.label());
-                add(out,0,point,m.turn,f.watch.marked);
+                var point=new Point(Kind.CAPITAL,s.key(),0,0,gate.getX(),gate.getY(),gate.getZ(),s.label());
+                add(out,s.key(),point,m.turn,f.watch.marked||m.founding!=null);
             }else if(s.house()==Crown.WOLVES){
                 if(army.cleared.contains(s.key()))continue;
                 var position=s.waypoint();
@@ -47,7 +48,8 @@ final class MarchDesk {
                     position.getZ(),s.label()),-1,false);
             }else if(s.type()==Site.CAPITAL&&s.house()<8&&!m.held(s.key())){
                 var gate=s.waypoint();
-                add(out,s.key(),new Point(Kind.CAPITAL,s.key(),s.house(),m.realms[s.house()].sovereigntyRevision,gate.getX(),gate.getY(),gate.getZ(),s.label()),-1,false);
+                int holder=m.original(s.house());
+                add(out,s.key(),new Point(Kind.CAPITAL,s.key(),holder,m.realms[holder].sovereigntyRevision,gate.getX(),gate.getY(),gate.getZ(),s.label()),-1,false);
             }else{
                 var gate=s.waypoint();
                 add(out,s.key(),new Point(Kind.ROAD,s.key(),0,0,gate.getX(),gate.getY(),gate.getZ(),s.label()),-1,false);
@@ -229,7 +231,7 @@ final class MarchDesk {
             var e=Expedition.launch(m,check.plan);
             if(e!=null){
                 if(army.capital==null){
-                    var home=find(check.places,0);if(home!=null)army.capital=home.point;
+                    var home=find(check.places,m.capital(0));if(home!=null)army.capital=home.point;
                 }
                 army.refresh(m);verdict=Result.GRANTED;options=withMission(options,e.id);f.changed();
             }

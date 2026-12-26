@@ -43,6 +43,7 @@ final class BoroughChecks {
             ok(Charter.plan(new Expanse.Town(h,false)).upgrades.isEmpty(),"legacy charter");
         }
         System.out.println("CHECK district, border, palette, industry, independent jobs and four rotations");
+        ArchitectureChecks.verify(watch.chart);
         var f=watch.frontier;
         var place=new Site(3,1,144,64,144,1,2,true);
         build(watch,w,place);

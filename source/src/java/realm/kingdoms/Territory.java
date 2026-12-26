@@ -45,7 +45,7 @@ final class Territory {
         for(var site:watch.chart.sites){
             int k=site.key();
             var p=sites.get(k);
-            int owner=watch.frontier.sim.held(k)?0:site.house();
+            int owner=watch.frontier.sim.ownerOf(k);
             if(p!=null&&p.house()!=owner){
                 sites.put(k,new Place(k,owner,p.x(),p.z(),p.label()));changed=true;
             }
@@ -120,7 +120,7 @@ final class Territory {
             return nearest(r.house(),x,z);
         }
         if(who instanceof Human p&&p.crew()){
-            if(p.peer!=0&&p.project==0)return sites.get(p.house()*3);
+            if(p.peer!=0&&p.project==0)return sites.get(watch.frontier==null?p.house()*3:watch.frontier.sim.capital(p.house()));
             var t=sites.get(FRONTIER+p.project);
             if(t!=null&&t.house()==p.house()&&real(t))return t;
             return nearest(p.house(),x,z);

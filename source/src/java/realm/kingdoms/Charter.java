@@ -28,8 +28,9 @@ final class Charter {
     private static final Map<Integer,Charter> cache=new ConcurrentHashMap<>();
     static Charter plan(Expanse.Town t){
         var branch=t.layout==2?RegionalMarkets.industry(t):MarketGoods.Industry.AGRICULTURE;
-        int key=((t.layout*8+t.builder)*4+t.azimuth)*8+branch.ordinal();
-        return cache.computeIfAbsent(key,k->new Charter(t.builder,t.azimuth,t.layout,branch));
+        int style=t.layout==2?t.style:0;
+        int key=(((t.layout*8+t.builder)*4+t.azimuth)*8+branch.ordinal())*8+style;
+        return cache.computeIfAbsent(key,k->new Charter(t.builder,t.azimuth,t.layout,branch,style));
     }
     /** The cursor is the next unwritten task. A completed phase always stores zero. */
     static boolean validCursor(Expanse.Town t){
@@ -43,7 +44,8 @@ final class Charter {
         return null;
     }
     static Site base(Expanse.Town t){return new Site(t.builder,0,t.x,t.base,t.z,t.azimuth);}
-    private Charter(int builder,int turn,int layout,MarketGoods.Industry branch){
+    private Charter(int builder,int turn,int layout,MarketGoods.Industry branch,int design){
+        var style=Architecture.of(builder,design,false);
         String file="border/"+builder+(layout==0?"":"-"+layout)+".dkf";
         for(int i=0;i<=6;i++)phases.add(new ArrayList<>());
         try(var in=new DataInputStream(new BufferedInputStream(Objects.requireNonNull(Charter.class.getResourceAsStream(file),file)))){
@@ -57,7 +59,12 @@ final class Charter {
             Rotation r=Rotation.values()[turn];
             for(int i=0;i<palette.length;i++){
                 String state=in.readUTF();
-                if(state.equals("dk_specialty"))state=switch(branch){
+                if(!state.equals("dk_specialty")){
+                    palette[i]=style.apply(Blueprint.parse(state,r));
+                    continue;
+                }
+                // Trade samples reflect the actual production branch.
+                state=switch(branch){
                     case MINING->"raw_iron_block";
                     case TIMBER_MASONRY->MarketGoods.CONFIG.wood()[builder][0]+"_log axis=x";
                     case AGRICULTURE->"dk_carrot_crate";
@@ -96,7 +103,7 @@ final class Charter {
             }
             var points=layout==0?List.<CityPlan.Point>of():CityPlan.readPoints(in);
             if(layout>0)link(points);
-            upgrades=MarketWorks.plan(points,r);
+            upgrades=MarketWorks.plan(points,r,style);
             if(in.read()!=-1)throw new IOException("Trailing bytes");
         }catch(IOException e){throw new UncheckedIOException(e);}
         // Neighbouring beds and doors stay together. A ground parcel never follows its roof.

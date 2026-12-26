@@ -45,6 +45,7 @@ enum Opening {
             }catch(IOException|DirectoryIteratorException unavailable){return;}
         }
         Site.birth(w);
+        Accession.begin(w);
     }
     static boolean recorded(ServerLevel w){
         return !Files.notExists(BookIO.directory(w).resolve(Ledger.KEY+".dat"),LinkOption.NOFOLLOW_LINKS);
@@ -88,6 +89,6 @@ enum Opening {
         if(guard)return ACTIVE;
         var reason=generator(w);
         if(reason!=ACTIVE)return reason;
-        return chart.fresh||recorded(w)?ACTIVE:ASK;
+        return chart.fresh||recorded(w)||Accession.approved(w)?ACTIVE:ASK;
     }
 }

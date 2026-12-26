@@ -100,17 +100,17 @@ public final class Standing extends Screen {
         for(int i=0;i<11;i++){
             int top=31+i*19;var row=rep.rows().get(i);
             boolean on=flag==i,hot=hit(x,y,10,top,130,18);
-            OakTheme.row(g,11,top,130,18,on,hot,i%2==1,rep.current()==i?OakTheme.COPPER:OakTheme.crestInk(i));
+            OakTheme.row(g,11,top,130,18,on,hot,i%2==1,rep.current()==i?OakTheme.COPPER:OakTheme.crestInk(AtlasNames.banner(i)));
             seal(g,i,15,top+1,13,16);
-            String name=AtlasNames.realm(i);
-            ink.left(g,font.width(name)>65?AtlasNames.badge(i):name,32,top+5,58,on?OakTheme.INK_GOLD:OakTheme.INK);
+            String name=AtlasNames.nation(i);
+            ink.left(g,font.width(name)>65?AtlasNames.arms(i):name,32,top+5,58,on?OakTheme.INK_GOLD:OakTheme.INK);
             ink.right(g,rank(row),137,top+5,44,color(row));
             if(hot)detail=name+" · "+rank(row);
         }
         ink.mid(g,ui("law.pick"),76,244,124,SUB);
         OakTheme.card(g,153,11,32,39,OakTheme.VELLUM_CARD,OakTheme.BORDER_DARK);
         seal(g,flag,155,13,28,35);
-        ink.left(g,AtlasNames.realm(flag)+" · "+rank(r),190,16,139,OakTheme.crestInk(flag));
+        ink.left(g,AtlasNames.nation(flag)+" · "+rank(r),190,16,139,OakTheme.crestInk(AtlasNames.banner(flag)));
         ink.left(g,flag==Crown.WOLVES?ui("law.hostile"):ui("law.score",(r.score()>0?"+":"")+r.score(),r.debt(),r.deaths()),190,33,270,color(r));
         int hFg=OakTheme.bevelButton(g,334,12,56,17,help?OakTheme.Tone.COPPER:OakTheme.Tone.CREAM,hit(x,y,334,12,56,17),help,true);
         ink.mid(g,ui(help?"law.hide":"law.help"),362,17,50,hFg);

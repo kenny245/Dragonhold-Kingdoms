@@ -37,7 +37,7 @@ final class GuardOrder {
     void mark(Human r,Job next){
         if(job==next)return;
         job=next;delay=0;
-        var crown=Crown.of(r.house());
+        var crown=Crown.of(Watch.banner(r.level(),r.house()));
         String name=crown.regiment()+(troop?"讨伐队":"")+" · "+Human.RANK[r.duty()]+(next==Job.POST?"":" · "+next.title);
         r.setCustomName(Component.literal(name).withStyle(s->s.withColor(TextColor.fromRgb(crown.contrast()))));
     }

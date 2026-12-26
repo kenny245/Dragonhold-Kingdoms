@@ -93,19 +93,19 @@ public final class Council extends Screen {
         buttons.add(new Button(x,y,w,16,click));
     }
     private void header(GuiGraphics g,Expanse m,Expanse.Realm r){
-        line(g,RoyalText.words("内政 · ","Court · ")+RoyalText.realm(house),15,21,136,OakTheme.crestInk(house));
+        line(g,RoyalText.words("内政 · ","Court · ")+RoyalText.realm(house),15,21,136,OakTheme.crestInk(AtlasNames.banner(house)));
         for(int i=0;i<8;i++){
             int h=i,x=154+i*26;
             boolean hot=in(mx,my,x,12,24,25);
             OakTheme.card(g,x,12,24,25,h==house?OakTheme.VELLUM_SEL:hot?OakTheme.VELLUM_HOVER:OakTheme.VELLUM_CARD,
                 h==house?OakTheme.COPPER_DARK:hot?OakTheme.COPPER:OakTheme.BORDER_WARM);
-            art(g,FLAGS[h],x+4,14,16,20,32,40);
-            if(hot)tip=AtlasNames.realm(h);
+            art(g,FLAGS[AtlasNames.banner(h)],x+4,14,16,20,32,40);
+            if(hot)tip=AtlasNames.nation(h);
             buttons.add(new Button(x,12,24,25,()->choose(h)));
         }
         button(g,396,16,76,ui("court.back"),OakTheme.Tone.OAK,false,this::back);
         if(in(mx,my,396,16,76,16))tip=AtlasNames.tr("close",key.getTranslatedKeyMessage().getString());
-        line(g,ui("court.capital",AtlasNames.capital(house)),16,47,182,OakTheme.INK);
+        line(g,ui("court.capital",AtlasNames.seat(house)),16,47,182,OakTheme.INK);
         line(g,sovereign(r.peers),209,47,259,OakTheme.INK_GOLD);
         int urgent=house==Crown.HOME?OakTheme.urgentCount(m):0;
         for(int i=0;i<5;i++){
@@ -158,7 +158,7 @@ public final class Council extends Screen {
         if(selected!=null){
             OakTheme.card(g,206,164,266,80,OakTheme.VELLUM_CARD,OakTheme.BORDER_WARM);
             var t=m.fief(selected.id);
-            String seat=t==null?AtlasNames.capital(house):t.name;
+            String seat=t==null?AtlasNames.seat(house):t.name;
             line(g,ui("court.seat",selected.name(),office(m,selected),seat),212,169,254,OakTheme.INK_GOLD);
             line(g,OakTheme.personalityLine(selected)+"  ·  "+traits(selected),212,182,254,OakTheme.INK_SOFT);
             if(selected.id!=peers.ruler){
@@ -217,7 +217,7 @@ public final class Council extends Screen {
     }
     private Review review(Expanse m,Decree request,String caption){
         var t=m.town(request.town());
-        String place=t==null?AtlasNames.badge(house):t.name;
+        String place=t==null?AtlasNames.arms(house):t.name;
         String cost="";
         switch(request.action()){
             case APPOINT,NOMINATE->{
@@ -286,7 +286,7 @@ public final class Council extends Screen {
         if(t.lord!=0)order(g,342,228,126,ui("court.reclaim"),OakTheme.Tone.CRIMSON,m,t,APPOINT,0,0);
     }
     private String endpoint(Expanse m,Accounts.Shipment s,int town){
-        return town==0?AtlasNames.badge(s.house)+" "+ui("court.treasury"):m.town(town).name;
+        return town==0?AtlasNames.arms(s.house)+" "+ui("court.treasury"):m.town(town).name;
     }
     private void receipt(GuiGraphics g,Expanse m,int y,Accounts.Shipment s,String name){
         if(s==null){line(g,name+" · "+ui("court.absent"),208,y,260,OakTheme.INK_MUTE);return;}

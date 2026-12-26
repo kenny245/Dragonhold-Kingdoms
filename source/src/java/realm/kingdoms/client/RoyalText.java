@@ -14,8 +14,8 @@ final class RoyalText {
     }
     static boolean english(){return !chinese();}
     static String words(String zh,String en){return chinese()?zh:en;}
-    static String realm(int h){return AtlasNames.realm(h);}
-    static String badge(int h){return AtlasNames.badge(h);}
+    static String realm(int h){return AtlasNames.nation(h);}
+    static String badge(int h){return AtlasNames.arms(h);}
     static String dynasty(int h,int id){return id==0?unknown():words(badge(h)+"第 "+id+" 朝",badge(h)+" dynasty "+id);}
     static String watch(int n){return words("第 "+n+" 轮","Watch "+n);}
     static String unknown(){return words("早年未有记载","Earlier history unknown");}
@@ -81,7 +81,7 @@ final class RoyalText {
             case REFUSED->"Dragonhold declined";
             case EXPIRED->"Agreement expired";
             case BREACH->"Pact broken under an embargo";
-            case DECLARED->"Orange formally declared war";
+            case DECLARED->realm(0)+" formally declared war";
             case FRONTIER->"Renewed contest over the frontier";
             case CLAIM->"Dispute over resettled lands";
             case FOOD->"Grain shortage";
@@ -148,7 +148,7 @@ final class RoyalText {
             case EXILE->words("王廷迁都","Court in exile");
             case RESTORE->words("王都光复","Capital retaken");
             case EXTINCTION->words("王国覆灭","Kingdom dissolved");
-            case WAR->words("橙旗宣战","Orange declared war");
+            case WAR->realm(0)+words("宣战"," declared war");
             case FRONTIER->words("边境敌对再起","Frontier rivalry renewed");
         };
         if(e.other()>=0)text+=" · "+realm(e.other());

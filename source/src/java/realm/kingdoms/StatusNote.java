@@ -10,6 +10,7 @@ public record StatusNote(Code code,int a,int b,int c,int d,String legacy) {
 
     public enum Code {
         NONE,
+        FOUND_INVALID,FOUND_NO_ROOM,FOUND_SAVE,FOUND_UNSAFE,FOUND_EGG_MISSING,
         // Succession
         SUCCESSION_NOT_ON_ROSTER, SUCCESSION_ALREADY_REIGNING, SUCCESSION_LOYALTY_LOW, SUCCESSION_OPEN_DEFIANCE,
         // Decree
@@ -234,6 +235,11 @@ public record StatusNote(Code code,int a,int b,int c,int d,String legacy) {
             case CARAVAN_PORTER->"脚夫";
             case STALL_TRADING->"今天轮到我看摊，傍晚就收市。";
             case SQUARE_VISIT->"我正要去广场和邻居碰面。";
+            case FOUND_INVALID->"选项与当前世界不符，请重新选择。";
+            case FOUND_NO_ROOM->"请为开局物资腾出四个背包空位。";
+            case FOUND_SAVE->"建国记录无法写入或核验。请检查世界文件和磁盘后重进。";
+            case FOUND_UNSAFE->"首都附近没有安全落脚点，已保留开局选择。";
+            case FOUND_EGG_MISSING->"已选龙蛋的模组缺失。请恢复冰火传说后重进。";
             case LEGACY_TEXT->legacy==null?"":legacy;
         };
     }
@@ -375,6 +381,11 @@ public record StatusNote(Code code,int a,int b,int c,int d,String legacy) {
             case CARAVAN_PORTER->english?"Porter":"脚夫";
             case STALL_TRADING->english?"I am tending the stall until dusk.":"今天轮到我看摊，傍晚就收市。";
             case SQUARE_VISIT->english?"I am meeting the neighbours in the square.":"我正要去广场和邻居碰面。";
+            case FOUND_INVALID->english?"The options have changed. Please choose again.":"选项与当前世界不符，请重新选择。";
+            case FOUND_NO_ROOM->english?"Leave four empty inventory slots for starting supplies.":"请为开局物资腾出四个背包空位。";
+            case FOUND_SAVE->english?"The founding charter could not be written or verified. Check the world files and disk before rejoining.":"建国记录无法写入或核验。请检查世界文件和磁盘后重进。";
+            case FOUND_UNSAFE->english?"No safe landing near the capital. Your choice has been saved.":"首都附近没有安全落脚点，已保留开局选择。";
+            case FOUND_EGG_MISSING->english?"The chosen egg is unavailable. Restore Ice and Fire and rejoin.":"已选龙蛋的模组缺失。请恢复冰火传说后重进。";
             case LEGACY_TEXT->legacy==null?"":legacy;
         };
     }

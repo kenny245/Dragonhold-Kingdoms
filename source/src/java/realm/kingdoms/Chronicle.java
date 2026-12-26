@@ -12,7 +12,7 @@ import net.minecraftforge.network.simple.SimpleChannel;
  * Requests carry the displayed decision, never an issuer or a balance. */
 public final class Chronicle {
     private static final SimpleChannel BUS=NetworkRegistry.newSimpleChannel(
-            ResourceLocation.tryParse(Kingdoms.ID+":frontier"),()->"20","20"::equals,"20"::equals);
+            ResourceLocation.tryParse(Kingdoms.ID+":frontier"),()->"21","21"::equals,"21"::equals);
     // Mail is connection-scoped. Do not clear it when the atlas unloads in another dimension.
     public static final CourtPost.Inbox mail=new CourtPost.Inbox();
     public static volatile Expanse current;
@@ -117,7 +117,25 @@ public final class Chronicle {
             });
             net.setPacketHandled(true);
         },Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+        BUS.registerMessage(5,Accession.Invite.class,(p,b)->{
+            b.writeLong(p.ticket());b.writeBoolean(p.ice());b.writeByte(p.mask());b.writeEnum(p.problem());
+        },b->new Accession.Invite(b.readLong(),b.readBoolean(),b.readUnsignedByte(),b.readEnum(StatusNote.Code.class)),(p,ctx)->{
+            var net=ctx.get();
+            net.enqueueWork(()->{if(net.getNetworkManager().isConnected())Accession.invitation=p;});
+            net.setPacketHandled(true);
+        },Optional.of(NetworkDirection.PLAY_TO_CLIENT));
+        BUS.registerMessage(6,Accession.Choice.class,(p,b)->{
+            b.writeLong(p.ticket());b.writeByte(p.house());b.writeByte(p.egg());b.writeByte(p.government());
+            b.writeByte(p.style());b.writeByte(p.population());b.writeByte(p.wealth());
+        },b->new Accession.Choice(b.readLong(),b.readUnsignedByte(),b.readUnsignedByte(),b.readUnsignedByte(),
+            b.readUnsignedByte(),b.readUnsignedByte(),b.readUnsignedByte()),(p,ctx)->{
+            var net=ctx.get();var sender=net.getSender();
+            if(sender!=null)net.enqueueWork(()->Accession.sign(sender,p));
+            net.setPacketHandled(true);
+        },Optional.of(NetworkDirection.PLAY_TO_SERVER));
     }
+    static void prompt(ServerPlayer p,Accession.Invite q){BUS.send(PacketDistributor.PLAYER.with(()->p),q);}
+    static void elect(Accession.Choice q){BUS.sendToServer(q);}
     private static void writeMail(CourtPost.Batch packet,FriendlyByteBuf buf){
         buf.writeVarInt(packet.turn());
         for(var group:List.of(packet.open(),packet.recent())){

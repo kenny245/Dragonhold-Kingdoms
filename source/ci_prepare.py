@@ -89,4 +89,9 @@ if '--market-fixtures' in sys.argv:
     name='FarmersDelight-1.20.1-1.3.4.jar'
     checked(fixtures/name,['https://cdn.modrinth.com/data/R2OftAxM/versions/SiIpcZzM/'+name],
             '34f03eb671ea1ca579b00c98e4541404cb96d1a292014aed9cc5eb45ad8afbce')
-    print('Verified both v7 writers and optional Farmer’s Delight registry')
+    # Optional mods are test-only runtime inputs. No compile classpath changes.
+    for binary,route,checksum in (
+        ('iceandfire-2.1.13-1.20.1-beta-5.jar','LVnvHVBp/versions/EzN8KQYF','2b80245fc9b7d6fdc61d71f9892f4c6114eb7f303f65634845aaab25f84d1e82'),
+        ('citadel-2.6.3-1.20.1.jar','jJfV67b1/versions/lTAAe4sZ','56c7ab87348a5292583aac787b6cf11b5193e77f02af1d17ea75a96f8640b3ce')):
+        checked(b.INST/'mods'/binary,['https://cdn.modrinth.com/data/'+route+'/'+binary],checksum)
+    print("Verified historical saves and optional Farmer's Delight, Ice and Fire, Citadel test inputs")

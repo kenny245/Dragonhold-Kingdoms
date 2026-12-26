@@ -52,7 +52,7 @@ public final class Expedition {
             if(kind==null||name==null||name.length()>96||Math.abs((long)x)>30000000||Math.abs((long)z)>30000000||
                 y< -2048||y>2047||seal<0)return false;
             return switch(kind){
-                case CAPITAL->owner>=0&&owner<8&&key==owner*3;
+                case CAPITAL->owner>=0&&owner<8&&key==m.capital(owner);
                 case TOWN->m.town(key)!=null&&owner>=0&&owner<8;
                 case CAMP->owner==Crown.WOLVES&&key/3==Crown.WOLVES&&key<=32;
                 case ROAD,RALLY,BARRACKS->owner==0&&key>=0;
@@ -146,6 +146,20 @@ public final class Expedition {
         var royal=m.realms[house];
         return royal.reservedRations(ticket(),held)?royal:null;
     }
+    // Count actual soldiers, including those already en route. The standing
+    // order does not issue a free second copy of an existing soldier.
+    private static boolean roomForStation(Expanse m,Point point,int count,Expedition self){
+        if(point.kind!=Kind.TOWN)return true;
+        var realm=m.realms[0];
+        if(realm.government==null)return true;
+        var town=m.town(point.key);
+        if(town==null)return false;
+        for(var other:m.army.marches)
+            if(other!=self&&other.house==0&&other.station&&other.stage!=Stage.HOMEBOUND&&other.stage!=Stage.CLOSED&&
+               other.result!=Result.FALLBACK&&other.goal.kind==Kind.TOWN&&other.goal.key==point.key&&other.goal.current(m))
+                count+=other.left();
+        return count<=realm.garrisonLimit(town);
+    }
     static Plan quote(Expanse m,UUID actor,Duty duty,Point from,Point to,Point via,List<Guard> selected,
                       int leaderPost,boolean royal,boolean station,boolean fight,int radius,int retreat,int payload,int opposition){
         var q=new Plan();q.actor=actor;q.duty=duty;q.from=from;q.to=to;q.via=via;q.turn=m.turn;q.roster=m.army.revision;
@@ -186,7 +200,8 @@ public final class Expedition {
         if(via!=null&&(via.owner!=0||via.kind==Kind.SUPPLY||via.kind==Kind.DEPOT))return q.reject(Result.INVALID);
         if(q.station&&to.kind!=Kind.TOWN&&to.kind!=Kind.BARRACKS)return q.reject(Result.INVALID);
         if(selected.size()!=q.people.size()||selected.isEmpty())return q.reject(Result.NO_TROOPS);
-        if(selected.size()>SIZE||m.army.marches.size()>=MAX_ACTIVE)return q.reject(Result.OVER_LIMIT);
+        if(selected.size()>SIZE||m.army.marches.size()>=MAX_ACTIVE||
+           q.station&&!roomForStation(m,to,selected.size(),null))return q.reject(Result.OVER_LIMIT);
         for(var g:selected){
             if(g!=m.army.roll.get(g.post)||g.detached()||!g.ready()||g.town()!=from.district())
                 return q.reject(Result.OCCUPIED);
@@ -223,7 +238,7 @@ public final class Expedition {
         if(q==null||q.result!=Result.READY||m.turn!=q.turn||m.army.revision!=q.roster||
             !q.from.current(m)||!q.to.current(m)||q.relation!=m.revision(0,q.to.owner))return null;
         var depot=warehouse(m,q.from);
-        if(q.stock!=depot.revision())return null;
+        if(q.stock!=depot.revision()||q.station&&!roomForStation(m,q.to,q.people.size(),null))return null;
         var a=m.army;
         var e=new Expedition();
         e.id=a.nextMarch;e.actor=q.actor;e.duty=q.duty;e.origin=q.from;e.goal=q.to;e.via=q.via;
@@ -423,6 +438,9 @@ public final class Expedition {
     }
     private void post(Expanse m){
         if(ready()==0){withdraw(m,Result.WOUNDED);return;}
+        if(!counter()&&result!=Result.FALLBACK&&!roomForStation(m,goal,left(),this)){
+            withdraw(m,Result.OVER_LIMIT);return;
+        }
         stage=Stage.STATION;personal=false;
         for(var row:members)if(row.serving())retire(m,row,Fate.POSTED);
         clearLocal(m);
@@ -553,7 +571,7 @@ public final class Expedition {
             var t=m.town(goal.key);
             var b=new Battle();b.id=m.nextWar++;b.marchId=id;b.attacker=0;b.defender=t.occupier;b.destination=t.id;
             b.x=origin.x;b.z=origin.z;b.start=m.turn-1;b.arrival=m.turn;b.finish=m.turn+DAY;
-            b.force=members.size();b.local=Math.min(15,t.standing()+m.realms[b.defender].men/3);
+            b.force=members.size();b.local=m.realms[b.defender].defenders(t);
             b.people=new UUID[32];b.lastAt=new long[32];
             for(int i=0;i<members.size();i++){
                 var e=members.get(i);b.people[i]=e.person;b.vitality[i]=e.health;
@@ -592,6 +610,7 @@ public final class Expedition {
             }
             power+=strike;
         }
+        power=Math.round(m.realms[house].military(power));
         if(b==null){
             defence+=power;
             while(opposition>0&&defence>=24){
@@ -622,7 +641,9 @@ public final class Expedition {
             int index=(i+start)%members.size();
             var row=members.get(index);
             if(!row.serving())continue;
-            row.health=Math.max(0,row.health-Math.max(1,enemy*2-(row.role==0?3:row.role==1?2:0)));
+            int incoming=enemy*2;
+            if(goal.owner>=0&&goal.owner<8)incoming=Math.round(m.realms[goal.owner].military(incoming));
+            row.health=Math.max(0,row.health-Math.max(1,incoming-(row.role==0?3:row.role==1?2:0)));
             row.injured=true;
             if(row.health==0){kill(m,row.person,false);break;}
             if(b!=null)b.vitality[index]=row.health;
@@ -676,7 +697,7 @@ public final class Expedition {
                     if(i<contest.force){
                         int n=contest.seat(0,i);
                         float hp=contest.vitality[n]>0?contest.vitality[n]:24;
-                        hp-=Math.max(1,ready()*2);
+                        hp-=Math.max(1,m.realms[house].military(ready()*2));
                         if(hp<=0)m.casualty(contest,0,i);else contest.vitality[n]=hp;
                     }
                 }
@@ -756,7 +777,7 @@ public final class Expedition {
     static void retaliation(Expanse m,Battle b,Town t){
         var e=new Expedition();var army=m.army;
         e.id=army.nextMarch++;e.house=b.attacker;e.battle=b.id;e.turn=e.last=e.opened=m.turn;e.duty=Duty.SIEGE;
-        e.origin=new Point(Kind.CAPITAL,e.house*3,e.house,0,b.x,64,b.z,flag(b.attacker));
+        e.origin=new Point(Kind.CAPITAL,m.capital(e.house),e.house,m.realms[e.house].sovereigntyRevision,b.x,64,b.z,flag(b.attacker));
         e.goal=new Point(Kind.TOWN,t.id,t.occupier,t.seal,t.x,t.surveyed?t.base+1:t.y+1,t.z,t.name);
         e.x=b.x;e.z=b.z;e.y=64;e.attack=true;e.radius=12;e.threshold=25;
         e.stage=Stage.OUTBOUND;e.watches=b.arrival-b.start;e.initial=20;

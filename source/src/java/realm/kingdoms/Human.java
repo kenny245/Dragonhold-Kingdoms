@@ -141,7 +141,8 @@ public final class Human extends HumanBase implements Uniform {
         start=a.immutable();end=b.immutable();slot=number;sortie=field;
         int face=Math.floorMod(number*31+faction*13+(int)(a.asLong()>>16),4);
         entityData.set(COLORS,WATCH|faction|(role<<4)|(face<<6));
-        var c=Crown.of(faction);
+        int banner=Watch.banner(level(),faction);
+        var c=Crown.of(banner);
         TextColor ink=TextColor.fromRgb(c.contrast());
         setCustomName(Component.literal(c.regiment()+" · "+RANK[role]).withStyle(s->s.withColor(ink)));
         double dx=b.getX()-a.getX(),dz=b.getZ()-a.getZ();
@@ -149,7 +150,7 @@ public final class Human extends HumanBase implements Uniform {
         moveTo(a.getX()+.5,a.getY()+.02,a.getZ()+.5,yaw,0);
         setYHeadRot(yaw);setYBodyRot(yaw);
         setItemSlot(EquipmentSlot.MAINHAND,new ItemStack(role==RANGER?Items.BOW:role==GUARD?Items.STONE_SWORD:Items.IRON_SWORD));
-        if(role!=RANGER)setItemSlot(EquipmentSlot.OFFHAND,Devices.shield(faction));
+        if(role!=RANGER)setItemSlot(EquipmentSlot.OFFHAND,Devices.shield(banner));
         setDropChance(EquipmentSlot.MAINHAND,0);setDropChance(EquipmentSlot.OFFHAND,0);
         if(role==CAPTAIN){
             getAttribute(Attributes.MAX_HEALTH).setBaseValue(32);
@@ -313,7 +314,7 @@ public final class Human extends HumanBase implements Uniform {
             var law=Watch.court(level());
             if(law!=null&&p instanceof ServerPlayer viewer&&law.response.speak(Human.this,viewer))
                 return InteractionResult.sidedSuccess(false);
-            var c=Crown.of(house());
+            var c=Crown.of(Watch.banner(level(),house()));
             String line=house()==0
                 ? "「"+c.motto()+"」陛下，"+RANK[duty()]+"正在当值，城中一切安好。"
                 : c.name()+" · "+RANK[duty()]+"：「"+c.motto()+"」";

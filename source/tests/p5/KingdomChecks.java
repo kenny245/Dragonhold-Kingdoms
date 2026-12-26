@@ -24,6 +24,77 @@ public final class KingdomChecks {
     static void declare(Expanse m,int h){
         ok(m.diplomacy.declare(m,m.diplomacy.preview(m,h))==Diplomacy.Result.OK,"war");
     }
+    static Expanse realm(int house,Government government){
+        var m=new Expanse();
+        m.found(new Founding(house,0,government.ordinal(),0,1,1));
+        return m;
+    }
+    static void governments(Survey geo){
+        var old=reload(new Expanse());
+        ok(old.founding==null&&old.realms[0].government==null&&old.realms[0].costAt(1,2)==20,"legacy neutrality");
+        for(int physical=0;physical<8;physical++){
+            var m=reload(realm(physical,Government.FEUDAL));
+            for(int h=0;h<8;h++){
+                int key=m.capital(h);
+                var point=new Point(Kind.CAPITAL,key,h,0,0,70,0,"Palace");
+                ok(m.ownerOf(key)==h&&!m.held(key)&&point.current(m)&&m.realms[h].government!=null,"capital "+physical+"/"+h);
+                if(key!=h*3)ok(!new Point(Kind.CAPITAL,h*3,h,0,0,70,0,"Wrong flag").valid(m),"stale palace address");
+            }
+            if(physical==0)continue;
+            declare(m,physical);
+            ok(!m.losePost(physical,physical*60)&&m.losePost(physical,0),"no loss charged to player's own capital");
+            ok(m.captureCapital(physical)&&m.held(0)&&!m.held(physical*3)&&!m.departures(physical),"capture swapped capital");
+            reload(m);
+        }
+        var m=realm(3,Government.FEUDAL);
+        var r=m.realms[0];var t=add(m,0,2);
+        ok(r.garrisonLimit(t)==6&&r.military(8)==9,"feudal town and field strength");
+        t.lord=1;ok(r.garrisonLimit(t)==7,"one extra seat in a vassal town");t.lord=0;
+        var from=new Point(Kind.CAPITAL,m.capital(0),0,0,0,70,0,"Capital");
+        var to=new Point(Kind.TOWN,t.id,0,t.seal,t.x,70,t.z,t.name);
+        var actor=new UUID(1,70);
+        var guards=new ArrayList<Army.Guard>();
+        for(int i=0;i<7;i++)guards.add(m.army.enlist(new UUID(70,i+1),180+i,1,0,70,0,24));
+        var q=Expedition.quote(m,actor,Duty.GARRISON,from,to,null,guards,-1,false,true,false,12,25,0,0);
+        ok(q.result==Result.OVER_LIMIT,"too many stationed guards");
+        q=Expedition.quote(m,actor,Duty.GARRISON,from,to,null,guards.subList(0,6),-1,false,true,false,12,25,0,0);
+        int food=r.grain;
+        var march=Expedition.launch(m,q);
+        ok(march!=null&&march.left()==6&&r.grain==food-q.food&&r.held(1)==q.food,"real garrison with an actual reservation");
+        q=Expedition.quote(m,actor,Duty.GARRISON,from,to,null,guards.subList(6,7),-1,false,true,false,12,25,0,0);
+        ok(q.result==Result.OVER_LIMIT,"assembling garrison occupies its seats");
+        march.withdraw(m,Result.CANCELED);Expedition.prune(m);
+        ok(r.grain==food&&r.held(1)==0&&guards.stream().noneMatch(Army.Guard::detached),"garrison recall releases each soldier and meal");
+        m=realm(0,Government.MILITARIST);r=m.realms[0];m.permit(true);r.next=100;
+        ok(r.standingLimit(0)==18&&r.standingLimit(18)==54&&r.garrisonLimit(t)==4,"standing and local limits");
+        var guard=new Army.Guard();
+        ok(!guard.drill(899,r.government)&&guard.drill(900,r.government)&&!guard.drill(901,r.government),"one shortened drill");
+        int morale=guard.resolve(300,300,60,0,30,0,0);
+        ok(guard.resolve(300,300,60,0,30,0,0,r.government)==morale+8,"discipline");
+        int grain=r.grain,cash=r.treasury;m.turn=1;r.men=17;
+        m.advance(geo,k->true,false);
+        ok(r.men==18&&r.grain==grain-2&&r.treasury==cash-1&&r.levy==1,"extra recruit is paid");
+        m=realm(0,Government.PIONEER);r=m.realms[0];t=add(m,0,-1);
+        t.residents=0;t.due=1;r.grain=18;r.wood=16;r.stone=5;
+        ok(!r.fund(1)&&r.need(1)==3,"pioneer cannot create the missing stone");
+        r.stone=6;
+        ok(r.fund(1)&&r.costAt(1,1)==12&&r.costAt(1,2)==16&&r.costAt(1,3)==6&&r.stewardInterval()==4,"camp terms");
+        m.advance(geo,k->true,false);
+        ok(t.stage==0&&t.residents==4&&r.grain==6&&r.wood==0&&r.stone==0,"one discounted payment at departure");
+        m=realm(0,Government.PIONEER);r=m.realms[0];t=add(m,0,1);
+        m.advance(geo,k->true,false);
+        ok(t.progress==15&&r.costAt(2,1)==8&&r.costAt(2,2)==16&&r.costAt(2,3)==6,"faster work, unchanged upgrade bill");
+        m=realm(3,Government.MERCHANT_REPUBLIC);
+        ok(reload(m).realms[0].freightLimit()==24&&old.realms[0].freightLimit()==18,"larger funded caravans");
+        var yard=new Outworks.Yard();
+        yard.house=3;yard.number=1;yard.seen=0;yard.total=1;
+        m.turn=yard.earliest();m.outworks.plans.add(yard);
+        int ownWood=m.realms[0].wood,ownStone=m.realms[0].stone,otherWood=m.realms[3].wood,otherStone=m.realms[3].stone;
+        m.outworks.step(m);m.outworks.step(m);
+        ok(yard.paid==m.turn&&m.realms[0].wood==ownWood-yard.wood()&&m.realms[0].stone==ownStone-yard.stone()&&
+            m.realms[3].wood==otherWood&&m.realms[3].stone==otherStone,"only the new sovereign pays for capital extensions");
+        System.out.println("Governments: mapped seats, garrison orders, paid enlistment, discipline, camp costs and charter progress PASS");
+    }
     static void succession(Survey geo){
         var m=new Expanse();m.edition=21;
         m=reload(m);
@@ -596,6 +667,7 @@ public final class KingdomChecks {
 
     public static void main(String[] args)throws Exception{
         var geo=OutfarmChecks.mainland();
+        governments(geo);
         fiscal(geo);
         expansion(args.length==0?1000:Integer.parseInt(args[0]));
         dispatches(args.length==0?1000:Integer.parseInt(args[0]));

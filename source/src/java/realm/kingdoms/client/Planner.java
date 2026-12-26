@@ -228,7 +228,12 @@ public final class Planner extends PaperScreen {
     private void status(GuiGraphics g,int y){
         paragraph(g,statusText(),315,y,210,2,page!=null&&page.result()==Reason.OK?GOOD:BAD);
     }
-    private String cost(){return tr("cost",draft.wood(),draft.stone(),draft.budget());}
+    private int material(int which){
+        var sim=Chronicle.current;
+        if(sim!=null&&draft.kind().town())return sim.realms[0].costAt(1,which);
+        return which==2?draft.wood():draft.stone();
+    }
+    private String cost(){return tr("cost",material(2),material(3),draft.budget());}
     private void stock(GuiGraphics g,int y){
         if(page==null)return;
         line(g,tr("stock",page.stockWood(),page.stockStone(),page.heldWood(),page.heldStone()),315,y,210,SOFT);
@@ -281,8 +286,8 @@ public final class Planner extends PaperScreen {
         boolean ok=page!=null&&page.result()==Reason.OK;
         String liveStatus=ok?"✓ "+tr("ok_short")+(footings()==0?"":" · "+tr("pads",Long.bitCount(footings()))):statusText();
         line(g,liveStatus,dx+8,dy+5,232,ok?0xff7ef0a6:wait>0||page==null?GOLD:0xffff8a7a);
-        String mat=page==null?cost():tr("stock_short",draft.wood(),page.stockWood(),draft.stone(),page.stockStone());
-        boolean shortMat=page!=null&&(draft.wood()>page.stockWood()||draft.stone()>page.stockStone());
+        String mat=page==null?cost():tr("stock_short",material(2),page.stockWood(),material(3),page.stockStone());
+        boolean shortMat=page!=null&&(material(2)>page.stockWood()||material(3)>page.stockStone());
         line(g,mat,dx+244,dy+5,134,shortMat?0xffff8a7a:0xfff4e3c2);
         String geo="Y "+draft.y()+" · "+tr("face."+draft.turn())+"  ("+draft.x()+", "+draft.z()+")";
         line(g,geo,dx+382,dy+5,124,0xffd7be98);
@@ -331,7 +336,7 @@ public final class Planner extends PaperScreen {
         }
         pair(g,141,cost(),()->adjust(0,-4),()->adjust(0,4));
         stock(g,165);
-        int gap=page==null?0:Math.max(0,draft.wood()-page.stockWood())+Math.max(0,draft.stone()-page.stockStone());
+        int gap=page==null?0:Math.max(0,material(2)-page.stockWood())+Math.max(0,material(3)-page.stockStone());
         line(g,gap>0?tr("gap",gap):tr("budget"),315,179,210,gap>0?BAD:SOFT);
         status(g,196);
         if(tab==0&&!fixed)button(g,315,223,100,18,tr("find"),false,wait==0?()->request(Action.FIND,0):null);

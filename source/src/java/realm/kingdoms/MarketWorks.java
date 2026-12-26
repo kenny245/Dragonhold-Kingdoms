@@ -44,7 +44,7 @@ final class MarketWorks {
         }
     }
     private static int slot(String item){return MarketGoods.BY_ITEM.get(item).slot();}
-    static List<Batch> plan(List<CityPlan.Point> points,Rotation rotation){
+    static List<Batch> plan(List<CityPlan.Point> points,Rotation rotation,Architecture style){
         var batches=new TreeMap<Integer,Batch>();
         for(var p:points)if(p.kind().equals("upgrade")){
             int id=Integer.parseInt(p.district().substring("batch_".length()));
@@ -52,8 +52,8 @@ final class MarketWorks {
             if(id<0||id>5||batch.phase()!=p.phase()||batch.changes.size()>=32)
                 throw new IllegalArgumentException("Invalid improvement "+p.id());
             String[] states=p.profile().split(">");
-            var before=Blueprint.parse(states[0],rotation);
-            var after=Blueprint.parse(states[1],rotation);
+            var before=style.apply(Blueprint.parse(states[0],rotation));
+            var after=style.apply(Blueprint.parse(states[1],rotation));
             if(before.hasBlockEntity()||after.hasBlockEntity()||before==after)
                 throw new IllegalArgumentException("Unsafe improvement "+p.id());
             batch.changes.add(new Change(p.at(),before,after));

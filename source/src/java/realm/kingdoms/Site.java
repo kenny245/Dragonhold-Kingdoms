@@ -10,7 +10,20 @@ import net.minecraft.world.level.chunk.ChunkGenerator;
 import net.minecraft.world.level.levelgen.structure.BoundingBox;
 
 /** Locations are pure functions of the overworld. No chunk requests are made to survey a site. */
-public record Site(int house,int type,int x,int y,int z,int turn,int variant,boolean districts) {
+public record Site(int house,int type,int x,int y,int z,int turn,int variant,boolean districts,int style) {
+    public Site{
+        if(style<0||style>7)throw new IllegalArgumentException("Unknown building style");
+    }
+    public Site(int house,int type,int x,int y,int z,int turn,int variant,boolean districts){
+        this(house,type,x,y,z,turn,variant,districts,0);
+    }
+    Site styled(int value){
+        if(!districts||house<1||house>7||value==style)return this;
+        return new Site(house,type,x,y,z,turn,variant,true,value);
+    }
+    // Geometry is shared across styles. Decoded block states and anchor
+    // expectations are not: their cache key must include the material set.
+    int modelKey(){return ((16*key()+(districts?4*variant:0)+turn)*8)+style;}
     public Site(int house,int type,int x,int y,int z,int turn){this(house,type,x,y,z,turn,0,false);}
     public int envelope(){return variant==0?radius():Geography.radiusFor(house,type);}
     public static final int CAPITAL=0,VILLAGE=1,KEEP=2;
@@ -52,7 +65,7 @@ public record Site(int house,int type,int x,int y,int z,int turn,int variant,boo
     public int approach(){return house==0?0:house>7?34:type==0?47:type==1?30:21;}
     public BlockPos waypoint(){return districts?CityPlan.of(this).entrance.feet(this):at(0,1,approach());}
     public static final class Atlas {
-        private final Map<Long,Site> byChunk=new HashMap<>();
+        private volatile Map<Long,Site> byChunk=new HashMap<>();
         public volatile List<Site> sites;
         public final boolean home;
         private final boolean altered;
@@ -134,14 +147,25 @@ public record Site(int house,int type,int x,int y,int z,int turn,int variant,boo
             sites=List.copyOf(world);
             index();
         }
-        private void index(){
-            for(Site p:sites)if(p.house!=0){
+        // Publish a whole replacement index before teleporting the ruler.
+        // A generation worker never observes a partially populated map.
+        void style(int house,int style){
+            if(house<=0||house>7||style==0)return;
+            var next=sites.stream().map(s->s.house==house?s.styled(style):s).toList();
+            byChunk=index(next);
+            sites=next;
+        }
+        private void index(){byChunk=index(sites);}
+        private static Map<Long,Site> index(List<Site> seats){
+            var result=new HashMap<Long,Site>();
+            for(Site p:seats)if(p.house!=0){
                 int r=p.envelope();
                 for(int a=(p.x-r)>>4;a<=((p.x+r)>>4);a++)
                     for(int b=(p.z-r)>>4;b<=((p.z+r)>>4);b++){
-                        if(byChunk.put(ChunkPos.asLong(a,b),p)!=null)throw new IllegalStateException("Settlements overlap");
+                        if(result.put(ChunkPos.asLong(a,b),p)!=null)throw new IllegalStateException("Settlements overlap");
                     }
             }
+            return result;
         }
         public Site atChunk(int a,int b){return byChunk.get(ChunkPos.asLong(a,b));}
         public Site nearest(double x,double z){

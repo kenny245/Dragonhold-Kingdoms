@@ -66,6 +66,7 @@ final class Ledger extends SavedData {
             return ledger;
         },Ledger::new);
         if(result!=null){
+            if(!Accession.seed(w,result))return null;
             var hubs=Site.chart(w).sites.stream().map(s->new Survey.Hub(s.house(),s.x(),s.z(),s.envelope(),s.type())).toList();
             if(Outfarm.appoint(result.sim,result.workforce,hubs))result.setDirty();
         }
@@ -214,6 +215,10 @@ final class Ledger extends SavedData {
             for(var lane:routes)BookIO.object(lane,"from","to","sent","due","distance","x","z","endX","endZ",
                 "relay","viaX","viaZ","need","report","delivered","received","sourceTurn","departures","cycle",
                 "allowance","revoked","lost","health","halted");
+        }
+        if(raw.has("founding")){
+            BookIO.object(raw.get("founding"),"house","egg","government","style","population","wealth");
+            for(var r:raw.getAsJsonArray("realms"))BookIO.object(r,"government");
         }
         if(edition>=Expanse.GOVERNMENT_EDITION)government(raw);
         else if(raw.has("annals")||raw.has("diplomacy"))throw new IllegalStateException("Unversioned royal register");

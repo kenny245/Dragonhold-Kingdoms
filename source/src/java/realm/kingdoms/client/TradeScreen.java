@@ -297,8 +297,8 @@ public final class TradeScreen extends Screen {
         text(g,title,45,13,222,GOLD);
         int trade=Integer.highestOneBit(report.services()&~Goods.FACILITIES);
         String role=trade==0?"":tr("service"+trade)+"  ·  ";
-        String district=report.industry()==null?tr("owner",AtlasNames.realm(report.owner())):
-                note(StatusNote.Code.valueOf(report.industry().name()))+" · "+AtlasNames.realm(report.owner());
+        String district=report.industry()==null?tr("owner",AtlasNames.nation(report.owner())):
+                note(StatusNote.Code.valueOf(report.industry().name()))+" · "+AtlasNames.nation(report.owner());
         text(g,chart?tr("issue"):role+district,45,29,222,SUB);
         if(!chart&&hit(45,27,222,13))tip=role+district;
         right(g,chart?tr("public"):tr("wallet",report.wallet()),443,13,173,PALE);
@@ -372,7 +372,7 @@ public final class TradeScreen extends Screen {
             right(g,tr(order?"deadline":"renew",r.due()),492,134,112,SUB);
             String info=line.bid()?tr("available",r.available()):
                 line.kind()==Goods.Kind.REPAIR&&r.maximum()>0?tr("durability",r.maximum()-r.damage(),r.maximum(),r.maximum(),r.maximum()):
-                line.kind()==Goods.Kind.BUY?tr("held",r.available()):tr("owner",AtlasNames.realm(report.owner()));
+                line.kind()==Goods.Kind.BUY?tr("held",r.available()):tr("owner",AtlasNames.nation(report.owner()));
             text(g,info,238,150,253,TEAL);
             text(g,tr("batch",lots,line.count(),line.count()*lots),238,167,255,PALE);
             text(g,tr(line.bid()?"receive":"pay",r.unit()*lots),238,184,140,GOLD);

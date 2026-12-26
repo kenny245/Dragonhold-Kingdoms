@@ -20,7 +20,7 @@ public final class Army {
         if(post>=POSTS+8*(LEGACY_TOWNS+1)&&post<POSTS+8*(LandGrid.PARCELS+1))return (post-POSTS)/8;
         return 0;
     }
-    static boolean address(int post){return post>=-1&&post<10||postTown(post)>0;}
+    static boolean address(int post){return post>=-1&&post<10||post>=60&&post<480||postTown(post)>0;}
     static int servicePost(int town){return (town<=LEGACY_TOWNS?3000:SERVICE)+town;}
     static int serviceTown(int post){
         if(post>3000&&post<=3000+LEGACY_TOWNS)return post-3000;
@@ -82,14 +82,20 @@ public final class Army {
         int town(){return postTown(post);}
         boolean atPost(){return (long)(x-homeX)*(x-homeX)+(long)(z-homeZ)*(z-homeZ)<=24*24;}
         boolean ready(){return fit(role,health)&&state!=State.WOUNDED&&state!=State.TIRED;}
-        boolean drill(long now){
-            if(training>=10||now-trainedAt<Expanse.PERIOD)return false;
+        boolean drill(long now){return drill(now,null);}
+        boolean drill(long now,Expanse.Government government){
+            int interval=government==Expanse.Government.MILITARIST?900:Expanse.PERIOD;
+            if(training>=10||now-trainedAt<interval)return false;
             trainedAt=now;training++;return true;
         }
         // No order number, random draw or re-opening of the wheel can change a decision.
         int resolve(int courage,int duty,int loyalty,int trust,int shock,int stress,int pain){
+            return resolve(courage,duty,loyalty,trust,shock,stress,pain,null);
+        }
+        int resolve(int courage,int duty,int loyalty,int trust,int shock,int stress,int pain,Expanse.Government government){
             int support=Math.max(-48,Math.min(12,trust*4))+Math.max(-16,Math.min(8,(loyalty-55)/2));
             int score=48+(courage+duty)/100+2*training+(rallied?16:0)+support-shock/15-stress/40-pain/65;
+            if(government==Expanse.Government.MILITARIST)score+=8;
             return Math.max(0,Math.min(100,score));
         }
         State accept(Task task,int resolve,boolean giant,int shock,int trust,long now){
@@ -101,7 +107,7 @@ public final class Army {
             return reason;
         }
         boolean valid(Expanse sim,long serial){
-            return person!=null&&name!=null&&name.length()<=64&&post>=0&&(post<10||
+            return person!=null&&name!=null&&name.length()<=64&&post>=0&&(post<10||sim.homePost(post)||
                 sim.town(town())!=null)&&
                 role>=0&&role<=2&&group>=0&&group<=GROUPS&&(!leader||group>0)&&
                 Float.isFinite(health)&&health>0&&health<=32&&arrows>=0&&arrows<=32&&

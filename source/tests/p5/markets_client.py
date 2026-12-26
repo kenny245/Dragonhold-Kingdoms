@@ -19,7 +19,7 @@ def unpack(starter,desk):
         raise ValueError('Use the release starter verified by SHA256SUMS')
     with zipfile.ZipFile(starter) as z:
         members=pkg.checked(z)
-        if z.read(pkg.NEW)!=(CACHE/q.JAR).read_bytes():raise ValueError('Rebuild the matching release JAR')
+        if pkg.digest(z.read(pkg.NEW))!='f77c55343ffffbbc646618f8fb35da777df634bc02dd4e2ceec34b20dae35f0a':raise ValueError('Expected the 1.4.0 writer')
         for key in members:
             if key==pkg.NEW or not key.startswith(('minecraft/mods/','minecraft/config/','minecraft/shaderpacks/',pkg.WORLD)):
                 continue
@@ -29,7 +29,7 @@ def unpack(starter,desk):
             dest.write_bytes(z.read(key))
     return Path(pkg.WORLD).name
 
-def run(delight,lang,tour=False,hmcl=None):
+def run(delight,lang,tour=False,hmcl=None,founding=False,ice=False):
     home=CACHE/'market-visits';home.mkdir(parents=True,exist_ok=True)
     desk=Path(tempfile.mkdtemp(prefix='pack-' if hmcl else 'delight-' if delight else 'plain-',dir=home)).resolve()
     assert desk.parent==home.resolve()
@@ -54,6 +54,10 @@ def run(delight,lang,tour=False,hmcl=None):
                 q.put(z,name,probe.read(name))
         with zipfile.ZipFile(jar) as z,zipfile.ZipFile(CACHE/q.JAR) as original:
             assert all(z.read(n)==original.read(n) for n in original.namelist())
+    if ice and not hmcl:
+        for prefix in ('iceandfire-','citadel-'):
+            source,=(INST/'mods').glob(prefix+'*.jar')
+            shutil.copyfile(source,mods/source.name)
     if delight:
         with zipfile.ZipFile(delight) as z:assert b'farmersdelight' in z.read('META-INF/mods.toml')
         shutil.copyfile(delight,mods/delight.name)
@@ -79,6 +83,8 @@ def run(delight,lang,tour=False,hmcl=None):
           '-Dhttps.proxyHost=127.0.0.1','-Dhttps.proxyPort=9','-Dhttp.proxyHost=127.0.0.1','-Dhttp.proxyPort=9',
           '-Dsun.net.client.defaultConnectTimeout=1500','-Dsun.net.client.defaultReadTimeout=1500',
           '-Duser.home='+desk.as_posix(),'-Djava.io.tmpdir='+native.as_posix()]
+    if founding:args.append('-Ddk.founding=true')
+    if ice or hmcl:args.append('-Ddk.ice=true')
     if tour:args.append('-Ddk.tour=true')
     if world:args.append('-Ddk.starter='+world)
     replacements=dict(version_name=ID,primary_jar_name=ID+'.jar',natives_directory=native,library_directory=LIB,
@@ -122,5 +128,7 @@ if __name__=='__main__':
     mode.add_argument('--hmcl',type=Path,help='Run the signed-off HMCL starter with pack mods, config and shaders')
     parser.add_argument('--lang',choices=['zh_cn','en_us'],default='zh_cn')
     parser.add_argument('--tour',action='store_true',help='Visit all fourteen new villages and outposts in a fresh world')
+    parser.add_argument('--founding',action='store_true',help='Choose Goldgrain, check a replay and reload the new charter')
+    parser.add_argument('--ice',action='store_true',help='Include the isolated installation’s Ice and Fire and Citadel')
     args=parser.parse_args()
-    run(args.delight,args.lang,args.tour,args.hmcl)
+    run(args.delight,args.lang,args.tour,args.hmcl,args.founding,args.ice)

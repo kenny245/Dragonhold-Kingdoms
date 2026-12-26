@@ -34,7 +34,7 @@ final class Plots {
         int site=-1;
         for(var s:f.watch.chart.sites){
             int radius=s.envelope();
-            if(s.house()==0){
+            if(s.key()==f.sim.capital(0)){
                 if(Math.max(Math.abs(d.x()-s.x()),Math.abs(d.z()-s.z()))+7<=radius)site=0;
             }else if(s.d2(d.x(),d.z())<(radius+12L)*(radius+12L))return -1;
         }

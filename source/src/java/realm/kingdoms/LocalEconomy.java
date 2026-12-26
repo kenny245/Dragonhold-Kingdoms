@@ -24,7 +24,7 @@ final class LocalEconomy {
             if(t.made>=3){forests=t.purpose==2?2:1;mines=1;}
         }else if(site>0&&site<24&&dock){
             // A commissioned royal village provisions its linked capital.
-            var farm=f.sim.realms[site/3].outfarm;
+            var farm=f.sim.realms[f.sim.original(site/3)].outfarm;
             if(!f.sim.held(site)&&farm.commissioned()&&farm.active!=0){
                 if(farm.working(0)||farm.working(1))farms=site%3==0?3:1;
                 if(farm.working(2))mills=2;

@@ -7,7 +7,7 @@ import java.util.function.IntPredicate;
 /** Licensed hinterland crew. Its two leased strips, timber stand and stone
  * allocation do not include a single world block managed by Fields. A post,
  * job, remaining resource, work time and receiving capacity are all necessary.
- * No player realm and no mere settlement count can activate this production. */
+ * Only a district with an assigned lease can activate this production. */
 public final class Outfarm {
     public UUID[] crew=new UUID[6];
     // 0,1 reapers; 2 baker; 3 woodsman; 4 stonecutter; 5 carter.
@@ -27,11 +27,11 @@ public final class Outfarm {
     static boolean appoint(Expanse sim,UUID world,List<Survey.Hub> hubs){
         boolean changed=false;
         for(var village:hubs)if(village.type()==1&&village.house()>=1&&village.house()<=7){
-            var r=sim.realms[village.house()];
+            var r=sim.realms[sim.original(village.house())];
             var farm=r.outfarm;
             if(farm.commissioned())continue;
-            for(var city:hubs)if(city.house()==r.id&&city.type()==0){
-                farm.district=r.id*3+1;
+            for(var city:hubs)if(city.house()==village.house()&&city.type()==0){
+                farm.district=village.house()*3+1;
                 farm.x=village.x();farm.z=village.z();farm.toX=city.x();farm.toZ=city.z();
                 for(int i=0;i<farm.crew.length;i++)
                     farm.crew[i]=UUID.nameUUIDFromBytes((world+"/"+farm.source(i)).getBytes(StandardCharsets.UTF_8));
@@ -84,7 +84,7 @@ public final class Outfarm {
         return other>=0&&!blocked.test(other)?1:-1;
     }
     void step(Expanse.Realm r,int turn,IntPredicate blocked){
-        if(!commissioned()||r.id==0||turn<=last)return;
+        if(!commissioned()||turn<=last)return;
         last=turn;
         int lane=road(blocked);
         if(turn%Expanse.DAY==0)due=Integer.bitCount(active);

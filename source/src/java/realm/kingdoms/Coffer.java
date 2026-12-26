@@ -43,7 +43,7 @@ public final class Coffer {
 
     record Session(Granary.Address address,long nonce,long until,Tray tray,long cash){}
     private static boolean authorised(Granary.Address at,ServerPlayer p){
-        return at!=null&&at.bay().site==0&&at.authorised(p)&&at.reachable(p)&&Court.actual(p)&&
+        return at!=null&&at.bay().site==at.f().sim.capital(0)&&at.authorised(p)&&at.reachable(p)&&Court.actual(p)&&
             p.getUUID().equals(at.f().watch.court.book.ruler)&&p.containerMenu==p.inventoryMenu&&!p.isSleeping();
     }
     static void open(Granary.Address at,ServerPlayer p){

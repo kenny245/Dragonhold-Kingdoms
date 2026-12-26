@@ -141,7 +141,7 @@ public final class Counters {
         if(seller instanceof Human h&&h.person!=null&&h.person.workplace>0&&w.frontier!=null){
             var works=w.frontier.buildings;
             var o=works.book.find(h.person.workplace);
-            if(o!=null&&o.phase==Works.Phase.OPEN&&!o.tampered&&o.site==key&&o.plan().facility.asLong()==h.person.station
+            if(o!=null&&o.phase==Works.Phase.OPEN&&!o.tampered&&o.district(w.frontier.sim)==key&&o.plan().facility.asLong()==h.person.station
                     &&works.plots.usable(o))role|=o.kind==Works.Kind.SMITH?SMITH:o.kind==Works.Kind.MARKET?FARM:0;
         }
         int owner=key==0?0:place.house(),origin=owner;
@@ -149,7 +149,7 @@ public final class Counters {
         if(key>=Justice.FRONTIER){
             var town=w.frontier==null?null:w.frontier.sim.town(key-Justice.FRONTIER);
             if(town==null||town.fallen()||court.stopped(town))return null;
-            origin=town.builder;
+            origin=w.frontier.sim.original(town.builder);
         }
         return new Counter(key,0,origin,owner,role,seller,null,null,0);
     }
@@ -166,10 +166,16 @@ public final class Counters {
             var works=watch.frontier.buildings;
             for(var o:works.book.orders)if(o.phase==Works.Phase.OPEN&&!o.tampered&&
                     (o.kind==Works.Kind.MARKET||o.kind==Works.Kind.SMITH)&&o.plan().facility.equals(pos)&&works.plots.usable(o)){
-                for(var who:watch.book.people.at(o.site))if(who.workplace==o.id&&
+                var m=watch.frontier.sim;
+                int district=o.district(m);
+                var place=watch.court.map.sites.get(district);
+                if(place==null||place.house()!=0||works.plots.owner(o.draft())!=o.site)return null;
+                var town=m.town(district-Justice.FRONTIER);
+                int origin=town==null?district/3:m.original(town.builder);
+                for(var who:watch.book.people.at(district))if(who.workplace==o.id&&
                         watch.world.getEntity(who.id) instanceof Human h&&h.resident()&&!h.guard()&&h.isAlive()){
                     int duty=o.kind==Works.Kind.SMITH?SMITH:FARM;
-                    return new Counter(o.site,0,0,0,duty|Scriptorium.trade(h.getVillagerData().getProfession()),h,null,null,0);
+                    return new Counter(district,0,origin,place.house(),duty|Scriptorium.trade(h.getVillagerData().getProfession()),h,null,null,0);
                 }
                 return null;
             }
@@ -348,7 +354,7 @@ public final class Counters {
         }
         services|=occupation(keeper,home);
         if(services==0)return null;
-        return new Counter(Justice.FRONTIER+t.id,slot,t.builder,t.occupier,services,keeper,null,null,t.seal);
+        return new Counter(Justice.FRONTIER+t.id,slot,w.frontier.sim.original(t.builder),t.occupier,services,keeper,null,null,t.seal);
     }
 
     static Policy policy(ServerPlayer player,int owner){

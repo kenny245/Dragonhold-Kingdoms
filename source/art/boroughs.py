@@ -16,27 +16,18 @@ from citycheck import check, flood, floor, block
 from citypack import encode, catalogue, Writer
 
 # wood, beam, base, trim, plaster, roof stair, ridge stair, heraldry, accent, glazing
-PALETTES = (
-    'oak spruce stone_bricks polished_andesite white_terracotta waxed_cut_copper deepslate_tile orange white orange',
-    'spruce dark_oak stone_bricks polished_andesite light_gray_terracotta deepslate_tile spruce blue light_blue light_blue',
-    'birch dark_oak calcite quartz_bricks white_terracotta purpur dark_oak purple magenta magenta',
-    'oak spruce smooth_sandstone bricks white_terracotta brick spruce yellow white yellow',
-    'dark_oak birch mossy_stone_bricks stone_bricks stripped_oak_wood mossy_stone_brick dark_oak green lime lime',
-    'mangrove jungle sandstone prismarine_bricks white_terracotta waxed_oxidized_cut_copper prismarine_brick cyan white cyan',
-    'acacia dark_oak smooth_sandstone cut_sandstone orange_terracotta smooth_red_sandstone smooth_sandstone red orange orange',
-    'spruce dark_oak deepslate_bricks polished_blackstone_bricks gray_terracotta polished_blackstone_brick deepslate_tile black orange orange',
-)
+PALETTES = json.loads((DATA/'architecture.json').read_text('utf8'))
 MARKET = json.loads((RES/'data/dragonkingdoms/market/goods.json').read_text('utf8'))
 
 
 def style(p, h):
-    (p.wood, p.beam, p.wall, p.stone, p.wattle, p.roof, p.rib,
-     p.dye, p.accent, glass) = PALETTES[h].split()
+    for key, value in PALETTES[h].items():
+        setattr(p, key, value)
     p.h=h
     p.plank=p.wood+'_planks'
     p.fence=p.wood+'_fence'
     p.flag=p.dye+'_wall_banner'
-    p.pane=glass+'_stained_glass_pane'
+    p.pane=p.glass+'_stained_glass_pane'
     p.col=p.dye+'_wool'
     p.shutter=p.beam+'_trapdoor'
     p.walk=[p.wall]*5+[p.stone,'smooth_stone',p.wall]

@@ -90,7 +90,7 @@ public final class Visage<T extends Mob> extends MobRenderer<T, Citizen<T>> {
         ev.registerEntityRenderer(EntityType.WANDERING_TRADER,Visage<WanderingTrader>::new);
     }
     @Override public ResourceLocation getTextureLocation(T e){
-        if(e instanceof Uniform u&&u.duty()>=0)return COLOURS[u.house()][u.duty()][u.visage()];
+        if(e instanceof Uniform u&&u.duty()>=0)return COLOURS[AtlasNames.banner(u.house())][u.duty()][u.visage()];
         return CLOTHES[job(e).ordinal()][face(e)];
     }
     @Override protected void scale(T e,PoseStack pose,float delta){

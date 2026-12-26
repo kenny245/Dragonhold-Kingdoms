@@ -24,7 +24,9 @@ final class Capitals {
         f.changed();
     }
     int strength(int h){
-        for(var site:f.watch.chart.sites)if(site.house()==h&&site.type()==Site.CAPITAL){
+        for(var site:f.watch.chart.sites)if(site.key()==f.sim.capital(h)){
+            // The original unbuilt rally ground has no palace blueprint or sentry posts.
+            if(site.house()==0)return 0;
             int slots=Blueprint.forSite(site).posts.size(),left=0;
             if(slots<1||slots>20)return 21;
             for(int i=0;i<slots;i++)if(!defeated(h,site.key()*20+i))left++;
@@ -33,11 +35,12 @@ final class Capitals {
         return 21;
     }
     private static BlockPos court(Site s){
+        if(s.house()==0)return s.waypoint();
         return s.districts()?CityPlan.of(s).first("court").feet(s):s.at(0,1,s.approach()-9);
     }
     void guide(ServerPlayer p,int h){
-        if(h<1||h>7||f.sim.held(3*h))return;
-        for(var site:f.watch.chart.sites)if(site.house()==h&&site.type()==Site.CAPITAL){
+        if(h<1||h>7||f.sim.held(f.sim.capital(h)))return;
+        for(var site:f.watch.chart.sites)if(site.key()==f.sim.capital(h)){
             if((f.watch.book.visited()&(1L<<site.key()))==0)return;
             p.displayClientMessage(Component.literal("§6围城 · §f可派军围攻王都，或击败全部城防岗后，在王宫 "+
                 court(site).toShortString()+" 附近驻守 15 秒。"),false);
@@ -47,7 +50,7 @@ final class Capitals {
     private String nextPost(Site site){
         int i=0;
         for(var post:Blueprint.forSite(site).posts){
-            if(!defeated(site.house(),site.key()*20+i++))
+            if(!defeated(f.sim.original(site.house()),site.key()*20+i++))
                 return site.at(post.x(),post.floor()+1,post.z()).toShortString();
         }
         return "—";
@@ -61,7 +64,7 @@ final class Capitals {
             !p.isSleeping()){ruler=p;break;}
         boolean claiming=false;
         for(var site:f.watch.chart.sites){
-            int h=site.house();
+            int h=f.sim.original(site.house());
             if(h<1||h>7||site.type()!=Site.CAPITAL)continue;
             var r=f.sim.realms[h];
             r.defended=false;
@@ -72,7 +75,7 @@ final class Capitals {
                 (f.near(gate,96)||f.near(site.waypoint(),96)))march.observed=f.sim.turn+1;
             if(ruler==null||!gate.closerToCenterThan(ruler.position(),10)||!Watch.loaded(f.world,gate,1))continue;
             if(f.sim.held(site.key())){r.defended=true;continue;}
-            if(!f.watch.landmarks.status(site).valid())continue;
+            if(site.house()!=0&&!f.watch.landmarks.status(site).valid())continue;
             int left=strength(h);
             if(left>0){
                 if(now%20==0)ruler.displayClientMessage(Component.literal("§6王宫 · 尚有 "+left+" 处守军 · 下一岗 "+nextPost(site)),true);

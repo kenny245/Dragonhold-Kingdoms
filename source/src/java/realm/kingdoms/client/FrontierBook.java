@@ -100,7 +100,7 @@ public final class FrontierBook extends Screen {
         }
         if(Gazette.client!=null)for(Site p:Gazette.client.chart())if(p.house()<8&&p.type()==0){
             int dx=px(p.x())-x,dy=py(p.z())-y,d=dx*dx+dy*dy;
-            if(d<best){best=d;id=-2-p.house();}
+            if(d<best){best=d;id=-2-m.original(p.house());}
         }
         return id;
     }
@@ -110,9 +110,9 @@ public final class FrontierBook extends Screen {
         if(Gazette.client!=null)for(var p:Gazette.client.chart()){
             int x=px(p.x()),y=py(p.z());
             if(p.type()==0&&p.house()<8){
-                if(p.house()==realm)pip(g,x,y,9,0xfff9d47c);
+                if(m.original(p.house())==realm)pip(g,x,y,9,0xfff9d47c);
                 art(g,FLAGS[p.house()],x-5,y-6,11,13,32,40);
-                if(hover==-2-p.house())tip=AtlasNames.realm(p.house())+" · "+AtlasNames.place(p);
+                if(hover==-2-m.original(p.house()))tip=AtlasNames.realm(p.house())+" · "+AtlasNames.place(p);
             }else if(p.type()==0)box(g,x-2,y-2,5,5,INK,Crown.of(p.house()).rgb()|0xff000000);
         }
         Town selected=m.town(place);
@@ -142,7 +142,7 @@ public final class FrontierBook extends Screen {
         }
         for(Town t:m.towns){
             int x=px(t.x),y=py(t.z);
-            int color=t.fallen()?0xff594e43:Crown.of(t.occupier).rgb()|0xff000000;
+            int color=t.fallen()?0xff594e43:Crown.of(m.original(t.occupier)).rgb()|0xff000000;
             boolean fortified=t.facilities()>=5;
             int r=fortified?3:2;
             boolean chosen=t.id==place||t.id==hover;
@@ -194,8 +194,8 @@ public final class FrontierBook extends Screen {
             int x=LEFT+h*26;boolean focus=in(mx,my,x,30,24,25);
             OakTheme.card(g,x,30,24,25,h==realm?OakTheme.VELLUM_SEL:focus?OakTheme.VELLUM_HOVER:OakTheme.VELLUM_CARD,
                 h==realm?OakTheme.COPPER_DARK:focus?OakTheme.COPPER:OakTheme.BORDER_WARM);
-            art(g,FLAGS[h],x+4,32,16,20,32,40);
-            if(focus)tip=AtlasNames.realm(h);
+            art(g,FLAGS[AtlasNames.banner(h)],x+4,32,16,20,32,40);
+            if(focus)tip=AtlasNames.nation(h);
         }
         String stats=mode==0?ui("stats",m.count(realm),m.people(realm),m.realms[realm].men):
             mode==1?ui("history",m.log.size()):ui("battles",m.wars.size());
@@ -204,7 +204,7 @@ public final class FrontierBook extends Screen {
             var t=m.town(m.realms[realm].exile);
             if(t!=null)stats=ui("exile",t.name);
         }
-        ink.pair(g,AtlasNames.realm(realm),stats,LEFT,61,RIGHT-LEFT,OakTheme.crestInk(realm),OakTheme.INK_SOFT);
+        ink.pair(g,AtlasNames.nation(realm),stats,LEFT,61,RIGHT-LEFT,OakTheme.crestInk(AtlasNames.banner(realm)),OakTheme.INK_SOFT);
         line(g,73);
     }
     private String stage(int rank){return rank==0?ui("uncamped"):ui("stage."+rank);}
@@ -228,8 +228,8 @@ public final class FrontierBook extends Screen {
     }
     private String delay(StatusNote note){return note.render(RoyalText.english());}
     private String cargo(LocalLoad lot,int house){
-        String route=lot.source==lot.owner?AtlasNames.badge(lot.owner):AtlasNames.badge(lot.source)+" → "+AtlasNames.badge(lot.owner);
-        String state=lot.needsTransfer(house)?ui("cargo.transfer",AtlasNames.badge(house)):ui("cargo."+lot.state);
+        String route=lot.source==lot.owner?AtlasNames.arms(lot.owner):AtlasNames.arms(lot.source)+" → "+AtlasNames.arms(lot.owner);
+        String state=lot.needsTransfer(house)?ui("cargo.transfer",AtlasNames.arms(house)):ui("cargo."+lot.state);
         return ui("goods."+lot.job)+" "+lot.amount+" · "+route+" · "+state;
     }
     private String progress(Expanse m,Town t){
@@ -280,7 +280,7 @@ public final class FrontierBook extends Screen {
             var t=view.get(i+page*4);int y=111+i*15;
             boolean hot=in(mx,my,LEFT,y,210,14),focus=t.id==place;
             boolean urgent=t.occupier==0&&(t.writ!=null&&t.writ.state==Writ.State.PETITION||Petition.current(m,t)!=Petition.NONE);
-            OakTheme.row(g,LEFT,y,210,14,focus,hot,i%2==1,urgent?OakTheme.INK_CRIMSON:OakTheme.crestInk(realm));
+            OakTheme.row(g,LEFT,y,210,14,focus,hot,i%2==1,urgent?OakTheme.INK_CRIMSON:OakTheme.crestInk(AtlasNames.banner(realm)));
             ink.left(g,(urgent?"! ":"")+t.name,LEFT+5,y+3,45,urgent?OakTheme.INK_CRIMSON:focus?OakTheme.INK_GOLD:OakTheme.INK);
             ink.left(g,condition(m,t),LEFT+52,y+3,45,t.fallen()||m.contest(t.id)!=null?OakTheme.INK_CRIMSON:OakTheme.INK_EMERALD);
             ink.right(g,progress(m,t),LEFT+153,y+3,52,OakTheme.INK_SOFT);
@@ -361,18 +361,18 @@ public final class FrontierBook extends Screen {
             Line l=m.log.get(n-1-offset-i);int y=79+15*i;
             boolean here=l.a==realm||l.b==realm;
             OakTheme.row(g,LEFT,y,210,14,i==event,in(mx,my,LEFT,y,210,14),i%2==1,
-                here?OakTheme.crestInk(realm):OakTheme.COPPER);
+                here?OakTheme.crestInk(AtlasNames.banner(realm)):OakTheme.COPPER);
             String day=ui("date",1+l.at/DAY);
             boolean named=l.a>=0&&l.a<FLAGS.length;
-            if(named)day+=" · "+AtlasNames.badge(l.a);
+            if(named)day+=" · "+AtlasNames.arms(l.a);
             int w=Mth.clamp(font.width(day),34,69);
             ink.left(g,day,LEFT+5,y+3,w,OakTheme.INK_MUTE);
             int color=l.kind==4||l.kind==3?OakTheme.INK_CRIMSON:l.kind==2?OakTheme.INK_EMERALD:l.kind==1?OakTheme.INK_GOLD:OakTheme.INK;
             ink.left(g,l.text,LEFT+w+9,y+3,197-w,color);
             if(in(mx,my,LEFT,y,210,14)){
                 tip=l.at==0?ui("start"):RoyalText.watch(l.at);
-                if(named)tip+=" · "+AtlasNames.realm(l.a);
-                if(l.b>=0&&l.b<FLAGS.length)tip+=" · "+AtlasNames.realm(l.b);
+                if(named)tip+=" · "+AtlasNames.nation(l.a);
+                if(l.b>=0&&l.b<FLAGS.length)tip+=" · "+AtlasNames.nation(l.b);
                 tip+="\n"+l.text;
             }
         }
@@ -389,7 +389,7 @@ public final class FrontierBook extends Screen {
             var t=m.town(b.destination);if(t==null)continue;
             int y=117+48*i++;
             OakTheme.card(g,LEFT,y,210,43,OakTheme.VELLUM_WARN,i-1==war?OakTheme.COPPER_DARK:OakTheme.INK_CRIMSON);
-            ink.left(g,AtlasNames.badge(b.attacker)+" → "+AtlasNames.badge(b.defender)+" · "+t.name,LEFT+5,y+5,200,OakTheme.INK);
+            ink.left(g,AtlasNames.arms(b.attacker)+" → "+AtlasNames.arms(b.defender)+" · "+t.name,LEFT+5,y+5,200,OakTheme.INK);
             ink.left(g,ui("forces",b.remaining(0),b.force,b.remaining(1),b.local),LEFT+5,y+19,133,OakTheme.INK_SOFT);
             String status=b.remaining(0)==0?ui("defeated"):m.turn<b.arrival?ui("front",Integer.bitCount(b.line(0,false))):ui("rear",b.rear());
             ink.right(g,status,RIGHT-6,y+19,64,OakTheme.INK_CRIMSON);

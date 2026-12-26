@@ -50,7 +50,7 @@ final class Frontier {
         var chart=commander.chart;
         var terrain=ledger.terrain;
         if(terrain!=null)chart.meetingPoint(terrain.seat);
-        var hubs=chart.sites.stream().map(s->new Survey.Hub(s.house(),s.x(),s.z(),s.envelope(),s.type())).toList();
+        var hubs=chart.sites.stream().map(s->new Survey.Hub(sim.original(s.house()),s.x(),s.z(),s.envelope(),s.type())).toList();
         geo=new Survey(w.getSeed(),terrain==null?Survey.northwind():terrain.observations,hubs);
         geo.roaming=terrain!=null;geo.scouting=geo.roaming&&!terrain.complete();
         chart.recording=true;

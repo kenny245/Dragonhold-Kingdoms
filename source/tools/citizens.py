@@ -15,7 +15,7 @@ ROSTER = Path(__file__).resolve().parents[1]/"src/resources/realm/kingdoms/peopl
 HUMAN = "dragonkingdoms:human"
 VILLAGER = "minecraft:villager"
 MARKET_EDITION = 9
-FRONTIER_EDITION = 26
+FRONTIER_EDITION = 27
 
 
 def read_book(path):
