@@ -30,8 +30,10 @@ jobs:
       - run: python3 -B tests/p5/bindings.py
       - run: python3 -B tests/p5/localization.py
       - run: python3 -B tests/p5/cities.py
+      - run: python3 -B art/boroughs.py --geometry
       - run: python3 -B build.py
       - run: python3 -B tests/p5/expansion.py
+      - run: python3 -B tests/streets.py
       - run: python3 -B tests/p5/people.py
       - run: python3 -B tests/p5/supply.py
       - run: python3 -B tests/p5/hotfix1310.py --jvm-only

@@ -36,6 +36,7 @@ final class CityPlan {
     private final Map<Point,Integer> traders=new HashMap<>();
     int trader(Point p){return traders.getOrDefault(p,-1);}
     final List<Addition> anchors;
+    final List<MarketWorks.Batch> upgrades;
     final List<List<Addition>> additions;
     final Point entrance;
     private static Set<String> inventory(){
@@ -82,6 +83,7 @@ final class CityPlan {
             palette=new BlockState[in.readUnsignedShort()];
             for(int k=0;k<palette.length;k++)palette[k]=Blueprint.parse(in.readUTF(),site.rotation());
             points=readPoints(in);
+            upgrades=MarketWorks.plan(points,site.rotation());
             entrance=points.stream().filter(p->p.kind.equals("gate")&&p.id.equals("south")).findFirst().orElseThrow();
             lots=points.stream().filter(p->p.kind.equals("home")).toList();
             var beds=new ArrayList<Blueprint.Bed>();

@@ -27,6 +27,7 @@ final class Ledger extends SavedData {
     long transferred;
     // Signed high-water marks per district. Only a read-back acknowledgement
     // may release the escrow in the separately committed market archive.
+    final Map<Integer,Integer> improved=new TreeMap<>();
     UUID exchange;
     final Map<Integer,Long> applied=new TreeMap<>(),confirmed=new TreeMap<>();
     private long[] acknowledgements(){
@@ -136,6 +137,15 @@ final class Ledger extends SavedData {
     static Ledger read(CompoundTag n,List<Site> sites){
         var data=new Ledger();
         data.readReceipts(n);
+        if(n.contains("MarketWorks")){
+            BookIO.require(n,Tag.TAG_INT_ARRAY,"MarketWorks");
+            int[] batches=n.getIntArray("MarketWorks");
+            for(int encoded:batches){
+                int key=encoded>>>6,mask=encoded&63;
+                if(key>Justice.LAST_SITE||mask==0||data.improved.put(key,mask)!=null)
+                    throw new IllegalStateException("Invalid market improvement");
+            }
+        }
         BookIO.require(n,Tag.TAG_BYTE_ARRAY,"History");
         if(n.contains("SupplyFormat")){
             BookIO.require(n,Tag.TAG_INT,"SupplyFormat");
@@ -385,6 +395,8 @@ final class Ledger extends SavedData {
             history=tree.toString();
         }
         n.putByteArray("History",history.getBytes(StandardCharsets.UTF_8));
+        if(!improved.isEmpty())n.putIntArray("MarketWorks",improved.entrySet().stream()
+            .mapToInt(e->(e.getKey()<<6)|e.getValue()).toArray());
         if(exchange!=null){
             n.putUUID("Exchange",exchange);n.putLongArray("MarketReceipts",acknowledgements());
         }

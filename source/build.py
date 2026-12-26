@@ -137,12 +137,15 @@ def districts(z,files,complete=True):
     base='realm/kingdoms/cities/'
     names=z.read(base+'index.txt').decode('ascii').splitlines()
     expected_plans=[f'{h}-{t}-{v}' for h in range(1,8) for t in range(3)
-                    for v in ('A' if t else 'ABC' if h==7 else 'AB')]
+                    for v in ('ABC' if t==0 and h==7 else 'AB')]
     if (complete and names!=expected_plans) or set(names)-set(expected_plans):
         raise ValueError('Unexpected district set '+str(sorted(set(names)^set(expected_plans))))
     for h in {int(name[0]) for name in names}:
         if z.read(f'realm/kingdoms/border/{h}-1.dkf')[:4]!=b'DKF3':
             raise ValueError(f'Invalid charter {h}')
+    for h in range(8):
+        if z.read(f'realm/kingdoms/border/{h}-2.dkf')[:4]!=b'DKF3':
+            raise ValueError(f'Invalid market charter {h}')
     listed=[]
     for f in sorted(files):
         if not f.startswith(base) or not f.endswith('.json'):continue

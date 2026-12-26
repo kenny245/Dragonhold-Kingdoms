@@ -30,7 +30,7 @@ final class BorderChecks {
 
     private static void depart(WorldChecks x,int h){
         var f=x.f;var m=f.sim;
-        x.verify(m.continent&&m.towns.isEmpty()&&Expanse.Town.latest(h)==1,"fresh continental sample");
+        x.verify(m.continent&&m.towns.isEmpty()&&Expanse.Town.latest(h)==2,"fresh continental sample");
         if(f.geo.scouting)x.sample(100000);
         int loaded=x.w.getChunkSource().getLoadedChunksCount();
         // Isolate this launch and supply the public treasury. Ordinary progression still pays each phase.
@@ -41,7 +41,7 @@ final class BorderChecks {
         for(int i=0;i<100&&town.stage<6;i++){
             x.clock(Expanse.PERIOD);m.advance(f.geo,f.ledger::reserved,false);
         }
-        x.verify(town.layout==1&&town.stage==6&&town.virgin()&&town.residents>=6&&m.completed==1&&
+        x.verify(town.layout==2&&town.stage==6&&town.virgin()&&town.residents>=6&&m.completed==1&&
                 x.w.getChunkSource().getLoadedChunksCount()==loaded,"funded remotely, nothing built");
         f.reserve();x.watch.court.map.refresh();
         for(int attempt=0;attempt<8&&!town.surveyed;attempt++){
@@ -51,13 +51,13 @@ final class BorderChecks {
                 x.clock(1);f.buildNext(x.w.getGameTime());
             }
         }
-        x.verify(town.surveyed&&town.layout==1&&r.launches==1,"survey and any reroutes keep the charter");
+        x.verify(town.surveyed&&town.layout==2&&r.launches==1,"survey and any reroutes keep the charter");
     }
     private BorderChecks(WorldChecks x,int h,int step)throws Exception{
         this.x=x;
         if(step==1)depart(x,h);
         t=x.f.sim.town(1);site=Charter.base(t);plan=Charter.plan(t);
-        x.verify(t.builder==h&&t.layout==1&&t.stage==6&&!t.invalidWork(),"same issued layout");
+        x.verify(t.builder==h&&t.layout==2&&t.stage==6&&!t.invalidWork(),"same issued layout");
         trade=new TownTrade(x);
         if(step>1){
             x.verify(Files.readString(checkpoint).equals(snapshot()),"exact disk cursor, flag and roster "+snapshot());

@@ -83,6 +83,32 @@
     "variant": "A"
   },
   {
+    "blocks": 9307,
+    "columns": 5821,
+    "files": {
+      "1-1-B.dki": "95a4662ddbb8a2abc59d74607e7c7d7e2d2d7cf53e459457ac8305b3959f2edc",
+      "1-1-B.dks": "052db9afdcd733528bd39cbac0da79e1ddaab2313eb5b3d420d455e730b757b6"
+    },
+    "house": 1,
+    "markers": {
+      "delivery": 1,
+      "door": 10,
+      "gate": 2,
+      "guard": 4,
+      "guest": 1,
+      "home": 16,
+      "landmark": 1,
+      "loot": 3,
+      "road": 2,
+      "shop": 4,
+      "upgrade": 92
+    },
+    "site": "village",
+    "states": 140,
+    "tiles": 33,
+    "variant": "B"
+  },
+  {
     "blocks": 11485,
     "columns": 2595,
     "files": {
@@ -104,5 +130,31 @@
     "states": 71,
     "tiles": 16,
     "variant": "A"
+  },
+  {
+    "blocks": 7506,
+    "columns": 3717,
+    "files": {
+      "1-2-B.dki": "4add05d30d38e10f0c6424c86a2804b231e4bac37f8d11c7619ca6666feda973",
+      "1-2-B.dks": "e8f381e2103110a3ceaae5a68593d7c3801bc616522c72d95ad5bc2d0247431f"
+    },
+    "house": 1,
+    "markers": {
+      "delivery": 1,
+      "door": 8,
+      "gate": 2,
+      "guard": 5,
+      "guest": 1,
+      "home": 14,
+      "landmark": 1,
+      "loot": 3,
+      "road": 2,
+      "shop": 3,
+      "upgrade": 77
+    },
+    "site": "keep",
+    "states": 139,
+    "tiles": 16,
+    "variant": "B"
   }
 ]

@@ -26,8 +26,8 @@ final class CharterChecks {
         var town=first(current);
         var modern=read(tag,current).sim.town(1);
         var plan=Charter.plan(modern);
-        x.verify(modern.layout==1&&plan==Charter.plan(x.f.sim.town(1)),"project Gson kept selected layout");
-        x.verify(Chronicle.decode(Chronicle.view(x.f.sim)).town(1).layout==1,"reader sees the same stalls");
+        x.verify(modern.layout==2&&plan==Charter.plan(x.f.sim.town(1)),"project Gson kept selected layout");
+        x.verify(Chronicle.decode(Chronicle.view(x.f.sim)).town(1).layout==2,"reader sees the same stalls");
         x.verify(plan.crops.size()==18&&plan.logs.size()==4&&plan.quarry.size()==4,"explicit work targets");
 
         var previous=current.deepCopy();
@@ -40,7 +40,11 @@ final class CharterChecks {
         var oldPlan=Charter.plan(old);
         x.verify(old.layout==0&&oldPlan!=plan&&old.cursor==modern.cursor&&oldPlan.crops.size()==27&&
             oldPlan.shops.isEmpty()&&oldPlan.loot.isEmpty(),"old ordered tasks, no new services");
-        x.verify(oldPlan.homes.equals(plan.homes)&&oldPlan.posts.equals(plan.posts),"unchanged six homes and five posts");
+        var prior=current.deepCopy();
+        first(prior).addProperty("layout",1);
+        var v1=Charter.plan(read(tag,prior).sim.town(1));
+        x.verify(oldPlan.homes.equals(v1.homes)&&oldPlan.posts.equals(v1.posts),"unchanged legacy homes and posts");
+        x.verify(v1!=plan&&plan.homes.size()==6&&plan.posts.size()==5,"new layout has independent tasks and slots");
         var again=Ledger.read(legacy.save(new CompoundTag())).sim.town(1);
         x.verify(again.layout==0&&again.cursor==old.cursor&&Charter.plan(again)==oldPlan,"migration retained old version");
 

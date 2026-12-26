@@ -130,6 +130,9 @@ def encode(p,folder):
         ground='stone' if p.h==7 else 'sandstone' if p.h in (5,6) and p.variant=='A' else 'grass_block'
         states.add(ground)
         apron(columns,303,ground)
+    elif p.variant=='B':
+        states.add(p.terrain)
+        apron(columns,p.r+1,p.terrain)
     for extra in p.extensions.values():
         states.update(extra.values())
     palette={value:n for n,value in enumerate(sorted(states))}
@@ -203,7 +206,7 @@ if __name__=='__main__':
         for kind in KINDS:
             if opts.only and opts.only!=kind:
                 continue
-            variants=('ABC' if h==7 else 'AB') if kind=='capital' else 'A'
+            variants=('ABC' if h==7 else 'AB') if kind=='capital' else 'AB'
             for v in variants:
                 p=make(h,kind,v)
                 result.append(encode(p,opts.output))

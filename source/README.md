@@ -42,9 +42,9 @@ if ((Get-FileHash -LiteralPath $jar -Algorithm SHA256).Hash -ne $expected) { thr
 
 ## 静态检查 / Static checks
 
-普通回归不需要个人存档或旧版 JAR。拓境账本 25、司法账本 2、商业账本 8。拓境志协议 19，大陆图志协议 6，商铺通道 9、声望通道 7、王廷通道 4、对话通道 4、营建通道 5、民政通道 4、军务通道 4，私人交接账本写入第 2 版并兼容读取第 1 版。
+普通回归不需要个人存档或旧版 JAR。拓境账本 25、司法账本 2、商业账本 8。拓境志协议 20，大陆图志协议 7，商铺通道 9、声望通道 7、王廷通道 4、对话通道 4、营建通道 5、民政通道 4、军务通道 4，私人交接账本写入第 2 版并兼容读取第 1 版。
 
-The regular suite needs no old binaries or player saves. 1.4.0 uses frontier ledger 25, justice ledger 2, commercial ledger 8, frontier protocol 19, map protocol 6, shop protocol 9, accord protocol 7, royal protocol 4, parley protocol 4, build protocol 5, civic protocol 4 and military protocol 4. The handover journal reads editions 1 and 2 and writes edition 2. Match the client and server builds.
+The regular suite needs no old binaries or player saves. 1.4.0 uses frontier ledger 25, justice ledger 2, commercial ledger 8, frontier protocol 20, map protocol 7, shop protocol 9, accord protocol 7, royal protocol 4, parley protocol 4, build protocol 5, civic protocol 4 and military protocol 4. The handover journal reads editions 1 and 2 and writes edition 2. Match the client and server builds.
 
 ```powershell
 python -B tests/links.py

@@ -431,7 +431,7 @@ public final class Expanse {
             this.builder=occupier=builder;
             layout=continent?latest(builder):0;
         }
-        static int latest(int builder){return builder>=1&&builder<=7?1:0;}
+        static int latest(int builder){return builder>=0&&builder<=7?2:0;}
         // An old charter retains independent planning (0). A player-pinned
         // settlement starts under direct rule (2). Limited rule (1) can
         // fund only approved basic ranks, until this allowance runs out.
@@ -1453,7 +1453,7 @@ public final class Expanse {
         unique.clear();
         for(Town t:towns){
             if(t.work==null||!t.work.valid(turn))throw new IllegalStateException("Invalid town lease "+t.id);
-            if(t.layout<0||t.layout>(edition>=19&&continent?Town.latest(t.builder):0))
+            if(t.layout<0||t.layout>(!continent||edition<19?0:edition<25?(t.builder==0?0:1):Town.latest(t.builder)))
                 throw new IllegalStateException("Unknown border layout "+t.id+"/"+t.layout);
             if(t!=town(t.id)||!unique.add(t.tile())||!(continent?LandGrid.inside(t.x,t.z):Survey.inRange(t.x,t.z))||t.occupier>7||t.occupier< -1||
                t.builder<0||t.builder>7||t.stage< -1||t.stage>6||t.made<0||t.made>6||t.made>Math.max(0,t.stage)||

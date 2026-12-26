@@ -335,6 +335,7 @@ final class Frontier {
         if((stamp%100)==0)ledger.setDirty();
         if(world.players().isEmpty()){if(sim.steward.running)buildNext(stamp);return;}
         yards.step(stamp);
+        MarketWorks.step(this,stamp);
         buildings.step(stamp);
         buildNext(stamp);
     }
