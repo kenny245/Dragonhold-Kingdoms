@@ -5,6 +5,7 @@ import net.minecraft.nbt.*;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.*;
+import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.level.block.*;
 import net.minecraft.world.phys.*;
 import net.minecraftforge.common.MinecraftForge;
@@ -13,6 +14,174 @@ import static realm.kingdoms.ForgeCheck.*;
 
 /** Keep a genuine block-entity claim through removal and reinstallation. */
 final class OptionalClaims {
+    // Farmer's Delight changes vanilla BowlFoodItem stack sizes. A saved
+    // 16-bowl receipt must still settle into ordinary one-bowl slots.
+    static void soup(Watch watch,String phase,Human seller)throws Exception{
+        var w=watch.world;var f=watch.frontier;var book=Commerce.market(w).book;
+        var a=Granary.at(f,JournalChecks.HERE);
+        var item=Items.BEETROOT_SOUP;int slot=Granary.kind(new ItemStack(item));
+        int size=new ItemStack(item).getMaxStackSize();
+        System.out.println("CHECK "+phase+" bowl limit="+size);
+        ok(size==(Delight.loaded()?16:1),"default vanilla soup override "+size);
+        if(phase.equals("optionalWrite")){
+            ok(a.store().put(a.owner(),a.bay(),slot,48,"test kitchen")==48,"three full stacks");
+            for(int id=85;id<=87;id++){
+                var p=JournalChecks.hero(w,id,JournalChecks.HERE);
+                if(id!=86)JournalChecks.save(p);
+                var menu=new Granary.Menu(id,p.getInventory(),a);
+                menu.clicked(44,0,ClickType.PICKUP,p);
+                int index=JournalChecks.slot(menu,item);ok(index>=0,"soup on shelf");
+                menu.clicked(index,id==87?40:0,id==85?ClickType.QUICK_MOVE:id==86?ClickType.PICKUP:ClickType.SWAP,p);
+                if(id==86){ok(menu.getCarried().getCount()==16,"saved cursor");JournalChecks.save(p);}
+                menu.removed(p);
+            }
+            ok(a.count(slot)==0,"48 bowls removed");
+            var p=JournalChecks.hero(w,88,JournalChecks.HERE);
+            p.getInventory().setItem(10,new ItemStack(Mint.coin(Wallet.SILVER),5));
+            JournalChecks.save(p);
+            ok(book.stock.supply(seller.getUUID(),"beetroot_soup",8)==8,"eight prepared bowls");
+            var market=Commerce.market(w);var counter=Counters.personal(watch.court,seller);
+            var view=market.openResident(p,seller.blockPosition(),counter).view();
+            var row=view.rows().stream().filter(r->r.id().equals("ask_beetroot_soup")).findFirst().orElseThrow();
+            var purchase=market.act(p,new TradeView.Request(view.session(),view.token(),view.rows().indexOf(row),8),counter);
+            ok(purchase.status()==TradeStatus.BOUGHT&&p.getInventory().countItem(item)==8,"stacked sale");
+            market.close(p.getUUID());
+            return;
+        }
+        for(int id=85;id<=88;id++){
+            var p=JournalChecks.hero(w,id,JournalChecks.HERE);
+            p.load(NbtIo.readCompressed(JournalChecks.file(p).toFile()));
+            if(id==85&&!Delight.loaded()){
+                for(int i=9;i<36;i++)p.getInventory().setItem(i,new ItemStack(Items.DIAMOND,64));
+                ok(book.recover(p,watch.court)==TradeStatus.SPACE&&p.getInventory().countItem(item)==0&&
+                    p.getInventory().countItem(Items.DIAMOND)==27*64,"no partial delivery into a full bag");
+                p.getInventory().clearContent();
+            }
+            var state=book.recover(p,watch.court);
+            ok(state==TradeStatus.OK&&book.recover(p,watch.court)==TradeStatus.OK,"changed stack size "+id+" "+state);
+            int total=0;
+            for(int index=0;index<p.getInventory().getContainerSize();index++){
+                var stack=p.getInventory().getItem(index);
+                if(stack.is(item)){
+                    ok(stack.getCount()<=size,"legal stack after removal");
+                    total+=stack.getCount();
+                }
+            }
+            ok(total==(id==88?8:16)&&a.count(slot)==0,"all bowls exactly once "+id+" got "+total);
+            JournalChecks.save(p);
+        }
+        System.out.println("CHECK 48 public + 8 purchased bowls across main, cursor and off-hand");
+    }
+    // An offer prepared after a withdrawal, with neither sale receipt
+    // committed. A temporarily absent registry must not stall other accounts.
+    static void interruption(Watch watch,String phase,Human seller)throws Exception{
+        var w=watch.world;var f=watch.frontier;
+        var a=Granary.at(f,JournalChecks.HERE);
+        var item=MarketGoods.BY_ITEM.get("farmersdelight:tomato");
+        var p=JournalChecks.hero(w,89,JournalChecks.HERE);
+        var path=BookIO.directory(w).resolve("uncommitted-offer.dat");
+        var b=new TradeBook(path);
+        if(phase.equals("optionalWrite")){
+            JournalChecks.save(p);
+            ok(a.store().put(a.owner(),a.bay(),item.slot(),4,"produce")==4,"four additional tomatoes");
+            var menu=new Granary.Menu(13,p.getInventory(),a);
+            menu.clicked(53,0,ClickType.PICKUP,p);
+            menu.clicked(JournalChecks.slot(menu,Delight.item(item)),0,ClickType.QUICK_MOVE,p);menu.removed(p);
+            ok(b.admit(seller.getUUID(),"test/counter",0,1,0,Goods.FARMER),"merchant registered");
+            var shelf=b.stock.quote(0,1,seller.getUUID(),0,Goods.get(0,item.id(false)),0,false,0);
+            var tray=new Tray(p);
+            ok(tray.take(new ItemStack(Delight.item(item)),4)==TradeStatus.OK&&tray.pay(-5)==TradeStatus.OK,"sell preview");
+            int left=shelf.bin().left();
+            var r=new TradeBook.Receipt(1,0,0,1,0,0,item.id(false),1,4,-5,0,left,left-1);
+            b.prepared=b.ticket(p,tray,r,shelf,null,null,null);
+            b.sequence=1;b.checkpoint.put(p.getUUID(),0L);
+            ok(b.flush(),"interrupt before inventory changes");
+            return;
+        }
+        p.load(NbtIo.readCompressed(JournalChecks.file(p).toFile()));
+        var status=b.recover(p,watch.court);
+        ok(!b.failed&&b.pending.isEmpty()&&b.recent.isEmpty()&&new Tray(p).total()==0,"unpaid offer stays unpaid");
+        if(!Delight.loaded()){
+            ok(status==TradeStatus.UNAVAILABLE,"missing stock deferred");
+            var other=JournalChecks.hero(w,90,JournalChecks.HERE);
+            // Exercise an actual payment on the reopened ledger copy while
+            // leaving the interrupted owner's evidence intact for reinstallation.
+            var test=java.nio.file.Files.copy(path,path.resolveSibling("other-customer.dat"));
+            var market=new TradeBook(test);
+            ok(market.recover(other,watch.court)==TradeStatus.OK,"unrelated customer during registry removal");
+            var keeper=market.stock.traders.keySet().iterator().next();
+            var shelf=market.stock.quote(0,1,keeper,0,Goods.get(0,"ask_bread"),0,false,0);
+            var shop=market.stock.traders.get(keeper);
+            int bread=shop.count("bread");long cash=shop.cash;
+            other.getInventory().setItem(10,new ItemStack(Mint.coin(Wallet.SILVER),1));
+            var tray=new Tray(other);int left=shelf.bin().left();
+            ok(tray.buy(new ItemStack(Items.BREAD),3,10)==TradeStatus.OK,"unrelated bread purchase");
+            var receipt=new TradeBook.Receipt(market.next(),0,0,1,0,0,"ask_bread",1,3,10,0,left,left-1);
+            var ticket=market.ticket(other,tray,receipt,shelf,null,null,null);
+            ok(market.exchange(other,watch.court,tray,ticket,()->TradeStatus.OK)==TradeStatus.OK&&
+                new Tray(other).total()==90&&other.getInventory().countItem(Items.BREAD)==3&&
+                shop.count("bread")==bread-3&&shop.cash==cash+10,"second player pays once and takes three loaves");
+            System.out.println("CHECK independent player bought 3 actual loaves, 100 -> 90 copper");
+        }else ok(status==TradeStatus.OK&&b.prepared==null&&p.getInventory().countItem(Delight.item(item))==4,
+            "the withdrawal survives but the unsigned sale was never paid");
+        System.out.println("CHECK "+phase+" interrupted offer, other account unaffected, zero mistaken payment");
+    }
+    static void transfers(Watch watch,String phase)throws Exception{
+        var w=watch.world;var f=watch.frontier;var r=f.sim.realms[0];
+        var pos=JournalChecks.HERE;w.getChunkAt(pos);
+        var court=watch.court;
+        court.map.sites.put(0,new Justice.Place(0,0,4,4,"Kitchen"));court.map.radii.put(0,100);court.map.established.add(0);
+        var book=Commerce.market(w).book;
+        var product=MarketGoods.BY_ITEM.get("farmersdelight:tomato");
+        var tomato=Delight.item(product);
+        if(phase.equals("optionalWrite")){
+            var bay=r.warehouse.add(0,pos.asLong());
+            w.setBlock(pos,Mint.GRANARY.get().defaultBlockState(),2);
+            ok(r.warehouse.put(r,bay,product.slot(),8,"produce")==8,"eight tomatoes");
+            var a=Granary.at(f,pos);
+            var seller=Human.create(w);seller.moveTo(5.5,64,6.5,0,0);
+            seller.setVillagerData(seller.getVillagerData().setProfession(net.minecraft.world.entity.npc.VillagerProfession.FARMER));
+            ok(watch.book.people.register(seller.getUUID(),"district/fixture/cook",0,w.getGameTime())!=null&&
+                w.addFreshEntity(seller)&&Life.managed(seller),"licensed cook");
+            for(int id=1;id<=4;id++){
+                var p=JournalChecks.hero(w,80+id,pos);
+                if(id>=3)p.getInventory().setItem(9,new ItemStack(tomato,id==3?4:1));
+                if(id!=4)JournalChecks.save(p);
+                var menu=new Granary.Menu(id,p.getInventory(),a);
+                if(id<=2){
+                    menu.clicked(53,0,ClickType.PICKUP,p);
+                    int at=JournalChecks.slot(menu,tomato);ok(at>=0,"food column");
+                    menu.clicked(at,id==1?1:0,ClickType.PICKUP,p);
+                    menu.clicked(54,0,ClickType.PICKUP,p);
+                    ok(p.getInventory().countItem(tomato)==4,"took four");
+                }else if(id==3)menu.clicked(54,0,ClickType.QUICK_MOVE,p);
+                else{
+                    menu.clicked(54,0,ClickType.PICKUP,p);
+                    ok(menu.getCarried().is(tomato),"optional cursor");
+                    JournalChecks.save(p);
+                }
+                menu.removed(p);
+                if(id==1)JournalChecks.trade(f,p,seller,product.id(false),TradeStatus.SOLD);
+            }
+            ok(a.count(product.slot())==4&&f.deposits.outstanding()==3&&book.pending.size()==1,"open receipts");
+            soup(watch,phase,seller);interruption(watch,phase,seller);
+        }else for(int id=1;id<=4;id++){
+            var p=JournalChecks.hero(w,80+id,pos);
+            p.load(NbtIo.readCompressed(JournalChecks.file(p).toFile()));
+            var status=book.recover(p,court);
+            if(!Delight.loaded()){
+                ok(status==TradeStatus.UNAVAILABLE&&!f.deposits.blocked()&&!book.frozen.contains(p.getUUID()),
+                    "temporary missing item "+id+" "+status);
+            }else{
+                ok(status==TradeStatus.OK&&book.recover(p,court)==TradeStatus.OK&&p.getInventory().countItem(tomato)==
+                    (id==2?4:id==4?1:0),"reinstall delivered exactly once "+id+" "+status);
+                ok((new Tray(p).total()>0)==(id==1),"only one paid sale");
+            }
+        }
+        if(!phase.equals("optionalWrite")){soup(watch,phase,null);interruption(watch,phase,null);}
+        ok(!book.failed&&!f.deposits.blocked()&&Granary.at(f,pos).count(product.slot())==4,"protected parcel");
+        System.out.println("CHECK "+phase+" pending optional withdrawal, deposit, sale and cursor");
+    }
     static void run(ServerLevel w,String phase)throws Exception{
         ok(Delight.loaded()!=phase.equals("optionalOff"),"registry profile");
         var ctor=Watch.class.getDeclaredConstructor(ServerLevel.class);ctor.setAccessible(true);
@@ -48,6 +217,7 @@ final class OptionalClaims {
             try{Ledger.read(damaged);throw new AssertionError("accepted damaged claim");}
             catch(IllegalStateException expected){}
         }
+        transfers(watch,phase);
         ledger.setDirty();w.getDataStorage().save();
         System.out.println("CHECK "+phase+" exact cutting board key and properties, protected coordinate, court and 53 loaves");
     }

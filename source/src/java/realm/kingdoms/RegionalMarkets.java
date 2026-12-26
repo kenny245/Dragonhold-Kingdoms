@@ -67,13 +67,13 @@ final class RegionalMarkets {
     // Visible public stock affects prices, but never counts as a keeper's saleable stack.
     static Map<String,Integer> inventory(Court c,TradeBook b,Town town){
         var counts=b.network.inventory(b.stock,town);
-        publicCounts(c,town,counts);
-        return counts;
-    }
-    private static void publicCounts(Court c,Town town,Map<String,Integer> counts){
         var f=c.watch.frontier;
         var owner=f==null?null:Provision.owner(f,town.site);
-        if(owner!=null)for(var bay:owner.warehouse.bays)if(!bay.broken&&bay.site==town.site&&!f.deposits.held(bay.at)){
+        if(owner!=null)publicCounts(owner,town,counts,f);
+        return counts;
+    }
+    private static void publicCounts(Expanse.Stores owner,Town town,Map<String,Integer> counts,Frontier f){
+        for(var bay:owner.warehouse.bays)if(!bay.broken&&bay.site==town.site&&!f.deposits.held(bay.at)){
             for(int slot:Warehouse.BAYS){
                 var p=BY_SLOT.get(slot);if(p==null)continue;
                 int n=owner.warehouse.available(owner,bay,slot);
@@ -149,15 +149,26 @@ final class RegionalMarkets {
             if(net.advance(stock,wagon,turn,accessible.contains(a)&&accessible.contains(z)&&permitted(c,a,z)
                 &&Delight.active(wagon.product())))net.present(stock,wagon,turn);
         }
+        // An unvisited town often has only its trading desk. Reuse that
+        // balance for read-only queries. Copy before adding ANY independent
+        // inventory or placing a public order. A dispatched endpoint is busy
+        // for the rest of this watch and cannot supply a second route.
         for(var town:open){
-            var counts=new HashMap<>(stock.shops.get(town.site).goods);
-            publicCounts(c,town,counts);totals.put(town.site,counts);
+            var counts=stock.shops.get(town.site).goods;
+            var owner=Provision.owner(c.watch.frontier,town.site);
+            if(owner!=null&&!owner.warehouse.bays.isEmpty()){
+                counts=new HashMap<>(counts);
+                publicCounts(owner,town,counts,c.watch.frontier);
+            }
+            totals.put(town.site,counts);
         }
-        // One scan over all traders per watch, never one per destination.
         for(var shop:stock.traders.values()){
             var counts=totals.get(shop.site);
-            if(counts!=null&&shop.owner==net.towns.get(shop.site).owner)
-                shop.goods.forEach((item,n)->counts.merge(item,n,Integer::sum));
+            if(counts==null||shop.owner!=net.towns.get(shop.site).owner)continue;
+            if(counts==stock.shops.get(shop.site).goods){
+                counts=new HashMap<>(counts);totals.put(shop.site,counts);
+            }
+            for(var item:shop.goods.entrySet())counts.merge(item.getKey(),item.getValue(),Integer::sum);
         }
         for(var entry:stock.traders.entrySet()){
             var shop=entry.getValue();

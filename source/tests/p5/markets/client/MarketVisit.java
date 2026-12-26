@@ -11,6 +11,8 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.level.*;
 import net.minecraft.world.level.levelgen.WorldOptions;
 import net.minecraft.world.level.levelgen.presets.WorldPresets;
@@ -31,6 +33,9 @@ public final class MarketVisit {
     private static MarketGoods.Product order;
     private static long expected;
     private static volatile Site town;
+    private static volatile BlockPos depot;
+    private static int inserted;
+    private static volatile int stackLimit,openingStock;
     private static boolean ended;
     private static CompletableFuture<Void> task;
     private static final long[] samples=new long[400];
@@ -120,6 +125,44 @@ public final class MarketVisit {
         go(p,front,(float)Math.toDegrees(Math.atan2(-dx,dz)),3,false);
         p.getInventory().setItem(10,new ItemStack(Mint.coin(Wallet.SILVER),5));
         info("counter seller="+seller.getUUID()+" at "+seller.position()+" customer="+p.position());
+    }
+    // Real client/server chest synchronisation. Four full bowl stacks are a
+    // separate test input, never a change to the shop or the purchased lot.
+    private static void approachDepot(ServerPlayer p){
+        var w=p.serverLevel();var f=Watch.border(w);
+        var store=f.sim.realms[town.house()].warehouse;
+        for(var bay:store.bays)if(bay.site==town.key()&&!bay.broken){
+            var at=BlockPos.of(bay.at);var a=Granary.at(f,at);
+            if(a==null||!a.open())continue;
+            for(var side:net.minecraft.core.Direction.Plane.HORIZONTAL){
+                var pos=at.relative(side);
+                if(!Streets.floor(w,pos)||!Granary.visible(w,p,new net.minecraft.world.phys.Vec3(
+                    pos.getX()+.5,pos.getY()+1.64,pos.getZ()+.5),at))continue;
+                int kind=Granary.kind(new ItemStack(bowl()));
+                stackLimit=new ItemStack(bowl()).getMaxStackSize();
+                openingStock=a.onHand(kind,p.getUUID());
+                if(a.room(kind)<4*stackLimit)continue;
+                info("bowl stack limit="+stackLimit+" prior stock="+openingStock);
+                go(p,pos,side.getOpposite().toYRot(),35,false);
+                for(int i=14;i<18;i++){
+                    ok(p.getInventory().getItem(i).isEmpty(),"empty test slot");
+                    p.getInventory().setItem(i,new ItemStack(bowl(),stackLimit));
+                }
+                depot=at;return;
+            }
+        }
+        throw new AssertionError("no reachable signed public depot");
+    }
+    private static net.minecraft.world.item.Item bowl(){
+        return Delight.item(order)==Items.BEETROOT_SOUP?Items.RABBIT_STEW:Items.BEETROOT_SOUP;
+    }
+    private static void countPending(ServerPlayer p,int n){
+        var a=Granary.at(Watch.border(p.serverLevel()),depot);
+        int kind=Granary.kind(new ItemStack(bowl()));
+        ok(a!=null&&a.store().waiting(a.bay(),kind,p.getUUID())==n*stackLimit&&
+            a.onHand(kind,p.getUUID())==openingStock+n*stackLimit&&p.getInventory().countItem(bowl())==(4-n)*stackLimit&&
+            p.getInventory().countItem(Delight.item(order))==order.lot()&&new Tray(p).total()==expected,"pending "+n);
+        info("public chest pending="+(n*stackLimit)+" inventory="+((4-n)*stackLimit)+" paid goods and wallet unchanged");
     }
     @SubscribeEvent public static void rendered(TickEvent.RenderTickEvent e){
         if(e.phase==TickEvent.Phase.END)frames++;
@@ -267,7 +310,46 @@ public final class MarketVisit {
                         town.at(0,1,0).distToCenterSqr(h.position())<13*13).count();
                     info("noon at market="+near+"/"+people.stream().filter(x->x.present).count());ok(near>=7,"active square");
                 });next(14);
-            }else if(phase==14&&ticks>15)finish(true);
+            }else if(phase==14&&ticks>15){
+                MC.options.hideGui=false;server(MarketVisit::approachDepot);next(15);
+            }else if(phase==15&&ticks>18){
+                server(p->ok(Granary.open(p.serverLevel(),p,depot),"real public menu"));next(16);
+            }else if(phase==16&&ticks>12&&MC.screen instanceof net.minecraft.client.gui.screens.inventory.ContainerScreen){
+                var chest=MC.player.containerMenu;
+                ok(chest.slots.size()==90,"public menu rows");
+                if(inserted>0)ok(chest.getSlot(58+inserted).getItem().isEmpty(),"source slot acknowledged");
+                if(inserted<4){
+                    int n=59+inserted;
+                    ok(chest.getSlot(n).getItem().is(bowl()),"known source bowl");
+                    MC.gameMode.handleInventoryMouseClick(chest.containerId,n,0,ClickType.QUICK_MOVE,MC.player);
+                    inserted++;next(16);
+                }else{
+                    int seen=0;
+                    for(int i=0;i<54;i++)if(chest.getSlot(i).getItem().is(bowl())){
+                        ok(chest.getSlot(i).getItem().getCount()==stackLimit,"legal bowl stack");
+                        seen++;
+                    }
+                    ok(seen==3&&MC.player.getInventory().countItem(bowl())==0,"three-slot view of four stacks");
+                    var tab=chest.getSlot(44).getItem().getTagElement("display");
+                    int total=openingStock+4*stackLimit;
+                    info("depot title="+MC.screen.getTitle().getString()+" expected="+total+" tab="+tab);
+                    ok(tab!=null&&tab.getList("Lore",8).toString().contains("× "+total),"real stock confirmed by the tab tooltip");
+                    var translated=net.minecraft.client.resources.language.I18n.get("dragonkingdoms.atlas.place."+town.key());
+                    ok(MC.screen.getTitle().getString().contains(translated),"localized depot title");
+                    shot("09-public-depot");server(p->countPending(p,4));next(17);
+                }
+            }else if(phase==17&&ticks>10){
+                var chest=MC.player.containerMenu;
+                int first=-1;
+                for(int i=0;i<54&&first<0;i++)if(chest.getSlot(i).getItem().is(bowl()))first=i;
+                ok(first>=0,"public bowl slot");
+                MC.gameMode.handleInventoryMouseClick(chest.containerId,first,0,ClickType.QUICK_MOVE,MC.player);
+                next(18);
+            }else if(phase==18&&ticks>14){
+                ok(MC.player.getInventory().countItem(bowl())==stackLimit,"one complete stack returned");
+                server(p->countPending(p,3));shot("10-private-return");
+                MC.screen.onClose();next(19);
+            }else if(phase==19&&ticks>12)finish(true);
         }catch(Throwable error){
             error.printStackTrace();
             info("error "+phase+" "+error);

@@ -166,12 +166,41 @@ final class Tray {
         for(var edit:edits)if(!data(after[edit.slot]).equals(edit.before))return false;
         return true;
     }
+    // Farmer's Delight can turn vanilla bowl foods into stacks of 16.
+    // Preserve a genuine historical layout until all receipt comparisons
+    // have finished. Only legal current sizes may leave the private tray.
+    static boolean recordedSize(ItemStack stack,int units){
+        return units<=stack.getMaxStackSize()||units<=16&&!stack.hasTag()&&
+            stack.getItem() instanceof net.minecraft.world.item.BowlFoodItem;
+    }
+    boolean fit(ItemStack sample,int units){
+        int limit=sample.getMaxStackSize();
+        for(int pass=0;pass<2&&units>0;pass++)for(int i=0;i<after.length&&units>0;i++){
+            var slot=after[i];
+            if(pass==0?!plain(slot,sample):!slot.isEmpty())continue;
+            int n=Math.min(units,limit-slot.getCount());
+            if(n<=0)continue;
+            var stack=sample.copy();stack.setCount(slot.getCount()+n);after[i]=stack;
+            units-=n;
+        }
+        return units==0;
+    }
+    boolean splitDeliveries(){
+        for(int i=0;i<after.length;i++){
+            var stack=after[i];
+            int extra=stack.getCount()-stack.getMaxStackSize();
+            if(extra<=0||ItemStack.matches(before[i],stack))continue;
+            stack.shrink(extra);
+            if(!fit(stack,extra))return false;
+        }
+        return true;
+    }
     boolean replay(List<Edit> edits){
         for(var edit:edits){
             int i=edit.slot;
             if(!data(after[i]).equals(edit.before))return false;
             ItemStack next=ItemStack.of(edit.after.copy());
-            if(!data(next).equals(edit.after)||next.getCount()>next.getMaxStackSize())return false;
+            if(!data(next).equals(edit.after)||!recordedSize(next,next.getCount()))return false;
             after[i]=next;
         }
         return true;

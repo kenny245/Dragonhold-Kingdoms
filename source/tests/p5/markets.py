@@ -1,6 +1,7 @@
 """Isolated GameTestServer checks for the 1.20.1 market. No player world or client.
 Use --delight path/to/FarmersDelight.jar to also check the optional registry.
-Use --old path/to/1.3.9.jar and --prior path/to/1.3.10.jar for real v7 save writers."""
+Use --old path/to/1.3.9.jar and --prior path/to/1.3.10.jar for real v7 save writers.
+Use --baseline with a trusted local build of 1e51025 for the v8 development save."""
 from pathlib import Path
 from types import SimpleNamespace
 import argparse, hashlib, os, shutil, sys, tempfile, zipfile
@@ -28,13 +29,18 @@ def works(launch,work):
     shutil.copytree(base,paid)
     launch('worksPay',paid)
     file=Path('court/data/dragonkingdoms_frontier.dat')
-    for phase,terrain,ledger in [('worksOldLedger',paid,base),('worksOldTerrain',base,paid),('worksSaved',paid,paid)]:
+    for phase,terrain,ledger in [('worksOldLedger',paid,base),('worksOldTerrain',base,paid),
+                                 ('worksSaved',paid,paid),('worksPartial',paid,base)]:
         trial=work/(phase+'-world')
         shutil.copytree(terrain,trial)
         shutil.copyfile(ledger/file,trial/file)
+        if phase=='worksPartial':
+            region=Path('court/region/r.1.0.mca')
+            shutil.copyfile(base/region,trial/region)
         launch(phase,trial)
+        if phase=='worksPartial':launch('worksPartialBack',trial)
 
-def test(delight=None,old=None,prior=None):
+def test(delight=None,old=None,prior=None,baseline=None):
     cache=q.CACHE/'markets'
     cache.mkdir(parents=True,exist_ok=True)
     libs=q.setup()
@@ -67,19 +73,26 @@ def test(delight=None,old=None,prior=None):
             with zipfile.ZipFile(q.CACHE/q.JAR) as source,zipfile.ZipFile(mods/'check.jar') as jar:
                 assert all(jar.read(n)==source.read(n) for n in source.namelist())
         upgrades=[]
-        if old or prior:compile_suite('legacy')
+        if old or prior or baseline:compile_suite('legacy')
         for tag,jar,expected in [
             ('139',old,'bbe7b105d7468043cc5c3c15fb1b7ccb66ca6cecba942b4b69f29634f86677a7'),
-            ('1310',prior,'cda747d498a1f6a22e3e374a2361a36e5c96331097c629fa0e740d38cc36b0aa')]:
+            ('1310',prior,'cda747d498a1f6a22e3e374a2361a36e5c96331097c629fa0e740d38cc36b0aa'),
+            ('140',baseline,None)]:
             if not jar:continue
-            assert digest(jar)==expected,(jar,'wrong previous JAR')
-            print('Legacy',tag,expected,flush=True)
+            checksum=digest(jar)
+            if expected:assert checksum==expected,(jar,'wrong previous JAR')
+            else:
+                # The Java verifier also requires actual v8/v25 output.
+                assert checksum!=digest(q.CACHE/current),'using the current build as its own baseline'
+            print('Legacy',tag,checksum,flush=True)
             original=work/('before'+tag);original.mkdir()
             try:
                 q.JAR=jar.resolve()
                 launch('marketWrite'+tag,original)
             finally:
                 q.JAR=current
+            archive=original/'court/data/dragonkingdoms_market.dat'
+            assert int.from_bytes(archive.read_bytes()[4:8],'big')==(8 if tag=='140' else 7)
             after=work/('after'+tag)
             shutil.copytree(original,after)
             upgrades.append((tag,after))
@@ -100,5 +113,6 @@ if __name__=='__main__':
     parser.add_argument('--delight',type=Path,default=os.environ.get('DK_FD_JAR'))
     parser.add_argument('--old',type=Path)
     parser.add_argument('--prior',type=Path)
+    parser.add_argument('--baseline',type=Path)
     args=parser.parse_args()
-    test(args.delight,args.old,args.prior)
+    test(args.delight,args.old,args.prior,args.baseline)

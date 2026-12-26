@@ -105,14 +105,18 @@ final class Granary extends Block {
             p.displayClientMessage(Component.translatable("dragonkingdoms.depot.closed"),true);
             return false;
         }
-        if(!a.f.deposits.available(a)||!a.f.deposits.recover(p)){
-            p.displayClientMessage(Component.translatable("dragonkingdoms.depot.hold"),false);return false;
+        var status=a.f.deposits.available(a)?a.f.deposits.status(p):TradeStatus.FROZEN;
+        if(status!=TradeStatus.OK){
+            p.displayClientMessage(Commerce.recoveryMessage(p,status),false);return false;
         }
         var site=a.f.watch.court.map.sites.get(a.bay.site);
-        String place=site==null?Expanse.flag(a.house):site.label();
+        Component place=site==null?Component.translatable("dragonkingdoms.atlas.realm."+a.house):
+            site.key()<Justice.FRONTIER?Component.translatable("dragonkingdoms.atlas.place."+site.key()):
+                Component.literal(site.label());
         var title=Component.translatable("dragonkingdoms.depot.title",place,a.store().bays.indexOf(a.bay)+1);
-        p.displayClientMessage(Component.translatable("dragonkingdoms.depot.stock",a.count(BREAD),a.count(WHEAT),
-            a.count(WOOD),a.count(ROCK),a.owner.held(1),a.owner.held(2),a.owner.held(3)),false);
+        var viewer=p.getUUID();
+        p.displayClientMessage(Component.translatable("dragonkingdoms.depot.stock",a.onHand(BREAD,viewer),a.onHand(WHEAT,viewer),
+            a.onHand(WOOD,viewer),a.onHand(ROCK,viewer),a.owner.held(1),a.owner.held(2),a.owner.held(3)),false);
         if(a.house()==0){
             int[] net=Warehouse.kingdomTotals(a.f.sim);
             p.displayClientMessage(Component.translatable("dragonkingdoms.depot.network",
@@ -246,6 +250,16 @@ final class Granary extends Block {
                 stack.setCount(n);shelves.setItem(i,n==0?ItemStack.EMPTY:stack);
                 shown[k]+=n;
             }
+            // Put overflow totals on the tab, never on a withdrawable
+            // item: renaming even one bowl would change its stack identity.
+            var overflow=new net.minecraft.nbt.ListTag();
+            for(int k=1;k<SLOTS;k++)if(shown[k]>0){
+                int n=address.onHand(k,viewer);
+                if(n<=shown[k])continue;
+                var line=Component.empty().append(new ItemStack(item(k)).getHoverName()).append(" × "+n);
+                overflow.add(net.minecraft.nbt.StringTag.valueOf(Component.Serializer.toJson(line)));
+            }
+            if(!overflow.isEmpty())shelves.getItem(page*9+8).getOrCreateTagElement("display").put("Lore",overflow);
             revision=address.owner.revision();
         }
         @Override public void broadcastChanges(){

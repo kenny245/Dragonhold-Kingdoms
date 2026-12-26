@@ -73,8 +73,18 @@ final class Commerce {
         bus.addListener(EventPriority.NORMAL,false,PlayerEvent.PlayerLoggedOutEvent.class,Commerce::logout);
         bus.addListener(EventPriority.NORMAL,false,PlayerEvent.PlayerChangedDimensionEvent.class,Commerce::close);
         bus.addListener(EventPriority.NORMAL,false,PlayerEvent.Clone.class,Commerce::close);
+        bus.addListener(EventPriority.NORMAL,false,PlayerEvent.SaveToFile.class,e->{
+            if(e.getEntity() instanceof ServerPlayer p&&!Court.owner(p)){
+                var f=Watch.border(p.serverLevel());
+                if(f!=null)f.deposits.pin(p);
+            }
+        });
         bus.addListener(EventPriority.NORMAL,false,LevelEvent.Save.class,e->{
-            if(e.getLevel() instanceof ServerLevel world)PrivateTrade.saved(world);
+            if(e.getLevel() instanceof ServerLevel world){
+                PrivateTrade.saved(world);
+                var f=Watch.border(world);
+                if(f!=null)for(var player:world.players())if(Court.owner(player))f.deposits.pin(player);
+            }
             if(current!=null&&current.world==e.getLevel()){current.book.saveOrders();current.saved=true;}
         });
         bus.addListener(EventPriority.LOWEST,false,EntityJoinLevelEvent.class,e->{
@@ -109,13 +119,19 @@ final class Commerce {
         if(current==null||!(e.getEntity() instanceof ServerPlayer p))return;
         var id=p.getUUID();current.close(id);current.seen.remove(id);current.book.leave(id);
     }
+    static Component recoveryMessage(ServerPlayer p,TradeStatus state){
+        if(state==SPACE)return Component.translatable("dragonkingdoms.depot.hold");
+        if(state==UNAVAILABLE)return Component.literal(StatusNote.of(StatusNote.Code.DEPOT_MISSING)
+            .render(!p.getLanguage().startsWith("zh")));
+        return state.message();
+    }
     private static void tick(TickEvent.PlayerTickEvent e){
         if(e.phase!=TickEvent.Phase.END||!(e.player instanceof ServerPlayer p))return;
         var court=Watch.court(p.level());if(court==null)return;
         var m=market(court.world);var id=p.getUUID();
         if(m.seen.add(id)){
             var result=m.book.recover(p,court);
-            if(result!=OK)p.displayClientMessage(result==SPACE?Component.translatable("dragonkingdoms.depot.hold"):result.message(),false);
+            if(result!=OK)p.displayClientMessage(recoveryMessage(p,result),false);
             else if(court.watch.frontier!=null)court.watch.frontier.deposits.saved(p);
         }
         long now=court.time();

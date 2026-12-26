@@ -128,6 +128,25 @@ final class MarketWorks {
         }
         tag.put("Cells",work);return tag;
     }
+    // The structure and recipe identify the work. Before-counts and the
+    // distribution of the debit are evidence, never a lock on future stock.
+    private static boolean matches(CompoundTag proof,CompoundTag expected,Batch batch){
+        var lines=proof.getLongArray("Debit");
+        var due=new HashMap<>(batch.bill());
+        if(lines.length==0||lines.length%4!=0||lines.length>4*due.values().stream().mapToInt(Integer::intValue).sum())return false;
+        for(int i=0;i<lines.length;i+=4){
+            int item=(int)lines[i+1];
+            if(item!=lines[i+1]||item<=0||item>=SLOTS||lines[i+3]>capacity(item))return false;
+            int kind=item==slot("charcoal")?slot("coal"):item;
+            int need=due.getOrDefault(kind,0);
+            long n=lines[i+2];
+            if(n<1||n>need||n>lines[i+3])return false;
+            if(n==need)due.remove(kind);else due.put(kind,need-(int)n);
+        }
+        if(!due.isEmpty())return false;
+        var copy=proof.copy();copy.putLongArray("Debit",expected.getLongArray("Debit"));
+        return copy.equals(expected);
+    }
     static boolean improve(Frontier f,Site s,int key,int phase,List<Batch> plan){
         var owner=Provision.owner(f,key);
         if(owner==null||f.deposits.stopped()||f.watch.court.response.sealed(key))return false;
@@ -162,25 +181,21 @@ final class MarketWorks {
     private static boolean execute(Frontier f,Site site,int key,Batch batch,String label,Granary.Address local,
                                    List<Debit> bill,CompoundTag paid){
         var w=f.world;
-        var chunks=new LinkedHashMap<LevelChunk,Boolean>();
+        var chunks=new LinkedHashMap<LevelChunk,CompoundTag>();
         var writes=new ArrayList<Change>();
-        CompoundTag witnessed=paid;
         for(var change:batch.changes){
             var p=change.at;var at=site.at(p.getX(),p.getY(),p.getZ());
             if(!Watch.loaded(w,at,1))return false;
             var chunk=w.getChunkSource().getChunkNow(at.getX()>>4,at.getZ()>>4);
             if(chunk==null)return false;
-            var done=chunks.get(chunk);
-            if(done==null){
+            if(!chunks.containsKey(chunk)){
                 var tag=built.get(chunk);
                 if(tag!=null&&!(tag instanceof CompoundTag))return false;
                 var row=tag==null?null:((CompoundTag)tag).get(label);
-                done=row!=null;chunks.put(chunk,done);
-                if(done){
-                    if(!(row instanceof CompoundTag stamp)||witnessed!=null&&!witnessed.equals(stamp))return false;
-                    witnessed=stamp;
-                }
+                if(row!=null&&!(row instanceof CompoundTag))return false;
+                chunks.put(chunk,(CompoundTag)row);
             }
+            boolean done=chunks.get(chunk)!=null;
             // A stamped cell reverted by the player is final. Only an
             // unstamped chunk with the precise original state is repairable.
             if(done&&paid!=null){
@@ -198,13 +213,16 @@ final class MarketWorks {
             }
             writes.add(new Change(at,change.before,change.after));
         }
+        var expected=receipt(f,site,key,batch,local,bill);
+        if(paid!=null){
+            if(!matches(paid,expected,batch))return false;
+            expected=paid;
+        }
+        for(var proof:chunks.values())if(proof!=null&&!matches(proof,expected,batch))return false;
         if(paid!=null&&writes.isEmpty()){
             f.ledger.checkedWorks.merge(key,batch.mask(),(a,b)->a|b);
             return false;
         }
-        var expected=receipt(f,site,key,batch,local,bill);
-        if(paid!=null)expected.putLongArray("Debit",paid.getLongArray("Debit"));
-        if(witnessed!=null&&!witnessed.equals(expected))return false;
         for(int i=0;i<writes.size();i++){
             var change=writes.get(i);
             if(w.setBlock(change.at,change.after,Masonry.FLAGS))continue;
@@ -215,7 +233,9 @@ final class MarketWorks {
             int n=d.store.warehouse.take(d.store,d.bay,d.item,d.units,"#"+label+" @"+d.bay.at,false);
             if(n!=d.units)throw new IllegalStateException("Changed workshop balance");
         }
-        for(var e:chunks.entrySet())if(!e.getValue())stamp(e.getKey(),label,expected);
+        // Re-stamp every participating chunk after rebilling, including
+        // survivors of a partial write that still carry the old allocation.
+        for(var e:chunks.entrySet())if(!expected.equals(e.getValue()))stamp(e.getKey(),label,expected);
         f.ledger.workReceipts.put(label,expected);
         return true;
     }

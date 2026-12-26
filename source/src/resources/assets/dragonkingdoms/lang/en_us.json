@@ -821,7 +821,7 @@
   "dragonkingdoms.market.status.horse_space": "Needs a clear 3x3 space at the stable to bring the horse out.",
   "dragonkingdoms.market.status.unavailable": "This item is currently unavailable.",
   "dragonkingdoms.market.horse.pending": "Horse delivery is still settling — check back at the stable shortly.",
-  "dragonkingdoms.market.status.frozen": "Trade ledger paused — save and reload the world to resume.",
+  "dragonkingdoms.market.status.frozen": "Transfer records disagree. Trade is paused. Keep the entire world and check your backup.",
   "dragonkingdoms.market.status.checkpoint": "Waiting for save sync — reload the world and try again.",
   "dragonkingdoms.market.status.retry": "Busy right now — try again in a moment!",
   "dragonkingdoms.relief.copper": "C · Offer %s copper",

@@ -162,6 +162,7 @@ final class MarketLife {
             var book=Commerce.existing(w.world);
             var shop=book==null?null:book.stock.traders.get(h.getUUID());
             boolean pickup=shop!=null&&shop.crate!=null&&shop.crate.depot()!=0;
+            if(w.frontier!=null&&(!shift||pickup))w.frontier.ledger.harvest.releaseGather(w.frontier,h);
             if(shift||pickup){
                 if(post.feet.equals(day.spot))day.stop(w,h);
                 if(MarketSupply.work(w,h)||shift&&Provision.work(w.world,h))return true;

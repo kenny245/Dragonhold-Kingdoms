@@ -48,6 +48,9 @@ public final class MarketGoods {
                 case KITCHEN->INN|GUILD|(role.equals("crop")?FARMER|FARM:0);
             };
         }
+        int licences(int origin,boolean bid){
+            return services()|HISTORICAL[origin][bid?1:0][slot];
+        }
         boolean edible(){return group==Group.FOOD||group==Group.KITCHEN||
             group==Group.CORE&&slot!=2&&slot!=3&&slot!=13;}
         boolean optional(){return item.startsWith("farmersdelight:");}
@@ -65,6 +68,9 @@ public final class MarketGoods {
             return bid ? needed(kind)?16:local(kind,country)?4:8 : local(kind,country)?16:8;
         }
     }
+    // Inherited directions are fixed by the old national catalogue. Share
+    // the same masks between counter replenishment and the actual quotes.
+    private static final int[][][] HISTORICAL=new int[11][2][128];
     static final Config CONFIG;
     static final Map<String,Product> BY_ITEM;
     static final Map<Integer,Product> BY_SLOT;
@@ -114,6 +120,11 @@ public final class MarketGoods {
                 throw new IllegalArgumentException("Unknown regional timber "+species);
         }
         BY_ITEM=Collections.unmodifiableMap(items);BY_SLOT=Map.copyOf(slots);LINES=Map.copyOf(lines);
+        for(int h=0;h<HISTORICAL.length;h++)for(var old:Goods.lines(h)){
+            var product=items.get(old.item());
+            if(product!=null&&(old.kind()==Kind.BUY||old.kind()==Kind.SELL))
+                HISTORICAL[h][old.bid()?1:0][product.slot]|=old.services();
+        }
         var levels=new HashMap<String,Integer>();
         for(var product:items.values())stage(product,levels,new HashSet<>());
         STAGE=Map.copyOf(levels);LAST_STAGE=Collections.max(levels.values());

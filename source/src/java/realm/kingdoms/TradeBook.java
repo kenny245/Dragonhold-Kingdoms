@@ -242,6 +242,25 @@ final class TradeBook {
         var f=court.watch.frontier;
         return recover(player,court,f==null?null:f.deposits);
     }
+    private static boolean unavailable(Ticket ticket){
+        var item=ticket.shelf==null?null:MarketGoods.product(ticket.shelf.line());
+        return item!=null&&item.optional()&&Delight.item(item)==net.minecraft.world.item.Items.AIR;
+    }
+    private TradeStatus interrupted(UUID id,long saved,TradeStatus state){
+        if(prepared==null)return state;
+        if(state==FROZEN)return quarantine(id,"Unconfirmed depot side of preparation");
+        // The shared preparation slot is not a committed sale. An older
+        // verified player marker and an untouched shop prove that neither
+        // side paid. Keep every preceding paid receipt and depot slip.
+        if((state==UNAVAILABLE||state==SPACE)&&prepared.player.equals(id)&&
+            prepared.horse==null&&prepared.bed==null&&prepared.relief==null&&
+            saved<prepared.id()&&prepared.previous==head(id)&&
+            (saved==checkpoint.getOrDefault(id,0L)||pending.stream().anyMatch(t->t.player.equals(id)&&t.id()==saved))){
+            prepared=null;
+            if(!flush())return FROZEN;
+        }
+        return state;
+    }
     TradeStatus recover(ServerPlayer player,Court court,DepotJournal depot){
         UUID id=player.getUUID();
         if(failed||frozen.contains(id))return FROZEN;
@@ -253,7 +272,7 @@ final class TradeBook {
         if(saved<checkpoint.getOrDefault(id,0L)||saved>sequence)return quarantine(id,"Missing saved receipt");
         var tray=new Tray(player);
         var replay=depot==null?null:depot.new Replay(player,tray);
-        if(replay!=null&&!replay.valid())return replay.conflict();
+        if(replay!=null&&!replay.valid())return interrupted(id,saved,replay.conflict());
         if(player.containerMenu instanceof Granary.Menu&&(behind||saved!=head(id)))return MENU;
         boolean changed=false;
         if(prepared!=null){
@@ -274,12 +293,10 @@ final class TradeBook {
             if(previous>saved){
                 if(!externalKnown(player,t))return quarantine(id,"Cannot verify delivered horse or room");
                 if(replay==null&&t.depot!=null&&t.depot.contains("Depot"))return CHECKPOINT;
-                if(replay!=null&&!replay.before(t,identity))return replay.conflict();
+                if(replay!=null&&!replay.before(t,identity))return interrupted(id,saved,replay.conflict());
                 // Missing optional goods cannot be handed out as air. Retain
                 // the pending receipt for a future login with its registry.
-                var product=t.shelf==null?null:MarketGoods.product(t.shelf.line());
-                if(product!=null&&product.optional()&&Delight.item(product)==net.minecraft.world.item.Items.AIR)
-                    return UNAVAILABLE;
+                if(unavailable(t))return interrupted(id,saved,UNAVAILABLE);
                 if(!tray.replay(t.edits))return quarantine(id,"Player slots differ from receipt");
                 newStamp=previous;
             }
@@ -292,17 +309,19 @@ final class TradeBook {
             }
         }
         if(!found)return quarantine(id,"Foreign player stamp");
+        if(prepared!=null&&unavailable(prepared))return interrupted(id,saved,UNAVAILABLE);
         if(replay!=null&&!(player.containerMenu instanceof Granary.Menu)){
-            if(prepared!=null&&!replay.before(prepared,identity))return replay.conflict();
+            if(prepared!=null&&!replay.before(prepared,identity))return interrupted(id,saved,replay.conflict());
             var state=replay.finish(newStamp,identity);
-            if(state!=OK)return state;
+            if(state!=OK)return interrupted(id,saved,state);
         }
         if(prepared!=null){
             // This transaction was not committed on either side. Never
             // infer delivery from a matching total alone.
             if(prepared.previous!=previous||!tray.matchesBefore(prepared.edits))return quarantine(id,"Unknown preparation");
-            prepared=null;changed=true;
         }
+        if((newStamp>saved||behind)&&!tray.splitDeliveries())return interrupted(id,saved,SPACE);
+        if(prepared!=null){prepared=null;changed=true;}
         if(newStamp>saved||behind){
             tray.commit(player);
             if(replay!=null)replay.commit();

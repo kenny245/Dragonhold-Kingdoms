@@ -14,7 +14,12 @@ final class WorksChecks {
         var watch=ctor.newInstance(w);set(null,"live",watch);set(watch,"marked",true);
         if(watch.frontier==null)set(watch,"frontier",new Frontier(watch,w));
         var f=watch.frontier;
-        var place=new Site(3,1,144,64,144,1,2,true);
+        // Straddle a region boundary, so the driver can keep just one of
+        // the two post-build chunk files while restoring the old ledger.
+        var model=new Site(3,1,0,64,0,1,2,true);
+        int min=CityPlan.of(model).upgrades.get(1).changes().stream()
+            .mapToInt(ch->model.dx(ch.at().getX(),ch.at().getZ())).min().orElseThrow();
+        var place=new Site(3,1,511-min,64,144,1,2,true);
         int key=place.key();
         var realm=f.sim.realms[3];var depot=realm.warehouse;
         if(phase.equals("worksStage")){
@@ -31,17 +36,26 @@ final class WorksChecks {
         watch.chart.sites=List.of(place);
         watch.court.map.sites.put(key,new Justice.Place(key,3,place.x(),place.z(),place.label()));
         watch.court.map.radii.put(key,48);watch.court.map.established.add(key);
-        for(int x=-3;x<=3;x++)for(int z=-3;z<=3;z++)w.getChunk(9+x,9+z);
+        for(int x=-3;x<=3;x++)for(int z=-3;z<=3;z++)w.getChunk((place.x()>>4)+x,(place.z()>>4)+z);
         var bay=depot.bays.stream().filter(b->b.site==key).findFirst().orElseThrow();
         var job=CityPlan.of(place).upgrades.get(1);
         boolean paid=(f.ledger.improved.getOrDefault(key,0)&job.mask())!=0;
         boolean building=phase.equals("worksPay")||phase.equals("worksOldTerrain");
-        ok(paid==(!phase.equals("worksPay")&&!phase.equals("worksOldLedger")),"selected ledger");
+        boolean partial=phase.equals("worksPartial");
+        boolean drift=partial||phase.equals("worksOldLedger");
+        ok(paid==(!phase.equals("worksPay")&&!drift),"selected ledger");
+        if(drift)ok(depot.take(realm,bay,BREAD,1,"resident meal before survey",false)==1,"unrelated meal");
+        int loaves=drift||phase.equals("worksPartialBack")?128:129;
+        int existing=0;
         ok(bay.raw(26)==(paid?20:30),"wool checkpoint");
         for(var change:job.changes()){
             var p=change.at();
-            ok(w.getBlockState(place.at(p.getX(),p.getY(),p.getZ()))==(building?change.before():change.after()),"selected terrain");
+            var cell=place.at(p.getX(),p.getY(),p.getZ());
+            boolean old=building||partial&&cell.getX()>=512;
+            if(!old)existing++;
+            ok(w.getBlockState(cell)==(old?change.before():change.after()),"selected terrain");
         }
+        if(partial)ok(existing>0&&existing<job.changes().size(),"actual partial write");
         boolean applied=MarketWorks.improve(f,place,key,6,List.of(job));
         ok(applied==(building||!paid),"repair missing side "+phase);
         ok(!MarketWorks.improve(f,place,key,6,List.of(job)),"idempotent repair");
@@ -49,9 +63,9 @@ final class WorksChecks {
             var p=change.at();
             ok(w.getBlockState(place.at(p.getX(),p.getY(),p.getZ()))==change.after(),"finished cell");
         }
-        ok((f.ledger.improved.get(key)&job.mask())!=0&&bay.raw(26)==20&&bay.raw(19)==19&&realm.wood==95&&realm.grain==129,
+        ok((f.ledger.improved.get(key)&job.mask())!=0&&bay.raw(26)==20&&bay.raw(19)==19&&realm.wood==95&&realm.grain==loaves,
             "exactly one debit");
-        if(!phase.equals("worksPay")){
+        if(!phase.equals("worksPay")&&!partial){
             for(var change:job.changes()){
                 var p=change.at();
                 w.setBlock(place.at(p.getX(),p.getY(),p.getZ()),change.before(),Masonry.FLAGS);
@@ -61,7 +75,8 @@ final class WorksChecks {
             ok(w.getBlockState(place.at(p.getX(),p.getY(),p.getZ()))==job.changes().get(0).before(),"no free reconstruction");
         }
         w.getDataStorage().save();
-        System.out.println("CHECK "+phase+" "+job.changes().size()+" cells, one roof payment, 20 wool / 19 iron / 95 wood / 129 bread");
+        System.out.println("CHECK "+phase+" "+existing+" -> "+job.changes().size()+
+            " cells, one roof payment, 20 wool / 19 iron / 95 wood / "+loaves+" bread");
     }
     static void network(Frontier f,Expanse.Town town){
         var w=f.world;var site=Charter.base(town);

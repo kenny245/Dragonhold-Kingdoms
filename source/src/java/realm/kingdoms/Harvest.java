@@ -464,6 +464,15 @@ final class Harvest {
         }
         return null;
     }
+    // Yield an unfinished walk only. A cut crop, a seed, a delivery and
+    // a claim already transferred to another worker keep their own evidence.
+    void releaseGather(Frontier f,Human v){
+        var id=v.getUUID();var load=carriers.get(id);
+        if(load==null||load.step!=GATHER||load.target==0||load.amount()!=0||load.plant!=0)return;
+        var bed=fields.get(BlockPos.of(load.target));
+        if(bed!=null&&id.equals(bed.assigned))fields.release(bed,0);
+        load.reset();v.getNavigation().stop();putDown(v);f.ledger.setDirty();
+    }
     boolean work(Frontier f,Human v,int site){
         var owner=Provision.owner(f,site);
         int job=role(v);
@@ -471,7 +480,7 @@ final class Harvest {
         if(owner==null||job==0&&(l==null||l.step!=UNLOAD)||v.isBaby()||v.isSleeping()||!v.isAlive()||v.isRemoved()||
                 f.world.isNight()||f.watch.court.response.unsafe(v.blockPosition()))return false;
         boolean produce=mayProduce(f,site);
-        if(!produce&&(l==null||l.amount()==0))return false;
+        if(!produce&&(l==null||l.amount()==0)){releaseGather(f,v);return false;}
         if(site>0&&site<Justice.FRONTIER)for(var place:f.watch.chart.sites)if(place.key()==site)fields.district(place,v.blockPosition());
         if(l==null){
             if(carriers.size()>=8192)return false;

@@ -821,7 +821,7 @@
   "dragonkingdoms.market.status.horse_space": "马厩门口太挤了，清出 3×3 空地好把马牵出来！",
   "dragonkingdoms.market.status.unavailable": "这项商品眼下缺货，暂时没法买。",
   "dragonkingdoms.market.horse.pending": "马匹正在牵出途中，回马厩看一眼，不行就稍后再试。",
-  "dragonkingdoms.market.status.frozen": "上一笔账单卡住了，保存重进一下存档就能恢复。",
+  "dragonkingdoms.market.status.frozen": "交割账目不一致，已暂停交易。请保留完整存档并核对备份。",
   "dragonkingdoms.market.status.checkpoint": "账本正在整理中，保存并重进一次世界就能继续交易。",
   "dragonkingdoms.market.status.retry": "店主忙着算账呢，稍等一秒再点！",
   "dragonkingdoms.relief.copper": "C · 花 %s 铜赔礼",

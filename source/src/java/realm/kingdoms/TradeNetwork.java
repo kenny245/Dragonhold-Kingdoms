@@ -225,14 +225,17 @@ final class TradeNetwork {
     void counter(Stockroom stock,Town t,Shop shop,List<Product> goods,Map<String,Integer> counts){
         var desk=stock.shops.get(t.site);
         for(int pass=0;pass<2;pass++)for(var p:goods){
-            if((pass==0)!=t.local(p)||(p.services()&shop.services)==0)continue;
+            if((pass==0)!=t.local(p))continue;
+            boolean retail=(p.licences(t.origin,false)&shop.services)!=0;
+            boolean buyback=(p.licences(t.origin,true)&shop.services)!=0;
+            if(!retail&&!buyback)continue;
             int lots=shop.count(p.item())/p.lot();
-            int want=t.local(p)?3:1;
+            int want=retail?(t.local(p)?3:1):0;
             int unit=mid(p,t.rate(p,counts.getOrDefault(p.item(),0)));
             if(lots<want&&shop.cash>40){
                 int price=Math.max(1,unit*3/5);
                 moved(stock,desk,shop,p,Math.min(want-lots,(int)Math.min(64,(shop.cash-40)/price)),price);
-            }else if(lots>want&&desk.count(p.item())<t.target(p)){
+            }else if(buyback&&lots>want&&desk.count(p.item())<t.target(p)){
                 moved(stock,shop,desk,p,lots-want,Math.max(1,unit*3/5));
             }
         }

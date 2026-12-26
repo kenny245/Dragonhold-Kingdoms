@@ -69,6 +69,25 @@ final class ShiftChecks {
         ok(market.stock.guild.ship(shop,pick,7,1,false),"paid shipment");
         market.stock.guild.hold(shop,a.bay().at);
         int cargo=shop.crate.units();long cash=shop.cash;
+        // A field assignment acquired just before the previous shift ended.
+        // The worker is still empty-handed when a new crate is unloaded.
+        var farmer=(Human)w.getEntity(watch.book.household(t.id,0));
+        harvest.fields.charter(f,t);
+        var field=harvest.fields.assign(f,key,Warehouse.BREAD,farmer);
+        ok(field!=null,"genuine field assignment");
+        var pending=new Harvest.Load();pending.ticket=harvest.next++;pending.site=key;pending.house=7;
+        pending.aim(field.at);harvest.carriers.put(farmer.getUUID(),pending);
+        ok(market.admit(farmer.getUUID(),Life.shop(farmer),key,0,7,Goods.FARMER),"farmer licence");
+        var farm=market.stock.traders.get(farmer.getUUID());
+        var food=Goods.get(7,"buy_baked_potato");
+        var offer=market.stock.quote(key,0,farmer.getUUID(),7,food,0,false,0);
+        int retail=farm.count(food.item())/food.count();
+        market.stock.settle(offer.key(),7,food,retail,retail*food.base(),0);
+        market.stock.store(offer.take(retail));
+        ok(market.stock.guild.ship(farm,food,7,1,false),"food crate from actual stock");
+        market.stock.guild.hold(farm,a.bay().at);
+        int prepared=farm.crate.units();
+        long fee=farm.cash;
         var helpers=new HashSet<Human>();
         var jobs=new HashSet<UUID>();var trading=new HashSet<UUID>();
         int staffed=0;
@@ -80,7 +99,12 @@ final class ShiftChecks {
             }
             for(var actor:actors)w.tickNonPassenger(actor);
             for(var h:helpers)if(h.isAlive()&&!h.isRemoved())w.tickNonPassenger(h);
-            jobs.addAll(harvest.carriers.keySet());
+            for(var task:harvest.carriers.entrySet())if(task.getValue().at==w.getGameTime())jobs.add(task.getKey());
+            if(time==1550){
+                ok(!farmer.getUUID().equals(field.assigned)&&farm.crate==null&&farm.count(food.item())==prepared&&farm.cash==fee,
+                    "off-shift pickup despite an abandoned empty field target");
+                System.out.println("CHECK abandoned empty field assignment released before first shift, actual food crate="+prepared);
+            }
             if(time%100==0){
                 int open=0;
                 for(var mark:plan.shops){

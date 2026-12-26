@@ -21,7 +21,25 @@ final class MarketSeason {
         for(var dock:b.network.docks.values())n+=dock.price();
         return n;
     }
+    // A town with one private keeper must never merge the keeper's items
+    // into the desk itself when building the per-watch price snapshot.
+    private static void inventory(Watch w){
+        var c=w.court;var b=new TradeBook(Path.of(System.getProperty("check.sandbox"),"stock.dat"));
+        var keeper=new UUID(53,140);
+        c.map.sites.clear();c.map.sites.put(4,new Justice.Place(4,1,750,70,"Stock"));
+        var t=b.network.admit(b.stock,4,1,1,750,70,MarketGoods.profile(1,1),16);
+        t.day=t.workDay(1);b.clock=1;
+        ok(b.stock.admit(keeper,"test/counter",4,2,1,Goods.FARMER),"unloaded account");
+        var farmer=b.stock.traders.get(keeper);
+        var desk=b.stock.shops.get(4);
+        farmer.goods.put("wheat",15);desk.goods.put("wheat",7);
+        var before=Map.copyOf(desk.goods);
+        RegionalMarkets.step(c,b,1);
+        ok(before.equals(desk.goods)&&farmer.count("wheat")==15&&
+            RegionalMarkets.inventory(c,b,t).get("wheat")==22,"price snapshot never credits a second stock");
+    }
     static void run(Watch w){
+        inventory(w);
         var c=w.court;
         var districts=new ArrayList<Site>();
         c.map.sites.clear();

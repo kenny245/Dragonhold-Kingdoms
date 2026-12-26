@@ -37,9 +37,15 @@ public final class ForgeCheck {
     static void set(Object obj,String name,Object value)throws Exception{
         var f=Watch.class.getDeclaredField(name);f.setAccessible(true);f.set(obj,value);
     }
-    static void upgrade(ServerLevel w)throws Exception{
+    static void upgrade(ServerLevel w,String phase)throws Exception{
         var pos=new BlockPos(4,64,4);w.getChunkAt(pos);
+        var raw=net.minecraft.nbt.NbtIo.readCompressed(BookIO.directory(w).resolve(Ledger.KEY+".dat").toFile());
+        boolean dev=phase.equals("marketUpgrade140");
+        var history=BookIO.JSON.fromJson(new String(raw.getCompound("data").getByteArray("History"),
+            java.nio.charset.StandardCharsets.UTF_8),com.google.gson.JsonObject.class);
+        ok(history.get("edition").getAsInt()==(dev?25:24),"actual old frontier");
         var ledger=Ledger.get(w);var realm=ledger.sim.realms[0];
+        if(dev)ok(ledger.improved.get(4)==2&&ledger.workReceipts.isEmpty(),"preserve unreceipted development work");
         ok(w.getBlockState(pos).is(Blocks.CHISELED_STONE_BRICKS),"old building preserved");
         var bay=realm.warehouse.find(pos.east().asLong());
         ok(realm.grain==47&&bay.raw(Warehouse.CARROT)==26&&bay.merchandise.isEmpty(),"old bins");
@@ -53,6 +59,13 @@ public final class ForgeCheck {
         if(watch.frontier==null)set(watch,"frontier",new Frontier(watch,w));
         var baker=new UUID(91,140);var market=Commerce.market(w).book;
         var stock=market.stock;
+        var p=JournalChecks.hero(w,29,new BlockPos(9,64,8));
+        p.load(net.minecraft.nbt.NbtIo.readCompressed(BookIO.directory(w).resolve("legacy-player.nbt").toFile()));
+        var a=Granary.at(watch.frontier,new BlockPos(9,64,8));
+        ok(watch.frontier.deposits.recover(p)&&market.recover(p,watch.court)==TradeStatus.OK&&
+            new Tray(p).total()==502&&p.getInventory().countItem(Items.WHEAT)==0&&p.getInventory().countItem(Items.BREAD)==0&&
+            !a.bay().broken&&a.count(Warehouse.BREAD)==83&&a.count(Warehouse.WHEAT)==0,"exact v7/v1 interleaving");
+        System.out.println("CHECK "+phase+" purchase / v1 deposit / v1 withdrawal / sale, 502 coins and 83 public bread, no extra delivery");
         watch.court.map.sites.put(0,new Justice.Place(0,0,4,4,"Seat"));
         watch.book.people.register(baker,"resident/"+baker,0,w.getGameTime());
         market.network.admit(stock,0,0,0,4,4,MarketGoods.profile(0,0),16);
@@ -65,10 +78,10 @@ public final class ForgeCheck {
         stock.store(fresh.take(16));
         ok(Coffer.balance(w).bread()==0&&market.flush(),"quota cannot outlive the regional shelf");
         ok(new TradeBook(w).stock.quote(0,2,baker,0,line,20,false,0).bin().left()==0,"exhausted shelf reopened");
-        System.out.println("CHECK v7 -> current, building, stock, purse, exhausted quotas and coffer across two periods");
+        System.out.println("CHECK "+phase+" -> current, building, stock, purse, exhausted quotas and coffer across two periods");
     }
     static void test(ServerLevel w,String phase)throws Exception{
-        if(phase.startsWith("marketUpgrade")){upgrade(w);return;}
+        if(phase.startsWith("marketUpgrade")){upgrade(w,phase);return;}
         if(phase.startsWith("works")){WorksChecks.run(w,phase);return;}
         if(phase.equals("marketShifts")){ShiftChecks.run(w);return;}
         if(phase.startsWith("optional")){OptionalClaims.run(w,phase);return;}

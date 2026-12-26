@@ -157,14 +157,19 @@ final class DepotJournal {
         var actor=r.getUUID("Actor");long id=r.getLong("Id");
         var owner=a.owner();var bay=a.bay();var store=a.store();
         int spend=Math.max(0,-delta-returned);
-        // Only this sender's own parcel can be withdrawn without touching
-        // public stock. Unrelated revocations and deliveries stay independent.
+        // V2 separates private returns from public withdrawals. A meal or
+        // routing since the last save may change the gross count, but must
+        // never change which construction pledges this withdrawal revokes.
+        int current=store.at(owner,bay,kind),original=r.getInt("Stock");
+        int mine=store.waiting(bay,kind,actor);
         if(a.house()!=r.getInt("House")||bay.site!=r.getInt("Site")||
-            (delta<0||!r.contains("Trade"))&&a.onHand(kind,actor)!=r.getInt("Stock")||
-            delta>a.room(kind)||spend>store.at(owner,bay,kind)||
-            returned>store.waiting(bay,kind,actor))return false;
-        if(kind<=ROCK&&spend>0&&(owner.bound(bay.at,kind)!=r.getInt("Bound")||
-            (owner.amount(kind)<spend||r.getInt("Free")<spend)&&owner.amount(kind)!=r.getInt("Free")))return false;
+            !r.contains("Trade")&&current+mine!=original||delta>a.room(kind)||spend>current||
+            returned>mine||spend>0&&returned!=mine||original< -delta)return false;
+        if(kind<=ROCK&&spend>0){
+            int bound=owner.bound(bay.at,kind),before=original-returned;
+            if(bound!=r.getInt("Bound")||before!=current&&Math.min(before,current)-spend<bound||
+                (owner.amount(kind)<spend||r.getInt("Free")<spend)&&owner.amount(kind)!=r.getInt("Free"))return false;
+        }
         String why="#"+id+" "+a.pos().toShortString()+" · "+r.getString("Name");
         if(spend>0&&store.take(owner,bay,kind,spend,why,true)!=spend)return false;
         if(returned>0)store.stage(owner,bay,actor,id,kind,-returned);
@@ -178,7 +183,7 @@ final class DepotJournal {
     private static int code(ItemStack item){
         if(item.isEmpty())return 0;
         int type=Granary.kind(item);
-        return type==0||item.getCount()>Math.min(64,item.getMaxStackSize())?-1:type*128+item.getCount();
+        return type==0||item.getCount()>64||!Tray.recordedSize(item,item.getCount())?-1:type*128+item.getCount();
     }
     private static ItemStack stack(int n){
         return n==0?ItemStack.EMPTY:new ItemStack(Granary.item(n/128),n%128);
@@ -211,6 +216,17 @@ final class DepotJournal {
         d.put(MARK,tag);p.getPersistentData().put(Player.PERSISTED_NBT_TAG,d);
     }
     void leave(UUID id){gestures.remove(id);}
+    // Retain the last published layout and the two latest save boundaries.
+    // Keep the previous one too in case the integrated level.dat write lags.
+    void pin(ServerPlayer p){
+        var moves=gestures.get(p.getUUID());
+        if(moves==null||moves.isEmpty())return;
+        var layout=snapshot(p,p.containerMenu instanceof Granary.Menu?p.containerMenu.getCarried():ItemStack.EMPTY);
+        if(!balanced(moves.getIntArray(0),layout,0,0))return;
+        if(moves.size()>1&&Arrays.equals(moves.getIntArray(1),layout))return;
+        if(moves.size()==16)moves.remove(3);
+        moves.add(1,new IntArrayTag(layout));
+    }
     void moved(ServerPlayer p,int[] before,ItemStack cursor){
         var after=snapshot(p,cursor);
         if(!Arrays.equals(before,after)){
@@ -218,7 +234,7 @@ final class DepotJournal {
             if(balanced(before,after,0,0)){
                 var moves=gestures.computeIfAbsent(id,key->new ListTag());
                 if(!moves.isEmpty()&&!balanced(moves.getIntArray(0),before,0,0))moves.clear();
-                if(moves.size()==16)moves.remove(1); // keep the last published layout
+                if(moves.size()==16)moves.remove(3);
                 moves.add(new IntArrayTag(before));
             }else leave(id);
         }
@@ -228,7 +244,7 @@ final class DepotJournal {
         long id=slip.getLong("Id"),at=slip.getLong("Bay");
         disputed.add(slip.getUUID("Actor"));
         if(f.ledger.depotHolds.add(id))f.ledger.setDirty();
-        if(slip.contains("Trade")&&slip.getInt("Delta")>0){
+        if(slip.contains("Trade")&&slip.getInt("Delta")+slip.getInt("Return")>=0){
             LOG.error("Preserving disputed inbound parcel #{} at {}",id,BlockPos.of(at));
             return;
         }
@@ -262,10 +278,11 @@ final class DepotJournal {
         long id=stamp(data(p));
         return !failed&&!disputed.contains(p.getUUID())&&id>=0&&id<=serial&&heads.getOrDefault(p.getUUID(),0L)==id;
     }
-    boolean recover(ServerPlayer p){
-        if(p.containerMenu instanceof Granary.Menu)return ready(p);
-        return Commerce.market(f.world).book.recover(p,f.watch.court,this)==TradeStatus.OK;
+    TradeStatus status(ServerPlayer p){
+        if(p.containerMenu instanceof Granary.Menu)return ready(p)?TradeStatus.OK:TradeStatus.FROZEN;
+        return Commerce.market(f.world).book.recover(p,f.watch.court,this);
     }
+    boolean recover(ServerPlayer p){return status(p)==TradeStatus.OK;}
     boolean settled(ServerPlayer p){
         return ready(p)&&(p.containerMenu instanceof Granary.Menu||!data(p).getCompound(MARK).contains("Hand"));
     }
@@ -301,12 +318,11 @@ final class DepotJournal {
         final ServerPlayer player;
         final Tray tray;
         final int[] bag;
-        final long saved;
         long id;
         int index;
         Replay(ServerPlayer player,Tray tray){
             this.player=player;this.tray=tray;
-            saved=id=stamp(data(player));
+            id=stamp(data(player));
             bag=snapshot(player,ItemStack.EMPTY);
             bag[HAND]=data(player).getCompound(MARK).getInt("Hand");
         }
@@ -314,7 +330,21 @@ final class DepotJournal {
             return !failed&&!disputed.contains(player.getUUID())&&id>=confirmed.getOrDefault(player.getUUID(),0L)&&
                 id<=serial&&plain(bag[HAND]);
         }
+        private boolean unavailable;
+        // A removed optional item is not a conflicting slot. Test only
+        // touched cells: an unrelated, unchanged missing stack is irrelevant.
+        private boolean missing(int[] from,int[] to){
+            for(int i=0;i<to.length;i++)if(from[i]!=to[i]&&(missingItem(from[i])||missingItem(to[i])))return true;
+            return false;
+        }
         private boolean apply(int[] old,int[] next,ListTag moves){
+            unavailable=missing(old,next);
+            for(int j=0;j<moves.size()&&!unavailable;j++){
+                var prior=moves.getIntArray(j);
+                if(prior.length!=old.length)return false;
+                unavailable=missing(prior,old);
+            }
+            if(unavailable)return false;
             for(int i=0;i<Wallet.SIZE;i++)bag[i]=code(tray.slot(i));
             int[] prior=bag.clone();
             if(!settle(bag,old,next,moves))return false;
@@ -338,7 +368,18 @@ final class DepotJournal {
         }
         boolean before(TradeBook.Ticket ticket,UUID market){
             var tag=ticket.depot();
-            if(tag==null)return id==heads.getOrDefault(player.getUUID(),0L); // old, no provable interleaving
+            if(tag==null){
+                // A v1 slip has no commercial link. Consume only the exact
+                // older slot transitions needed to reach a v7/v8 ticket.
+                // Independent edits commute. A conflicting tail still aborts
+                // the entire private tray before either marker is changed.
+                for(int i=index;i<slips.size()&&(!tray.matchesBefore(ticket.edits())||bag[HAND]!=0);i++){
+                    var slip=(CompoundTag)slips.get(i);
+                    if(!player.getUUID().equals(slip.getUUID("Actor"))||slip.getLong("Id")<=id)continue;
+                    if(slip.contains("Trade")||!through(slip.getLong("Id"),ticket.previous(),market))return false;
+                }
+                return bag[HAND]==0;
+            }
             if(tag.contains("Depot")&&!f.ledger.workforce.equals(tag.getUUID("World")))return false;
             if(!through(tag.getLong("Depot"),ticket.previous(),market))return false;
             if(tag.contains("Moves")){
@@ -350,26 +391,31 @@ final class DepotJournal {
         TradeStatus finish(long trade,UUID market){
             if(!through(heads.getOrDefault(player.getUUID(),0L),trade,market)||!availableItem(bag[36])||
                 !availableItem(bag[HAND]))return conflict();
-            if(bag[HAND]>0){
-                int type=bag[HAND]/128,left=bag[HAND]%128;
-                var sample=stack(bag[HAND]);
-                for(int i=0;i<Wallet.SIZE&&left>0;i++){
-                    var item=tray.slot(i);
-                    if(!item.isEmpty()&&Granary.kind(item)!=type)continue;
-                    int n=Math.min(left,sample.getMaxStackSize()-item.getCount());
-                    if(n>0){tray.slot(i,new ItemStack(sample.getItem(),item.getCount()+n));left-=n;}
+            if(bag[36]>0&&bag[36]!=code(player.getInventory().getItem(40))){
+                var off=stack(bag[36]);int extra=off.getCount()-off.getMaxStackSize();
+                if(extra>0){
+                    if(!tray.fit(off,extra))return TradeStatus.SPACE;
+                    bag[36]-=extra;
                 }
-                if(left!=0)return TradeStatus.SPACE;
             }
+            if(bag[HAND]>0&&!tray.fit(stack(bag[HAND]),bag[HAND]%128))return TradeStatus.SPACE;
             return TradeStatus.OK;
         }
-        TradeStatus conflict(){quarantine(player);return TradeStatus.FROZEN;}
-        void commit(){
-            if(id!=saved||bag[HAND]!=0){
-                if(bag[36]!=code(player.getInventory().getItem(40)))player.getInventory().setItem(40,stack(bag[36]));
-                mark(player,id,0);player.inventoryMenu.broadcastChanges();
-            }
+        TradeStatus conflict(){
+            if(unavailable||missingItem(bag[HAND])||missingItem(bag[36]))return TradeStatus.UNAVAILABLE;
+            quarantine(player);return TradeStatus.FROZEN;
         }
+        void commit(){
+            // A later sale can consume a saved cursor without advancing the
+            // depot id. Always settle that cursor and the off-hand together.
+            if(bag[36]!=code(player.getInventory().getItem(40)))player.getInventory().setItem(40,stack(bag[36]));
+            mark(player,id,0);player.inventoryMenu.broadcastChanges();
+        }
+    }
+    private static boolean missingItem(int code){
+        if(code<=0)return false;
+        var product=MarketGoods.BY_SLOT.get(code/128);
+        return product!=null&&product.optional()&&Delight.item(product)==net.minecraft.world.item.Items.AIR;
     }
     private static boolean availableItem(int value){
         return value<=0||plain(value)&&!stack(value).isEmpty();
@@ -381,7 +427,7 @@ final class DepotJournal {
         if(value==0)return true;
         if(!Granary.known(id)||n<1||n>64)return false;
         var stack=new ItemStack(Granary.item(id));
-        return stack.isEmpty()||n<=stack.getMaxStackSize(); // retain receipts while an optional item is absent
+        return stack.isEmpty()||Tray.recordedSize(stack,n); // retain receipts while an optional item is absent
     }
     private static boolean balanced(int[] before,int[] after,int kind,int delta){
         int[] net=new int[SLOTS];

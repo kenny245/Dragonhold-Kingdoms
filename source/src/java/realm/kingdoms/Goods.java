@@ -33,8 +33,8 @@ public final class Goods {
         return TABLE.get(origin).get((line.bid()?"sell_":"buy_")+line.item);
     }
     public static int services(Line line,int origin){
-        var prior=predecessor(origin,line);
-        return prior!=null&&CURRENT.get(origin).contains(prior)?line.services|prior.services:line.services;
+        if(!line.id.startsWith("ask_")&&!line.id.startsWith("bid_"))return line.services;
+        return MarketGoods.product(line).licences(origin,line.bid());
     }
     static boolean offered(Line line,int services,int site,int origin){
         return (services(line,origin)&services)!=0&&(line.kind()!=Kind.ORDER||site==origin*3);

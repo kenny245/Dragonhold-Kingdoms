@@ -63,6 +63,26 @@ public final class MarketIntegrityChecks {
         n.validate(s,6100);
         System.out.println("Fuel: 300 days with zero mine reserves, logged="+t.logged+" fish="+t.fished+" charcoal remaining="+desk.count("charcoal"));
     }
+    private static void licences(){
+        var s=new Stockroom();s.opening();var network=new TradeNetwork();
+        for(int country:new int[]{6,4}){
+            boolean selling=country==6;
+            int site=country*3+1;
+            var t=network.admit(s,site,country,country,120,140,profile(country,1),14);
+            var desk=s.shops.get(site);var keeper=new UUID(660,country);
+            ok(s.admit(keeper,"farm/"+country,site,1,country,Goods.FARM),"regional farm desk");
+            var shop=s.traders.get(keeper);
+            var p=BY_ITEM.get(selling?"terracotta":"raw_iron");int units=p.lot();
+            ok(Goods.offered(LINES.get(p.id(selling)),Goods.FARM,site,country)&&
+                !Goods.offered(LINES.get(p.id(!selling)),Goods.FARM,site,country),"one-way historical licence");
+            shop.goods.put(p.item(),selling?0:units);
+            desk.goods.put(p.item(),selling?units:0);
+            long coins=shop.cash+desk.cash;
+            network.counter(s,t,shop,List.of(p),network.inventory(s,t));
+            ok(shop.count(p.item())==(selling?units:0)&&desk.count(p.item())==(selling?0:units)&&
+                shop.cash+desk.cash==coins,"regional restock and buyback "+p.item());
+        }
+    }
     private static void consignments(){
         var s=new Stockroom();s.opening();var n=new TradeNetwork();
         var from=n.admit(s,4,1,1,0,0,profile(1,1),16);
@@ -91,7 +111,7 @@ public final class MarketIntegrityChecks {
         ok(s.shops.get(4).count(p.item())==130-12*p.lot(),"origin paid for both consignments");
     }
     public static void main(String[] args){
-        quota();fuel();consignments();
+        quota();fuel();consignments();licences();
         crafts(5,"sand",2,"sandstone",1);
         crafts(7,"iron_ingot",3,"iron_bars",4);
         System.out.println("Cross-period quotas, two same-period consignments and regional margins PASS");
