@@ -10,6 +10,7 @@ public final class StoresChecks {
         warehouses();
         pinned();
         seal();
+        deposits();
         autoRouting();
         var s=new Expanse.Stores();
         check(s.accept(1,12,"seed")==12&&s.accept(2,20,"seed")==20&&s.accept(3,16,"seed")==16);
@@ -29,6 +30,26 @@ public final class StoresChecks {
         for(int i=0;i<20000;i++)check(s.issue(1,0,0,"in transit")&&s.accept(1,1,"delivered")==1);
         check(s.grain==345&&s.history().size()==24&&s.revision()==40009);
         System.out.println("P5 Stores reservation, insufficient stock, partial intake, saved custody, replay and 20,000 handoffs PASS");
+    }
+    private static void deposits(){
+        var s=new Expanse.Stores();var store=s.warehouse;
+        var a=store.add(0,1);var b=store.add(0,2);
+        var first=new java.util.UUID(140,1);var second=new java.util.UUID(140,2);
+        store.stage(s,a,first,1,1,41);store.stage(s,b,second,2,1,9);
+        store.stage(s,b,second,3,26,7);
+        check(s.room(1)==300&&s.grain==0&&store.available(s,a,1)==0&&s.valid());
+        check(store.waiting(a,1,second)==0&&!s.issue(1,0,0,"not yet public"));
+        check(s.accept(1,350,"fill")==300&&s.room(1)==0);
+        store.stage(s,a,first,4,1,-3);
+        check(s.room(1)==3&&store.waiting(a,1,first)==38);
+        check(store.release(s,java.util.Map.of(first,4L))&&s.grain==338&&s.room(1)==3);
+        check(!store.release(s,java.util.Map.of(first,4L))&&store.waiting(b,1,second)==9);
+        int[] drops=store.destroy(s,b);
+        check(java.util.Arrays.stream(drops).sum()==0&&s.valid());
+        var gson=new Gson();s=gson.fromJson(gson.toJson(s),Expanse.Stores.class);store=s.warehouse;
+        check(store.release(s,java.util.Map.of(second,3L))&&s.grain==347&&store.primary().raw(26)==7&&s.valid());
+        check(store.inbox.isEmpty()&&!store.release(s,java.util.Map.of(second,3L)));
+        System.out.println("Pending deposits: two senders, capacity, partial return, destroyed bay and confirmed release once PASS");
     }
     private static void seal(){
         var s=new Expanse.Stores();
@@ -202,6 +223,22 @@ public final class StoresChecks {
         int[] totals=Warehouse.kingdomTotals(sim);
         check(totals[0]==cap.grain+t1.local.grain+t2.local.grain&&totals[4]==2);
         check(foreign.valid()&&tForeign.local.valid());
+        var all=java.util.List.of(b0,b1,b2,b3,tb1,tb2);
+        for(var p:MarketGoods.CONFIG.products())if(p.slot()>=Warehouse.GOODS){
+            int k=p.slot();
+            check(cap.warehouse.put(cap,b0,k,85,"local consignment")==85);
+            check(foreign.warehouse.put(foreign,fb0,k,23,"foreign consignment")==23);
+            check(Warehouse.routeKingdom(sim,pos->pos==minePos));
+            check(b3.raw(k)==0&&tb1.raw(k)==17&&tb2.raw(k)==17);
+            check(fb0.raw(k)==23&&ftb.raw(k)==0&&all.stream().mapToInt(b->b.raw(k)).sum()==85);
+        }
+        check(Warehouse.routeKingdom(sim,pos->false));
+        for(var p:MarketGoods.CONFIG.products())if(p.slot()>=Warehouse.GOODS){
+            int k=p.slot();
+            check(b3.raw(k)>=14&&fb0.raw(k)==23&&all.stream().mapToInt(b->b.raw(k)).sum()==85);
+        }
+        check(cap.valid()&&t1.local.valid()&&t2.local.valid());
+        System.out.println("Regional goods: all depot codes, locked bay and foreign isolation PASS");
         System.out.println("Auto-routing: strict conservation, unconditional kingdom distribution, cross-kingdom isolation, mill wheat routing, on-demand builder gather & locked bay safety PASS");
     }
 }

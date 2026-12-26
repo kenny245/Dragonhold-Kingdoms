@@ -31,7 +31,7 @@ import net.minecraftforge.fml.DistExecutor;
 
 /** One registered entity. Switching duty never replaces the body. */
 public final class Human extends HumanBase implements Uniform {
-    private static final int WATCH=512, CREW=1024;
+    private static final int WATCH=512, CREW=1024, FREIGHT=2048, FACTOR=4096;
     People.Person person;
     long ticket;
     String source;
@@ -117,6 +117,10 @@ public final class Human extends HumanBase implements Uniform {
     @Override public boolean shouldBeSaved(){return resident()&&super.shouldBeSaved();}
     @Override public boolean isPushable(){
         return resident()&&!guard()&&!isSleeping()&&day!=null&&day.visitor==null&&super.isPushable();
+    }
+    void civilGoals(boolean enabled){
+        goalSelector.setControlFlag(Goal.Flag.MOVE,enabled);
+        goalSelector.setControlFlag(Goal.Flag.LOOK,enabled);
     }
     @Override protected void registerGoals(){
         goalSelector.addGoal(0,new FloatGoal(this));
@@ -225,7 +229,16 @@ public final class Human extends HumanBase implements Uniform {
     @Override protected void customServerAiStep(){
         var court=Watch.court(level());
         if(court==null||!Life.tick(court.watch,this))return;
-        if(crew()){crewStep();return;}
+        if(crew()){
+            if(freight!=0&&day.visitor!=null&&day.visitUntil>level().getGameTime()){
+                var player=court.player(day.visitor);
+                if(player!=null&&distanceToSqr(player)<=36){
+                    getLookControl().setLookAt(player,30,25);updated=tickCount;return;
+                }
+                day.visitor=null;
+            }
+            crewStep();return;
+        }
         if(!guard())return;
         LivingEntity target=getTarget();
         if(order.hunting()&&(!(target instanceof Player p)||!order.permitted(this,p))){
@@ -279,7 +292,7 @@ public final class Human extends HumanBase implements Uniform {
         BlockPos dest=arrived?start:end;
         if(dest.distToCenterSqr(position())<3.8){
             arrived=!arrived;
-            idle=sortie?14:45+getRandom().nextInt(96);
+            idle=sortie?14:level().isNight()?20+getRandom().nextInt(35):45+getRandom().nextInt(96);
             return;
         }
         // Split long walks into short legs, never search across unloaded terrain.
@@ -398,11 +411,27 @@ public final class Human extends HumanBase implements Uniform {
     int project,journey,traveller=-1;
     int peer;
     long carriage;
+    long freight;
+    boolean factor,tagged;
+    int tradeOrigin;
+    StatusNote.Code tripState=StatusNote.Code.CARAVAN_TRAVEL;
     Expanse.LocalLoad assignment; // temporary work order, never the inventory
     int updated;
     private String dispatch="";
     String assignmentText(){return dispatch;}
     public int role(){return crew()?(entityData.get(COLORS)>>4)&7:-1;}
+    void caravanRole(boolean leader){
+        factor=leader;
+        entityData.set(COLORS,(entityData.get(COLORS)&~FACTOR)|FREIGHT|(leader?FACTOR:0));
+    }
+    public String crewKey(){
+        int flags=entityData.get(COLORS);
+        return (flags&FREIGHT)==0?"dragonkingdoms.talk.pioneer."+role():
+            (flags&FACTOR)!=0?"dragonkingdoms.market.factor":"dragonkingdoms.market.porter";
+    }
+    String crewTitle(){
+        return freight==0?ROLES[role()]:StatusNote.of(factor?StatusNote.Code.CARAVAN_FACTOR:StatusNote.Code.CARAVAN_PORTER).server();
+    }
     void hire(int crown,int profession,int id,BlockPos spawn){
         entityData.set(COLORS,CREW|crown|(profession<<4));
         project=id;

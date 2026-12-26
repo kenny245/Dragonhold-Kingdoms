@@ -125,7 +125,7 @@ final class Inspector {
             " last="+p.last+" pos="+(h==null?point(p.position):h.blockPosition().toShortString())+
             " home="+point(p.home)+" station="+point(p.station)+" job="+p.workplace+" skill="+p.skill);
         if(h!=null)line("role="+(h.guard()?Human.RANK[h.duty()]+" post="+h.slot+" "+h.order.job:
-            h.crew()?Human.ROLES[h.role()]+" mission="+h.project:h.isBaby()?"child":h.getVillagerData().getProfession())+
+            h.crew()?h.crewTitle()+" mission="+h.project:h.isBaby()?"child":h.getVillagerData().getProfession())+
             " watchUntil="+p.dutyUntil+" workUntil="+p.sentUntil);
         if(f!=null){
             var job=f.ledger.harvest.carriers.get(id);

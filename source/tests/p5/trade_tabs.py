@@ -6,7 +6,9 @@ from pathlib import Path
 import sys, tempfile
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from quiet import ROOT, QA, J17, compile_to, run
+from quiet import ROOT, QA, J17, compile_to, run, CLASSPATH
+gson=next(p for p in CLASSPATH if p.name.startswith('gson-'))
+import os
 
 src = ROOT / 'src/java/realm/kingdoms'
 screen = (src / 'client/TradeScreen.java').read_text(encoding='utf8')
@@ -75,6 +77,6 @@ with tempfile.TemporaryDirectory(dir=QA) as temp:
     folder=Path(temp)
     java=folder/'TradeTabs.java'
     java.write_text(probe,encoding='utf8')
-    compile_to([src/'Wallet.java',src/'Goods.java',java],folder,[folder])
+    compile_to([src/'Wallet.java',src/'Goods.java',src/'MarketGoods.java',java],folder,[folder,gson])
     run([J17,'-Djava.awt.headless=true','-XX:ActiveProcessorCount=2','-Xmx128M',
-         '-cp',str(folder),'realm.kingdoms.TradeTabs'])
+         '-cp',os.pathsep.join(map(str,[folder,gson,ROOT/'src/resources'])),'realm.kingdoms.TradeTabs'])

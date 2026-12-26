@@ -46,9 +46,9 @@ final class YardChecks {
         var box=chest(x,pos);
         if(again){
             x.verify(box.getItem(0).is(Items.DIAMOND)&&box.getItem(0).getCount()==4,"same personal chest at "+pos);
-            x.verify(!box.getTileData().contains("DragonholdDiscovery")&&!box.saveWithFullMetadata().contains("LootTable"),"no new rewards");
+            x.verify(!box.getPersistentData().contains("DragonholdDiscovery")&&!box.saveWithFullMetadata().contains("LootTable"),"no new rewards");
         }else{
-            x.verify(box.getTileData().getString("DragonholdDiscovery").equals(pt.key(p)),"table owner "+pt.key(p));
+            x.verify(box.getPersistentData().getString("DragonholdDiscovery").equals(pt.key(p)),"table owner "+pt.key(p));
             x.verify(box.saveWithFullMetadata().getString("LootTable").equals("dragonkingdoms:discovery/"+p.house()+"/"+pt.profile()),"actual loot table");
             box.unpackLootTable(x.host);
             int taken=0;

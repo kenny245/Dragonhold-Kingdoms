@@ -6,14 +6,10 @@ Thanks for helping Dragonhold Kingdoms stay stable. Read `README.md` and `source
 
 ## 分支与提交 / Branches and commits
 
-- `main`：Forge 1.18.2 主线，发布 tag 为 `v1.3.x`。
-- `forge-1.20.1`：Forge 1.20.1 适配分支；修复请同时说明是否需要同步到该分支。
-- 功能与修复从 `main`（或对应适配分支）切出 `fix/...`、`feat/...` 或 `dev/1.3.x-*`，通过 Pull Request 合并。
-- 提交保持聚焦：一个提交只做一类改动，不夹带无关格式化，不改写已发布历史。
-- `main`: Forge 1.18.2 mainline, tagged `v1.3.x`.
-- `forge-1.20.1`: Forge 1.20.1 port; note in each PR whether it needs a cherry-pick there.
-- Branch from `main` (or the matching port) as `fix/...`, `feat/...` or `dev/1.3.x-*`, and open a pull request.
-- Keep commits focused and never rewrite published history.
+- `forge-1.20.1` 对应 1.4.0 主线，发布标签为 `v1.4.0`。`main` 维护 1.18.2 的 1.3.10。
+- 请从目标分支切出独立分支，通过 Pull Request 合并。跨版本修复请说明另一版本的适用性。保留已发布历史。
+- Target `forge-1.20.1` for 1.4.0 and `main` for 1.18.2 maintenance. The `v1.4.0` tag points to the 1.20.1 source.
+- Branch from the appropriate base and open a focused pull request. Note whether a fix applies to the other version. Keep published history intact.
 
 ## 构建 / Build
 
@@ -24,7 +20,7 @@ Run from `source/`. Requires JDK 17+, Python 3 and local Minecraft/Forge inputs 
 ```powershell
 $env:JAVA_HOME = '<JDK 17+ home>'
 $env:MC_HOME = '<Minecraft root with libraries and versions>'
-$env:DK_INSTANCE = '1.18.2-Forge-Dragonhold'
+$env:DK_INSTANCE = '1.20.1-Forge-Dragonhold'
 python -B build.py inputs
 python -B build.py
 ```

@@ -12,7 +12,7 @@ import net.minecraftforge.network.simple.SimpleChannel;
 public record Gazette(boolean north,List<Site> chart,long known,int battles,long tick,String headline,String restriction,boolean canJoin) {
     @SuppressWarnings("removal")
     private static final SimpleChannel CHANNEL=NetworkRegistry.newSimpleChannel(
-        new ResourceLocation(Kingdoms.ID,"atlas"),()->"6","6"::equals,"6"::equals);
+        new ResourceLocation(Kingdoms.ID,"atlas"),()->"7","7"::equals,"7"::equals);
     public static volatile Gazette client;
     private record Accept(){}
     public void confirm(){

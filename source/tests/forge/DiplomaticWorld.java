@@ -2,7 +2,6 @@ package realm.kingdoms;
 
 import java.util.*;
 import net.minecraft.world.Difficulty;
-import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.level.GameRules;
 import static realm.kingdoms.Diplomacy.*;
 import static realm.kingdoms.FrontierWorld.*;
@@ -112,7 +111,7 @@ final class DiplomaticWorld {
         officer.order.pursue(officer,x.hero,x.w.getGameTime(),52,false,false,false);
         post.setTarget(invader);invader.setTarget(post);
         check(post.getTarget()==invader&&!post.isAlliedTo(invader)&&officer.getTarget()==x.hero,"separate opponents");
-        check(post.hurt(DamageSource.mobAttack(invader),2)&&a.c.intruder(invader)!=null,"cached tactical threat");
+        check(post.hurt(invader.damageSources().mobAttack(invader),2)&&a.c.intruder(invader)!=null,"cached tactical threat");
         advance();
         check(m.turn==52&&!m.foes(1,2)&&m.relation(2,1)==Relation.TRUCE&&m.withdrawn==1&&m.wars.isEmpty(),"truce effective");
         check(m.realms[2].loss==1&&!m.casualty(b,0,1)&&m.town(1).occupier==1,"debit once, no occupation");
@@ -147,7 +146,7 @@ final class DiplomaticWorld {
         var test=new DiplomaticWorld(a);var x=test.x;
         x.prepare(X,Z,4);
         a.server.setDifficulty(Difficulty.NORMAL,true);
-        a.server.getPlayerList().addPlayer(a.hero);
+        a.server.getPlayerList().getPlayers().add(a.hero);
         try{
             if(phase.equals("crownPact"))test.start();
             else{
@@ -155,6 +154,6 @@ final class DiplomaticWorld {
                 if(phase.equals("crownTruce"))test.peace();else test.reopen();
             }
             x.f.changed();a.c.dirty();x.w.getDataStorage().save();
-        }finally{a.server.getPlayerList().removePlayer(a.hero);}
+        }finally{a.server.getPlayerList().getPlayers().remove(a.hero);}
     }
 }

@@ -1,6 +1,10 @@
-# 龙冠诸国 · 众生
+# 龙冠诸国 · 七国市集与行商
 
-简体中文 · [English](README.en.md) · [1.3.10 下载](https://github.com/kenny245/Dragonhold-Kingdoms/releases/tag/v1.3.10) · [文档索引](docs/README.md) · [校验清单](SHA256SUMS) · [反馈问题](https://github.com/kenny245/Dragonhold-Kingdoms/issues) · [MIT + NO CLAUDE · MITNC-1.0](LICENSE)
+简体中文 · [English](README.en.md) · [下载 1.4.0](https://github.com/kenny245/Dragonhold-Kingdoms/releases/tag/v1.4.0) · [SHA-256](SHA256SUMS) · [文档索引](docs/README.md) · [反馈问题](https://github.com/kenny245/Dragonhold-Kingdoms/issues) · [MIT + NO CLAUDE · MITNC-1.0](LICENSE)
+
+**1.4.0 · Forge 1.20.1**　走进七国的村庄和前哨，在水井旁找摊主，跟着商队看看下一座城缺什么。新版整合包内含农夫乐事、预建龙冠堡和 14 座新版市集。
+
+[地区贸易](docs/dev/MARKETS-1.4.0.md) · [市集蓝图](docs/dev/BOROUGHS-1.4.0.md) · [游商与作息](docs/dev/MARKET-LIFE-1.4.0.md) · [更新说明](docs/releases/RELEASE-1.4.0.md)
 
 **早上收你粗铁的那位工具匠，傍晚会去哪里？**
 
@@ -10,26 +14,22 @@
 
 [远征沙盘](images/living-march.png) · [王室钱箱](images/living-coffer.png)　截图使用龙冠堡地图与可选光影。
 
-**2026-12-26 同版更新**　冰火传说的龙尸和龙骨不再让边镇停工、惊扰居民或引来卫兵射击。旧档中因龙尸停工的边镇，在你回到附近、工地重新检查安全后即可复工。已安装早期 1.3.10 的玩家请重新下载同名 JAR，并核对[校验清单](SHA256SUMS)。
-
-**1.3.10**　修复 `CompatMixinPlugin` 提前加载 `IafWorldRegistry` 导致冰火传说龙巢避让（`SurfaceSpacing`）失效的回归，补齐弓手零向量/NaN 旋转防护与世界生成 `ensureCanWrite` / 并发保护，复核外邦公仓跨国自动调拨隔离，并将历史文档归档至 [docs/](docs/README.md)。[修复与验证](docs/releases/RELEASE-1.3.10.md)
-
 [翻开龙冠魔典](images/codex-132.png)查看当前按键。遇到居民，按 **K** 就能边看着他边聊。在 [实景营建](images/works-132.png) 里绕着图纸走一圈，再决定大门朝哪开。
 
 ## 选择一个版本
 
 | Minecraft Java | Forge 验证环境 | 模组文件 | 源码 |
 | --- | --- | --- | --- |
-| 1.18.2 主线 | 40.3.12 | [下载 JAR](https://github.com/kenny245/Dragonhold-Kingdoms/releases/download/v1.3.10/DragonholdKingdoms-1.3.10-forge-1.18.2.jar) | [1.18.2](https://github.com/kenny245/Dragonhold-Kingdoms/tree/v1.3.10/source) |
-| 1.20.1 适配版 | 47.4.23 | [下载 JAR](https://github.com/kenny245/Dragonhold-Kingdoms/releases/download/v1.3.10/DragonholdKingdoms-1.3.10-forge-1.20.1.jar) | [1.20.1](https://github.com/kenny245/Dragonhold-Kingdoms/tree/v1.3.10-forge-1.20.1/source) |
+| 1.20.1 | 47.4.23 | [下载 JAR · 1.4.0](https://github.com/kenny245/Dragonhold-Kingdoms/releases/download/v1.4.0/DragonholdKingdoms-1.4.0-forge-1.20.1.jar) | [v1.4.0](https://github.com/kenny245/Dragonhold-Kingdoms/tree/v1.4.0/source) |
+| 1.18.2 | 40.3.12 | [下载 JAR · 1.3.10](https://github.com/kenny245/Dragonhold-Kingdoms/releases/download/v1.3.10/DragonholdKingdoms-1.3.10-forge-1.18.2.jar) | [v1.3.10](https://github.com/kenny245/Dragonhold-Kingdoms/tree/v1.3.10/source) |
 
-**完整整合包：** [HMCL / Forge 1.20.1（预建龙冠堡、琥珀潮，1.3.10）](https://github.com/kenny245/Dragonhold-Kingdoms/releases/download/v1.3.10/Dragonhold-Kingdoms-1.3.10-MC1.20.1-HMCL.zip)。导入新实例；原厂世界名保留 1.3.7，实际模组为 1.3.10。
+**[完整 HMCL 整合包 · 1.4.0](https://github.com/kenny245/Dragonhold-Kingdoms/releases/download/v1.4.0/Dragonhold-Kingdoms-1.4.0-MC1.20.1-HMCL.zip)**　导入新实例，在单人游戏选择「龙冠堡 · 七国市集 1.4.0」。建议使用 Java 17 并分配 6 GiB。内含农夫乐事 1.3.4、三相飞龙方块版 2.1.0 和琥珀潮光影。按 **I** 切换光影。
 
-两版都用 Java 17。把对应的一份 JAR 放进实例的 `mods` 目录。新世界保留默认地形和生成结构，种子可自定，推荐新境种子为 `-5377699103830758403`。七个邻国会自行拓境，橙旗由你决定何时出发。定制龙冠堡、原城居民、冰火传说和光影需要各自的地图或模组。
+**单独安装**　两个版本都使用 Java 17。将匹配的 JAR 放入实例的 `mods` 目录。农夫乐事为 1.4.0 可选联动。新建默认主世界并开启生成结构即可体验新市集。推荐种子 `-5377699103830758403`。预建王城及其原住民需要整合包内的地图。
 
-**从已完成迁移的 1.3.x 更新**　退出游戏或停服，备份完整世界和原模组。客户端与服务端都换上同一 Minecraft 版本的 1.3.10 JAR，保留配置，无需重新转换。请保留世界 data 目录下的交接账本及其所有 .page 文件。回退时恢复整份升级前备份和原模组。
+**继续使用 1.3.x 世界**　退出游戏或停服，备份整个世界、配置和模组，再替换相同 Minecraft 版本的 JAR。客户端和服务端须同步。已迁移的世界无需转档。已有大陆保留登记过的布局和在建工程。保留全部账本和 `.page` 文件，回退时恢复升级前的整份备份。
 
-**从 1.2.x 等早期版本升级**　备份后下载并解压[旧世界迁移工具](https://github.com/kenny245/Dragonhold-Kingdoms/releases/download/v1.3.10/DragonholdKingdoms-1.3.10-world-upgrade.zip)，对已经关闭的世界副本运行。进入新生成的副本，保留原档。工具只处理有户籍证据的住户，原版村庄和身份未明的住户不会因为地处城内而被改写。转换器不改变 Minecraft 版本。回退时恢复升级前的整份备份和旧模组。[中文与英文操作说明](docs/guides/P5-13-HISTORY.md)
+**更早的世界**　先备份，再对已关闭的世界副本使用[迁移工具](https://github.com/kenny245/Dragonhold-Kingdoms/releases/download/v1.4.0/DragonholdKingdoms-1.4.0-world-upgrade.zip)。工具只迁移身份可核实的旧居民，不能转换 Minecraft 版本。[迁移与回退指引](docs/guides/P5-13-HISTORY.md)
 
 ## 从一袋小麦认识这座城
 
@@ -57,7 +57,7 @@
 
 **游玩边界**　主要面向单人游戏。远处公田只推进已核验、能走通的同层湿润耕地，覆盖小麦、胡萝卜、马铃薯和甜菜。林矿按劳力、储量和交付结算。获准的远程营建可临时加载一处工地及邻区。拆除仍需到场。商行按有货源和运力的路线运输，长途段不生成另一份可拾取的货。对战、跨维与其他模组的全部组合尚未穷尽。
 
-[第一天的路线](docs/guides/P5-PLAY.md) · [职业和货目](docs/guides/P5-COMMERCE.md) · [远田与重进](docs/guides/P5-RETURN.md) · [军令与军粮](docs/guides/P5-ARMY.md) · [王位与领主](docs/guides/DYNASTIES.md) · [构建](source/README.md) · [本版验收](docs/releases/RELEASE-1.3.10.md)
+[第一天的路线](docs/guides/P5-PLAY.md) · [职业和货目](docs/guides/P5-COMMERCE.md) · [远田与重进](docs/guides/P5-RETURN.md) · [军令与军粮](docs/guides/P5-ARMY.md) · [王位与领主](docs/guides/DYNASTIES.md) · [构建](source/README.md) · [本版验收](docs/releases/RELEASE-1.4.0.md)
 
 ## 继续探索
 
@@ -135,7 +135,7 @@
 
 **代码、测试、建筑蓝图、原创贴图、勘测输入及生成脚本均已按 [MITNC-1.0 许可](LICENSE) 开放。** [源码与复建步骤](source/README.md) · [检查点与回归记录](docs/releases/CHECKPOINTS.md)
 
-当前维护版本为 1.3.10（1.18.2 主线与 1.20.1 适配分支同步发布）。历史标签保留用于源码追溯。Minecraft、Forge 与其他第三方作品仍按各自许可使用。
+1.20.1 对应 1.4.0，1.18.2 对应 1.3.10。历史标签保留用于源码追溯。Minecraft、Forge 与其他第三方作品仍按各自许可使用。
 
 欢迎通过 Issue 或 Pull Request 提交有相同起点的复现步骤，写明预期、实际结果和版本。请勿提交含账号、私密配置或个人世界的文件。
 

@@ -58,7 +58,7 @@ public final class KeeperArchive {
         check(b.flush(),"persist workshop, shipment and tax bag");
         b=new TradeBook(file);shop=b.stock.traders.get(A);
         check(!b.failed&&shop.cash==residual&&shop.work.equals(batch)&&shop.crate.equals(crate)&&shop.count("raw_iron")==1&&
-            b.stock.guild.offices[0].moving==3&&b.stock.duties[0]==0,"v7 all balances and work restored");
+            b.stock.guild.offices[0].moving==3&&b.stock.duties[0]==0,"current archive: all balances and work restored");
         check(b.admit(B,"royal/"+A,0,0,0,Goods.TOOLSMITH),"real succession");
         b.stock.guild.arrive(shop,true,false);b.stock.guild.collect(0,true);
         check(b.flush(),"save second operator");
@@ -78,7 +78,7 @@ public final class KeeperArchive {
         check(!b.failed&&shop.crate.backhaul()&&shop.count("oak_log")==0,"supplier awaiting delivery");
         b.stock.guild.arrive(shop,true,false);
         check(shop.cash==12&&b.stock.grants.get(0).count("oak_log")==8,"buyback credited after arrival");
-        System.out.println("v6 -> v7: workshop, escrow, two operators, old duty, landed cargo, buyback, repeat open PASS");
+        System.out.println("v6 -> current: workshop, escrow, two operators, old duty, landed cargo, buyback, repeat open PASS");
     }
     static void sparse(Path file)throws Exception{
         var buf=new ByteArrayOutputStream();var out=new DataOutputStream(buf);
@@ -108,7 +108,7 @@ public final class KeeperArchive {
         check(b.flush(),"save successor");
         b=new TradeBook(file);
         check(!b.failed&&b.stock.count(0,c,"bread")==6&&b.stock.retired.containsKey(A)&&c.equals(b.stock.destination(A))&&b.stock.grants.get(0).cash==coins,"replay successor");
-        System.out.println("P5 sparse v4 -> v7 operator, untouched neighbour, transfer and independent reopen PASS");
+        System.out.println("P5 sparse v4 -> current operator, untouched neighbour, transfer and independent reopen PASS");
     }
     public static void main(String[] args)throws Exception{
         sparse(Path.of(args[0],"v4.dat"));
@@ -136,6 +136,6 @@ public final class KeeperArchive {
             check(quote(b,A,"buy_bread").bin().left()==6&&quote(b,B,"buy_bread").bin().left()==12,"individual shelf refill");
             check(quote(b,A,"sell_cobblestone").bin().left()==12,"purchase rollover");
         }
-        System.out.println("Legacy market v1/v2/v3 -> v7, two UUIDs, both directions and restock passed");
+        System.out.println("Legacy market v1/v2/v3 -> current, two UUIDs, both directions and restock passed");
     }
 }

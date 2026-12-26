@@ -9,7 +9,7 @@ public final class Expanse {
     public static final int OPEN=0,DRAGON=1,OBSTRUCTED=2,PRIVATE=3,ALARM=4,SIEGE=5,CREW=6,TERRAIN=7,UNLOADED=8,INVALID_WORK=9,UNCERTAIN=10;
     public static final String UNCERTAIN_REASON="保护记录不足，暂无法核实";
     public static final int PERIOD=1200, DAY=20, FIRST_EDITION=2,
-        GOVERNMENT_EDITION=20, ARMY_EDITION=21, EDITION=24;
+        GOVERNMENT_EDITION=20, ARMY_EDITION=21, EDITION=26;
     public static final String[] RANK={"移民队","营地","农庄","工坊","村镇","关寨","城堡"};
     public static final String[] WORK={"移民抵达","设营","垦田","建工坊","筑民居","修城防","建城堡"};
     public static final String[] SEASONS={"播种季","盛夏","丰收季","霜降季"};
@@ -196,7 +196,7 @@ public final class Expanse {
             if(receipts.size()>=24)receipts.remove(0);
             receipts.add(++serial+" "+reason);
         }
-        public boolean empty(){return grain==0&&wood==0&&stone==0&&treasury==0&&reserved.isEmpty();}
+        public boolean empty(){return grain==0&&wood==0&&stone==0&&treasury==0&&reserved.isEmpty()&&warehouse.inbox.isEmpty();}
         public String balance(){return "粮 "+grain+"  木 "+wood+"  石 "+stone+"  金 "+treasury;}
         public int amount(int role){
             return switch(role){case 1->grain;case 2->wood;case 3->stone;default->treasury;};
@@ -330,7 +330,7 @@ public final class Expanse {
             return 0;
         }
         int room(int role){
-            return switch(role){case 1->GRAIN_CAP;case 2->WOOD_CAP;case 3->STONE_CAP;default->GOLD_CAP;}-physical(role);
+            return switch(role){case 1->GRAIN_CAP;case 2->WOOD_CAP;case 3->STONE_CAP;default->GOLD_CAP;}-physical(role)-warehouse.incoming(role);
         }
         void receive(int role,int amount){
             if(role<1||role>4||amount>room(role)||amount< -amount(role))throw new IllegalStateException("Invalid balance");
@@ -431,7 +431,7 @@ public final class Expanse {
             this.builder=occupier=builder;
             layout=continent?latest(builder):0;
         }
-        static int latest(int builder){return builder>=1&&builder<=7?1:0;}
+        static int latest(int builder){return builder>=0&&builder<=7?2:0;}
         // An old charter retains independent planning (0). A player-pinned
         // settlement starts under direct rule (2). Limited rule (1) can
         // fund only approved basic ranks, until this allowance runs out.
@@ -1453,7 +1453,7 @@ public final class Expanse {
         unique.clear();
         for(Town t:towns){
             if(t.work==null||!t.work.valid(turn))throw new IllegalStateException("Invalid town lease "+t.id);
-            if(t.layout<0||t.layout>(edition>=19&&continent?Town.latest(t.builder):0))
+            if(t.layout<0||t.layout>(!continent||edition<19?0:edition<25?(t.builder==0?0:1):Town.latest(t.builder)))
                 throw new IllegalStateException("Unknown border layout "+t.id+"/"+t.layout);
             if(t!=town(t.id)||!unique.add(t.tile())||!(continent?LandGrid.inside(t.x,t.z):Survey.inRange(t.x,t.z))||t.occupier>7||t.occupier< -1||
                t.builder<0||t.builder>7||t.stage< -1||t.stage>6||t.made<0||t.made>6||t.made>Math.max(0,t.stage)||

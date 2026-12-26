@@ -28,7 +28,7 @@ final class HarvestChecks {
         worker.getPersistentData().putInt("DragonholdSite",3);
         worker.getPersistentData().putInt("DragonholdHome",3*ResidentIndex.STRIDE);
         s.watch.book.adopt(worker);
-        s.ok(s.c.map.localResident(worker)==3,"real registered farmer");
+        s.ok(s.c.map.localResident(worker)==3&&Life.managed(worker),"real registered farmer");
         s.pos(3,0);
         w.setBlock(mill,Blocks.CRAFTING_TABLE.defaultBlockState(),3);
         tick=w.getGameTime();
@@ -42,7 +42,7 @@ final class HarvestChecks {
         s.w.setBlock(pos,((CropBlock)Blocks.WHEAT).getStateForAge(age),3);
         f.ledger.harvest.fields.add(3,pos,WHEAT);
     }
-    private void batch(int removed,boolean shopTest){
+    private void batch(int removed,boolean shopTest)throws java.io.IOException{
         var market=Commerce.market(s.w);
         s.ok(market.book.admit(worker.getUUID(),Life.shop(worker),3,0,1,Goods.FARMER),"registered seller");
         var shelf=market.book.stock.traders.get(worker.getUUID());
@@ -68,10 +68,11 @@ final class HarvestChecks {
         long begin=tick;
         step();
         var bag=f.ledger.harvest.carriers.get(worker.getUUID());
-        s.ok(bag!=null&&bag.target!=0,"work accepted");
+        s.ok(bag!=null&&(bag.target!=0||bag.plant!=0),"work accepted "+Provision.status(worker)+" role "+Harvest.role(worker));
         bag.goods[SEED]+=a.store().take(r,a.bay(),SEED,12,"hand out seed",false);
-        var first=BlockPos.of(bag.target);
-        step();
+        // A worker already within reach can harvest on the first tick.
+        var first=BlockPos.of(bag.plant!=0?bag.plant:bag.target);
+        if(bag.plant==0)step();
         s.ok(w.getBlockState(first).isAir()&&bag.goods[WHEAT]==1&&a.count(WHEAT)==0,"one real cut before replant or receipt");
         long cut=tick-begin;
         s.ok(cut<=100,"first cut within work budget");
@@ -86,6 +87,24 @@ final class HarvestChecks {
             menu.clicked(3,0,ClickType.PICKUP,s.hero);
             for(int n=0;n<12-removed;n++)menu.clicked(3,1,ClickType.PICKUP,s.hero);
             menu.clicked(54,0,ClickType.PICKUP,s.hero);
+            menu.removed(s.hero);
+            // Confirm the returned cursor remainder in the disposable server
+            // before authorising the baker to consume it.
+            var root=w.getServer().getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT);
+            var player=root.resolve("playerdata").resolve(s.hero.getUUID()+".dat");
+            var data=s.hero.saveWithoutId(new net.minecraft.nbt.CompoundTag());
+            java.nio.file.Files.createDirectories(player.getParent());
+            net.minecraft.nbt.NbtIo.writeCompressed(data,player.toFile());
+            if(Court.owner(s.hero)){
+                f.deposits.saved(s.hero);
+                s.ok(f.deposits.outstanding()>0,"the host does not trust playerdata ahead of level.dat");
+                var level=root.resolve("level.dat").toFile();
+                var tag=level.exists()?net.minecraft.nbt.NbtIo.readCompressed(level):new net.minecraft.nbt.CompoundTag();
+                var world=tag.getCompound("Data");world.put("Player",data);tag.put("Data",world);
+                net.minecraft.nbt.NbtIo.writeCompressed(tag,level);
+            }
+            w.getDataStorage().save();f.deposits.saved(s.hero);
+            s.ok(f.deposits.outstanding()==0,"verified return of unused wheat");
         }
         s.ok(s.hero.getInventory().countItem(Items.WHEAT)==removed&&a.count(WHEAT)==12-removed,"player withdrawal");
         int expected=(12-removed)/3;
@@ -106,8 +125,10 @@ final class HarvestChecks {
             s.ok(Provision.takeMeal(w,worker)==(expected>0)&&r.grain==0,"household meal");
             s.hero.getInventory().clearContent();s.hero.getInventory().setItem(0,new ItemStack(Mint.SILVER.get()));
             var counter=new Commerce.Counter(3,0,1,1,Goods.FARMER,worker,null,null,0);
+            // Isolate this bakery delivery from unrelated wholesale restocking.
+            shelf.stocked=true;
             var menuView=market.open(s.hero,depot,counter).view();
-            int slot=-1;for(int i=0;i<menuView.rows().size();i++)if(menuView.rows().get(i).id().equals("buy_bread"))slot=i;
+            int slot=-1;for(int i=0;i<menuView.rows().size();i++)if(menuView.rows().get(i).id().equals("ask_bread"))slot=i;
             s.ok(slot>=0&&menuView.rows().get(slot).left()==forSale/3,"real lots");
             var request=new TradeView.Request(menuView.session(),menuView.token(),slot,1);
             long old=shelf.cash,oldTax=market.book.stock.duties[1];
@@ -140,6 +161,8 @@ final class HarvestChecks {
         var store=Granary.at(f,depot);int before=store.count(WHEAT);
         s.tableTime(++tick);
         var page=Parley.begin(s.c,s.hero,sender,0);
+        // Both neighbours are busy until the named volunteer finishes.
+        worker.day.action=Temper.Act.WORK;
         peer.day.action=Temper.Act.WORK;
         page=ParleyChecks.step(s,page,ParleyWire.Act.HELP,ParleyWire.Reply.HELP);
         s.ok(book.carriers.get(sender.getUUID())==original&&store.count(WHEAT)==before,"busy neighbour leaves original load alone");
@@ -169,10 +192,33 @@ final class HarvestChecks {
             f.ledger.harvest.carriers.get(worker.getUUID()).amount()==0,"protection cancelled cut");
         say("P5 AGR-02 Forge cancellation, no goods or crop change PASS "+s.checks);
     }
+    private void hostMoves()throws Exception{
+        var p=s.hero;var w=s.w;var a=Granary.at(f,depot);
+        s.ok(Court.owner(p)&&a!=null,"isolated host and working depot");
+        var file=w.getServer().getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT).resolve("level.dat").toFile();
+        var inv=p.getInventory();inv.clearContent();inv.setItem(9,new ItemStack(Items.PUMPKIN,7));
+        int before=a.count(PUMPKIN);
+        var menu=new Granary.Menu(9,inv,a);p.containerMenu=menu;
+        for(int i=54;i<74;i++){
+            menu.clicked(i,0,ClickType.PICKUP,p);menu.clicked(i+1,0,ClickType.PICKUP,p);
+            if(i==58){
+                var tag=net.minecraft.nbt.NbtIo.readCompressed(file);
+                tag.getCompound("Data").put("Player",p.saveWithoutId(new net.minecraft.nbt.CompoundTag()));
+                net.minecraft.nbt.NbtIo.writeCompressed(tag,file);
+                MinecraftForge.EVENT_BUS.post(new net.minecraftforge.event.level.LevelEvent.Save(w));
+            }
+        }
+        menu.clicked(74,0,ClickType.QUICK_MOVE,p);menu.removed(p);p.containerMenu=p.inventoryMenu;
+        var loaded=new net.minecraftforge.common.util.FakePlayer(w,p.getGameProfile());
+        loaded.load(net.minecraft.nbt.NbtIo.readCompressed(file).getCompound("Data").getCompound("Player"));
+        s.ok(loaded.getInventory().countItem(Items.PUMPKIN)==7&&f.deposits.recover(loaded)&&f.deposits.recover(loaded)&&
+            loaded.getInventory().countItem(Items.PUMPKIN)==0&&a.count(PUMPKIN)==before+7,"host inventory checkpoint retained");
+        say("Host level.dat retained the tenth of 40 clicks, deposited seven pumpkins once");
+    }
     static void run(Scenario s)throws Exception{
         var fixture=new HarvestChecks(s);
         for(int take:new int[]{0,3,12})fixture.batch(take,false);
         for(int take:new int[]{0,3})fixture.batch(take,true);
-        fixture.relay();fixture.protect();
+        fixture.relay();fixture.protect();fixture.hostMoves();
     }
 }

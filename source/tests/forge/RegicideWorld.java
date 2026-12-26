@@ -4,7 +4,6 @@ import java.util.*;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.damagesource.DamageSource;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.entity.player.PlayerEvent;
 import static realm.kingdoms.Justice.*;
@@ -100,7 +99,7 @@ final class RegicideWorld extends ThroneWorld {
         testimony.tell(new UUID(1,2),true);a.law.report(testimony,Scenario.capital,true,a.c.map.sites.values(),a.c);
         String history=BookIO.JSON.toJson(x.m);
         x.expect(t.lord==8&&t.accounts.supplying()&&x.m.realms[0].grain==30,"live obligation");
-        p.hurt(DamageSource.OUT_OF_WORLD,200);a.after(1);
+        p.hurt(p.damageSources().fellOutOfWorld(),200);a.after(1);
         x.expect(!p.isAlive()&&!x.f.allowed(p)&&id.equals(a.c.book.ruler),"dead owner not deposed");
         a.w.removePlayerImmediately(p,Entity.RemovalReason.KILLED);
         var respawn=a.new Traveller();respawn.restoreFrom(p,false);a.w.addRespawnedPlayer(respawn);

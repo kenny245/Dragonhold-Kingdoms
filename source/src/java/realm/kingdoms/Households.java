@@ -259,6 +259,7 @@ final class Households {
         var address=room(world,a);
         if(address==null)return false;
         int site=a.person.site;
+        if(!w.markets.room(site))return false;
         int children=0,adults=0,sharing=0;
         for(var person:index.at(site)){
             if(person.source.startsWith("outfarm/"))continue;

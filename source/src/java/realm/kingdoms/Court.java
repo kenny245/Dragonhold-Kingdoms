@@ -188,7 +188,7 @@ final class Court implements Justice.Sink {
     static boolean citizen(Entity e){return e instanceof Human||e instanceof AbstractVillager;}
     static String job(LivingEntity e){
         return e instanceof Human r&&r.guard()?(r.duty()==0?"旗尉":r.duty()==2?"弓手":"卫士"):
-                e instanceof Human p&&p.crew()?Human.ROLES[p.role()]:e.isBaby()?"幼童":e instanceof WanderingTrader?"商人":"居民";
+                e instanceof Human p&&p.crew()?p.crewTitle():e.isBaby()?"幼童":e instanceof WanderingTrader?"商人":"居民";
     }
     static boolean wildDragon(Entity e){
         if(e instanceof TamableAnimal a&&a.isTame())return false;
@@ -519,7 +519,7 @@ final class Court implements Justice.Sink {
     void pay(ServerPlayer p,int h,int quotedDebt,long stamp,boolean coin){
         if(!canSettle(p,h)||p.level()!=world||!realm(h))return;
         var ready=Commerce.market(world).book.recover(p,this);
-        if(ready!=TradeStatus.OK){p.displayClientMessage(ready.message(),false);return;}
+        if(ready!=TradeStatus.OK){p.displayClientMessage(Commerce.recoveryMessage(p,ready),false);return;}
         var f=law.peek(p.getUUID(),h);
         if(f==null||!f.matches(quotedDebt,stamp)){
             p.displayClientMessage(Component.translatable("dragonkingdoms.relief.changed"),false);update=true;return;

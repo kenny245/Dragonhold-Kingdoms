@@ -40,7 +40,7 @@ final class MineChecks {
                 var walk=new BlockPos(-177,13,-27);
                 int range=(int)miner.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.FOLLOW_RANGE)+8;
                 var path=nav.getPath();
-                say("mine t="+i+" xyz="+miner.position()+" ground="+miner.isOnGround()+" path="+path+
+                say("mine t="+i+" xyz="+miner.position()+" ground="+miner.onGround()+" path="+path+
                     " target="+(path==null?"-":path.getTarget())+" ready="+Watch.loaded(w,miner.blockPosition(),range)+
                     " range="+range+" standing="+Watch.clear(w,walk)+" safe="+Granary.visible(w,miner,
                         net.minecraft.world.phys.Vec3.atBottomCenterOf(walk).add(0,miner.getEyeHeight(),0),face)+

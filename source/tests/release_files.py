@@ -1,10 +1,34 @@
 """Check the exact upstream notice and each byte of the published release set."""
 import hashlib
+import json
 import sys
 import zipfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
+sys.path.insert(0,str(ROOT / "source/tools"))
+import package_hmcl as pkg
+
+
+def check_pack(archive, folder, expected):
+    members = pkg.checked(archive)
+    if json.loads(archive.read("modpack.json"))["version"] != pkg.TARGET:
+        raise ValueError("Incorrect HMCL version")
+    if json.loads(archive.read("minecraft/pack.json"))["id"] != "1.20.1-Forge-Dragonhold-"+pkg.TARGET:
+        raise ValueError("Incorrect Forge profile")
+    if archive.read(pkg.NEW) != (folder / Path(pkg.NEW).name).read_bytes():
+        raise ValueError("Standalone and HMCL JARs differ")
+    for name, digest in pkg.EXTRA.items():
+        if members.get(name) != digest:
+            raise ValueError("Wrong bundled component: " + name)
+    for key in (pkg.NEW, pkg.DELIGHT, pkg.WYVERNS):
+        prefix = key.rsplit("/",1)[0] + "/" + Path(key).name.split("-")[0] + "-"
+        if [n for n in members if n.startswith(prefix)] != [key]:
+            raise ValueError("Unexpected mod version: " + key)
+    if [n for n in members if n.endswith("/level.dat")] != [pkg.WORLD+"level.dat"]:
+        raise ValueError("Expected exactly one public starter")
+    if (folder / (pkg.OUTPUT+".sha256")).read_text("utf8") != f"{expected}  {pkg.OUTPUT}\n":
+        raise ValueError("Incorrect HMCL sidecar checksum")
 
 
 def verify(folder):
@@ -33,18 +57,18 @@ def verify(folder):
             if archive.testzip() or len(contents) != len(set(contents)):
                 raise ValueError("Invalid archive: " + name)
             if hmcl:
-                if "modpack.json" not in contents or "SHA256SUMS.txt" not in contents:
-                    raise ValueError("Invalid HMCL pack layout: " + name)
+                check_pack(archive,folder,expected)
             elif archive.read(notice) != license_text:
                 raise ValueError("Changed licence text: " + name)
             if jar:
-                if b'license="MITNC-1.0"' not in archive.read("META-INF/mods.toml"):
+                toml = archive.read("META-INF/mods.toml")
+                if b'license="MITNC-1.0"' not in toml or f'version="{pkg.TARGET}"'.encode() not in toml:
                     raise ValueError("Wrong Forge metadata: " + name)
                 if any(s.endswith(("Visit.class","ForgeCheck.class","EvidenceEncoder.class")) and "$" not in s for s in contents):
                     raise ValueError("Contains a test entry point: " + name)
             print(name, expected, "OK" if hmcl else "notice OK")
-    if sum(s.endswith(".jar") for s in names) != 2 or sum(s.endswith("world-upgrade.zip") for s in names) != 1:
-        raise ValueError("Expected two mod files and a shared world upgrade kit")
+    if names != {Path(pkg.NEW).name, pkg.OUTPUT, f"DragonholdKingdoms-{pkg.TARGET}-world-upgrade.zip"}:
+        raise ValueError("Expected the Forge 1.20.1 mod, HMCL starter and migration kit")
 
 
 if __name__ == "__main__":

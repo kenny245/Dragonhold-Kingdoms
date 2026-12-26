@@ -29,11 +29,18 @@ final class OwnerOrders {
         var before=BookIO.JSON.toJson(x.m);
         var buf=new FriendlyByteBuf(Unpooled.buffer());
         try{
-            Chronicle.report(a.hero,x.f).write(buf);
-            var data=Chronicle.Report.read(buf);
-            var m=Chronicle.decode(data.data());
-            x.expect(data.grant()&&m.mandate()==gate&&m.charter==signed&&data.launch()==status&&buf.readableBytes()==0,
-                "live order report "+m.mandate()+"/"+m.charter+"/"+data.launch());
+            var report=Chronicle.report(a.hero,x.f);
+            var frames=new AtlasFrames();
+            byte[] bytes=null;
+            for(int pos=0;pos<report.data().length;pos+=AtlasFrames.FRAME){
+                Chronicle.Report.frame(report.grant(),report.launch(),report.data(),pos).write(buf);
+                var data=Chronicle.Report.read(buf);
+                bytes=frames.accept(data.size(),data.offset(),data.data());
+                x.expect(data.grant()&&data.launch()==status&&buf.readableBytes()==0,"report frame");
+            }
+            var m=Chronicle.decode(bytes);
+            x.expect(report.grant()&&m.mandate()==gate&&m.charter==signed&&report.launch()==status&&buf.readableBytes()==0,
+                "live order report "+m.mandate()+"/"+m.charter+"/"+report.launch());
         }finally{buf.release();}
         x.expect(before.equals(BookIO.JSON.toJson(x.m)),"preview never sends, pays, or changes a cooldown");
     }
@@ -87,7 +94,12 @@ final class OwnerOrders {
     private void payments(){
         file.loyalty=31;file.debt=0;
         var stack=new ItemStack(Items.EMERALD,24);a.hero.setItemInHand(InteractionHand.MAIN_HAND,stack);
-        var q=quote();x.expect(q.pay(),"owner eligible");
+        // Signing left the owner by an unbuilt camp. Payment requires a
+        // peaceful, established delivery office even for the sovereign.
+        a.pos(320,320);
+        x.expect(!quote().pay()&&stack.getCount()==24,"unsettled land cannot take payment");
+        a.pos(0,0);
+        var q=quote();x.expect(q.pay(),"owner eligible at a settled office "+q.recovery());
         stack.setCount(7);pay(q);
         x.expect(!quote().pay()&&stack.getCount()==7&&file.loyalty==31,"cash changed after quote");
         stack.setCount(24);file.debt=1;pay(q);

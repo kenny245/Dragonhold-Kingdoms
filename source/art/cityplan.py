@@ -12,7 +12,7 @@ KINDS = ('capital','village','keep')
 SERVICES = ('market','smith','inn','stable','books','guild','gems','royal','exchange')
 LOOT = ('supply','local','explore','rare')
 MARKS = ('gate','court','shop','guest','paddock','loot','door','sight','road','dock',
-         'delivery','relief','landmark','extension','home','guard')
+         'delivery','relief','landmark','extension','home','guard','upgrade')
 RADII = (292,38,29)
 
 
@@ -105,6 +105,9 @@ class BorderPlan(Markers,Charter):
 
 
 def make(h,kind='capital',variant='A'):
+    if kind in ('village','keep') and variant=='B':
+        from boroughs import build
+        return build(CityPlan(h,kind,variant))
     nation=import_module('cities.'+NATIONS[h])
     if kind=='border':
         p=BorderPlan(h)

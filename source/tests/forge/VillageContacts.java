@@ -1,6 +1,7 @@
 package realm.kingdoms;
 
-import net.minecraft.world.level.levelgen.feature.StructureFeature;
+import net.minecraft.tags.StructureTags;
+import net.minecraft.core.registries.Registries;
 import static realm.kingdoms.ForgeCheck.say;
 
 /** Seed 42 placed a plains house inside the approach and a taiga house under
@@ -16,7 +17,7 @@ final class VillageContacts {
             if(owner>0)x.verify(site!=null&&site.house()==owner&&site.districts(),"target "+owner);
             else x.verify(site==null,"ordinary village");
             int pieces=0;
-            for(var e:chunk.getAllStarts().entrySet())if(e.getKey().feature==StructureFeature.VILLAGE&&e.getValue().isValid())
+            for(var e:chunk.getAllStarts().entrySet())if(x.w.registryAccess().registryOrThrow(Registries.STRUCTURE).wrapAsHolder(e.getKey()).is(StructureTags.VILLAGE)&&e.getValue().isValid())
                 pieces+=e.getValue().getPieces().size();
             say("BLD-03 "+phase+" start="+cx+","+cz+" city="+owner+" village pieces="+pieces);
             x.verify((pieces>0)==(owner==0||present),"village start retained only where expected");

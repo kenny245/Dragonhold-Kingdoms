@@ -4,12 +4,11 @@ import java.nio.file.Path;
 import java.util.*;
 import net.minecraft.core.*;
 import net.minecraft.nbt.*;
-import net.minecraft.network.chat.TextComponent;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.*;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
-import net.minecraft.world.entity.ai.village.poi.PoiType;
 import net.minecraft.world.entity.decoration.*;
 import net.minecraft.world.entity.npc.*;
 import net.minecraft.world.inventory.*;
@@ -51,7 +50,7 @@ final class HomeTrade {
     private long wallet(){return new Tray(p).total();}
     private int count(Item item){return new Tray(p).amount(new ItemStack(item));}
     private void claim(BlockPos pos){
-        s.ok(w.getPoiManager().take(t->t==PoiType.CARTOGRAPHER,pos::equals,pos,1).isPresent(),"claim table "+pos);
+        s.ok(w.getPoiManager().take(t->t.is(net.minecraft.world.entity.ai.village.poi.PoiTypes.CARTOGRAPHER),(t,point)->pos.equals(point),pos,1).isPresent(),"claim table "+pos);
     }
     private Villager worker(BlockPos pos){
         var v=s.add(EntityType.VILLAGER,pos.getX()-1,pos.getZ());
@@ -69,7 +68,7 @@ final class HomeTrade {
         var hit=new BlockHitResult(Vec3.atCenterOf(at),Direction.UP,at,false);
         var event=new PlayerInteractEvent.RightClickBlock(p,InteractionHand.MAIN_HAND,at,hit);
         MinecraftForge.EVENT_BUS.post(event);
-        if(!event.isCanceled())p.getLevel().getBlockState(at).use(p.getLevel(),p,InteractionHand.MAIN_HAND,hit);
+        if(!event.isCanceled())p.serverLevel().getBlockState(at).use(p.serverLevel(),p,InteractionHand.MAIN_HAND,hit);
         return event.isCanceled();
     }
     private boolean click(BlockPos at,boolean sneak){
@@ -96,9 +95,9 @@ final class HomeTrade {
         if(click(p,at)||!(p.containerMenu instanceof ChestMenu menu))return false;
         var stack=menu.getSlot(2).getItem();
         p.closeContainer();
-        var chest=(ChestBlockEntity)p.getLevel().getBlockEntity(at);
+        var chest=(ChestBlockEntity)p.serverLevel().getBlockEntity(at);
         return stack.is(Items.EMERALD)&&stack.getCount()==13&&chest.countItem(Items.EMERALD)==13&&
-            !chest.getTileData().contains("DragonholdDiscovery")&&Counters.find(p,at)==null;
+            !chest.getPersistentData().contains("DragonholdDiscovery")&&Counters.find(p,at)==null;
     }
     private void unstaffed(Site site,Blueprint.Bed bed,Block station){
         var at=site.at(bed.jobX(),bed.floor()+1,bed.jobZ());
@@ -209,7 +208,7 @@ final class HomeTrade {
         w.setBlock(FIRST.south(2),Blocks.STONE.defaultBlockState(),3);
         var nearby=frame(FIRST.south(2),Direction.NORTH,false);nearby.setItem(chart);plain(FIRST);nearby.discard();
         var sign=frame(FIRST,Direction.SOUTH,false);plain(FIRST);
-        sign.setItem(new ItemStack(Items.PAPER).setHoverName(new TextComponent("商路图")));plain(FIRST);
+        sign.setItem(new ItemStack(Items.PAPER).setHoverName(Component.literal("商路图")));plain(FIRST);
         sign.setItem(chart);
         s.watch.chart.sites=List.of();
         s.ok(Counters.find(p,FIRST)==null&&!HomeCounter.marked(w,null,FIRST)&&!click(FIRST,false),"no meeting point");
@@ -219,7 +218,7 @@ final class HomeTrade {
         var bed=Blocks.RED_BED.defaultBlockState().setValue(BedBlock.FACING,Direction.SOUTH);
         w.setBlock(BED.pos().north(),bed.setValue(BedBlock.PART,BedPart.FOOT),2);
         w.setBlock(BED.pos(),bed.setValue(BedBlock.PART,BedPart.HEAD),2);
-        s.ok(w.getPoiManager().take(t->t==PoiType.HOME,BED.pos()::equals,BED.pos(),1).isPresent(),"claimed bed");
+        s.ok(w.getPoiManager().take(t->t.is(net.minecraft.world.entity.ai.village.poi.PoiTypes.HOME),(t,point)->BED.pos().equals(point),BED.pos(),1).isPresent(),"claimed bed");
         brain.setMemory(MemoryModuleType.HOME,BED);
         s.ok(Counters.find(p,FIRST).merchant()==null,"memory alone cannot claim a free table");
         claim(FIRST);

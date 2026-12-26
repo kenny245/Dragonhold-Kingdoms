@@ -12,7 +12,7 @@ import net.minecraftforge.network.simple.SimpleChannel;
  * Requests carry the displayed decision, never an issuer or a balance. */
 public final class Chronicle {
     private static final SimpleChannel BUS=NetworkRegistry.newSimpleChannel(
-            ResourceLocation.tryParse(Kingdoms.ID+":frontier"),()->"19","19"::equals,"19"::equals);
+            ResourceLocation.tryParse(Kingdoms.ID+":frontier"),()->"20","20"::equals,"20"::equals);
     // Mail is connection-scoped. Do not clear it when the atlas unloads in another dimension.
     public static final CourtPost.Inbox mail=new CourtPost.Inbox();
     public static volatile Expanse current;

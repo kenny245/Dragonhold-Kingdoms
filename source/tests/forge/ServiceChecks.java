@@ -5,7 +5,7 @@ import java.nio.file.Path;
 import java.util.*;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.chat.TextComponent;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.animal.horse.Horse;
 import net.minecraft.world.item.*;
@@ -121,7 +121,7 @@ final class ServiceChecks {
         bag.clearContent();
         bag.items.set(0,new ItemStack(Mint.GOLD.get()));
         bag.items.set(1,new ItemStack(Mint.SILVER.get(),4));
-        var tool=new ItemStack(Items.IRON_PICKAXE).setHoverName(new TextComponent("Worn tool"));
+        var tool=new ItemStack(Items.IRON_PICKAXE).setHoverName(Component.literal("Worn tool"));
         tool.setDamageValue(21);tool.enchant(Enchantments.UNBREAKING,2);
         bag.items.set(2,tool.copy());
         bag.items.set(3,new ItemStack(Items.COBBLESTONE,16));

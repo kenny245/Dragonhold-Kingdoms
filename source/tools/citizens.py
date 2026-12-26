@@ -14,7 +14,8 @@ except ModuleNotFoundError as missing:
 ROSTER = Path(__file__).resolve().parents[1]/"src/resources/realm/kingdoms/people.txt"
 HUMAN = "dragonkingdoms:human"
 VILLAGER = "minecraft:villager"
-MARKET_EDITION = 7
+MARKET_EDITION = 9
+FRONTIER_EDITION = 26
 
 
 def read_book(path):
@@ -257,7 +258,7 @@ def audit(world, *, level_file=None):
     economy = {}
     if sim_file.exists():
         sim = json.loads(read_book(sim_file)['data']['History'].tobytes())
-        if type(sim['edition']) is not int or not 2 <= sim['edition'] <= 21:
+        if type(sim['edition']) is not int or not 2 <= sim['edition'] <= FRONTIER_EDITION:
             raise ValueError('Unknown frontier edition')
         economy = dict(edition=sim['edition'], turn=sim['turn'],
                        realms=[{k:r[k] for k in ('id','grain','wood','stone','men')} | {'coins':r['treasury']} for r in sim['realms']],

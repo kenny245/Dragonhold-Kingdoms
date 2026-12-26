@@ -1,74 +1,69 @@
 package realm.kingdoms;
 
-import java.nio.file.*;
+import java.nio.file.Files;
 import java.util.*;
-import com.mojang.datafixers.util.Pair;
-import com.mojang.serialization.*;
 import net.minecraft.Util;
 import net.minecraft.commands.Commands;
 import net.minecraft.core.*;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.*;
+import net.minecraft.nbt.NbtOps;
 import net.minecraft.resources.RegistryOps;
-import net.minecraft.server.WorldStem;
+import net.minecraft.server.*;
 import net.minecraft.server.packs.repository.PackRepository;
 import net.minecraft.world.Difficulty;
 import net.minecraft.world.level.*;
-import net.minecraft.world.level.levelgen.WorldGenSettings;
+import net.minecraft.world.level.biome.*;
+import net.minecraft.world.level.levelgen.*;
+import net.minecraft.world.level.levelgen.presets.WorldPresets;
 import net.minecraft.world.level.storage.*;
 
-/** Build or restore an actual survival world with the selected generator. */
+/** Exercise actual 1.20 registry/dimension loading for the saved and fresh fixtures. */
 final class NoiseWorld {
     static GameTestServer open(LevelStorageSource.LevelStorageAccess access,PackRepository packs,
             List<GameTestBatch> tests,long seed)throws Exception{
         boolean saved=Files.exists(access.getLevelPath(LevelResource.LEVEL_DATA_FILE));
-        var setup=new WorldStem.InitConfig(packs,Commands.CommandSelection.DEDICATED,4,false);
-        WorldStem.WorldDataSupplier fresh=(resources,config)->{
-            // Like CreateWorldScreen, first select a seed and preset against
-            // built-in data. Then let the world's actual registry loader resolve
-            // the dimension entries supplied by generator packs.
-            var lookup=RegistryAccess.BUILTIN.get();
-            var gen=WorldGenSettings.makeDefault(lookup).withSeed(false,OptionalLong.of(seed));
-            switch(System.getProperty("check.phase")){
-                case "worldNoStructures" -> gen=gen.withFeaturesToggled();
-                case "worldFlat","worldLarge","worldSingle" -> {
-                    var structures=lookup.registryOrThrow(Registry.STRUCTURE_SET_REGISTRY);
-                    var biomes=lookup.registryOrThrow(Registry.BIOME_REGISTRY);
-                    var type=lookup.registryOrThrow(Registry.DIMENSION_TYPE_REGISTRY);
-                    var over=switch(System.getProperty("check.phase")){
-                        case "worldFlat"->new net.minecraft.world.level.levelgen.FlatLevelSource(structures,
-                            net.minecraft.world.level.levelgen.flat.FlatLevelGeneratorSettings.getDefault(biomes,structures));
-                        case "worldSingle"->new net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator(
-                            structures,lookup.registryOrThrow(Registry.NOISE_REGISTRY),
-                            new net.minecraft.world.level.biome.FixedBiomeSource(
-                                biomes.getHolderOrThrow(net.minecraft.world.level.biome.Biomes.PLAINS)),seed,
-                            lookup.registryOrThrow(Registry.NOISE_GENERATOR_SETTINGS_REGISTRY)
-                                .getHolderOrThrow(net.minecraft.world.level.levelgen.NoiseGeneratorSettings.OVERWORLD));
-                        default->WorldGenSettings.makeOverworld(lookup,seed,net.minecraft.world.level.levelgen.NoiseGeneratorSettings.LARGE_BIOMES);
-                    };
-                    gen=new WorldGenSettings(seed,true,false,WorldGenSettings.withOverworld(type,gen.dimensions(),over));
-                }
+        var config=saved?Objects.requireNonNull(access.getDataConfiguration()):WorldDataConfiguration.DEFAULT;
+        var data=new WorldLoader.PackConfig(packs,config,false,!saved);
+        var setup=new WorldLoader.InitConfig(data,Commands.CommandSelection.DEDICATED,4);
+        WorldLoader.WorldDataSupplier<WorldData> source=context->{
+            var lookup=context.datapackWorldgen();
+            var stems=context.datapackDimensions().registryOrThrow(Registries.LEVEL_STEM);
+            if(saved){
+                var ops=RegistryOps.create(NbtOps.INSTANCE,lookup);
+                var read=Objects.requireNonNull(access.getDataTag(ops,context.dataConfiguration(),stems,lookup.allRegistriesLifecycle()));
+                return new WorldLoader.DataLoadOutput<>(read.getFirst(),read.getSecond().dimensionsRegistryAccess());
             }
-            var settings=new LevelSettings("Frontier check",GameType.SURVIVAL,false,Difficulty.NORMAL,false,new GameRules(),config);
-            var registries=RegistryAccess.builtinCopy();
-            var input=RegistryOps.create(JsonOps.INSTANCE,lookup);
-            var output=RegistryOps.createAndLoad(JsonOps.INSTANCE,registries,resources);
-            var selected=WorldGenSettings.CODEC.encodeStart(input,gen).setLifecycle(Lifecycle.stable())
-                .flatMap(json->WorldGenSettings.CODEC.parse(output,json));
-            var loaded=selected.getOrThrow(false,System.err::println);
-            String profile=System.getProperty("check.profile","");
-            if(!profile.isEmpty()){
-                long count=loaded.overworld().getBiomeSource().possibleBiomes().stream().filter(b->
-                    b.unwrapKey().orElseThrow().location().getNamespace().equals(profile)).count();
-                System.out.println("CHECK Preset after datapacks "+profile+" possible="+count+" seed="+loaded.seed());
+            String phase=System.getProperty("check.phase");
+            var preset=switch(phase){
+                case "worldFlat"->WorldPresets.FLAT;
+                case "worldLarge"->WorldPresets.LARGE_BIOMES;
+                default->WorldPresets.NORMAL;
+            };
+            var selected=lookup.registryOrThrow(Registries.WORLD_PRESET).getHolderOrThrow(preset).value().createWorldDimensions();
+            if(phase.equals("worldSingle")){
+                var biomes=lookup.registryOrThrow(Registries.BIOME);
+                var fixed=new FixedBiomeSource(biomes.getHolderOrThrow(Biomes.PLAINS));
+                var settings=lookup.registryOrThrow(Registries.NOISE_SETTINGS).getHolderOrThrow(NoiseGeneratorSettings.OVERWORLD);
+                selected=selected.replaceOverworldGenerator(lookup,new NoiseBasedChunkGenerator(fixed,settings));
             }
-            return Pair.of(new PrimaryLevelData(settings,loaded,selected.lifecycle()),registries.freeze());
+            var loaded=selected.bake(stems);
+            var settings=new LevelSettings("Frontier check",GameType.SURVIVAL,false,Difficulty.NORMAL,false,new GameRules(),context.dataConfiguration());
+            var options=new WorldOptions(seed,!phase.equals("worldNoStructures"),false);
+            var level=new PrimaryLevelData(settings,options,loaded.specialWorldProperty(),lookup.allRegistriesLifecycle().add(loaded.lifecycle()));
+            return new WorldLoader.DataLoadOutput<>(level,loaded.dimensionsRegistryAccess());
         };
-        var stem=WorldStem.load(setup,saved?WorldStem.DataPackConfigSupplier.loadFromWorld(access):()->DataPackConfig.DEFAULT,
-                saved?WorldStem.WorldDataSupplier.loadFromWorld(access):fresh,Util.backgroundExecutor(),Runnable::run).get();
-        stem.updateGlobals();
-        System.out.println("CHECK Noise world "+System.getProperty("check.phase")+" from disk="+saved);
-        var spawn=seed==-5377699103830758403L&&System.getProperty("check.profile","").isEmpty()?new BlockPos(0,80,-56):
-            stem.worldData().worldGenSettings().overworld().climateSampler().findSpawnPosition();
+        var stem=WorldLoader.load(setup,source,WorldStem::new,Util.backgroundExecutor(),Runnable::run).get();
+        var registries=stem.registries().compositeAccess();
+        var generator=registries.registryOrThrow(Registries.LEVEL_STEM).getOrThrow(net.minecraft.world.level.dimension.LevelStem.OVERWORLD).generator();
+        String profile=System.getProperty("check.profile","");
+        long count=generator.getBiomeSource().possibleBiomes().stream().filter(b->
+            b.unwrapKey().orElseThrow().location().getNamespace().equals(profile)).count();
+        System.out.println("CHECK Noise world "+System.getProperty("check.phase")+" from disk="+saved+" profile="+profile+" possible="+count);
+        var spawn=new BlockPos(0,80,-56);
+        if((seed!=-5377699103830758403L||!profile.isEmpty())&&generator instanceof NoiseBasedChunkGenerator g)
+            spawn=RandomState.create(g.generatorSettings().value(),registries.registryOrThrow(Registries.NOISE).asLookup(),
+                stem.worldData().worldGenOptions().seed()).sampler().findSpawnPosition();
         return new GameTestServer(Thread.currentThread(),access,packs,stem,tests,spawn);
     }
 }

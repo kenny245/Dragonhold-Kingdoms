@@ -30,6 +30,19 @@ final class Census extends SavedData {
         var entry=leases.get(CityPlan.of(p).lots.get(i).key(p));
         return entry==null?null:entry.person;
     }
+    // Discovery is two-dimensional and can precede every lease. An unissued
+    // household contributes one abstract worker until the census takes over.
+    // A recorded vacancy contributes none, even during replacement cooldown.
+    int marketHands(Site site,long now){
+        int n=0;
+        for(var lot:CityPlan.of(site).lots){
+            var lease=leases.get(lot.key(site));
+            if(lease==null||lease.person!=null&&people.get(lease.person)==null)n++;
+        }
+        for(var p:people.at(site.key()))if(p.living()&&p.adult<=now&&p.dutyUntil<=now&&
+            p.sentUntil<=now&&!p.source.startsWith("outfarm/"))n++;
+        return n;
+    }
     private static boolean validAddress(String key){
         return key.matches("1/([3-9]|1[0-9]|2[0-3])/[a-zA-Z0-9_]{1,48}/[a-zA-Z0-9_]{1,32}");
     }

@@ -6,7 +6,6 @@ import net.minecraft.nbt.*;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.*;
-import net.minecraft.world.damagesource.DamageSource;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.entity.living.LivingDeathEvent;
 import static realm.kingdoms.ForgeCheck.say;
@@ -37,7 +36,7 @@ final class LossAndWork extends Capital {
         throw new AssertionError("missing home "+id);
     }
     private void post(LivingEntity v,boolean cancel){
-        var ev=new LivingDeathEvent(v,DamageSource.OUT_OF_WORLD);
+        var ev=new LivingDeathEvent(v,v.damageSources().fellOutOfWorld());
         MinecraftForge.EVENT_BUS.post(ev);if(cancel)ev.setCanceled(true);
     }
     private void fixed(boolean prior)throws Exception{

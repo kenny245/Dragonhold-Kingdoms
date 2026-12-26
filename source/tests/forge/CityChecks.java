@@ -54,7 +54,7 @@ final class CityChecks {
                 say("City assets "+key+" all turns, four floor divisions");
             }
         }
-        if(n!=29*4||CityPlan.cached()>384)throw new AssertionError("missing designs or unbounded cache");
+        if(n!=43*4||CityPlan.cached()>384)throw new AssertionError("missing designs or unbounded cache");
         say("BLD-01 city assets PASS plans="+n+" points="+markers+" cached="+CityPlan.cached());
     }
 
@@ -105,7 +105,7 @@ final class CityChecks {
             }
             checked++;
             if((sx%9==0)&&(sz%9==0)){
-                int natural=g.getBaseHeight(a,b,net.minecraft.world.level.levelgen.Heightmap.Types.OCEAN_FLOOR_WG,x.w)-1;
+                int natural=g.getBaseHeight(a,b,net.minecraft.world.level.levelgen.Heightmap.Types.OCEAN_FLOOR_WG,x.w,x.w.getChunkSource().randomState())-1;
                 top=Math.max(top,natural);cuts=Math.max(cuts,natural-column.heights[0]-p.y());
             }
         }

@@ -32,7 +32,7 @@ final class WorldChecks {
         @Override public boolean isSpectator(){return viewing||super.isSpectator();}
         Guest(ServerLevel w){super(w,new GameProfile(new UUID(45,781),"CourtGuest"));}
         @Override public net.minecraft.world.phys.Vec3 position(){return new net.minecraft.world.phys.Vec3(getX(),getY(),getZ());}
-        @Override public BlockPos blockPosition(){return new BlockPos(getX(),getY(),getZ());}
+        @Override public BlockPos blockPosition(){return BlockPos.containing(getX(),getY(),getZ());}
         @Override public void displayClientMessage(Component message,boolean status){if(messages!=null)messages.add(message.getString());}
     }
     final GameTestServer server;
@@ -210,11 +210,22 @@ final class WorldChecks {
             f.pulse();
         }
         verify(t.households>0,"settled households");
-        // Hold storage space open and ripen the field. Workers must still
-        // cut the crop, carry it to the warehouse and register the receipt.
-        var r=f.sim.realms[t.occupier];
-        r.grain=80;r.wood=80;r.stone=80;
+        // A district that has just been loaded cannot collect twice during
+        // the same watch. Enter physical production through the real handoff.
+        int site=Justice.FRONTIER+t.id;
         w.setDayTime(1000);
+        if(t.work.summary(f.sim.turn)){
+            verify(!Harvest.mayProduce(f,site)&&farmers(t).isEmpty(),"no second harvest on arrival");
+            say("Summary watch "+f.sim.turn+" excluded physical production");
+            clock(Expanse.PERIOD);f.economyWatch(w.getGameTime());f.reserve();watch.court.map.refresh();
+            verify(t.work.present&&!t.work.summary(f.sim.turn),"new watch belongs to the occupied town");
+        }
+        verify(Harvest.mayProduce(f,site)&&f.sim.canCollect(t),"physical shift available");
+        var depot=Provision.border(f,t);
+        verify(depot!=null&&depot.open(),"local granary open");
+        int wheat=depot.count(Warehouse.WHEAT),seeds=depot.count(Warehouse.SEED);
+        int royal=f.sim.realms[t.occupier].grain;
+        say("Physical watch "+f.sim.turn+" depot="+depot.pos()+" wheat="+wheat+" seeds="+seeds);
         var plan=Charter.plan(t);
         for(var item:plan.crops){
             var crop=(net.minecraft.world.level.block.CropBlock)item.state().getBlock();
@@ -225,7 +236,7 @@ final class WorldChecks {
         var last=t.loads[0].state;
         Human farmer=null;
         Expanse.LocalLoad carried=null;
-        for(int tick=0;tick<3200&&r.grain==80;tick++){
+        for(int tick=0;tick<3200&&(carried==null||carried.pending());tick++){
             clock(1);moveWorkers(t);
             if(tick%20==0){f.workers.clear();f.workers.collect(t,plan);f.causeway.build(t);}
             if(tick==0)awaitEntity("farmer",()->farmers(t).stream().anyMatch(p->w.isPositionEntityTicking(p.blockPosition())));
@@ -239,12 +250,17 @@ final class WorldChecks {
             last=t.loads[0].state;
         }
         var grain=t.loads[0];
-        say("Registered "+t.households+" households, grain 80 -> "+r.grain+" road="+t.lane+
-            " grain receipt="+grain.state+" total receipts="+t.hauls);
+        int grainIn=depot.count(Warehouse.WHEAT)-wheat,seedIn=depot.count(Warehouse.SEED)-seeds;
+        say("Registered "+t.households+" households, wheat +"+grainIn+" seeds +"+seedIn+
+            " replanted="+grain.planted+" signed="+grain.signed+" road="+t.lane+" total receipts="+t.hauls);
         verify(farmer!=null&&farmer.assignment==null&&farmers(t).contains(farmer)&&carried==grain,
             "same farmer unloaded the original grain lot");
-        verify(r.grain==82&&t.hauls>receipts&&grain.state==Expanse.LocalLoad.State.RECEIVED&&
-            grain.amount==2&&grain.owner==t.occupier&&!f.sim.deposit(t,grain,t.occupier),"physical grain receipt only once");
+        verify(grainIn>0&&seedIn>=0&&grainIn+seedIn==grain.signed&&grain.amount==grain.signed+grain.planted&&
+            t.hauls>receipts&&grain.state==Expanse.LocalLoad.State.RECEIVED&&grain.aboard()==0&&
+            grain.owner==t.occupier&&farmer.getUUID().equals(grain.carrier)&&f.sim.realms[t.occupier].grain==royal,
+            "account for every drop without minting royal rations");
+        verify(!f.sim.deposit(t,grain,t.occupier,depot.bay())&&depot.count(Warehouse.WHEAT)==wheat+grainIn&&
+            depot.count(Warehouse.SEED)==seeds+seedIn,"physical grain receipt only once");
         host.moveTo(.5,86,-56.5,0,0);
         settle(1);
         f.ledger.setDirty();
@@ -359,7 +375,7 @@ final class WorldChecks {
         for(int key=0;key<16384;key+=7){
             x=(key%128)*64-4064;z=(key/128)*64-4064;
             if(!f.geo.available(x,z)||f.ledger.reserved(key))continue;
-            bottom=g.getBaseHeight(x,z,net.minecraft.world.level.levelgen.Heightmap.Types.OCEAN_FLOOR_WG,w)-1;
+            bottom=g.getBaseHeight(x,z,net.minecraft.world.level.levelgen.Heightmap.Types.OCEAN_FLOOR_WG,w,w.getChunkSource().randomState())-1;
             if(bottom<48)break;
         }
         verify(bottom<48,"deep water present");
@@ -389,7 +405,7 @@ final class WorldChecks {
             case "river" -> {
                 boolean river=false;
                 for(int x=-2;x<=2&&!river;x++)for(int z=-2;z<=2;z++)
-                    if(g.getNoiseBiome((c.x()>>2)+x*8,16,(c.z()>>2)+z*8).is(net.minecraft.world.level.biome.Biomes.RIVER)){
+                    if(g.getBiomeSource().getNoiseBiome((c.x()>>2)+x*8,16,(c.z()>>2)+z*8,w.getChunkSource().randomState().sampler()).is(net.minecraft.world.level.biome.Biomes.RIVER)){
                         river=true;break;
                     }
                 yield river;

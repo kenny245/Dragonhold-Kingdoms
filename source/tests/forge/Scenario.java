@@ -51,7 +51,7 @@ final class Scenario {
         Traveller(){super(Scenario.this.w,new GameProfile(new UUID(45,781),"CourtGuest"));}
         // Forge's workbench player normally reports the origin irrespective of movement.
         @Override public net.minecraft.world.phys.Vec3 position(){return new net.minecraft.world.phys.Vec3(getX(),getY(),getZ());}
-        @Override public BlockPos blockPosition(){return new BlockPos(getX(),getY(),getZ());}
+        @Override public BlockPos blockPosition(){return BlockPos.containing(getX(),getY(),getZ());}
         int enforcementAttempts;
         @Override public boolean hurt(DamageSource src,float amount){
             if(Human.guard(src.getEntity())&&amount>0)enforcementAttempts++;
@@ -119,8 +119,10 @@ final class Scenario {
         tableTime(w.getGameTime()+dt);
         c.step();
     }
-    <T extends LivingEntity>T add(EntityType<T> type,int x,int z){
+    <T extends LivingEntity>T add(EntityType<T> type,int x,int z){return add(type,x,z,null);}
+    <T extends LivingEntity>T add(EntityType<T> type,int x,int z,UUID identity){
         T entity=type.create(w);
+        if(identity!=null)entity.setUUID(identity);
         entity.moveTo(x+.5,Y,z+.5,45,0);
         if(entity instanceof Human h){
             h.setVillagerData(h.getVillagerData().setProfession(VillagerProfession.FARMER));
@@ -144,7 +146,7 @@ final class Scenario {
     }
     void hit(LivingEntity target,float dmg){
         target.invulnerableTime=0;
-        ok(target.hurt(DamageSource.playerAttack(hero),dmg),"player damage "+target.getName().getString());
+        ok(target.hurt(hero.damageSources().playerAttack(hero),dmg),"player damage "+target.getName().getString());
     }
     void act(LivingEntity v,float harm){hit(v,harm);after(0);}
     void save()throws Exception{
@@ -242,7 +244,7 @@ final class Scenario {
         pos(48,4);
         var relay=scout(50,4,1);
         act(scout(49,4,1),70);after(5);
-        relay.hurt(DamageSource.OUT_OF_WORLD,100);
+        relay.hurt(relay.damageSources().fellOutOfWorld(),100);
         after(5);after(1200);
         ok(law.peek(hero.getUUID(),1)==null&&law.runners.isEmpty(),"dead witness never delivers");
         say("scout, two returns, relay loss and reload pass");
@@ -339,7 +341,7 @@ final class Scenario {
         act(enemy,89);
         ok(law.peek(hero.getUUID(),1)==null&&law.peek(hero.getUUID(),Crown.WOLVES)==null,"defeating wolves is never a crime");
         var z=add(EntityType.ZOMBIE,0,3);
-        z.setTarget(allied);allied.hurt(DamageSource.mobAttack(z),5);after(5);
+        z.setTarget(allied);allied.hurt(z.damageSources().mobAttack(z),5);after(5);
         ok(law.peek(hero.getUUID(),1)==null,"nearby casualty is not guilt");
         act(z,90);
         ok(law.peek(hero.getUUID(),1).standing(c.time())>0,"defence reward");
@@ -355,17 +357,17 @@ final class Scenario {
         var defending=guard(1,1,22,1,0);
         var invading=guard(2,1,10039,1,3);
         invading.setTarget(defending);
-        defending.hurt(DamageSource.mobAttack(invading),5);after(5);
+        defending.hurt(invading.damageSources().mobAttack(invading),5);after(5);
         act(invading,130);
         ok(law.peek(hero.getUUID(),2)==null,"war aid not murder");
         ok(law.peek(hero.getUUID(),1)!=null&&law.peek(hero.getUUID(),1).standing(c.time())>0,"war aid rewarded");
         reset();
         var target=add(EntityType.VILLAGER,2,0);guard(1,2,20,4,0);
-        target.hurt(DamageSource.thorns(hero),5);after(5);
+        target.hurt(hero.damageSources().thorns(hero),5);after(5);
         ok(law.peek(hero.getUUID(),1)==null,"reflected damage not assault");
         var shot=new Arrow(w,hero);
         target.invulnerableTime=0;
-        target.hurt(DamageSource.arrow(shot,hero),80);
+        target.hurt(shot.damageSources().arrow(shot,hero),80);
         after(0);
         ok(law.grade(hero.getUUID(),1,3,c.time())==WANTED,"player-owned projectile attributed");
         say("source attribution, wolves, pets, care, monster and war aid pass");
@@ -373,14 +375,14 @@ final class Scenario {
     void dragon()throws Exception{
         if(!Boolean.getBoolean("check.ice"))return;
         reset();
-        var dr=ForgeRegistries.ENTITIES.getValue(ResourceLocation.tryParse("iceandfire:fire_dragon"));
+        var dr=ForgeRegistries.ENTITY_TYPES.getValue(ResourceLocation.tryParse("iceandfire:fire_dragon"));
         ok(dr!=null,"Ice and Fire is loaded");
         var d=(Mob)dr.create(w);d.setNoAi(true);d.moveTo(4.5,Y,3.5,0,0);
         w.addFreshEntity(d);made.add(d);
         var soldier=guard(1,1,20,4,0);
         var casualty=add(EntityType.VILLAGER,2,0);
         ok(Court.wildDragon(d)&&soldier.canAttack(d),"wild dragon is a threat before it strikes");
-        casualty.hurt(DamageSource.mobAttack(d),5);after(0);
+        casualty.hurt(d.damageSources().mobAttack(d),5);after(0);
         ok(law.peek(hero.getUUID(),1)==null,"not accused of dragon damage");
         d.setHealth(4);act(d,1000);
         ok(law.peek(hero.getUUID(),1)!=null&&law.peek(hero.getUUID(),1).esteem==18,"award for threat to residents");
@@ -440,7 +442,7 @@ final class Scenario {
         c.relief(hero,1);ok(hero.getMainHandItem().getCount()==11,"no replay");
         after(1300);
         hero.getMainHandItem().setCount(7);
-        ItemStack heirloom=new ItemStack(Items.EMERALD,3);heirloom.setHoverName(new TextComponent("family keepsake"));
+        ItemStack heirloom=new ItemStack(Items.EMERALD,3);heirloom.setHoverName(Component.literal("family keepsake"));
         hero.getInventory().items.set(2,heirloom);
         c.relief(hero,1);ok(hero.getMainHandItem().getCount()==7&&heirloom.getCount()==3,"insufficient clean funds");
         hero.getInventory().items.set(3,new ItemStack(Items.EMERALD,2));
@@ -455,7 +457,7 @@ final class Scenario {
         var v=add(EntityType.VILLAGER,2,0);
         var r=guard(1,1,20,7,0);
         v.setInvulnerable(true);
-        v.hurt(DamageSource.playerAttack(hero),99);
+        v.hurt(hero.damageSources().playerAttack(hero),99);
         after(5);ok(law.peek(hero.getUUID(),1)==null,"invulnerable impact no crime");
         v.setInvulnerable(false);
         act(v,1);
@@ -472,7 +474,7 @@ final class Scenario {
         var ret=guard(2,1,10011,3,2);
         var other=guard(2,2,10012,6,1);
         hero.invulnerableTime=0;
-        MinecraftForge.EVENT_BUS.post(new net.minecraftforge.event.entity.living.LivingDamageEvent(hero,DamageSource.mobAttack(ret),3));
+        MinecraftForge.EVENT_BUS.post(new net.minecraftforge.event.entity.living.LivingDamageEvent(hero,ret.damageSources().mobAttack(ret),3));
         act(ret,2);after(10);
         ok(law.peek(hero.getUUID(),2)==null&&!other.opponent(hero),"proportionate self-defence");
         act(ret,60);after(10);
@@ -539,7 +541,7 @@ final class Scenario {
               say("AI "+r.tickCount+" at="+r.position()+" start="+r.start+" order="+r.order.job+" hp="+hero.getHealth()+
                 " target="+(r.getTarget()==hero)+" attackable="+r.canAttack(hero)+" idle="+r.idle+
                 " path="+r.getNavigation().getTargetPos()+" done="+r.getNavigation().isDone()+" goal="+r.getMoveControl().getWantedX()+
-                " vel="+r.getDeltaMovement()+" ai="+r.isEffectiveAi()+" onGround="+r.isOnGround());
+                " vel="+r.getDeltaMovement()+" ai="+r.isEffectiveAi()+" onGround="+r.onGround());
             }
         }
         say("AI approach "+Math.sqrt(before)+" -> "+r.distanceTo(hero)+" shelter move "+Math.sqrt(v.distanceToSqr(1.5,Y,1.5)));
@@ -597,11 +599,11 @@ final class Scenario {
         reset();
         var brave=guard(1,Human.GUARD,20,22,0);
         var foe=add(EntityType.ZOMBIE,1,1);
-        MinecraftForge.EVENT_BUS.post(new net.minecraftforge.event.entity.living.LivingDamageEvent(hero,DamageSource.mobAttack(foe),3));
+        MinecraftForge.EVENT_BUS.post(new net.minecraftforge.event.entity.living.LivingDamageEvent(hero,foe.damageSources().mobAttack(foe),3));
         ok(brave.getTarget()==null,"ordinary travellers have ordinary patrol radius");
         law.help(hero.getUUID(),1,UUID.randomUUID(),Help.DRAGON,c.time(),c);
         law.help(hero.getUUID(),1,UUID.randomUUID(),Help.DEFENCE,c.time(),c);
-        MinecraftForge.EVENT_BUS.post(new net.minecraftforge.event.entity.living.LivingDamageEvent(hero,DamageSource.mobAttack(foe),3));
+        MinecraftForge.EVENT_BUS.post(new net.minecraftforge.event.entity.living.LivingDamageEvent(hero,foe.damageSources().mobAttack(foe),3));
         ok(brave.getTarget()==foe,"defend trusted guests");
         say("guardian lanes and extended aid pass");
     }

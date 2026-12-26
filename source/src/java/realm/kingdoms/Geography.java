@@ -4,7 +4,7 @@ import java.util.*;
 
 /** Pure siting rules. One deterministic stream per permanent site. No chunk access. */
 final class Geography {
-    static final int VERSION=2, REACH=12000, MIN_CAPITAL_GAP=5000, MAX_SITES=31;
+    static final int VERSION=3, REACH=12000, MIN_CAPITAL_GAP=5000, MAX_SITES=31;
     // Relative to the player's reserved seat. Irregular distances preserve the old compass.
     private static final int[][] CENTRES={
         {0,0},{-5680,-4528},{0,-7200},{5632,-4480},{7024,1600},
@@ -202,7 +202,9 @@ final class Geography {
             if(rise>drop){drop=rise;forward=k;}
         }
         int y=Math.max(sea,Math.round((float)total/(count+1)));
-        int form=1;
+        // Only a new continental survey issues the compact B districts.
+        // Continent.open reuses the exact variant already stored by 1.3.x.
+        int form=h>=1&&h<=7&&type!=0?2:1;
         if(city&&h==7){
             int face=edge[forward],rear=edge[(forward+2)%4];
             boolean backed=drop>=32&&rear-center>=11&&cliff(x,z,forward,center);

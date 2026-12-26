@@ -27,12 +27,32 @@ final class Streets {
         if(stay!=null&&stay.id.equals(h.getUUID()))seats.remove(who);
         h.day.spot=null;
     }
+    boolean free(Human h,BlockPos pos,long now){
+        var old=seats.get(pos);
+        return old==null||old.until<=now||old.id.equals(h.getUUID());
+    }
+    boolean reserve(Human h,BlockPos pos,long now){
+        if(!free(h,pos,now))return false;
+        if(!pos.equals(h.day.spot))release(h);
+        h.day.spot=pos.immutable();
+        seats.put(h.day.spot,new Stay(h.getUUID(),now+180));
+        return true;
+    }
+    void yieldDoor(Watch w,Human h,long now){
+        var at=h.blockPosition();
+        for(int i=0;i<8;i++){
+            double angle=(i+Math.floorMod(h.getId(),8))*Math.PI/4;
+            var next=at.offset((int)Math.round(Math.cos(angle)*3),0,(int)Math.round(Math.sin(angle)*3));
+            if(!floor(w.world,next)||MarketLife.door(w,next)||!free(h,next,now))continue;
+            h.day.routeAt=now;walk(w,h,next,.8,0);break;
+        }
+    }
     private boolean permit(long now){
         if(now!=tick){
             routes=0;tick=now;
             if(now%80==0||seats.size()>512)seats.values().removeIf(s->s.until<now);
         }
-        if(routes>=6){denied++;return false;}
+        if(routes>=MarketLife.RULES.pathBudget()){denied++;return false;}
         routes++;paths++;
         return true;
     }
@@ -94,7 +114,7 @@ final class Streets {
      * A failed route returns control to the next decision, never teleports. */
     boolean walk(Watch w,Human h,BlockPos aim,double speed,int reach){
         long now=w.world.getGameTime();
-        if(now<h.day.routeAt||!permit(now)||!Watch.loaded(w.world,h.blockPosition(),40))return false;
+        if(h.day.coarse||now<h.day.routeAt||!permit(now)||!Watch.loaded(w.world,h.blockPosition(),40))return false;
         h.day.routeAt=now+36+Math.floorMod(h.getId(),19);
         var origin=h.blockPosition();
         int salt=h.getUUID().hashCode()+h.day.trip++*31;
@@ -116,12 +136,14 @@ final class Streets {
             if(!Watch.loaded(w.world,point,5)||w.court.response.unsafe(point))continue;
             var occupied=seats.get(point);
             if(occupied!=null&&occupied.until>now&&!occupied.id.equals(h.getUUID()))continue;
-            if(stroll&&origin.distSqr(point)<9)continue;
-            if(!h.getNavigation().moveTo(point.getX()+.5,point.getY(),point.getZ()+.5,speed))return false;
-            release(h);
-            h.day.spot=point.immutable();
-            seats.put(h.day.spot,new Stay(h.getUUID(),now+180));
-            return true;
+            if(stroll&&(origin.distSqr(point)<9||MarketLife.door(w,point)||w.markets.stallAt(h,point)))continue;
+            if(!stroll&&reach==0){
+                // A one-block approximation can leave a stallholder outside
+                // survival reach across the counter. Walk to the marked cell.
+                var path=h.getNavigation().createPath(point,0);
+                if(path==null||!path.canReach()||!h.getNavigation().moveTo(path,speed))return false;
+            }else if(!h.getNavigation().moveTo(point.getX()+.5,point.getY(),point.getZ()+.5,speed))return false;
+            return reserve(h,point,now);
         }
         return false;
     }

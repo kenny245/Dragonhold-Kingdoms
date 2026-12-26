@@ -19,7 +19,9 @@ with tempfile.TemporaryDirectory(dir=QA) as work:
     for name in ('crowns.json','northwind.tsv','surveys.bin'):
         (data/name).write_bytes(at(controls,assets+name))
     files=[logic/'OldBehaviour.java',ROOT/'tests/p5/CaptureSieges.java']
-    types=('Justice Crown Survey LandGrid Geography Convoys Outworks Expanse Mandate Peerage StatusNote '
+    # This exact pre-P5 tree predates StatusNote. The candidate below still
+    # loads its own contemporary classes directly from the production JAR.
+    types=('Justice Crown Survey LandGrid Geography Convoys Outworks Expanse Mandate Peerage '
            'Manors Accounts Decree Writ Development Petition Service Succession Annals Diplomacy')
     for name in types.split():
         path=tmp/(name+'.java');path.write_bytes(at(controls,java+path.name));files.append(path)

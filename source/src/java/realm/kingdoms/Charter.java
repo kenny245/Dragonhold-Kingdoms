@@ -17,6 +17,7 @@ final class Charter {
     record Task(int x,int y,int z,BlockState state,boolean ground){}
     record Shop(CityPlan.Point point,int slot,BlockState state){}
     final List<Shop> shops=new ArrayList<>();
+    final List<MarketWorks.Batch> upgrades;
     final Map<Task,CityPlan.Point> loot=new HashMap<>();
     final List<Entry> homes=new ArrayList<>();
     final List<Post> posts=new ArrayList<>();
@@ -26,8 +27,9 @@ final class Charter {
     private final Set<Integer> claimed=new HashSet<>();
     private static final Map<Integer,Charter> cache=new ConcurrentHashMap<>();
     static Charter plan(Expanse.Town t){
-        int key=(t.layout*8+t.builder)*4+t.azimuth;
-        return cache.computeIfAbsent(key,k->new Charter(t.builder,t.azimuth,t.layout));
+        var branch=t.layout==2?RegionalMarkets.industry(t):MarketGoods.Industry.AGRICULTURE;
+        int key=((t.layout*8+t.builder)*4+t.azimuth)*8+branch.ordinal();
+        return cache.computeIfAbsent(key,k->new Charter(t.builder,t.azimuth,t.layout,branch));
     }
     /** The cursor is the next unwritten task. A completed phase always stores zero. */
     static boolean validCursor(Expanse.Town t){
@@ -41,7 +43,7 @@ final class Charter {
         return null;
     }
     static Site base(Expanse.Town t){return new Site(t.builder,0,t.x,t.base,t.z,t.azimuth);}
-    private Charter(int builder,int turn,int layout){
+    private Charter(int builder,int turn,int layout,MarketGoods.Industry branch){
         String file="border/"+builder+(layout==0?"":"-"+layout)+".dkf";
         for(int i=0;i<=6;i++)phases.add(new ArrayList<>());
         try(var in=new DataInputStream(new BufferedInputStream(Objects.requireNonNull(Charter.class.getResourceAsStream(file),file)))){
@@ -53,7 +55,17 @@ final class Charter {
             }
             BlockState[] palette=new BlockState[in.readUnsignedShort()];
             Rotation r=Rotation.values()[turn];
-            for(int i=0;i<palette.length;i++)palette[i]=Blueprint.parse(in.readUTF(),r);
+            for(int i=0;i<palette.length;i++){
+                String state=in.readUTF();
+                if(state.equals("dk_specialty"))state=switch(branch){
+                    case MINING->"raw_iron_block";
+                    case TIMBER_MASONRY->MarketGoods.CONFIG.wood()[builder][0]+"_log axis=x";
+                    case AGRICULTURE->"dk_carrot_crate";
+                    case FISHERY_RIVER->"barrel facing=south";
+                    case FRONTIER_GARRISON->"target";
+                };
+                palette[i]=Blueprint.parse(state,r);
+            }
             for(int i=in.readUnsignedShort();i>0;i--){
                 int x=in.readByte(),z=in.readByte(),rank=in.readUnsignedByte(),n=in.readUnsignedByte();
                 if(Math.abs(x)>28||Math.abs(z)>28||rank<1||rank>6)throw new IOException("Invalid plot coordinates");
@@ -82,7 +94,9 @@ final class Charter {
                 Task task=new Task(x,0,z,floor,true);
                 phases.get(rank).add(task);surfaces.add(task);claimed.add(x*256+z);
             }
-            if(layout>0)link(CityPlan.readPoints(in));
+            var points=layout==0?List.<CityPlan.Point>of():CityPlan.readPoints(in);
+            if(layout>0)link(points);
+            upgrades=MarketWorks.plan(points,r);
             if(in.read()!=-1)throw new IOException("Trailing bytes");
         }catch(IOException e){throw new UncheckedIOException(e);}
         // Neighbouring beds and doors stay together. A ground parcel never follows its roof.
@@ -97,6 +111,7 @@ final class Charter {
         for(var p:points){
             var at=p.at();
             if(p.phase()<1||p.phase()>6||!ids.add(p.id())||!targets.add(at))throw new IOException("Invalid border point "+p);
+            if(p.kind().equals("upgrade"))continue;
             Task task=phases.get(p.phase()).stream().filter(t->!t.ground&&t.x==at.getX()&&t.y==at.getY()&&t.z==at.getZ())
                 .findFirst().orElseThrow(()->new IOException("Missing phased block "+p));
             var state=task.state;

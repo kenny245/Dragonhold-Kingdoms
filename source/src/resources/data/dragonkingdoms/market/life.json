@@ -1,0 +1,17 @@
+{
+  "fullRadius": 96,
+  "sleepRadius": 112,
+  "distanceTicks": 20,
+  "summaryTicks": 80,
+  "pathBudget": 6,
+  "village": 20,
+  "keep": 17,
+  "frontier": [0, 0, 3, 4, 8, 9, 10],
+  "activeCaravans": 4,
+  "open": 500,
+  "close": 11000,
+  "morningWork": [1650, 3200, 4750],
+  "afternoonWork": [6900, 8450, 10000],
+  "noon": [5050, 6750],
+  "evening": [10300, 13100]
+}

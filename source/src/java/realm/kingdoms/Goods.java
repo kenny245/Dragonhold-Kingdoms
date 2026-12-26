@@ -26,8 +26,18 @@ public final class Goods {
             default->0;
         };
     }
+    // Old professions keep precisely the direction they offered in this
+    // country. Only the regional line can quote the fungible article now.
+    static Line predecessor(int origin,Line line){
+        if(!line.id.startsWith("ask_")&&!line.id.startsWith("bid_"))return null;
+        return TABLE.get(origin).get((line.bid()?"sell_":"buy_")+line.item);
+    }
+    public static int services(Line line,int origin){
+        if(!line.id.startsWith("ask_")&&!line.id.startsWith("bid_"))return line.services;
+        return MarketGoods.product(line).licences(origin,line.bid());
+    }
     static boolean offered(Line line,int services,int site,int origin){
-        return (line.services()&services)!=0&&(line.kind()!=Kind.ORDER||site==origin*3);
+        return (services(line,origin)&services)!=0&&(line.kind()!=Kind.ORDER||site==origin*3);
     }
     public enum Kind { BUY, SELL, ORDER, REPAIR, REST, HORSE, CHANGE }
     static final String LAMP="dragonkingdoms:iron_chandelier";
@@ -43,7 +53,7 @@ public final class Goods {
                 standing<0||standing>100)throw new IllegalArgumentException("Invalid goods "+id);
         }
         public boolean bid(){return kind==Kind.ORDER||kind==Kind.SELL;}
-        boolean luxury(){return standing>0||(services&(WORKSHOP|JEWEL))!=0;}
+        boolean luxury(){return standing>0||(services&(WORKSHOP|JEWEL))!=0&&!id.startsWith("ask_")&&!id.startsWith("bid_");}
         boolean food(){return item.equals("wheat")||item.equals("bread")||item.equals("cooked_beef");}
         public boolean limited(){return kind!=Kind.CHANGE;}
         public boolean single(){return kind==Kind.HORSE||kind==Kind.REPAIR||kind==Kind.REST;}
@@ -97,7 +107,10 @@ public final class Goods {
         }
         return result;
     }
-    public static Line get(int origin,String id){return TABLE.get(origin).get(id);}
+    public static Line get(int origin,String id){
+        if(id.startsWith("ask_")||id.startsWith("bid_"))return MarketGoods.LINES.get(id);
+        return TABLE.get(origin).get(id);
+    }
     private final Map<String,Line> rows=new LinkedHashMap<>();
     private void add(Line line){
         if(rows.putIfAbsent(line.id,line)!=null)throw new IllegalArgumentException("Duplicate goods "+line.id);

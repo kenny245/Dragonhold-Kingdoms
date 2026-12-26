@@ -96,7 +96,10 @@ final class MapChecks {
                 if(!selected.isEmpty()&&!selected.contains(String.valueOf(i)))continue;
                 measured++;
                 long start=System.nanoTime();
-                var plan=Continent.plan(seed,seed==Crown.NORTHWIND,generator.withSeed(seed),range);
+                var noise=(net.minecraft.world.level.levelgen.NoiseBasedChunkGenerator)generator;
+                var state=net.minecraft.world.level.levelgen.RandomState.create(noise.generatorSettings().value(),
+                    world.registryAccess().registryOrThrow(net.minecraft.core.registries.Registries.NOISE).asLookup(),seed);
+                var plan=Continent.plan(seed,seed==Crown.NORTHWIND,noise,range,state);
                 long ms=(System.nanoTime()-start)/1000000;
                 for(var p:plan.sites)successes[p.key()]++;
                 if(plan.sites.stream().filter(p->p.house()<8||p.type()==0).count()==25)complete++;

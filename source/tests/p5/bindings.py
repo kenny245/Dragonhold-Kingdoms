@@ -121,5 +121,9 @@ if len(sys.argv)==1:
             found=re.search(re.escape(label)+r'\s*(\d+)',readme)
             assert found,('README missing ledger label',label)
             assert found[1]==value,('README ledger drift',key,label,found[1],value)
+    audit=(root/'tools/citizens.py').read_text(encoding='utf8')
+    for label,edition in [('MARKET_EDITION',ledgers['commercial'][0]),('FRONTIER_EDITION',ledgers['frontier'][0])]:
+        value=re.search(r'^'+label+r'\s*=\s*(\d+)\s*$',audit,re.M)
+        assert value and value[1]==edition,('offline auditor version mismatch',label,edition)
     print('Verified',len(versions),'channel protocols and',len(ledgers),'ledger editions against README.md')
 print(f'PASS {len(callbacks)} event listeners, {len(keys)} keys, {len(channels)} channels and {len(messages)} routed messages')

@@ -73,8 +73,18 @@ final class Commerce {
         bus.addListener(EventPriority.NORMAL,false,PlayerEvent.PlayerLoggedOutEvent.class,Commerce::logout);
         bus.addListener(EventPriority.NORMAL,false,PlayerEvent.PlayerChangedDimensionEvent.class,Commerce::close);
         bus.addListener(EventPriority.NORMAL,false,PlayerEvent.Clone.class,Commerce::close);
+        bus.addListener(EventPriority.NORMAL,false,PlayerEvent.SaveToFile.class,e->{
+            if(e.getEntity() instanceof ServerPlayer p&&!Court.owner(p)){
+                var f=Watch.border(p.serverLevel());
+                if(f!=null)f.deposits.pin(p);
+            }
+        });
         bus.addListener(EventPriority.NORMAL,false,LevelEvent.Save.class,e->{
-            if(e.getLevel() instanceof ServerLevel world)PrivateTrade.saved(world);
+            if(e.getLevel() instanceof ServerLevel world){
+                PrivateTrade.saved(world);
+                var f=Watch.border(world);
+                if(f!=null)for(var player:world.players())if(Court.owner(player))f.deposits.pin(player);
+            }
             if(current!=null&&current.world==e.getLevel()){current.book.saveOrders();current.saved=true;}
         });
         bus.addListener(EventPriority.LOWEST,false,EntityJoinLevelEvent.class,e->{
@@ -109,17 +119,29 @@ final class Commerce {
         if(current==null||!(e.getEntity() instanceof ServerPlayer p))return;
         var id=p.getUUID();current.close(id);current.seen.remove(id);current.book.leave(id);
     }
+    static Component recoveryMessage(ServerPlayer p,TradeStatus state){
+        if(state==SPACE){
+            var f=Watch.border(p.serverLevel());
+            if(f!=null&&!f.deposits.settled(p))return Component.translatable("dragonkingdoms.depot.hold");
+        }
+        if(state==UNAVAILABLE)return Component.literal(StatusNote.of(StatusNote.Code.DEPOT_MISSING)
+            .render(!p.getLanguage().startsWith("zh")));
+        return state.message();
+    }
     private static void tick(TickEvent.PlayerTickEvent e){
         if(e.phase!=TickEvent.Phase.END||!(e.player instanceof ServerPlayer p))return;
         var court=Watch.court(p.level());if(court==null)return;
         var m=market(court.world);var id=p.getUUID();
         if(m.seen.add(id)){
-            if(court.watch.frontier!=null&&!court.watch.frontier.deposits.recover(p))
-                p.displayClientMessage(Component.translatable("dragonkingdoms.depot.hold"),false);
             var result=m.book.recover(p,court);
-            if(result!=OK)p.displayClientMessage(result.message(),false);
+            if(result!=OK)p.displayClientMessage(recoveryMessage(p,result),false);
+            else if(court.watch.frontier!=null)court.watch.frontier.deposits.saved(p);
         }
-        if(court.time()%40==0)MarketSupply.step(court,m.book);
+        long now=court.time();
+        if(now%40==0&&m.supplyTick!=now){
+            m.supplyTick=now;
+            MarketSupply.step(court,m.book);
+        }
         if(m.saved){
             m.saved=false;
             for(var other:m.world.players()){
@@ -132,7 +154,7 @@ final class Commerce {
     }
     static boolean resident(Court court,PlayerInteractEvent.EntityInteract event,ServerPlayer p,LivingEntity seller){
         int key=court.map.residence(seller);
-        if(key<0)return false;
+        if(key<0&&!(seller instanceof Human h&&h.freight!=0))return false;
         event.setCanceled(true);event.setCancellationResult(InteractionResult.SUCCESS);
         if(event.getHand()!=InteractionHand.MAIN_HAND)return true;
         if(!Court.actual(p)){p.displayClientMessage(WORLD.message(),true);return true;}
@@ -177,7 +199,7 @@ final class Commerce {
     private static void deliver(ServerPlayer p,CounterMarket.Result result){
         if(result==null)return;
         if(result.view()!=null)result.view().send(p);
-        else if(result.status()!=OK)p.displayClientMessage(result.status().message(),false);
+        else if(result.status()!=OK)p.displayClientMessage(recoveryMessage(p,result.status()),false);
     }
     static void handle(ServerPlayer p,TradeView.Request action){
         var market=current;

@@ -89,7 +89,7 @@ final class ArrivalChecks {
             int[] heights=new int[4];int i=0;
             for(int depth:new int[]{204,0,-112,-204}){
                 var pos=fort.at(side,0,depth);
-                heights[i++]=g.getBaseHeight(pos.getX(),pos.getZ(),net.minecraft.world.level.levelgen.Heightmap.Types.OCEAN_FLOOR_WG,x.w)-1;
+                heights[i++]=g.getBaseHeight(pos.getX(),pos.getZ(),net.minecraft.world.level.levelgen.Heightmap.Types.OCEAN_FLOOR_WG,x.w,x.w.getChunkSource().randomState())-1;
             }
             if(heights[3]-heights[0]>=32&&heights[3]-heights[1]>=11&&heights[2]-heights[1]>=5)hits++;
         }

@@ -1,13 +1,12 @@
 package realm.kingdoms;
 
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.network.chat.TextComponent;
-import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.item.*;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraftforge.common.MinecraftForge;
-import net.minecraftforge.event.entity.EntityJoinWorldEvent;
+import net.minecraftforge.event.entity.EntityJoinLevelEvent;
 import static realm.kingdoms.ForgeCheck.say;
 
 final class ObserverChecks {
@@ -17,7 +16,7 @@ final class ObserverChecks {
         var data=outsider.getPersistentData();
         data.putInt("DragonholdSite",15);
         data.putInt("DragonholdHome",15*ResidentIndex.STRIDE);
-        MinecraftForge.EVENT_BUS.post(new EntityJoinWorldEvent(outsider,s.w,true));
+        MinecraftForge.EVENT_BUS.post(new EntityJoinLevelEvent(outsider,s.w,true));
         s.ok(s.c.map.residence(outsider)<0&&Counters.personal(s.c,outsider)==null,"unverified tags cannot enrol an operator");
         s.ok(s.c.map.home(outsider).house()==1&&!s.watch.book.present(15*ResidentIndex.STRIDE),"visitor remains under local jurisdiction");
         var phantom=Human.create(s.w);phantom.moveTo(0.5,Scenario.Y,4.5,0,0);
@@ -55,7 +54,7 @@ final class ObserverChecks {
         var cow=s.add(EntityType.COW,2,2);
         var calf=s.add(EntityType.COW,2,3);
         s.ok(!guard.opponent(cow),"quiet animal");
-        outsider.hurt(DamageSource.mobAttack(cow),3);s.after(1);
+        outsider.hurt(cow.damageSources().mobAttack(cow),3);s.after(1);
         s.ok(guard.opponent(cow)&&!guard.opponent(calf)&&!guard.opponent(s.hero),"protect the victim without blaming another animal or player");
         var arrow=new Human.WatchArrow(s.w,guard);
         before=calf.getHealth();
@@ -65,7 +64,7 @@ final class ObserverChecks {
         s.ok(!guard.opponent(cow),"neutral incident expired");
         var pet=s.add(EntityType.WOLF,1,2);pet.tame(s.hero);
         var neighbour=s.add(EntityType.VILLAGER,1,3);
-        var cause=DamageSource.mobAttack(pet);
+        var cause=pet.damageSources().mobAttack(pet);
         neighbour.hurt(cause,1);s.after(1);
         s.ok(!guard.opponent(pet)&&s.law.peek(s.hero.getUUID(),1)==null,"no punishment for a passive brush");
         neighbour.invulnerableTime=0;neighbour.hurt(cause,9);s.after(1);
@@ -74,7 +73,7 @@ final class ObserverChecks {
         s.reset();
         var v=s.add(Kingdoms.HUMAN.get(),2,0);
         v.getPersistentData().putInt("DragonholdSite",3);v.getPersistentData().putInt("DragonholdHome",41);
-        v.setCustomName(new TextComponent("Iris"));
+        v.setCustomName(Component.literal("Iris"));
         s.watch.book.adopt(v);
         s.ok(Life.managed(v),"real resident");
         s.pos(51,1);v.moveTo(52.5,Scenario.Y,1.5,0,0);
@@ -101,7 +100,7 @@ final class ObserverChecks {
         s.ok(s.watch.book.tenant(place,5).equals(v.getUUID())&&Life.enlist(v,300),"watch assigned to registered occupant");
         var identity=v.getUUID();
         v.invulnerableTime=0;
-        v.hurt(DamageSource.OUT_OF_WORLD,1000);s.after(1);
+        v.hurt(v.damageSources().fellOutOfWorld(),1000);s.after(1);
         s.ok(v.isDeadOrDying()&&!s.watch.book.people.get(identity).living(),"confirmed watch death");
         var restored=Census.read(s.watch.book.save(new CompoundTag()));
         s.ok(restored.tenant(place,5)==null&&!restored.people.get(identity).living()&&

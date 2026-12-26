@@ -79,7 +79,7 @@ public final class Conversation extends PaperScreen {
     static String role(LivingEntity person){
         if(person.isBaby())return talk("child");
         if(person instanceof Human r&&r.guard())return talk("guard."+r.duty());
-        if(person instanceof Human p&&p.crew())return talk("pioneer."+p.role());
+        if(person instanceof Human p&&p.crew())return I18n.get(p.crewKey());
         var profile=Scriptorium.profile(person);
         if(profile!=null){
             var id=BuiltInRegistries.VILLAGER_PROFESSION.getKey(profile.getProfession());

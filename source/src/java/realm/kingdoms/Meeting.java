@@ -22,13 +22,13 @@ final class Meeting {
         return !h.person.body.startled&&d.eating==0&&d.action!=Act.BUILD&&d.action!=Act.COVER&&d.action!=Act.WORK;
     }
     static boolean invite(Watch w,Human h,long now){
-        if(now<h.day.greetAt||h.day.meeting!=null||!free(h,now))return false;
+        if(now<h.day.greetAt||h.day.meeting!=null||!free(h,now)||h.day.coarse||w.markets.onDuty(h))return false;
         var who=h.person;
         h.day.greetAt=now+110+Math.floorMod(h.getId(),80);
         Human next=null;
         int best=Integer.MIN_VALUE;
         for(var other:w.world.getEntitiesOfClass(Human.class,h.getBoundingBox().inflate(9,2,9),
-                o->o!=h&&o.day.meeting==null&&o.day.greetAt<=now&&free(o,now)&&o.person.site==who.site)){
+                o->o!=h&&!o.day.coarse&&!w.markets.onDuty(o)&&o.day.meeting==null&&o.day.greetAt<=now&&free(o,now)&&o.person.site==who.site)){
             if(!Court.sees(h,other,9)||!Court.sees(other,h,9))continue;
             var neighbour=other.person;
             boolean family=who.family(neighbour);

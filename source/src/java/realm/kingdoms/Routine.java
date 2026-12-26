@@ -22,6 +22,55 @@ final class Routine {
     Meeting meeting;
     long greetAt,restUntil,familyAfter,companyCheck;
     boolean companyNear;
+    // Resident-only distance hysteresis. Physics, combat, the actual entity
+    // and the census epoch stay live. No NoAI flag ever enters entity NBT.
+    boolean coarse;
+    long checkRange,summaryAt,outing=Long.MIN_VALUE;
+    int retries;
+    double distance;
+    BlockPos gather,lastAim;
+    void advanceSummary(Watch w,Human h,long now){
+        var p=h.person;var b=p.body;
+        if(now<=p.last)return;
+        int time=Math.floorMod(w.world.getDayTime(),24000);
+        boolean resting=inn!=null?time>=300&&time<4400:time>=13200&&time<23000;
+        b.advance(now-p.last,resting||b.sleepy?Body.Effort.SLEEP:b.tired?Body.Effort.REST:Body.Effort.IDLE,true);
+        long previous=p.last;p.last=now;
+        if(b.hungry&&p.account.joined)Cooperative.serve(w.book.people,p,now);
+        if(previous/1200!=now/1200)p.memory.fade(now);
+        p.position=h.blockPosition().asLong();p.health=h.getHealth();
+        w.book.setDirty();
+    }
+    void wake(Watch w,Human h,long now){
+        if(!coarse)return;
+        advanceSummary(w,h,now);
+        coarse=false;h.person.distant=false;h.civilGoals(true);
+        next=routeAt=0;gather=lastAim=null;retries=0;
+    }
+    boolean light(Watch w,Human h,long now){
+        if(!h.resident()||h.guard()||h.isPassenger()||h.hurtTime>0||h.isOnFire()||
+            h.isInWaterOrBubble()||h.getTarget()!=null||visitor!=null&&now<visitUntil||
+            h.person.dutyUntil>now||now<safeAfter||h.person.body.startled){
+            wake(w,h,now);return false;
+        }
+        if(now>=checkRange){
+            var rules=MarketLife.RULES;
+            checkRange=now+rules.distanceTicks()-Math.floorMod(now+h.getId(),rules.distanceTicks());
+            boolean near=w.nearby(h.blockPosition(),coarse?rules.fullRadius():rules.sleepRadius());
+            if(near)wake(w,h,now);
+            else if(!coarse){
+                if(meeting!=null)meeting.cancel(now);
+                stop(w,h);visitor=null;
+                h.civilGoals(false);
+                h.person.distant=coarse=true;summaryAt=now;
+            }
+        }
+        if(coarse&&now>=summaryAt){
+            advanceSummary(w,h,now);
+            summaryAt=now+MarketLife.RULES.summaryTicks();
+        }
+        return coarse;
+    }
     Body.Effort doing(Human h){
         if(h.isSleeping()||action==SLEEP&&h.person!=null&&h.person.home!=0&&
                 BlockPos.of(h.person.home).distToCenterSqr(h.position())<=12)return Body.Effort.SLEEP;
@@ -235,9 +284,11 @@ final class Routine {
         boolean delivering=false;
         if(!night&&w.frontier!=null){
             var job=w.frontier.ledger.harvest.carriers.get(h.getUUID());
-            delivering=job!=null&&(job.step==Harvest.UNLOAD||job.step==Harvest.BAKE||job.plant!=0);
+            delivering=job!=null&&(job.step==Harvest.UNLOAD||job.step==Harvest.BAKE||
+                job.step==Harvest.TAKE||job.step==Harvest.SOW||job.plant!=0);
             if(delivering)shift=true;
         }
+        if(!delivering&&!night&&w.markets.schedule(h,now))return;
         if(!shift&&!night&&!b.sleepy&&Meeting.invite(w,h,now))return;
         var selected=choose(h,now,shift,night);
         if(delivering&&selected==WALK&&!h.isBaby())selected=WORK;

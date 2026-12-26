@@ -45,6 +45,7 @@ public final class Blueprint {
     @SuppressWarnings("removal")
     static BlockState parse(String line,Rotation r){
         String[] a=line.split(" ");
+        if(a[0].startsWith("dk_"))return Delight.decoration(a,r);
         if(a[0].equals("scribal_desk"))return Scriptorium.desk().defaultBlockState().rotate(r);
         var id=ResourceLocation.tryParse("minecraft:"+a[0]);
         Block b=BuiltInRegistries.BLOCK.getOptional(id).orElseThrow(()->new IllegalArgumentException(line));

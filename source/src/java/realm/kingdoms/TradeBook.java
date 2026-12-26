@@ -19,7 +19,7 @@ import static realm.kingdoms.TradeStatus.*;
  * without a durable receipt, nor an auto-retry of an external service.
  */
 final class TradeBook {
-    static final int EDITION=7,RECEIPTS=64,TAIL=128,ACCOUNTS=256;
+    static final int EDITION=9,RECEIPTS=64,TAIL=128,ACCOUNTS=256;
     static final String NAME="dragonkingdoms_market.dat";
     private static final String MARK="DragonholdTrade";
     private static final org.slf4j.Logger LOG=com.mojang.logging.LogUtils.getLogger();
@@ -57,9 +57,9 @@ final class TradeBook {
         }
     }
     record Ticket(UUID player,long previous,Receipt receipt,List<Tray.Edit> edits,Stockroom.Shelf shelf,
-                  Case relief,UUID horse,BlockPos bed){
+                  Case relief,UUID horse,BlockPos bed,CompoundTag depot){
         Ticket {
-            if(previous<0||previous>=receipt.id||edits.isEmpty()||edits.size()>Wallet.SIZE||
+            if(depot!=null&&!DepotJournal.validLink(depot)||previous<0||previous>=receipt.id||edits.isEmpty()||edits.size()>Wallet.SIZE||
                 edits.stream().map(Tray.Edit::slot).distinct().count()!=edits.size()||
                 receipt.relief()!=(relief!=null)||(receipt.relief()||receipt.coffer())!=(shelf==null))
                 throw new IllegalArgumentException("Invalid trade ticket");
@@ -75,6 +75,7 @@ final class TradeBook {
         long id(){return receipt.id;}
     }
     final Stockroom stock=new Stockroom();
+    TradeNetwork network=new TradeNetwork();
     final Deque<Receipt> recent=new ArrayDeque<>();
     final List<Ticket> pending=new ArrayList<>();
     // Last transaction known to exist in the saved player, by account.
@@ -177,7 +178,14 @@ final class TradeBook {
         if(held(shelf))return true;
         if(shelf==null||disputed.isEmpty()||shelf.key().keeper()==null)return false;
         var old=Stockroom.legacy(shelf.key().site(),stall,shelf.line());
-        return disputed.values().stream().anyMatch(t->t.shelf!=null&&t.shelf.key().equals(old));
+        var prior=Goods.predecessor(shelf.bin().origin(),shelf.line());
+        for(var t:disputed.values())if(t.shelf!=null){
+            var key=t.shelf.key();
+            if(key.equals(old))return true;
+            if(prior!=null&&t.shelf.line()==prior&&
+                (shelf.key().keeper().equals(key.keeper())||key.equals(Stockroom.legacy(shelf.key().site(),stall,prior))))return true;
+        }
+        return false;
     }
     private TradeStatus quarantine(UUID player,String cause){
         if(frozen.size()<ACCOUNTS){
@@ -198,7 +206,7 @@ final class TradeBook {
         if(!mark.hasUUID("World")||!identity.equals(mark.getUUID("World"))||!mark.contains("Trade",Tag.TAG_LONG))return -1;
         long id=mark.getLong("Trade");return id>0?id:-1;
     }
-    private long marker(ServerPlayer player){return marker(player.getPersistentData().getCompound(Player.PERSISTED_NBT_TAG));}
+    long marker(ServerPlayer player){return marker(player.getPersistentData().getCompound(Player.PERSISTED_NBT_TAG));}
     private void mark(ServerPlayer player,long id){
         var persistent=player.getPersistentData();
         var data=persistent.getCompound(Player.PERSISTED_NBT_TAG);
@@ -208,6 +216,9 @@ final class TradeBook {
     private long head(UUID player){
         for(int i=pending.size()-1;i>=0;i--)if(pending.get(i).player.equals(player))return pending.get(i).id();
         return checkpoint.getOrDefault(player,0L);
+    }
+    boolean current(ServerPlayer p){
+        return !failed&&!frozen.contains(p.getUUID())&&prepared==null&&head(p.getUUID())==marker(p);
     }
     private boolean paid(Court court,Ticket ticket){
         var f=court.law.peek(ticket.player,ticket.receipt.owner);
@@ -228,13 +239,41 @@ final class TradeBook {
     /** Called at entry, before a new menu or payment. Check the entire
      * missing prefix in memory before touching a single live slot. */
     TradeStatus recover(ServerPlayer player,Court court){
+        var f=court.watch.frontier;
+        return recover(player,court,f==null?null:f.deposits);
+    }
+    private static boolean unavailable(Ticket ticket){
+        var item=ticket.shelf==null?null:MarketGoods.product(ticket.shelf.line());
+        return item!=null&&item.optional()&&Delight.item(item)==net.minecraft.world.item.Items.AIR;
+    }
+    private TradeStatus interrupted(UUID id,long saved,TradeStatus state){
+        if(prepared==null)return state;
+        if(state==FROZEN)return quarantine(id,"Unconfirmed depot side of preparation");
+        // The shared preparation slot is not a committed sale. An older
+        // verified player marker and an untouched shop prove that neither
+        // side paid. Keep every preceding paid receipt and depot slip.
+        if((state==UNAVAILABLE||state==SPACE)&&prepared.player.equals(id)&&
+            prepared.horse==null&&prepared.bed==null&&prepared.relief==null&&
+            saved<prepared.id()&&prepared.previous==head(id)&&
+            (saved==checkpoint.getOrDefault(id,0L)||pending.stream().anyMatch(t->t.player.equals(id)&&t.id()==saved))){
+            prepared=null;
+            if(!flush())return FROZEN;
+        }
+        return state;
+    }
+    TradeStatus recover(ServerPlayer player,Court court,DepotJournal depot){
         UUID id=player.getUUID();
         if(failed||frozen.contains(id))return FROZEN;
         if(prepared!=null&&!prepared.player.equals(id))return CHECKPOINT;
         long saved=marker(player);
-        if(checked.contains(id)&&prepared==null)
+        boolean behind=depot!=null&&!depot.settled(player);
+        if(checked.contains(id)&&prepared==null&&!behind)
             return head(id)==saved?OK:quarantine(id,"Live player stamp differs");
         if(saved<checkpoint.getOrDefault(id,0L)||saved>sequence)return quarantine(id,"Missing saved receipt");
+        var tray=new Tray(player);
+        var replay=depot==null?null:depot.new Replay(player,tray);
+        if(replay!=null&&!replay.valid())return interrupted(id,saved,replay.conflict());
+        if(player.containerMenu instanceof Granary.Menu&&(behind||saved!=head(id)||prepared!=null))return MENU;
         boolean changed=false;
         if(prepared!=null){
             Ticket t=prepared;
@@ -246,7 +285,6 @@ final class TradeBook {
         }
         long previous=checkpoint.getOrDefault(id,0L),newStamp=saved;
         boolean found=saved==previous;
-        var tray=new Tray(player);
         var courtActions=new ArrayList<Ticket>();
         Justice simulation=null;
         for(Ticket t:pending)if(t.player.equals(id)){
@@ -254,6 +292,11 @@ final class TradeBook {
             previous=t.id();found|=previous==saved;
             if(previous>saved){
                 if(!externalKnown(player,t))return quarantine(id,"Cannot verify delivered horse or room");
+                if(replay==null&&t.depot!=null&&t.depot.contains("Depot"))return CHECKPOINT;
+                if(replay!=null&&!replay.before(t,identity))return interrupted(id,saved,replay.conflict());
+                // Missing optional goods cannot be handed out as air. Retain
+                // the pending receipt for a future login with its registry.
+                if(unavailable(t))return interrupted(id,saved,UNAVAILABLE);
                 if(!tray.replay(t.edits))return quarantine(id,"Player slots differ from receipt");
                 newStamp=previous;
             }
@@ -266,24 +309,44 @@ final class TradeBook {
             }
         }
         if(!found)return quarantine(id,"Foreign player stamp");
+        if(prepared!=null&&unavailable(prepared))return interrupted(id,saved,UNAVAILABLE);
+        if(replay!=null&&!(player.containerMenu instanceof Granary.Menu)){
+            if(prepared!=null&&!replay.before(prepared,identity))return interrupted(id,saved,replay.conflict());
+            var state=replay.finish(newStamp,identity);
+            if(state!=OK)return interrupted(id,saved,state);
+        }
         if(prepared!=null){
             // This transaction was not committed on either side. Never
             // infer delivery from a matching total alone.
             if(prepared.previous!=previous||!tray.matchesBefore(prepared.edits))return quarantine(id,"Unknown preparation");
-            prepared=null;changed=true;
         }
-        if(newStamp>saved){tray.commit(player);mark(player,newStamp);}
-        for(Ticket t:courtActions){
-            if(!court.law.pay(id,t.receipt.owner,t.relief.paid,court))return quarantine(id,"Cannot apply case");
-            court.dirty();
+        boolean owed=newStamp>saved||behind;
+        boolean restore=owed||replay!=null&&replay.relocated;
+        if(restore&&(!tray.splitDeliveries()||replay!=null&&!replay.fit())){
+            if(owed)return interrupted(id,saved,SPACE);
+            // Only a private rearrangement preceded the unpaid quote. Its
+            // original items are still in the bag, so no delivery is due.
+            restore=false;
         }
+        if(prepared!=null){prepared=null;changed=true;}
         // The loaded marker proves durability of the player side only.
         // Keep a repaired case until the next world save also has it.
         if(saved>checkpoint.getOrDefault(id,0L)&&courtActions.isEmpty()){
             acknowledge(id,saved);changed=true;
         }
         if(observed(player))changed=true;
+        // Publish cancellation before exposing any rearranged slots. If
+        // writing fails, the old quote must still match the player save.
         if(changed&&!flush())return FROZEN;
+        if(restore){
+            tray.commit(player);
+            if(replay!=null)replay.commit();
+            if(newStamp>saved)mark(player,newStamp);
+        }
+        for(Ticket t:courtActions){
+            if(!court.law.pay(id,t.receipt.owner,t.relief.paid,court))return quarantine(id,"Cannot apply case");
+            court.dirty();
+        }
         checked.add(id);return OK;
     }
 
@@ -344,7 +407,9 @@ final class TradeBook {
         recent.addLast(t.receipt);pending.add(t);prepared=null;
     }
     Ticket ticket(ServerPlayer p,Tray tray,Receipt receipt,Stockroom.Shelf shelf,Case relief,UUID horse,BlockPos bed){
-        return new Ticket(p.getUUID(),marker(p),receipt,tray.changes(),shelf,relief,horse,bed);
+        var f=Watch.border(p.serverLevel());
+        return new Ticket(p.getUUID(),marker(p),receipt,tray.changes(),shelf,relief,horse,bed,
+            f==null?null:f.deposits.link(p));
     }
     /** Preparation, external service and promotion execute on the server
      * thread. A service rejection must have had no externally visible effect. */
@@ -353,6 +418,8 @@ final class TradeBook {
         if(ready!=OK)return ready;
         if(!t.player.equals(p.getUUID())||t.previous!=head(t.player)||t.id()!=next()||
             prepared!=null||!tray.matches(p)||!tray.changes().equals(t.edits))return INVENTORY;
+        var f=court.watch.frontier;
+        if(f!=null&&!f.deposits.link(p).equals(t.depot))return INVENTORY;
         if(held(t.shelf,t.receipt.stall)||awaitingHorse(t.player,t.shelf,t.receipt.stall))return FROZEN;
         if(!covered(t))return STOCK;
         if(!TradeArchive.fits(t))return UNSUPPORTED;
@@ -369,6 +436,7 @@ final class TradeBook {
             }
             tray.commit(p);
             mark(p,t.id());
+            if(f!=null)f.deposits.leave(p.getUUID());
             promote(t);
             return flush()?OK:FROZEN;
         }catch(RuntimeException bad){disable(bad);return FROZEN;}

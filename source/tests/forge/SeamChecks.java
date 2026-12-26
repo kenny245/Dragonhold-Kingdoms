@@ -59,7 +59,7 @@ final class SeamChecks {
                 if(!actual.getFluidState().isEmpty())water++;
                 // Ignore only dynamic properties such as age and the leaves distance.
                 String key=type instanceof DoorBlock||type instanceof BedBlock||type instanceof StairBlock||
-                    type instanceof ChestBlock?actual.toString():Registry.BLOCK.getKey(type).toString();
+                    type instanceof ChestBlock?actual.toString():net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(type).toString();
                 if(type instanceof DoorBlock||type instanceof BedBlock)
                     x.verify(expected==actual,"two-part state "+pos+" "+actual);
                 digest.update((pos.asLong()+" "+key+"\n").getBytes(StandardCharsets.UTF_8));
@@ -70,7 +70,7 @@ final class SeamChecks {
             if(p.getX()<minX||p.getX()>=minX+span||p.getZ()<minZ||p.getZ()>=minZ+span)continue;
             var box=(ChestBlockEntity)x.w.getBlockEntity(p);
             var record=box.saveWithFullMetadata();
-            String stamp=box.getTileData().getString("DragonholdDiscovery");
+            String stamp=box.getPersistentData().getString("DragonholdDiscovery");
             x.verify(stamp.equals(mark.key(s))&&record.contains("LootTable"),"chest preserved "+p);
             digest.update((stamp+" "+record.getString("LootTable")+" "+record.getLong("LootTableSeed")+"\n").getBytes(StandardCharsets.UTF_8));
             hosted++;

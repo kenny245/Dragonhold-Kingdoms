@@ -86,6 +86,15 @@ final class Frontier {
         var c=world.getChunkSource().getChunkNow(x>>4,z>>4);
         if(c==null)return null;
         int y=c.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,x,z)+1;
+        // A route through a compact market is at street level. A canopy,
+        // windmill or porch on the same column is not a scout spawn point.
+        var running=Watch.running(world);
+        var site=running==null?null:running.chart.atChunk(x>>4,z>>4);
+        if(site!=null&&MarketLife.borough(site)){
+            int dx=x-site.x(),dz=z-site.z();
+            var col=Blueprint.forSite(site).column(site.dx(dx,-dz),-site.dz(dx,-dz));
+            if(col!=null&&col.margin==0)y=site.y()+1;
+        }
         var p=new BlockPos(x,y,z);
         if(world.getBlockState(p.below()).is(net.minecraft.world.level.block.Blocks.SNOW))p=p.below();
         return Watch.clear(world,p)?p:null;
@@ -335,6 +344,7 @@ final class Frontier {
         if((stamp%100)==0)ledger.setDirty();
         if(world.players().isEmpty()){if(sim.steward.running)buildNext(stamp);return;}
         yards.step(stamp);
+        MarketWorks.step(this,stamp);
         buildings.step(stamp);
         buildNext(stamp);
     }
@@ -422,12 +432,13 @@ final class Frontier {
             if(muster.usable(t,ix))watch.garrison(t.occupier,sentry.role(),slot,a,b);
         }
     }
+    boolean nearWork(Town t){return near(new BlockPos(t.x,t.base,t.z),92);}
     void pulse(){
         field.pulse();
         workers.clear();
         for(Town t:sim.towns){
             if(t.stage<=0){workers.road(t);continue;}
-            if(!t.surveyed||t.made<1||!near(new BlockPos(t.x,t.base,t.z),92))continue;
+            if(!t.surveyed||t.made<1||!nearWork(t))continue;
             Charter plan=Charter.plan(t);
             if(!works.safeCell(t)){
                 if(!t.fallen())guardPosts(t,plan,Charter.base(t),true);
@@ -439,7 +450,8 @@ final class Frontier {
             int ix=0;
             for(var h:plan.homes){
                 if(h.rank()<=t.made&&watch.settleBudget>0&&!watch.court.stopped(t)&&sim.contest(t.id)==null&&
-                   watch.book.repopulate(world,t,site,h.home(),ix))watch.settleBudget--;
+                   watch.markets.room(Justice.FRONTIER+t.id)&&
+                    watch.book.repopulate(world,t,site,h.home(),ix))watch.settleBudget--;
                 ix++;
             }
             int count=watch.book.occupied(t.id);

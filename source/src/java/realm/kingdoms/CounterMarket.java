@@ -23,6 +23,7 @@ final class CounterMarket {
     final Map<UUID,Coffer.Session> drawers=new HashMap<>();
     final Set<UUID> seen=new HashSet<>();
     boolean saved;
+    long supplyTick=Long.MIN_VALUE;
     record Session(TradeView view,BlockPos pos,Counter counter,Policy policy,long until,Tray tray,List<Stockroom.Shelf> shelves,boolean direct){
         boolean inReach(ServerPlayer p){return reachable(p,pos,counter,direct);}
     }
@@ -72,7 +73,7 @@ final class CounterMarket {
         if(!direct&&!Watch.loaded(world,pos,0))return DISTANCE;
         if(c==null||c.merchant()==null)return CLOSED;
         var seller=c.merchant();
-        if(seller instanceof Human h&&(!h.resident()||h.guard()||court.map.residence(h)<0))return CLOSED;
+        if(seller instanceof Human h&&h.freight==0&&(!h.resident()||h.guard()||court.map.residence(h)<0))return CLOSED;
         if(!reachable(p,pos,c,direct)||direct&&!p.hasLineOfSight(seller))return DISTANCE;
         if(direct&&!c.equals(Counters.personal(court,seller)))return CHANGED;
         if(seller.level()!=world||seller.isRemoved()||!seller.isAlive()||
@@ -136,7 +137,7 @@ final class CounterMarket {
         if(book.failed)return new Result(FROZEN,null);
         long turn=book.turn(world);var news=routes(player,turn);
         if(!book.saveOrders())return new Result(FROZEN,null);
-        return new Result(OK,new TradeView(token(),token(),true,0,"","",0,0,0,turn,0,0,0,0,0,OK,0,List.of(),news,List.of()));
+        return new Result(OK,new TradeView(token(),token(),true,0,"","",0,0,0,turn,0,0,0,0,0,OK,0,List.of(),news,List.of(),null));
     }
     private static ItemStack sample(Goods.Line line){
         if(line.item().isEmpty())return ItemStack.EMPTY;
@@ -144,16 +145,25 @@ final class CounterMarket {
         Item item=ForgeRegistries.ITEMS.getValue(ResourceLocation.tryParse(line.item()));
         return item==null?ItemStack.EMPTY:new ItemStack(item);
     }
-    private TradeView.Row row(ServerPlayer p,Counter counter,Policy policy,Profile profile,Tray tray,Stockroom.Shelf shelf,long funds){
+    private TradeView.Row row(ServerPlayer p,Counter counter,Policy policy,Profile profile,Tray tray,Stockroom.Shelf shelf,long funds,RegionalMarkets.Board market){
         var line=shelf.line();var bin=shelf.bin();
         var status=book.held(shelf,counter.stall())||book.awaitingHorse(p.getUUID(),shelf,counter.stall())?FROZEN:policy.permission(line);
         if(status==OK&&line.standing()>profile.score&&line.standing()>0)status=LEVEL;
         if(status==OK&&bin.left()==0)status=STOCK;
         var repair=line.kind()==Goods.Kind.REPAIR?tray.repair():new Tray.Repair(OK,0,0,0,0);
-        var price=Goods.price(line,repair.fee(),profile.discount,policy.tariffBasisPoints(),bin.shortage(),bin.left());
-        int left=book.stock.sellable(shelf.key(),line,bin.left(),price.unit());
+        var product=MarketGoods.product(line);
+        int allowance=bin.left();
+        Goods.Price price;
+        if(product!=null){
+            var town=market.town();
+            int units=market.count(product);
+            int limit=product.lots(town.industry,town.origin,line.bid());
+            allowance=book.stock.allowance(shelf,counter.stall(),limit,book.clock);
+            price=town.quote(product,units,line.bid(),profile.discount,policy.tariffBasisPoints());
+        }else price=Goods.price(line,repair.fee(),profile.discount,policy.tariffBasisPoints(),bin.shortage(),bin.left());
+        int left=book.stock.sellable(shelf.key(),line,allowance,price.unit());
         if(status==OK&&left==0)status=STOCK;
-        if(left!=bin.left()&&line.kind()==Goods.Kind.BUY)
+        if(product==null&&left!=bin.left()&&line.kind()==Goods.Kind.BUY)
             price=Goods.price(line,repair.fee(),profile.discount,policy.tariffBasisPoints(),bin.shortage(),left);
         var item=sample(line);
         int available=line.kind()==Goods.Kind.CHANGE?tray.amount(new ItemStack(Mint.coin(line.from()))):item.isEmpty()?0:tray.amount(item);
@@ -183,33 +193,49 @@ final class CounterMarket {
         var ready=book.recover(p,court);
         if(ready!=OK)return new Result(ready,null);
         var keeperId=counter.merchant().getUUID();
-        // A chart certifies a service, not a transfer of ownership. Only
-        // a rostered household or lease may pass stock to a successor.
-        String post=counter.posting()!=null?"posted/"+keeperId:
-            Scriptorium.profile(counter.merchant())!=null?Life.shop(counter.merchant()):"keeper/"+keeperId;
-        if(!book.admit(keeperId,post,counter.site(),counter.stall(),counter.origin(),counter.services()))return new Result(FROZEN,null);
-        MarketSupply.licence(book,counter);
+        TradeNetwork.Wagon freight=null;
+        if(counter.merchant() instanceof Human carrier&&carrier.freight!=0){
+            var visit=book.network.visits.get(carrier.tradeOrigin);
+            if(visit==null||visit.returning||visit.trip.id!=carrier.freight)return new Result(CLOSED,null);
+            freight=visit.trip;
+        }else{
+            String post=counter.posting()!=null?"posted/"+keeperId:
+                Scriptorium.profile(counter.merchant())!=null?Life.shop(counter.merchant()):"keeper/"+keeperId;
+            if(!book.admit(keeperId,post,counter.site(),counter.stall(),counter.origin(),counter.services()))return new Result(FROZEN,null);
+            MarketSupply.licence(book,counter);
+        }
         var tray=new Tray(p);long funds=tray.total(),turn=book.turn(world);
         var policy=Counters.policy(p,counter.owner());
         var profile=profile(p,counter,court,policy);
         int origin=counter.origin(),site=counter.site(),services=counter.services();
         var shelves=new ArrayList<Stockroom.Shelf>();
         var rows=new ArrayList<TradeView.Row>();
-        for(var line:lines(site,origin,turn)){
+        var market=RegionalMarkets.board(court,book,counter,freight==null);
+        var catalogue=freight==null?market.lines(lines(site,origin,turn),services):
+            List.of(Goods.get(origin,freight.product().id(true)));
+        for(var line:catalogue){
             if(!Goods.offered(line,services,site,origin))continue;
             var offer=book.stock.quote(site,counter.stall(),counter.merchant().getUUID(),origin,line,turn,shortage(counter.site(),counter.owner(),counter.merchant().getUUID()),
                 line.kind()==Goods.Kind.ORDER?distance(origin):0);
-            shelves.add(offer);rows.add(row(p,counter,policy,profile,tray,offer,funds));
+            shelves.add(offer);rows.add(row(p,counter,policy,profile,tray,offer,funds,market));
         }
         var place=court.map.sites.get(site);
         String label=place!=null?place.label():Crown.of(origin).places()[0];
         List<TradeView.Route> news=(services&(FARM|GUILD|INN|BOOKS|Goods.CARTOGRAPHER|Goods.LIBRARIAN|Goods.SCRIBE))!=0?routes(p,turn):List.of();
         if(!book.saveOrders())return new Result(FROZEN,null);
         String keeper=counter.merchant().getName().getString();
+        if(freight!=null)keeper=Life.name(counter.merchant())+" · "+
+            StatusNote.of(StatusNote.Code.CARAVAN_FACTOR).render(!p.getLanguage().startsWith("zh"));
         if(keeper.length()>64)keeper=keeper.substring(0,63)+"…";
-        var report=new TradeView(session,token(),opening,site,label,keeper,counter.owner(),origin,services,turn,funds,tray.excluded(),
-            profile.score,profile.discount,policy.tariffBasisPoints(),message,missing,rows,news,
-            MarketSupply.news(court,book.stock,book.stock.traders.get(keeperId),rows));
+        var shop=book.stock.traders.get(keeperId);
+        // Consignment origin travels in the delivery note. Specialty, wood
+        // species and pricing all use the destination's market profile.
+        if(freight!=null&&(market.town()==null||rows.size()!=1))return new Result(CHANGED,null);
+        var notes=freight==null?MarketSupply.news(court,book,shop,rows):List.of(
+            new TradeView.Freight(rows.get(0).id(),"consigned",origin,shop.count(freight.product().item()),0));
+        var report=new TradeView(session,token(),opening,site,label,keeper,counter.owner(),freight==null?origin:market.town().origin,
+            services,turn,funds,tray.excluded(),profile.score,profile.discount,policy.tariffBasisPoints(),message,missing,
+            rows,news,notes,market.industry());
         open.put(p.getUUID(),new Session(report,pos.immutable(),counter,policy,court.time()+VALID_TICKS,tray,List.copyOf(shelves),direct));
         // Do not interrupt the keeper until a closeable session exists.
         if(direct)Life.face(counter.merchant(),p);
@@ -249,7 +275,10 @@ final class CounterMarket {
         var offer=book.stock.quote(current.site(),current.stall(),current.merchant().getUUID(),current.origin(),line,turn,shortage(current.site(),current.owner(),current.merchant().getUUID()),
             line.kind()==Goods.Kind.ORDER?distance(current.origin()):0);
         var tray=session.tray;
-        var now=row(p,current,policy,profile,tray,offer,tray.total());
+        var market=RegionalMarkets.board(court,book,current,false);
+        var product=MarketGoods.product(line);
+        if(market.industry()!=view.industry()||product!=null&&!market.products().contains(product))return CHANGED;
+        var now=row(p,current,policy,profile,tray,offer,tray.total(),market);
         if(now.reason()!=OK)return now.reason();
         if(!previous.equals(now)||!session.shelves.get(index).equals(offer))return CHANGED;
         if(now.left()<lots||offer.bin().left()<lots)return STOCK;

@@ -53,6 +53,7 @@ public final class Provision {
         }
         var b=storage.find(pos.asLong());
         if(b==null||b.broken||!w.getBlockState(pos).is(Mint.GRANARY.get()))return false;
+        if(!b.merchandise.isEmpty()||storage.inbox.stream().anyMatch(l->l.bay()==b.at))return false;
         for(int i:BAYS)if(storage.at(owner,b,i)>0)return false;
         if(commit){
             storage.destroy(owner,b);
@@ -180,7 +181,11 @@ public final class Provision {
         if(f!=null)f.ledger.harvest.land.apply(f,e.getChunk());
     }
     @SubscribeEvent public static void suspend(ChunkEvent.Unload e){handoff(e,false);}
-    @SubscribeEvent public static void snapshot(ChunkDataEvent.Save e){handoff(e,false);}
+    @SubscribeEvent public static void workReceipts(ChunkDataEvent.Load e){MarketWorks.load(e.getChunk(),e.getData());}
+    @SubscribeEvent public static void snapshot(ChunkDataEvent.Save e){
+        MarketWorks.save(e.getChunk(),e.getData());
+        handoff(e,false);
+    }
     private static void handoff(ChunkEvent e,boolean entering){
         if(!(e.getChunk() instanceof LevelChunk chunk)||!(chunk.getLevel() instanceof ServerLevel w)||
                 !w.getServer().isSameThread())return;
@@ -220,12 +225,13 @@ public final class Provision {
             if(t.fallen())continue;
             int district=Justice.FRONTIER+t.id;
             t.work.bind(markets.get(district),f.sim.turn);
-            boolean occupied=false;
-            for(int cx=(t.x-32)>>4;!occupied&&cx<=((t.x+32)>>4);cx++)
-                for(int cz=(t.z-32)>>4;cz<=((t.z+32)>>4);cz++)
-                    if(f.world.getChunkSource().getChunkNow(cx,cz)!=null){occupied=true;break;}
             t.work.unsafe=f.watch.court.stopped(t)||f.watch.court.response.sealed(district);
-            t.work.present=occupied||t.work.unsafe||f.watch.book.people.at(district).stream().anyMatch(p->p.present);
+            // Loaded chunks alone do not work. Keep one owner while a crew
+            // can start, a carrier is delivering, or a resident is still live.
+            // TownWork.summary fences a same-watch return to the street.
+            boolean active=f.watch.book.people.at(district).stream().anyMatch(p->p.present&&!p.distant);
+            t.work.present=t.work.unsafe||active||f.workers.carrying(t)||
+                t.surveyed&&t.made>=2&&f.nearWork(t)&&Watch.loaded(f.world,new BlockPos(t.x,t.base,t.z),0);
         }
         for(var r:f.sim.realms)if(r.outfarm.commissioned()){
             var bay=r.warehouse.primary();
@@ -310,7 +316,7 @@ public final class Provision {
      * ration for a distant patrol, caravan or army expedition. */
     static boolean dutyRation(Watch w,Human h){
         var f=w.frontier;
-        if(f==null||(!h.guard()&&!h.crew())||h.sortie||h.journey!=0||h.carriage!=0||
+        if(f==null||(!h.guard()&&!h.crew())||h.sortie||h.journey!=0||h.carriage!=0||h.freight!=0||
             h.campaign!=0||h.convoy!=0||h.order.job!=GuardOrder.Job.POST||
             !h.getInventory().canAddItem(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.BREAD)))return false;
         if(h.guard()&&(f.field.away(h)||f.field.detached(h.slot)||h.slot<0&&!h.resident()))return false;

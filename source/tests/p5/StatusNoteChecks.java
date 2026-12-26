@@ -50,6 +50,9 @@ public final class StatusNoteChecks {
             ok(!han(en),"English render leaked Chinese "+code+": "+en);
         }
         ok(codes==StatusNote.Code.values().length-1,"code count");
+        var missing=StatusNote.of(StatusNote.Code.DEPOT_MISSING);
+        ok(missing.server().equals(missing.render(false))&&missing.server().contains("备份")&&
+            missing.render(true).contains("backup"),"missing registry save warning");
 
         // Parameterised prose must carry its runtime values rather than baked-in constants.
         var loyalty=StatusNote.of(StatusNote.Code.SUCCESSION_LOYALTY_LOW,30);

@@ -31,6 +31,8 @@ public final class Watch {
     final Landmarks landmarks;
     final Map<Integer,Human> active=new HashMap<>();
     final Streets streets=new Streets();
+    final MarketLife markets=new MarketLife(this);
+    final Caravans caravans=new Caravans(this);
     private final Map<UUID,Traveller> players=new HashMap<>();
     int playerCursor,postBudget,settleBudget;
     Frontier frontier;
@@ -203,6 +205,7 @@ public final class Watch {
     }
     // Ignore callbacks from an earlier occupant of an active slot.
     boolean retired(LivingEntity body){
+        if(body instanceof Human h&&h.freight!=0)return !caravans.current(h);
         if(body instanceof Human p&&p.crew()&&p.peer!=0)return frontier==null||!frontier.audience.current(p);
         return body instanceof Human r&&r.guard()&&!r.resident()&&active.get(r.slot)!=r;
     }
@@ -226,7 +229,10 @@ public final class Watch {
                     }
                 }
             }
-            if(v instanceof Human human)Life.died(this,human,now);
+            if(v instanceof Human human){
+                if(human.freight!=0)caravans.casualty(human);
+                Life.died(this,human,now);
+            }
             if(frontier!=null)frontier.casualty(v,entry.getValue().getSource());
             else if(Scriptorium.profile(v)!=null)book.death(v,now);
         }
@@ -286,6 +292,7 @@ public final class Watch {
                 u.discard();it.remove();
             }
         }
+        caravans.pulse();
         if(world.players().isEmpty())return;
         book.index.check(world,book);
         if(marked){
@@ -312,6 +319,7 @@ public final class Watch {
                 if(settleBudget<1)break;
                 int home=i++;
                 if(place.districts()&&!nearby(place.at(b.x(),b.floor()+1,b.z()),84))continue;
+                if(!markets.room(place.key()))break;
                 if(book.house(world,place,b,home))settleBudget--;
             }
             i=0;

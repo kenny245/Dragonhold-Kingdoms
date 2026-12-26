@@ -111,6 +111,7 @@ public final class Counters {
     /** Trade follows the registered person. Public services still require
      * their actual facilities. A missing counter never disables a profession. */
     static Counter personal(Court court,LivingEntity seller){
+        if(seller instanceof Human h&&h.freight!=0)return court.watch.caravans.counter(h);
         int key=court.map.residence(seller);
         if(key<0||seller.isBaby()||seller instanceof Villager v&&v.isTrading())return null;
         var w=court.watch;
@@ -121,6 +122,20 @@ public final class Counters {
             var shop=findResident(w,pos);
             if(shop!=null&&shop.site()==key&&shop.merchant()==seller)return shop;
         }
+        // An outdoor stall can be closed, out of reach or not built yet.
+        // Keep a valid household licence, including its workshop and seal.
+        if(key>=Justice.FRONTIER&&w.frontier!=null){
+            var town=w.frontier.sim.town(key-Justice.FRONTIER);
+            if(town!=null&&town.layout==2&&town.surveyed&&!town.fallen()){
+                var plan=Charter.plan(town);
+                int slot=(ResidentIndex.slot(seller)-512)%8;
+                if(slot>=0&&slot<plan.homes.size()&&plan.homes.get(slot).rank()<=town.made){
+                    var home=plan.homes.get(slot).home();
+                    var desk=local(w,town,Charter.base(town),home,slot,town.made>=6?WORKSHOP:0,true,null);
+                    if(desk!=null&&desk.merchant()==seller)return desk;
+                }
+            }
+        }
         int role=Scriptorium.trade(Scriptorium.profile(seller).getProfession());
         if(role==0)return null;
         if(seller instanceof Human h&&h.person!=null&&h.person.workplace>0&&w.frontier!=null){
@@ -130,6 +145,7 @@ public final class Counters {
                     &&works.plots.usable(o))role|=o.kind==Works.Kind.SMITH?SMITH:o.kind==Works.Kind.MARKET?FARM:0;
         }
         int owner=key==0?0:place.house(),origin=owner;
+        if(key>0&&key<Justice.FRONTIER)for(var site:w.chart.sites)if(site.key()==key){origin=site.house();break;}
         if(key>=Justice.FRONTIER){
             var town=w.frontier==null?null:w.frontier.sim.town(key-Justice.FRONTIER);
             if(town==null||town.fallen()||court.stopped(town))return null;
@@ -172,6 +188,8 @@ public final class Counters {
         return seller==null?Goods.profession(home.job()):Scriptorium.trade(Scriptorium.profile(seller).getProfession());
     }
     private static Counter fixed(Watch w,Site site,BlockPos pos){
+        var district=w.court.map.sites.get(site.key());
+        int ruler=district==null?site.house():district.house();
         var plan=Blueprint.forSite(site);
         if(plan.city==null){
             // Keep the original stall and stock key in pre-district worlds.
@@ -194,7 +212,7 @@ public final class Counters {
                 if(site.house()==Crown.MARKET&&bed.job().equals("fisherman"))services|=FARM;
                 if(site.house()==Crown.MARKET&&bed.job().equals("cartographer"))services|=JEWEL;
                 if(services==0)return null;
-                return new Counter(site.key(),i,site.house(),site.house(),services,member,null,null,0);
+                return new Counter(site.key(),i,site.house(),ruler,services,member,null,null,0);
             }
             return null;
         }
@@ -205,6 +223,7 @@ public final class Counters {
             if(!intact)return null;
             var stand=mark.feet(site);
             var owner=standReady(w,stand)?staff(w,site,plan.city,mark):null;
+            if(!MarketLife.trading(w,mark,stand,owner))owner=null;
             var guest=plan.city.first("guest");var pad=plan.city.first("paddock");
             int capability=service(mark.profile());
             if(site.type()==0&&w.frontier!=null){
@@ -213,7 +232,7 @@ public final class Counters {
                 if(capability==INN&&permits.finished(site.house(),2))capability|=EXCHANGE|BOOKS;
             }
             capability|=occupation(owner,plan.city.homes.get(plan.city.trader(mark)));
-            return new Counter(site.key(),stall(mark),site.house(),site.house(),capability,owner,
+            return new Counter(site.key(),stall(mark),site.house(),ruler,capability,owner,
                 guest==null?null:guest.block(site),pad==null?null:pad.feet(site),site.variant());
         }
         return null;
@@ -248,7 +267,7 @@ public final class Counters {
         if(h.person==null||h.person.site<3||h.person.site>=Justice.FRONTIER)return null;
         for(var site:w.chart.sites)if(site.key()==h.person.site&&site.districts()){
             var plan=CityPlan.of(site);
-            for(var mark:plan.shops)if(mark.phase()==0&&mark.profile().equals("inn")){
+            for(var mark:plan.shops)if(mark.phase()==0&&!MarketLife.outdoor(mark)&&mark.profile().equals("inn")){
                 int i=plan.trader(mark);
                 if(i>=0&&h.getUUID().equals(w.book.tenant(site,i)))return plan.lots.get(i).feet(site);
             }
@@ -302,7 +321,7 @@ public final class Counters {
         var point=shop.point();var stand=point.feet(site);
         boolean ready=standReady(w,stand);
         int services=service(point.profile())|(t.made>=6?WORKSHOP:0);
-        return local(w,t,site,plan.homes.get(shop.slot()).home(),shop.slot(),services,ready);
+        return local(w,t,site,plan.homes.get(shop.slot()).home(),shop.slot(),services,ready,point);
     }
     private static Counter township(Watch w,Expanse.Town t,BlockPos pos){
         var site=Charter.base(t);var plan=Charter.plan(t);
@@ -313,14 +332,15 @@ public final class Counters {
             if(entry.rank()>t.made||!job(site,b).equals(pos))continue;
             if(!workplace(w,site,b))return null;
             int services=t.made>=6?WORKSHOP:0;
-            return local(w,t,site,b,i,services,true);
+            return local(w,t,site,b,i,services,true,null);
         }
         return null;
     }
     /** A household desk and a public stall run by the same keeper draw on the same stock. */
-    private static Counter local(Watch w,Expanse.Town t,Site site,Blueprint.Bed home,int slot,int services,boolean ready){
+    private static Counter local(Watch w,Expanse.Town t,Site site,Blueprint.Bed home,int slot,int services,boolean ready,CityPlan.Point stall){
         LivingEntity keeper=ready&&workplace(w,site,home)&&!w.court.stopped(t)?
                 keeper(w,Justice.FRONTIER+t.id,w.book.household(t.id,slot)):null;
+        if(stall!=null&&!MarketLife.trading(w,stall,stall.feet(site),keeper))keeper=null;
         if(keeper!=null&&t.layout!=0){
             var job=keeper.getBrain().getMemory(MemoryModuleType.JOB_SITE).orElse(null);
             if(job==null||job.dimension()!=w.world.dimension()||

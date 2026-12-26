@@ -21,7 +21,7 @@ final class DiscoveryChecks {
     private static void require(boolean ok,String why){if(!ok)throw new AssertionError(why);}
     private static LootTable table(ServerLevel w,int h,String tier){
         var id=ResourceLocation.tryParse("dragonkingdoms:discovery/"+h+"/"+tier);
-        var t=w.getServer().getLootTables().get(id);
+        var t=w.getServer().getLootData().getLootTable(id);
         require(t!=LootTable.EMPTY,"installed table "+id);
         return t;
     }
@@ -52,7 +52,7 @@ final class DiscoveryChecks {
             .mapToInt(d->d.getItem().getCount()).sum()==1,"one keepsake on break");
         w.setBlock(unopened,Blocks.CHEST.defaultBlockState(),2);
         var own=(ChestBlockEntity)w.getBlockEntity(unopened);
-        require(own.isEmpty()&&!own.getTileData().contains("DragonholdDiscovery"),"empty personal replacement");
+        require(own.isEmpty()&&!own.getPersistentData().contains("DragonholdDiscovery"),"empty personal replacement");
         say("LOOT-01 transferred="+transfers+" one opened and one unopened break, one named drop, replacement private");
     }
 
@@ -79,8 +79,8 @@ final class DiscoveryChecks {
             var bag=new HashMap<Item,Integer>();
             for(int j=0;j<tables.size();j++){
                 var origin=Vec3.atCenterOf(points.get(j).at());
-                var c=new LootContext.Builder(w).withRandom(random).withParameter(LootContextParams.ORIGIN,origin).create(LootContextParamSets.CHEST);
-                var result=tables.get(j).getRandomItems(c);
+                var c=new LootParams.Builder(w).withParameter(LootContextParams.ORIGIN,origin).create(LootContextParamSets.CHEST);
+                var result=tables.get(j).getRandomItems(c,random.nextLong());
                 require(!result.isEmpty(),"empty discovery "+points.get(j));
                 int named=0;
                 for(var s:result){

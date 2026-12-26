@@ -4,7 +4,7 @@ import java.util.*;
 import java.nio.file.*;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.*;
-import net.minecraft.network.chat.TextComponent;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.*;
 import net.minecraft.world.item.enchantment.Enchantments;
 import net.minecraft.world.level.block.*;
@@ -36,13 +36,13 @@ final class TradeWorld {
             expect(coin.getMaxStackSize()==64&&Mint.standard(coin)&&Mint.metal(coin)==m,"registered coin");
             expect(coin.getTags().findAny().isEmpty(),"no material tag on minted coin");
             for(var recipe:s.w.getRecipeManager().getRecipes()){
-                expect(!recipe.getResultItem().is(coin.getItem()),"no recipe mints a coin");
+                expect(!recipe.getResultItem(s.w.registryAccess()).is(coin.getItem()),"no recipe mints a coin");
                 for(var ingredient:recipe.getIngredients())expect(!ingredient.test(coin),"no ingredient accepts a coin");
             }
-            coin.setHoverName(new TextComponent("seal"));
+            coin.setHoverName(Component.literal("seal"));
             expect(!Mint.standard(coin),"renamed coins are not currency");
         }
-        expect(!Mint.standard(new ItemStack(Items.COPPER_INGOT).setHoverName(new TextComponent("铜币"))),"renamed ingot");
+        expect(!Mint.standard(new ItemStack(Items.COPPER_INGOT).setHoverName(Component.literal("铜币"))),"renamed ingot");
         var samples=new HashSet<Item>();
         var pos=new BlockPos(3,Scenario.Y,3);
         for(int h=1;h<=7;h++)for(int style=0;style<=1;style++){
@@ -83,7 +83,7 @@ final class TradeWorld {
                 p.inventoryMenu.getCarried().getCount()==63,"offhand, armour & cursor");
         }
         clear();p.inventoryMenu.setCarried(ItemStack.EMPTY);
-        var pick=new ItemStack(Items.IRON_PICKAXE).setHoverName(new TextComponent("Forge"));
+        var pick=new ItemStack(Items.IRON_PICKAXE).setHoverName(Component.literal("Forge"));
         pick.setDamageValue(43);pick.enchant(Enchantments.BLOCK_EFFICIENCY,2);
         pick.getOrCreateTag().putInt("TenderTest",37);
         var pristine=pick.copy();pristine.setDamageValue(0);
@@ -94,7 +94,7 @@ final class TradeWorld {
         expect(ItemStack.matches(pristine,at(0))&&new Tray(p).total()==90,"enchantment name and custom data kept");
         expect(new Tray(p).repair().status()==UNDAMAGED,"reject pristine repair");
         expect(new Tray(p).take(new ItemStack(Items.IRON_PICKAXE),1)==GOODS,"named tool not accepted in plain order");
-        clear();put(0,new ItemStack(Mint.GOLD.get()).setHoverName(new TextComponent("Coin")));
+        clear();put(0,new ItemStack(Mint.GOLD.get()).setHoverName(Component.literal("Coin")));
         expect(new Tray(p).pay(1)==ODD&&new Tray(p).total()==0,"excluded marked coins");
         clear();put(0,new ItemStack(Mint.COPPER.get(),64));put(1,new ItemStack(Mint.COPPER.get(),36));
         var purse=new Tray(p);

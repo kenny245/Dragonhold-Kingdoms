@@ -46,8 +46,11 @@ public record StatusNote(Code code,int a,int b,int c,int d,String legacy) {
         DELAY_HEIGHT_DIFF, DELAY_SLOPE, DELAY_WATER_WIDE, DELAY_FOUNDATION_HIGH,
         DELAY_DEEP_WATER, DELAY_NO_GROUND, DELAY_PRIVATE_PLOT,
         ROAD_DRAGON, ROAD_OBSTRUCTED, ROAD_PRIVATE, ROAD_UNCERTAIN, ROAD_TERRAIN, ROAD_UNLOADED,
+        MINING, TIMBER_MASONRY, AGRICULTURE, FISHERY_RIVER, FRONTIER_GARRISON, DEPOT_CORE, DEPOT_MINERALS, DEPOT_TIMBER, DEPOT_MASONRY, DEPOT_FOOD, DEPOT_KITCHEN, MARKET_FREIGHT, MARKET_DELAY, MARKET_LOCAL, MARKET_DEMAND,
+        CARAVAN_TRAVEL, CARAVAN_SELL, CARAVAN_RETURN, CARAVAN_FACTOR, CARAVAN_PORTER, STALL_TRADING, SQUARE_VISIT,
         // Legacy fallback solely for unknown persisted text from pre-1.3.9 saves
-        LEGACY_TEXT
+        LEGACY_TEXT,
+        MARKET_CONSIGNED, DEPOT_PENDING, DEPOT_MISSING
     }
 
     /** Personal reputation rank transmitted over the :accord channel. */
@@ -206,6 +209,31 @@ public record StatusNote(Code code,int a,int b,int c,int d,String legacy) {
             case ROAD_UNCERTAIN->"道路"+Expanse.UNCERTAIN_REASON;
             case ROAD_TERRAIN->"路段地形受阻";
             case ROAD_UNLOADED->"待路段加载";
+            case MINING->"矿镇";
+            case TIMBER_MASONRY->"林石建材镇";
+            case AGRICULTURE->"粮仓农镇";
+            case FISHERY_RIVER->"渔港镇";
+            case FRONTIER_GARRISON->"边境军镇";
+            case DEPOT_CORE->"粮草与基材";
+            case DEPOT_MINERALS->"矿石与原料";
+            case DEPOT_TIMBER->"原木与木板";
+            case DEPOT_MASONRY->"砖石与工料";
+            case DEPOT_FOOD->"农产与熟食";
+            case DEPOT_KITCHEN->"农夫乐事食材与菜肴";
+            case MARKET_FREIGHT->"商队将送达 "+a+" 件货物，还需 "+b+" 轮";
+            case MARKET_DELAY->"商队正等候道路恢复通行";
+            case MARKET_CONSIGNED->"商队代售 · 余 "+a+" 件";
+            case DEPOT_MISSING->"物品模组未加载，交割已暂缓。存盘可能清空缺失物品，请保留卸载前的完整备份。";
+            case DEPOT_PENDING->"已暂存 "+a+" 件。存档确认后可调拨，此前可在原仓取回。";
+            case MARKET_LOCAL->"本地特产";
+            case MARKET_DEMAND->"本地紧缺";
+            case CARAVAN_TRAVEL->"我在押送这批货，到市集再开箱。";
+            case CARAVAN_SELL->"这批货刚从邻镇运来，可以看看货单。";
+            case CARAVAN_RETURN->"货款已经交清，我们正在返程。";
+            case CARAVAN_FACTOR->"游商";
+            case CARAVAN_PORTER->"脚夫";
+            case STALL_TRADING->"今天轮到我看摊，傍晚就收市。";
+            case SQUARE_VISIT->"我正要去广场和邻居碰面。";
             case LEGACY_TEXT->legacy==null?"":legacy;
         };
     }
@@ -320,6 +348,33 @@ public record StatusNote(Code code,int a,int b,int c,int d,String legacy) {
             case ROAD_UNCERTAIN->english?"Road record incomplete":"路段记录不全";
             case ROAD_TERRAIN->english?"Terrain blocks road":"前方地势太陡，修路暂停";
             case ROAD_UNLOADED->english?"Visit road to continue":"靠近路段后继续铺路";
+            case MINING->english?"Mining town":"矿镇";
+            case TIMBER_MASONRY->english?"Timber and stone":"林石建材镇";
+            case AGRICULTURE->english?"Farming town":"粮仓农镇";
+            case FISHERY_RIVER->english?"Fishing port":"渔港镇";
+            case FRONTIER_GARRISON->english?"Garrison town":"边境军镇";
+            case DEPOT_CORE->english?"Staples":"粮草与基材";
+            case DEPOT_MINERALS->english?"Ores and supplies":"矿石与原料";
+            case DEPOT_TIMBER->english?"Logs and planks":"原木与木板";
+            case DEPOT_MASONRY->english?"Masonry and fittings":"砖石与工料";
+            case DEPOT_FOOD->english?"Produce and meals":"农产与熟食";
+            case DEPOT_KITCHEN->english?"Farmer's Delight pantry":"农夫乐事食材与菜肴";
+            case MARKET_FREIGHT->english?"Caravan bringing "+a+" items in "+b+" watches":"商队将送达 "+a+" 件货物，还需 "+b+" 轮";
+            case MARKET_DELAY->english?"Caravan waiting for a clear road":"商队正等候道路恢复通行";
+            case DEPOT_MISSING->english?"Item mod missing. Transfer paused. Saving may erase missing items. Keep a full backup from before removal.":
+                "物品模组未加载，交割已暂缓。存盘可能清空缺失物品，请保留卸载前的完整备份。";
+            case DEPOT_PENDING->english?a+" items pending. You may reclaim them here until the next confirmed save.":
+                "已暂存 "+a+" 件。存档确认后可调拨，此前可在原仓取回。";
+            case MARKET_CONSIGNED->english?"Consignment · "+a+" remaining":"商队代售 · 余 "+a+" 件";
+            case MARKET_LOCAL->english?"Local specialty":"本地特产";
+            case MARKET_DEMAND->english?"Local demand":"本地紧缺";
+            case CARAVAN_TRAVEL->english?"I am guarding this load. We trade at the next market.":"我在押送这批货，到市集再开箱。";
+            case CARAVAN_SELL->english?"This load just arrived from a nearby town. Have a look.":"这批货刚从邻镇运来，可以看看货单。";
+            case CARAVAN_RETURN->english?"The accounts are settled. We are heading home.":"货款已经交清，我们正在返程。";
+            case CARAVAN_FACTOR->english?"Traveling merchant":"游商";
+            case CARAVAN_PORTER->english?"Porter":"脚夫";
+            case STALL_TRADING->english?"I am tending the stall until dusk.":"今天轮到我看摊，傍晚就收市。";
+            case SQUARE_VISIT->english?"I am meeting the neighbours in the square.":"我正要去广场和邻居碰面。";
             case LEGACY_TEXT->legacy==null?"":legacy;
         };
     }
