@@ -35,6 +35,58 @@ final class Warehouse {
         Bay(){}
         Bay(int site,long at){this.site=site;this.at=at;}
     }
+    // A pending donation occupies space, but only its sender can take it back.
+    // Its receipt and the public bins are saved in the same frontier snapshot.
+    record Parcel(long id,long bay,UUID sender,int kind,int count){}
+    final List<Parcel> inbox=new ArrayList<>();
+    int incoming(int kind){
+        if(kind>ROCK||inbox.isEmpty())return 0;
+        int n=0;
+        for(var lot:inbox)if(lot.kind==kind)n+=lot.count;
+        return n;
+    }
+    int waiting(Bay bay,int kind,UUID sender){
+        if(inbox.isEmpty())return 0;
+        int n=0;
+        for(var lot:inbox)if(lot.bay==bay.at&&lot.kind==kind&&(sender==null||sender.equals(lot.sender)))n+=lot.count;
+        return n;
+    }
+    void stage(Stores owner,Bay bay,UUID sender,long id,int kind,int delta){
+        if(id<=0||sender==null||delta==0||bay.broken||!bays.contains(bay)||
+            delta>room(owner,bay,kind)||-delta>waiting(bay,kind,sender))throw new IllegalStateException("Invalid deposit");
+        int units=delta;
+        if(delta>0)inbox.add(new Parcel(id,bay.at,sender,kind,delta));
+        else for(var it=inbox.listIterator();it.hasNext()&&delta<0;){
+            var lot=it.next();
+            if(lot.bay!=bay.at||lot.kind!=kind||!sender.equals(lot.sender))continue;
+            if(lot.count+delta>0)it.set(new Parcel(lot.id,lot.bay,sender,kind,lot.count+delta));
+            else it.remove();
+            delta+=lot.count;
+        }
+        owner.record("#"+id+" @"+bay.at+" "+label(kind)+" "+(units>0?"… +":"↩ ")+units);
+    }
+    boolean release(Stores owner,Map<UUID,Long> confirmed){
+        boolean changed=false;
+        for(var it=inbox.iterator();it.hasNext();){
+            var lot=it.next();
+            if(confirmed.getOrDefault(lot.sender,0L)<lot.id)continue;
+            var bay=find(lot.bay);
+            // A destroyed depot cannot spawn an unverified stack. Preserve the
+            // receipt until the surviving network has room for the shipment.
+            if(bay.broken){
+                bay=null;
+                for(var candidate:bays)if(!candidate.broken&&(lot.kind<=ROCK||room(owner,candidate,lot.kind)>=lot.count)){
+                    bay=candidate;break;
+                }
+                if(bay==null)continue;
+            }
+            it.remove();
+            if(put(owner,bay,lot.kind,lot.count,"#"+lot.id+" @"+lot.bay)!=lot.count)
+                throw new IllegalStateException("Missing space for confirmed deposit");
+            changed=true;
+        }
+        return changed;
+    }
     final List<Bay> bays=new ArrayList<>();
     final Set<Long> mills=new LinkedHashSet<>();
     final Set<Long> endowed=new LinkedHashSet<>();
@@ -87,7 +139,7 @@ final class Warehouse {
     }
     int room(Stores owner,Bay bay,int item){
         if(bay.broken||item==4||!bays.contains(bay))return 0;
-        return item<=ROCK?owner.room(item):capacity(item)-bay.raw(item);
+        return item<=ROCK?owner.room(item):capacity(item)-bay.raw(item)-waiting(bay,item,null);
     }
     void collected(Bay source,int[] units){
         if(source!=primary())for(int i=BREAD;i<=ROCK;i++)source.bins[i]-=units[i-1];
@@ -248,6 +300,7 @@ final class Warehouse {
         var donorOwners=new ArrayList<Stores>();
         for(var s:network)for(var b:s.warehouse.bays){
             if(b.broken||locked.test(b.at))continue;
+            if(s.warehouse.waiting(b,WHEAT,null)>0)continue;
             if(s.warehouse.isMillBay(b)){millBays.add(b);millOwners.add(s);}
             else if(b.bins[WHEAT]>0){donors.add(b);donorOwners.add(s);}
         }
@@ -289,7 +342,7 @@ final class Warehouse {
         }
         return changed;
     }
-    private static List<Stores> kingdomNodes(Expanse sim){
+    static List<Stores> kingdomNodes(Expanse sim){
         var nodes=new ArrayList<Stores>();
         nodes.add(sim.realms[0]);
         for(var t:sim.towns)if(t.occupier==0&&!t.fallen()&&t.stage>=1&&!t.awaitingSite()&&(t.made>=2||t.lord!=0))
@@ -396,7 +449,8 @@ final class Warehouse {
             int donor=0;
             for(int i=0;i<bays.size();i++){
                 var dst=bays.get(i);
-                int need=floor+(i<extra?1:0)-dst.raw(id);
+                int need=Math.min(floor+(i<extra?1:0)-dst.raw(id),
+                    owners.get(i).warehouse.room(owners.get(i),dst,id));
                 if(need<1||need==1&&dst.raw(id)>0)continue;
                 while(need>0&&donor<bays.size()){
                     var src=bays.get(donor);
@@ -440,6 +494,15 @@ final class Warehouse {
                 int n=bay.bins[item];
                 if(n<0||n>capacity(item)||bay.broken&&n!=0)return false;
             }
+        }
+        if(inbox==null)return false;
+        long last=0;
+        for(var lot:inbox){
+            if(lot==null||lot.id<=last||lot.sender==null||lot.kind<=0||lot.kind==4||lot.kind>=SLOTS||
+                lot.count<=0||lot.count>capacity(lot.kind))return false;
+            var bay=find(lot.bay);
+            if(bay==null||!bay.broken&&room(owner,bay,lot.kind)<0)return false;
+            last=lot.id;
         }
         var root=primary();
         if(root!=null)for(int i=BREAD;i<=ROCK;i++)if(root.bins[i]!=0||at(owner,root,i)<0)return false;

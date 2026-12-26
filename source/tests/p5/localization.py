@@ -6,7 +6,7 @@
 3. Rejects raw Chinese switch labels in the three client status screens.
 """
 from pathlib import Path
-import os,re,sys
+import json,os,re,sys
 root=Path(__file__).resolve().parents[2]
 sys.path.insert(0,str(root/'tests'))
 from quiet import QA,ROOT,CLASSPATH,J17,compile_to,run
@@ -45,3 +45,11 @@ for name in ('Council.java','Standing.java','FrontierBook.java'):
     assert not raw,f'{name} still matches raw Chinese labels: {raw[:3]}'
     assert not re.search(r'default\s*->\s*(?:s|reason|label|text)\s*;',text),f'{name} has a passthrough default'
 print('PASS typed status localization: all codes bilingual, no client raw-Chinese switch')
+
+from build import VERSION
+for locale in ('zh_cn','en_us'):
+    strings=json.loads((ROOT/'src/resources/assets/dragonkingdoms/lang'/(locale+'.json')).read_text(encoding='utf8'))
+    for key in ('atlas.district.square','atlas.landmark.well','atlas.delivery.supply','market.factor','market.porter'):
+        assert strings.get('dragonkingdoms.'+key,'').strip(),(locale,key)
+    assert VERSION in strings['dragonkingdoms.codex.subtitle'],locale
+print('PASS market points, caravan roles and codex version in both languages')

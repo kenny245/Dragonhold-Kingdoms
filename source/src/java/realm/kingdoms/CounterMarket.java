@@ -23,6 +23,7 @@ final class CounterMarket {
     final Map<UUID,Coffer.Session> drawers=new HashMap<>();
     final Set<UUID> seen=new HashSet<>();
     boolean saved;
+    long supplyTick=Long.MIN_VALUE;
     record Session(TradeView view,BlockPos pos,Counter counter,Policy policy,long until,Tray tray,List<Stockroom.Shelf> shelves,boolean direct){
         boolean inReach(ServerPlayer p){return reachable(p,pos,counter,direct);}
     }
@@ -157,7 +158,7 @@ final class CounterMarket {
             var town=market.town();
             int units=market.count(product);
             int limit=product.lots(town.industry,town.origin,line.bid());
-            allowance=Math.max(0,limit-(line.limit()-bin.left()));
+            allowance=book.stock.allowance(shelf,counter.stall(),limit,book.clock);
             price=town.quote(product,units,line.bid(),profile.discount,policy.tariffBasisPoints());
         }else price=Goods.price(line,repair.fee(),profile.discount,policy.tariffBasisPoints(),bin.shortage(),bin.left());
         int left=book.stock.sellable(shelf.key(),line,allowance,price.unit());
@@ -226,9 +227,15 @@ final class CounterMarket {
         if(freight!=null)keeper=Life.name(counter.merchant())+" · "+
             StatusNote.of(StatusNote.Code.CARAVAN_FACTOR).render(!p.getLanguage().startsWith("zh"));
         if(keeper.length()>64)keeper=keeper.substring(0,63)+"…";
-        var report=new TradeView(session,token(),opening,site,label,keeper,counter.owner(),origin,services,turn,funds,tray.excluded(),
-            profile.score,profile.discount,policy.tariffBasisPoints(),message,missing,rows,news,
-            MarketSupply.news(court,book,book.stock.traders.get(keeperId),rows),market.industry());
+        var shop=book.stock.traders.get(keeperId);
+        // Consignment origin travels in the delivery note. Specialty, wood
+        // species and pricing all use the destination's market profile.
+        if(freight!=null&&(market.town()==null||rows.size()!=1))return new Result(CHANGED,null);
+        var notes=freight==null?MarketSupply.news(court,book,shop,rows):List.of(
+            new TradeView.Freight(rows.get(0).id(),"consigned",origin,shop.count(freight.product().item()),0));
+        var report=new TradeView(session,token(),opening,site,label,keeper,counter.owner(),freight==null?origin:market.town().origin,
+            services,turn,funds,tray.excluded(),profile.score,profile.discount,policy.tariffBasisPoints(),message,missing,
+            rows,news,notes,market.industry());
         open.put(p.getUUID(),new Session(report,pos.immutable(),counter,policy,court.time()+VALID_TICKS,tray,List.copyOf(shelves),direct));
         // Do not interrupt the keeper until a closeable session exists.
         if(direct)Life.face(counter.merchant(),p);

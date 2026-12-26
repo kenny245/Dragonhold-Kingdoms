@@ -26,7 +26,7 @@ jobs:
         run: |
           echo "JAVA_HOME=$JAVA_HOME_17_X64" >> "$GITHUB_ENV"
           echo "$JAVA_HOME_17_X64/bin" >> "$GITHUB_PATH"
-      - run: python3 -B -u ci_prepare.py
+      - run: python3 -B -u ci_prepare.py --market-fixtures
       - run: python3 -B tests/p5/bindings.py
       - run: python3 -B tests/p5/localization.py
       - run: python3 -B tests/p5/cities.py
@@ -38,7 +38,16 @@ jobs:
       - run: python3 -B tests/p5/supply.py
       - run: python3 -B tests/p5/hotfix1310.py --jvm-only
       - run: python3 -B tests/economy.py
-      - run: python3 -B tests/p5/markets.py
+      - name: Market recovery, old saves, optional registry and actual AI
+        run: |
+          python3 -B tests/p5/markets.py \
+            --old .build/market-fixtures/DragonholdKingdoms-1.3.9-forge-1.20.1.jar \
+            --prior .build/market-fixtures/DragonholdKingdoms-1.3.10-forge-1.20.1.jar \
+            --delight .build/market-fixtures/FarmersDelight-1.20.1-1.3.4.jar
+      - name: Public stacks, agricultural work and durable handover
+        run: |
+          python3 -B tests/quiet.py crownStores
+          python3 -B tests/quiet.py reuse crownHarvest
       - run: python3 -B tests/rules.py
       - run: python3 -B tests/p5/fiscal.py 120 600 2
       - run: python3 -B tests/p5/issue22_runtime.py --production

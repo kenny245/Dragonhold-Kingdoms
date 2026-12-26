@@ -33,9 +33,9 @@ The output is `.build/DragonholdKingdoms-1.4.0-forge-1.20.1.jar`. The root check
 
 ## 静态检查 / Static checks
 
-普通回归不需要个人存档或旧版 JAR。拓境账本 25、司法账本 2、商业账本 8。拓境志协议 20，大陆图志协议 7，商铺通道 9、声望通道 7、王廷通道 4、对话通道 4、营建通道 5、民政通道 4、军务通道 4，私人交接账本写入第 2 版并兼容读取第 1 版。
+普通回归不需要个人存档或旧版 JAR。拓境账本 26、司法账本 2、商业账本 9。拓境志协议 20，大陆图志协议 7，商铺通道 10、声望通道 7、王廷通道 4、对话通道 4、营建通道 5、民政通道 4、军务通道 4，私人交接账本写入第 2 版并兼容读取第 1 版。
 
-The regular suite needs no old binaries or player saves. 1.4.0 uses frontier ledger 25, justice ledger 2, commercial ledger 8, frontier protocol 20, map protocol 7, shop protocol 9, accord protocol 7, royal protocol 4, parley protocol 4, build protocol 5, civic protocol 4 and military protocol 4. The handover journal reads editions 1 and 2 and writes edition 2. Match the client and server builds.
+The regular suite needs no old binaries or player saves. 1.4.0 uses frontier ledger 26, justice ledger 2, commercial ledger 9, frontier protocol 20, map protocol 7, shop protocol 10, accord protocol 7, royal protocol 4, parley protocol 4, build protocol 5, civic protocol 4 and military protocol 4. The handover journal reads editions 1 and 2 and writes edition 2. Match the client and server builds.
 
 ```powershell
 python -B tests/links.py
@@ -69,9 +69,9 @@ python -B tests/quiet.py reuse crownStores
 
 ## 市集回归 / Market checks
 
-在独立 Forge 实例运行 `python -B tests/p5/markets.py`。传入 `--delight` 和 `--old` 可复验农夫乐事和 1.3.9 存档升级。图形验证使用 [Windows 私有桌面测试](../docs/dev/MARKET-LIFE-1.4.0.md)。合并门禁见 [check.yml](../.github/workflows/check.yml)。
+在独立 Forge 实例运行 `python -B tests/p5/markets.py`。传入 `--delight` 可验证农夫乐事安装、卸载和重装。`--old` 与 `--prior` 分别使用 1.3.9 和 1.3.10 的正式 JAR 写出旧档并复验升级。图形验证使用 [Windows 私有桌面测试](../docs/dev/MARKET-LIFE-1.4.0.md)。合并门禁见 [check.yml](../.github/workflows/check.yml)。
 
-Run `python -B tests/p5/markets.py` with an isolated Forge setup. Optional `--delight` and `--old` arguments accept a Farmer's Delight JAR and the 1.3.9 release JAR. The optional Windows client probe uses a private desktop.
+Run `python -B tests/p5/markets.py` with an isolated Forge setup. Use `--delight` to test Farmer's Delight installation, removal and reinstallation. The `--old` and `--prior` options take the official 1.3.9 and 1.3.10 release JARs as save writers. The optional Windows client probe uses a private desktop.
 
 ## 旧世界工具 / World upgrade kit
 

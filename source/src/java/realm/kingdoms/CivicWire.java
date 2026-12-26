@@ -110,7 +110,7 @@ public final class CivicWire {
     private static String role(LivingEntity v){
         if(v.isBaby())return "dragonkingdoms.talk.child";
         if(v instanceof Human r&&r.guard())return "dragonkingdoms.talk.guard."+r.duty();
-        if(v instanceof Human p&&p.crew())return "dragonkingdoms.talk.pioneer."+p.role();
+        if(v instanceof Human p&&p.crew())return p.crewKey();
         var profile=Scriptorium.profile(v);
         if(profile!=null)return "entity.minecraft.villager."+BuiltInRegistries.VILLAGER_PROFESSION.getKey(profile.getProfession()).getPath();
         return "dragonkingdoms.talk.resident";

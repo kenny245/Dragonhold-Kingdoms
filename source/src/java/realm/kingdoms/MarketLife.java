@@ -13,7 +13,8 @@ import static realm.kingdoms.Temper.Act.*;
  * not a second entity, employment record or inventory. */
 final class MarketLife {
     record Config(int fullRadius,int sleepRadius,int distanceTicks,int summaryTicks,int pathBudget,
-                  int village,int keep,int[] frontier,int activeCaravans,int open,int close,int[] noon,int[] evening){}
+                  int village,int keep,int[] frontier,int activeCaravans,int open,int close,int[] noon,int[] evening,
+                  int[] morningWork,int[] afternoonWork){}
     static final Config RULES=load();
     private static Config load(){
         try(var r=new InputStreamReader(Objects.requireNonNull(MarketLife.class.getResourceAsStream(
@@ -22,10 +23,14 @@ final class MarketLife {
             if(c.fullRadius<80||c.sleepRadius>112||c.sleepRadius<=c.fullRadius||
                 c.distanceTicks<1||c.distanceTicks>40||c.summaryTicks<c.distanceTicks||c.summaryTicks>200||
                 c.village<16||c.keep<14||c.frontier.length!=7||c.activeCaravans<1||c.activeCaravans>8||
-                c.pathBudget<1||c.pathBudget>12||c.open>=c.close||c.noon.length!=2||c.evening.length!=2)
+                c.pathBudget<1||c.pathBudget>12||c.open>=c.close||c.noon.length!=2||c.evening.length!=2||
+                !shifts(c.morningWork,c.open,c.noon[0])||!shifts(c.afternoonWork,c.noon[1],c.close))
                 throw new IllegalArgumentException("Invalid market schedule");
             return c;
         }catch(IOException e){throw new UncheckedIOException(e);}
+    }
+    private static boolean shifts(int[] times,int from,int until){
+        return times!=null&&times.length==3&&from<=times[0]&&times[0]<times[1]&&times[1]<times[2]&&times[2]<=until;
     }
     private final Watch w;
     MarketLife(Watch w){this.w=w;}
@@ -87,8 +92,10 @@ final class MarketLife {
             visits.add(s.at(6*k,1,-1));visits.add(s.at(6*k,1,1));
         }
         // Keep a clear path through the inn door and through the middle of the square.
-        var inn=List.of(s.at(5,1,-17),s.at(6,1,-18),s.at(7,1,-15),s.at(4,1,-11),s.at(8,1,-11));
-        return new Square(s,rank,List.copyOf(booths),List.copyOf(visits),inn);
+        return new Square(s,rank,List.copyOf(booths),List.copyOf(visits),inn(s));
+    }
+    static List<BlockPos> inn(Site s){
+        return List.of(s.at(6,1,-17),s.at(6,1,-18),s.at(7,1,-15),s.at(4,1,-11),s.at(8,1,-11));
     }
     int cap(int site){
         if(site>=Justice.FRONTIER){
@@ -120,9 +127,19 @@ final class MarketLife {
         }
         return null;
     }
+    boolean stallAt(Human h,BlockPos point){
+        var square=h.person==null?null:square(h.person.site);
+        if(square!=null)for(var stall:square.stalls)if(stall.feet.equals(point))return true;
+        return false;
+    }
     boolean onDuty(Human h){
         if(h.person==null||!hours(w))return false;
         var sq=square(h.person.site);return sq!=null&&post(sq,h)!=null;
+    }
+    boolean selling(Human h){
+        if(h.person==null||!hours(w))return false;
+        var sq=square(h.person.site);var stall=sq==null?null:post(sq,h);
+        return stall!=null&&stall.feet.distToCenterSqr(h.position())<=6.25;
     }
     private static boolean window(int t,int[] interval){return t>=interval[0]&&t<interval[1];}
     boolean schedule(Human h,long now){
@@ -137,6 +154,18 @@ final class MarketLife {
         if(post!=null&&hours(w)&&!h.isBaby()&&Streets.floor(w.world,post.feet)&&
             Watch.loaded(w.world,post.desk,1)&&!w.world.isEmptyBlock(post.desk)&&!w.court.response.unsafe(post.feet)){
             day.set(w,h,WORK,now);
+            // Keep the opening and lunch rush staffed. Alternate the two
+            // halves of the street for morning and afternoon production.
+            int team=sq.stalls.indexOf(post)&1;
+            boolean shift=time>=RULES.morningWork[team]&&time<RULES.morningWork[team+1]||
+                time>=RULES.afternoonWork[1-team]&&time<RULES.afternoonWork[2-team];
+            var book=Commerce.existing(w.world);
+            var shop=book==null?null:book.stock.traders.get(h.getUUID());
+            boolean pickup=shop!=null&&shop.crate!=null&&shop.crate.depot()!=0;
+            if(shift||pickup){
+                if(post.feet.equals(day.spot))day.stop(w,h);
+                if(MarketSupply.work(w,h)||shift&&Provision.work(w.world,h))return true;
+            }
             if(post.feet.distToCenterSqr(h.position())<=.65){
                 h.getNavigation().stop();day.retries=0;
                 w.streets.reserve(h,post.feet,now);

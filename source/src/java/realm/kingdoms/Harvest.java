@@ -295,9 +295,9 @@ final class Harvest {
         if(l.step==TAKE){
             show(v,null,"去粮仓领小麦");
             var a=Granary.at(f,pos);
-            if(a==null||a.owner()!=owner||a.count(WHEAT)<3){ovens.remove(l.station);l.reset();return false;}
+            if(a==null||a.owner()!=owner||a.store().available(owner,a.bay(),WHEAT)<3){ovens.remove(l.station);l.reset();return false;}
             if(!approach(f,v,l,pos))return true;
-            int count=Math.min(4,a.count(WHEAT)/3)*3;
+            int count=Math.min(4,a.store().available(owner,a.bay(),WHEAT)/3)*3;
             l.goods[WHEAT]+=a.store().take(owner,a.bay(),WHEAT,count,l.note(v)+" 领料",false);
             l.step=BAKE;l.aim(BlockPos.of(l.station));
             return carry(v,l,"送麦到加工台");
@@ -359,7 +359,7 @@ final class Harvest {
             int seed=Fields.seed(b.crop);
             if(l.goods[seed]==0){
                 var a=Granary.at(f,BlockPos.of(l.source));
-                if(a!=null&&a.owner()==owner&&a.bay().site==l.site&&a.open()&&a.count(seed)>0){
+                if(a!=null&&a.owner()==owner&&a.bay().site==l.site&&a.open()&&a.store().available(owner,a.bay(),seed)>0){
                     show(v,null,"去公仓领种");
                     if(!approach(f,v,l,a.pos()))return true;
                     l.goods[seed]=a.store().take(owner,a.bay(),seed,1,l.note(v)+" 领种",false);

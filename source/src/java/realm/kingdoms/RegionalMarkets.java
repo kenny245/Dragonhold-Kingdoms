@@ -30,14 +30,7 @@ final class RegionalMarkets {
             industry=profile(origin,site%3);
             hands=site%3==0?24:site%3==1?14:11;
             for(var s:c.watch.chart.sites)if(s.key()==site&&MarketLife.borough(s)){
-                // The unvisited charter has a finite roster. After first arrival
-                // count actual adult workers, excluding hired-out and farm crews.
-                hands=CityPlan.of(s).homes.size();
-                if((c.watch.book.visited()&(1L<<site))!=0){
-                    hands=0;
-                    for(var p:c.watch.book.people.at(site))if(p.living()&&p.adult<=c.time()&&
-                        p.dutyUntil<=c.time()&&p.sentUntil<=c.time()&&!p.source.startsWith("outfarm/"))hands++;
-                }
+                hands=c.watch.book.marketHands(s,c.time());
                 break;
             }
         }else{
@@ -99,13 +92,14 @@ final class RegionalMarkets {
             var lines=new ArrayList<Goods.Line>();
             // Preserve public orders and services. A product has only one
             // local bid/ask pair even when its profession and stall overlap.
-            var covered=new HashSet<String>();
-            for(var p:products)if((p.services()&services)!=0)covered.add(p.item());
-            for(var line:old)if(line.kind()==Goods.Kind.ORDER||!covered.contains(line.item()))lines.add(line);
+            if(town==null)return List.copyOf(old);
+            for(var line:old)if(line.kind()==Goods.Kind.ORDER||!BY_ITEM.containsKey(line.item())||!products.contains(BY_ITEM.get(line.item())))lines.add(line);
             for(boolean local:new boolean[]{true,false})for(var p:products){
-                if(!covered.contains(p.item())||town.local(p)!=local)continue;
-                lines.add(LINES.get(p.id(true)));
-                lines.add(LINES.get(p.id(false)));
+                if(town.local(p)!=local)continue;
+                for(boolean retail:new boolean[]{true,false}){
+                    var line=LINES.get(p.id(retail));
+                    if(Goods.offered(line,services,town.site,town.origin))lines.add(line);
+                }
             }
             return lines;
         }
@@ -173,16 +167,48 @@ final class RegionalMarkets {
             net.counter(stock,t,shop,goods,totals.get(t.site));
             shop.stocked=true;
         }
+        var busy=net.busy();
+        boolean demand=net.wagons.size()<24&&hasDemand(open,busy,goods,totals);
         int sent=0;
         for(int i=0;i<open.size();i++){
             var t=open.get(Math.floorMod(i+turn/4,open.size()));
             if(c.watch.frontier!=null)order(c.watch.frontier,b,t,goods,turn);
-            if(sent>=3||(t.site+turn)%4!=0||net.serving(t.site))continue;
-            var neighbours=open.stream().filter(to->to!=t&&!net.serving(to.site)&&permitted(c,t,to))
-                .sorted(Comparator.comparingLong(t::distance)).limit(6).toList();
+            if(!demand||sent>=3||(t.site+turn)%4!=0||busy.contains(t))continue;
+            var neighbours=nearest(c,t,open,busy);
             var route=net.best(stock,t,neighbours,goods,totals,h->taxable(c,t,h));
-            if(net.depart(stock,route,turn)!=null)sent++;
+            if(net.depart(stock,route,turn)!=null){
+                sent++;busy.add(t);busy.add(route.to());
+            }
         }
+    }
+    // A saturated district still contributes to the six-neighbour radius.
+    // Skip searches only when no free desk in the whole market needs a lot.
+    private static boolean hasDemand(List<Town> open,Set<Town> busy,List<Product> goods,
+                                     Map<Integer,Map<String,Integer>> totals){
+        for(var t:open)if(!busy.contains(t)){
+            var counts=totals.get(t.site);
+            for(var p:goods)if(t.target(p)-counts.getOrDefault(p.item(),0)>=p.lot())return true;
+        }
+        return false;
+    }
+    // Input is in site order. Stable insertion preserves the original tie
+    // break without allocating and sorting every permitted pair each watch.
+    static List<Town> nearest(Court c,Town t,List<Town> open,Set<Town> busy){
+        var selected=new ArrayList<Town>(6);
+        long[] distances=new long[6];
+        for(var to:open){
+            if(to==t||busy.contains(to))continue;
+            long d=t.distance(to);
+            int i=selected.size();
+            if(i==6&&d>=distances[5]||!permitted(c,t,to))continue;
+            if(i<6)selected.add(to);
+            else i--;
+            while(i>0&&distances[i-1]>d){
+                distances[i]=distances[i-1];selected.set(i,selected.get(i-1));i--;
+            }
+            distances[i]=d;selected.set(i,to);
+        }
+        return selected;
     }
     private static void order(Frontier f,TradeBook b,Town t,List<Product> goods,long turn){
         var ledger=f.ledger;

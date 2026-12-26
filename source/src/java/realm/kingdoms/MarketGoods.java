@@ -34,6 +34,7 @@ public final class MarketGoods {
                     default->FARM|INN|FARMER|GUILD;
                 };
                 case MINERALS->switch(role){
+                    case "fuel"->FLETCHER|SMITH|TOOLSMITH|ARMORER|WEAPONSMITH|WORKSHOP|GUILD;
                     case "hide"->LEATHERWORKER|BUTCHER|STABLE|GUILD;
                     case "wool"->SHEPHERD|FLETCHER|GUILD;
                     default->SMITH|ARMORER|TOOLSMITH|WEAPONSMITH|GUILD|

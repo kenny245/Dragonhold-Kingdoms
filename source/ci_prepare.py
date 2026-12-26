@@ -76,3 +76,17 @@ profile['arguments']['jvm']+=['-cp','${classpath}']
 if mc=='1.20.1':
     profile['arguments']['jvm']=[s.replace('jna-5.10.0.jar,jna-platform-5.10.0.jar','jna-5.12.1.jar,jna-platform-5.12.1.jar') for s in profile['arguments']['jvm']]
 (b.INST/(b.ID+'.json')).write_text(json.dumps(profile))
+
+# The previous releases and optional registry are read-only GameTest inputs,
+# separate from the mod classpath, the game installation and uploaded jars.
+if '--market-fixtures' in sys.argv:
+    fixtures=b.CACHE/'market-fixtures'
+    base='https://github.com/kenny245/Dragonhold-Kingdoms/releases/download/'
+    for version,digest in [('1.3.9','bbe7b105d7468043cc5c3c15fb1b7ccb66ca6cecba942b4b69f29634f86677a7'),
+                           ('1.3.10','cda747d498a1f6a22e3e374a2361a36e5c96331097c629fa0e740d38cc36b0aa')]:
+        name=f'DragonholdKingdoms-{version}-forge-1.20.1.jar'
+        checked(fixtures/name,[f'{base}v{version}/{name}'],digest)
+    name='FarmersDelight-1.20.1-1.3.4.jar'
+    checked(fixtures/name,['https://cdn.modrinth.com/data/R2OftAxM/versions/SiIpcZzM/'+name],
+            '34f03eb671ea1ca579b00c98e4541404cb96d1a292014aed9cc5eb45ad8afbce')
+    print('Verified both v7 writers and optional Farmer’s Delight registry')

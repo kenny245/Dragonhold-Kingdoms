@@ -49,7 +49,8 @@ public record StatusNote(Code code,int a,int b,int c,int d,String legacy) {
         MINING, TIMBER_MASONRY, AGRICULTURE, FISHERY_RIVER, FRONTIER_GARRISON, DEPOT_CORE, DEPOT_MINERALS, DEPOT_TIMBER, DEPOT_MASONRY, DEPOT_FOOD, DEPOT_KITCHEN, MARKET_FREIGHT, MARKET_DELAY, MARKET_LOCAL, MARKET_DEMAND,
         CARAVAN_TRAVEL, CARAVAN_SELL, CARAVAN_RETURN, CARAVAN_FACTOR, CARAVAN_PORTER, STALL_TRADING, SQUARE_VISIT,
         // Legacy fallback solely for unknown persisted text from pre-1.3.9 saves
-        LEGACY_TEXT
+        LEGACY_TEXT,
+        MARKET_CONSIGNED, DEPOT_PENDING
     }
 
     /** Personal reputation rank transmitted over the :accord channel. */
@@ -221,6 +222,8 @@ public record StatusNote(Code code,int a,int b,int c,int d,String legacy) {
             case DEPOT_KITCHEN->"农夫乐事食材与菜肴";
             case MARKET_FREIGHT->"商队将送达 "+a+" 件货物，还需 "+b+" 轮";
             case MARKET_DELAY->"商队正等候道路恢复通行";
+            case MARKET_CONSIGNED->"商队代售 · 余 "+a+" 件";
+            case DEPOT_PENDING->"已暂存 "+a+" 件。存档确认后可调拨，此前可在原仓取回。";
             case MARKET_LOCAL->"本地特产";
             case MARKET_DEMAND->"本地紧缺";
             case CARAVAN_TRAVEL->"我在押送这批货，到市集再开箱。";
@@ -357,6 +360,9 @@ public record StatusNote(Code code,int a,int b,int c,int d,String legacy) {
             case DEPOT_KITCHEN->english?"Farmer's Delight pantry":"农夫乐事食材与菜肴";
             case MARKET_FREIGHT->english?"Caravan bringing "+a+" items in "+b+" watches":"商队将送达 "+a+" 件货物，还需 "+b+" 轮";
             case MARKET_DELAY->english?"Caravan waiting for a clear road":"商队正等候道路恢复通行";
+            case DEPOT_PENDING->english?a+" items pending. You may reclaim them here until the next confirmed save.":
+                "已暂存 "+a+" 件。存档确认后可调拨，此前可在原仓取回。";
+            case MARKET_CONSIGNED->english?"Consignment · "+a+" remaining":"商队代售 · 余 "+a+" 件";
             case MARKET_LOCAL->english?"Local specialty":"本地特产";
             case MARKET_DEMAND->english?"Local demand":"本地紧缺";
             case CARAVAN_TRAVEL->english?"I am guarding this load. We trade at the next market.":"我在押送这批货，到市集再开箱。";

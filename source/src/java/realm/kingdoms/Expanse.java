@@ -9,7 +9,7 @@ public final class Expanse {
     public static final int OPEN=0,DRAGON=1,OBSTRUCTED=2,PRIVATE=3,ALARM=4,SIEGE=5,CREW=6,TERRAIN=7,UNLOADED=8,INVALID_WORK=9,UNCERTAIN=10;
     public static final String UNCERTAIN_REASON="保护记录不足，暂无法核实";
     public static final int PERIOD=1200, DAY=20, FIRST_EDITION=2,
-        GOVERNMENT_EDITION=20, ARMY_EDITION=21, EDITION=25;
+        GOVERNMENT_EDITION=20, ARMY_EDITION=21, EDITION=26;
     public static final String[] RANK={"移民队","营地","农庄","工坊","村镇","关寨","城堡"};
     public static final String[] WORK={"移民抵达","设营","垦田","建工坊","筑民居","修城防","建城堡"};
     public static final String[] SEASONS={"播种季","盛夏","丰收季","霜降季"};
@@ -196,7 +196,7 @@ public final class Expanse {
             if(receipts.size()>=24)receipts.remove(0);
             receipts.add(++serial+" "+reason);
         }
-        public boolean empty(){return grain==0&&wood==0&&stone==0&&treasury==0&&reserved.isEmpty();}
+        public boolean empty(){return grain==0&&wood==0&&stone==0&&treasury==0&&reserved.isEmpty()&&warehouse.inbox.isEmpty();}
         public String balance(){return "粮 "+grain+"  木 "+wood+"  石 "+stone+"  金 "+treasury;}
         public int amount(int role){
             return switch(role){case 1->grain;case 2->wood;case 3->stone;default->treasury;};
@@ -330,7 +330,7 @@ public final class Expanse {
             return 0;
         }
         int room(int role){
-            return switch(role){case 1->GRAIN_CAP;case 2->WOOD_CAP;case 3->STONE_CAP;default->GOLD_CAP;}-physical(role);
+            return switch(role){case 1->GRAIN_CAP;case 2->WOOD_CAP;case 3->STONE_CAP;default->GOLD_CAP;}-physical(role)-warehouse.incoming(role);
         }
         void receive(int role,int amount){
             if(role<1||role>4||amount>room(role)||amount< -amount(role))throw new IllegalStateException("Invalid balance");

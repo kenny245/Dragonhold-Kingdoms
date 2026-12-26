@@ -28,6 +28,10 @@ final class Ledger extends SavedData {
     // Signed high-water marks per district. Only a read-back acknowledgement
     // may release the escrow in the separately committed market archive.
     final Map<Integer,Integer> improved=new TreeMap<>();
+    final CompoundTag workReceipts=new CompoundTag();
+    // Session-only. Each completed batch is checked against loaded chunks
+    // once per restart, never rescanned for every nearby player.
+    final Map<Integer,Integer> checkedWorks=new HashMap<>();
     UUID exchange;
     final Map<Integer,Long> applied=new TreeMap<>(),confirmed=new TreeMap<>();
     private long[] acknowledgements(){
@@ -100,9 +104,11 @@ final class Ledger extends SavedData {
             for(var p:a.getAsJsonArray("periods"))BookIO.object(p,"first","reigns","events");
         }
     }
-    private static void stock(com.google.gson.JsonObject store){
+    private static void stock(com.google.gson.JsonObject store,int edition){
         var sheet=BookIO.object(store,"serial","warehouse","receipts","reserved","collection");
         var warehouse=BookIO.object(sheet.get("warehouse"),"bays","mills");
+        if(edition>=26)for(var lot:BookIO.object(warehouse,"inbox").getAsJsonArray("inbox"))
+            BookIO.object(lot,"id","bay","sender","kind","count");
         for(var b:warehouse.getAsJsonArray("bays"))BookIO.object(b,"at","site","bins","broken");
     }
     private static void military(com.google.gson.JsonObject raw){
@@ -146,6 +152,10 @@ final class Ledger extends SavedData {
                     throw new IllegalStateException("Invalid market improvement");
             }
         }
+        if(n.contains("WorkReceipts")){
+            BookIO.require(n,Tag.TAG_COMPOUND,"WorkReceipts");
+            data.workReceipts.merge(n.getCompound("WorkReceipts"));
+        }
         BookIO.require(n,Tag.TAG_BYTE_ARRAY,"History");
         if(n.contains("SupplyFormat")){
             BookIO.require(n,Tag.TAG_INT,"SupplyFormat");
@@ -175,7 +185,7 @@ final class Ledger extends SavedData {
         for(var r:raw.getAsJsonArray("realms")){
             var realm=BookIO.object(r,"id","grain","wood","stone","men","home","launches","treasury");
             if(n.contains("SupplyFormat")){
-                stock(realm);
+                stock(realm,raw.get("edition").getAsInt());
                 BookIO.object(realm.get("outfarm"),"crew","active","district","x","z","toX","toZ","growth","planted",
                     "seeds","wheat","loaves","wood","rock","trees","stone","initialTrees","initialStone","mill","last",
                     "journey","arrival","foodAboard","woodAboard","rockAboard","due","cut","baked","eaten","received","logs","blocks");
@@ -249,7 +259,7 @@ final class Ledger extends SavedData {
             if(edition>=8){
                 BookIO.object(t,"seal");
                 var local=BookIO.object(t.get("local"),"grain","wood","stone","treasury");
-                if(n.contains("SupplyFormat"))stock(local);
+                if(n.contains("SupplyFormat"))stock(local,edition);
             }
             if(edition>=9){
                 var accounts=BookIO.object(t.get("accounts"),"rate","next","owed","exempt","notice");
@@ -397,6 +407,7 @@ final class Ledger extends SavedData {
         n.putByteArray("History",history.getBytes(StandardCharsets.UTF_8));
         if(!improved.isEmpty())n.putIntArray("MarketWorks",improved.entrySet().stream()
             .mapToInt(e->(e.getKey()<<6)|e.getValue()).toArray());
+        if(!workReceipts.isEmpty())n.put("WorkReceipts",workReceipts.copy());
         if(exchange!=null){
             n.putUUID("Exchange",exchange);n.putLongArray("MarketReceipts",acknowledgements());
         }

@@ -26,8 +26,18 @@ public final class Goods {
             default->0;
         };
     }
+    // Old professions keep precisely the direction they offered in this
+    // country. Only the regional line can quote the fungible article now.
+    static Line predecessor(int origin,Line line){
+        if(!line.id.startsWith("ask_")&&!line.id.startsWith("bid_"))return null;
+        return TABLE.get(origin).get((line.bid()?"sell_":"buy_")+line.item);
+    }
+    public static int services(Line line,int origin){
+        var prior=predecessor(origin,line);
+        return prior!=null&&CURRENT.get(origin).contains(prior)?line.services|prior.services:line.services;
+    }
     static boolean offered(Line line,int services,int site,int origin){
-        return (line.services()&services)!=0&&(line.kind()!=Kind.ORDER||site==origin*3);
+        return (services(line,origin)&services)!=0&&(line.kind()!=Kind.ORDER||site==origin*3);
     }
     public enum Kind { BUY, SELL, ORDER, REPAIR, REST, HORSE, CHANGE }
     static final String LAMP="dragonkingdoms:iron_chandelier";

@@ -473,6 +473,13 @@ final class Labour {
         u.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
         w.levelEvent(2001,pos,Block.getId(state));return goods[job]>0;
     }
+    boolean carrying(Town t){
+        for(var lot:t.loads)if(lot.pending()){
+            var actor=gang.get(gangKey(t.id,lot.job+1));
+            if(actor!=null&&actor.isAlive()&&!actor.isRemoved()&&actor.assignment==lot)return true;
+        }
+        return false;
+    }
     void collect(Town t,Charter plan){
         if(w.isNight()||!f.sim.canCollect(t))return;
         Site base=Charter.base(t);

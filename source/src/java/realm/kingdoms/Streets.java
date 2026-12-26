@@ -136,7 +136,7 @@ final class Streets {
             if(!Watch.loaded(w.world,point,5)||w.court.response.unsafe(point))continue;
             var occupied=seats.get(point);
             if(occupied!=null&&occupied.until>now&&!occupied.id.equals(h.getUUID()))continue;
-            if(stroll&&origin.distSqr(point)<9)continue;
+            if(stroll&&(origin.distSqr(point)<9||MarketLife.door(w,point)||w.markets.stallAt(h,point)))continue;
             if(!stroll&&reach==0){
                 // A one-block approximation can leave a stallholder outside
                 // survival reach across the counter. Walk to the marked cell.

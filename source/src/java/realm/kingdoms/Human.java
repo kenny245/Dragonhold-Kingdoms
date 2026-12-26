@@ -31,7 +31,7 @@ import net.minecraftforge.fml.DistExecutor;
 
 /** One registered entity. Switching duty never replaces the body. */
 public final class Human extends HumanBase implements Uniform {
-    private static final int WATCH=512, CREW=1024;
+    private static final int WATCH=512, CREW=1024, FREIGHT=2048, FACTOR=4096;
     People.Person person;
     long ticket;
     String source;
@@ -420,6 +420,18 @@ public final class Human extends HumanBase implements Uniform {
     private String dispatch="";
     String assignmentText(){return dispatch;}
     public int role(){return crew()?(entityData.get(COLORS)>>4)&7:-1;}
+    void caravanRole(boolean leader){
+        factor=leader;
+        entityData.set(COLORS,(entityData.get(COLORS)&~FACTOR)|FREIGHT|(leader?FACTOR:0));
+    }
+    public String crewKey(){
+        int flags=entityData.get(COLORS);
+        return (flags&FREIGHT)==0?"dragonkingdoms.talk.pioneer."+role():
+            (flags&FACTOR)!=0?"dragonkingdoms.market.factor":"dragonkingdoms.market.porter";
+    }
+    String crewTitle(){
+        return freight==0?ROLES[role()]:StatusNote.of(factor?StatusNote.Code.CARAVAN_FACTOR:StatusNote.Code.CARAVAN_PORTER).server();
+    }
     void hire(int crown,int profession,int id,BlockPos spawn){
         entityData.set(COLORS,CREW|crown|(profession<<4));
         project=id;

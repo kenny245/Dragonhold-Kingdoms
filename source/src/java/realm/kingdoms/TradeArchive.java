@@ -68,7 +68,8 @@ final class TradeArchive {
         Case relief=bool(in)?new Case(in.readInt(),in.readLong(),in.readLong()):null;
         UUID horse=bool(in)?uuid(in):null;
         BlockPos bed=bool(in)?BlockPos.of(in.readLong()):null;
-        return new Ticket(player,previous,r,List.copyOf(edits),shelf,relief,horse,bed);
+        CompoundTag depot=version>=9&&bool(in)?NbtIo.read(in,budget):null;
+        return new Ticket(player,previous,r,List.copyOf(edits),shelf,relief,horse,bed,depot);
     }
     private static void ticket(DataOutputStream out,Ticket t)throws IOException{
         uuid(out,t.player());out.writeLong(t.previous());receipt(out,t.receipt());out.writeInt(t.edits().size());
@@ -83,6 +84,7 @@ final class TradeArchive {
         }
         out.writeBoolean(t.horse()!=null);if(t.horse()!=null)uuid(out,t.horse());
         out.writeBoolean(t.bed()!=null);if(t.bed()!=null)out.writeLong(t.bed().asLong());
+        out.writeBoolean(t.depot()!=null);if(t.depot()!=null)NbtIo.write(t.depot(),out);
     }
     static boolean fits(Ticket t){
         try{

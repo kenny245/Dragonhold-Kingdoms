@@ -27,6 +27,7 @@
     {"slot": 25, "item": "leather", "group": "MINERALS", "lot": 3, "value": 19, "target": 6, "industry": "FRONTIER_GARRISON", "yield": 3, "role": "hide", "source": "RANCH", "inputs": {"wheat": 3}},
     {"slot": 26, "item": "white_wool", "group": "MINERALS", "lot": 6, "value": 12, "target": 6, "industry": "FRONTIER_GARRISON", "yield": 6, "role": "wool", "source": "RANCH", "inputs": {"wheat": 2}},
     {"slot": 27, "item": "string", "group": "MINERALS", "lot": 4, "value": 9, "target": 6, "industry": "FRONTIER_GARRISON", "yield": 4, "role": "wool", "inputs": {"white_wool": 1}},
+    {"slot": 28, "item": "charcoal", "group": "MINERALS", "lot": 3, "value": 11, "target": 4, "industry": "TIMBER_MASONRY", "yield": 3, "role": "fuel", "inputs": {"oak_log": 4}},
     {"slot": 29, "item": "oak_planks", "group": "TIMBER", "lot": 8, "value": 9, "target": 6, "industry": "TIMBER_MASONRY", "yield": 8, "role": "plank", "inputs": {"oak_log": 2}},
     {"slot": 30, "item": "spruce_log", "group": "TIMBER", "lot": 4, "value": 14, "target": 6, "industry": "TIMBER_MASONRY", "yield": 4, "role": "log", "source": "GROVE"},
     {"slot": 31, "item": "spruce_planks", "group": "TIMBER", "lot": 8, "value": 9, "target": 6, "industry": "TIMBER_MASONRY", "yield": 8, "role": "plank", "inputs": {"spruce_log": 2}},

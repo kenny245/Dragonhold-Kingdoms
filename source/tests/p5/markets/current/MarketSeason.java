@@ -50,6 +50,16 @@ final class MarketSeason {
                 resumes++;
             }
         }
+        var towns=new ArrayList<>(b.network.towns.values());
+        towns.sort(Comparator.comparingInt(t->t.site));
+        var busy=b.network.busy();
+        for(var t:towns){
+            ok(busy.contains(t)==b.network.serving(t.site),"busy carrier index");
+            var expected=towns.stream().filter(to->to!=t&&!busy.contains(to)&&
+                (t.owner==to.owner||w.frontier.sim.permitted(t.owner,to.owner,true)))
+                .sorted(Comparator.comparingLong(t::distance)).limit(6).toList();
+            ok(RegionalMarkets.nearest(c,t,towns,busy).equals(expected),"stable nearest-six, including ties");
+        }
         ok(b.network.towns.size()==14&&midpoint>0&&b.network.delivered>midpoint&&items.size()>=3,"continued regional sales");
         System.out.println("CHECK 100 market days, 14 towns, "+resumes+" reloads, "+b.network.delivered+
             " deliveries ("+midpoint+" by day 50), "+items.size()+" goods, constant "+before+" copper");

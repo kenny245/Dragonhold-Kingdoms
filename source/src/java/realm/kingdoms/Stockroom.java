@@ -243,14 +243,43 @@ final class Stockroom {
         long travel=((long)distance+119)/120;
         return Math.max(120,2*travel+40);
     }
+    // Convert the unexpired predecessor by actual items. Never mutate the
+    // archived key: a prepared legacy sale must still settle on that shelf.
+    private Bin carry(int site,int stall,UUID keeper,int origin,Line line,long turn){
+        var old=Goods.predecessor(origin,line);
+        if(old==null||keeper==null)return null;
+        var prior=personal.getOrDefault(keeper,Map.of()).get(origin+"/"+old.id());
+        if(prior==null)prior=bins.get(legacy(site,stall,old));
+        if(prior==null||prior.origin!=origin||turn>=prior.due)return null;
+        int left=Math.min(line.limit(),prior.left*old.count()/line.count());
+        return new Bin(origin,left,prior.opened,prior.due,prior.shortage);
+    }
+    int allowance(Shelf shelf,int stall,int limit,long turn){
+        var key=shelf.key;var line=shelf.line();
+        var shop=traders.get(key.keeper);
+        if(shop!=null&&shop.post.startsWith("caravan/"))return shelf.bin.left;
+        var prior=carry(key.site,stall,key.keeper,shelf.bin.origin,line,turn);
+        int start=prior==null?line.limit():prior.left;
+        return Math.min(shelf.bin.left,Math.max(0,limit-(start-shelf.bin.left)));
+    }
     Shelf quote(int site,int stall,UUID keeper,int origin,Line line,long turn,boolean shortage,int distance){
         if(turn<0||turn>=Long.MAX_VALUE/2||stall<0||line!=Goods.get(origin,line.id()))throw new IllegalArgumentException("Quote inputs");
         Key old=legacy(site,stall,line);
         Key key=line.kind()==Kind.ORDER?old:new Key(site,PERSONAL,line.id(),keeper);
+        var shop=traders.get(keeper);
+        if(shop!=null&&shop.post.startsWith("caravan/")&&MarketGoods.product(line)!=null){
+            // The visit owns one physical consignment, never a cross-trip
+            // household quota. Closing it empties the till and the shelf.
+            long start=turn-turn%PERIOD;
+            int n=shop.site==site&&line.kind()==Kind.BUY?Math.min(line.limit(),shop.count(line.item())/line.count()):0;
+            return new Shelf(key,new Bin(origin,n,start,start+PERIOD,shortage));
+        }
         // A keeper's first sale inherits the old remainder at this desk. Never
         // debit that shared snapshot again. The same keeper cannot reset by moving.
         Bin bin=key.keeper==null?bins.get(key):personal.getOrDefault(key.keeper,Map.of()).get(origin+"/"+key.id);
         if(bin==null&&key.keeper!=null)bin=bins.get(old);
+        var prior=carry(site,stall,keeper,origin,line,turn);
+        if(prior!=null&&(bin==null||turn>=bin.due||bin.left>prior.left))bin=prior;
         if(bin!=null&&bin.origin!=origin)throw new IllegalStateException("Merchandise origin changed");
         if(bin!=null&&turn<bin.due){
             if(line.kind()==Kind.BUY&&line.food()&&bin.shortage!=shortage)

@@ -14,6 +14,8 @@ final class Tray {
     private final int selected;
     private int missing;
     int missing(){return missing;}
+    ItemStack slot(int i){return after[i];}
+    void slot(int i,ItemStack value){after[i]=value;}
     record Edit(int slot,CompoundTag before,CompoundTag after) {
         Edit {
             if(slot<0||slot>=Wallet.SIZE||before.equals(after))throw new IllegalArgumentException("Invalid slot change");

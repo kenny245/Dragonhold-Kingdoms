@@ -21,14 +21,10 @@ final class StreetLifeChecks {
     private final CityPlan plan;
     private final List<Human> residents=new ArrayList<>();
     private final java.lang.reflect.Field gameTick;
-    private final PersistentEntitySectionManager<?> entities;
     private long now;
     StreetLifeChecks(Watch watch,Site site,ServerPlayer hero)throws Exception{
         this.watch=watch;this.w=watch.world;this.site=site;this.hero=hero;plan=CityPlan.of(site);
         gameTick=net.minecraft.server.MinecraftServer.class.getDeclaredField("f_129766_");gameTick.setAccessible(true);
-        var field=Arrays.stream(ServerLevel.class.getDeclaredFields()).filter(f->f.getType()==PersistentEntitySectionManager.class)
-            .findFirst().orElseThrow();
-        field.setAccessible(true);entities=(PersistentEntitySectionManager<?>)field.get(w);
         now=48000;
     }
     private void hero(BlockPos at){
@@ -54,7 +50,13 @@ final class StreetLifeChecks {
         }
         return watch.streets.paths-before;
     }
-    private void publish(ChunkPos cp){
+    private static PersistentEntitySectionManager<?> entities(ServerLevel w)throws Exception{
+        var field=Arrays.stream(ServerLevel.class.getDeclaredFields()).filter(f->f.getType()==PersistentEntitySectionManager.class)
+            .findFirst().orElseThrow();
+        field.setAccessible(true);
+        return (PersistentEntitySectionManager<?>)field.get(w);
+    }
+    private static void publish(ServerLevel w,PersistentEntitySectionManager<?> entities,ChunkPos cp){
         entities.updateChunkStatus(cp,Visibility.TICKING);
         long limit=System.nanoTime()+5_000_000_000L;
         w.getServer().managedBlock(()->{
@@ -62,14 +64,17 @@ final class StreetLifeChecks {
             return entities.areEntitiesLoaded(cp.toLong())||System.nanoTime()>limit;
         });
     }
-    private void settle()throws Exception{
-        var cp=new ChunkPos(site.at(0,1,0));
+    static void load(ServerLevel w,BlockPos center)throws Exception{
+        var entities=entities(w);
+        var cp=new ChunkPos(center);
         w.getChunkSource().addRegionTicket(TicketType.START,cp,6,net.minecraft.util.Unit.INSTANCE);
         for(int x=-5;x<=5;x++)for(int z=-5;z<=5;z++){
             w.getChunk(cp.x+x,cp.z+z);
-            if(Math.abs(x)<=3&&Math.abs(z)<=3)publish(new ChunkPos(cp.x+x,cp.z+z));
+            if(Math.abs(x)<=3&&Math.abs(z)<=3)publish(w,entities,new ChunkPos(cp.x+x,cp.z+z));
         }
-        hero(site.at(0,1,6));tick(120);
+    }
+    private void settle()throws Exception{
+        load(w,site.at(0,1,0));hero(site.at(0,1,6));tick(120);
         for(int i=0;i<plan.homes.size();i++){
             var home=plan.homes.get(i);
             var bed=site.at(home.bedX(),home.floor()+1,home.bedZ());
@@ -142,7 +147,8 @@ final class StreetLifeChecks {
             w.getChunk(x>>4,z>>4);
             w.setBlock(new BlockPos(x,64,z),Blocks.COBBLESTONE.defaultBlockState(),Masonry.FLAGS);
         }
-        for(int i=2;i<=7;i++)for(int z=8;z<=9;z++)publish(new ChunkPos(i,z));
+        var entities=entities(w);
+        for(int i=2;i<=7;i++)for(int z=8;z<=9;z++)publish(w,entities,new ChunkPos(i,z));
         hero(new BlockPos(82,65,147));
         book.clock=load.start+1;
         var gate=site.at(2,1,20);
@@ -156,6 +162,8 @@ final class StreetLifeChecks {
         ok(trader!=null&&porter!=null&&trader.factor&&!porter.factor&&trader.freight==load.id&&porter.freight==load.id&&
             trader.slot<0&&porter.slot<0&&trader.carriage==0&&porter.carriage==0&&watch.active.size()==guards,
             "two distinct non-military actors on the actual road");
+        ok(trader.crewKey().equals("dragonkingdoms.market.factor")&&porter.crewKey().equals("dragonkingdoms.market.porter")&&
+            !Court.job(trader).equals(Court.job(porter)),"separate synchronised merchant and carrier roles");
         ok(!trader.shouldBeSaved()&&!porter.shouldBeSaved()&&Counters.personal(watch.court,trader)==null&&
             porter.getMainHandItem().is(Items.GOLD_INGOT),"in-transit lot is display-only");
         var person=trader.person;
@@ -184,7 +192,10 @@ final class StreetLifeChecks {
         var sale=market.openResident(hero,at,counter);
         ok(sale.view()!=null&&sale.view().rows().size()==1,"only the actual load "+sale.status());
         var view=sale.view();var quote=view.rows().get(0);
-        ok(quote.id().equals(gold.id(true))&&quote.reason()==TradeStatus.OK,"offered local load "+quote);
+        ok(quote.id().equals(gold.id(true))&&quote.reason()==TradeStatus.OK&&quote.left()==load.units/gold.lot(),
+            "offered consignment "+quote);
+        ok(view.origin()==destination.origin&&view.freight().size()==1&&view.freight().get(0).source()==source.origin&&
+            view.freight().get(0).reason().equals("consigned"),"price region separate from supplier");
         int held=hero.getInventory().countItem(Items.GOLD_INGOT);
         var outcome=market.act(hero,new TradeView.Request(view.session(),view.token(),0,1),counter);
         ok(outcome.status()==TradeStatus.BOUGHT&&consignment.count(gold.item())==load.units-gold.lot()&&

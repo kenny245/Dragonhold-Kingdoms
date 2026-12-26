@@ -336,7 +336,7 @@ public final class TradeScreen extends Screen {
                 row.reason()==TradeStatus.LEVEL?tr("closed"):
                 line.kind()==Goods.Kind.CHANGE?"1 ↔ 100":money(row.unit());
             right(g,(enabled?"":"× ")+price,212,y+7,55,enabled?line.bid()?TEAL:PALE:RED);
-            if(hot)tip=name+"   "+(enabled?tr("service"+Integer.lowestOneBit(line.services()&report.services())):refusal(row));
+            if(hot)tip=name+"   "+(enabled?tr("service"+Integer.lowestOneBit(Goods.services(line,report.origin())&report.services())):refusal(row));
         }
         int pages=Math.max(1,(count()+PAGE-1)/PAGE);
         if(pages>1){text(g,"◀",22,218,18,first>0?GOLD:SUB);right(g,"▶",210,218,18,first+PAGE<count()?GOLD:SUB);}
@@ -349,7 +349,7 @@ public final class TradeScreen extends Screen {
         boolean order=line.kind()==Goods.Kind.ORDER;
         OakTheme.card(g,228,73,274,160,OakTheme.VELLUM_CARD,OakTheme.BORDER_DARK);
         icon(g,item,238,82);text(g,label(line,item),261,81,229,GOLD);
-        String service=tr("service"+Integer.lowestOneBit(line.services()&report.services()));
+        String service=tr("service"+Integer.lowestOneBit(Goods.services(line,report.origin())&report.services()));
         String role=line.bid()?tr("recipient",town(),service):service+(line.standing()>0?"  ·  "+tr("rank",line.standing()):"");
         if(MarketGoods.specialty(line,report.industry(),report.origin()))
             role=note(StatusNote.Code.MARKET_LOCAL)+" · "+role;
@@ -394,6 +394,8 @@ public final class TradeScreen extends Screen {
             return switch(load.reason()){
                 case "caravan"->StatusNote.of(StatusNote.Code.MARKET_FREIGHT,load.units(),load.watches()).render(english());
                 case "halted"->note(StatusNote.Code.MARKET_DELAY);
+                case "consigned"->AtlasNames.capital(load.source())+" · "+
+                    StatusNote.of(StatusNote.Code.MARKET_CONSIGNED,load.units(),0).render(english());
                 case "coming"->tr(key,AtlasNames.capital(load.source()),load.units(),load.watches());
                 case "delayed"->tr(key,AtlasNames.capital(load.source()),load.units());
                 case "making"->tr(key,load.units());

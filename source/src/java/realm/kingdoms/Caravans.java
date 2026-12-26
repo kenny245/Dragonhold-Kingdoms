@@ -136,7 +136,7 @@ final class Caravans {
                     new AABB(feet).inflate(.22)).isEmpty())return false;
             h=Human.create(w.world);if(h==null)return false;
             h.hire(trip.seller,Human.PORTER,0,feet);
-            h.source=name;h.setUUID(id);h.freight=trip.id;h.factor=leader;h.tradeOrigin=source.site;
+            h.source=name;h.setUUID(id);h.freight=trip.id;h.caravanRole(leader);h.tradeOrigin=source.site;
             h.setHealth(leader?trip.health:trip.helper);
             h.setCustomName(Component.literal(record==null?Census.freshName(id):record.name));
             if(!w.world.addFreshEntity(h))return false;

@@ -45,26 +45,9 @@ final class BoroughChecks {
         System.out.println("CHECK district, border, palette, industry, independent jobs and four rotations");
         var f=watch.frontier;
         var place=new Site(3,1,144,64,144,1,2,true);
-        var city=CityPlan.of(place);
-        watch.chart.sites=List.of(place);
-        // Mirror Continent.open's index pass, used by actual counter discovery.
-        var index=Site.Atlas.class.getDeclaredMethod("index");index.setAccessible(true);index.invoke(watch.chart);
-        ok(watch.chart.atChunk(place.x()>>4,place.z()>>4)==place,"market in chart index");
-        int key=place.key();
-        watch.court.map.sites.put(key,new Justice.Place(key,3,place.x(),place.z(),place.label()));
-        watch.court.map.radii.put(key,48);watch.court.map.established.add(key);
-        var feature=new TownFeature();
-        var write=TownFeature.class.getDeclaredMethod("write",WorldGenLevel.class,Site.class,int.class,
-            int.class,Blueprint.Column.class,BlockState[].class);
-        write.setAccessible(true);
-        for(int x=-3;x<=3;x++)for(int z=-3;z<=3;z++)w.getChunk(9+x,9+z);
-        for(int x=-38;x<=38;x++)for(int z=-38;z<=38;z++){
-            var column=city.column(x,z);
-            if(column==null||column.margin!=0)continue;
-            var at=place.at(x,0,z);
-            w.setBlock(at.below(),Blocks.GRASS_BLOCK.defaultBlockState(),Masonry.FLAGS);
-            ok((boolean)write.invoke(feature,w,place,at.getX(),at.getZ(),column,city.palette),"write "+at);
-        }
+        build(watch,w,place);
+        var city=CityPlan.of(place);int key=place.key();
+        for(var target:MarketLife.inn(place))ok(Streets.floor(w,target),"inn seat "+target);
         var belowCanopy=place.at(-2,1,0);
         ok(belowCanopy.equals(Frontier.ground(w,belowCanopy.getX(),belowCanopy.getZ())),"scout walks under the well roof");
         ok(Frontier.ground(w,place.x(),place.z())==null,"no roof spawn over water");
@@ -104,6 +87,30 @@ final class BoroughChecks {
         System.out.println("CHECK real rotated 16-home village, counters, public depot, edited road protection and six paid upgrades");
         border(w,f);
         new StreetLifeChecks(watch,place,w.players().get(0)).verify();
+        if(!fd)RegionalCounterChecks.verify(watch,w.players().get(0));
+    }
+
+    static void build(Watch watch,ServerLevel w,Site place)throws Exception{
+        var city=CityPlan.of(place);
+        watch.chart.sites=List.of(place);
+        // Mirror Continent.open's index pass, used by actual counter discovery.
+        var index=Site.Atlas.class.getDeclaredMethod("index");index.setAccessible(true);index.invoke(watch.chart);
+        ok(watch.chart.atChunk(place.x()>>4,place.z()>>4)==place,"market in chart index");
+        int key=place.key();
+        watch.court.map.sites.put(key,new Justice.Place(key,place.house(),place.x(),place.z(),place.label()));
+        watch.court.map.radii.put(key,48);watch.court.map.established.add(key);
+        var feature=new TownFeature();
+        var write=TownFeature.class.getDeclaredMethod("write",WorldGenLevel.class,Site.class,int.class,
+            int.class,Blueprint.Column.class,BlockState[].class);
+        write.setAccessible(true);
+        for(int x=-3;x<=3;x++)for(int z=-3;z<=3;z++)w.getChunk((place.x()>>4)+x,(place.z()>>4)+z);
+        for(int x=-38;x<=38;x++)for(int z=-38;z<=38;z++){
+            var column=city.column(x,z);
+            if(column==null||column.margin!=0)continue;
+            var at=place.at(x,0,z);
+            w.setBlock(at.below(),Blocks.GRASS_BLOCK.defaultBlockState(),Masonry.FLAGS);
+            ok((boolean)write.invoke(feature,w,place,at.getX(),at.getZ(),column,city.palette),"write "+at);
+        }
     }
 
     static void border(ServerLevel w,Frontier f){
@@ -121,6 +128,7 @@ final class BoroughChecks {
             }
             t.made=i;
         }
+        for(var target:MarketLife.inn(base))ok(Streets.floor(w,target),"frontier inn seat "+target);
         for(var entry:plan.homes)ok(Landmarks.house(w,base,entry.home()),"frontier workstation");
         for(var shop:plan.shops)ok(Watch.clear(w,shop.point().feet(base)),"frontier stall access");
         // On a return visit the page is durable but the index is transient.
@@ -144,6 +152,7 @@ final class BoroughChecks {
         fields.survey(f,64);
         ok(bed.ripe==w.getGameTime(),"first normal survey sees mature wheat");
         land.pages.remove(Long.toString(row.key()));
+        WorksChecks.network(f,t);
         f.sim.towns.remove(t);f.watch.court.map.sites.remove(row.site);
         System.out.println("CHECK all six real construction phases, deferred crop survey, four stalls, six households");
     }

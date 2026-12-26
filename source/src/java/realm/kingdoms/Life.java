@@ -458,7 +458,7 @@ final class Life {
         else if(h.isBaby())line=zh?"我想去找家里人。":"I am looking for my family.";
         else if(h.freight!=0)line=StatusNote.of(h.tripState).render(!zh);
         else if(h.crew())line=zh?h.assignmentText():"I am on assignment.";
-        else if(Watch.court(h.level()).watch.markets.onDuty(h))line=StatusNote.of(StatusNote.Code.STALL_TRADING).render(!zh);
+        else if(Watch.court(h.level()).watch.markets.selling(h))line=StatusNote.of(StatusNote.Code.STALL_TRADING).render(!zh);
         else if(h.day.gather!=null&&h.day.action==Temper.Act.WALK)line=StatusNote.of(StatusNote.Code.SQUARE_VISIT).render(!zh);
         else if(h.day.action==Temper.Act.BUILD||who.sentUntil>e.level().getGameTime())line=zh?"工地那边还等着我。":"I am expected at the building site.";
         else if(b.tired||b.sleepy)line=zh?"得歇一歇，等会儿再干活。":"A short rest and I can get back to work.";

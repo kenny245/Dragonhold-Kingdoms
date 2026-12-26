@@ -432,12 +432,13 @@ final class Frontier {
             if(muster.usable(t,ix))watch.garrison(t.occupier,sentry.role(),slot,a,b);
         }
     }
+    boolean nearWork(Town t){return near(new BlockPos(t.x,t.base,t.z),92);}
     void pulse(){
         field.pulse();
         workers.clear();
         for(Town t:sim.towns){
             if(t.stage<=0){workers.road(t);continue;}
-            if(!t.surveyed||t.made<1||!near(new BlockPos(t.x,t.base,t.z),92))continue;
+            if(!t.surveyed||t.made<1||!nearWork(t))continue;
             Charter plan=Charter.plan(t);
             if(!works.safeCell(t)){
                 if(!t.fallen())guardPosts(t,plan,Charter.base(t),true);

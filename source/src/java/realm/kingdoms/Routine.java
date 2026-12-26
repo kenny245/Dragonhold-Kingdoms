@@ -284,7 +284,8 @@ final class Routine {
         boolean delivering=false;
         if(!night&&w.frontier!=null){
             var job=w.frontier.ledger.harvest.carriers.get(h.getUUID());
-            delivering=job!=null&&(job.step==Harvest.UNLOAD||job.step==Harvest.BAKE||job.plant!=0);
+            delivering=job!=null&&(job.step==Harvest.UNLOAD||job.step==Harvest.BAKE||
+                job.step==Harvest.TAKE||job.step==Harvest.SOW||job.plant!=0);
             if(delivering)shift=true;
         }
         if(!delivering&&!night&&w.markets.schedule(h,now))return;

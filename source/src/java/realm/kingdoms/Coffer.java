@@ -28,13 +28,15 @@ public final class Coffer {
             var town=court.map.sites.get(shop.site);
             if(town==null||town.house()!=0)continue;
             if(shop.crate!=null&&shop.crate.buyer()==0)loads++;
-            if(shop.count("bread")<3||court.response.sealed(shop.site))continue;
-            var person=court.watch.book.people.get(entry.getKey());
-            if(person==null||!person.living()||person.site!=shop.site||person.dutyUntil>court.time()||person.adult>court.time())continue;
-            var line=Goods.get(shop.origin,"buy_bread");
+            if(shop.count("bread")<3||MarketSupply.blocked(court,shop.site)||book.prepared!=null||
+                !MarketSupply.licensed(court,entry.getKey(),shop)||MarketSupply.disputed(book,entry.getKey(),shop))continue;
+            var region=court.watch.frontier==null?null:book.network.towns.get(shop.site);
+            var line=Goods.get(shop.origin,region==null?"buy_bread":"ask_bread");
             if(!Goods.offered(line,shop.services,shop.site,shop.origin))continue;
             var q=stock.quote(shop.site,shop.stall,entry.getKey(),shop.origin,line,turn,false,0);
-            if(!book.held(q,shop.stall))bread+=line.count()*stock.sellable(q.key(),line,q.bin().left(),0);
+            int left=region==null?q.bin().left():stock.allowance(q,shop.stall,
+                MarketGoods.product(line).lots(region.industry,region.origin,false),turn);
+            if(!book.held(q,shop.stall))bread+=line.count()*stock.sellable(q.key(),line,left,0);
         }
         return new Balance(office.cash,stock.duties[0],office.moving,loads,office.source,office.received,bread);
     }

@@ -24,14 +24,19 @@ final class TradeNetwork {
         Goods.Price quote(Product p,int units,boolean bid,int reputation,int tariff){
             int floor=0;
             if(!bid&&site==origin*3){
-                for(var order:Goods.lines(origin))if(order.kind()==Goods.Kind.ORDER&&order.item().equals(p.item())){
+                // Include still-valid legacy public orders as well.
+                var order=Goods.get(origin,"order_"+p.item());
+                if(order!=null){
                     int ceiling=order.base()+(order.food()?2:0);
                     floor=Math.max(floor,ceiling*p.lot()/order.count()+1);
                 }
             }
             return price(p,rate(p,units),rate(p,target(p)),bid,reputation,tariff,floor);
         }
-        long distance(Town to){return Math.round(Math.hypot((double)x-to.x,(double)z-to.z));}
+        long distance(Town to){
+            long dx=(long)x-to.x,dz=(long)z-to.z;
+            return Math.round(Math.sqrt(dx*dx+dz*dz));
+        }
     }
     static final class Wagon {
         long id,start,due;
@@ -120,7 +125,11 @@ final class TradeNetwork {
         return t;
     }
     private static boolean available(Shop s,Product p){
-        for(var e:p.inputs().entrySet())if(s.count(e.getKey())<e.getValue())return false;
+        for(var e:p.inputs().entrySet()){
+            int n=s.count(e.getKey());
+            if(e.getKey().equals("coal"))n+=s.count("charcoal");
+            if(n<e.getValue())return false;
+        }
         return true;
     }
     private static int reserve(Town t,Source source){
@@ -172,7 +181,16 @@ final class TradeNetwork {
                     if(reserve(t,p.source())<n)break;
                     extract(t,p.source(),n);
                 }
-                p.inputs().forEach((item,amount)->desk.goods.merge(item,-amount,Integer::sum));
+                // Fuel may be substituted, ore may not. Each charcoal run
+                // consumes four real oak logs including its own firing cost.
+                for(var input:p.inputs().entrySet()){
+                    String item=input.getKey();int amount=input.getValue();
+                    if(item.equals("coal")&&desk.count(item)<amount){
+                        int extra=amount-desk.count(item);
+                        desk.goods.merge("charcoal",-extra,Integer::sum);amount-=extra;
+                    }
+                    if(amount>0)desk.goods.merge(item,-amount,Integer::sum);
+                }
                 desk.goods.merge(p.item(),n,Integer::sum);
                 shifts--;t.worked++;
             }
@@ -261,6 +279,15 @@ final class TradeNetwork {
             }
         }
         return best;
+    }
+    Set<Town> busy(){
+        var result=new HashSet<Town>();
+        for(var v:visits.values()){
+            result.add(towns.get(v.trip.from));
+            if(!v.returning)result.add(towns.get(v.trip.to));
+        }
+        for(var w:wagons){result.add(towns.get(w.from));result.add(towns.get(w.to));}
+        return result;
     }
     boolean serving(int site){
         if(visits.containsKey(site))return true;

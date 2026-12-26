@@ -13,13 +13,44 @@ import net.minecraft.world.level.block.state.BlockState;
  * contents. A reversible edit only reserves the interval it actually changed. */
 final class Claims {
     private final Ledger owner;
-    private final Map<Long,Map<Integer,BlockState>> columns=new HashMap<>();
+    // A missing optional registry entry is opaque, never air. Preserve its
+    // entire exact state so reinstalling the mod can resume normal checks.
+    private record Original(BlockState state,CompoundTag absent){
+        CompoundTag save(){return state==null?absent.copy():NbtUtils.writeBlockState(state);}
+        static Original read(CompoundTag tag){
+            BookIO.require(tag,Tag.TAG_STRING,"Name");
+            var name=tag.getString("Name");
+            var key=net.minecraft.resources.ResourceLocation.tryParse(name);
+            if(key==null||!key.toString().equals(name)||key.getPath().isEmpty())
+                throw new IllegalStateException("Invalid protected block name");
+            var blocks=net.minecraft.core.registries.BuiltInRegistries.BLOCK;
+            if(!key.getNamespace().equals("minecraft")&&!key.getNamespace().equals(Kingdoms.ID)&&
+                !net.minecraftforge.fml.ModList.get().isLoaded(key.getNamespace())&&
+                (!blocks.containsKey(key)||blocks.get(key)==Blocks.AIR)){
+                if(tag.contains("Properties")){
+                    BookIO.require(tag,Tag.TAG_COMPOUND,"Properties");
+                    var props=tag.getCompound("Properties");
+                    if(props.isEmpty())throw new IllegalStateException("Empty protected block properties");
+                    for(var prop:props.getAllKeys()){
+                        BookIO.require(props,Tag.TAG_STRING,prop);
+                        if(prop.isEmpty()||props.getString(prop).isEmpty())throw new IllegalStateException("Invalid protected property");
+                    }
+                }
+                if(tag.size()!=(tag.contains("Properties")?2:1))throw new IllegalStateException("Invalid protected state");
+                return new Original(null,tag.copy());
+            }
+            var state=NbtUtils.readBlockState(blocks.asLookup(),tag);
+            if(!NbtUtils.writeBlockState(state).equals(tag))throw new IllegalStateException("Unrecognized protected state");
+            return new Original(state,null);
+        }
+    }
+    private final Map<Long,Map<Integer,Original>> columns=new HashMap<>();
     private final Map<Integer,Integer> tiles=new HashMap<>();
     // The normal table keeps its original bound. Additional edits in the
     // same 16^3 section share one bit per cell for each original state.
     // Limit payload to 1 MiB plus maps, and at most 16 tests per lookup.
     static final int LIMIT=65536, GROUPS=2048, PER_SECTION=16;
-    private final Map<Long,Map<BlockState,BitSet>> packed=new HashMap<>();
+    private final Map<Long,Map<Original,BitSet>> packed=new HashMap<>();
     private int groups;
     // If the original state cannot be retained, guard just that column.
     // Old full-tile flags have no finer evidence and remain authoritative.
@@ -43,7 +74,7 @@ final class Claims {
         int key=tile(p);var columns=unknown.get(key);
         return full(key)||columns!=null&&columns.get(local(p));
     }
-    private BlockState original(BlockPos p){
+    private Original original(BlockPos p){
         var col=columns.get(column(p));
         var saved=col==null?null:col.get(p.getY());
         if(saved!=null||groups==0)return saved;
@@ -51,18 +82,18 @@ final class Claims {
         if(page!=null)for(var item:page.entrySet())if(item.getValue().get(offset(p)))return item.getKey();
         return null;
     }
-    private void add(BlockPos p,BlockState old){
+    private void add(BlockPos p,Original old){
         columns.computeIfAbsent(column(p),k->new HashMap<>()).put(p.getY(),old);
         tiles.merge(tile(p),1,Integer::sum);size++;
     }
-    private boolean pack(BlockPos p,BlockState old){
+    private boolean pack(BlockPos p,Original old){
         long id=section(p);
         var page=packed.get(id);
         BitSet used=page==null?null:page.get(old);
         if(used==null){
             if(groups==GROUPS||page!=null&&page.size()==PER_SECTION)return false;
             used=new BitSet();
-            packed.computeIfAbsent(id,k->new IdentityHashMap<>()).put(old,used);groups++;
+            packed.computeIfAbsent(id,k->new HashMap<>()).put(old,used);groups++;
         }
         used.set(offset(p));tiles.merge(tile(p),1,Integer::sum);
         return true;
@@ -73,8 +104,9 @@ final class Claims {
         boolean known=original(p)!=null;
         if(!known&&breaking&&!Masonry.filler(old))return;
         if(!known){
-            if(size<LIMIT)add(p,old);
-            else if(!pack(p,old)){
+            var entry=new Original(old,null);
+            if(size<LIMIT)add(p,entry);
+            else if(!pack(p,entry)){
                 unknown.computeIfAbsent(key,k->new BitSet()).set(local(p));
                 owner.setDirty();return;
             }
@@ -92,11 +124,12 @@ final class Claims {
         retryAt=0;
         owner.setDirty();
     }
-    private static boolean back(BlockState old,BlockState now){
-        if(now.hasBlockEntity())return false;
+    private static boolean back(Original original,BlockState now){
+        var old=original.state;
+        if(old==null||now.hasBlockEntity())return false;
         return old==now||now.isAir()&&(old.isAir()||old.is(Blocks.SNOW)||old.is(Blocks.GRASS)||old.is(Blocks.FERN)||old.is(Blocks.TALL_GRASS));
     }
-    private void release(BlockPos p,BlockState old){
+    private void release(BlockPos p,Original old){
         var col=columns.get(column(p));
         if(col!=null&&col.remove(p.getY())!=null){
             size--;if(col.isEmpty())columns.remove(column(p));
@@ -156,11 +189,11 @@ final class Claims {
     boolean at(ServerLevel w,BlockPos p){return obstructs(w,p,p.getY(),p.getY());}
     // Chunk callbacks must not query the level or clear a pending player edit.
     boolean protectedAt(BlockPos p){return uncertain(p)||original(p)!=null;}
-    private static int stateId(BlockState state,Map<BlockState,Integer> ids,ListTag palette){
-        return ids.computeIfAbsent(state,b->{palette.add(NbtUtils.writeBlockState(b));return palette.size()-1;});
+    private static int stateId(Original state,Map<Original,Integer> ids,ListTag palette){
+        return ids.computeIfAbsent(state,b->{palette.add(b.save());return palette.size()-1;});
     }
     void save(CompoundTag root){
-        var palette=new ListTag();var ids=new IdentityHashMap<BlockState,Integer>();
+        var palette=new ListTag();var ids=new HashMap<Original,Integer>();
         long[] coordinates=new long[size];int[] states=new int[size];int index=0;
         for(var c:columns.entrySet()){
             BlockPos xz=BlockPos.of(c.getKey());
@@ -194,7 +227,7 @@ final class Claims {
         int id=tile(p);
         return id>=0&&(owner.sim.continent||id<LandGrid.TILES)&&p.getY()>=32&&p.getY()<=319;
     }
-    private void readPacked(CompoundTag root,List<BlockState> values){
+    private void readPacked(CompoundTag root,List<Original> values){
         var pages=BookIO.list(root,"EditsPacked",Tag.TAG_COMPOUND);
         var holds=BookIO.list(root,"EditsUnknown",Tag.TAG_COMPOUND);
         if(pages.size()>GROUPS||holds.size()>128*128)throw new IllegalStateException("Invalid edit capacity");
@@ -205,7 +238,7 @@ final class Claims {
             if(offset(p)!=0||p.getY()<32||!permitted(p)||id<0||id>=values.size())
                 throw new IllegalStateException("Invalid edit section");
             var bits=mask(entry,"Cells");
-            var page=packed.computeIfAbsent(section(p),k->new IdentityHashMap<>());
+            var page=packed.computeIfAbsent(section(p),k->new HashMap<>());
             if(page.size()>=PER_SECTION||page.containsKey(values.get(id))||page.values().stream().anyMatch(bits::intersects))
                 throw new IllegalStateException("Overlapping protected edits");
             page.put(values.get(id),bits);groups++;
@@ -232,14 +265,8 @@ final class Claims {
         var coordinates=root.getLongArray("EditsXYZ");var states=root.getIntArray("EditsState");
         full.or(BitSet.valueOf(root.getLongArray("EditsFull")));
         if(full.length()>128*128||coordinates.length>LIMIT||coordinates.length!=states.length)throw new IllegalStateException("Invalid protected edits");
-        var values=new ArrayList<BlockState>();
-        for(int i=0;i<palette.size();i++){
-            var entry=palette.getCompound(i);
-            BookIO.require(entry,Tag.TAG_STRING,"Name");
-            var state=NbtUtils.readBlockState(net.minecraft.core.registries.BuiltInRegistries.BLOCK.asLookup(),entry);
-            if(!NbtUtils.writeBlockState(state).equals(entry))throw new IllegalStateException("Unrecognized protected state");
-            values.add(state);
-        }
+        var values=new ArrayList<Original>();
+        for(int i=0;i<palette.size();i++)values.add(Original.read(palette.getCompound(i)));
         if(extended)readPacked(root,values);
         for(int i=0;i<states.length;i++){
             BlockPos pos=BlockPos.of(coordinates[i]);

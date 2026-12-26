@@ -27,7 +27,7 @@ public record TradeView(long session,long token,boolean opening,int site,String 
     public record Freight(String id,String reason,int source,int units,int watches){
         public Freight {
             if(source<0||source>10||units<0||units>64||watches<0||watches>200000||
-                    !Set.of("making","coming","pickup","delayed","empty","cash","blocked","waiting","backhaul","caravan","halted").contains(reason))
+                    !Set.of("making","coming","pickup","delayed","empty","cash","blocked","waiting","backhaul","caravan","halted","consigned").contains(reason))
                 throw new IllegalArgumentException("Invalid supply note");
         }
     }
@@ -77,7 +77,7 @@ public record TradeView(long session,long token,boolean opening,int site,String 
     public void talk(){if(!chart())BUS.sendToServer(new Request(session,token,TALK,0));}
     public void close(){if(!chart())BUS.sendToServer(new Request(session,token,CLOSE,0));}
     static final SimpleChannel BUS=NetworkRegistry.newSimpleChannel(
-        ResourceLocation.tryParse(Kingdoms.ID+":trade"),()->"9","9"::equals,"9"::equals);
+        ResourceLocation.tryParse(Kingdoms.ID+":trade"),()->"10","10"::equals,"10"::equals);
     public static volatile TradeView incoming;
     static void register(){
         Coffer.register();

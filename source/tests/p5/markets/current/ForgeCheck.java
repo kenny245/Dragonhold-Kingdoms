@@ -37,7 +37,7 @@ public final class ForgeCheck {
     static void set(Object obj,String name,Object value)throws Exception{
         var f=Watch.class.getDeclaredField(name);f.setAccessible(true);f.set(obj,value);
     }
-    static void upgrade(ServerLevel w){
+    static void upgrade(ServerLevel w)throws Exception{
         var pos=new BlockPos(4,64,4);w.getChunkAt(pos);
         var ledger=Ledger.get(w);var realm=ledger.sim.realms[0];
         ok(w.getBlockState(pos).is(Blocks.CHISELED_STONE_BRICKS),"old building preserved");
@@ -48,10 +48,31 @@ public final class ForgeCheck {
         book.stock.changed();ok(book.saveOrders(),"upgrade");
         var reloaded=new TradeBook(w);
         ok(!reloaded.failed&&reloaded.stock.traders.get(KEEPER).cash==157,"reopen");
-        System.out.println("CHECK 1.3.9 -> 1.4.0 actual server save, existing block, public stock and private purse preserved");
+        var ctor=Watch.class.getDeclaredConstructor(ServerLevel.class);ctor.setAccessible(true);
+        var watch=ctor.newInstance(w);set(null,"live",watch);set(watch,"marked",true);
+        if(watch.frontier==null)set(watch,"frontier",new Frontier(watch,w));
+        var baker=new UUID(91,140);var market=Commerce.market(w).book;
+        var stock=market.stock;
+        watch.court.map.sites.put(0,new Justice.Place(0,0,4,4,"Seat"));
+        watch.book.people.register(baker,"resident/"+baker,0,w.getGameTime());
+        market.network.admit(stock,0,0,0,4,4,MarketGoods.profile(0,0),16);
+        var line=Goods.get(0,"ask_bread");var shopkeeper=stock.traders.get(baker);
+        ok(stock.quote(0,2,baker,0,line,5,false,0).bin().left()==0&&shopkeeper.cash==265&&
+            shopkeeper.count("bread")==36&&Coffer.balance(w).bread()==0,"v7 exhausted quota retained, coffer agrees");
+        market.clock=20;
+        var fresh=stock.quote(0,2,baker,0,line,20,false,0);
+        ok(fresh.bin().left()==16&&Coffer.balance(w).bread()==36,"new period, available bread");
+        stock.store(fresh.take(16));
+        ok(Coffer.balance(w).bread()==0&&market.flush(),"quota cannot outlive the regional shelf");
+        ok(new TradeBook(w).stock.quote(0,2,baker,0,line,20,false,0).bin().left()==0,"exhausted shelf reopened");
+        System.out.println("CHECK v7 -> current, building, stock, purse, exhausted quotas and coffer across two periods");
     }
     static void test(ServerLevel w,String phase)throws Exception{
-        if(phase.equals("marketUpgrade")){upgrade(w);return;}
+        if(phase.startsWith("marketUpgrade")){upgrade(w);return;}
+        if(phase.startsWith("works")){WorksChecks.run(w,phase);return;}
+        if(phase.equals("marketShifts")){ShiftChecks.run(w);return;}
+        if(phase.startsWith("optional")){OptionalClaims.run(w,phase);return;}
+        if(phase.startsWith("journal")){JournalChecks.run(w,phase);return;}
         boolean fd=phase.equals("marketDelight");
         ok(Delight.loaded()==fd,"optional environment");
         var goods=Delight.goods();

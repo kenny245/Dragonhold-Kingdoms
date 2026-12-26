@@ -1,6 +1,6 @@
 """Isolated GameTestServer checks for the 1.20.1 market. No player world or client.
 Use --delight path/to/FarmersDelight.jar to also check the optional registry.
-Use --old path/to/1.3.9.jar for the previous-version write/read test."""
+Use --old path/to/1.3.9.jar and --prior path/to/1.3.10.jar for real v7 save writers."""
 from pathlib import Path
 from types import SimpleNamespace
 import argparse, hashlib, os, shutil, sys, tempfile, zipfile
@@ -11,7 +11,30 @@ import quiet as q
 def digest(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
-def test(delight=None,old=None):
+def journals(launch,work):
+    journal=work/'transfers';journal.mkdir()
+    launch('journalWrite',journal)
+    for phase in ('journalConflict','journalMiddle'):
+        copy=work/(phase+'-world')
+        shutil.copytree(journal,copy)
+        launch(phase,copy)
+    launch('journalRecover',journal)
+    launch('journalReopen',journal)
+
+def works(launch,work):
+    base=work/'staged';base.mkdir()
+    launch('worksStage',base)
+    paid=work/'paid'
+    shutil.copytree(base,paid)
+    launch('worksPay',paid)
+    file=Path('court/data/dragonkingdoms_frontier.dat')
+    for phase,terrain,ledger in [('worksOldLedger',paid,base),('worksOldTerrain',base,paid),('worksSaved',paid,paid)]:
+        trial=work/(phase+'-world')
+        shutil.copytree(terrain,trial)
+        shutil.copyfile(ledger/file,trial/file)
+        launch(phase,trial)
+
+def test(delight=None,old=None,prior=None):
     cache=q.CACHE/'markets'
     cache.mkdir(parents=True,exist_ok=True)
     libs=q.setup()
@@ -31,7 +54,7 @@ def test(delight=None,old=None):
             print('GameTestServer',phase,flush=True)
             scene=work/phase
             mods=scene/'mods'
-            if phase=='marketDelight':
+            if phase in ('marketDelight','optionalWrite','optionalBack'):
                 with zipfile.ZipFile(delight) as z:
                     assert b'farmersdelight' in z.read('META-INF/mods.toml')
                 mods.mkdir(parents=True)
@@ -43,25 +66,39 @@ def test(delight=None,old=None):
                 if (scene/'Check.log').is_file():shutil.copyfile(scene/'Check.log',cache/(phase+'.log'))
             with zipfile.ZipFile(q.CACHE/q.JAR) as source,zipfile.ZipFile(mods/'check.jar') as jar:
                 assert all(jar.read(n)==source.read(n) for n in source.namelist())
-        if old:
-            assert digest(old)=='bbe7b105d7468043cc5c3c15fb1b7ccb66ca6cecba942b4b69f29634f86677a7'
-            original=work/'before';original.mkdir()
-            compile_suite('legacy')
+        upgrades=[]
+        if old or prior:compile_suite('legacy')
+        for tag,jar,expected in [
+            ('139',old,'bbe7b105d7468043cc5c3c15fb1b7ccb66ca6cecba942b4b69f29634f86677a7'),
+            ('1310',prior,'cda747d498a1f6a22e3e374a2361a36e5c96331097c629fa0e740d38cc36b0aa')]:
+            if not jar:continue
+            assert digest(jar)==expected,(jar,'wrong previous JAR')
+            print('Legacy',tag,expected,flush=True)
+            original=work/('before'+tag);original.mkdir()
             try:
-                q.JAR=old.resolve()
-                launch('marketWrite',original)
+                q.JAR=jar.resolve()
+                launch('marketWrite'+tag,original)
             finally:
                 q.JAR=current
-            after=work/'after'
+            after=work/('after'+tag)
             shutil.copytree(original,after)
+            upgrades.append((tag,after))
         compile_suite('current')
         launch('marketVanilla')
-        if delight:launch('marketDelight')
-        if old:launch('marketUpgrade',after)
+        launch('marketShifts')
+        works(launch,work)
+        journals(launch,work)
+        if delight:
+            launch('marketDelight')
+            cycle=work/'registry';cycle.mkdir()
+            for phase in ('optionalWrite','optionalOff','optionalBack'):
+                launch(phase,cycle)
+        for tag,after in upgrades:launch('marketUpgrade'+tag,after)
 
 if __name__=='__main__':
     parser=argparse.ArgumentParser()
     parser.add_argument('--delight',type=Path,default=os.environ.get('DK_FD_JAR'))
     parser.add_argument('--old',type=Path)
+    parser.add_argument('--prior',type=Path)
     args=parser.parse_args()
-    test(args.delight,args.old)
+    test(args.delight,args.old,args.prior)
