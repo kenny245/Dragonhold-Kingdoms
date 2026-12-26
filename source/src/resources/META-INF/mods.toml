@@ -6,8 +6,8 @@ modId="dragonkingdoms"
 version="@VERSION@"
 displayName="龙冠诸国 | Dragonhold Kingdoms"
 authors="Dragonhold"
-description='''Living Realms · Meet the people of seven crowns. Follow a harvest from the fields to the stalls, govern your towns and lead an expedition. J opens the realm, K starts a conversation, V commands your company.
-众生 · 晨起下田，暮归成家。走进七国的市集，跟一趟粮车，或带队出征。J 王国总览，K 当面交谈，V 阵前军令。旧世界请先备份，用 1.3 迁移工具生成副本。'''
+description='''Markets of the Seven Kingdoms · Visit the stalls, follow a caravan and govern your towns. J opens the realm, K starts a conversation, V commands your company. Back up your world before upgrading. No converter is needed for 1.3.x.
+七国市集与行商 · 晨起下田，暮归成家。走进七国的市集，跟一趟商队，或带队出征。J 王国总览，K 当面交谈，V 阵前军令。升级前请备份世界，1.3.x 存档无需转档。'''
 [[dependencies.dragonkingdoms]]
 modId="minecraft"
 mandatory=true

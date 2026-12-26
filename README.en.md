@@ -1,8 +1,10 @@
-# Dragonhold Kingdoms · Living Realms
+# Dragonhold Kingdoms · Markets of the Seven Kingdoms
 
-**1.4.0 development · Forge 1.20.1**　[Regional markets](docs/dev/MARKETS-1.4.0.md) · [Town plans](docs/dev/BOROUGHS-1.4.0.md) · [Daily life](docs/dev/MARKET-LIFE-1.4.0.md) · [Build and verify](source/README.md). Try the new layouts in a fresh world. The published downloads below are for 1.3.10.
+[简体中文](README.md) · English · [Get 1.4.0](https://github.com/kenny245/Dragonhold-Kingdoms/releases/tag/v1.4.0) · [SHA-256](SHA256SUMS) · [Docs](docs/README.md) · [Report an issue](https://github.com/kenny245/Dragonhold-Kingdoms/issues) · [MIT + NO CLAUDE · MITNC-1.0](LICENSE)
 
-[简体中文](README.md) · English · [Get 1.3.10](https://github.com/kenny245/Dragonhold-Kingdoms/releases/tag/v1.3.10) · [Docs](docs/README.md) · [Checksums](SHA256SUMS) · [Report an issue](https://github.com/kenny245/Dragonhold-Kingdoms/issues) · [MIT + NO CLAUDE · MITNC-1.0](LICENSE)
+**1.4.0 · Forge 1.20.1**　Meet the vendors by the well, follow a caravan and see what the next town needs. The pack includes Farmer's Delight, Dragonhold castle and 14 new market districts.
+
+[Trade](docs/dev/MARKETS-1.4.0.md) · [Market squares](docs/dev/BOROUGHS-1.4.0.md) · [Caravans and routines](docs/dev/MARKET-LIFE-1.4.0.md) · [Release notes](docs/releases/RELEASE-1.4.0.md)
 
 **Where does the smith go after you sell him iron?**
 
@@ -12,26 +14,22 @@ Follow him to the workshop or call him up for half a day at the gate. When he re
 
 [Campaign table](images/living-march.png) · [Royal coffer](images/living-coffer.png) · Screenshots use the custom Dragonhold world and optional shaders.
 
-**December 26, 2026 · 1.3.10 hotfix**　Ice and Fire dragon carcasses and skeletons no longer halt construction, alarm residents or draw guard fire. Revisit a stalled town so the worksite can check for danger again. If you already installed 1.3.10, download the updated JAR under the same filename and check its [SHA-256](SHA256SUMS).
-
-**New in 1.3.10**　Fixes `CompatMixinPlugin` loading `IafWorldRegistry` too early so Ice and Fire `SurfaceSpacing` applies cleanly, guards `Human.Shoot` against degenerate zero/NaN arrow vectors, adds `ensureCanWrite` and bounded concurrent `builtColumns` snapshots in worldgen, verifies cross-kingdom depot auto-routing isolation, and organizes documentation under [docs/](docs/README.md). [Fixes and verification](docs/releases/RELEASE-1.3.10.md)
-
 Read your current controls in the [Dragonhold Codex](images/codex-132-en.png). Press **K** to talk, choose a numbered reply or [walk around a proposed building](images/works-132.png) before signing the order.
 
 ## Choose one build
 
 | Minecraft Java | Forge tested | Mod | Source |
 | --- | --- | --- | --- |
-| 1.18.2 mainline | 40.3.12 | [Get JAR](https://github.com/kenny245/Dragonhold-Kingdoms/releases/download/v1.3.10/DragonholdKingdoms-1.3.10-forge-1.18.2.jar) | [1.18.2](https://github.com/kenny245/Dragonhold-Kingdoms/tree/v1.3.10/source) |
-| 1.20.1 port | 47.4.23 | [Get JAR](https://github.com/kenny245/Dragonhold-Kingdoms/releases/download/v1.3.10/DragonholdKingdoms-1.3.10-forge-1.20.1.jar) | [1.20.1](https://github.com/kenny245/Dragonhold-Kingdoms/tree/v1.3.10-forge-1.20.1/source) |
+| 1.20.1 | 47.4.23 | [Get JAR · 1.4.0](https://github.com/kenny245/Dragonhold-Kingdoms/releases/download/v1.4.0/DragonholdKingdoms-1.4.0-forge-1.20.1.jar) | [v1.4.0](https://github.com/kenny245/Dragonhold-Kingdoms/tree/v1.4.0/source) |
+| 1.18.2 | 40.3.12 | [Get JAR · 1.3.10](https://github.com/kenny245/Dragonhold-Kingdoms/releases/download/v1.3.10/DragonholdKingdoms-1.3.10-forge-1.18.2.jar) | [v1.3.10](https://github.com/kenny245/Dragonhold-Kingdoms/tree/v1.3.10/source) |
 
-**Full HMCL pack:** [Forge 1.20.1 with the prebuilt Northwind starter and Amber Tide (1.3.10)](https://github.com/kenny245/Dragonhold-Kingdoms/releases/download/v1.3.10/Dragonhold-Kingdoms-1.3.10-MC1.20.1-HMCL.zip). Import as a new instance; the starter world name is kept (1.3.7), but the mod is 1.3.10.
+**[Full HMCL pack · 1.4.0](https://github.com/kenny245/Dragonhold-Kingdoms/releases/download/v1.4.0/Dragonhold-Kingdoms-1.4.0-MC1.20.1-HMCL.zip)**　Import as a new instance. Allocate 6 GiB and select **龙冠堡 · 七国市集 1.4.0** in Singleplayer. The pack includes Farmer's Delight 1.3.4, Triune Wyverns MC 2.1.0 and Amber Tide. Press **I** to toggle shaders.
 
-Use Java 17. Put just the matching JAR in the instance’s `mods` folder. Start with default terrain and structures enabled. Choose your seed or try Northwind, `-5377699103830758403`. Seven kingdoms expand on their own. You decide when the Orange Banner sets out. The custom Dragonhold castle and its original population require their own map. Ice and Fire and shaders are separate downloads.
+**Standalone installation**　Use Java 17 and put the matching JAR in the instance’s `mods` folder. Farmer's Delight is optional for 1.4.0. A fresh default Overworld with structures enabled includes the new markets. Try seed `-5377699103830758403`. The custom castle and its original residents require the included map.
 
-**Already on a converted 1.3.x world?** Stop the game or server, back up the entire world and mods, and install 1.3.10 for the same Minecraft version on both sides. Keep the configuration and all handover ledger files, including the .page files under data. No further conversion is needed. Restore the complete pre-upgrade backup and old mod to roll back.
+**Upgrading a 1.3.x world**　Stop the game or server. Back up the entire world, configuration and mods. Replace the JAR on both sides, keeping the same Minecraft version. Converted worlds need no further migration. Existing layouts and work orders stay in place. Keep all ledger and `.page` files. To roll back, restore the full backup.
 
-**Coming from 1.2.x or earlier?** Make a full backup, then unpack the [world upgrade tool](https://github.com/kenny245/Dragonhold-Kingdoms/releases/download/v1.3.10/DragonholdKingdoms-1.3.10-world-upgrade.zip) and run it against a closed copy. Enter the newly converted copy and retain the original. The tool acts on documented residents and preserves the Minecraft version. Restore the complete pre-upgrade backup and old mod set to roll back. [Migration instructions](docs/guides/P5-13-HISTORY.md)
+**Older worlds**　Run the [legacy converter](https://github.com/kenny245/Dragonhold-Kingdoms/releases/download/v1.4.0/DragonholdKingdoms-1.4.0-world-upgrade.zip) on a closed copy. It only converts documented residents and preserves the Minecraft version. [Migration and rollback](docs/guides/P5-13-HISTORY.md)
 
 ## Follow a harvest
 
@@ -57,7 +55,7 @@ Guards defend civilians, remember witnessed losses and help the wounded retreat.
 
 **Scope** · Designed primarily for single-player. Remote farming covers verified, reachable, irrigated open-air wheat, carrots, potatoes and beetroot on the same level. Timber and stone depend on labor, reserves and deliveries. Delegation may temporarily load a single work site and nearby chunks. Demolition still requires a visit. Long journeys use finite freight capacity and cargo records. Network, dimension and third-party mod combinations have limited coverage.
 
-[First day](docs/guides/P5-PLAY.md#english-quick-start) · [Commerce](docs/guides/P5-COMMERCE.md) · [Remote farms](docs/guides/P5-RETURN.md) · [Army](docs/guides/P5-ARMY.md) · [Build](source/README.md) · [Release checks](docs/releases/RELEASE-1.3.10.md)
+[First day](docs/guides/P5-PLAY.md#english-quick-start) · [Commerce](docs/guides/P5-COMMERCE.md) · [Remote farms](docs/guides/P5-RETURN.md) · [Army](docs/guides/P5-ARMY.md) · [Build](source/README.md) · [Release checks](docs/releases/RELEASE-1.4.0.md)
 
 ## More to explore
 
@@ -135,7 +133,7 @@ A visit to a fief and a second request for more time. The isolated client tests 
 
 **The mod source, tests, original textures, building plans, terrain inputs and generators are available under the [MITNC-1.0 license](LICENSE).** [Build from source](source/README.md) · [Checkpoint and test records](docs/releases/CHECKPOINTS.md)
 
-The maintained release is 1.3.10 (both the 1.18.2 mainline and the 1.20.1 port). Earlier source tags remain available for reference. Minecraft, Forge and third-party works retain their own licenses.
+Use 1.4.0 for 1.20.1 or 1.3.10 for 1.18.2. Earlier source tags remain available for reference. Minecraft, Forge and third-party works retain their own licenses.
 
 Issues and pull requests are welcome. Include the version, steps from a known starting state, expected result and actual result. Please leave out account information, private configuration and personal worlds.
 
