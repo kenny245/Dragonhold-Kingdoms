@@ -273,7 +273,7 @@ final class TradeBook {
         var tray=new Tray(player);
         var replay=depot==null?null:depot.new Replay(player,tray);
         if(replay!=null&&!replay.valid())return interrupted(id,saved,replay.conflict());
-        if(player.containerMenu instanceof Granary.Menu&&(behind||saved!=head(id)))return MENU;
+        if(player.containerMenu instanceof Granary.Menu&&(behind||saved!=head(id)||prepared!=null))return MENU;
         boolean changed=false;
         if(prepared!=null){
             Ticket t=prepared;
@@ -320,9 +320,10 @@ final class TradeBook {
             // infer delivery from a matching total alone.
             if(prepared.previous!=previous||!tray.matchesBefore(prepared.edits))return quarantine(id,"Unknown preparation");
         }
-        if((newStamp>saved||behind)&&!tray.splitDeliveries())return interrupted(id,saved,SPACE);
+        boolean restore=newStamp>saved||behind||replay!=null&&replay.relocated;
+        if(restore&&(!tray.splitDeliveries()||replay!=null&&!replay.fit()))return interrupted(id,saved,SPACE);
         if(prepared!=null){prepared=null;changed=true;}
-        if(newStamp>saved||behind){
+        if(restore){
             tray.commit(player);
             if(replay!=null)replay.commit();
             if(newStamp>saved)mark(player,newStamp);

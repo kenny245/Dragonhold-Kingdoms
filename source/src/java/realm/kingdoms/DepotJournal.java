@@ -331,6 +331,7 @@ final class DepotJournal {
                 id<=serial&&plain(bag[HAND]);
         }
         private boolean unavailable;
+        boolean relocated;
         // A removed optional item is not a conflicting slot. Test only
         // touched cells: an unrelated, unchanged missing stack is irrelevant.
         private boolean missing(int[] from,int[] to){
@@ -348,6 +349,7 @@ final class DepotJournal {
             for(int i=0;i<Wallet.SIZE;i++)bag[i]=code(tray.slot(i));
             int[] prior=bag.clone();
             if(!settle(bag,old,next,moves))return false;
+            relocated|=!Arrays.equals(prior,bag);
             for(int i=0;i<Wallet.SIZE;i++)if(prior[i]!=bag[i]){
                 if(!availableItem(bag[i]))return false;
                 tray.slot(i,stack(bag[i]));
@@ -391,15 +393,19 @@ final class DepotJournal {
         TradeStatus finish(long trade,UUID market){
             if(!through(heads.getOrDefault(player.getUUID(),0L),trade,market)||!availableItem(bag[36])||
                 !availableItem(bag[HAND]))return conflict();
+            return TradeStatus.OK;
+        }
+        // Preserve the recorded slot layout until any unfinished quotation
+        // has been checked. Overflow may need that same empty payment slot.
+        boolean fit(){
             if(bag[36]>0&&bag[36]!=code(player.getInventory().getItem(40))){
                 var off=stack(bag[36]);int extra=off.getCount()-off.getMaxStackSize();
                 if(extra>0){
-                    if(!tray.fit(off,extra))return TradeStatus.SPACE;
+                    if(!tray.fit(off,extra))return false;
                     bag[36]-=extra;
                 }
             }
-            if(bag[HAND]>0&&!tray.fit(stack(bag[HAND]),bag[HAND]%128))return TradeStatus.SPACE;
-            return TradeStatus.OK;
+            return bag[HAND]==0||tray.fit(stack(bag[HAND]),bag[HAND]%128);
         }
         TradeStatus conflict(){
             if(unavailable||missingItem(bag[HAND])||missingItem(bag[36]))return TradeStatus.UNAVAILABLE;

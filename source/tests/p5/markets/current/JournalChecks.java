@@ -201,7 +201,17 @@ final class JournalChecks {
         var live=Granary.at(again,HERE);
         ok(live!=null&&!again.deposits.blocked()&&again.deposits.recover(loaded)&&again.deposits.recover(loaded)&&
             live.count(BREAD)==38&&live.count(CARROT)==33&&loaded.getInventory().countItem(Items.BREAD)==86,"restore public debit only");
+        for(boolean bound:new boolean[]{true,false}){
+            var cut=Ledger.read(saved.copy());var owner=cut.sim.realms[0];
+            var source=owner.warehouse.find(HERE.asLong());
+            ok(owner.reserve("material",bound?3:owner.grain-1,0,0),"reserve before replay");
+            if(bound)ok(owner.bind("material",source),"local pledge");
+            var conflict=new Frontier(f.watch,f.world,cut);
+            ok(conflict.deposits.blocked()&&conflict.deposits.heldReceipt(HERE)==cut.transferred&&
+                source.custody[BREAD]==40&&Granary.at(conflict,THERE)!=null,"pledge drift refused "+bound);
+        }
         System.out.println("CHECK 40 saved, one unsaved meal, 8 staged and returned, 2 withdrawn, 38 public + 86 player after cut");
+        System.out.println("CHECK changed bound and unbound pledges held, neighbour remains operational");
     }
     static void run(ServerLevel w,String phase)throws Exception{
         var ctor=Watch.class.getDeclaredConstructor(ServerLevel.class);ctor.setAccessible(true);

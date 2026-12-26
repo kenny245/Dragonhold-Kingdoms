@@ -192,10 +192,33 @@ final class HarvestChecks {
             f.ledger.harvest.carriers.get(worker.getUUID()).amount()==0,"protection cancelled cut");
         say("P5 AGR-02 Forge cancellation, no goods or crop change PASS "+s.checks);
     }
+    private void hostMoves()throws Exception{
+        var p=s.hero;var w=s.w;var a=Granary.at(f,depot);
+        s.ok(Court.owner(p)&&a!=null,"isolated host and working depot");
+        var file=w.getServer().getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT).resolve("level.dat").toFile();
+        var inv=p.getInventory();inv.clearContent();inv.setItem(9,new ItemStack(Items.PUMPKIN,7));
+        int before=a.count(PUMPKIN);
+        var menu=new Granary.Menu(9,inv,a);p.containerMenu=menu;
+        for(int i=54;i<74;i++){
+            menu.clicked(i,0,ClickType.PICKUP,p);menu.clicked(i+1,0,ClickType.PICKUP,p);
+            if(i==58){
+                var tag=net.minecraft.nbt.NbtIo.readCompressed(file);
+                tag.getCompound("Data").put("Player",p.saveWithoutId(new net.minecraft.nbt.CompoundTag()));
+                net.minecraft.nbt.NbtIo.writeCompressed(tag,file);
+                MinecraftForge.EVENT_BUS.post(new net.minecraftforge.event.level.LevelEvent.Save(w));
+            }
+        }
+        menu.clicked(74,0,ClickType.QUICK_MOVE,p);menu.removed(p);p.containerMenu=p.inventoryMenu;
+        var loaded=new net.minecraftforge.common.util.FakePlayer(w,p.getGameProfile());
+        loaded.load(net.minecraft.nbt.NbtIo.readCompressed(file).getCompound("Data").getCompound("Player"));
+        s.ok(loaded.getInventory().countItem(Items.PUMPKIN)==7&&f.deposits.recover(loaded)&&f.deposits.recover(loaded)&&
+            loaded.getInventory().countItem(Items.PUMPKIN)==0&&a.count(PUMPKIN)==before+7,"host inventory checkpoint retained");
+        say("Host level.dat retained the tenth of 40 clicks, deposited seven pumpkins once");
+    }
     static void run(Scenario s)throws Exception{
         var fixture=new HarvestChecks(s);
         for(int take:new int[]{0,3,12})fixture.batch(take,false);
         for(int take:new int[]{0,3})fixture.batch(take,true);
-        fixture.relay();fixture.protect();
+        fixture.relay();fixture.protect();fixture.hostMoves();
     }
 }

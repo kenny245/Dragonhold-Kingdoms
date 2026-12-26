@@ -223,7 +223,7 @@ public record StatusNote(Code code,int a,int b,int c,int d,String legacy) {
             case MARKET_FREIGHT->"商队将送达 "+a+" 件货物，还需 "+b+" 轮";
             case MARKET_DELAY->"商队正等候道路恢复通行";
             case MARKET_CONSIGNED->"商队代售 · 余 "+a+" 件";
-            case DEPOT_MISSING->"交接物品所属的模组未加载。凭证已保留，装回对应模组后再试。";
+            case DEPOT_MISSING->"物品模组未加载，交割已暂缓。存盘可能清空缺失物品，请保留卸载前的完整备份。";
             case DEPOT_PENDING->"已暂存 "+a+" 件。存档确认后可调拨，此前可在原仓取回。";
             case MARKET_LOCAL->"本地特产";
             case MARKET_DEMAND->"本地紧缺";
@@ -361,8 +361,8 @@ public record StatusNote(Code code,int a,int b,int c,int d,String legacy) {
             case DEPOT_KITCHEN->english?"Farmer's Delight pantry":"农夫乐事食材与菜肴";
             case MARKET_FREIGHT->english?"Caravan bringing "+a+" items in "+b+" watches":"商队将送达 "+a+" 件货物，还需 "+b+" 轮";
             case MARKET_DELAY->english?"Caravan waiting for a clear road":"商队正等候道路恢复通行";
-            case DEPOT_MISSING->english?"Item mod missing. Your receipt is safe. Reinstall the mod and try again.":
-                "交接物品所属的模组未加载。凭证已保留，装回对应模组后再试。";
+            case DEPOT_MISSING->english?"Item mod missing. Transfer paused. Saving may erase missing items. Keep a full backup from before removal.":
+                "物品模组未加载，交割已暂缓。存盘可能清空缺失物品，请保留卸载前的完整备份。";
             case DEPOT_PENDING->english?a+" items pending. You may reclaim them here until the next confirmed save.":
                 "已暂存 "+a+" 件。存档确认后可调拨，此前可在原仓取回。";
             case MARKET_CONSIGNED->english?"Consignment · "+a+" remaining":"商队代售 · 余 "+a+" 件";
