@@ -1,5 +1,6 @@
 package realm.kingdoms;
 
+import java.lang.reflect.Method;
 import java.util.*;
 import net.minecraft.core.*;
 import net.minecraft.core.particles.ParticleTypes;
@@ -170,6 +171,21 @@ final class Court implements Justice.Sink {
         var id=ForgeRegistries.ENTITIES.getKey(e.getType());
         return id!=null&&id.getNamespace().equals("iceandfire")&&id.getPath().endsWith("_dragon");
     }
+    // Ice and Fire keeps harvestable bodies alive, even at full health for
+    // world-generated skeletons. Resolve the optional API only on actual dragons.
+    private static final ClassValue<Method> MOB_DEAD=new ClassValue<>(){
+        @Override protected Method computeValue(Class<?> type){
+            try{return type.getMethod("isMobDead");}
+            catch(NoSuchMethodException|LinkageError unavailable){return null;}
+        }
+    };
+    static boolean dragonAlive(LivingEntity dragon){
+        if(dragon.isRemoved()||!dragon.isAlive()||dragon.isDeadOrDying())return false;
+        var dead=MOB_DEAD.get(dragon.getClass());
+        if(dead==null)return true;
+        try{return !Boolean.TRUE.equals(dead.invoke(dragon));}
+        catch(ReflectiveOperationException unavailable){return true;}
+    }
     static boolean citizen(Entity e){return e instanceof Human||e instanceof AbstractVillager;}
     static String job(LivingEntity e){
         return e instanceof Human r&&r.guard()?(r.duty()==0?"旗尉":r.duty()==2?"弓手":"卫士"):
@@ -240,7 +256,8 @@ final class Court implements Justice.Sink {
     }
     boolean validThreat(Entity mob,Place target){
         if(mob instanceof Human r&&r.guard())return Watch.foes(world,r.house(),target.house());
-        return Human.hostileMob(mob)||attacked(mob,target.house());
+        // Evidence at death can still establish a rescue after combat has ended.
+        return wildDragon(mob)||Human.hostileMob(mob)||attacked(mob,target.house());
     }
     private void damage(LivingEntity v,DamageSource source,float amount){
         Entity culprit=source.getEntity();long now=time();

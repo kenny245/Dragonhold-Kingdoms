@@ -33,9 +33,9 @@ python -B build.py
 Get-ChildItem -LiteralPath .build -File -Filter 'DragonholdKingdoms-*.jar' | Get-FileHash -Algorithm SHA256
 ```
 
-正式包由 GitHub Actions 在 Ubuntu 24.04 上用 JDK 17 构建。以上 Windows 命令用于本地开发。不同 JDK 和压缩库生成的字节可能不同。以下校验示例用于在 `source/.build` 中核对从发布页下载的 JAR。构建不会自动安装模组或打开世界。标准开局无需模板。根目录的 `make_starter.py` 仅在复验早期新境时提供世界设置和空白标记。
+2026-12-26 覆盖更新的 1.3.10 正式包按上述 Windows 环境构建。GitHub Actions 在 Ubuntu 24.04 上用 JDK 17 验证，编译器和压缩库差异可能导致 CI 产物与发布包的字节不同。以下校验示例用于在 `source/.build` 中核对从发布页下载的 JAR。构建不会自动安装模组或打开世界。标准开局无需模板。根目录的 `make_starter.py` 仅在复验早期新境时提供世界设置和空白标记。
 
-Release builds used JDK 17 on Ubuntu 24.04. A local rebuild using a different toolchain may produce different bytes. The checksum example below verifies the downloaded release JAR in `source/.build`. Building leaves your instance and worlds untouched. The legacy starter fixture uses `make_starter.py` from the repository root.
+The December 26, 2026 refresh of 1.3.10 was built on Windows with the toolchain above. GitHub Actions verifies the code on Ubuntu 24.04 with JDK 17. Its artifacts may differ in byte content. The checksum example below verifies the downloaded release JAR in `source/.build`. Building leaves your instance and worlds untouched. The legacy starter fixture uses `make_starter.py` from the repository root.
 
 ```powershell
 $jar = '.\.build\DragonholdKingdoms-1.3.10-forge-1.18.2.jar'

@@ -1,6 +1,18 @@
-# 1.3.10｜冰火兼容、射箭防护与世界生成热修复
+# 1.3.10｜冰火龙尸误报、射箭防护与世界生成修复
 
 适用：Minecraft Java 1.18.2 / Forge 40.3.12 与 Minecraft Java 1.20.1 / Forge 47.4.23（两版同步发布）。本版不改动存档格式、网络协议或玩法数值，1.3.x 世界可直接平滑升级。
+
+## 2026-12-26 同版更新
+
+**版本号和文件名仍为 1.3.10。** 两版 JAR 和 1.20.1 HMCL 整合包已更新。已经安装的玩家请退出游戏或停服，备份世界和旧模组，再替换客户端与服务端对应的 JAR。请按 [SHA256SUMS](https://github.com/kenny245/Dragonhold-Kingdoms/releases/download/v1.3.10/SHA256SUMS) 区分新旧包。
+
+- 冰火传说的龙尸、采集中的遗骸和自然生成的龙骨不再触发边镇停工、道路停建、选址危险、居民避险或卫兵攻击。活龙警戒、驯龙保护和击退野龙的救援奖励保留。
+- 旧档中已因龙尸停工的边镇，回到附近后会在下一次工地安全检查时解除该警报。若龙尸正好占住施工方块，该处仍会等待实体移开。无需清理整片区域或转换存档。
+- 整合包仅替换龙冠模组及包内校验清单，原厂预建世界、光影及其他模组保持原样。
+
+**1.3.10 hotfix**　Replace both client and server JARs and verify the new checksums. Ice and Fire carcasses and skeletons no longer halt work or draw guard fire. Revisit a stalled town to trigger the next safety check. Live dragons still count, and builders still wait for occupied blocks to clear.
+
+源码标签 [1.18.2](https://github.com/kenny245/Dragonhold-Kingdoms/tree/v1.3.10/source) · [1.20.1](https://github.com/kenny245/Dragonhold-Kingdoms/tree/v1.3.10-forge-1.20.1/source)。覆盖前的源码分别保留在 [b13c5d1](https://github.com/kenny245/Dragonhold-Kingdoms/commit/b13c5d1a433b9fdd005c4144a9ed3f41544e9439) 和 [790f3a7](https://github.com/kenny245/Dragonhold-Kingdoms/commit/790f3a7aa037eb59549c58395642febbfed4ec81)。
 
 ## 本版变化
 
@@ -19,6 +31,8 @@
 - 1.3.x 世界备份后直接替换同 Minecraft 版本的 1.3.10 JAR 即可，无需运行旧转档器。1.2.x 及更早世界继续使用本版附带的 `DragonholdKingdoms-1.3.10-world-upgrade.zip`（与 1.3.9 迁移规则一致）。
 
 ## 复核入口（在 `source/` 下，Java 17）
+
+本次覆盖更新使用两版独立 Forge GameTestServer 验证。旧包写入停工世界，新包重启后在未采完龙尸的情况下恢复施工。弓手面对半采集龙尸连续 160 tick 未耗箭，换成活龙后正常射击。已核对自然龙骨、居民避险、救援奖励和未安装冰火的启动场景。本次未做图形客户端验收。
 
 ```sh
 python -B tests/p5/bindings.py

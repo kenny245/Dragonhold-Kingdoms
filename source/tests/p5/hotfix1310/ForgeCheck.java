@@ -8,7 +8,10 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Registry;
 import net.minecraft.gametest.framework.*;
 import net.minecraft.server.Bootstrap;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.server.packs.PackType;
 import net.minecraft.server.packs.repository.PackRepository;
 import net.minecraft.server.packs.repository.ServerPacksSource;
@@ -16,6 +19,7 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.chunk.ProtoChunk;
 import net.minecraft.world.level.chunk.UpgradeData;
 import net.minecraft.world.level.storage.LevelStorageSource;
+import net.minecraftforge.registries.ForgeRegistries;
 import net.minecraftforge.server.loading.ServerModLoader;
 
 /**
@@ -23,6 +27,7 @@ import net.minecraftforge.server.loading.ServerModLoader;
  * 1. SurfaceSpacing Mixin actually applied to Ice and Fire IafWorldRegistry (when installed).
  * 2. Human.aimArrow rejects zero/degenerate/NaN/Infinity vectors without NaN rotation.
  * 3. TownFeature builtColumns concurrency, snapshot isolation, and ProtoChunk identity checks.
+ * 4. Ice and Fire dragon bodies and skeletons do not stop work or draw guard fire.
  */
 public final class ForgeCheck {
     private static void ok(boolean value, String why) {
@@ -44,6 +49,48 @@ public final class ForgeCheck {
         }
         ok(injected, "SurfaceSpacing mixin handler not found on IafWorldRegistry");
         System.out.println("CHECK HOTFIX1310 SurfaceSpacing mixin injected into IafWorldRegistry OK");
+    }
+
+    private static void checkDragonRemains(ServerLevel w, boolean ice) throws Exception {
+        var site = new BlockPos(4, 64, 4);
+        w.getChunkAt(site);
+        ok(!Watch.nearDragon(w, site, 34), "no dragon in fresh arena");
+        if (!ice) return;
+
+        var type = ForgeRegistries.ENTITIES.getValue(ResourceLocation.tryParse("iceandfire:fire_dragon"));
+        var dragon = (Mob) Objects.requireNonNull(type).create(w);
+        dragon.getClass().getMethod("setAgeInDays", int.class).invoke(dragon, 50);
+        dragon.setNoAi(true);
+        dragon.moveTo(4.5, 64, 4.5, 0, 0);
+        ok(w.addFreshEntity(dragon), "spawn wild dragon");
+        var guard = Human.create(w);
+        guard.muster(0, Human.RANGER, 1, site, site, false);
+        ok(Watch.nearDragon(w, site, 34) && guard.opponent(dragon) && Human.hostileMob(dragon),
+            "a living dragon with AI disabled still stops work");
+
+        ok(dragon.hurt(net.minecraft.world.damagesource.DamageSource.GENERIC, 10000f), "lethal damage");
+        dragon.tick();
+        ok(dragon.isAlive() && dragon.isDeadOrDying() && Court.wildDragon(dragon), "harvestable body retains identity");
+        ok(!Watch.nearDragon(w, site, 34) && !guard.opponent(dragon) && !Human.hostileMob(dragon),
+            "unharvested remains");
+        dragon.getClass().getMethod("setDeathStage", int.class).invoke(dragon, 1);
+        ok(!Watch.nearDragon(w, site, 34), "partial harvest");
+        // World-generated skeletons can have full health while model-dead.
+        dragon.setHealth(dragon.getMaxHealth());
+        ok(!dragon.isDeadOrDying() && (boolean) dragon.getClass().getMethod("isMobDead").invoke(dragon),
+            "positive-health skeleton fixture");
+        ok(!Watch.nearDragon(w, site, 34) && !guard.opponent(dragon) && !Human.hostileMob(dragon),
+            "skeletons are neither hazards nor combat targets");
+
+        var tame = (TamableAnimal) type.create(w);
+        tame.setTame(true);
+        tame.moveTo(8.5, 64, 4.5, 0, 0);
+        ok(w.addFreshEntity(tame) && Watch.nearDragon(w, site, 34) && !guard.opponent(tame),
+            "a living tame dragon still stops work beside remains without drawing fire");
+        tame.discard();
+        dragon.discard();
+        ok(!Watch.nearDragon(w, site, 34), "removed dragons");
+        System.out.println("CHECK HOTFIX1310 dragon hazards and guard targets OK");
     }
 
     private static void checkAimArrow(ServerLevel w) {
@@ -154,6 +201,7 @@ public final class ForgeCheck {
             ok(server.initServer(), "GameTestServer init");
             boolean ice = Boolean.parseBoolean(System.getProperty("check.ice", "false"));
             checkSurfaceSpacing(ice);
+            checkDragonRemains(server.overworld(), ice);
             checkAimArrow(server.overworld());
             checkTownFeatureConcurrency(server.overworld());
             server.stopServer();

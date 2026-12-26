@@ -19,7 +19,6 @@ import net.minecraftforge.event.server.ServerStoppedEvent;
 import net.minecraftforge.event.entity.living.LivingDeathEvent;
 import net.minecraftforge.server.ServerLifecycleHooks;
 import net.minecraftforge.event.entity.player.PlayerEvent;
-import net.minecraftforge.registries.ForgeRegistries;
 
 /** Server-thread, distance-limited settlement streaming. No tickets or forced chunk reads.
  * 36 active guards maximum per server. Only one patrol action is attempted per second. */
@@ -195,10 +194,8 @@ public final class Watch {
         return true;
     }
     static boolean nearDragon(ServerLevel w,BlockPos p,int radius){
-        return !w.getEntitiesOfClass(LivingEntity.class,new AABB(p).inflate(radius),e->{
-            var key=ForgeRegistries.ENTITIES.getKey(e.getType());
-            return key!=null&&key.getNamespace().equals("iceandfire")&&key.getPath().endsWith("_dragon");
-        }).isEmpty();
+        return !w.getEntitiesOfClass(LivingEntity.class,new AABB(p).inflate(radius),
+                e->Court.isDragon(e)&&Court.dragonAlive(e)).isEmpty();
     }
     boolean nearby(BlockPos pos,double radius){
         for(ServerPlayer p:world.players())if(pos.distToCenterSqr(p.position())<=radius*radius)return true;
