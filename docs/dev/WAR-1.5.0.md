@@ -1,0 +1,58 @@
+# 1.5.0 开发版 · 王旗与龙骑
+
+适用于 Minecraft 1.20.1、Forge 47.4.23、Java 17。请在独立实例中新建默认主世界并开启结构生成。旧世界保留原有王冠、军籍和货仓，不会补发龙蛋或要求重新选国。
+
+## 从沙盘到市集
+
+1. 进入军事页，按 **H** 查看军种和八国龙巢。派兵前把卫兵编入队伍。长按 **V** 打开军令轮盘。骑手和步兵沿用同一套集结、进攻和撤退指令。
+2. 探明目标后，从远征沙盘选择王都、村庄或前哨的旗点，或选择合格的边镇。涉及玩家时必须正式宣战。检查军粮和反攻风险，宣战与出兵分别签署。敌国占领的旧都按当前旗主判定。
+3. 进入警戒区或在镇内交火会触发警钟。靠近市集查看旗名和战况提示。占领需要本方在旗点周围 10 格、上下 4 格内至少有两名有效战斗人员，并持续 900 个服务器刻占据唯一兵力优势。20 TPS 时约 45 秒。盟军与第三国不合并计数。生存模式君主可以给本国士兵助阵，独自站在旗旁无法占城。
+4. 前 450 刻降旗，后 450 刻升旗。同数、撤出、停战、阶段中断或换攻方均重新计时。易主后播放号角并通报全境。战旗由两个临时展示实体构成，不占用方块，不掉落战利品。固定建筑保留原装饰旗，营建边镇仍按原有保护规则更新可更换的标记。
+5. 在 **J** 图志中按 **N** 看国境和实控。易主只移交相应据点的控制区。夺下一个村庄不会自动拿下王都。王都失守仍遵守迁都、反攻与王廷解散的既有规则。
+
+## 军种与回退
+
+| 岗位 | 装有冰火传说 | 未装冰火传说 |
+| --- | --- | --- |
+| 陆上近战 | 盾卫、长柄兵、原版马骑兵 | 同左 |
+| 水路 | 海马骑手近岸巡逻、突击和登岸 | 原版船与水路步兵 |
+| 远程 | 翼蚺、狮鹫轻骑与留守弓手 | 弓手在阵列或接敌时寻找可达高地 |
+| 王国护卫 | 每国至多一组护国龙与骑手 | 隐藏选蛋，现有养育进度暂停，不扣粮木 |
+
+岗位来源为现有军籍、驻地岗、巡逻与战役席位。`WarMounts` 用岗位和职责确定军种。营地、地形、弹药与净空决定是否实际骑乘，水兵在没有合适水面时步行。只接管本次军务生成的坐骑，玩家的马和宠物不受征用。临时坐骑不落盘，离岗、下马、死亡和卸载会清理。军籍记录骑手身份、位置、箭矢与伤势，重新出现时以地面或水面为准。军用骑乘物不提供免费掉落或经验。
+
+## 龙巢
+
+- 开局检测到冰火传说及三个蛋的注册项后，玩家领取一枚可选或随机蛋。玩家养育遵循冰火传说自己的规则。玩家王国不再生成后台护国龙。其余七国各从一枚确定属性的龙蛋开始。
+- 服务端每个战略日最多结算一次。王都必须在手、国库至少 12、兵力至少 6，并通过财政余量检查。前 6 个合格日每天用 1 木，之后 30 天每天用 2 粮。累计 36 个付费日成军。财力不足时不推进，也不追补中断日。受伤后仅在休整并支付口粮时每天恢复最多 5 个百分点。
+- 护国龙仅在王都警报下附近有真实敌人，或双方原始编制至少 12 攻、8 守且已经接战时出动。要求真实敌手在现场，未观察区不生成实体。用世界军籍和国家派生唯一龙、骑手身份。任一方阵亡则永久退役，卸载保留伤势。
+- `Aerie` 只对军用龙禁用地形破坏。拦截冰火的方块破坏、吐息与蓄力毁地事件，拒绝对应的 Forge 破坏和爆炸。战斗使用视线检查、直接伤害及元素粒子。每 8 刻在当前和预定位置附近抽查已加载的屋顶高度，转弯前优先爬升。不会全局修改 `mobGriefing`，也不替玩家的私人龙关闭原模组规则。不能确认保护钩子时停止投放护国龙。
+
+## 警报与主权结算
+
+- `BannerSiege` 在玩家附近用 512 格空间分桶找据点，每 10 刻对已登记部队采样，警戒半径 272 格。有效交火也会报警。存在持续争夺时逐刻检查。旗点须进入已加载现场，玩家距离不超过 104 格。远处仅能听到警钟，不能锁死后台战局。
+- `WarAlarm` 在警报开始时敲响已加载的钟，暂停该镇交易和交谈，居民撤向可达的床位或公仓，携带中的货物和身份不变。守军按岗分守城门和市集，不覆盖已有军令。没有新威胁 120 刻后解除，易主即时撤旧岗、恢复作息，真实援军可以再次触发。
+- `Expanse.militaryTitle` 统一处理固定据点、实景边镇和已有战役。现场由战旗裁定，离开后按原战略节奏推演，不能同时扣除两次战损。`titles` 按地理编号记录变更，`titleSeals` 使旧军令在夺回后也失效。边镇继续使用 `occupier` 与 `seal`。沙盘签署时重新核对部队、所属、关系和库存。
+- 1.5 新世界的固定村哨首次开设分仓时，各分配至多当时可用粮、木、石的六分之一。只记账内划分，王都未加载也不会把全国产物划给最先到访的村庄。旧档保留原有实物分配。固定公仓失守时按原址封存，原主不能远程支出，新主不能提取对方的全国余额。收复后原单据继续有效。边镇领主账按旧制交割，战损与在途物资各走原来的结算路径。
+- 拓境账本 29，军务协议 5，客户端和服务端用同一构建。1.20.1 不需要冰火传说参与编译。可选验证组合为 Ice and Fire 2.1.13 beta 5 与 Citadel 2.6.3，农夫乐事为另一条独立可选联动。
+
+## 复验
+
+在 `source` 目录运行。前四条不打开客户端，后两条仅用于 Windows 的独立 Forge 环境和私有桌面。
+
+```powershell
+python -B build.py
+python -B tests/p5/supply.py
+python -B tests/p5/crowns.py --ice
+python -B tests/p5/localization.py
+python -B tests/p5/markets_client.py --siege --lang zh_cn
+python -B tests/p5/markets_client.py --siege --ice --lang en_us
+```
+
+图形演练通过真实沙盘签署宣战，在真实市集放置测试攻方并让其守住阵位，用于复核计时、降升旗、归属、警报和重开。冰火场景压缩农庄生产及养育日数，物资由生产和收支代码结算。测试军队的固定站位和保护仅用于计时对照。骑兵路径、登岸、实伤、龙息防护和死亡重载另有无头 Forge 用例。图形演练不能证明每处地形上的自然攻城成功率或长期多人性能。
+
+## English quick reference
+
+Create a fresh Overworld with structures enabled. In Military, press **H** for the unit guide and the eight royal clutches. Hold **V** for orders. Visit a target, select its standard on the expedition table, review the declaration and issue a march separately. Hold an uncontested numerical advantage within ten blocks for 900 server ticks. At least one real soldier must be present. A ruler can join that soldier, but cannot take a square alone. A tie, truce or withdrawal ends the attempt. Press **N** on the map to inspect control after the horn.
+
+Without Ice and Fire, sailors use vanilla boats and archers seek high ground. An AI realm can train one guardian after six paid incubation days and thirty more days of feeding. It may defend the capital or join a major battle. Military dragons cannot terraform towns. Older worlds keep existing troops, buildings, inventories and orders. Back up the whole world before testing and keep the same optional mods when reloading an established world.

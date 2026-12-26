@@ -410,9 +410,10 @@ final class Court implements Justice.Sink {
     void chat(ServerPlayer p,String text){
         if(p!=null)p.displayClientMessage(Component.literal("§6◆ §e王国纪事 §8· §f"+text),false);
     }
-    void hint(ServerPlayer p,String text,int cooldown){
+    void hint(ServerPlayer p,String text,int cooldown){hint(p,Component.literal(text),cooldown);}
+    void hint(ServerPlayer p,Component text,int cooldown){
         if(p==null||!actual(p)||time()<lastHint.getOrDefault(p.getUUID(),OLD))return;
-        p.displayClientMessage(Component.literal(text),true);
+        p.displayClientMessage(text,true);
         lastHint.put(p.getUUID(),time()+cooldown);
     }
     @Override public void send(Event e){
@@ -429,7 +430,7 @@ final class Court implements Justice.Sink {
         if(p!=null){
             if(e.type()==Type.ASSAULT&&time()<ahead.getOrDefault(e.who(),OLD))return;
             if(e.type()==Type.ASSAULT)ahead.put(e.who(),time()+70);
-            String text="§7"+Crown.of(e.house()).name()+" §8· §f"+e.text();
+            String text="§7"+Crown.of(Watch.banner(world,e.house())).name()+" §8· §f"+e.text();
             if(e.type()==Type.DEFENCE)hint(p,text,30);else chat(p,text);
         }
         if(e.type()==Type.INSURGENCY||e.type()==Type.RECONCILED||e.type()==Type.HIGHER){

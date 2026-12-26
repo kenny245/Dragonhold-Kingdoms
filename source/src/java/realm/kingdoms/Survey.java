@@ -92,7 +92,7 @@ public final class Survey {
     private Discovery seek(Expanse sim,int owner,int salt,IntPredicate veto,List<Cell> candidates,boolean local){
         var r=sim.realms[owner];
         List<int[]> starts=new ArrayList<>();
-        for(var h:hubs)if(h.house==owner||local&&h.house<8&&sim.ownerOf(sim.capital(h.house)+h.type)==owner)
+        for(var h:hubs)if(h.house<8&&sim.holder(h)==owner&&(local||h.house==owner))
             starts.add(new int[]{h.x,h.z});
         for(var s:sim.towns)if(s.occupier==owner&&s.id!=salt&&s.facilities()>=(local?1:3))starts.add(new int[]{s.x,s.z});
         if(starts.isEmpty())return null;
@@ -125,10 +125,12 @@ public final class Survey {
                 if(local?Math.abs(s.x-c.x)<64&&Math.abs(s.z-c.z)<64:sep<237)continue outer;
                 if(s.occupier>=0&&sim.foes(s.occupier,owner))rival=Math.min(rival,sep);
             }
-            for(var h:hubs)if(h.house!=owner&&h.house<=7){
+            for(var h:hubs)if(h.house<=7){
+                int holder=sim.holder(h);
+                if(holder==owner)continue;
                 int delta=dist(c.x,c.z,h.x,h.z);
-                if(h.type==0&&delta<370&&(!local||sim.ownerOf(sim.capital(h.house))!=owner))continue outer;
-                if(sim.foes(h.house,owner))rival=Math.min(rival,delta);
+                if(h.type==0&&delta<370)continue outer;
+                if(sim.foes(holder,owner))rival=Math.min(rival,delta);
             }
             if(owner>0&&rival<265&&r.men<12)continue;
             int heading=Math.floorMod((int)Math.round(Math.atan2(c.z-iz,c.x-ix)*4/Math.PI),8);

@@ -6,7 +6,7 @@ final class LocalEconomy {
     static Cooperative.Capacity capacity(Frontier f,int site,Expanse.Stores store,Expanse.Town t){
         int farms=0,mills=0,forests=0,mines=0;
         boolean dock=false;
-        for(var b:store.warehouse.bays)if(!b.broken&&b.site==site){
+        for(var b:store.warehouse.bays)if(!b.closed()&&b.site==site){
             dock=true;
             if(site==0&&f.watch.marked){
                 var at=net.minecraft.core.BlockPos.of(b.at);
@@ -25,7 +25,7 @@ final class LocalEconomy {
         }else if(site>0&&site<24&&dock){
             // A commissioned royal village provisions its linked capital.
             var farm=f.sim.realms[f.sim.original(site/3)].outfarm;
-            if(!f.sim.held(site)&&farm.commissioned()&&farm.active!=0){
+            if(f.sim.controlsFarm(f.sim.original(site/3))&&farm.active!=0){
                 if(farm.working(0)||farm.working(1))farms=site%3==0?3:1;
                 if(farm.working(2))mills=2;
             }
@@ -55,10 +55,12 @@ final class LocalEconomy {
         var people=f.watch.book.people;
         for(int site:people.districts()){
             var store=Provision.owner(f,site);
+            boolean occupied=store==null&&Expanse.permanent(site)&&f.sim.ownerOf(site)!=f.sim.original(site/3);
+            if(occupied)store=f.sim.realms[f.sim.original(site/3)];
             if(store==null)continue;
             var market=people.markets.computeIfAbsent(site,k->new Cooperative());
             var town=site<Justice.FRONTIER?null:f.sim.town(site-Justice.FRONTIER);
-            boolean open=!f.watch.court.response.sealed(site)&&
+            boolean open=!occupied&&!f.watch.court.response.sealed(site)&&
                 (town==null||!f.watch.court.stopped(town)&&f.sim.contest(town.id)==null);
             // A surveyed district already has exactly one production route.
             // The co-op still distributes and pays actual receipts in both modes.
@@ -66,7 +68,7 @@ final class LocalEconomy {
             if(town!=null)town.work.transfer(market,f.sim.turn);
             var residents=people.at(site);
             market.step(people,residents,f.sim.turn,now,open,shifts,capacity(f,site,store,town),new PublicDock(
-                store,site,residents.size(),f.watch.court.response.sealed(site)));
+                store,site,residents.size(),occupied||f.watch.court.response.sealed(site)));
             // FarmShift has already advanced its own absentees. Never charge them twice.
             for(var p:residents)if(p.account.joined&&!p.present&&p.living()&&p.last<now&&p.dutyUntil<=now){
                 int hour=Math.floorMod(f.world.getDayTime(),24000);

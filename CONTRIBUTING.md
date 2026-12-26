@@ -6,6 +6,10 @@ Thanks for helping Dragonhold Kingdoms stay stable. Read `README.md` and `source
 
 ## 分支与提交 / Branches and commits
 
+1.5.0 的联合测试分支为 `dev/1.5.0-1201`。请在独立实例中验证。不要将角色数据、世界文件或本机构建缓存纳入提交。
+
+Use `dev/1.5.0-1201` for integration testing in an isolated instance. Keep player profiles, saves and local caches out of commits.
+
 - `forge-1.20.1` 对应 1.4.0 主线，发布标签为 `v1.4.0`。`main` 维护 1.18.2 的 1.3.10。
 - 请从目标分支切出独立分支，通过 Pull Request 合并。跨版本修复请说明另一版本的适用性。保留已发布历史。
 - Target `forge-1.20.1` for 1.4.0 and `main` for 1.18.2 maintenance. The `v1.4.0` tag points to the 1.20.1 source.

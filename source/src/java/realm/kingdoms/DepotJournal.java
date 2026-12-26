@@ -148,6 +148,12 @@ final class DepotJournal {
                 throw new IOException("Missing or inconsistent inbound parcel");
         }
     }
+    // Confirmation may have arrived while a foreign army controlled the
+    // address. The original inbound ticket remains there until recovery.
+    void resume(){
+        if(failed||confirmed.isEmpty())return;
+        for(var r:f.sim.realms)if(!r.warehouse.inbox.isEmpty()&&r.warehouse.release(r,confirmed))f.changed();
+    }
     private void release(){
         for(var r:f.sim.realms)if(r.warehouse.release(r,confirmed))f.changed();
         for(var t:f.sim.towns)if(t.local.warehouse.release(t.local,confirmed))f.changed();
@@ -273,7 +279,7 @@ final class DepotJournal {
             }
         }
     }
-    boolean available(Granary.Address a){return heldReceipt(a.pos())==0;}
+    boolean available(Granary.Address a){return !a.bay().closed()&&heldReceipt(a.pos())==0;}
     boolean ready(ServerPlayer p){
         long id=stamp(data(p));
         return !failed&&!disputed.contains(p.getUUID())&&id>=0&&id<=serial&&heads.getOrDefault(p.getUUID(),0L)==id;

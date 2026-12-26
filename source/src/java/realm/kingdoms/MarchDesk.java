@@ -35,21 +35,26 @@ final class MarchDesk {
     private List<Location> markers(){
         var out=new ArrayList<Location>();
         for(var s:f.watch.chart.sites){
-            boolean home=s.key()==m.capital(0);
+            boolean home=s.key()==m.capital(0)&&m.ownerOf(s.key())==0;
             if(!home&&(f.watch.book.visited()&(1L<<s.key()))==0)continue;
             if(home){
                 var gate=s.waypoint();
-                var point=new Point(Kind.CAPITAL,s.key(),0,0,gate.getX(),gate.getY(),gate.getZ(),s.label());
+                var point=new Point(Kind.CAPITAL,s.key(),0,m.realms[0].sovereigntyRevision,gate.getX(),gate.getY(),gate.getZ(),s.label());
                 add(out,s.key(),point,m.turn,f.watch.marked||m.founding!=null);
             }else if(s.house()==Crown.WOLVES){
                 if(army.cleared.contains(s.key()))continue;
                 var position=s.waypoint();
                 add(out,s.key(),new Point(Kind.CAMP,s.key(),s.house(),0,position.getX(),position.getY(),
                     position.getZ(),s.label()),-1,false);
-            }else if(s.type()==Site.CAPITAL&&s.house()<8&&!m.held(s.key())){
+            }else if(s.type()==Site.CAPITAL&&s.house()<8&&m.controlsHome(m.original(s.house()))){
                 var gate=s.waypoint();
                 int holder=m.original(s.house());
                 add(out,s.key(),new Point(Kind.CAPITAL,s.key(),holder,m.realms[holder].sovereigntyRevision,gate.getX(),gate.getY(),gate.getZ(),s.label()),-1,false);
+            }else if(m.continent&&Expanse.permanent(s.key())){
+                var at=f.sieges.at(s.key());
+                if(at==null)at=s.waypoint();
+                add(out,s.key(),new Point(Kind.STANDARD,s.key(),m.ownerOf(s.key()),m.titleSeals[s.key()],
+                    at.getX(),at.getY(),at.getZ(),s.label()),-1,false);
             }else{
                 var gate=s.waypoint();
                 add(out,s.key(),new Point(Kind.ROAD,s.key(),0,0,gate.getX(),gate.getY(),gate.getZ(),s.label()),-1,false);
@@ -125,8 +130,9 @@ final class MarchDesk {
             int strength=0;
             if(target.point.kind==Kind.CAPITAL&&target.point.owner>0){
                 strength=f.capitals.strength(target.point.owner);
-            }else if(target.point.kind==Kind.CAMP){
-                for(var site:f.watch.chart.sites)if(site.key()==target.point.key){
+            }else if(target.point.kind==Kind.CAMP||target.point.kind==Kind.STANDARD){
+                for(var site:f.watch.chart.sites)if(site.key()==target.point.key&&site.house()!=0&&
+                    (target.point.kind==Kind.CAMP||m.original(site.house())==target.point.owner)){
                     int slots=Blueprint.forSite(site).posts.size();
                     for(int i=0;i<slots;i++)if(!f.watch.book.depleted(site.key()*20+i,f.world.getGameTime()))strength++;
                 }
@@ -141,7 +147,7 @@ final class MarchDesk {
             if(!f.watch.wildEnabled())plan.result=Result.PEACE;
         }else if(target!=null&&(source==null||!source.place.supply())){
             plan.result=Result.NO_TROOPS;
-            if((target.point.kind==Kind.CAPITAL||target.point.kind==Kind.TOWN&&m.besiegeable(m.town(target.point.key)))&&
+            if((target.point.kind==Kind.CAPITAL||target.point.kind==Kind.STANDARD||target.point.kind==Kind.TOWN&&m.besiegeable(m.town(target.point.key)))&&
                 target.point.owner>0&&options.duty()==Duty.SIEGE&&f.watch.wildEnabled()){
                 declaration=m.diplomacy.preview(m,target.point.owner);
                 if(m.diplomacy.canDeclare(m,declaration)==Diplomacy.Result.OK){
@@ -226,12 +232,14 @@ final class MarchDesk {
             Objects.equals(v.declaration,check.declaration)&&check.risk==v.page.risk()&&
             m.diplomacy.declare(m,v.declaration)==Diplomacy.Result.OK){
             verdict=Result.GRANTED;f.muster.recall();f.changed();f.send(p);
-            f.capitals.guide(p,v.declaration.other());
+            if(check.plan.to.kind==Kind.CAPITAL)f.capitals.guide(p,v.declaration.other());
+            else if(check.plan.to.kind==Kind.STANDARD||check.plan.to.kind==Kind.TOWN)
+                f.capitals.guideFlag(p,check.plan.to.kind==Kind.TOWN?Justice.FRONTIER+check.plan.to.key:check.plan.to.key);
         }else if(req.action()==Action.ISSUE&&v.page.report()==null&&v.plan.result==Result.READY&&v.plan.matches(check.plan)){
             var e=Expedition.launch(m,check.plan);
             if(e!=null){
                 if(army.capital==null){
-                    var home=find(check.places,m.capital(0));if(home!=null)army.capital=home.point;
+                    var home=find(check.places,m.capital(0));if(home!=null&&home.point.kind==Kind.CAPITAL)army.capital=home.point;
                 }
                 army.refresh(m);verdict=Result.GRANTED;options=withMission(options,e.id);f.changed();
             }

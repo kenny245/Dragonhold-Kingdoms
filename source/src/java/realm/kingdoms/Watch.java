@@ -66,7 +66,7 @@ public final class Watch {
     };
     private static final class Traveller {
         int welcome=2,delay=11,serial=0;
-        int area=-1;
+        int area=-1,authority=-1,posts=-1;
         boolean offered,legacy;
         String condition="";
     }
@@ -94,6 +94,8 @@ public final class Watch {
             });
         Accession.bind(f);
         Dominion.bind(f);
+        WarMounts.bind(f);
+        WarAlarm.bind(f);
         Frontier.register();
         Court.register();
     }
@@ -206,7 +208,7 @@ public final class Watch {
     }
     static boolean nearDragon(ServerLevel w,BlockPos p,int radius){
         return !w.getEntitiesOfClass(LivingEntity.class,new AABB(p).inflate(radius),
-                e->Court.isDragon(e)&&Court.dragonAlive(e)).isEmpty();
+                e->Court.isDragon(e)&&Court.dragonAlive(e)&&!Aerie.dragon(e)).isEmpty();
     }
     boolean nearby(BlockPos pos,double radius){
         for(ServerPlayer p:world.players())if(pos.distToCenterSqr(p.position())<=radius*radius)return true;
@@ -214,6 +216,7 @@ public final class Watch {
     }
     // Ignore callbacks from an earlier occupant of an active slot.
     boolean retired(LivingEntity body){
+        if(Aerie.knight(body))return frontier==null||!frontier.aerie.current(body);
         if(body instanceof Human h&&h.freight!=0)return !caravans.current(h);
         if(body instanceof Human p&&p.crew()&&p.peer!=0)return frontier==null||!frontier.audience.current(p);
         return body instanceof Human r&&r.guard()&&!r.resident()&&active.get(r.slot)!=r;
@@ -297,7 +300,7 @@ public final class Watch {
             }
             if(u.dismissedPatrol()||(frontier!=null&&frontier.obsolete(u))||(u.sortie&&u.campaign==0&&(u.tickCount>2500||safeZone(u.blockPosition())||!wildEnabled()))
                 ||!nearby(u.blockPosition(),u.sortie?106:118)
-                ||(!u.sortie&&!nearby(u.start,120)&&(frontier==null||!frontier.field.detached(u.slot)))||u.getY()<world.getMinBuildHeight()){
+                ||(!u.sortie&&!nearby(u.start,120)&&!WarAlarm.defending(u)&&(frontier==null||!frontier.field.detached(u.slot)))||u.getY()<world.getMinBuildHeight()){
                 u.discard();it.remove();
             }
         }
@@ -306,7 +309,7 @@ public final class Watch {
         book.index.check(world,book);
         if(marked){
             Households.settle(this);
-            for(int i=0;i<INNER.length;i++){
+            if(frontier==null||frontier.sim.ownerOf(0)==0)for(int i=0;i<INNER.length;i++){
                 int[] f=INNER[i];
                 var a=new BlockPos(f[1],f[2],f[3]);
                 if(!nearby(a,78))continue;
@@ -321,7 +324,9 @@ public final class Watch {
             var center=place.at(0,-1,0);
             if(!nearby(center,place.districts()?place.envelope()+125:119)||!landmarks.inspect(place).valid())continue;
             court.map.discover(place);
-            if(frontier!=null&&frontier.sim.held(place.key()))continue;
+            // Household charters and shop identities survive a change of ruler.
+            // Occupation cannot confer a second garrison on an extinct realm.
+            boolean occupied=frontier!=null&&place.house()<8&&frontier.sim.ownerOf(place.key())!=frontier.sim.original(place.house());
             var plan=Blueprint.forSite(place);
             int i=0;
             for(var b:plan.beds){
@@ -333,6 +338,7 @@ public final class Watch {
             }
             i=0;
             if(place.districts())Counters.duty(this,place);
+            if(occupied)continue;
             for(var post:plan.posts){
                 if(postBudget<=0)break;
                 var a=place.at(post.x(),post.floor()+1,post.z());
@@ -414,19 +420,26 @@ public final class Watch {
             }
             String notice=condition==null?"":condition.warning().trim();
             String census=a.house()==0?"":book.fixedStatus(a,now);
-            if(frontier!=null&&frontier.sim.held(a.key()))census=frontier.sim.dead(frontier.sim.original(a.house()))?"原王国已覆灭 · 橙冠领地":"王都由橙冠控制";
-            else if(frontier!=null&&a.house()>0&&a.house()<8&&a.type()==Site.CAPITAL&&frontier.sim.diplomacy.declared(frontier.sim.original(a.house())))
-                census="交战中 · 剩余城防岗 "+frontier.capitals.strength(frontier.sim.original(a.house()));
+            int authority=frontier!=null&&a.house()<8?frontier.sim.original(frontier.sim.ownerOf(a.key())):a.house();
+            boolean combat=frontier!=null&&authority==a.house()&&a.house()>0&&a.house()<8&&a.type()==Site.CAPITAL&&
+                frontier.sim.diplomacy.declared(frontier.sim.original(a.house()));
+            int posts=combat?frontier.capitals.strength(frontier.sim.original(a.house())):-1;
+            if(combat)census="";
             if(!census.isEmpty())notice=notice.isEmpty()?census:notice+" · "+census;
-            if(t.area!=area||!notice.equals(t.condition)){
+            if(t.area!=area||t.authority!=authority||t.posts!=posts||!notice.equals(t.condition)){
+                t.authority=authority;t.posts=posts;
                 if(book.discover(a)){
                     if(frontier!=null&&a.type()==0&&frontier.sim.outworks.visit(a.house(),frontier.sim.turn))frontier.changed();
                     for(ServerPlayer s:world.players())chartTo(s);
                 }
-                var c=Crown.of(a.house());
+                var c=Crown.of(authority);
                 String change=notice.isEmpty()?((t.area==area||t.area==-2)&&!t.condition.isEmpty()?"  §a设施已恢复":""):"  §e"+notice;
-                if(!p.isSpectator())p.displayClientMessage(Component.literal("◆  "+a.label()+"  ·  "+c.name()+change)
-                    .withStyle(s->s.withColor(TextColor.fromRgb(c.contrast()))),true);
+                var town=Component.translatable("dragonkingdoms.atlas.place."+a.key());
+                var realm=Component.translatable("dragonkingdoms.atlas.realm."+authority);
+                var label=authority==a.house()?Component.literal("◆  ").append(town).append("  ·  ").append(realm).append(change):
+                    Component.translatable("dragonkingdoms.siege.governed",town,realm);
+                if(combat)label.append(" · ").append(Component.translatable("dragonkingdoms.siege.fighting",posts));
+                if(!p.isSpectator())p.displayClientMessage(label.withStyle(s->s.withColor(TextColor.fromRgb(c.contrast()))),true);
             }
             t.condition=notice;
         }
@@ -573,8 +586,10 @@ public final class Watch {
                 int rival=both?(i<3?enemy:primary):-1;
                 spawn(i<3?primary:enemy,i%3,10000+(patrolIndex++&0x7fffff),soldiers[i],path[i<3?1:23],true,r->r.rival=rival);
             }
-            p.displayClientMessage(Component.literal("§6◆  §f"+Crown.of(primary).regiment()+
-                (both?" §7与 §f"+Crown.of(enemy).regiment()+" §7在附近相遇":" §7正在附近巡视")),true);
+            var patrol=Component.translatable("dragonkingdoms.atlas.regiment."+banner(world,primary));
+            p.displayClientMessage(both?Component.translatable("dragonkingdoms.war_alarm.encounter",patrol,
+                Component.translatable("dragonkingdoms.atlas.regiment."+banner(world,enemy))):
+                Component.translatable("dragonkingdoms.war_alarm.patrol",patrol),true);
             return true;
         }
         return false;
@@ -585,7 +600,7 @@ public final class Watch {
         w.lastNews=w.world.getGameTime();
         var region=w.chart.nearest(a.getX(),a.getZ());
         if(region==null)return;
-        String item=region.label()+"附近  "+Crown.of(a.house()).badge()+"与"+Crown.of(b.house()).badge()+"交锋";
+        String item=region.label()+"附近  "+Crown.of(banner(w.world,a.house())).badge()+"与"+Crown.of(banner(w.world,b.house())).badge()+"交锋";
         w.book.clash(item,w.lastNews);
         for(ServerPlayer s:w.world.players())w.chartTo(s);
     }

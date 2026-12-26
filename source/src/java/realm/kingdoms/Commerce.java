@@ -64,6 +64,13 @@ final class Commerce {
     static void suspend(Human seller){
         if(current!=null&&current.world==seller.level())current.suspend(seller);
     }
+    static void interrupt(ServerPlayer player,int site,boolean linked){
+        if(current==null||current.world!=player.level())return;
+        var session=current.session(player);
+        if(session==null||session.counter().site()!=site)return;
+        current.close(player.getUUID());
+        if(linked)TradeView.end(session.view().session(),ALARM).send(player);
+    }
     static void register(){
         TradeView.register();
         var bus=MinecraftForge.EVENT_BUS;
@@ -167,6 +174,9 @@ final class Commerce {
     static boolean offer(Court court,ServerPlayer p,LivingEntity seller){
         var market=market(p.serverLevel());
         market.close(p.getUUID());
+        if(WarAlarm.limited(court,seller)){
+            p.displayClientMessage(WarAlarm.closed(),true);return true;
+        }
         var counter=Counters.personal(court,seller);
         if(counter==null)return false;
         deliver(p,market.openResident(p,seller.blockPosition(),counter));
@@ -182,6 +192,9 @@ final class Commerce {
         event.setCanceled(true);event.setCancellationResult(InteractionResult.SUCCESS);
         if(event.getHand()!=InteractionHand.MAIN_HAND)return;
         var seller=counter.merchant();
+        if(WarAlarm.closed(Watch.running(p.serverLevel()),counter.site())){
+            p.displayClientMessage(WarAlarm.closed(),true);return;
+        }
         if(counter.site()!=0||Watch.court(p.level()).map.residence(seller)==0){
             if(!Counters.inTown(Watch.court(p.level()),counter))
                 p.displayClientMessage(CLOSED.message(),true);
@@ -211,6 +224,9 @@ final class Commerce {
         }
         if(session==null||session.view().session()!=action.session()){TradeView.end(action.session(),MENU).send(p);return;}
         if(action.token()!=session.view().token()){p.displayClientMessage(EXPIRED.message(),false);return;}
+        if(WarAlarm.closed(Watch.running(p.serverLevel()),session.counter().site())){
+            interrupt(p,session.counter().site(),true);return;
+        }
         if(action.choice()==TradeView.TALK){
             var seller=session.counter().merchant();
             if(seller instanceof Human){

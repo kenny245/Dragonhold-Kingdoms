@@ -30,7 +30,7 @@ public final class SandTable extends AtlasCanvas {
             var town=Chronicle.current.town(site-128);
             if(town!=null)duty=town.occupier==0?Duty.RELIEF:Duty.SIEGE;
         }else if(site>=30&&site<=32)duty=Duty.RAID;
-        else if(site>=0&&site<=21&&site%3==0&&
+        else if((site==0||site>=3&&site<24&&(site%3==0||Chronicle.current!=null&&Chronicle.current.continent))&&
             (Chronicle.current==null?site!=0:Chronicle.current.ownerOf(site)!=0))duty=Duty.SIEGE;
     }
     static void open(Screen back,int site,int group){
@@ -93,6 +93,7 @@ public final class SandTable extends AtlasCanvas {
         String label=p.name();
         if(p.kind()==Kind.CAPITAL)label=AtlasNames.seat(p.owner());
         if(p.kind()==Kind.CAMP)label=AtlasNames.nation(p.owner());
+        if(p.kind()==Kind.STANDARD)label=AtlasNames.tr("place."+p.id())+" · "+AtlasNames.nation(p.owner());
         return words("kind."+p.kind())+" · "+label;
     }
     private void choose(Place point){
@@ -105,7 +106,7 @@ public final class SandTable extends AtlasCanvas {
             flags&=~STATION;
             duty=switch(point.kind()){
                 case TOWN->point.owner()==0?Duty.RELIEF:Duty.SIEGE;
-                case CAPITAL->point.owner()==0?Duty.MARCH:Duty.SIEGE;
+                case CAPITAL,STANDARD->point.owner()==0?Duty.MARCH:Duty.SIEGE;
                 case CAMP->Duty.RAID;
                 case SUPPLY->Duty.ESCORT;
                 case BARRACKS->Duty.GARRISON;
@@ -146,7 +147,7 @@ public final class SandTable extends AtlasCanvas {
         for(var p:known.values()){
             var at=coords.get(p.id());int x=at[0],y=at[1];
             if(p.id()==source)box(g,x-5,y-5,11,11,MINT,OakTheme.VELLUM_CARD);
-            gem(g,x,y,p.id()==target?5:3,p.id()==target?RED:p.id()==via?COPPER:OakTheme.crestInk(p.owner()));
+            gem(g,x,y,p.id()==target?5:3,p.id()==target?RED:p.id()==via?COPPER:OakTheme.crestInk(AtlasNames.banner(p.owner())));
             area(x-6,y-6,12,12,place(p),waiting?null:()->choose(p));
         }
     }
@@ -179,7 +180,7 @@ public final class SandTable extends AtlasCanvas {
             OakTheme.row(g,17,y,238,21,s.leader(),hot,n%2==1,OakTheme.COPPER_DARK);
             String title=(s.leader()?"◆ ":"")+s.name()+" #"+s.post();
             text(g,title,21,y+2,133,INK);
-            right(g,words("group",s.group())+" · "+words("role."+s.role()),250,y+2,92,MUTE);
+            right(g,words("group",s.group())+" · "+WarRoom.arm(s.post(),s.role(),0),250,y+2,92,MUTE);
             text(g,words("health",s.health(),s.arrows()),21,y+12,126,s.hurt()?RED:MUTE);
             right(g,words("fate."+s.fate())+(s.turn()>0?" · "+s.turn():""),250,y+12,102,INK);
             if(mode!=2&&!waiting){

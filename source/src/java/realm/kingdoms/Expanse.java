@@ -9,7 +9,7 @@ public final class Expanse {
     public static final int OPEN=0,DRAGON=1,OBSTRUCTED=2,PRIVATE=3,ALARM=4,SIEGE=5,CREW=6,TERRAIN=7,UNLOADED=8,INVALID_WORK=9,UNCERTAIN=10;
     public static final String UNCERTAIN_REASON="保护记录不足，暂无法核实";
     public static final int PERIOD=1200, DAY=20, FIRST_EDITION=2,
-        GOVERNMENT_EDITION=20, ARMY_EDITION=21, EDITION=28;
+        GOVERNMENT_EDITION=20, ARMY_EDITION=21, EDITION=29;
     public static final String[] RANK={"移民队","营地","农庄","工坊","村镇","关寨","城堡"};
     public static final String[] WORK={"移民抵达","设营","垦田","建工坊","筑民居","修城防","建城堡"};
     public static final String[] SEASONS={"播种季","盛夏","丰收季","霜降季"};
@@ -53,6 +53,15 @@ public final class Expanse {
     // The original survey never changes. Store only the titles which have
     // changed hands. A reconquered village keeps its commissioned district.
     public final Map<Integer,Integer> titles=new TreeMap<>();
+    // A quotation for a village is void even if the same army retakes it
+    // before the player confirms. Keep unrelated routes usable.
+    final int[] titleSeals=new int[24];
+    boolean controlsHome(int h){return h>=0&&h<8&&!dead(h)&&ownerOf(capital(h))==h;}
+    int holder(Hub hub){return ownerOf(capital(hub.house())+hub.type());}
+    boolean controlsFarm(int h){
+        var farm=realms[h].outfarm;
+        return controlsHome(h)&&farm.commissioned()&&ownerOf(farm.district)==h;
+    }
     public int ownerOf(int key){
         Integer awarded=titles.get(key);
         return awarded!=null?awarded:held(key)?0:original(key/3);
@@ -60,18 +69,23 @@ public final class Expanse {
     static boolean permanent(int key){return key==0||key>=3&&key<24;}
     boolean transfer(int key,int from,int to){
         if(!permanent(key)||to<0||to>=8||from==to||ownerOf(key)!=from||dead(to))return false;
-        titles.put(key,to);return true;
+        titles.put(key,to);titleSeals[key]++;
+        Warehouse.custody(this);
+        return true;
     }
     public boolean homePost(int post){
         return Army.districtPost(post)&&post/60==original(0)&&founding!=null;
     }
-    void found(Founding c){
+    void found(Founding c){found(c,0);}
+    void found(Founding c,long seed){
         if(!c.valid()||founding!=null||turn!=0||!towns.isEmpty())throw new IllegalStateException("Not a new crown");
         founding=c;
         for(var pair:diplomacy.pairs)pair.relation=Crown.foes(original(pair.low),original(pair.high))?
             Diplomacy.Relation.HOSTILE:Diplomacy.Relation.NORMAL;
         for(var r:realms){
             int h=original(r.id);
+            // The player already receives the selected item from Accession.
+            if(c.egg>0&&r.id!=0)r.guardian=new Guardian(1+noise(seed^0x7cb537bc9a31f25dL*(h+1),3));
             r.government=r.id==0?Government.values()[c.government]:switch(h){
                 case 2,5->Government.MERCHANT_REPUBLIC;
                 case 1,7->Government.MILITARIST;
@@ -138,6 +152,70 @@ public final class Expanse {
         int h=original(site/3);
         return h>0&&h<8&&(dead(h)||site%3==0&&realms[h].capitalLost!=0);
     }
+    // Tick-local observation only: an unloaded square cannot accrue a second
+    // of real occupation. Offline forces still use the strategic combat model.
+    transient final Set<Integer> observedSquares=new HashSet<>();
+    boolean atStandard(int site){return continent&&observedSquares.contains(site);}
+    boolean combatants(int a,int b){
+        return a>=0&&a<8&&b>=0&&b<8&&a!=b&&foes(a,b)&&(a!=0&&b!=0||diplomacy.declared(a+b));
+    }
+    boolean militaryTitle(int key,int from,int to){
+        if(!continent||!combatants(to,from))return false;
+        if(key>=Justice.FRONTIER){
+            var t=town(key-Justice.FRONTIER);
+            if(t==null||t.occupier!=from||t.made<1||!t.surveyed||t.fallen()||t.invalidWork())return false;
+            var battle=contest(t.id);
+            if(battle!=null){
+                if(battle.defender!=from||battle.attacker!=to||battle.remaining(0)==0||turn<battle.arrival)return false;
+                if(battle.marchId>0){
+                    var e=army.mission(battle.marchId);
+                    if(e==null||e.stage!=Expedition.Stage.CONTACT||!e.goal.current(this)||e.ready()==0)return false;
+                    e.claimTown(this,t);
+                    afterTownLoss(from);
+                    return true;
+                }else{
+                    battle.normalize();account(battle);
+                    wars.remove(battle);realms[to].peace=turn+27;
+                    realms[from].peace=turn+15;
+                    aftermath(battle,t,t.name+" · "+banner(to)+" · "+StatusNote.of(StatusNote.Code.BANNER_CAPTURED).server(),battle.costLine());
+                }
+            }
+            occupy(t,to);t.order=Math.min(t.order,42);t.paint=-2;t.progress=0;t.peace=turn+39;taken++;
+            afterTownLoss(from);
+            return true;
+        }
+        if(!permanent(key)||ownerOf(key)!=from)return false;
+        var siege=army.assaulting(key);
+        if(siege!=null&&siege.house==to&&siege.stage==Expedition.Stage.CONTACT&&siege.ready()>0&&siege.goal.current(this))
+            siege.withdraw(this,Expedition.Result.VICTORY);
+        if(key%3==0){
+            int nativeHouse=original(key/3);
+            if(to==0&&nativeHouse==from&&!held(key)){
+                titles.remove(key);
+                if(!captureCapital(from))return false;
+                Expedition.prune(this);
+                return true;
+            }
+            if(nativeHouse==to&&to>0&&held(key)){
+                var r=realms[to];
+                r.capitalLost=r.exile=r.liberation=r.fallenPosts=0;
+                titles.remove(key);titleSeals[key]++;convoys.recall(this,key);
+                Warehouse.custody(this);
+                milestone(r,null,Annals.Kind.RESTORE,"收复王都，王廷迁回");
+                return true;
+            }
+            if(!transfer(key,from,to))return false;
+            realms[nativeHouse].sovereigntyRevision++;realms[nativeHouse].fallenPosts=0;
+            realms[nativeHouse].liberation=0;
+            convoys.recall(this,key);
+        }else if(!transfer(key,from,to))return false;
+        taken++;
+        return true;
+    }
+    private void afterTownLoss(int from){
+        if(from>0&&realms[from].capitalLost!=0)reconcile(realms[from],false);
+        Expedition.prune(this);
+    }
     boolean canShelter(Town t,int h){
         return t!=null&&t.occupier==h&&t.stage>0&&t.facilities()>0&&!t.blockedCamp()&&!t.awaitingSite()&&!t.invalidWork();
     }
@@ -151,35 +229,52 @@ public final class Expanse {
             t.facilities()==best.facilities()&&t.id<best.id))best=t;
         return best;
     }
-    transient final List<String> announcements=new ArrayList<>();
+    // Render on the receiving client. The historic prose remains readable
+    // without requiring a language pack in offline simulation tools.
+    record Bulletin(int house,StatusNote.Code code,int site,String place){}
+    transient final List<Bulletin> announcements=new ArrayList<>();
     private void milestone(Realm r,Town t,Annals.Kind kind,String what){
         int h=r.id;
         annals[h].treaty(turn,0,kind,++r.sovereigntyRevision,0);
         annals[0].treaty(turn,h,kind,r.sovereigntyRevision,0);
         String text=banner(h)+what;
         note(0,h,3,t,text);
-        announcements.add(text);
+        var code=switch(kind){
+            case FALL->StatusNote.Code.BANNER_FALL;
+            case EXTINCTION->StatusNote.Code.BANNER_EXTINCT;
+            case RESTORE->StatusNote.Code.BANNER_RESTORED;
+            case EXILE->StatusNote.Code.BANNER_EXILE;
+            default->throw new IllegalArgumentException("Not a change of court");
+        };
+        announcements.add(new Bulletin(h,code,-1,t==null?"":t.name));
     }
     boolean postDown(int h,int post){
         return h>0&&h<8&&post>=0&&post/20==capital(h)&&diplomacy.declared(h)&&
             (realms[h].fallenPosts&(1<<(post%20)))!=0;
     }
     boolean losePost(int h,int post){
-        if(h<=0||h>=8||post<0||post/20!=capital(h)||held(capital(h))||!diplomacy.declared(h)||postDown(h,post))return false;
+        if(h<=0||h>=8||post<0||post/20!=capital(h)||!controlsHome(h)||!diplomacy.declared(h)||postDown(h,post))return false;
         realms[h].fallenPosts|=1<<(post%20);return true;
     }
     boolean captureCapital(int h){
-        if(h<=0||h>=8||held(capital(h))||!diplomacy.declared(h))return false;
+        if(h<=0||h>=8||held(capital(h))||ownerOf(capital(h))!=h||!diplomacy.declared(h))return false;
         Realm r=realms[h];
+        titles.remove(capital(h));titleSeals[capital(h)]++;
         r.capitalLost=turn+1;r.fallenPosts=0;r.liberation=0;
         convoys.recall(this,capital(h));
-        milestone(r,null,Annals.Kind.FALL,"王都陷落，橙冠接管城防");
+        milestone(r,null,Annals.Kind.FALL,"王都陷落，"+banner(0)+"接管城防");
         reconcile(r,false);
+        Warehouse.custody(this);
         return true;
     }
     private void dissolve(Realm r){
         int h=r.id;
         r.extinct=turn+1;r.exile=r.liberation=r.fallenPosts=0;
+        titles.replaceAll((site,owner)->{
+            if(owner!=h)return owner;
+            titleSeals[site]++;return 0;
+        });
+        Warehouse.custody(this);
         for(int other=0;other<8;other++)if(other!=h)standDown(h,other);
         for(var e:army.marches)if(e.house==h)e.withdraw(this,Expedition.Result.PEACE);
         for(var j:List.copyOf(journeys))if(j.house==h||j.supplier==h&&j.load<0){
@@ -197,7 +292,7 @@ public final class Expanse {
         line.report="王国覆灭，王位废止";
         r.men=0;
         // Keep the actual warehouse and its receipts. No mirrored victory grant.
-        milestone(r,null,Annals.Kind.EXTINCTION,"灭国 · 王廷解散，原领地由橙冠接管，居民和家产保留");
+        milestone(r,null,Annals.Kind.EXTINCTION,"灭国 · 王廷解散，原领地由"+banner(0)+"接管，居民和家产保留");
     }
     private void reconcile(Realm r,boolean war){
         int h=r.id;
@@ -212,19 +307,20 @@ public final class Expanse {
         }
         // A warning and a full day to intercept. Losing the seat, signing a
         // truce, or standing guard at the palace breaks the counterattack.
-        if(!war||!diplomacy.declared(h)||seat.facilities()<2||contest(seat.id)!=null||
+        if(!war||ownerOf(capital(h))!=0||!diplomacy.declared(h)||seat.facilities()<2||contest(seat.id)!=null||
             r.defended||r.men-army.mobilized(h)<6||r.grain<12||r.treasury<6||turn+1-r.capitalLost<2*DAY){
             r.liberation=0;return;
         }
         if(++r.liberation==1){
             String s=banner(h)+"从"+seat.name+"整军，一日后反攻旧都。驻守王宫或围攻临时王都可阻止。";
-            note(h,0,3,seat,s);announcements.add(s);
+            note(h,0,3,seat,s);announcements.add(new Bulletin(h,StatusNote.Code.BANNER_SORTIE,-1,seat.name));
         }
         if(r.liberation<=DAY)return;
         if(!r.issue(12,0,0,"反攻旧都"))return;
         r.spend(4,6,"反攻军饷");debit(r,3);
         r.capitalLost=r.exile=r.liberation=r.fallenPosts=0;
-        convoys.recall(this,capital(h));
+        titles.remove(capital(h));titleSeals[capital(h)]++;convoys.recall(this,capital(h));
+        Warehouse.custody(this);
         milestone(r,seat,Annals.Kind.RESTORE,"收复王都，王廷迁回");
     }
     void reconcile(boolean war){
@@ -296,8 +392,29 @@ public final class Expanse {
             record(reason+"  "+"粮木石金".charAt(role-1)+" +"+accepted);
             return accepted;
         }
+        // A single non-redeemable hold secures occupied royal granaries.
+        // Original orders remain identifiable and can be resumed on recovery.
+        private static final String OCCUPATION="custody/occupation";
+        void secure(){
+            var old=reserved.remove(OCCUPATION);
+            if(old!=null){grain+=old[0];wood+=old[1];stone+=old[2];}
+            var escrow=warehouse.exposure(this);
+            for(int i=0;i<3;i++)escrow[i]=Math.min(escrow[i],amount(i+1));
+            if((escrow[0]|escrow[1]|escrow[2])!=0){
+                grain-=escrow[0];wood-=escrow[1];stone-=escrow[2];
+                reserved.put(OCCUPATION,escrow);
+            }
+            serial++;
+        }
+        boolean blocked(String ticket){
+            if(OCCUPATION.equals(ticket))return true;
+            Long source=collection.get(ticket);
+            if(source==null)return false;
+            var bay=warehouse.find(source);
+            return bay==null||bay.closed();
+        }
         public boolean reserve(String ticket,int food,int timber,int rock){
-            if(ticket==null||ticket.isBlank()||ticket.length()>128)return false;
+            if(ticket==null||ticket.isBlank()||ticket.length()>128||OCCUPATION.equals(ticket))return false;
             int[] batch={food,timber,rock},prior=reserved.get(ticket);
             if(prior!=null)return Arrays.equals(prior,batch);
             if((food|timber|rock)==0||!enough(food,timber,rock))return false;
@@ -308,7 +425,7 @@ public final class Expanse {
         }
         boolean canCollect(String ticket,Warehouse.Bay bay){
             int[] need=reserved.get(ticket);
-            if(need==null||bay.broken||!warehouse.bays.contains(bay))return false;
+            if(need==null||blocked(ticket)||bay==null||bay.closed()||!warehouse.bays.contains(bay))return false;
             for(int i=1;i<=3;i++){
                 int total=need[i-1];
                 for(var e:collection.entrySet())if(e.getValue()==bay.at&&!e.getKey().equals(ticket))
@@ -335,8 +452,10 @@ public final class Expanse {
             return collect(ticket,"托管代领");
         }
         public boolean collect(String ticket,String reason){
-            if(reason==null||reason.isBlank())return false;
+            if(reason==null||reason.isBlank()||blocked(ticket))return false;
             Long source=collection.get(ticket);
+            var pledge=reserved.get(ticket);
+            if(pledge==null||source==null&&!warehouse.reachable(this,pledge))return false;
             if(source!=null){
                 var bay=warehouse.find(source);
                 if(bay==null||!canCollect(ticket,bay))return false;
@@ -373,10 +492,12 @@ public final class Expanse {
             }
         }
         public boolean release(String ticket){
+            if(OCCUPATION.equals(ticket))return false;
             int[] batch=reserved.remove(ticket);
             if(batch==null)return false;
             collection.remove(ticket);
             grain+=batch[0];wood+=batch[1];stone+=batch[2];
+            if(warehouse.occupied())secure();
             record("解订 "+ticket);
             return true;
         }
@@ -414,6 +535,10 @@ public final class Expanse {
             }
             if(this instanceof Realm r)r.fiscal.post(role,amount);
             if(amount<0)warehouse.reconcile(this,role);
+            // An old unbound pledge may be covering part of a seized bay.
+            // Newly received stock can free that pledge for pickup, but must
+            // first replace its contribution to the occupation hold.
+            if(amount>0&&role<=3&&amount(role)==amount&&!reserved.isEmpty()&&warehouse.occupied())secure();
         }
         boolean valid(){
             if(warehouse==null||serial<0||receipts==null||receipts.size()>24||reserved==null||reserved.size()>1020||
@@ -425,11 +550,54 @@ public final class Expanse {
                 for(int n:batch)if(n<0||n>GRAIN_CAP)return false;
             }
             for(int job=1;job<=4;job++)if(amount(job)<0||room(job)<0)return false;
-            return warehouse.valid(this);
+            if(!warehouse.valid(this))return false;
+            var escrow=reserved.get(OCCUPATION);
+            if(escrow==null&&!warehouse.occupied())return true;
+            var locked=warehouse.exposure(this);
+            for(int i=1;i<=3;i++){
+                int held=escrow==null?0:escrow[i-1];
+                if(held!=Math.min(locked[i-1],amount(i)+held)||locked[i-1]>held(i))return false;
+            }
+            return true;
         }
     }
     public enum Government { FEUDAL, MERCHANT_REPUBLIC, MILITARIST, PIONEER }
+    /** One royal egg, never a new one on succession, conquest or a reload.
+     * age counts paid husbandry days. Health belongs to the crown ledger, not
+     * to the short-lived pair of entities that represents it on the field. */
+    public static final class Guardian {
+        public static final int HATCH=6,READY=36;
+        public int kind,age,lastDay;
+        public boolean lost;
+        public double vitality=1,knight=1;
+        private Guardian(){}
+        Guardian(int kind){this.kind=kind;}
+        public boolean ready(){return age==READY&&!lost;}
+        boolean valid(int day){
+            return kind>=1&&kind<=3&&age>=0&&age<=READY&&age<=lastDay&&lastDay<=day&&
+                Double.isFinite(vitality)&&Double.isFinite(knight)&&vitality>=0&&knight>=0&&vitality<=1&&knight<=1&&
+                lost==(vitality==0||knight==0)&&(age==READY||vitality==1&&knight==1);
+        }
+        boolean tend(Expanse m,Realm r,boolean deployed){
+            int day=m.turn/DAY;
+            if(lost||day<=lastDay)return false;
+            // Mark even a full-health day. Withdrawing and reloading after an
+            // afternoon wound must not grant a second morning's treatment.
+            lastDay=day;
+            if(deployed||ready()&&vitality==1&&knight==1||m.dead(r.id)||
+                m.ownerOf(m.capital(r.id))!=r.id||r.treasury<12||r.men<6)return true;
+            int wood=age<HATCH?1:0,grain=age<HATCH?0:2;
+            if(!r.fiscal.optional(m,r,grain,wood,0)||!r.issue(grain,wood,0,wood>0?"龙巢保温":"护国龙饲养"))return true;
+            if(age<READY)age++;
+            else{
+                vitality=Math.min(1,vitality+.05);
+                knight=Math.min(1,knight+.05);
+            }
+            return true;
+        }
+    }
     public static final class Realm extends Stores {
+        public Guardian guardian;
         // Missing on old saves. No change to their existing rules or commitments.
         public Government government;
         public int standingLimit(int forts){
@@ -845,7 +1013,7 @@ public final class Expanse {
     public boolean active(int house){
         return house>0&&house<8&&!dead(house)||house==0&&(charter||realms[0].launches>0||count(0)>0);
     }
-    public boolean departures(int house){return house>0&&house<8&&!held(capital(house))||house==0&&charter&&accepts();}
+    public boolean departures(int house){return controlsHome(house)&&(house!=0||charter&&accepts());}
     private void assign(Survey world,Town t,Survey.Discovery d,int owner){
         var c=d.cell();
         t.x=c.x();t.z=c.z();t.y=c.y();t.ax=d.startX();t.az=d.startZ();
@@ -882,7 +1050,7 @@ public final class Expanse {
     }
     private Launch preparation(Realm r){return preparation(r,false);}
     private Launch preparation(Realm r,boolean signed){
-        if(!departures(r.id)&&!(signed&&r.id==0&&accepts()))return r.id==0&&!charter&&!signed?Launch.UNSIGNED:Launch.BLOCKED;
+        if(!departures(r.id)&&!(signed&&r.id==0&&controlsHome(0)&&accepts()))return r.id==0&&!charter&&!signed?Launch.UNSIGNED:Launch.BLOCKED;
         if(turn<r.next)return Launch.WAIT;
         if(!r.fund(1))return Launch.SUPPLIES;
         if(r.home<18)return Launch.PEOPLE;
@@ -1068,10 +1236,10 @@ public final class Expanse {
             if(t.facilities()>=5)forts++;
             if(t.lord==0)Manors.remit(this,t);
         }
-        if((q!=0||loyalty>=42&&!rebelling())&&r.grain>60&&turn%3==q%3&&r.home<44&&
+        if(controlsHome(q)&&(q!=0||loyalty>=42&&!rebelling())&&r.grain>60&&turn%3==q%3&&r.home<44&&
                 r.issue(2,0,0,"王都安家"))r.home++;
         // Beyond the basic guard, retain one emergency relief payment.
-        if(r.men<r.standingLimit(forts)&&r.grain>=35&&r.treasury>(r.men<14?0:8)&&turn%2==0){
+        if((controlsHome(q)||r.exile!=0)&&r.men<r.standingLimit(forts)&&r.grain>=35&&r.treasury>(r.men<14?0:8)&&turn%2==0){
             r.issue(2,0,0,"募兵口粮");r.spend(4,1,"军饷");r.men++;r.levy++;
         }
         if(r.grain<=0){
@@ -1097,7 +1265,7 @@ public final class Expanse {
         if(t.fallen()){
             if(turn<t.fallenAt+16||turn%3!=t.id%3)return;
             int chosen=-1,best=-100000;
-            for(Hub h:geo.hubs)if(h.house()<8&&h.type()==0&&active(h.house())&&!held(capital(h.house()))&&(h.house()!=0||accepts())){
+            for(Hub h:geo.hubs)if(h.house()<8&&h.type()==0&&active(h.house())&&controlsHome(h.house())&&(h.house()!=0||accepts())){
                 Realm q=realms[h.house()];
                 if(q.grain<46||q.wood<36||q.stone<26||q.home<20||!q.fiscal.optional(this,q,30,26,16))continue;
                 if(q.id==0&&t.builder!=0||q.id!=0&&t.builder==0)continue;
@@ -1223,7 +1391,7 @@ public final class Expanse {
         for(int k=0;k<7;k++){
             int a=1+(first+k-1)%7;
             Realm r=realms[a];
-            if(held(capital(a)))continue;
+            if(!controlsHome(a))continue;
             int free=r.men-army.mobilized(a);
             // Keep the 7-point expedition, one 8-point relief and the
             // pay of a nine-soldier home guard apart.
@@ -1236,7 +1404,7 @@ public final class Expanse {
                    !foes(a,victim.occupier)||contested(victim.occupier)||contested(a)||army.targeted(victim.id)||
                    victim.occupier==0&&army.marches.size()>=Expedition.MAX_ACTIVE)continue;
                 int closest=reach+1,sx=0,sz=0;
-                for(Hub h:geo.hubs)if(h.house()==a){
+                for(Hub h:geo.hubs)if(h.house()==a&&holder(h)==a){
                     int d=dist(h.x(),h.z(),victim.x,victim.z);
                     if(d<closest){closest=d;sx=h.x();sz=h.z();}
                 }
@@ -1337,6 +1505,12 @@ public final class Expanse {
             boolean routed=b.remaining(0)==0;
             if(turn==b.arrival&&!routed)note(b.attacker,b.defender,3,t,banner(b.attacker)+"远征军抵达"+t.name);
             if(turn<b.finish&&!routed)continue;
+            if(!routed&&t.made>0&&atStandard(Justice.FRONTIER+t.id)){
+                // A witnessed defence is decided at the flag. Never run a
+                // second casualty roll or let a poised army win on timeout.
+                if(turn-b.finish<DAY)continue;
+                withdraw(b,t,StatusNote.of(StatusNote.Code.BANNER_DEFENDED).server());it.remove();continue;
+            }
             var a=realms[b.attacker];var d=realms[b.defender];
             int fire=routed?0:Math.max(0,b.force*5+dice(geo,b.id*511,42)-b.gone*10);
             // Keep the mobilized roster. Resolve against the facilities
@@ -1408,7 +1582,7 @@ public final class Expanse {
     // without a confirmed outbound purchase cannot mint its forecast cargo.
     private void load(Journey j,IntPredicate veto){
         j.load=0;
-        if(j.supplier<0||j.supplier==j.house||!permitted(j.house,j.supplier,j.role==1)||
+        if(j.supplier<0||j.supplier==j.house||!controlsHome(j.supplier)||!permitted(j.house,j.supplier,j.role==1)||
             veto.test(tile((j.fromX+j.toX)/2,(j.fromZ+j.toZ)/2)))return;
         var buyer=realms[j.house];var seller=realms[j.supplier];
         int lots=Math.min(Math.min(buyer.treasury,seller.room(4)),Math.min(j.amount,
@@ -1446,7 +1620,7 @@ public final class Expanse {
         Hub goal=null;
         int nearest=Integer.MAX_VALUE;
         for(Hub h:geo.hubs){
-            if(h.type()!=0||h.house()>=8||h.house()==r.id||!permitted(r.id,h.house(),need==1)||
+            if(h.type()!=0||!controlsHome(h.house())||h.house()==r.id||!permitted(r.id,h.house(),need==1)||
                 realms[h.house()].amount(need)<floor(need)+3||realms[h.house()].room(4)<1||
                 veto.test(tile((home.x+h.x())/2,(home.z+h.z())/2)))continue;
             int distance=dist(home.x,home.z,h.x(),h.z());
@@ -1492,7 +1666,7 @@ public final class Expanse {
             if(t.service!=null)t.service.step(this,t);
         }
         migration();
-        for(Realm r:realms){if(!held(capital(r.id)))r.outfarm.step(r,turn,veto);economy(r);}
+        for(Realm r:realms){if(controlsFarm(r.id))r.outfarm.step(r,turn,veto);economy(r);}
         for(var t:towns){
             t.work.step(this,t,veto);
             if(t.lord!=0&&t.residents>0&&t.order>0&&t.local.grain<(t.made<2?12:SURVIVAL_GRAIN)&&
@@ -1526,7 +1700,8 @@ public final class Expanse {
     }
     public void validate(){
         if(steward==null||!steward.valid(turn))throw new IllegalStateException("Invalid public works mandate");
-        if(titles==null||titles.size()>22||titles.entrySet().stream().anyMatch(e->e.getKey()==null||
+        if(titleSeals==null||titleSeals.length!=24||Arrays.stream(titleSeals).anyMatch(n->n<0)||
+            titles==null||titles.size()>22||titles.entrySet().stream().anyMatch(e->e.getKey()==null||
             !permanent(e.getKey())||e.getValue()==null||e.getValue()<0||e.getValue()>=8))
             throw new IllegalStateException("Invalid control register");
         if(founding!=null&&(!founding.valid()||edition<27||realms[0].government!=Government.values()[founding.government]))
@@ -1588,10 +1763,16 @@ public final class Expanse {
             for(int i=0;i<t.loads.length;i++)if(t.loads[i]==null||!t.loads[i].valid(i+1,t))
                 throw new IllegalStateException("Bad local cargo "+t.id+"/"+(i+1));
         }
+        int nests=0;
         for(int i=0;i<realms.length;i++){
             Realm r=realms[i];
             if(r==null||!r.valid()||r.fiscal==null||!r.fiscal.valid(turn)||r.outfarm==null||!r.outfarm.valid(original(i),turn)||r.id!=i||r.launches<0||r.launches>towns.size()||r.men<0||r.treasury<0||r.delivery==null||
                 Math.min(r.grain,Math.min(r.wood,r.stone))<0)throw new IllegalStateException("Economy "+i);
+            if(r.guardian!=null){
+                if(i==0||founding==null||founding.egg==0||!r.guardian.valid(turn/DAY))
+                    throw new IllegalStateException("Invalid royal egg "+i);
+                nests++;
+            }
             if(r.capitalLost<0||r.capitalLost>turn+1||r.extinct<0||r.extinct>turn+1||
                 r.liberation<0||r.liberation>DAY||r.sovereigntyRevision<0||(r.fallenPosts&~0xfffff)!=0||
                 i==0&&(r.capitalLost!=0||r.fallenPosts!=0)||r.capitalLost==0&&(r.exile!=0||r.extinct!=0||r.liberation!=0)||
@@ -1610,6 +1791,7 @@ public final class Expanse {
             }
             if(!r.peers.line.valid(this,r))throw new IllegalStateException("Invalid succession "+i);
         }
+        if(nests!=0&&nests!=7)throw new IllegalStateException("Incomplete royal egg register");
         for(var t:towns)if(t.lord!=0&&(t.fallen()||t.stage<1||realms[t.occupier].peers.find(t.lord)==null||
             t.lord==realms[t.occupier].peers.ruler||fief(t.lord)!=t))throw new IllegalStateException("Invalid fief "+t.id);
         if(lastBattle==null||lastCost==null||lastDelivery==null||log.stream().anyMatch(l->l==null||l.text==null))
@@ -1624,6 +1806,7 @@ public final class Expanse {
         if(edition<GOVERNMENT_EDITION)diplomacy=Diplomacy.legacy(this);
         diplomacy.validate(this);
         army.validate(this);
+        Warehouse.custody(this);
         edition=EDITION;
     }
 }

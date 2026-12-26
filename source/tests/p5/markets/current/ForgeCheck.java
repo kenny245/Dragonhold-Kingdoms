@@ -40,11 +40,13 @@ public final class ForgeCheck {
     static void upgrade(ServerLevel w,String phase)throws Exception{
         var pos=new BlockPos(4,64,4);w.getChunkAt(pos);
         var raw=net.minecraft.nbt.NbtIo.readCompressed(BookIO.directory(w).resolve(Ledger.KEY+".dat").toFile());
-        boolean dev=phase.equals("marketUpgrade140");
+        boolean dev=phase.equals("marketUpgrade140"),released=phase.equals("marketUpgrade140release");
         var history=BookIO.JSON.fromJson(new String(raw.getCompound("data").getByteArray("History"),
             java.nio.charset.StandardCharsets.UTF_8),com.google.gson.JsonObject.class);
-        ok(history.get("edition").getAsInt()==(dev?25:24),"actual old frontier");
+        ok(history.get("edition").getAsInt()==(released?26:dev?25:24),"actual old frontier");
         var ledger=Ledger.get(w);var realm=ledger.sim.realms[0];
+        ok(ledger.sim.founding==null&&ledger.sim.titles.isEmpty()&&Arrays.stream(ledger.sim.realms).allMatch(r->
+            r.government==null&&r.guardian==null)&&!Accession.waiting(w),"no retroactive charter, egg or government");
         if(dev)ok(ledger.improved.get(4)==2&&ledger.workReceipts.isEmpty(),"preserve unreceipted development work");
         ok(w.getBlockState(pos).is(Blocks.CHISELED_STONE_BRICKS),"old building preserved");
         var bay=realm.warehouse.find(pos.east().asLong());
@@ -64,8 +66,8 @@ public final class ForgeCheck {
         var a=Granary.at(watch.frontier,new BlockPos(9,64,8));
         ok(watch.frontier.deposits.recover(p)&&market.recover(p,watch.court)==TradeStatus.OK&&
             new Tray(p).total()==502&&p.getInventory().countItem(Items.WHEAT)==0&&p.getInventory().countItem(Items.BREAD)==0&&
-            !a.bay().broken&&a.count(Warehouse.BREAD)==83&&a.count(Warehouse.WHEAT)==0,"exact v7/v1 interleaving");
-        System.out.println("CHECK "+phase+" purchase / v1 deposit / v1 withdrawal / sale, 502 coins and 83 public bread, no extra delivery");
+            !a.bay().broken&&a.count(Warehouse.BREAD)==83&&a.count(Warehouse.WHEAT)==0,"exact interleaving of player and public receipts");
+        System.out.println("CHECK "+phase+" purchase / deposit / withdrawal / sale, 502 coins and 83 public bread, no extra delivery");
         watch.court.map.sites.put(0,new Justice.Place(0,0,4,4,"Seat"));
         watch.book.people.register(baker,"resident/"+baker,0,w.getGameTime());
         market.network.admit(stock,0,0,0,4,4,MarketGoods.profile(0,0),16);

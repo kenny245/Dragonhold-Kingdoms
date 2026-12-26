@@ -113,7 +113,7 @@ public final class Counters {
     static Counter personal(Court court,LivingEntity seller){
         if(seller instanceof Human h&&h.freight!=0)return court.watch.caravans.counter(h);
         int key=court.map.residence(seller);
-        if(key<0||seller.isBaby()||seller instanceof Villager v&&v.isTrading())return null;
+        if(key<0||WarAlarm.closed(court.watch,key)||seller.isBaby()||seller instanceof Villager v&&v.isTrading())return null;
         var w=court.watch;
         var place=court.map.sites.get(key);
         if(place==null&&key!=0)return null;
@@ -293,7 +293,7 @@ public final class Counters {
         }
     }
     private static void attend(Watch w,int key,BlockPos desk,BlockPos target,Villager seller,boolean inn){
-        if(seller.isBaby()||w.court.response.unsafe(desk)||w.court.response.sealed(key))return;
+        if(seller.isBaby()||w.court.response.unsafe(desk)||w.court.response.sealed(key)||WarAlarm.closed(w,key))return;
         var brain=seller.getBrain();
         if(inn&&brain.getSchedule()!=NIGHT){
             brain.setSchedule(NIGHT);

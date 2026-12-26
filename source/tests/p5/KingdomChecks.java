@@ -140,6 +140,64 @@ public final class KingdomChecks {
             reload(m);
         }
     }
+    // Real orders, rations and survivors. Leave the flag watched for several
+    // strategic watches, then try both the battle and the remote return path.
+    static void standards(Survey geo){
+        for(boolean onsite:new boolean[]{false,true}){
+            var m=realm(3,Government.FEUDAL);m.continent=true;
+            declare(m,1);
+            var from=new Point(Kind.CAPITAL,9,0,0,0,70,0,"Palace");
+            var goal=new Point(Kind.STANDARD,4,1,0,120,70,0,"Village");
+            for(int i=0;i<7;i++)m.army.enlist(new UUID(141,i+1),180+i,1,0,70,0,24);
+            var actor=new UUID(141,0);
+            int grain=m.realms[0].grain;
+            var selected=new ArrayList<>(m.army.roll.values());
+            var offer=Expedition.quote(m,actor,Duty.SIEGE,from,goal,null,selected,180,false,false,true,10,10,0,4);
+            var march=Expedition.launch(m,offer);
+            ok(march!=null&&march.depart(m)&&m.army.assaulting(4)==march&&m.army.besieging(1)==null,
+                "market standard mission independent of the palace");
+            int id=march.id;
+            ok(Expedition.quote(m,actor,Duty.SIEGE,from,goal,null,selected,180,false,false,true,10,10,0,4).result==Result.OCCUPIED,
+                "no duplicate column");
+            if(onsite){
+                m.observedSquares.add(4);
+                for(int i=0;i<7;i++){m.turn++;Expedition.advance(m,true);}
+                ok(march.opposition==4&&march.stage==Stage.CONTACT&&march.ready()==7&&m.ownerOf(4)==1,
+                    "no virtual kills or occupation while the standard is loaded");
+                ok(m.militaryTitle(4,1,0)&&!m.militaryTitle(4,1,0)&&march.stage==Stage.HOMEBOUND,
+                    "one award recalls one real column");
+                m.observedSquares.clear();
+                m.army.capital=from;
+                ok(m.militaryTitle(9,0,1)&&m.militaryTitle(9,1,0)&&!from.current(m),
+                    "a restored home must not validate the old signing seal");
+            }
+            for(int i=0;i<25;i++){
+                m.turn++;Expedition.advance(m,true);
+                if(i==1)m=reload(m);
+            }
+            ok(m.ownerOf(4)==0&&m.ownerOf(3)==1&&m.taken==(onsite?3:1)&&!m.held(3)&&m.army.cleared.isEmpty()&&
+                m.army.marches.isEmpty()&&m.army.reports.size()==1,"no camp or palace victory for a village");
+            if(onsite)ok(m.army.capital.current(m)&&!from.current(m),"survivors can return under the renewed seal");
+            var record=m.army.reports.get(0);
+            ok(record.id==id&&record.result==Result.VICTORY&&record.supply()==0&&record.held==0&&
+                m.realms[0].grain==grain-record.spent-record.lost&&m.army.roll.values().stream().noneMatch(Army.Guard::detached),
+                "survivors and unused supplies returned exactly once");
+            ok(m.militaryTitle(4,0,1)&&!goal.current(m)&&!goal.current(reload(m)),"old bid invalid even after recapture");
+        }
+        var m=realm(0,Government.FEUDAL);m.continent=true;
+        m.diplomacy.pair(1,2).relation=Diplomacy.Relation.HOSTILE;
+        Outfarm.appoint(m,new UUID(150,1),geo.hubs);
+        ok(m.controlsFarm(1)&&m.militaryTitle(4,1,2)&&!m.controlsFarm(1)&&m.controlsHome(1),"outfarm title required");
+        ok(m.militaryTitle(4,2,1)&&m.controlsFarm(1)&&m.militaryTitle(3,1,2)&&!m.controlsHome(1)&&
+            !m.controlsFarm(1)&&!m.departures(1)&&!m.dead(1)&&!m.held(3),"foreign occupation is not extinction");
+        m=reload(m);
+        ok(m.militaryTitle(3,2,1)&&m.controlsHome(1)&&m.controlsFarm(1)&&m.departures(1),"restore home and production");
+        declare(m,1);m.permit(true);
+        ok(m.militaryTitle(0,0,1)&&!m.departures(0)&&!m.controlsHome(0),"player cannot muster from a lost palace");
+        ok(m.militaryTitle(0,1,0)&&m.departures(0)&&m.controlsHome(0),"player can recover the palace");
+        reload(m);
+        System.out.println("Standards: persistent quote revision, real or remote victory, no double combat, third-party control PASS");
+    }
     static void crowns(Survey geo,int games){
         int moved=0,restored=0,extinct=0,blocked=0;
         for(int seed=0;seed<games;seed++){
@@ -688,6 +746,7 @@ public final class KingdomChecks {
     public static void main(String[] args)throws Exception{
         var geo=OutfarmChecks.mainland();
         governments(geo);
+        standards(geo);
         fiscal(geo);
         expansion(args.length==0?1000:Integer.parseInt(args[0]));
         dispatches(args.length==0?1000:Integer.parseInt(args[0]));

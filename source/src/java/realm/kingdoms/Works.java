@@ -366,6 +366,14 @@ public final class Works {
         if(o.crew.isEmpty()){change(o,LABOUR,site);return;}
         var first=worker(o.crew.get(0));
         if(o.phase==Phase.RETURNING){
+            var destination=realm.warehouse.find(o.from);
+            if(destination!=null&&destination.seized){
+                // Keep the very same carrier and refund cargo. Redirect only
+                // the return address; the old worksite need not be visited again.
+                var alternate=Provision.depot(world,0,site);
+                if(alternate==null){change(o,DEPOT,site);return;}
+                o.from=alternate.asLong();f.changed();
+            }
             if(o.from==0){
                 if(!arrive(o,first,plan.stand))return;
                 var nearest=Provision.depot(world,0,site);o.from=nearest==null?0:nearest.asLong();
@@ -378,7 +386,7 @@ public final class Works {
             if(!arrive(o,first,at))return;
             if(!(first instanceof Mob mob)||!Provision.arrived(world,mob,at)){change(o,ROUTE,at);return;}
             var bay=realm.warehouse.find(o.from);
-            if(bay==null||bay.broken||!world.getBlockState(at).is(Mint.GRANARY.get())){change(o,DEPOT,at);return;}
+            if(bay==null||bay.closed()||!world.getBlockState(at).is(Mint.GRANARY.get())){change(o,DEPOT,at);return;}
             o.wood-=realm.warehouse.put(realm,bay,2,o.wood,o.ticket()+" 退料");
             o.stone-=realm.warehouse.put(realm,bay,3,o.stone,o.ticket()+" 退料");
             if(o.wood+o.stone>0){change(o,SHORT,at);return;}

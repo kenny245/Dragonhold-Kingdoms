@@ -271,8 +271,11 @@ final class Response {
                 int leash=holding?Math.max(16,engageDist):r.sortie?72:strongest==EXPEL?29:48;
                 if(hostile&&(!holding||r.distanceToSqr(p)<=engageDist*engageDist)&&GuardOrder.inside(r,p.blockPosition(),leash)){
                     if(!o.hunting()&&now>=talked.getOrDefault(p.getUUID(),OLD)){
-                        String warn=rebel?"已倒戈！":warFoe?"视你为交战国君主，正在拦截！":strongest==WANTED?"认出了你，正在追缉！":"正在拦截你。请离开！";
-                        court.hint(p,"§c"+Crown.of(r.house()).regiment()+warn,45);
+                        var regiment=Component.translatable("dragonkingdoms.atlas.regiment."+Watch.banner(world,r.house()));
+                        String warn=rebel?"rebel":strongest==WANTED?"wanted":"expel";
+                        var alert=warFoe&&!rebel?regiment.append(" · ").append(Accession.message(StatusNote.Code.BANNER_INTERCEPT)):
+                            Component.translatable("dragonkingdoms.war_alarm."+warn,regiment);
+                        court.hint(p,alert.withStyle(net.minecraft.ChatFormatting.RED),45);
                         talked.put(p.getUUID(),now+180);
                     }
                     o.pursue(r,p,now,leash,holding,rebel,warFoe);continue;
@@ -429,7 +432,7 @@ final class Response {
                 }
                 if(count>0){
                     f.nextParty=now+4800;court.dirty();sent.put(p.getUUID(),now+1200);
-                    court.chat(p,"§c"+Crown.of(r.house()).name()+"派出了讨伐队，正在向最后的目击点集结。");
+                    court.chat(p,"§c"+Crown.of(Watch.banner(world,r.house())).name()+"派出了讨伐队，正在向最后的目击点集结。");
                     return;
                 }
             }
@@ -449,7 +452,7 @@ final class Response {
         else if(r.house()==0&&court.loyalty()<55)msg="陛下，请救助伤员，别再让百姓受苦了。";
         else if(f!=null&&f.standing(court.time())>=20)msg=(r.house()==0?"陛下，":"恩人，")+"我们不会忘记你守护这片土地。";
         if(msg==null)return false;
-        p.displayClientMessage(Component.literal("§6"+Crown.of(r.house()).name()+" §7· §f"+msg),true);
+        p.displayClientMessage(Component.literal("§6"+Crown.of(Watch.banner(world,r.house())).name()+" §7· §f"+msg),true);
         return true;
     }
 }

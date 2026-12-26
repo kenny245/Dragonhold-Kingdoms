@@ -71,6 +71,7 @@ final class CounterMarket {
         if(p.level()!=world||court==null||court.player(p.getUUID())!=p||!Court.actual(p))return WORLD;
         if(p.containerMenu!=p.inventoryMenu||p.isSleeping())return MENU;
         if(!direct&&!Watch.loaded(world,pos,0))return DISTANCE;
+        if(c!=null&&WarAlarm.closed(court.watch,c.site()))return ALARM;
         if(c==null||c.merchant()==null)return CLOSED;
         var seller=c.merchant();
         if(seller instanceof Human h&&h.freight==0&&(!h.resident()||h.guard()||court.map.residence(h)<0))return CLOSED;
@@ -252,6 +253,7 @@ final class CounterMarket {
         // Consume the token before any lookup capable of executing a service.
         close(p.getUUID());
         Court court=Watch.court(world);
+        if(court!=null&&WarAlarm.closed(court.watch,previous.counter.site()))return new Result(ALARM,null);
         if(!previous.inReach(p))return new Result(DISTANCE,null);
         if(current!=null&&current.merchant()!=null&&current.merchant()!=previous.counter.merchant())
             return new Result(CHANGED,null);

@@ -158,6 +158,11 @@ public final class Army {
             e.goal.owner==h&&e.underway()&&e.stage!=Expedition.Stage.HOMEBOUND)return e;
         return null;
     }
+    Expedition assaulting(int site){
+        for(var e:marches)if(e.duty==Expedition.Duty.SIEGE&&e.goal.kind!=Expedition.Kind.TOWN&&
+            e.goal.key==site&&e.underway()&&e.stage!=Expedition.Stage.HOMEBOUND)return e;
+        return null;
+    }
     boolean raiding(int key){
         for(var e:marches)if(e.duty==Expedition.Duty.RAID&&e.goal.key==key&&e.underway())return true;
         return false;

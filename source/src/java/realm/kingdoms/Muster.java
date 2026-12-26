@@ -29,7 +29,7 @@ final class Muster {
         return home(t,t.service.post);
     }
     private void summon(Town t){
-        if(t.service!=null||f.sim.contest(t.id)!=null||watch.court.stopped(t))return;
+        if(t.service!=null||!f.sim.controlsHome(t.occupier)||f.sim.contest(t.id)!=null||watch.court.stopped(t))return;
         for(int post=Charter.plan(t).posts.size()-1;post>=0;post--){
             var r=watch.active.get(home(t,post));
             if(r==null||r.house()!=t.occupier||!r.isAlive()||r.isRemoved()||r.getTarget()!=null||
@@ -46,7 +46,7 @@ final class Muster {
         for(var t:f.sim.towns){
             if(t.writ!=null&&t.writ.state==Writ.State.MUSTER)summon(t);
             var s=t.service;
-            if(s==null||!s.away||s.lost||watch.active.containsKey(temporary(t))||watch.postBudget<=0)continue;
+            if(s==null||!s.away||s.lost||!f.sim.controlsHome(t.occupier)||watch.active.containsKey(temporary(t))||watch.postBudget<=0)continue;
             for(var city:watch.chart.sites)if(city.key()==f.sim.capital(t.occupier)&&city.type()==Site.CAPITAL){
                 var gate=city.waypoint();
                 if(!f.near(gate,87)||!Watch.loaded(w,gate,9))break;
@@ -264,7 +264,7 @@ final class Muster {
             watch.postBudget--;
             if(gate&&side==0&&i>=b.columns(0)&&!b.reserveCalled){
                 b.reserveCalled=true;
-                f.sim.note(b.attacker,b.defender,3,f.sim.town(b.destination),Expanse.flag(owner)+"从出征名册调后队补位");
+                f.sim.note(b.attacker,b.defender,3,f.sim.town(b.destination),f.sim.banner(owner)+"从出征名册调后队补位");
             }
             f.changed();
         }
@@ -277,7 +277,7 @@ final class Muster {
         if(gate)siege(t);
         double part=Math.min(1,(f.sim.turn-b.start+f.sim.remainder/(double)PERIOD)/Math.max(1,b.arrival-b.start));
         int x=(int)Math.round(b.x+(t.x-b.x)*part),z=(int)Math.round(b.z+(t.z-b.z)*part);
-        if(Math.max(Math.abs(x),Math.abs(z))<520)return;
+        if(!f.sim.continent&&Math.max(Math.abs(x),Math.abs(z))<520)return;
         BlockPos origin=gate&&t.made>=1?Charter.base(t).at(0,1,t.made>=5?25:16):Frontier.ground(w,x,z);
         if(origin==null||!f.near(origin,85)||!Watch.loaded(w,origin,23)||Watch.nearDragon(w,origin,27))return;
         if(!gate){
@@ -307,6 +307,10 @@ final class Muster {
                     var a=walkway(anchor.at(lane,0,depth*direction),t);
                     var end=walkway(anchor.at(0,0,-5*direction),t);
                     if(a==null||end==null||Math.abs(a.getY()-end.getY())>6||already==null&&!empty(a))continue;
+                    if(side==0){
+                        var flag=f.sieges.at(Justice.FRONTIER+t.id);
+                        if(flag!=null)end=flag;
+                    }
                     place(b,side,i,a,end,true);break;
                 }
             }

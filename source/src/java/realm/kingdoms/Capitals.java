@@ -34,16 +34,24 @@ final class Capitals {
         }
         return 21;
     }
-    private static BlockPos court(Site s){
+    static BlockPos court(Site s){
         if(s.house()==0)return s.waypoint();
         return s.districts()?CityPlan.of(s).first("court").feet(s):s.at(0,1,s.approach()-9);
     }
+    void guideFlag(ServerPlayer p,int key){
+        var standard=f.sieges.at(key);
+        if(standard!=null)p.displayClientMessage(Component.translatable("dragonkingdoms.siege.guide",
+            standard.toShortString(),BannerSiege.RADIUS,BannerSiege.DURATION/20),false);
+    }
     void guide(ServerPlayer p,int h){
-        if(h<1||h>7||f.sim.held(f.sim.capital(h)))return;
+        if(h<1||h>7||!f.sim.controlsHome(h))return;
         for(var site:f.watch.chart.sites)if(site.key()==f.sim.capital(h)){
             if((f.watch.book.visited()&(1L<<site.key()))==0)return;
-            p.displayClientMessage(Component.literal("§6围城 · §f可派军围攻王都，或击败全部城防岗后，在王宫 "+
-                court(site).toShortString()+" 附近驻守 15 秒。"),false);
+            if(f.sim.continent){
+                guideFlag(p,site.key());
+                return;
+            }
+            p.displayClientMessage(Component.translatable("dragonkingdoms.siege.legacy",court(site).toShortString()),false);
             return;
         }
     }
@@ -73,6 +81,15 @@ final class Capitals {
             var march=f.sim.army.besieging(h);
             if(march!=null&&march.stage==Expedition.Stage.CONTACT&&
                 (f.near(gate,96)||f.near(site.waypoint(),96)))march.observed=f.sim.turn+1;
+            if(f.sim.continent){
+                // The palace timer is retained only for pre-continent saves.
+                // A present battle is decided at the market, even with no posts left.
+                if(f.sim.atStandard(site.key())){
+                    if(march!=null&&march.stage==Expedition.Stage.CONTACT)march.observed=f.sim.turn+1;
+                    r.defended=f.sim.held(site.key())&&ruler!=null&&f.near(f.sieges.at(site.key()),96);
+                }
+                continue;
+            }
             if(ruler==null||!gate.closerToCenterThan(ruler.position(),10)||!Watch.loaded(f.world,gate,1))continue;
             if(f.sim.held(site.key())){r.defended=true;continue;}
             if(site.house()!=0&&!f.watch.landmarks.status(site).valid())continue;
@@ -96,8 +113,14 @@ final class Capitals {
     void report(){
         if(f.sim.announcements.isEmpty())return;
         f.watch.court.map.refresh();
-        for(var player:f.world.getServer().getPlayerList().getPlayers()){
-            for(String msg:f.sim.announcements)player.displayClientMessage(Component.literal("§6◆ 王国纪事 · §f"+msg),false);
+        for(var news:f.sim.announcements){
+            var emblem=Component.translatable("dragonkingdoms.atlas.realm."+f.sim.original(news.house()));
+            var status=Accession.message(news.code());
+            var msg=news.site()>=0?Component.translatable("dragonkingdoms.siege.outcome",status,emblem,
+                Component.translatable("dragonkingdoms.atlas.place."+news.site())):
+                Component.literal("◆ ").append(emblem).append(" · ").append(status)
+                    .append(news.place().isBlank()?"":" · "+news.place());
+            for(var player:f.world.getServer().getPlayerList().getPlayers())player.displayClientMessage(msg,false);
         }
         f.sim.announcements.clear();f.changed();
         for(var player:f.world.players())f.send(player);

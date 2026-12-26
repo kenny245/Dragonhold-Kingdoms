@@ -1,4 +1,10 @@
-# Dragonhold Kingdoms · Markets of the Seven Kingdoms
+# Dragonhold Kingdoms · Crowns and Dragon Knights
+
+**1.5.0 development branch · Forge 1.20.1**　Choose your homeland, government and architecture in a new world. Press **N** on the atlas for borders and **H** in Military for the unit guide. Lead your troops to the market standard. Ice and Fire adds an optional starting egg. Existing worlds skip coronation. Test with a separate instance and a copy of your world.
+
+[Coronation and government](docs/dev/ACCESSION-1.5.0.md) · [Territory and camps](docs/dev/DOMINION-1.5.0.md) · [Armed forces and standards](docs/dev/WAR-1.5.0.md) · [Build instructions](source/README.md)
+
+## Published builds
 
 [简体中文](README.md) · English · [Get 1.4.0](https://github.com/kenny245/Dragonhold-Kingdoms/releases/tag/v1.4.0) · [SHA-256](SHA256SUMS) · [Docs](docs/README.md) · [Report an issue](https://github.com/kenny245/Dragonhold-Kingdoms/issues) · [MIT + NO CLAUDE · MITNC-1.0](LICENSE)
 

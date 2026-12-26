@@ -11,6 +11,8 @@ public record StatusNote(Code code,int a,int b,int c,int d,String legacy) {
     public enum Code {
         NONE,
         FOUND_INVALID,FOUND_NO_ROOM,FOUND_SAVE,FOUND_UNSAFE,FOUND_EGG_MISSING,
+        ALARM_RAISED,ALARM_CLEAR,BANNER_LOWER,BANNER_RAISE,BANNER_CAPTURED,RIDER_READY,RIDER_LOST,
+        BANNER_FALL,BANNER_EXILE,BANNER_RESTORED,BANNER_EXTINCT,BANNER_SORTIE,BANNER_DEFENDED,BANNER_RECALLED,BANNER_INTERCEPT,
         // Succession
         SUCCESSION_NOT_ON_ROSTER, SUCCESSION_ALREADY_REIGNING, SUCCESSION_LOYALTY_LOW, SUCCESSION_OPEN_DEFIANCE,
         // Decree
@@ -240,6 +242,21 @@ public record StatusNote(Code code,int a,int b,int c,int d,String legacy) {
             case FOUND_SAVE->"建国记录无法写入或核验。请检查世界文件和磁盘后重进。";
             case FOUND_UNSAFE->"首都附近没有安全落脚点，已保留开局选择。";
             case FOUND_EGG_MISSING->"已选龙蛋的模组缺失。请恢复冰火传说后重进。";
+            case ALARM_RAISED->"警钟响起，市集停业";
+            case ALARM_CLEAR->"警报解除，居民恢复作息";
+            case BANNER_LOWER->"正在降下敌旗";
+            case BANNER_RAISE->"正在升起己方战旗";
+            case BANNER_CAPTURED->"广场已占领";
+            case RIDER_READY->"护国龙骑士待命";
+            case RIDER_LOST->"护国龙骑士已阵亡";
+            case BANNER_FALL->"王都陷落，城防已移交";
+            case BANNER_EXILE->"王廷迁往临时王都";
+            case BANNER_RESTORED->"王都收复，王廷归来";
+            case BANNER_EXTINCT->"王廷解散，居民和家产保留";
+            case BANNER_SORTIE->"一日后将反攻旧都。驻防王宫或围攻临时王都可阻止反攻。";
+            case BANNER_DEFENDED->"广场仍有守军";
+            case BANNER_RECALLED->"战事中止，生还者归队。军费与损失见战局。";
+            case BANNER_INTERCEPT->"你已被认出是交战国君主，卫队正在拦截！";
             case LEGACY_TEXT->legacy==null?"":legacy;
         };
     }
@@ -386,6 +403,21 @@ public record StatusNote(Code code,int a,int b,int c,int d,String legacy) {
             case FOUND_SAVE->english?"The founding charter could not be written or verified. Check the world files and disk before rejoining.":"建国记录无法写入或核验。请检查世界文件和磁盘后重进。";
             case FOUND_UNSAFE->english?"No safe landing near the capital. Your choice has been saved.":"首都附近没有安全落脚点，已保留开局选择。";
             case FOUND_EGG_MISSING->english?"The chosen egg is unavailable. Restore Ice and Fire and rejoin.":"已选龙蛋的模组缺失。请恢复冰火传说后重进。";
+            case ALARM_RAISED->english?"Alarm raised. Market closed.":"警钟响起，市集停业";
+            case ALARM_CLEAR->english?"All clear. Residents resume their routines.":"警报解除，居民恢复作息";
+            case BANNER_LOWER->english?"Lowering the enemy standard":"正在降下敌旗";
+            case BANNER_RAISE->english?"Raising our standard":"正在升起己方战旗";
+            case BANNER_CAPTURED->english?"Square captured":"广场已占领";
+            case RIDER_READY->english?"Dragon knight ready":"护国龙骑士待命";
+            case RIDER_LOST->english?"The dragon knight has fallen":"护国龙骑士已阵亡";
+            case BANNER_FALL->english?"The capital has fallen and its watch has stood down.":"王都陷落，城防已移交";
+            case BANNER_EXILE->english?"The court has moved to a temporary seat.":"王廷迁往临时王都";
+            case BANNER_RESTORED->english?"The court has reclaimed its capital.":"王都收复，王廷归来";
+            case BANNER_EXTINCT->english?"The court has dissolved. Residents keep their homes and belongings.":"王廷解散，居民和家产保留";
+            case BANNER_SORTIE->english?"A counterattack begins in one day. Guard the palace or besiege the temporary seat to stop it.":"一日后将反攻旧都。驻防王宫或围攻临时王都可阻止反攻。";
+            case BANNER_DEFENDED->english?"Defenders still hold the square.":"广场仍有守军";
+            case BANNER_RECALLED->english?"Fighting has ended. Survivors are returning. The campaign report lists costs and losses.":"战事中止，生还者归队。军费与损失见战局。";
+            case BANNER_INTERCEPT->english?"The guards recognise you as an enemy ruler and are moving to intercept!":"你已被认出是交战国君主，卫队正在拦截！";
             case LEGACY_TEXT->legacy==null?"":legacy;
         };
     }

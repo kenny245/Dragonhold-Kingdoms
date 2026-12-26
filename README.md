@@ -1,4 +1,10 @@
-# 龙冠诸国 · 七国市集与行商
+# 龙冠诸国 · 王旗与龙骑
+
+**1.5.0 开发分支 · Forge 1.20.1**　新世界可选出身、政体和建筑风格。按 **N** 查看国境和实控，在军事页按 **H** 查看军种，带队夺取市集战旗。安装冰火传说后可选初始龙蛋。旧档不会强制重新开国。测试请使用独立实例和存档副本。
+
+[登基与政体数值](docs/dev/ACCESSION-1.5.0.md) · [疆域和营地](docs/dev/DOMINION-1.5.0.md) · [军令、龙骑和夺旗](docs/dev/WAR-1.5.0.md) · [开发构建](source/README.md)
+
+## 已发布版本
 
 简体中文 · [English](README.en.md) · [下载 1.4.0](https://github.com/kenny245/Dragonhold-Kingdoms/releases/tag/v1.4.0) · [SHA-256](SHA256SUMS) · [文档索引](docs/README.md) · [反馈问题](https://github.com/kenny245/Dragonhold-Kingdoms/issues) · [MIT + NO CLAUDE · MITNC-1.0](LICENSE)
 

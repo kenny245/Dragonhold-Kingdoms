@@ -28,7 +28,7 @@ final class MarketSupply {
             licence(book,counter);
             shop=book.stock.traders.get(id);
         }
-        if(shop==null||shop.services==0||w.court.response.sealed(shop.site)||disputed(book,id,shop))return false;
+        if(shop==null||shop.services==0||w.court.response.sealed(shop.site)||WarAlarm.closed(w,shop.site)||disputed(book,id,shop))return false;
         if(w.frontier!=null){
             var publicTask=w.frontier.ledger.harvest.carriers.get(id);
             if(publicTask!=null&&(publicTask.amount()!=0||publicTask.step!=Harvest.GATHER||
@@ -67,7 +67,7 @@ final class MarketSupply {
     }
 
     static boolean blocked(Court court,int site){
-        if(court.response.sealed(site))return true;
+        if(court.response.sealed(site)||WarAlarm.closed(court.watch,site))return true;
         if(site<Justice.FRONTIER)return false;
         var f=court.watch.frontier;
         var town=f==null?null:f.sim.town(site-Justice.FRONTIER);
@@ -108,9 +108,9 @@ final class MarketSupply {
     private static boolean taxRoute(Court c,int h){
         var f=c.watch.frontier;
         int capital=f==null?h*3:f.sim.capital(h);
-        if(!c.map.sites.containsKey(capital)||c.response.sealed(capital))return false;
+        if(!c.map.sites.containsKey(capital)||c.response.sealed(capital)||f!=null&&f.sim.ownerOf(capital)!=h)return false;
         // The Crown cannot spend collections while every royal branch is closed.
-        return h!=0||f!=null&&f.sim.realms[0].warehouse.bays.stream().anyMatch(b->b.site==capital&&!b.broken);
+        return h!=0||f!=null&&f.sim.realms[0].warehouse.bays.stream().anyMatch(b->b.site==capital&&!b.closed());
     }
     /** When the wagon and its keeper meet within one market district,
      * leave the paid lot at its public dock until the keeper walks up.

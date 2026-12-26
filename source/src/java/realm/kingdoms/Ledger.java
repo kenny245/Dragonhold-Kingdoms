@@ -217,6 +217,10 @@ final class Ledger extends SavedData {
                 "allowance","revoked","lost","health","halted");
         }
         if(edition>=28)BookIO.object(raw,"titles");
+        for(var r:raw.getAsJsonArray("realms")){
+            var realm=r.getAsJsonObject();
+            if(realm.has("guardian"))BookIO.object(realm.get("guardian"),"kind","age","lastDay","lost","vitality","knight");
+        }
         if(raw.has("founding")){
             BookIO.object(raw.get("founding"),"house","egg","government","style","population","wealth");
             for(var r:raw.getAsJsonArray("realms"))BookIO.object(r,"government");

@@ -10,7 +10,7 @@ import static realm.kingdoms.Army.*;
 public final class Expedition {
     public static final int SIZE=17, SPEED=120, REPORTS=16, MAX_ACTIVE=12;
     public enum Duty { PATROL, RAID, RELIEF, ESCORT, GARRISON, MARCH, SIEGE, WITHDRAW }
-    public enum Kind { CAPITAL, TOWN, CAMP, ROAD, SUPPLY, RALLY, BARRACKS, DEPOT }
+    public enum Kind { CAPITAL, TOWN, CAMP, ROAD, SUPPLY, RALLY, BARRACKS, DEPOT, STANDARD }
     public enum Stage { ASSEMBLY, OUTBOUND, CONTACT, HOMEBOUND, STATION, CLOSED }
     public enum Fate { SERVING, POSTED, RETURNED, FALLEN, UNKNOWN }
     public enum Signal { RECALL, LEAD, DELEGATE, DIVERT }
@@ -37,11 +37,13 @@ public final class Expedition {
         Stores depot(Expanse m){return key==0?m.realms[0]:m.town(key).local;}
         int district(){return kind==Kind.DEPOT||kind==Kind.TOWN?key:0;}
         int available(Expanse m){
+            if(kind==Kind.DEPOT&&!current(m))return 0;
             var owner=warehouse(m,this);
             if(kind!=Kind.DEPOT)return owner.grain;
             return Math.min(owner.grain,owner.warehouse.at(owner,owner.warehouse.find(address()),Warehouse.BREAD));
         }
         int unload(Expanse m,int units,String purpose){
+            if(kind!=Kind.DEPOT||!current(m))return 0;
             var owner=depot(m);
             return owner.warehouse.put(owner,owner.warehouse.find(address()),Warehouse.BREAD,units,purpose);
         }
@@ -54,6 +56,7 @@ public final class Expedition {
             return switch(kind){
                 case CAPITAL->owner>=0&&owner<8&&key==m.capital(owner);
                 case TOWN->m.town(key)!=null&&owner>=0&&owner<8;
+                case STANDARD->m.continent&&Expanse.permanent(key)&&owner>=0&&owner<8;
                 case CAMP->owner==Crown.WOLVES&&key/3==Crown.WOLVES&&key<=32;
                 case ROAD,RALLY,BARRACKS->owner==0&&key>=0;
                 case SUPPLY->owner==0&&key>0;
@@ -62,7 +65,8 @@ public final class Expedition {
         }
         boolean current(Expanse m){
             if(!valid(m))return false;
-            if(kind==Kind.CAPITAL&&owner>0)return !m.held(key)&&seal==m.realms[owner].sovereigntyRevision;
+            if(kind==Kind.CAPITAL)return m.controlsHome(owner)&&seal==m.realms[owner].sovereigntyRevision;
+            if(kind==Kind.STANDARD)return m.ownerOf(key)==owner&&seal==m.titleSeals[key];
             if(kind==Kind.TOWN){
                 var town=m.town(key);
                 return town.occupier==owner&&town.seal==seal&&!town.fallen()&&town.stage>0&&!town.awaitingSite();
@@ -71,7 +75,7 @@ public final class Expedition {
                 var town=m.town(key);
                 if(town!=null&&(town.occupier!=0||town.lord!=0||town.fallen()||town.seal!=seal))return false;
                 var bay=depot(m).warehouse.find(address());
-                return bay!=null&&!bay.broken;
+                return bay!=null&&!bay.closed()&&(key!=0||m.ownerOf(bay.site)==0);
             }
             if(kind==Kind.CAMP)return !m.army.cleared.contains(key);
             if(kind==Kind.SUPPLY){
@@ -179,14 +183,14 @@ public final class Expedition {
         if((from.kind==Kind.DEPOT||to.kind==Kind.DEPOT)&&duty!=Duty.ESCORT)return q.reject(Result.INVALID);
         if((duty==Duty.SIEGE||duty==Duty.RAID)&&!fight)return q.reject(Result.RIGHTS);
         if(duty==Duty.SIEGE){
-            if(to.owner<=0||to.kind!=Kind.CAPITAL&&(to.kind!=Kind.TOWN||!m.besiegeable(m.town(to.key))))
+            if(to.owner<=0||to.kind!=Kind.CAPITAL&&to.kind!=Kind.STANDARD&&(to.kind!=Kind.TOWN||!m.besiegeable(m.town(to.key))))
                 return q.reject(Result.PROTECTED);
             var pair=m.diplomacy.pair(0,to.owner);
             if(pair.pending!=null)return q.reject(Result.LETTER);
             if(pair.relation==Diplomacy.Relation.TRUCE)return q.reject(Result.TRUCE);
             if(pair.relation==Diplomacy.Relation.TRADE)return q.reject(Result.TRADE);
             if(!m.diplomacy.declared(to.owner))return q.reject(Result.DECLARE);
-            if(to.kind==Kind.CAPITAL?m.army.besieging(to.owner)!=null:m.contest(to.key)!=null||m.wars.size()>=2||m.army.targeted(to.key))return q.reject(Result.OCCUPIED);
+            if(to.kind!=Kind.TOWN?m.army.assaulting(to.key)!=null:m.contest(to.key)!=null||m.wars.size()>=2||m.army.targeted(to.key))return q.reject(Result.OCCUPIED);
         }else if(duty==Duty.RAID){
             if(to.kind!=Kind.CAMP||!m.foes(0,to.owner)||m.army.raiding(to.key))return q.reject(Result.INVALID);
         }else if(duty==Duty.ESCORT){
@@ -521,15 +525,31 @@ public final class Expedition {
         }
         return reached==left()&&(!handoff||!dockObserved||dockReached);
     }
+    // Only a returning force can recognise a recaptured palace. Old quotes,
+    // uncollected provisions and outbound attacks keep their original seal.
+    private static Point homeSeat(Expanse m,Point at){
+        if(at==null||at.kind!=Kind.CAPITAL||!at.valid(m)||!m.controlsHome(at.owner))return at;
+        int now=m.realms[at.owner].sovereigntyRevision;
+        return at.seal==now?at:new Point(at.kind,at.key,at.owner,now,at.x,at.y,at.z,at.name);
+    }
     private void home(Expanse m){
         if(left()==0){close(m);return;}
+        origin=homeSeat(m,origin);
+        m.army.capital=homeSeat(m,m.army.capital);
         if(!origin.current(m)){
-            if(origin.kind==Kind.DEPOT&&origin.key==0&&m.army.capital!=null){
-                origin=m.army.capital;homeVia=false;result=Result.CHANGED;
+            if(origin.kind==Kind.DEPOT&&origin.key==0){
+                // The former capital cannot take delivery behind enemy lines.
+                // Divert to an intact branch or keep the convoy's own cargo.
+                var bay=m.realms[0].warehouse.primary();
+                if(bay!=null)origin=new Point(Kind.DEPOT,0,0,0,Warehouse.px(bay.at),Warehouse.py(bay.at),
+                    Warehouse.pz(bay.at),origin.name);
+                else if(m.army.capital!=null&&m.army.capital.current(m))origin=m.army.capital;
+                else{result=Result.UNCONFIRMED;return;}
+                homeVia=false;result=Result.CHANGED;
             }else if(origin.kind==Kind.TOWN||origin.kind==Kind.DEPOT){
                 // Use the known royal seat, never invent another company.
                 Point seat=m.army.capital;
-                if(seat==null){result=Result.UNCONFIRMED;return;}
+                if(seat==null||!seat.current(m)){result=Result.UNCONFIRMED;return;}
                 origin=seat;homeVia=false;result=Result.FALLBACK;
             }else{result=Result.UNCONFIRMED;return;}
         }
@@ -579,7 +599,7 @@ public final class Expedition {
             }
             b.chargedA=b.gone;b.provisions=initial;
             battle=b.id;m.wars.add(b);m.fought++;m.diplomacy.campaign(0,t.occupier);
-            m.note(0,b.defender,3,t,flag(0)+"抵达"+t.name+"，围城 #"+b.id);
+            m.note(0,b.defender,3,t,m.banner(0)+"抵达"+t.name+"，围城 #"+b.id);
         }
     }
 
@@ -598,7 +618,7 @@ public final class Expedition {
         g.health=hp;m.army.effect(who,hp,0,g.post);
     }
     private void fight(Expanse m,Battle b){
-        if(observed>=m.turn||b!=null&&b.lastWitness>=m.turn)return;
+        if(observed>=m.turn||b!=null&&b.lastWitness>=m.turn||fightingAtFlag(m))return;
         int enemy=b==null?opposition:b.remaining(1);
         if(enemy<=0||ready()==0)return;
         int power=0;
@@ -652,6 +672,20 @@ public final class Expedition {
             break;
         }
     }
+    // Both a witnessed occupation and its remote counterpart close the same
+    // battle and move the same members into the destination garrison.
+    void claimTown(Expanse m,Expanse.Town t){
+        detachBattle(m);m.occupy(t,house);
+        t.paint=-2;t.order=Math.min(42,t.order);t.peace=m.turn+39;t.progress=0;
+        m.taken++;m.army.captured.add(t.id);result=Result.VICTORY;
+        m.note(house,goal.owner,3,t,t.name+"易帜，"+m.banner(house)+"接防");
+        goal=new Point(Kind.TOWN,t.id,house,t.seal,goal.x,goal.y,goal.z,t.name);
+        if(counter())station=true;
+        if(station)post(m);else withdraw(m,result);
+    }
+    private boolean fightingAtFlag(Expanse m){
+        return duty==Duty.SIEGE&&m.atStandard(goal.kind==Kind.TOWN?Justice.FRONTIER+goal.key:goal.key);
+    }
     private void contact(Expanse m){
         contact++;
         if(duty==Duty.SIEGE||duty==Duty.RAID){
@@ -662,11 +696,23 @@ public final class Expedition {
             if(stage!=Stage.CONTACT)return;
             int remaining=b==null?opposition:b.remaining(1);
             if(ready()==0||ready()*100<members.size()*threshold){withdraw(m,Result.DEFEAT);return;}
+            if(fightingAtFlag(m)){
+                if(contact>=DAY)withdraw(m,Result.DEFEAT);
+                return;
+            }
             if(remaining==0&&contact>=3){
                 if(duty==Duty.SIEGE&&goal.kind==Kind.CAPITAL){
                     if(!goal.current(m)||!m.diplomacy.declared(goal.owner)){withdraw(m,Result.CHANGED);return;}
                     withdraw(m,Result.VICTORY);
                     m.captureCapital(goal.owner);
+                    return;
+                }
+                if(duty==Duty.SIEGE&&goal.kind==Kind.STANDARD){
+                    if(!goal.current(m)||!m.militaryTitle(goal.key,goal.owner,house))withdraw(m,Result.CHANGED);
+                    else{
+                        if(stage==Stage.CONTACT)withdraw(m,Result.VICTORY);
+                        m.announcements.add(new Bulletin(house,StatusNote.Code.BANNER_CAPTURED,goal.key,""));
+                    }
                     return;
                 }
                 if(b==null){
@@ -676,12 +722,7 @@ public final class Expedition {
                 }else{
                     var t=m.town(goal.key);
                     if(!goal.current(m)||!m.diplomacy.declared(house+goal.owner)){withdraw(m,Result.CHANGED);return;}
-                    detachBattle(m);m.occupy(t,house);
-                    t.paint=-2;t.order=Math.min(42,t.order);t.peace=m.turn+39;t.progress=0;
-                    m.taken++;m.army.captured.add(t.id);result=Result.VICTORY;
-                    m.note(house,goal.owner,3,t,t.name+"易帜，"+flag(house)+"接防");
-                    goal=new Point(Kind.TOWN,t.id,house,t.seal,goal.x,goal.y,goal.z,t.name);
-                    if(counter())station=true;
+                    claimTown(m,t);return;
                 }
                 if(station)post(m);else withdraw(m,result);
                 return;
@@ -777,7 +818,7 @@ public final class Expedition {
     static void retaliation(Expanse m,Battle b,Town t){
         var e=new Expedition();var army=m.army;
         e.id=army.nextMarch++;e.house=b.attacker;e.battle=b.id;e.turn=e.last=e.opened=m.turn;e.duty=Duty.SIEGE;
-        e.origin=new Point(Kind.CAPITAL,m.capital(e.house),e.house,m.realms[e.house].sovereigntyRevision,b.x,64,b.z,flag(b.attacker));
+        e.origin=new Point(Kind.CAPITAL,m.capital(e.house),e.house,m.realms[e.house].sovereigntyRevision,b.x,64,b.z,m.banner(b.attacker));
         e.goal=new Point(Kind.TOWN,t.id,t.occupier,t.seal,t.x,t.surveyed?t.base+1:t.y+1,t.z,t.name);
         e.x=b.x;e.z=b.z;e.y=64;e.attack=true;e.radius=12;e.threshold=25;
         e.stage=Stage.OUTBOUND;e.watches=b.arrival-b.start;e.initial=20;
@@ -851,7 +892,7 @@ public final class Expedition {
             change!=null&&!change.valid(m)||report&&stage!=Stage.CLOSED||initial<0||held<0||spent<0||
             received<0||lost<0||handed<0||returned<0||supply()<0||stage==Stage.CLOSED&&(supply()!=0||held!=0||left()!=0)||
             (long)initial+received!=(long)held+spent+handed+lost+returned+supply()||
-            duty==Duty.SIEGE&&goal.kind!=Kind.TOWN&&goal.kind!=Kind.CAPITAL||duty==Duty.RAID&&goal.kind!=Kind.CAMP||
+            duty==Duty.SIEGE&&goal.kind!=Kind.TOWN&&goal.kind!=Kind.CAPITAL&&goal.kind!=Kind.STANDARD||duty==Duty.RAID&&goal.kind!=Kind.CAMP||
             duty==Duty.ESCORT&&goal.kind!=Kind.SUPPLY&&goal.kind!=Kind.DEPOT||
             (origin.kind==Kind.DEPOT||goal.kind==Kind.DEPOT)&&duty!=Duty.ESCORT||
             payload<0||payload>128||blocked<0||duty==Duty.SIEGE&&goal.kind==Kind.TOWN&&stage==Stage.CONTACT&&

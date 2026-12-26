@@ -90,6 +90,11 @@ public final class ForgeCheck {
         ok(!Accession.accepts(state,who,new Accession.Choice(33,2,1,0,0,0,0),255,false),"reject egg without IAF");
         DominionChecks.run(w);
         CampChecks.run(w);
+        StandardChecks.run(w);
+        CustodyChecks.run(w);
+        MountChecks.run(w,ice);
+        AerieChecks.run(w,ice);
+        AlarmChecks.run(w);
         System.out.println("CHECK signed charters, 8 origins x 4 governments, replay, tiers, ledger and egg registry ice="+ice);
     }
 }

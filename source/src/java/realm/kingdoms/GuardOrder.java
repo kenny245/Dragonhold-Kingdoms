@@ -32,7 +32,7 @@ final class GuardOrder {
     }
     static boolean inside(Human r,BlockPos at,int limit){
         double d=limit*limit;
-        return r.start.distSqr(at)<=d||r.end.distSqr(at)<=d;
+        return r.start.distSqr(at)<=d||r.end.distSqr(at)<=d||WarAlarm.holds(r,at,limit);
     }
     void mark(Human r,Job next){
         if(job==next)return;
@@ -73,7 +73,8 @@ final class GuardOrder {
         target=null;aim=null;ends=0;mark(r,Job.POST);r.idle=5;
     }
     boolean move(Human r){
-        if(job==Job.POST||hunting()||aim==null)return false;
+        if(job==Job.POST)return WarAlarm.muster(r);
+        if(hunting()||aim==null)return false;
         long now=r.level().getGameTime();
         if(now>ends){
             if(job==Job.WITHDRAW)clear(r);else standDown(r,now);

@@ -143,6 +143,12 @@ public final class FieldWheel extends Screen {
             var person=target.getEntity();
             return new Aim(person.getId(),person.blockPosition(),person.getName().getString());
         }
+        if(roster!=null&&roster.members().stream().anyMatch(m->chosen(m)&&
+                realm.kingdoms.WarMounts.branch(m.post(),m.role(),realm.kingdoms.WarMounts.ice())==realm.kingdoms.WarMounts.Branch.MARINE)){
+            var surface=p.pick(RANGE,1,true);
+            if(surface instanceof BlockHitResult water&&surface.getType()==HitResult.Type.BLOCK&&
+                p.level().getFluidState(water.getBlockPos()).is(net.minecraft.tags.FluidTags.WATER))hit=surface;
+        }
         if(hit instanceof BlockHitResult b&&hit.getType()==HitResult.Type.BLOCK){
             var at=b.getBlockPos().relative(b.getDirection());
             return new Aim(-1,at,at.getX()+"  "+at.getY()+"  "+at.getZ());

@@ -44,12 +44,12 @@ final class Granary extends Block {
         Warehouse store(){return owner.warehouse;}
         int count(int item){return onHand(item,null);}
         int onHand(int item,java.util.UUID viewer){
-            return store().at(owner,bay,item)+(bay.broken?0:store().waiting(bay,item,viewer));
+            return bay.closed()?0:store().at(owner,bay,item)+store().waiting(bay,item,viewer);
         }
         int room(int item){return store().room(owner,bay,item);}
         BlockPos pos(){return BlockPos.of(bay.at);}
         boolean open(){
-            return !bay.broken&&Watch.loaded(f.world,pos(),0)&&f.world.getBlockState(pos()).is(Mint.GRANARY.get());
+            return !bay.closed()&&Watch.loaded(f.world,pos(),0)&&f.world.getBlockState(pos()).is(Mint.GRANARY.get());
         }
         boolean reachable(ServerPlayer user){
             return user.level()==f.world&&user.isAlive()&&!user.isRemoved()&&!user.isSpectator()&&
@@ -57,7 +57,7 @@ final class Granary extends Block {
                 visible(f.world,user,pos())&&
                 f.watch.court.law.grade(user.getUUID(),house,bay.site,f.world.getGameTime())<Justice.EXPEL;
         }
-        boolean authorised(ServerPlayer user){return house==0&&f.allowed(user);}
+        boolean authorised(ServerPlayer user){return !bay.closed()&&house==0&&f.allowed(user);}
         void report(ServerPlayer who,int amount){
             if(amount<1||authorised(who)||!Court.actual(who))return;
             var court=f.watch.court;
@@ -80,7 +80,7 @@ final class Granary extends Block {
         if(f==null)return null;
         for(var r:f.sim.realms){
             var b=r.warehouse.find(pos.asLong());
-            if(b!=null&&!b.broken)return new Address(f,r,b,f.sim.held(b.site)?0:r.id);
+            if(b!=null&&!b.closed()&&f.sim.ownerOf(b.site)==r.id)return new Address(f,r,b,r.id);
         }
         for(var t:f.sim.towns)if(!t.fallen()){
             var b=t.local.warehouse.find(pos.asLong());

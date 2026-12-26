@@ -25,6 +25,7 @@ final class Parley {
             &&!v.isInvisibleTo(p)&&p.hasLineOfSight(v)&&Life.managed(v);
     }
     static Reply barrier(Court c,ServerPlayer p,LivingEntity v){
+        if(WarAlarm.limited(c,v))return Reply.UNSAFE;
         if(v.isSleeping())return Reply.ASLEEP;
         if(v instanceof Mob m&&m.getTarget()!=null||v.hurtTime>0||p.hurtTime>0||!c.atPeace(p))return Reply.UNSAFE;
         var at=c.map.home(v);
@@ -87,6 +88,7 @@ final class Parley {
     static Page begin(Court c,ServerPlayer p,LivingEntity v,long from){
         if(c==null||Objects.equals(opened.put(p,c.time()),c.time())||!near(c,p,v))return null;
         Commerce.market(c.world).close(p.getUUID());
+        if(WarAlarm.limited(c,v))p.displayClientMessage(WarAlarm.closed(),true);
         var reply=barrier(c,p,v);
         if(reply==null&&(!PrivateTrade.recover(p)||!PrivateTrade.recover(v)))reply=Reply.FROZEN;
         return display(c,p,v,token(),from,reply==null?Reply.GREET:reply,null,0);
@@ -115,6 +117,15 @@ final class Parley {
     }
     static Page current(ServerPlayer p){
         var visit=visits.get(p);return visit==null?null:visit.page;
+    }
+    static void interrupt(ServerPlayer p,int site,boolean linked){
+        var page=current(p);
+        if(page==null||page.site()!=site)return;
+        visits.remove(p);
+        if(p.serverLevel().getEntity(page.person()) instanceof Human h&&p.getUUID().equals(h.day.visitor))
+            h.day.visitor=null;
+        if(linked)send(p,new Page(page.session(),token(),page.session(),page.entity(),page.person(),
+            0,site,page.place(),Reply.UNSAFE,"",0,0,0,0,0));
     }
     static void handle(ServerPlayer p,Intent intent){
         var page=respond(p,intent);if(page!=null)send(p,page);

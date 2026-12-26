@@ -6,8 +6,8 @@ modId="dragonkingdoms"
 version="@VERSION@"
 displayName="龙冠诸国 | Dragonhold Kingdoms"
 authors="Dragonhold"
-description='''Markets of the Seven Kingdoms · Visit the stalls, follow a caravan and govern your towns. J opens the realm, K starts a conversation, V commands your company. Back up your world before upgrading. No converter is needed for 1.3.x.
-七国市集与行商 · 晨起下田，暮归成家。走进七国的市集，跟一趟商队，或带队出征。J 王国总览，K 当面交谈，V 阵前军令。升级前请备份世界，1.3.x 存档无需转档。'''
+description='''Crowns and dragon knights · Choose a realm and a government in a new world. Secure your borders and take the market standard. J opens the atlas, K starts a conversation, V commands your company. Optional Ice and Fire support. Back up your world before upgrading.
+王旗与龙骑 · 新世界自选帝国与政体，开拓疆域，指挥军队在市集夺旗。J 王国总览，K 当面交谈，V 阵前军令。冰火传说为可选联动，升级前请备份世界。'''
 [[dependencies.dragonkingdoms]]
 modId="minecraft"
 mandatory=true

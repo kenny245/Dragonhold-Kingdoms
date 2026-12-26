@@ -239,9 +239,9 @@ final class Masonry {
     private void decorate(Expanse.Town t,BlockPos at,Charter.Task task){
         var be=w.getBlockEntity(at);
         if(be instanceof BannerBlockEntity banner){
-            banner.load(Devices.heraldry(t.fallen()?7:t.occupier));
+            banner.load(Devices.heraldry(t.fallen()?7:front.sim.original(t.occupier)));
         }else if(be instanceof SignBlockEntity sign){
-            String[] lines={"◇  拓 境  ◇",t.name,t.fallen()?"无主荒镇":Crown.of(t.occupier).name(),"建于第 "+(1+t.founded/Expanse.DAY)+" 日"};
+            String[] lines={"◇  拓 境  ◇",t.name,t.fallen()?"无主荒镇":Crown.of(front.sim.original(t.occupier)).name(),"建于第 "+(1+t.founded/Expanse.DAY)+" 日"};
             var text=sign.getFrontText();
             for(int i=0;i<lines.length;i++)text=text.setMessage(i,Component.literal(lines[i]));
             sign.setText(text,true);
@@ -264,7 +264,7 @@ final class Masonry {
             if(t.held(at.getX()-t.x,at.getZ()-t.z)||front.ledger.claims.at(w,at))continue;
             var state=w.getBlockState(at);
             if(state.getBlock() instanceof WallBannerBlock){
-                var banner=BuiltInRegistries.BLOCK.get(ResourceLocation.tryParse("minecraft:"+(t.fallen()?"gray":Crown.of(id).dye())+"_wall_banner"));
+                var banner=BuiltInRegistries.BLOCK.get(ResourceLocation.tryParse("minecraft:"+(t.fallen()?"gray":Crown.of(front.sim.original(id)).dye())+"_wall_banner"));
                 if(!(banner instanceof WallBannerBlock))continue;
                 if(state.getBlock()!=banner)w.setBlock(at,banner.withPropertiesOf(state),FLAGS);
                 decorate(t,at,job);
@@ -275,7 +275,7 @@ final class Masonry {
             var at=origin.at(task.x(),task.y(),task.z());
             if(t.held(at.getX()-t.x,at.getZ()-t.z)||front.ledger.claims.at(w,at))continue;
             if(w.getBlockState(at).is(BlockTags.WOOL)){
-                var color=t.fallen()?"gray":Crown.of(t.occupier).dye();
+                var color=t.fallen()?"gray":Crown.of(front.sim.original(t.occupier)).dye();
                 var block=BuiltInRegistries.BLOCK.get(ResourceLocation.tryParse("minecraft:"+color+"_wool"));
                 if(!block.defaultBlockState().isAir()&&!w.getBlockState(at).is(block))w.setBlock(at,block.defaultBlockState(),FLAGS);
             }
@@ -291,8 +291,8 @@ final class Masonry {
         t.erosion=worn?1:0;t.paint=id;front.ledger.setDirty();
     }
     private BlockState flag(Expanse.Town t,BlockState intended){
-        if(intended.getBlock() instanceof WallBannerBlock&&t.occupier!=t.builder&&t.occupier>=0){
-            var b=BuiltInRegistries.BLOCK.get(ResourceLocation.tryParse("minecraft:"+Crown.of(t.occupier).dye()+"_wall_banner"));
+        if(intended.getBlock() instanceof WallBannerBlock&&t.occupier>=0&&front.sim.original(t.occupier)!=t.builder){
+            var b=BuiltInRegistries.BLOCK.get(ResourceLocation.tryParse("minecraft:"+Crown.of(front.sim.original(t.occupier)).dye()+"_wall_banner"));
             if(b instanceof WallBannerBlock)return b.withPropertiesOf(intended);
         }
         return intended;
@@ -461,6 +461,7 @@ final class Masonry {
         if(t.cursor>=todo.size()){
             t.made++;t.cursor=0;t.stepPct=0;t.paint=-2;
             if(t.made==1)front.dominion.update(t);
+            front.sieges.update(t);
             delay=12;
             if(!t.fallen()){
                 front.sim.note(t.occupier,-1,1,t,t.name+" · "+Expanse.RANK[t.made]+"完工");

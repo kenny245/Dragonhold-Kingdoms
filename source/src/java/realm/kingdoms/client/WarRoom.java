@@ -22,6 +22,55 @@ public final class WarRoom extends AtlasCanvas {
     private Page page;
     private int post=-1,group=1,focus=-1;
     private boolean waiting,confirm;
+    private boolean fieldGuide;
+    private static String forces(String suffix,Object... args){return PaperScreen.word("forces."+suffix,args);}
+    static String arm(int post,int role,int entity){
+        if(Chronicle.current==null||Chronicle.current.founding==null)return words("role."+role);
+        var level=Minecraft.getInstance().level;
+        var branch=level!=null&&entity>0&&level.getEntity(entity) instanceof Human h?h.branch():
+            WarMounts.branch(post,role,WarMounts.ice());
+        if(branch==WarMounts.Branch.MARINE&&!WarMounts.ice())return forces("boat");
+        return forces(branch.name().toLowerCase(Locale.ROOT));
+    }
+    private void guide(){
+        if(confirm)return;
+        fieldGuide=!fieldGuide;focus=-1;
+    }
+    private void guide(GuiGraphics g){
+        var sim=Chronicle.current;
+        boolean ice=WarMounts.ice();
+        OakTheme.card(g,14,37,242,214);
+        OakTheme.card(g,262,37,241,214);
+        heading(g,forces("roster"),23,48,222,OakTheme.INK_GOLD);
+        String[] units={"land",ice?"ocean":"ocean_plain",ice?"wing":"wing_plain","orders"};
+        for(int n=0;n<units.length;n++)text(g,forces(units[n]),23,73+n*15,223,n==3?MINT:INK);
+        OakTheme.divider(g,23,137,222);
+        heading(g,forces("standards"),23,145,221,OakTheme.INK_GOLD);
+        String[] lines={"signal","campaign","occupation","pressure","reset"};
+        for(int i=0;i<lines.length;i++)text(g,forces(lines[i]),23,167+i*15,223,i==2?RED:INK);
+        heading(g,forces("ledger"),271,48,215,OakTheme.INK_GOLD);
+        if(sim!=null)for(int h=0;h<8;h++){
+            int y=67+h*22;
+            var state=sim.realms[h].guardian;
+            int element=state==null?h==0&&sim.founding!=null?sim.founding.egg:0:state.kind;
+            OakTheme.row(g,269,y,226,21,h==0,hit(269,y,226,21),h%2==0,OakTheme.crestInk(sim.original(h)));
+            image(g,ARMS[sim.original(h)],273,y+2,14,17,32,40);
+            text(g,AtlasNames.nation(h),291,y+6,83,INK);
+            var item=Accession.egg(element);
+            if(item!=net.minecraft.world.item.Items.AIR)g.renderItem(new net.minecraft.world.item.ItemStack(item),374,y+2);
+            String status=element==0?PaperScreen.word("aerie.none"):
+                h==0?PaperScreen.word("aerie.bearer"):
+                state.lost?Accession.message(StatusNote.Code.RIDER_LOST).getString():
+                !ice?PaperScreen.word("aerie.paused"):
+                state.ready()?Accession.message(StatusNote.Code.RIDER_READY).getString():
+                PaperScreen.word(state.age<Expanse.Guardian.HATCH?"aerie.egg":"aerie.young",state.age);
+            right(g,status,490,y+6,98,state!=null&&state.lost?RED:MUTE);
+            if(hit(269,y,226,21))tip=AtlasNames.nation(h)+" · "+status;
+        }
+        String info=sim==null||sim.founding==null?forces("legacy"):ice?PaperScreen.word("aerie.note")+"  "+PaperScreen.word("aerie.battle"):forces("orders");
+        text(g,info,18,263,483,MUTE);
+    }
+
     private int age;
     private final List<Runnable> keys=new ArrayList<>();
     private WarRoom(Screen back,int entityId,int siteKey){
@@ -62,6 +111,7 @@ public final class WarRoom extends AtlasCanvas {
         }
     }
     @Override public void onClose(){
+        if(fieldGuide){guide();return;}
         if(confirm){confirm=false;return;}
         minecraft.setScreen(parent);
     }
@@ -94,7 +144,9 @@ public final class WarRoom extends AtlasCanvas {
         heading(g,words("title"),16,15,120,OakTheme.INK_GOLD);
         control(g,427,12,75,words("back"),false,this::onClose);
         if(page==null){mid(g,words("waiting"),259,140,460,MUTE);return;}
-        text(g,words("count",page.total(),page.available(),page.busy(),page.food()),140,17,275,INK);
+        control(g,314,12,108,forces(fieldGuide?"back":"open"),fieldGuide,confirm?null:this::guide);
+        if(fieldGuide){guide(g);return;}
+        text(g,words("count",page.total(),page.available(),page.busy(),page.food()),118,17,190,INK);
         OakTheme.card(g,14,37,263,214);
         text(g,words("formation"),21,44,209,OakTheme.INK_GOLD);
         right(g,(page.page()+1)+" / "+page.pages(),269,44,38,MUTE);
@@ -138,7 +190,7 @@ public final class WarRoom extends AtlasCanvas {
             }
         }else if(m!=null){
             text(g,m.name()+" #"+m.post(),292,126,202,INK);
-            text(g,words("role."+m.role())+" · "+(m.leader()?words("leader")+" · ":"")+
+            text(g,arm(m.post(),m.role(),m.entity())+" · "+(m.leader()?words("leader")+" · ":"")+
                 (m.order()==null?words("state."+m.state()):words("task."+m.order())+" #"+m.receipt()),292,139,202,MUTE);
             control(g,291,153,99,words("join"),false,()->send(Action.GROUP,group));
             control(g,396,153,99,words("promote"),false,()->send(Action.PROMOTE,group));
@@ -165,6 +217,7 @@ public final class WarRoom extends AtlasCanvas {
     }
     @Override public boolean keyPressed(int key,int scan,int mods){
         if(Compass.key!=null&&Compass.key.matches(key,scan)){onClose();return true;}
+        if(key==GLFW.GLFW_KEY_H&&page!=null&&!confirm){guide();return true;}
         if(!keys.isEmpty()){
             if(key==GLFW.GLFW_KEY_TAB||key==GLFW.GLFW_KEY_DOWN||key==GLFW.GLFW_KEY_UP){
                 int step=key==GLFW.GLFW_KEY_UP||hasShiftDown()?-1:1;

@@ -36,6 +36,19 @@ public final class Human extends HumanBase implements Uniform {
     long ticket;
     String source;
     private boolean reserve;
+    WarMounts column;
+    boolean enlisted;
+    int remount,boarding;
+    long overlookOrder;
+    BlockPos overlook;
+    private static final WarMounts.Branch[] BRANCHES=WarMounts.Branch.values();
+    void assignBranch(WarMounts.Branch arm){
+        entityData.set(COLORS,(entityData.get(COLORS)&~(7<<13))|((arm.ordinal()+1)<<13));
+    }
+    public WarMounts.Branch branch(){
+        int code=entityData.get(COLORS)>>13&7;
+        return code==0?(duty()==RANGER?WarMounts.Branch.MARKSMAN:WarMounts.Branch.SHIELD):BRANCHES[code-1];
+    }
     private Component civilianName;
     final Routine day=new Routine();
     void localWatch(int nation,boolean serve){
@@ -126,8 +139,12 @@ public final class Human extends HumanBase implements Uniform {
         goalSelector.addGoal(0,new FloatGoal(this));
         goalSelector.addGoal(1,new Shoot());
         goalSelector.addGoal(2,new MeleeAttackGoal(this,1.10,true){
-            @Override public boolean canUse(){return !ranged()&&getTarget()!=null&&opponent(getTarget())&&super.canUse();}
-            @Override public boolean canContinueToUse(){return !ranged()&&getTarget()!=null&&opponent(getTarget())&&super.canContinueToUse();}
+            @Override public boolean canUse(){return column==null&&!ranged()&&getTarget()!=null&&opponent(getTarget())&&super.canUse();}
+            @Override public boolean canContinueToUse(){return column==null&&!ranged()&&getTarget()!=null&&opponent(getTarget())&&super.canContinueToUse();}
+            @Override protected double getAttackReachSqr(LivingEntity target){
+                var arm=branch();
+                return arm==WarMounts.Branch.PIKE||arm==WarMounts.Branch.MARINE?9:super.getAttackReachSqr(target);
+            }
         });
         goalSelector.addGoal(3,new OpenDoorGoal(this,true));
         goalSelector.addGoal(5,new LookAtPlayerGoal(this,Player.class,6f,.04f));
@@ -144,7 +161,8 @@ public final class Human extends HumanBase implements Uniform {
         int banner=Watch.banner(level(),faction);
         var c=Crown.of(banner);
         TextColor ink=TextColor.fromRgb(c.contrast());
-        setCustomName(Component.literal(c.regiment()+" · "+RANK[role]).withStyle(s->s.withColor(ink)));
+        setCustomName(Component.translatable("dragonkingdoms.atlas.regiment."+banner).append(" · ")
+            .append(Component.translatable("dragonkingdoms.army.role."+role)).withStyle(s->s.withColor(ink)));
         double dx=b.getX()-a.getX(),dz=b.getZ()-a.getZ();
         float yaw=(float)Math.toDegrees(Math.atan2(-dx,dz));
         moveTo(a.getX()+.5,a.getY()+.02,a.getZ()+.5,yaw,0);
@@ -225,7 +243,8 @@ public final class Human extends HumanBase implements Uniform {
     private boolean nearRoute(Entity e){
         if(e instanceof Player p&&house()!=Crown.WOLVES)return order.permitted(this,p)||fieldEnemy(p);
         double leash=Court.wildDragon(e)?44:sortie?53:27;
-        return start.distToCenterSqr(e.position())<=leash*leash||end.distToCenterSqr(e.position())<=leash*leash;
+        return start.distToCenterSqr(e.position())<=leash*leash||end.distToCenterSqr(e.position())<=leash*leash||
+            WarAlarm.holds(this,e.blockPosition(),(int)leash);
     }
     @Override protected void customServerAiStep(){
         var court=Watch.court(level());
@@ -241,6 +260,7 @@ public final class Human extends HumanBase implements Uniform {
             crewStep();return;
         }
         if(!guard())return;
+        WarMounts.enlist(this,court.watch);
         LivingEntity target=getTarget();
         if(order.hunting()&&(!(target instanceof Player p)||!order.permitted(this,p))){
             order.lost(this,level().getGameTime());target=getTarget();
@@ -250,7 +270,8 @@ public final class Human extends HumanBase implements Uniform {
             setTarget(null);navigation.stop();target=null;
         }
         if(target!=null){
-            if((tickCount+getId())%35==0&&!order.hunting()){
+            WarMounts.fight(this,target);
+            if((tickCount+getId())%35==0&&!order.hunting()&&column==null){
                 var path=navigation.getPath();
                 boolean hitting=ranged()?distanceToSqr(target)<=rangeSquared(target):
                     getLastHurtMob()==target&&tickCount-getLastHurtMobTimestamp()<=35;
@@ -283,12 +304,18 @@ public final class Human extends HumanBase implements Uniform {
             }
             if(choice!=null){
                 setTarget(choice);navigation.stop();stuck=0;
+                WarMounts.fight(this,choice);
                 if(sortie&&choice instanceof Human other&&other.guard())Watch.engaged(this,other);
                 return;
             }
             if(target!=null)return;
         }
-        if(order.move(this))return;
+        if(order.move(this)){
+            if(column!=null&&order.aim!=null&&order.job!=GuardOrder.Job.POST)WarMounts.rally(this,order.aim);
+            return;
+        }
+        if(enlisted&&branch()==WarMounts.Branch.SHIELD&&isUsingItem())stopUsingItem();
+        if(WarMounts.patrol(this))return;
         if(--idle>0||!navigation.isDone())return;
         BlockPos dest=arrived?start:end;
         if(dest.distToCenterSqr(position())<3.8){
@@ -323,14 +350,15 @@ public final class Human extends HumanBase implements Uniform {
         return InteractionResult.sidedSuccess(level().isClientSide);
     }
     private int rangeSquared(LivingEntity t){
-        return Court.wildDragon(t)?26*26:order.hunting()?24*24:15*15;
+        return Court.wildDragon(t)?26*26:order.hunting()?24*24:
+            enlisted&&branch()==WarMounts.Branch.MARKSMAN?21*21:15*15;
     }
     private final class Shoot extends Goal {
         int cool,shift;
         private boolean lane(LivingEntity t){
             Vec3 a=getEyePosition(),b=t.getEyePosition().add(0,-.42,0);
             var units=level().getEntitiesOfClass(LivingEntity.class,new AABB(a,b).inflate(.7),
-                    e->e!=Human.this&&e!=t&&e.isAlive()&&!opponent(e));
+                    e->e!=Human.this&&e!=getVehicle()&&e!=t&&e.isAlive()&&!opponent(e));
             for(var e:units)if(e.getBoundingBox().inflate(.43).clip(a,b).isPresent())return false;
             return true;
         }
@@ -358,7 +386,7 @@ public final class Human extends HumanBase implements Uniform {
             getLookControl().setLookAt(t,32,25);
             if(distanceToSqr(t)>rangeSquared(t)||!getSensing().hasLineOfSight(t)){
                 stopUsingItem();
-                if((tickCount+getId())%21==0)navigation.moveTo(t,1.0);
+                if(column==null&&(tickCount+getId())%21==0)navigation.moveTo(t,1.0);
                 return;
             }
             if(!lane(t)){reposition(t);return;}
@@ -438,7 +466,8 @@ public final class Human extends HumanBase implements Uniform {
         project=id;
         if(profession==NOBLE||profession==KING)goalSelector.addGoal(1,new LookAtPlayerGoal(this,Player.class,6,1));
         moveTo(spawn.getX()+.5,spawn.getY()+.02,spawn.getZ()+.5,0,0);
-        setCustomName(Component.literal(Expanse.flag(crown)+" · "+ROLES[profession]));
+        setCustomName(Component.translatable("dragonkingdoms.atlas.badge."+Watch.banner(level(),crown)).append(" · ")
+            .append(Component.translatable("dragonkingdoms.talk.pioneer."+profession)));
         equip(false);
     }
     void equip(boolean carrying){
@@ -535,6 +564,7 @@ public final class Human extends HumanBase implements Uniform {
     }
     @Override public void tick(){
         if(!staleBody())super.tick();
+        WarMounts.check(this);
     }
     @Override public boolean hurt(DamageSource cause,float amount){
         if(staleBody())return false;
@@ -545,7 +575,12 @@ public final class Human extends HumanBase implements Uniform {
         if(result&&before>getHealth()&&!level().isClientSide)Life.hurt(this,cause,before-getHealth());
         return result;
     }
+    @Override public void removeVehicle(){
+        super.removeVehicle();
+        WarMounts.check(this);
+    }
     @Override public void onRemovedFromWorld(){
+        WarMounts.leave(this);
         Life.depart(this);
         super.onRemovedFromWorld();
     }

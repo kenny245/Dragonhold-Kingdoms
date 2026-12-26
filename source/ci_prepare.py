@@ -83,7 +83,8 @@ if '--market-fixtures' in sys.argv:
     fixtures=b.CACHE/'market-fixtures'
     base='https://github.com/kenny245/Dragonhold-Kingdoms/releases/download/'
     for version,digest in [('1.3.9','bbe7b105d7468043cc5c3c15fb1b7ccb66ca6cecba942b4b69f29634f86677a7'),
-                           ('1.3.10','cda747d498a1f6a22e3e374a2361a36e5c96331097c629fa0e740d38cc36b0aa')]:
+                           ('1.3.10','cda747d498a1f6a22e3e374a2361a36e5c96331097c629fa0e740d38cc36b0aa'),
+                           ('1.4.0','f77c55343ffffbbc646618f8fb35da777df634bc02dd4e2ceec34b20dae35f0a')]:
         name=f'DragonholdKingdoms-{version}-forge-1.20.1.jar'
         checked(fixtures/name,[f'{base}v{version}/{name}'],digest)
     name='FarmersDelight-1.20.1-1.3.4.jar'

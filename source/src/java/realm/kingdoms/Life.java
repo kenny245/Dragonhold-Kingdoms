@@ -110,6 +110,7 @@ final class Life {
             else if(!h.guard()&&who.dutyUntil>now)beginWatch(w,h);
             if(!h.guard())h.day.step(w,h,now);
         }
+        if(h.crew()&&w.frontier!=null)w.frontier.alarms.crew(h,now);
         if(h.guard()||h.crew())h.day.dutyMeal(w,h,now);
         return true;
     }
@@ -269,6 +270,7 @@ final class Life {
         if(h.guard()||h.crew())return false;
         var w=Watch.court(e.level()).watch;
         var who=h.person;
+        if(WarAlarm.closed(w,who.site))return false;
         if(who.assigned!=at.asLong()){
             h.day.stop(w,h);h.day.next=0;
             who.assigned=at.asLong();

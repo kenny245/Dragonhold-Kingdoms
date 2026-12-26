@@ -223,7 +223,7 @@ def validate(jar):
                 raise ValueError('Missing town occupants '+str(i))
         print('Verified',districts(z,files),'city, village and keep bundles')
         fixtures={x.stem for x in (ROOT/'tests'/'forge').glob('*.java')}|{'TestTarget','ForgeCheck','Scenario','FrontierWorld','BeforeFrontier','ColdFrontier'}
-        for group in ('legacy','visits','desktop'):
+        for group in ('legacy','visits','desktop','p5/crowns','p5/markets/client','p5/markets/current'):
             fixtures.update(x.stem for x in (ROOT/'tests'/group).glob('*.java'))
         if any(n.startswith('realm/kingdoms/tests/') or n.rsplit('/',1)[-1].split('$')[0].split('.')[0] in fixtures for n in files if n.endswith('.class')):
             raise ValueError('Test entry in mod')
@@ -234,14 +234,21 @@ def validate(jar):
         if compat.get('required') is not False or compat.get('injectors',{}).get('defaultRequire')!=0:
             raise ValueError('Optional hooks must stay optional')
         if fixtures.intersection(mixins['mixins']) or fixtures.intersection(compat['mixins']):raise ValueError('Test hook in production manifest')
-        if set(mixins['mixins'])!={'CourtPrice','LocalGossip','TradeCheck','VillageSites','StreetCover'}:
+        if set(mixins['mixins'])!={'CourtPrice','LocalGossip','TradeCheck','VillageSites','StreetCover','MilitaryVehicle'}:
             raise ValueError('Missing or misplaced runtime hooks')
-        if compat['mixins']!=['SurfaceSpacing'] or compat.get('plugin')!='realm.kingdoms.mixin.CompatMixinPlugin':
+        if (compat['mixins']!=['SurfaceSpacing','DragonSeat'] or compat.get('client')!=['DragonEyes'] or
+            compat.get('plugin')!='realm.kingdoms.mixin.CompatMixinPlugin'):
             raise ValueError('Invalid optional compatibility manifest')
+        for hook in mixins['mixins']+compat['mixins']+compat['client']:
+            if 'realm/kingdoms/mixin/'+hook+'.class' not in files:raise ValueError('Missing hook '+hook)
         if 'realm/kingdoms/mixin/CompatMixinPlugin.class' not in files:
             raise ValueError('Missing compatibility mixin plugin')
         if ('version="'+VERSION+'"') not in z.read('META-INF/mods.toml').decode():raise ValueError('Wrong release version')
-        for c in ('Court','Justice','CourtBook','Reputation','Response','GuardOrder','Quote','Market','Territory',
+        if any(n.startswith(('com/github/alexthe666/','vectorwing/farmersdelight/')) for n in files):
+            raise ValueError('Optional dependency packaged in the mod')
+        for c in ('Accession','Dominion','Aerie','WarAlarm','WarMounts','BattleFlag','BannerSiege',
+                  'client/FoundingScreen','client/BorderLayer','client/WarRoom','client/SandTable',
+                  'Court','Justice','CourtBook','Reputation','Response','GuardOrder','Quote','Market','Territory',
                   'mixin/CourtPrice','mixin/LocalGossip','mixin/TradeCheck','Mandate','client/Standing','BookIO','Chronicle','Charter','Expanse','Watch','Ledger','Masonry','Causeway','People','Labour','Frontier','Muster','Claims','ResidentIndex','Census','Landmarks','Human','client/FrontierBook'):
             if f'realm/kingdoms/{c}.class' not in files:raise ValueError('Missing '+c)
         if 'assets/dragonkingdoms/textures/gui/marches.png' not in files:raise ValueError('Missing regional chart')

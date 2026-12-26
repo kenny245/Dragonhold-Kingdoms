@@ -43,6 +43,7 @@ final class MarketLife {
         return time>=RULES.open&&time<RULES.close;
     }
     static boolean trading(Watch w,CityPlan.Point point,BlockPos feet,net.minecraft.world.entity.LivingEntity seller){
+        if(seller instanceof Human keeper&&keeper.person!=null&&WarAlarm.closed(w,keeper.person.site))return false;
         if(!outdoor(point))return true;
         return hours(w)&&seller instanceof Human h&&h.resident()&&!h.guard()&&!h.isSleeping()&&!h.isBaby()&&
             !h.day.coarse&&feet.distToCenterSqr(h.position())<=6.25&&h.day.safeAfter<=w.world.getGameTime()&&
@@ -133,17 +134,18 @@ final class MarketLife {
         return false;
     }
     boolean onDuty(Human h){
-        if(h.person==null||!hours(w))return false;
+        if(h.person==null||!hours(w)||WarAlarm.closed(w,h.person.site))return false;
         var sq=square(h.person.site);return sq!=null&&post(sq,h)!=null;
     }
     boolean selling(Human h){
-        if(h.person==null||!hours(w))return false;
+        if(h.person==null||!hours(w)||WarAlarm.closed(w,h.person.site))return false;
         var sq=square(h.person.site);var stall=sq==null?null:post(sq,h);
         return stall!=null&&stall.feet.distToCenterSqr(h.position())<=6.25;
     }
     private static boolean window(int t,int[] interval){return t>=interval[0]&&t<interval[1];}
     boolean schedule(Human h,long now){
         var person=h.person;
+        if(WarAlarm.closed(w,person.site))return false;
         var sq=square(person.site);if(sq==null)return false;
         var day=h.day;var body=person.body;
         if(person.sentUntil>now||body.sleepy||body.tired||body.pain>=500||
@@ -203,6 +205,7 @@ final class MarketLife {
         return true;
     }
     static boolean door(Watch w,BlockPos at){
+        if(!Watch.loaded(w.world,at,1))return true;
         if(w.world.getBlockState(at).getBlock() instanceof DoorBlock)return true;
         for(var dir:net.minecraft.core.Direction.Plane.HORIZONTAL)
             if(w.world.getBlockState(at.relative(dir)).getBlock() instanceof DoorBlock)return true;

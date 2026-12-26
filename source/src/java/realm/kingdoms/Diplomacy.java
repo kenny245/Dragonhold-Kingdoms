@@ -193,14 +193,14 @@ public final class Diplomacy {
         q.author=signer(m,from);q.recipient=signer(m,to);
         q.revision=p.revision;q.action=action;q.motive=motive;
         p.pending=q;p.mark(m.turn,Reason.PENDING);
-        if(p.low==0)m.note(from,to,0,null,flag(from)+"向"+flag(to)+"提出"+action.text+"，第 "+q.expires+" 轮到期");
+        if(p.low==0)m.note(from,to,0,null,m.banner(from)+"向"+m.banner(to)+"提出"+action.text+"，第 "+q.expires+" 轮到期");
     }
     private void answer(Expanse m,Pair p,Reason why){
         var q=p.pending;
         if(why.refusal()){
             p.retry[q.action.ordinal()]=m.turn+COOLDOWN;
             p.mark(m.turn,why);
-            if(p.low==0)m.note(q.to,q.from,0,null,flag(q.to)+"谢绝"+flag(q.from)+"的"+q.action.text+"提案 · "+why.text);
+            if(p.low==0)m.note(q.to,q.from,0,null,m.banner(q.to)+"谢绝"+m.banner(q.from)+"的"+q.action.text+"提案 · "+why.text);
             return;
         }
         switch(q.action){
@@ -227,7 +227,7 @@ public final class Diplomacy {
             m.annals[p.low].treaty(m.turn,p.high,kind,p.revision,m.realms[p.low].peers.ruler);
             m.annals[p.high].treaty(m.turn,p.low,kind,p.revision,m.realms[p.high].peers.ruler);
         }
-        m.note(p.low,p.high,relation==Relation.HOSTILE?4:2,null,flag(p.low)+"与"+flag(p.high)+" · "+text+
+        m.note(p.low,p.high,relation==Relation.HOSTILE?4:2,null,m.banner(p.low)+"与"+m.banner(p.high)+" · "+text+
             (p.until>0?"至第 "+p.until+" 轮":"")+" · "+why.text);
     }
     /** A foreign crown reopening an abandoned charter establishes a specific
@@ -332,7 +332,7 @@ public final class Diplomacy {
             if(q.low==p.high||q.high==p.high)frontsB++;
         }
         if(frontsA>=2||frontsB>=2)return false;
-        boolean old=Crown.foes(p.low,p.high),near=adjacent(geo,p);
+        boolean old=Crown.foes(m.original(p.low),m.original(p.high)),near=adjacent(geo,p);
         if(!old&&!near)near=localBorder(m,p.low,p.high);
         if(!old&&!near)return false;
         int ambition=Math.max(readyA?a.peers.find(a.peers.ruler).ambition():0,readyB?b.peers.find(b.peers.ruler).ambition():0);

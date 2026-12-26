@@ -57,8 +57,15 @@ print('PASS market points, caravan roles and codex version in both languages')
 # Crown GUI: dynamic translation keys must agree in names and placeholders.
 locales=[json.loads((ROOT/'src/resources/assets/dragonkingdoms/lang'/(loc+'.json')).read_text(encoding='utf8'))
          for loc in ('zh_cn','en_us')]
-prefixes=tuple('dragonkingdoms.'+p for p in ('founding.','rule.','founded','status.','border.','siege.','forces.','aerie.'))
+prefixes=tuple('dragonkingdoms.'+p for p in ('founding.','rule.','founded','status.','border.','siege.','forces.','aerie.','war_alarm.','army.kind.STANDARD','frontier.news','codex.c1.','codex.c5.'))
 keys=[{k for k in loc if k.startswith(prefixes)} for loc in locales]
+for locale in locales:
+    for k in ('entity.dragonkingdoms.dragon_knight','entity.dragonkingdoms.guardian_dragon'):
+        assert locale.get(k,'').strip(),k
+    branches=re.search(r'public enum Branch\s*\{([A-Z, ]+)\}',(src/'WarMounts.java').read_text('utf8'))[1]
+    for branch in branches.split(','):
+        k='dragonkingdoms.forces.'+branch.strip().lower()
+        assert locale.get(k,'').strip(),k
 assert keys[0]==keys[1] and {f'dragonkingdoms.rule.{i}' for i in range(4)}<=keys[0]
 for key in keys[0]:
     zh,en=(loc[key] for loc in locales)

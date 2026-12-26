@@ -206,7 +206,7 @@ public final class Peerage {
      * No offender identifier goes into the public chronicle. */
     void news(Expanse m,Justice.Event e){
         if(e.type()==Justice.Type.WARRANT)
-            m.note(e.house(),-1,4,null,Expanse.flag(e.house())+"先王"+nameOf(e.monarch())+"遇害，证词已送达，弑君案立案");
+            m.note(e.house(),-1,4,null,m.banner(e.house())+"先王"+nameOf(e.monarch())+"遇害，证词已送达，弑君案立案");
         for(var n:members){
             var t=m.fief(n.id);
             int seat=t==null?m.capital(e.house()):Justice.FRONTIER+t.id;

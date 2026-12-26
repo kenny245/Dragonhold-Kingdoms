@@ -113,7 +113,7 @@ public final class Accession {
         if(Opening.recorded(world)||ledger.sim.turn!=0||!ledger.sim.towns.isEmpty())return false;
         // The player may have left before the initial survey was attached.
         if(ledger.terrain==null)ledger.terrain=Terrain.start(world,Site.chart(world));
-        ledger.sim.found(c);
+        ledger.sim.found(c,world.getSeed());
         ledger.sim.continent=true;
         ledger.setDirty();
         return true;
@@ -196,7 +196,7 @@ public final class Accession {
         var msg=invitation;
         return msg==null||msg.problem()==StatusNote.Code.NONE?null:message(msg.problem());
     }
-    static Component message(StatusNote.Code code){
+    public static Component message(StatusNote.Code code){
         return Component.translatable("dragonkingdoms.status."+code.name().toLowerCase(Locale.ROOT));
     }
     public static void choose(long ticket,int house,int egg,int government,int style,int population,int wealth){

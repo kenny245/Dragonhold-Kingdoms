@@ -1,7 +1,8 @@
 """Isolated GameTestServer checks for the 1.20.1 market. No player world or client.
 Use --delight path/to/FarmersDelight.jar to also check the optional registry.
 Use --old path/to/1.3.9.jar and --prior path/to/1.3.10.jar for real v7 save writers.
-Use --baseline with a trusted local build of 1e51025 for the v8 development save."""
+Use --baseline with a trusted local build of 1e51025 for the v8 development save.
+Use --release with the official 1.4.0 for v9 and frontier v26."""
 from pathlib import Path
 from types import SimpleNamespace
 import argparse, hashlib, os, shutil, sys, tempfile, zipfile
@@ -40,7 +41,7 @@ def works(launch,work):
         launch(phase,trial)
         if phase=='worksPartial':launch('worksPartialBack',trial)
 
-def test(delight=None,old=None,prior=None,baseline=None,layouts=False):
+def test(delight=None,old=None,prior=None,baseline=None,layouts=False,release=None,upgrades_only=False):
     cache=q.CACHE/'markets'
     cache.mkdir(parents=True,exist_ok=True)
     libs=q.setup()
@@ -73,11 +74,12 @@ def test(delight=None,old=None,prior=None,baseline=None,layouts=False):
             with zipfile.ZipFile(q.CACHE/q.JAR) as source,zipfile.ZipFile(mods/'check.jar') as jar:
                 assert all(jar.read(n)==source.read(n) for n in source.namelist())
         upgrades=[]
-        if old or prior or baseline:compile_suite('legacy')
+        if old or prior or baseline or release:compile_suite('legacy')
         for tag,jar,expected in [
             ('139',old,'bbe7b105d7468043cc5c3c15fb1b7ccb66ca6cecba942b4b69f29634f86677a7'),
             ('1310',prior,'cda747d498a1f6a22e3e374a2361a36e5c96331097c629fa0e740d38cc36b0aa'),
-            ('140',baseline,None)]:
+            ('140',baseline,None),
+            ('140release',release,'f77c55343ffffbbc646618f8fb35da777df634bc02dd4e2ceec34b20dae35f0a')]:
             if not jar:continue
             checksum=digest(jar)
             if expected:assert checksum==expected,(jar,'wrong previous JAR')
@@ -92,11 +94,15 @@ def test(delight=None,old=None,prior=None,baseline=None,layouts=False):
             finally:
                 q.JAR=current
             archive=original/'court/data/dragonkingdoms_market.dat'
-            assert int.from_bytes(archive.read_bytes()[4:8],'big')==(8 if tag=='140' else 7)
+            assert int.from_bytes(archive.read_bytes()[4:8],'big')=={'140':8,'140release':9}.get(tag,7)
             after=work/('after'+tag)
             shutil.copytree(original,after)
             upgrades.append((tag,after))
         compile_suite('current')
+        if upgrades_only:
+            assert upgrades and not layouts,'Supply at least one historical writer'
+            for tag,after in upgrades:launch('marketUpgrade'+tag,after)
+            return
         launch('marketVanilla')
         if layouts:
             if delight:launch('marketDelight')
@@ -117,6 +123,8 @@ if __name__=='__main__':
     parser.add_argument('--old',type=Path)
     parser.add_argument('--prior',type=Path)
     parser.add_argument('--baseline',type=Path)
+    parser.add_argument('--release',type=Path)
+    parser.add_argument('--upgrades-only',action='store_true',help='Only run the specified historical writers and current reader')
     parser.add_argument('--layouts',action='store_true',help='Only exercise the markets and all architecture palettes')
     args=parser.parse_args()
-    test(args.delight,args.old,args.prior,args.baseline,args.layouts)
+    test(args.delight,args.old,args.prior,args.baseline,args.layouts,args.release,args.upgrades_only)

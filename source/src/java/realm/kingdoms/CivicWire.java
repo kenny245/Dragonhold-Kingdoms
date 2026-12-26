@@ -159,7 +159,7 @@ public final class CivicWire {
                 var store=r.warehouse;total=store.bays.size();
                 for(int i=begin;i<Math.min(total,begin+SIZE);i++){
                     var bay=store.bays.get(i);var pos=BlockPos.of(bay.at);
-                    rows.add(new Row("","",pos,-1,0,bay.custody!=null?3:bay.broken?1:!Watch.loaded(c.world,pos,0)?2:0,
+                    rows.add(new Row("","",pos,-1,0,bay.custody!=null||bay.seized?3:bay.broken?1:!Watch.loaded(c.world,pos,0)?2:0,
                         store.at(r,bay,1),store.at(r,bay,2),store.at(r,bay,3),store.at(r,bay,Warehouse.WHEAT)));
                 }
             }
