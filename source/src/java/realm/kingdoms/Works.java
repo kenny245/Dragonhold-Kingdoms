@@ -190,9 +190,43 @@ public final class Works {
         }
         return o.crew.size();
     }
+    Draft findCamp(Draft d){
+        if(!d.kind.town()||!f.sim.continent)return null;
+        var survey=f.works.new CampSurvey();
+        var pick=PlotSearch.camp(d.x,d.z,d.turn,(x,z)->{
+            if(!f.dominion.owns(0,x,z)||plots.campGround(x,z)!=OK)return Integer.MIN_VALUE;
+            var sample=Terrain.local(f.works,x,z);
+            if(sample==null||f.geo.exact(f.sim,x,z,f.ledger::reserved,sample)==null||!survey.fits(sample,d))return Integer.MIN_VALUE;
+            var at=new BlockPos(x,sample.y()+1,z);
+            return f.watch.court.response.unsafe(at)||Watch.nearDragon(world,at,34)?Integer.MIN_VALUE:at.getY();
+        });
+        return pick==null?null:new Draft(d.kind,pick.x(),pick.y(),pick.z(),pick.facing(),d.hands,d.budget,0);
+    }
+    private Check camp(ServerPlayer player,Draft d,boolean sign){
+        var at=d.anchor();
+        var land=plots.campGround(d.x,d.z);
+        if(land!=OK)return new Check(land,at);
+        Survey.Cell sample=null;
+        if(f.sim.continent&&f.dominion.owns(0,d.x,d.z)){
+            sample=Terrain.local(f.works,d.x,d.z);
+            if(sample==null||!f.works.new CampSurvey().fits(sample,d))return new Check(NO_SITE,at);
+            at=at.atY(sample.y()+1);
+            if(f.watch.court.response.unsafe(at)||Watch.nearDragon(world,at,34))return new Check(DANGER,at);
+            if(sign&&!plots.permittedCamp(player,sample))return new Check(PROTECTED,at);
+        }
+        var status=f.sim.pin(f.geo,f.ledger::reserved,d.x,d.z,d.kind.purpose(),d.turn,sign,sample);
+        return new Check(switch(status){
+            case READY->OK;case SUPPLIES->SUPPLIES;case PEOPLE->PEOPLE;
+            case WAIT->WAIT;case PREVIOUS->PREVIOUS;case NO_SITE->NO_SITE;default->DENIED;
+        },at);
+    }
     Reason draft(ServerPlayer p,Draft d){
         int site=d.kind.town()?0:plots.owner(d);
-        if(site<0||d.kind.town()&&!f.geo.available(d.x(),d.z()))return OUTSIDE;
+        if(site<0)return OUTSIDE;
+        if(d.kind.town()){
+            var reason=plots.campArea(d.x,d.z);
+            if(reason!=OK)return reason;
+        }
         if(book.next>1_000_000||book.orders.size()>=256)return CAPACITY;
         book.orders.removeIf(o->o.phase==Phase.DRAFT&&o.signer.equals(p.getUUID()));
         var draft=new Order(d,site,p.getUUID(),Parley.seal(f.watch.court,site),book.next++);
@@ -204,14 +238,7 @@ public final class Works {
         if(!Parley.orders(f.watch.court,p)||!Court.actual(p))return new Check(DENIED,d.anchor());
         int bill=d.kind.town()?realm.costAt(1,2)+realm.costAt(1,3):d.cost();
         if(bill>d.budget)return new Check(BUDGET,d.anchor());
-        if(d.kind.town()){
-            if(!Watch.loaded(world,d.anchor(),36))return new Check(UNSEEN,d.anchor());
-            var status=f.sim.pin(f.geo,f.ledger::reserved,d.x,d.z,d.kind.purpose(),d.turn,false);
-            return new Check(switch(status){
-                case READY->OK;case SUPPLIES->SUPPLIES;case PEOPLE->PEOPLE;
-                case WAIT->WAIT;case PREVIOUS->PREVIOUS;case NO_SITE->NO_SITE;default->DENIED;
-            },d.anchor());
-        }
+        if(d.kind.town())return camp(p,d,false);
         var check=plots.inspect(d,null);
         if(!check.ok())return check;
         if(book.next>1_000_000||book.orders.size()>=256)return new Check(CAPACITY,d.anchor());
@@ -223,7 +250,7 @@ public final class Works {
     Reason sign(ServerPlayer p,Draft d,boolean local){
         var check=validate(p,d);if(!check.ok())return check.reason;
         if(d.kind.town()){
-            if(f.sim.pin(f.geo,f.ledger::reserved,d.x,d.z,d.kind.purpose(),d.turn,true)!=Expanse.Launch.READY)return STALE;
+            var issued=camp(p,d,true);if(!issued.ok())return issued.reason;
             book.orders.removeIf(old->old.phase==Phase.DRAFT&&old.signer.equals(p.getUUID()));
             f.reserve();f.changed();return OK;
         }

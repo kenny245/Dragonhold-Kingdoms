@@ -63,6 +63,7 @@ final class Territory {
             radii.put(id,42);
             if(t.surveyed&&t.made>=1)established.add(id);
         }
+        if(changed)watch.frontier.dominion.refresh();
         return changed;
     }
     void discover(Site a){established.add(a.key());}

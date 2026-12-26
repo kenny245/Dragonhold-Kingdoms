@@ -15,7 +15,11 @@ public final class Convoys {
         public int lost,revoked,cycle,allowance=1,sourceTurn,need,report,halted;
         float health=20;
         public boolean moving(){return sent>0&&due>0;}
+        // The route and receipt keep the geographical gate even when its
+        // present ruler differs from the original house on the atlas.
         long id(){return ((long)sent<<3)|from;}
+        static int origin(long carriage){return (int)(carriage&7);}
+        int sender(Expanse m){return m.ownerOf(from*3);}
         public int duration(){return (distance+599)/600+(relay?1:0);}
         public int position(int turn,int remainder,boolean east){
             double f=Math.max(0,Math.min(1,(turn-sent+remainder/(double)Expanse.PERIOD)/duration()));
@@ -70,7 +74,11 @@ public final class Convoys {
         return null;
     }
     void step(Expanse m){
-        for(var l:lanes)advance(m,l,m.official(l.from,l.to));
+        for(var l:lanes)advance(m,l,m.official(l.sender(m),m.ownerOf(l.to*3)));
+    }
+    // A change of ruler invalidates letters already signed at either gate.
+    void recall(Expanse m,int capital){
+        for(var l:lanes)if(l.from*3==capital||l.to*3==capital)advance(m,l,false);
     }
     static void advance(Expanse m,Lane l,boolean permitted){
         if(m.turn/20>l.cycle){
@@ -87,7 +95,7 @@ public final class Convoys {
             l.delivered++;l.due=0;
         }
         if(!l.moving()&&l.allowance>0&&m.turn%20==l.from*2){
-            var r=m.realms[l.from];
+            var r=m.realms[l.sender(m)];
             l.need=r.grain<80?1:r.wood<45?2:r.stone<42?3:0;
             l.departures++;l.sent=m.turn;l.due=m.turn+l.duration();
             l.allowance--;l.health=20;

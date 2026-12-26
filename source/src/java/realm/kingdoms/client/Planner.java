@@ -76,7 +76,7 @@ public final class Planner extends PaperScreen {
             minecraft.level.dimension()!=Level.OVERWORLD){minecraft.setScreen(null);return;}
         if(wait>0&&--wait==0)query=null;
         if(cooldown>0&&--cooldown==0)refresh();
-        if(++age>=60&&tab==2&&!review()&&wait==0)refresh();
+        if(++age>=60&&(tab==2||tab==1&&page!=null&&page.result()==Reason.UNSEEN)&&!review()&&wait==0)refresh();
     }
     private boolean review(){return page!=null&&page.proof()!=0&&query!=null&&page.query()==query.id();}
     private void request(Action action,int value){
@@ -96,7 +96,7 @@ public final class Planner extends PaperScreen {
     public static void receive(Page incoming){
         if(!(Minecraft.getInstance().screen instanceof Planner p)||p.query==null||p.query.id()!=incoming.query())return;
         p.page=incoming;p.wait=p.age=0;p.clearFocus();
-        if(incoming.action()==Action.FIND&&p.tab==0){
+        if(incoming.action()==Action.FIND&&p.tab<2){
             p.draft=incoming.draft();last=p.draft;p.loadBlueprint();p.map.center(p.draft.anchor());
         }
         if(incoming.signed()&&incoming.action()==Action.RETIRE){p.order=0;p.refresh();return;}
@@ -218,6 +218,7 @@ public final class Planner extends PaperScreen {
         if(page==null)return cooldown>0?tr("waiting"):tr("retry");
         if(page.signed())return tr("issued");
         if(page.result()!=Reason.OK){
+            if(tab==1&&page.action()==Action.FIND&&page.result()==Reason.NO_SITE)return tr("camp.none");
             boolean entrance=page.result()==Reason.ROUTE&&page.order()==0&&tab==0;
             if(page.result()==Reason.OCCUPIED&&page.order()>0)return "#"+page.order()+" "+label(page.result())+" "+page.problem().toShortString();
             return (entrance?tr("entry_blocked"):label(page.result()))+"  "+page.problem().toShortString();
@@ -233,6 +234,8 @@ public final class Planner extends PaperScreen {
         if(sim!=null&&draft.kind().town())return sim.realms[0].costAt(1,which);
         return which==2?draft.wood():draft.stone();
     }
+    private boolean campSearch(){return tab==1&&Chronicle.current!=null&&Chronicle.current.continent;}
+    private String expedition(){return tr("expedition",Chronicle.current==null?Expanse.cost(1,1):material(1));}
     private String cost(){return tr("cost",material(2),material(3),draft.budget());}
     private void stock(GuiGraphics g,int y){
         if(page==null)return;
@@ -332,14 +335,14 @@ public final class Planner extends PaperScreen {
         else{
             var m=Chronicle.current;
             boolean risk=m!=null&&Chronicle.owner&&!m.realms[0].fiscal.canStart(m,m.realms[0]);
-            line(g,tr(risk?"risk":"expedition"),315,126,210,risk?BAD:INK);
+            line(g,risk?tr("risk"):expedition(),315,126,210,risk?BAD:INK);
         }
         pair(g,141,cost(),()->adjust(0,-4),()->adjust(0,4));
         stock(g,165);
         int gap=page==null?0:Math.max(0,material(2)-page.stockWood())+Math.max(0,material(3)-page.stockStone());
         line(g,gap>0?tr("gap",gap):tr("budget"),315,179,210,gap>0?BAD:SOFT);
         status(g,196);
-        if(tab==0&&!fixed)button(g,315,223,100,18,tr("find"),false,wait==0?()->request(Action.FIND,0):null);
+        if((tab==0||campSearch())&&!fixed)button(g,315,223,100,18,tr(tab==1?"camp.find":"find"),false,wait==0?()->request(Action.FIND,0):null);
         else button(g,315,223,100,18,tr("inspect"),false,this::refresh);
         button(g,419,223,106,18,tr("file"),false,()->request(Action.FILE,0));
         primary(g,315,244,210,tr("review"),page!=null&&page.result()==Reason.OK?()->request(Action.SIGN,0):null);
@@ -431,6 +434,7 @@ public final class Planner extends PaperScreen {
         }else{
             line(g,cost(),x,y+36,w,INK);
             if(page!=null)line(g,tr("stock",page.stockWood(),page.stockStone(),page.heldWood(),page.heldStone()),x,y+52,w,SOFT);
+            if(a==Action.SIGN&&draft.kind().town())line(g,expedition(),x,y+68,w,INK);
             if(a==Action.SIGN&&footings()!=0)line(g,tr("pads",Long.bitCount(footings())),x,y+68,w,INK);
             if(page.order()>0)line(g,"#"+page.order()+"  "+tr("cargo",page.timber(),page.rock(),page.priority()+1),x,y+68,w,SOFT);
         }
@@ -454,7 +458,7 @@ public final class Planner extends PaperScreen {
         if(review())confirmationAt(g,315,55,210,200);
         else if(tab==2)orders(g);else if(tab==3)policy(g);else if(district())district(g);else plan(g);
         line(g,("X "+draft.x()+"   Y "+draft.y()+"   Z "+draft.z()),11,282,193,GOLD);
-        line(g,tr(district()?"keys.district":tab==0?"keys.field":"keys.map"),206,282,324,PALE);
+        line(g,tr(district()?"keys.district":tab==0?"keys.field":campSearch()?"keys.camp":"keys.map"),206,282,324,PALE);
     }
     int labelWidth(String value){return font.width(value);}
     Building blueprint(){return blueprint;}
@@ -485,7 +489,7 @@ public final class Planner extends PaperScreen {
             case GLFW.GLFW_KEY_DOWN-> {if(field3d())stepView(-1,0);else move(0,0,1);return true;}
             case GLFW.GLFW_KEY_PAGE_UP-> {move(0,1,0);return true;}
             case GLFW.GLFW_KEY_PAGE_DOWN-> {move(0,-1,0);return true;}
-            case GLFW.GLFW_KEY_G-> {if(tab==0&&!review()&&wait==0&&draft.parent()==0)request(Action.FIND,0);return true;}
+            case GLFW.GLFW_KEY_G-> {if((tab==0||campSearch())&&!review()&&wait==0&&draft.parent()==0)request(Action.FIND,0);return true;}
             case GLFW.GLFW_KEY_R-> {rotate();return true;}
             case GLFW.GLFW_KEY_F-> {if(tab==0)field=!field;return true;}
         }

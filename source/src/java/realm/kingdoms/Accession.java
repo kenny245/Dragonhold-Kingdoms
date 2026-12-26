@@ -251,6 +251,27 @@ public final class Accession {
         }
         return null;
     }
+    private static boolean checkpoint(ServerLevel world,ServerPlayer p,UUID charter){
+        var server=world.getServer();
+        try{
+            var bag=p.getInventory().save(new ListTag());
+            server.saveEverything(true,true,false);
+            var root=BookIO.directory(world).getParent();
+            boolean host=server.isSingleplayerOwner(p.getGameProfile());
+            var path=host?root.resolve("level.dat"):root.resolve("playerdata").resolve(p.getUUID()+".dat");
+            var saved=NbtIo.readCompressed(path.toFile());
+            if(host)saved=saved.getCompound("Data").getCompound("Player");
+            return verifies(saved,p.getUUID(),charter,bag);
+        }catch(IOException|RuntimeException failure){
+            com.mojang.logging.LogUtils.getLogger().error("Failed to commit the starting supplies",failure);
+            return false;
+        }
+    }
+    static boolean verifies(CompoundTag saved,UUID who,UUID charter,ListTag bag){
+        var tags=saved.getCompound("ForgeData").getCompound(Player.PERSISTED_NBT_TAG);
+        return saved.hasUUID("UUID")&&who.equals(saved.getUUID("UUID"))&&tags.hasUUID(MARK)&&charter.equals(tags.getUUID(MARK))
+            &&bag.equals(saved.getList("Inventory",Tag.TAG_COMPOUND));
+    }
     static boolean arrive(Watch watch){
         var w=watch.world;
         var s=session(w);
@@ -270,7 +291,14 @@ public final class Accession {
         if(pos==null){p.connection.disconnect(message(FOUND_UNSAFE));return true;}
         Item royal=egg(c.egg);
         if(c.egg!=0&&royal==Items.AIR){p.connection.disconnect(message(FOUND_EGG_MISSING));return true;}
-        if(free(p)<(c.egg==0?3:4)){p.connection.disconnect(message(FOUND_NO_ROOM));return true;}
+        if(p.containerMenu!=p.inventoryMenu||!p.containerMenu.getCarried().isEmpty()||free(p)<(c.egg==0?3:4)){
+            freeze(s,p);
+            if(s.ticket==0||p.tickCount>=s.reminder){
+                if(s.ticket==0)s.ticket=1;
+                refuse(p,s,FOUND_NO_ROOM);s.reminder=p.tickCount+60L;
+            }
+            return true;
+        }
         p.stopRiding();
         p.teleportTo(w,pos.getX()+.5,pos.getY()+.01,pos.getZ()+.5,180+90*capital.turn(),0);
         p.setRespawnPosition(Level.OVERWORLD,pos,p.getYRot(),true,false);
@@ -280,8 +308,14 @@ public final class Accession {
                 new ItemStack(Mint.coin(Wallet.SILVER),1+c.wealth)))bag.setItem(bag.getFreeSlot(),stack);
         if(c.egg!=0)bag.setItem(bag.getFreeSlot(),new ItemStack(royal));
         persisted.putUUID(MARK,s.charter);p.getPersistentData().put(Player.PERSISTED_NBT_TAG,persisted);
-        bag.setChanged();p.inventoryMenu.broadcastChanges();
+        bag.setChanged();
         watch.court.recognize(p);watch.frontier.changed();
+        // The player must not be able to place the egg until both the marker
+        // and all starting stacks are present in the actual restoration source.
+        if(!checkpoint(w,p,s.charter)){
+            p.connection.disconnect(message(FOUND_SAVE));return true;
+        }
+        p.inventoryMenu.broadcastChanges();
         s.done=true;Chronicle.prompt(p,new Invite(0,false,0,StatusNote.Code.NONE));
         p.displayClientMessage(Component.translatable("dragonkingdoms.founded",
             Component.translatable("dragonkingdoms.atlas.realm."+c.house),

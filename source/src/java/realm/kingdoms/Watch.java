@@ -93,6 +93,7 @@ public final class Watch {
                     live.book.residence(v);
             });
         Accession.bind(f);
+        Dominion.bind(f);
         Frontier.register();
         Court.register();
     }

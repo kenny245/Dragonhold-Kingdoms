@@ -131,7 +131,7 @@ final class Ledger extends SavedData {
             for(var entry:seats)BookIO.object(entry,"person","name","post","role","group","arrows","health","fate","injured","confirmed");
         }
         var guards=army.getAsJsonObject("roll");
-        if(guards.size()>10+5*raw.getAsJsonArray("towns").size()||army.getAsJsonArray("companies").size()!=Army.GROUPS)
+        if(guards.size()>Army.HOME+5*raw.getAsJsonArray("towns").size()||army.getAsJsonArray("companies").size()!=Army.GROUPS)
             throw new IllegalStateException("Invalid military register size");
         for(var c:army.getAsJsonArray("companies"))BookIO.object(c,"assembly","defence","hasAssembly","hasDefence");
         for(var row:guards.entrySet()){
@@ -216,6 +216,7 @@ final class Ledger extends SavedData {
                 "relay","viaX","viaZ","need","report","delivered","received","sourceTurn","departures","cycle",
                 "allowance","revoked","lost","health","halted");
         }
+        if(edition>=28)BookIO.object(raw,"titles");
         if(raw.has("founding")){
             BookIO.object(raw.get("founding"),"house","egg","government","style","population","wealth");
             for(var r:raw.getAsJsonArray("realms"))BookIO.object(r,"government");
@@ -433,14 +434,15 @@ final class Ledger extends SavedData {
     void growth(int key){pages.record(wild,key);}
     boolean fresh(int cx,int cz){return pages.known(wild,cx,cz);}
     boolean reserved(int key){return key<0||occupied.get(key)||claims.any(key);}
-    boolean newPlot(Expanse.Town t){
-        if(t.pinned){
-            for(int cx=(t.x-32)>>4;cx<=(t.x+31)>>4;cx++)for(int cz=(t.z-32)>>4;cz<=(t.z+31)>>4;cz++){
-                int tile=Survey.tile(cx<<4,cz<<4);
-                if(tile<0||occupied.get(tile)||!fresh(cx,cz))return false;
-            }
-            return true;
+    boolean newPlot(int x,int z){
+        for(int cx=(x-32)>>4;cx<=(x+31)>>4;cx++)for(int cz=(z-32)>>4;cz<=(z+31)>>4;cz++){
+            int tile=Survey.tile(cx<<4,cz<<4);
+            if(tile<0||occupied.get(tile)||!fresh(cx,cz))return false;
         }
+        return true;
+    }
+    boolean newPlot(Expanse.Town t){
+        if(t.pinned)return newPlot(t.x,t.z);
         if(occupied.get(t.tile()))return false;
         for(int i=-2;i<2;i++)for(int j=-2;j<2;j++)if(!fresh((t.x>>4)+i,(t.z>>4)+j))return false;
         return true;

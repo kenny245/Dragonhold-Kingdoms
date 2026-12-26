@@ -57,28 +57,44 @@ public final class Survey {
      * materials, the nation's current deficits, distance and rivals all influence the result. */
     public record Discovery(Cell cell,int startX,int startZ,int score,int examined){}
     Discovery exact(Expanse sim,int x,int z,IntPredicate veto){
-        if(!available(x,z))return null;
+        return exact(sim,x,z,veto,null);
+    }
+    // An explicit, server-surveyed grant can sit closer than an autonomous
+    // colony. Its 64-square reservation must still clear every fixed plan,
+    // even when that plan is a different owner's or hasn't generated yet.
+    boolean fitsCamp(int x,int z){
+        if(!LandGrid.inside(x-32,z-32)||!LandGrid.inside(x+31,z+31))return false;
+        for(var h:hubs)if(Math.abs(x-h.x)<=h.radius+32&&Math.abs(z-h.z)<=h.radius+32)return false;
+        return true;
+    }
+    Discovery exact(Expanse sim,int x,int z,IntPredicate veto,Cell local){
+        if(local==null){
+            if(!available(x,z))return null;
+        }else if(!sim.continent||local.x!=x||local.z!=z||local.y<63||local.y>252||
+                 local.slope<0||local.slope>10||!fitsCamp(x,z))return null;
         for(int dx:new int[]{-32,31})for(int dz:new int[]{-32,31}){
             int k=tile(x+dx,z+dz);
             if(k<0||veto.test(k)||sim.rejected.contains(k))return null;
         }
+        if(local!=null)return seek(sim,0,0,veto,List.of(local),true);
         // The sampled cell describes the area. The approved centre remains
         // the exact point the player chose, including negative coordinates.
         int wanted=tile(x,z);
         for(var c:cells)if(c.key()==wanted){
             var selected=new Cell(x,z,c.y,c.slope,c.soil,c.forest,c.rock,c.water,c.biome);
-            return seek(sim,0,0,veto,List.of(selected));
+            return seek(sim,0,0,veto,List.of(selected),false);
         }
         return null;
     }
     public Discovery seek(Expanse sim,int owner,int salt,IntPredicate veto){
-        return seek(sim,owner,salt,veto,cells);
+        return seek(sim,owner,salt,veto,cells,false);
     }
-    private Discovery seek(Expanse sim,int owner,int salt,IntPredicate veto,List<Cell> candidates){
+    private Discovery seek(Expanse sim,int owner,int salt,IntPredicate veto,List<Cell> candidates,boolean local){
         var r=sim.realms[owner];
         List<int[]> starts=new ArrayList<>();
-        for(var h:hubs)if(h.house==owner)starts.add(new int[]{h.x,h.z});
-        for(var s:sim.towns)if(s.occupier==owner&&s.id!=salt&&s.facilities()>=3)starts.add(new int[]{s.x,s.z});
+        for(var h:hubs)if(h.house==owner||local&&h.house<8&&sim.ownerOf(sim.capital(h.house)+h.type)==owner)
+            starts.add(new int[]{h.x,h.z});
+        for(var s:sim.towns)if(s.occupier==owner&&s.id!=salt&&s.facilities()>=(local?1:3))starts.add(new int[]{s.x,s.z});
         if(starts.isEmpty())return null;
         int best=-100000,ax=0,az=0,examined=0;
         Cell target=null;
@@ -100,17 +116,18 @@ public final class Survey {
                 delta=dist(c.x,c.z,pt[0],pt[1]);
                 if(delta<d){d=delta;ix=pt[0];iz=pt[1];}
             }
-            if(d<224||d>reach)continue;
+            if(!local&&d<224||d>reach)continue;
             int rival=2500;
             for(var s:sim.towns){
+                if(local&&s.tile()==id)continue outer;
                 if(s.awaitingSite()||s.id==salt&&s.relocating)continue;
                 int sep=dist(s.x,s.z,c.x,c.z);
-                if(sep<237)continue outer;
+                if(local?Math.abs(s.x-c.x)<64&&Math.abs(s.z-c.z)<64:sep<237)continue outer;
                 if(s.occupier>=0&&sim.foes(s.occupier,owner))rival=Math.min(rival,sep);
             }
             for(var h:hubs)if(h.house!=owner&&h.house<=7){
                 int delta=dist(c.x,c.z,h.x,h.z);
-                if(h.type==0&&delta<370)continue outer;
+                if(h.type==0&&delta<370&&(!local||sim.ownerOf(sim.capital(h.house))!=owner))continue outer;
                 if(sim.foes(h.house,owner))rival=Math.min(rival,delta);
             }
             if(owner>0&&rival<265&&r.men<12)continue;

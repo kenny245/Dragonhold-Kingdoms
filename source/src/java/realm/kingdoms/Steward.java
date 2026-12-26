@@ -196,7 +196,7 @@ final class Steward {
     private void search(ServerPlayer p,long now){
         var w=f.buildings;var book=w.book;var s=state();
         if(!local(site)||f.watch.court.response.sealed(f.sim.capital(0))||book.district(site)!=district||book.orders.size()>=256||book.next>1_000_000||
-           district!=null&&district.seal!=Parley.seal(f.watch.court,site)){finish(now,SAFE,100);return;}
+           district!=null&&(district.seal!=Parley.seal(f.watch.court,site)||!w.plots.district(district.x,district.z))){finish(now,SAFE,100);return;}
         Kind k=Kind.valueOf(task.name());
         for(var o:book.orders)if(o.site==site&&(o.delegated&&o.active()&&o.phase!=Phase.LOST||o.kind==k&&(!o.closed()||o.delegated))){
             finish(now,BLOCKED,100);return;

@@ -26,6 +26,7 @@ public final class Almanac extends AtlasCanvas {
     private Site site,supply;
     private Convoys.Lane lane;
     private final AtlasView continent;
+    private final BorderLayer borders=new BorderLayer(LEFT,TOP,SIDE,SIDE,true);
     private AtlasView view;
     private StreetMap streets;
     private StreetMap.Route preview;
@@ -44,7 +45,7 @@ public final class Almanac extends AtlasCanvas {
         this.issue=issue;
         view=continent=AtlasView.continental(issue);
         var rep=Reputation.currentBook;
-        int h=last>=0?last:rep!=null&&rep.current()>=0?rep.current():issue.chart().get(0).house();
+        int h=last>=0?last:rep!=null&&rep.current()>=0?banner(rep.current()):banner(0);
         choose(nearby==null?h:nearby.house(),nearby==null?0:nearby.type());
     }
     public static boolean openNearby(Screen from){
@@ -269,14 +270,15 @@ public final class Almanac extends AtlasCanvas {
         boolean selected=s.equals(site),focus=s.key()==hover||selected||target==s.key();
         int radius=s.type()==0?8:4;
         occupied.add(new Box(x-radius,y-radius,2*radius+1,2*radius+1));
-        int color=Crown.of(s.house()).rgb()|0xff000000;
+        int flag=banner(AtlasRoutes.owner(s.key()));
+        int color=Crown.of(flag).rgb()|0xff000000;
         if(s.type()==0){
             int w=focus?15:s.house()==0?13:11,h=w+3;
             if(focus){
                 box(g,x-9,y-10,19,21,OakTheme.COPPER_DARK,OakTheme.VELLUM_SEL);
                 rect(g,x-7,y-8,15,17,OakTheme.VELLUM_CARD);
             }
-            image(g,ARMS[s.house()],x-w/2,y-h/2,w,h,32,40);
+            image(g,ARMS[flag],x-w/2,y-h/2,w,h,32,40);
         }else{
             int r=focus||house==s.house()?4:3;
             if(s.type()==1){
@@ -346,7 +348,7 @@ public final class Almanac extends AtlasCanvas {
                 label(g,place(s),s.waypoint(),false,s.key());
             var at=issue.find(hover);
             if(at!=null)tip=place(at)+"  /  "+kind(at)+"   "+bearing(at.waypoint())+"\n"+
-                coordinates(at.waypoint())+"\n"+tr("pin.tip");
+                coordinates(at.waypoint())+"\n"+(borders.active()&&at.house()<8?BorderLayer.holder(at.key())+"\n":"")+tr("pin.tip");
         }else{
             for(int i=streets.stops.size()-1;i>=0;i--)if(i!=selected)streetPin(g,i,hover);
             streetPin(g,selected,hover);
@@ -390,15 +392,23 @@ public final class Almanac extends AtlasCanvas {
     }
     private void legend(GuiGraphics g){
         if(streets==null){
+            boolean political=BorderLayer.available();
+            int y=political?264:269;
             for(int i=0;i<4;i++){
                 int x=LEFT+i*63;
                 var line=AtlasInk.Line.values()[i];
-                box(g,x,269,17,10,OakTheme.BORDER_DARK,OakTheme.VELLUM_CARD);
+                box(g,x,y,17,10,OakTheme.BORDER_DARK,OakTheme.VELLUM_CARD);
                 int dash=i==0?13:i==1?5:i==2?1:3;
-                for(int k=0;k<13;k+=dash+3)rect(g,x+2+k,273,Math.min(dash,13-k),2,line.color);
-                text(g,tr("legend."+i),x+20,270,39,OakTheme.INK_SOFT);
+                for(int k=0;k<13;k+=dash+3)rect(g,x+2+k,y+4,Math.min(dash,13-k),2,line.color);
+                text(g,tr("legend."+i),x+20,y+1,39,OakTheme.INK_SOFT);
             }
-            area(LEFT,265,SIDE,17,tr("legend.tip"),this::help);
+            area(LEFT,political?264:265,SIDE,political?10:17,tr("legend.tip"),this::help);
+            if(political){
+                boolean hot=hit(LEFT,274,SIDE,11);
+                rect(g,LEFT,274,SIDE,11,hot?OakTheme.VELLUM_SEL:OakTheme.VELLUM_ALT);
+                mid(g,borders.legend()+"   [N]",CENTER,276,SIDE-6,OakTheme.INK_GOLD);
+                area(LEFT,274,SIDE,11,borders.help()+"\n"+BorderLayer.label("hint"),borders::toggleKey);
+            }
         }else{
             mid(g,tr(streets.waterway()?"water.legend":"walking.legend"),CENTER,270,SIDE,OakTheme.INK_SOFT);
             area(LEFT,265,SIDE,17,tr("walking.tip")+(streets.waterway()?"\n"+tr("water.tip"):""),this::help);
@@ -407,7 +417,15 @@ public final class Almanac extends AtlasCanvas {
     private void map(GuiGraphics g,int hover){
         box(g,10,10,254,254,OakTheme.BORDER_DARK,OakTheme.OAK_DARK);
         clipMap();
-        try{base(g);routes(g);pins(g,hover);}
+        try{
+            base(g);
+            if(streets==null){
+                borders.draw(g,view.x(CENTER),view.z(CENTER),view.scale());
+                if(borders.active()&&hover<0&&inside(mx,my)&&hasShiftDown())
+                    tip=borders.at((int)Math.floor(view.x(mx)),(int)Math.floor(view.z(my)));
+            }
+            routes(g);pins(g,hover);
+        }
         finally{RenderSystem.disableScissor();}
         String heading=tr(streets==null?"main":"local")+"  "+(1<<view.level())+"×";
         int w=Math.min(77,font.width(heading)+12);
@@ -491,9 +509,13 @@ public final class Almanac extends AtlasCanvas {
         OakTheme.card(g,PANEL,140,PW,72,OakTheme.VELLUM_CARD,OakTheme.BORDER_WARM);
         if(site!=null){
             var p=site.waypoint();
-            text(g,kind(site)+"  /  "+terrain(site),PANEL+5,144,131,OakTheme.INK_GOLD);
-            String state=site.house()==0?tr("home"):issue.known(site)?tr("visited"):tr("planned");
-            right(g,state,RIGHT-5,144,85,issue.known(site)||site.house()==0?OakTheme.INK_EMERALD:OakTheme.INK_MUTE);
+            int ruler=AtlasRoutes.owner(site.key());
+            boolean home=ruler==0&&site.type()==Site.CAPITAL&&banner(0)==site.house();
+            String land=site.house()==0&&!home?realm(0):terrain(site);
+            text(g,kind(site)+"  /  "+land,PANEL+5,144,131,OakTheme.INK_GOLD);
+            String state=home?tr("home"):issue.known(site)?tr("visited"):tr("planned");
+            if(banner(ruler)!=site.house())state=BorderLayer.holder(site.key());
+            right(g,state,RIGHT-5,144,85,issue.known(site)||home?OakTheme.INK_EMERALD:OakTheme.INK_MUTE);
             text(g,coordinates(p),PANEL+5,159,145,OakTheme.INK);
             right(g,site.house()==0?tr("meet"):gate(site,p),RIGHT-5,159,72,OakTheme.INK_GOLD);
             area(PANEL,140,PW,31,site.house()==0?tr("home.tip"):tr("gate.tip"),null);
@@ -501,7 +523,7 @@ public final class Almanac extends AtlasCanvas {
             String via;
             if(supply==null)via=tr("no.supply");
             else if(AtlasRoutes.hasRelay(lane)&&supply.type()==0)via=tr("trade.via",place(supply),bearing(supply.waypoint()));
-            else if(near&&site.house()==0)via=tr("start.supply",place(supply),bearing(supply.waypoint()));
+            else if(near&&ruler==0)via=tr("start.supply",place(supply),bearing(supply.waypoint()));
             else via=tr("supply",place(supply));
             text(g,via,PANEL+5,174,PW-10,supply==null?OakTheme.INK_MUTE:OakTheme.INK_EMERALD);
             Site halt=supply;
@@ -517,7 +539,7 @@ public final class Almanac extends AtlasCanvas {
             text(g,tr("no.coordinates"),PANEL+5,171,PW-10,OakTheme.INK_MUTE);
             if(issue.wide()&&house!=0)area(PANEL,140,PW,50,tr("unset.tip"),null);
         }
-        var enemies=AtlasRoutes.enemies(house);
+        var enemies=AtlasRoutes.enemies(ruler());
         String summary=font.width(enemies.detail())<=PW-10?enemies.detail():
             enemies.count()==Crown.ALL.length-1?tr("rivals.all"):tr("rivals.count",enemies.count());
         text(g,summary,PANEL+5,200,PW-10,OakTheme.INK_CRIMSON);
@@ -587,8 +609,9 @@ public final class Almanac extends AtlasCanvas {
                 ()->Planner.open(this,proposed!=null?proposed:known?site.waypoint():null));
             button(g,352,271,74,PaperScreen.word("realm.tab.5"),tr("visit"),OakTheme.Tone.CREAM,false,
                 known?()->WarRoom.open(this,-1,site.key()):null);
+            int ruler=ruler();
             button(g,430,271,76,PaperScreen.word("realm.tab.6"),tr("visit"),OakTheme.Tone.CREAM,false,
-                known&&house>=1&&house<=7?()->RoyalBook.treatiesAt(this,house):null);
+                known&&ruler>=1&&ruler<=7?()->RoyalBook.treatiesAt(this,ruler):null);
         }else mid(g,tr(streets==null?"keys":"street.keys"),PANEL+PW/2,273,PW-4,OakTheme.INK_MUTE);
     }
     @Override void paint(GuiGraphics g){
@@ -625,14 +648,15 @@ public final class Almanac extends AtlasCanvas {
                 Component.literal(reason.isEmpty()?tr("pending"):reason)));
             return;
         }
-        FrontierBook.realm=house>7?0:house;FrontierBook.place=0;
+        FrontierBook.realm=house>7?0:ruler();FrontierBook.place=0;
         turn();minecraft.setScreen(new FrontierBook(this));
     }
     private void trade(){
         if(Chronicle.current==null||Chronicle.current.convoys.lanes.isEmpty()){note(tr("trade.none"));return;}
         turn();minecraft.setScreen(new TradeRoads(this,house));
     }
-    private void court(){turn();minecraft.setScreen(new Standing(this,house));}
+    private int ruler(){return site==null?banner(house):AtlasRoutes.owner(site.key());}
+    private void court(){turn();minecraft.setScreen(new Standing(this,ruler()));}
     private void zoom(int step){
         if(!view.canZoom(step))return;
         view.zoomAt(step,CENTER,CENTER);
@@ -701,6 +725,7 @@ public final class Almanac extends AtlasCanvas {
             case GLFW.GLFW_KEY_R->court();
             case GLFW.GLFW_KEY_TAB->frontier();
             case GLFW.GLFW_KEY_M->switchMap();
+            case GLFW.GLFW_KEY_N->{if(streets==null&&BorderLayer.available())borders.toggleKey();}
             case GLFW.GLFW_KEY_H->help();
             case GLFW.GLFW_KEY_G->trade();
             case GLFW.GLFW_KEY_B->gateBearing();

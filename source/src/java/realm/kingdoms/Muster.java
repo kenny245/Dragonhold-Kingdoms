@@ -47,7 +47,7 @@ final class Muster {
             if(t.writ!=null&&t.writ.state==Writ.State.MUSTER)summon(t);
             var s=t.service;
             if(s==null||!s.away||s.lost||watch.active.containsKey(temporary(t))||watch.postBudget<=0)continue;
-            for(var city:watch.chart.sites)if(city.house()==t.occupier&&city.type()==Site.CAPITAL){
+            for(var city:watch.chart.sites)if(city.key()==f.sim.capital(t.occupier)&&city.type()==Site.CAPITAL){
                 var gate=city.waypoint();
                 if(!f.near(gate,87)||!Watch.loaded(w,gate,9))break;
                 if(city.house()!=0&&!watch.landmarks.status(city).valid())break;

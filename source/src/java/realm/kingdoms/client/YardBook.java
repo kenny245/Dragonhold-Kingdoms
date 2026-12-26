@@ -48,7 +48,7 @@ final class YardBook extends AtlasCanvas {
         if(y.seen<0)return tr("yard.wait");
         if(y.paid<0){
             if(m.turn<y.earliest())return tr("yard.reserve",y.earliest());
-            var r=m.realms[y.house];
+            var r=m.realms[m.ownerOf(y.house*3)];
             int wood=Math.max(0,y.wood()-r.wood),stone=Math.max(0,y.stone()-r.stone);
             return wood+stone>0?tr("yard.need",wood,stone):tr("yard.queue");
         }

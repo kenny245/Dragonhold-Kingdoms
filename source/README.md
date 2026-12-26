@@ -33,9 +33,9 @@ The output is `.build/DragonholdKingdoms-1.5.0-forge-1.20.1.jar`. The root check
 
 ## 静态检查 / Static checks
 
-普通回归不需要个人存档或旧版 JAR。拓境账本 27、司法账本 2、商业账本 9。拓境志协议 21，大陆图志协议 8，商铺通道 10、声望通道 7、王廷通道 4、对话通道 4、营建通道 5、民政通道 4、军务通道 4，私人交接账本写入第 2 版并兼容读取第 1 版。
+普通回归不需要个人存档或旧版 JAR。拓境账本 28、司法账本 2、商业账本 9。拓境志协议 21，大陆图志协议 8，商铺通道 10、声望通道 7、王廷通道 4、对话通道 4、营建通道 5、民政通道 4、军务通道 4，私人交接账本写入第 2 版并兼容读取第 1 版。
 
-The regular suite needs no old binaries or player saves. 1.5.0 uses frontier ledger 27, justice ledger 2, commercial ledger 9, frontier protocol 21, map protocol 8, shop protocol 10, accord protocol 7, royal protocol 4, parley protocol 4, build protocol 5, civic protocol 4 and military protocol 4. The handover journal reads editions 1 and 2 and writes edition 2. Match the client and server builds.
+The regular suite needs no old binaries or player saves. 1.5.0 uses frontier ledger 28, justice ledger 2, commercial ledger 9, frontier protocol 21, map protocol 8, shop protocol 10, accord protocol 7, royal protocol 4, parley protocol 4, build protocol 5, civic protocol 4 and military protocol 4. The handover journal reads editions 1 and 2 and writes edition 2. Match the client and server builds.
 
 ```powershell
 python -B tests/links.py

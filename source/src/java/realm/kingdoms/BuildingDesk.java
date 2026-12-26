@@ -58,7 +58,10 @@ final class BuildingDesk {
                 default->STALE;
             };
         }
-        if(q.action()==Action.FILE)return scope(q,null)<0?OUTSIDE:OK;
+        if(q.action()==Action.FILE){
+            if(q.draft().kind().town())return works.plots.campArea(q.draft().x(),q.draft().z());
+            return scope(q,null)<0?OUTSIDE:OK;
+        }
         return OK;
     }
     private Reason submit(ServerPlayer p,Query q,Order o){
@@ -108,16 +111,20 @@ final class BuildingDesk {
         if(!Parley.orders(c,p)||!Court.actual(p))return answer(q,o,DENIED,at,false,0,true);
         if(q.action()==Action.FIND){
             var d=q.draft();
-            if(q.proof()!=0||d.kind().town()||d.parent()!=0||Math.abs(d.x())>29999880||
+            if(q.proof()!=0||d.parent()!=0||Math.abs(d.x())>29999880||
                 Math.abs(d.z())>29999880||Math.abs(d.y())>2000||c.time()<visit.searchAfter)
                 return answer(q,null,STALE,at,false,0,true);
             visit.searchAfter=c.time()+20;
-            var pick=PlotSearch.find(d.x(),d.y(),d.z(),d.turn(),(x,y,z,r)->{
-                var test=new Draft(d.kind(),x,y,z,r,d.hands(),d.budget(),0);
-                return Watch.loaded(f.world,test.anchor(),9)&&works.plots.inspect(test,null).ok();
-            });
-            if(pick==null)return answer(q,null,NO_SITE,at,false,0,true);
-            var chosen=new Draft(d.kind(),pick.x(),pick.y(),pick.z(),pick.facing(),d.hands(),d.budget(),0);
+            Draft chosen;
+            if(d.kind().town())chosen=works.findCamp(d);
+            else{
+                var pick=PlotSearch.find(d.x(),d.y(),d.z(),d.turn(),(x,y,z,r)->{
+                    var test=new Draft(d.kind(),x,y,z,r,d.hands(),d.budget(),0);
+                    return Watch.loaded(f.world,test.anchor(),9)&&works.plots.inspect(test,null).ok();
+                });
+                chosen=pick==null?null:new Draft(d.kind(),pick.x(),pick.y(),pick.z(),pick.facing(),d.hands(),d.budget(),0);
+            }
+            if(chosen==null)return answer(q,null,NO_SITE,at,false,0,true);
             var found=new Query(q.id(),0,Action.FIND,0,0,0,chosen);
             var check=works.validate(p,chosen);
             return answer(found,null,check.reason(),check.pos(),false,0,true);

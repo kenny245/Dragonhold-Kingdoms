@@ -39,8 +39,8 @@ public final class Outfarm {
                 // Once per authorised district, including the source manifest.
                 farm.seeds=STRIP*2;
                 Arrays.fill(farm.planted,STRIP);
-                farm.trees=farm.initialTrees=r.id==1||r.id==4?1408:1152;
-                farm.stone=farm.initialStone=r.id==2||r.id==7?1344:1024;
+                farm.trees=farm.initialTrees=village.house()==1||village.house()==4?1408:1152;
+                farm.stone=farm.initialStone=village.house()==2||village.house()==7?1344:1024;
                 r.record("村社工班受命 · 麦田 36 播种 36 备种 36 林料 "+farm.trees+" 采石额 "+farm.stone);
                 changed=true;break;
             }
@@ -66,7 +66,7 @@ public final class Outfarm {
         }
     }
     private void receive(Expanse.Realm r,int turn){
-        String reason="第 "+turn+" 轮 · "+Crown.of(r.id).places()[1]+" 运单 "+journey;
+        String reason="第 "+turn+" 轮 · "+Crown.of(district/3).places()[1]+" 运单 "+journey;
         int n=r.accept(1,foodAboard,reason);
         foodAboard-=n;received+=n;r.harvest+=n;
         n=r.accept(2,woodAboard,reason);

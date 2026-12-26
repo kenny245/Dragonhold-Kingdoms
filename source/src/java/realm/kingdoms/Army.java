@@ -10,7 +10,13 @@ public final class Army {
     // prefixes avoid collisions with patrols, wanted squads, loaned guards and battle seats.
     private static final int LEGACY_TOWNS=32, POSTS=0x01000000, SERVICE=0x02000000,
         STATIONS=0x04000000, ESCORTS=0x05000000;
-    static final int ROSTER=10+5*LandGrid.PARCELS;
+    // Per geographical address: the palace, its market village and its outpost.
+    static final int PALACE=8,VILLAGE=4,OUTPOST=5,HOME=PALACE+VILLAGE+OUTPOST;
+    static final int ROSTER=HOME+5*LandGrid.PARCELS;
+    static boolean districtPost(int post){
+        if(post<60||post>=480)return false;
+        return post%20<switch(post/20%3){case 0->PALACE;case 1->VILLAGE;default->OUTPOST;};
+    }
     static int townPost(int town,int seat){
         return (town<=LEGACY_TOWNS?2000:POSTS)+8*town+seat;
     }
@@ -20,7 +26,7 @@ public final class Army {
         if(post>=POSTS+8*(LEGACY_TOWNS+1)&&post<POSTS+8*(LandGrid.PARCELS+1))return (post-POSTS)/8;
         return 0;
     }
-    static boolean address(int post){return post>=-1&&post<10||post>=60&&post<480||postTown(post)>0;}
+    static boolean address(int post){return post>=-1&&post<10||districtPost(post)||postTown(post)>0;}
     static int servicePost(int town){return (town<=LEGACY_TOWNS?3000:SERVICE)+town;}
     static int serviceTown(int post){
         if(post>3000&&post<=3000+LEGACY_TOWNS)return post-3000;
@@ -107,7 +113,7 @@ public final class Army {
             return reason;
         }
         boolean valid(Expanse sim,long serial){
-            return person!=null&&name!=null&&name.length()<=64&&post>=0&&(post<10||sim.homePost(post)||
+            return person!=null&&name!=null&&name.length()<=64&&post>=0&&(post<10&&sim.capital(0)==0||sim.homePost(post)||
                 sim.town(town())!=null)&&
                 role>=0&&role<=2&&group>=0&&group<=GROUPS&&(!leader||group>0)&&
                 Float.isFinite(health)&&health>0&&health<=32&&arrows>=0&&arrows<=32&&
@@ -253,7 +259,7 @@ public final class Army {
         return true;
     }
     void validate(Expanse sim){
-        if(version!=1||revision<0||next<=0||next==Long.MAX_VALUE||roll.size()>10+5*sim.towns.size()||
+        if(version!=1||revision<0||next<=0||next==Long.MAX_VALUE||roll.size()>(sim.capital(0)==0?10:HOME)+5*sim.towns.size()||
             companies.length!=GROUPS||Arrays.asList(companies).contains(null))
             throw new IllegalStateException("Invalid military register");
         var persons=new HashSet<UUID>();

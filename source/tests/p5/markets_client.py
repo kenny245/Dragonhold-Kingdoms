@@ -29,7 +29,7 @@ def unpack(starter,desk):
             dest.write_bytes(z.read(key))
     return Path(pkg.WORLD).name
 
-def run(delight,lang,tour=False,hmcl=None,founding=False,ice=False):
+def run(delight,lang,tour=False,hmcl=None,founding=False,ice=False,dominion=False):
     home=CACHE/'market-visits';home.mkdir(parents=True,exist_ok=True)
     desk=Path(tempfile.mkdtemp(prefix='pack-' if hmcl else 'delight-' if delight else 'plain-',dir=home)).resolve()
     assert desk.parent==home.resolve()
@@ -83,6 +83,7 @@ def run(delight,lang,tour=False,hmcl=None,founding=False,ice=False):
           '-Dhttps.proxyHost=127.0.0.1','-Dhttps.proxyPort=9','-Dhttp.proxyHost=127.0.0.1','-Dhttp.proxyPort=9',
           '-Dsun.net.client.defaultConnectTimeout=1500','-Dsun.net.client.defaultReadTimeout=1500',
           '-Duser.home='+desk.as_posix(),'-Djava.io.tmpdir='+native.as_posix()]
+    if dominion:args.append('-Ddk.dominion=true')
     if founding:args.append('-Ddk.founding=true')
     if ice or hmcl:args.append('-Ddk.ice=true')
     if tour:args.append('-Ddk.tour=true')
@@ -128,7 +129,8 @@ if __name__=='__main__':
     mode.add_argument('--hmcl',type=Path,help='Run the signed-off HMCL starter with pack mods, config and shaders')
     parser.add_argument('--lang',choices=['zh_cn','en_us'],default='zh_cn')
     parser.add_argument('--tour',action='store_true',help='Visit all fourteen new villages and outposts in a fresh world')
+    parser.add_argument('--dominion',action='store_true',help='Survey, sign and construct a camp in a new 1.5 world')
     parser.add_argument('--founding',action='store_true',help='Choose Goldgrain, check a replay and reload the new charter')
     parser.add_argument('--ice',action='store_true',help='Include the isolated installation’s Ice and Fire and Citadel')
     args=parser.parse_args()
-    run(args.delight,args.lang,args.tour,args.hmcl,args.founding,args.ice)
+    run(args.delight,args.lang,args.tour,args.hmcl,args.founding,args.ice,args.dominion)

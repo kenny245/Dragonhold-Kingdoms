@@ -58,6 +58,89 @@ public final class MarketVisit {
         info("founding house=3 at="+p.blockPosition()+" registered="+sim.army.roll.size()+" egg="+crown.egg+
              " site="+palace+" treasury="+sim.realms[0].treasury+" replay/reload="+again);
     }
+    private static final boolean CONTROL=Boolean.getBoolean("dk.dominion");
+    private static volatile int attempt,camp;
+    private static volatile boolean finished;
+    private static final int[][] LOCATIONS={{412,0},{-409,0},{0,418},{0,-408},{420,243},{-427,-259},{-333,419},{428,-403}};
+    private static void approachCamp(ServerPlayer p){
+        var f=Watch.border(p.serverLevel());
+        var seat=f.watch.chart.sites.stream().filter(site->site.key()==f.sim.capital(0)).findFirst().orElseThrow();
+        ok(f.sim.founding!=null&&f.sim.founding.house==0&&f.sim.founding.government==3,"wilderness pioneer");
+        int x=seat.x()+LOCATIONS[attempt][0],z=seat.z()+LOCATIONS[attempt][1];
+        go(p,new BlockPos(x,119,z),180,70,true);
+        info("scouting "+x+" "+z);
+    }
+    private static void commission(ServerPlayer p){
+        var f=Watch.border(p.serverLevel());var m=f.sim;
+        int x=p.getBlockX(),z=p.getBlockZ();
+        var proposal=new Works.Draft(Works.Kind.FORT,x,80,z,0,1,48,0);
+        var desk=f.buildings.desk;
+        var finder=desk.handle(p,new BuildingWire.Query(110+attempt,0,BuildingWire.Action.FIND,0,0,0,proposal));
+        var pick=finder!=null&&finder.result()==Works.Reason.OK?finder.draft():null;
+        if(pick==null){
+            info("plot unavailable "+(finder==null?"absent":finder.result())+" area="+f.buildings.plots.campGround(x,z)+" protected="+f.ledger.reserved(LandGrid.tile(x,z)));
+            ok(++attempt<LOCATIONS.length,"no camps offered");approachCamp(p);return;
+        }
+        ok(f.dominion.covers(0,pick.x()-32,pick.z()-32,pick.x()+31,pick.z()+31),"core grant");
+        var prep=new BuildingWire.Query(230,0,BuildingWire.Action.PREVIEW,0,0,0,pick);
+        var preview=desk.handle(p,prep);
+        ok(preview!=null&&preview.result()==Works.Reason.OK,"camp preview "+(preview==null?"absent":preview.result()));
+        int before=m.towns.size();
+        var ask=new BuildingWire.Query(231,0,BuildingWire.Action.SIGN,0,0,0,pick);
+        var terms=desk.handle(p,ask);
+        ok(terms!=null&&terms.proof()!=0,"camp quote");
+        var order=ask.signed(terms.proof());
+        var signed=desk.handle(p,order);
+        ok(signed!=null&&signed.signed(),"camp signed "+(signed==null?"absent":signed.result()));
+        ok(desk.handle(p,order).equals(signed)&&m.towns.size()==before+1,"camp signing replay");
+        var out=m.towns.get(before);
+        ok(out.builder==0&&out.pinned&&out.x==pick.x()&&out.z==pick.z(),"exact pin");
+        camp=out.id;
+        go(p,new BlockPos(pick.x(),pick.y()+29,pick.z()+9),180,68,true);
+        info("camp sealed "+pick+" turn="+m.turn);
+    }
+    private static void inspectCamp(ServerPlayer p){
+        var f=Watch.border(p.serverLevel());var m=f.sim;
+        var t=m.town(camp);
+        if(t.stage<1)m.remainder=Expanse.PERIOD-1; // compress travel time only
+        if(t.frozen||t.made>=1||t.hold!=0)info("camp "+t.stage+"/"+t.made+" hold="+t.hold+" reason="+t.reason);
+        ok(!t.frozen,"camp materialization "+t.reason);
+        if(t.made>=1){
+            ok(f.dominion.covers(0,t.x-96,t.z-96,t.x+95,t.z+95),"completed area");
+            ok(Dominion.areas(m,f.watch.chart.sites).stream().anyMatch(a->a.site()==Justice.FRONTIER+t.id&&a.owner()==0),"visible post");
+            finished=true;
+        }
+    }
+    private static boolean inspectLand()throws Exception{
+        if(!CONTROL)return false;
+        if(phase==1&&ticks>180&&MC.screen==null&&Gazette.client!=null&&Chronicle.current!=null){
+            MC.setScreen(new realm.kingdoms.client.FrontierBook());next(71);
+        }else if(phase==71&&ticks>20){
+            shot("11-claims");key(78);next(72);
+        }else if(phase==72&&ticks>12){
+            shot("11-claims-hidden");MC.setScreen(new realm.kingdoms.client.Almanac(Gazette.client));next(73);
+        }else if(phase==73&&ticks>20){
+            shot("12-atlas");MC.setScreen(null);server(MarketVisit::approachCamp);next(74);
+        }else if(phase==74&&ticks>200&&MC.screen==null){
+            server(MarketVisit::commission);next(75);
+        }else if(phase==75&&ticks>8){
+            if(camp==0)next(74);
+            else{KeyMapping.click(InputConstants.Type.KEYSYM.getOrCreate(74));next(76);}
+        }else if(phase==76&&ticks>10&&MC.screen instanceof realm.kingdoms.client.Regency){
+            key(51);next(77);
+        }else if(phase==77&&ticks>16&&MC.screen instanceof realm.kingdoms.client.Planner){
+            key(70);next(78);
+        }else if(phase==78&&ticks>20){
+            shot("13-plot");MC.screen.onClose();MC.setScreen(null);next(79);
+        }else if(phase==79&&finished){
+            MC.options.hideGui=true;next(80);
+        }else if(phase==79&&ticks%40==0){
+            server(MarketVisit::inspectCamp);
+        }else if(phase==80&&ticks>65){
+            shot("14-new-camp");finish(true);
+        }
+        return true;
+    }
     private static boolean coronation()throws Exception{
         if(MC.screen instanceof realm.kingdoms.client.FoundingScreen){
             ok(!again&&System.getProperty("dk.starter")==null,"a returning player must never be reprompted");
@@ -73,7 +156,7 @@ public final class MarketVisit {
                     ok(p.getHealth()==before,"protected");});
                 key(FOUND?52:49);key(262);
             }else if(pageTick==28){
-                if(FOUND){key(50);if(ICE)key(73);}
+                if(FOUND){key(50);if(ICE)key(73);}else if(CONTROL)key(52);
             }else if(pageTick==35&&FOUND&&ICE){
                 var c=MC.screen;double x=c.width/2.0+240,y=c.height/2.0-58;
                 c.mouseClicked(x,y,0);c.mouseReleased(x,y,0);
@@ -251,7 +334,7 @@ public final class MarketVisit {
             if(frames<ready)return;
             ++ticks;
             if(ticks%360==0)info("waiting stage="+phase+" ticks="+ticks+" screen="+MC.screen+" overlay="+MC.getOverlay());
-            if(ticks>(phase==1||phase==64?5800:phase==2?2100:phase==5||phase==10?160:950)){
+            if(ticks>(phase==1||phase==64||phase==79?5800:phase==2?2100:phase==5||phase==10?160:950)){
                 shot("blocked");throw new IllegalStateException("timeout "+phase+" "+MC.screen);
             }
             if(MC.getOverlay()!=null)return;
@@ -277,7 +360,7 @@ public final class MarketVisit {
             }
             if(phase==63||phase==64){coronation();return;}
             if(MC.player==null||MC.level==null)return;
-            if(coronation())return;
+            if(coronation()||inspectLand())return;
             if(!checkedStarter&&System.getProperty("dk.starter")!=null&&phase==1&&ticks>80&&MC.screen==null&&Gazette.client!=null){
                 shot("00-castle");
                 server(p->{

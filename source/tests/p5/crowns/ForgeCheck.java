@@ -54,11 +54,28 @@ public final class ForgeCheck {
             for(int i=0;i<8;i++)ok(m.original(m.original(i))==i,"proper permutation");
             for(int i=0;i<8;i++)for(int j=i+1;j<8;j++)
                 ok(m.foes(i,j)==Crown.foes(m.original(i),m.original(j)),"initial relations");
-            var hubs=List.of(new Survey.Hub(3,2500,10,303,0),new Survey.Hub(3,3200,10,39,1));
+            int farm=h==0?3:h;
+            var hubs=List.of(new Survey.Hub(farm,2500,10,303,0),new Survey.Hub(farm,3200,10,39,1));
             Outfarm.appoint(m,id,hubs);
-            var village=m.realms[m.original(3)];
-            m.turn=1;village.outfarm.step(village,m.turn,t->false);
-            ok(village.outfarm.last==1,"selected country's leases keep working");
+            var village=m.realms[m.original(farm)];
+            for(int t=1;t<=8;t++){
+                m.turn=t;village.outfarm.step(village,t,x->false);
+            }
+            ok(village.outfarm.last==8&&village.outfarm.logs>0&&village.outfarm.blocks>0,"selected country's delivery");
+            ok(village.outfarm.initialTrees==(farm==1||farm==4?1408:1152)&&
+               village.outfarm.initialStone==(farm==2||farm==7?1344:1024),"village resources remain regional");
+            if(h!=0){
+                for(int kind=0;kind<3;kind++){
+                    Site site=new Site(h,kind,50,65,50,0,kind==0?1:2,true);
+                    var posts=Blueprint.forSite(site).posts;
+                    for(int i=0;i<posts.size();i++){
+                        int slot=20*site.key()+i;
+                        ok(Army.address(slot)&&m.homePost(slot),"home slot "+slot);
+                        m.army.enlist(UUID.randomUUID(),slot,posts.get(i).role(),50+i,65,50,20);
+                    }
+                }
+                ok(m.army.roll.size()==17,"full ruling garrison "+m.army.roll.size());
+            }
             m.validate();
             var ledger=new Ledger();ledger.sim=m;
             var restored=Ledger.read(ledger.save(new net.minecraft.nbt.CompoundTag())).sim;
@@ -71,6 +88,8 @@ public final class ForgeCheck {
             ok(!Accession.accepts(state,who,q,255,ice),"untrusted settings");
         }
         ok(!Accession.accepts(state,who,new Accession.Choice(33,2,1,0,0,0,0),255,false),"reject egg without IAF");
+        DominionChecks.run(w);
+        CampChecks.run(w);
         System.out.println("CHECK signed charters, 8 origins x 4 governments, replay, tiers, ledger and egg registry ice="+ice);
     }
 }

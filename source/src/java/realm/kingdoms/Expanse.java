@@ -9,7 +9,7 @@ public final class Expanse {
     public static final int OPEN=0,DRAGON=1,OBSTRUCTED=2,PRIVATE=3,ALARM=4,SIEGE=5,CREW=6,TERRAIN=7,UNLOADED=8,INVALID_WORK=9,UNCERTAIN=10;
     public static final String UNCERTAIN_REASON="保护记录不足，暂无法核实";
     public static final int PERIOD=1200, DAY=20, FIRST_EDITION=2,
-        GOVERNMENT_EDITION=20, ARMY_EDITION=21, EDITION=27;
+        GOVERNMENT_EDITION=20, ARMY_EDITION=21, EDITION=28;
     public static final String[] RANK={"移民队","营地","农庄","工坊","村镇","关寨","城堡"};
     public static final String[] WORK={"移民抵达","设营","垦田","建工坊","筑民居","修城防","建城堡"};
     public static final String[] SEASONS={"播种季","盛夏","丰收季","霜降季"};
@@ -50,11 +50,20 @@ public final class Expanse {
         return h==0?founding.house:h==founding.house?0:h;
     }
     public int capital(int h){return original(h)*3;}
+    // The original survey never changes. Store only the titles which have
+    // changed hands. A reconquered village keeps its commissioned district.
+    public final Map<Integer,Integer> titles=new TreeMap<>();
     public int ownerOf(int key){
-        return held(key)?0:original(key/3);
+        Integer awarded=titles.get(key);
+        return awarded!=null?awarded:held(key)?0:original(key/3);
+    }
+    static boolean permanent(int key){return key==0||key>=3&&key<24;}
+    boolean transfer(int key,int from,int to){
+        if(!permanent(key)||to<0||to>=8||from==to||ownerOf(key)!=from||dead(to))return false;
+        titles.put(key,to);return true;
     }
     public boolean homePost(int post){
-        return post>=60&&post<480&&post/60==original(0)&&founding!=null;
+        return Army.districtPost(post)&&post/60==original(0)&&founding!=null;
     }
     void found(Founding c){
         if(!c.valid()||founding!=null||turn!=0||!towns.isEmpty())throw new IllegalStateException("Not a new crown");
@@ -163,6 +172,7 @@ public final class Expanse {
         if(h<=0||h>=8||held(capital(h))||!diplomacy.declared(h))return false;
         Realm r=realms[h];
         r.capitalLost=turn+1;r.fallenPosts=0;r.liberation=0;
+        convoys.recall(this,capital(h));
         milestone(r,null,Annals.Kind.FALL,"王都陷落，橙冠接管城防");
         reconcile(r,false);
         return true;
@@ -172,7 +182,6 @@ public final class Expanse {
         r.extinct=turn+1;r.exile=r.liberation=r.fallenPosts=0;
         for(int other=0;other<8;other++)if(other!=h)standDown(h,other);
         for(var e:army.marches)if(e.house==h)e.withdraw(this,Expedition.Result.PEACE);
-        for(var lane:convoys.lanes)if(lane.from==h||lane.to==h)Convoys.advance(this,lane,false);
         for(var j:List.copyOf(journeys))if(j.house==h||j.supplier==h&&j.load<0){
             freight(j,town(j.base),"因王国覆灭撤离，注销未入库货物 "+Math.max(0,j.load-j.signed));
             journeys.remove(j);
@@ -215,6 +224,7 @@ public final class Expanse {
         if(!r.issue(12,0,0,"反攻旧都"))return;
         r.spend(4,6,"反攻军饷");debit(r,3);
         r.capitalLost=r.exile=r.liberation=r.fallenPosts=0;
+        convoys.recall(this,capital(h));
         milestone(r,seat,Annals.Kind.RESTORE,"收复王都，王廷迁回");
     }
     void reconcile(boolean war){
@@ -227,10 +237,12 @@ public final class Expanse {
     public int revision(int a,int b){return diplomacy.revision(a,b);}
     public boolean official(int a,int b){return !dead(a)&&!dead(b)&&diplomacy.permitted(a,b,false);}
     public boolean permitted(int a,int b,boolean essentials){return !dead(a)&&!dead(b)&&diplomacy.permitted(a,b,essentials);}
-    /** Called only after a capital district actually opens. Slot ids survive changes of ruler. */
-    public boolean expanded(int house,int slot){
-        if(house<0||house>=8||!annals[house].expand(turn,slot))return false;
-        note(house,-1,1,null,Crown.of(house).places()[0]+"第 "+(slot+1)+" 处扩建完工");
+    /** Physical city names stay fixed, while the ruling crown earns the milestone. */
+    public boolean expanded(int city,int slot){
+        if(city<0||city>=8)return false;
+        int owner=ownerOf(city*3);
+        if(!annals[owner].expand(turn,slot))return false;
+        note(owner,-1,1,null,Crown.of(city).places()[0]+"第 "+(slot+1)+" 处扩建完工");
         return true;
     }
     /** Royal and local public stores use the same costs, capacity and units. */
@@ -508,6 +520,7 @@ public final class Expanse {
         /** Fixed when the charter leaves home. Later surveys and banners do not reissue it. */
         public final int layout;
         public int style;
+        public boolean everTaken;
         public Town(){this(0,false);} // Gson and old ledgers always start with DKF2.
         Town(int builder,boolean continent){
             this.builder=occupier=builder;
@@ -900,10 +913,13 @@ public final class Expanse {
     // A one-off royal charter is independent of the old automatic charter
     // switch. It still uses the same supply, population and distance gates.
     Launch pin(Survey world,IntPredicate veto,int x,int z,int purpose,int facing,boolean sign){
+        return pin(world,veto,x,z,purpose,facing,sign,null);
+    }
+    Launch pin(Survey world,IntPredicate veto,int x,int z,int purpose,int facing,boolean sign,Survey.Cell local){
         if(purpose<1||purpose>3||facing<0||facing>3)return Launch.NO_SITE;
         var status=preparation(realms[0],true);
         if(status!=Launch.READY)return status;
-        var found=world.exact(this,x,z,veto);
+        var found=world.exact(this,x,z,veto,local);
         if(found==null)return Launch.NO_SITE;
         return sign?launch(world,realms[0],found,purpose,facing):Launch.READY;
     }
@@ -1037,6 +1053,7 @@ public final class Expanse {
         Writ.changeFlag(this,t);
         t.accounts.recall(this,t);t.accounts.end(this,t);
         t.lord=0;t.seal++;
+        if(t.occupier>=0&&next>=0&&t.occupier!=next)t.everTaken=true;
         t.occupier=next;
         Manors.remit(this,t);
         for(var lot:t.loads)if(lot.needsTransfer(next))
@@ -1509,6 +1526,9 @@ public final class Expanse {
     }
     public void validate(){
         if(steward==null||!steward.valid(turn))throw new IllegalStateException("Invalid public works mandate");
+        if(titles==null||titles.size()>22||titles.entrySet().stream().anyMatch(e->e.getKey()==null||
+            !permanent(e.getKey())||e.getValue()==null||e.getValue()<0||e.getValue()>=8))
+            throw new IllegalStateException("Invalid control register");
         if(founding!=null&&(!founding.valid()||edition<27||realms[0].government!=Government.values()[founding.government]))
             throw new IllegalStateException("Inconsistent founding charter");
         if(edition<FIRST_EDITION||edition>EDITION||turn<0||remainder<0||towns.size()>LandGrid.PARCELS||realms.length!=8||wars.size()>2||log.size()>100||journeys.size()>8)throw new IllegalStateException("Unexpected frontier ledger");

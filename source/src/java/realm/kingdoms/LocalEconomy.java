@@ -32,7 +32,7 @@ final class LocalEconomy {
             if(f.ledger.harvest.fields.cultivated(f,site))farms++;
             if(farms>0&&!store.warehouse.mills.isEmpty())mills=Math.max(mills,1);
         }
-        for(var o:f.buildings.book.orders)if(o.site==site&&o.phase==Works.Phase.OPEN&&!o.tampered){
+        for(var o:f.buildings.book.orders)if(o.district(f.sim)==site&&o.phase==Works.Phase.OPEN&&!o.tampered){
             if(site>=Justice.FRONTIER&&(t==null||t.occupier!=0))continue;
             var pos=o.plan().facility;
             if(Watch.loaded(f.world,pos,0)&&o.kind!=Works.Kind.GRANARY&&

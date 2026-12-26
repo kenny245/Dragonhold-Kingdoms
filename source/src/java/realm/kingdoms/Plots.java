@@ -3,6 +3,7 @@ package realm.kingdoms;
 import java.util.*;
 import net.minecraft.core.*;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.Container;
 import net.minecraft.world.entity.*;
@@ -26,19 +27,79 @@ final class Plots {
     BlockPos removing;
     Plots(Works works){this.works=works;f=works.f;w=works.world;}
     int owner(Draft d){
-        // Include the full overhang and approach inside the same jurisdiction.
+        // Allow the entire roof and approach. A grant can be non-convex or
+        // contested, so checking the anchor (or just four corners) is insufficient.
+        int x=d.x(),z=d.z();
+        boolean controlled=f.sim.continent&&f.dominion.covers(0,x-7,z-7,x+7,z+7);
+        if(f.sim.continent&&!controlled&&!f.dominion.permitted(0,x-7,z-7,x+7,z+7))return -1;
+        int site=-1,nearest=Integer.MAX_VALUE;
         for(var t:f.sim.towns)if(!t.fallen()&&!t.awaitingSite()){
-            int distance=Survey.dist(t.x,t.z,d.x(),d.z());
-            if(distance<=74)return t.occupier==0&&t.stage>=1&&t.surveyed&&distance>=43?Justice.FRONTIER+t.id:-1;
+            int distance=Survey.dist(t.x,t.z,x,z);
+            boolean nearby=distance<=74;
+            if(!nearby&&(!controlled||Math.max(Math.abs(x-t.x),Math.abs(z-t.z))>Dominion.OUTPOST-7))continue;
+            if(distance<43)return -1;
+            if(t.occupier!=0||t.stage<1||!t.surveyed){
+                if(nearby)return -1;
+                continue;
+            }
+            if(distance<nearest){site=Justice.FRONTIER+t.id;nearest=distance;}
         }
-        int site=-1;
         for(var s:f.watch.chart.sites){
             int radius=s.envelope();
+            int reach=Math.max(Math.abs(x-s.x()),Math.abs(z-s.z()));
             if(s.key()==f.sim.capital(0)){
-                if(Math.max(Math.abs(d.x()-s.x()),Math.abs(d.z()-s.z()))+7<=radius)site=0;
-            }else if(s.d2(d.x(),d.z())<(radius+12L)*(radius+12L))return -1;
+                if(site<0&&reach+7<=radius)site=0;
+            }else if(s.d2(x,z)<(radius+12L)*(radius+12L)||controlled&&reach<=radius+7)return -1;
         }
-        return site;
+        return site<0&&controlled?0:site;
+    }
+    boolean district(int x,int z){
+        if(!f.sim.continent)return true;
+        return f.dominion.owns(0,x,z)?f.dominion.covers(0,x-16,z-16,x+16,z+16)
+            :f.dominion.permitted(0,x-16,z-16,x+16,z+16);
+    }
+    Reason campArea(int x,int z){
+        if(!f.sim.continent)return f.geo.available(x,z)?OK:OUTSIDE;
+        boolean controlled=f.dominion.owns(0,x,z);
+        if(controlled){
+            if(!f.dominion.covers(0,x-32,z-32,x+31,z+31)||!f.geo.fitsCamp(x,z))return OUTSIDE;
+        }else if(!f.geo.available(x,z)||!f.dominion.permitted(0,x-32,z-32,x+31,z+31))return OUTSIDE;
+        var border=w.getWorldBorder();
+        if(!border.isWithinBounds(new BlockPos(x-32,64,z-32))||!border.isWithinBounds(new BlockPos(x+31,64,z+31)))return OUTSIDE;
+        for(var order:works.book.orders){
+            if(order.closed()||order.kind.town())continue;
+            var plan=order.plan();
+            if(PlotSearch.overlap(x-32,x+31,plan.min.getX(),plan.max.getX())&&
+               PlotSearch.overlap(z-32,z+31,plan.min.getZ(),plan.max.getZ()))return OCCUPIED;
+        }
+        for(var area:works.book.districts)
+            if(PlotSearch.overlap(x-32,x+31,area.x-16,area.x+16)&&
+               PlotSearch.overlap(z-32,z+31,area.z-16,area.z+16))return OCCUPIED;
+        return OK;
+    }
+    Reason campGround(int x,int z){
+        var area=campArea(x,z);
+        if(area!=OK)return area;
+        var at=new BlockPos(x,64,z);
+        if(!Watch.loaded(w,at,36))return UNSEEN;
+        if(!f.sim.continent)return OK;
+        if(!f.ledger.newPlot(x,z))return f.watch.chart.growing.isEmpty()?PRIVATE:UNSEEN;
+        for(int dx:new int[]{-32,31})for(int dz:new int[]{-32,31}){
+            int tile=Survey.tile(x+dx,z+dz);
+            if(f.ledger.reserved(tile))return PRIVATE;
+            if(f.sim.rejected.contains(tile))return NO_SITE;
+        }
+        return OK;
+    }
+    // Ask other Forge protection providers about each intersecting chunk at
+    // signature time. No block writes and no loading of an absent neighbour.
+    boolean permittedCamp(ServerPlayer signer,Survey.Cell cell){
+        for(int cx=(cell.x()-32)>>4;cx<=(cell.x()+31)>>4;cx++)
+            for(int cz=(cell.z()-32)>>4;cz<=(cell.z()+31)>>4;cz++){
+                var pos=new BlockPos(Math.max(cell.x()-32,cx<<4),cell.y()+1,Math.max(cell.z()-32,cz<<4));
+                if(!permitted(new Building.Part(pos,COBBLESTONE.defaultBlockState(),false),signer))return false;
+            }
+        return true;
     }
     BlockPos gate(BlockPos at){
         for(var direction:Direction.Plane.HORIZONTAL){

@@ -201,6 +201,26 @@ public final class KingdomChecks {
         ok(result==null&&set.size()==132,"bounded probe");
         var hit=PlotSearch.find(4,65,-5,3,(x,y,z,f)->x==7&&y==64&&z==-5);
         ok(hit!=null&&hit.y()==64&&hit.x()==7,"shallow shift");
+
+        var m=realm(0,Government.PIONEER);m.continent=true;m.turn=1;
+        var map=new Survey(1,List.of(),List.of(new Survey.Hub(0,0,0,303,0),new Survey.Hub(1,6100,0,303,0)));
+        var point=new Survey.Cell(-442,-72,70,4,8,5,8,0,7);
+        ok(!map.available(-442,-72)&&map.seek(m,0,0,id->false)==null&&
+            map.exact(m,-442,-72,id->false)==null,"old survey and autonomous gate unchanged");
+        ok(!map.fitsCamp(-335,-72)&&map.fitsCamp(-336,-72),"immutable city bounds");
+        int other=Survey.tile(-474,-104);
+        ok(other!=point.key()&&map.exact(m,-442,-72,id->id==other,point)==null,"off-centre private tile");
+        ok(map.exact(m,-442,-72,id->false,new Survey.Cell(-442,-72,70,11,8,5,8,0,7))==null,"slope limit");
+        ok(m.pin(map,id->false,-442,-72,3,2,false,point)==Launch.READY&&m.towns.isEmpty(),"read-only local preview");
+        ok(m.pin(map,id->false,-442,-72,3,2,true,point)==Launch.READY&&m.town(1).tile()==point.key()&&
+            m.town(1).x==-442&&m.town(1).azimuth==2&&map.cells.isEmpty(),"independent precise survey");
+        ok(map.exact(m,-442,-72,id->false,point)==null,"occupied tile");
+        var second=new Survey.Cell(-506,-72,70,4,8,5,8,0,7);
+        ok(map.exact(m,-506,-72,id->false,second)!=null,"non-overlapping neighbouring cell");
+        set.clear();
+        ok(PlotSearch.camp(0,0,2,(x,z)->{
+            ok(set.add(new PlotSearch.Choice(x,0,z,2)),"distinct camp sites");return Integer.MIN_VALUE;
+        })==null&&set.size()==49,"bounded camp advisor");
     }
     static final Cooperative.Capacity FULL=new Cooperative.Capacity(4,2,2,2);
     static final Cooperative.Capacity NONE=new Cooperative.Capacity(0,0,0,0);

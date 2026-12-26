@@ -26,6 +26,7 @@ final class Frontier {
     final Ledger ledger;
     final Expanse sim;
     final Survey geo;
+    final Dominion dominion;
     final Labour workers;
     final Masonry works;
     final Works buildings;
@@ -51,6 +52,7 @@ final class Frontier {
         var terrain=ledger.terrain;
         if(terrain!=null)chart.meetingPoint(terrain.seat);
         var hubs=chart.sites.stream().map(s->new Survey.Hub(sim.original(s.house()),s.x(),s.z(),s.envelope(),s.type())).toList();
+        dominion=new Dominion(sim,chart.sites);
         geo=new Survey(w.getSeed(),terrain==null?Survey.northwind():terrain.observations,hubs);
         geo.roaming=terrain!=null;geo.scouting=geo.roaming&&!terrain.complete();
         chart.recording=true;
@@ -77,6 +79,7 @@ final class Frontier {
         return book;
     }
     void reserve(){
+        dominion.refresh();
         int[] points=new int[2*sim.towns.size()];int i=0;
         for(var t:sim.towns)if(!t.awaitingSite()){points[i++]=t.x;points[i++]=t.z;}
         watch.chart.frontier=i==points.length?points:Arrays.copyOf(points,i);

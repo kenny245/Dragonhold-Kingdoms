@@ -163,8 +163,8 @@ final class Labour {
             var entry=it.next();
             Human p=entry.getValue();
             if(p.carriage!=0){
-                var lane=f.sim.convoys.route(p.house());
-                if(lane!=null&&lane.moving()&&lane.id()==p.carriage)continue;
+                var lane=f.sim.convoys.route(Convoys.Lane.origin(p.carriage));
+                if(lane!=null&&lane.moving()&&lane.id()==p.carriage&&p.house()==lane.sender(f.sim))continue;
             }else if(p.journey!=0){
                 var j=f.sim.journey(p.journey);
                 if(j!=null&&j.alive(p.traveller))continue;
@@ -194,7 +194,7 @@ final class Labour {
             lot.state=LocalLoad.State.LOST;p.assignment=null;f.changed();
         }
         if(p.carriage!=0){
-            if(f.sim.convoys.lost(p.house(),p.carriage))f.changed();
+            if(f.sim.convoys.lost(Convoys.Lane.origin(p.carriage),p.carriage))f.changed();
             return;
         }
         if(p.journey==0)return;
@@ -341,9 +341,9 @@ final class Labour {
     void mail(Convoys.Lane l){
         if(!l.moving())return;
         int x=l.position(f.sim.turn,f.sim.remainder,true),z=l.position(f.sim.turn,f.sim.remainder,false);
-        int key=-2-l.from;
+        int key=-2-l.from,issuer=l.sender(f.sim);
         var actor=gang.get(key);
-        if(actor!=null&&(actor.carriage!=l.id()||actor.distanceToSqr(x,actor.getY(),z)>48*48)){
+        if(actor!=null&&(actor.carriage!=l.id()||actor.house()!=issuer||actor.distanceToSqr(x,actor.getY(),z)>48*48)){
             actor.discard();gang.remove(key);actor=null;
         }
         if(actor==null&&gang.size()>=BUDGET)return;
@@ -353,10 +353,10 @@ final class Labour {
             if(Watch.nearDragon(w,feet,19)||!w.getEntitiesOfClass(LivingEntity.class,new AABB(feet).inflate(.15)).isEmpty())return;
             actor=Human.create(w);
             if(actor==null)return;
-            actor.hire(l.from,Human.PORTER,0,feet);
+            actor.hire(issuer,Human.PORTER,0,feet);
             actor.setUUID(new UUID(0x6361726176616E31L,l.id()));
             actor.carriage=l.id();actor.setHealth(l.health);
-            actor.setCustomName(net.minecraft.network.chat.Component.literal(Expanse.flag(l.from)+" · 商盟信使"));
+            actor.setCustomName(net.minecraft.network.chat.Component.literal(f.sim.banner(issuer)+" · 商盟信使"));
             if(!w.addFreshEntity(actor))return;
             gang.put(key,actor);
         }
