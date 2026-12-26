@@ -148,6 +148,6 @@ public final class ForgeCheck {
         ok(!new TradeBook(w).failed,"reopen live bid and receipt");
         System.out.println("CHECK keeper buy/sell, inventory, tax, replay token and archive");
         BoroughChecks.verify(watch,w,fd);
-
+        MarketSeason.run(watch);
     }
 }

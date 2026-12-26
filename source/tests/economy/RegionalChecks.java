@@ -80,6 +80,18 @@ public final class RegionalChecks {
         ok(cash(stock,n)==before&&seller.count(p.item())==from,"repaid reserved goods");
         d=n.order(stock,a,47,p,-4,12);
         ok(n.confirm(stock,d,d.id())&&seller.count(p.item())==from+4&&cash(stock,n)==before,"real import paid");
+        // Move the seller's entire balance into a separate till. A dry desk
+        // cannot buy, but still exports material and earns its next purchase.
+        stock.guild.offices[a.owner].cash+=seller.cash;seller.cash=0;
+        ok(n.order(stock,a,47,p,-4,12)==null,"no credit or emergency mint");
+        var cashless=n.best(stock,a,List.of(far),List.of(p),Map.of(
+            a.site,n.inventory(stock,a),far.site,n.inventory(stock,far)),h->true);
+        ok(cashless!=null,"a real export can restore the till");
+        var outgoing=n.depart(stock,cashless,turn+Guild.MAX_WAIT+1);
+        ok(outgoing!=null&&seller.cash==0&&n.advance(stock,outgoing,outgoing.due,true)&&
+            seller.cash==outgoing.price&&cash(stock,n)==before,"restore cash after delivery, never before");
+        var funded=n.order(stock,a,47,p,-4,12);
+        ok(funded!=null&&n.confirm(stock,funded,-funded.id())&&cash(stock,n)==before,"recovered desk may bid again");
         int ore=a.quarry;
         ok(n.produce(stock,a,1,true,CONFIG.products())&&!n.produce(stock,a,1,true,CONFIG.products()),"one day only");
         ok(a.quarry<ore&&a.quarry+a.quarried==a.depth,"mine depleted");

@@ -59,6 +59,45 @@ public final class MarketVisit {
         p.fallDistance=0;
         p.teleportTo(p.serverLevel(),spot.getX()+.5,spot.getY()+.02,spot.getZ()+.5,yaw,pitch);
     }
+    // Visit the actual, rotated settlements on a freshly surveyed continent.
+    // Collect every result before failing so one bad approach does not hide another.
+    private static final boolean TOUR=Boolean.getBoolean("dk.tour");
+    private static volatile List<Site> route;
+    private static int stop;
+    private static final List<Integer> incomplete=new ArrayList<>();
+    private static void approach(ServerPlayer p){
+        var w=Watch.running(p.serverLevel());
+        if(route==null){
+            route=w.chart.sites.stream().filter(MarketLife::borough).sorted(Comparator.comparingInt(Site::key)).toList();
+            ok(route.size()==14&&route.stream().map(Site::key).distinct().count()==14,"seven villages and seven keeps");
+        }
+        town=route.get(stop);
+        p.serverLevel().setDayTime(3400);
+        info("arriving "+town);
+        go(p,town.at(0,24,16),180+90*town.turn(),41,true);
+    }
+    private static void survey(ServerPlayer p){
+        var w=Watch.running(p.serverLevel());
+        var status=w.landmarks.inspect(town);
+        var plan=CityPlan.of(town);
+        var open=new HashSet<UUID>();
+        int desks=0;
+        for(var point:plan.shops)if(MarketLife.outdoor(point)){
+            var shop=Counters.findResident(w,point.block(town));
+            if(shop==null)continue;
+            desks++;
+            if(shop.merchant() instanceof Human h&&h.isAlive()&&!h.guard())open.add(h.getUUID());
+        }
+        long population=w.book.people.at(town.key()).stream().filter(x->x.present).count();
+        int expected=town.type()==Site.VILLAGE?4:3;
+        info("survey "+town.key()+" "+town.label()+" turn="+town.turn()+" "+status+
+             " population="+population+" desks="+desks+" staffed="+open.size());
+        if(!status.valid()||status.partial()||status.houses()!=plan.homes.size()||status.posts()!=plan.posts.size()||
+            desks!=expected||open.size()<2||population>w.markets.cap(town.key()))incomplete.add(town.key());
+    }
+    private static String district(){
+        return "h"+town.house()+(town.type()==Site.VILLAGE?"-village":"-keep");
+    }
     private static void find(ServerPlayer p){
         var w=Watch.running(p.serverLevel());var s=town;
         ok(w!=null&&w.court!=null&&w.frontier!=null&&w.chart.continent,"active new continent");
@@ -123,6 +162,22 @@ public final class MarketVisit {
                 return;
             }
             if(MC.player==null||MC.level==null)return;
+            if(TOUR){
+                if(phase==1&&ticks>80&&MC.screen==null&&Gazette.client!=null){
+                    MC.options.hideGui=true;server(MarketVisit::approach);next(30);
+                }else if(phase==30&&ticks>325&&MC.screen==null){
+                    server(p->go(p,town.at(-20,37,44),204+90*town.turn(),37,true));next(31);
+                }else if(phase==31&&ticks>65){
+                    shot(district()+"-town");
+                    server(p->go(p,town.at(8,7,12),145+90*town.turn(),19,true));next(32);
+                }else if(phase==32&&ticks>115){
+                    shot(district()+"-square");server(MarketVisit::survey);next(33);
+                }else if(phase==33&&ticks>5){
+                    if(++stop<route.size()){server(MarketVisit::approach);next(30);}
+                    else{ok(incomplete.isEmpty(),"incomplete districts "+incomplete);finish(true);}
+                }
+                return;
+            }
             if(phase==1&&ticks>80&&MC.screen==null&&Gazette.client!=null){
                 MC.options.hideGui=true;
                 server(p->{

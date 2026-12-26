@@ -11,7 +11,7 @@ import quiet as q
 from windows_client import isolated
 from build import MC, INST, LIB, CACHE, ID, FORGE, MCP
 
-def run(delight,lang):
+def run(delight,lang,tour=False):
     home=CACHE/'market-visits';home.mkdir(parents=True,exist_ok=True)
     desk=Path(tempfile.mkdtemp(prefix='delight-' if delight else 'plain-',dir=home)).resolve()
     assert desk.parent==home.resolve()
@@ -59,6 +59,7 @@ def run(delight,lang):
           '-Dhttps.proxyHost=127.0.0.1','-Dhttps.proxyPort=9','-Dhttp.proxyHost=127.0.0.1','-Dhttp.proxyPort=9',
           '-Dsun.net.client.defaultConnectTimeout=1500','-Dsun.net.client.defaultReadTimeout=1500',
           '-Duser.home='+desk.as_posix(),'-Djava.io.tmpdir='+native.as_posix()]
+    if tour:args.append('-Ddk.tour=true')
     replacements=dict(version_name=ID,primary_jar_name=ID+'.jar',natives_directory=native,library_directory=LIB,
                       classpath_separator=';',launcher_name='MarketChecks',launcher_version='1.0',classpath=cp)
     for value in j['arguments']['jvm']:
@@ -85,7 +86,7 @@ def run(delight,lang):
     java=q.J17.with_name('javaw.exe')
     assert java.is_file() and not (desk/'saves').exists()
     print('Candidate SHA-256',hashlib.sha256((CACHE/q.JAR).read_bytes()).hexdigest(),flush=True)
-    code=isolated(java,['@client.args'],desk,timeout_ms=720000)
+    code=isolated(java,['@client.args'],desk,timeout_ms=1200000 if tour else 720000)
     log=(desk/'client.log').read_text('utf8',errors='replace').splitlines()
     print('Exit',code,desk,flush=True)
     print('\n'.join(s[:300] for s in log if 'DK140 ' in s)[-3000:])
@@ -97,5 +98,6 @@ if __name__=='__main__':
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--delight',type=Path)
     parser.add_argument('--lang',choices=['zh_cn','en_us'],default='zh_cn')
+    parser.add_argument('--tour',action='store_true',help='Visit all fourteen new villages and outposts in a fresh world')
     args=parser.parse_args()
-    run(args.delight,args.lang)
+    run(args.delight,args.lang,args.tour)
