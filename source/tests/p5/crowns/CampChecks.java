@@ -56,6 +56,14 @@ final class CampChecks {
             ok(works.plots.district(480,Z)&&!works.plots.district(490,Z),"complete 33-square authorization");
             var project=new Draft(Kind.HOME,X,65,Z,0,1,48,0);
             ok(works.plots.owner(project)==0&&DistrictPermit.check(works,project,1|(1<<2))==OK,"domestic district");
+            var priorJob=new Order(new Draft(Kind.HOME,X-60,65,Z,0,1,48,0),0,p.getUUID(),0,1);
+            priorJob.phase=Phase.RESERVED;works.book.orders.add(priorJob);
+            ok(works.plots.campArea(X,Z)==OCCUPIED,"a non-intersecting signed job must not change district");
+            works.book.orders.remove(priorJob);
+            var district=new DistrictPermit();district.x=X-64;district.z=Z;
+            works.book.districts.add(district);
+            ok(works.plots.campArea(X,Z)==OCCUPIED,"prior district keeps its permit");
+            works.book.districts.remove(district);
             data.occupied.set(Survey.tile(X,Z));
             ok(works.plots.campGround(X,Z)==PRIVATE,"old private parcel");
             data.occupied.clear(Survey.tile(X,Z));

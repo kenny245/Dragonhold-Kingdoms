@@ -66,15 +66,21 @@ final class Plots {
         }else if(!f.geo.available(x,z)||!f.dominion.permitted(0,x-32,z-32,x+31,z+31))return OUTSIDE;
         var border=w.getWorldBorder();
         if(!border.isWithinBounds(new BlockPos(x-32,64,z-32))||!border.isWithinBounds(new BlockPos(x+31,64,z+31)))return OUTSIDE;
+        // A camp changes the district of nearby jobs before any building
+        // intersects it. Keep existing orders and 33-square permits under
+        // their original seal, including workers already carrying materials.
         for(var order:works.book.orders){
             if(order.closed()||order.kind.town())continue;
+            if(controlled&&Math.max(Math.abs(order.x-x),Math.abs(order.z-z))<Dominion.OUTPOST)return OCCUPIED;
             var plan=order.plan();
             if(PlotSearch.overlap(x-32,x+31,plan.min.getX(),plan.max.getX())&&
                PlotSearch.overlap(z-32,z+31,plan.min.getZ(),plan.max.getZ()))return OCCUPIED;
         }
-        for(var area:works.book.districts)
+        for(var area:works.book.districts){
+            if(controlled&&Math.max(Math.abs(area.x-x),Math.abs(area.z-z))<Dominion.OUTPOST+16)return OCCUPIED;
             if(PlotSearch.overlap(x-32,x+31,area.x-16,area.x+16)&&
                PlotSearch.overlap(z-32,z+31,area.z-16,area.z+16))return OCCUPIED;
+        }
         return OK;
     }
     Reason campGround(int x,int z){
