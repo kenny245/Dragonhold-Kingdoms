@@ -32,7 +32,7 @@ final class WorldChecks {
         @Override public boolean isSpectator(){return viewing||super.isSpectator();}
         Guest(ServerLevel w){super(w,new GameProfile(new UUID(45,781),"CourtGuest"));}
         @Override public net.minecraft.world.phys.Vec3 position(){return new net.minecraft.world.phys.Vec3(getX(),getY(),getZ());}
-        @Override public BlockPos blockPosition(){return new BlockPos(getX(),getY(),getZ());}
+        @Override public BlockPos blockPosition(){return BlockPos.containing(getX(),getY(),getZ());}
         @Override public void displayClientMessage(Component message,boolean status){if(messages!=null)messages.add(message.getString());}
     }
     final GameTestServer server;
@@ -359,7 +359,7 @@ final class WorldChecks {
         for(int key=0;key<16384;key+=7){
             x=(key%128)*64-4064;z=(key/128)*64-4064;
             if(!f.geo.available(x,z)||f.ledger.reserved(key))continue;
-            bottom=g.getBaseHeight(x,z,net.minecraft.world.level.levelgen.Heightmap.Types.OCEAN_FLOOR_WG,w)-1;
+            bottom=g.getBaseHeight(x,z,net.minecraft.world.level.levelgen.Heightmap.Types.OCEAN_FLOOR_WG,w,w.getChunkSource().randomState())-1;
             if(bottom<48)break;
         }
         verify(bottom<48,"deep water present");
@@ -389,7 +389,7 @@ final class WorldChecks {
             case "river" -> {
                 boolean river=false;
                 for(int x=-2;x<=2&&!river;x++)for(int z=-2;z<=2;z++)
-                    if(g.getNoiseBiome((c.x()>>2)+x*8,16,(c.z()>>2)+z*8).is(net.minecraft.world.level.biome.Biomes.RIVER)){
+                    if(g.getBiomeSource().getNoiseBiome((c.x()>>2)+x*8,16,(c.z()>>2)+z*8,w.getChunkSource().randomState().sampler()).is(net.minecraft.world.level.biome.Biomes.RIVER)){
                         river=true;break;
                     }
                 yield river;

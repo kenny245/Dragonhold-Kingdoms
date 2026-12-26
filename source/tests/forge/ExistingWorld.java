@@ -218,7 +218,7 @@ final class ExistingWorld {
             if(phase.equals("worldExistingWait")){
                 var data=(ServerLevelData)w.getLevelData();
                 data.setInitialized(false);
-                Opening.spawn(new net.minecraftforge.event.world.WorldEvent.CreateSpawnPosition(w,data));
+                Opening.spawn(new net.minecraftforge.event.level.LevelEvent.CreateSpawnPosition(w,data));
                 data.setInitialized(true);
                 check(!watch.chart.fresh,"an explored world with a reset spawn remains protected");
                 var path=BookIO.directory(w).resolve(Ledger.KEY+".dat");

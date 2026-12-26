@@ -1,6 +1,5 @@
 package realm.kingdoms;
 
-import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.npc.VillagerProfession;
 import net.minecraft.world.item.*;
@@ -32,13 +31,13 @@ final class LivingChecks {
         s.ok(witch.getHealth()<hp,"unprovoked guard closed and struck a witch");
         witch.discard();
         r.setTarget(null);
-        person.hurt(DamageSource.mobAttack(wolf),2);s.after(1);
+        person.hurt(wolf.damageSources().mobAttack(wolf),2);s.after(1);
         s.ok(r.opponent(wolf),"animal hurt a civilian");
         for(int i=0;i<16&&r.getTarget()==null;i++){s.after(1);s.w.tickNonPassenger(r);}
         s.ok(r.getTarget()==wolf,"attacker acquired even after releasing the victim");
         s.after(605);
         s.ok(!r.opponent(wolf),"expired danger");
-        r.hurt(DamageSource.mobAttack(wolf),4);s.after(1);
+        r.hurt(wolf.damageSources().mobAttack(wolf),4);s.after(1);
         s.ok(r.opponent(wolf),"animal hurt a guard");
         say("Living watch: actual first strike on creeper, witch, civilian rescue, expiry, retaliation, bystanders PASS");
         s.reset();
@@ -73,6 +72,7 @@ final class LivingChecks {
         p.getInventory().items.set(1,new ItemStack(Items.CARROT,16));
         var first=shop.openResident(p,a.blockPosition(),Counters.personal(s.c,a));
         s.ok(first.status()==OK,"face to face");
+        s.ok(s.watch.frontier==null&&shop.book.network.towns.isEmpty(),"no new land grant before economic adoption");
         var v=first.view();
         int index=-1;
         for(int i=0;i<v.rows().size();i++)if(v.rows().get(i).id().equals("sell_carrot"))index=i;
@@ -109,7 +109,7 @@ final class LivingChecks {
         s.ok(far>=3,"citizen walked into the street "+far);
         say("Living routine: enlist -> return -> eat -> walk "+far+" blocks, E="+a.person.body.energy);
         a.invulnerableTime=0;float hpBefore=a.getHealth();
-        a.hurt(DamageSource.GENERIC,3);s.after(1);
+        a.hurt(a.damageSources().generic(),3);s.after(1);
         s.ok(a.getHealth()<hpBefore&&Life.pain(a)>0,"pain tracks real damage");
         var c=s.c;var watch=s.watch;
         s.ok(Life.managed(b)&&Life.managed(mason),"two actual residents");

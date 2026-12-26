@@ -25,7 +25,7 @@ final class TerrainMods {
     private boolean matches(Survey.Cell p){
         var g=w.getChunkSource().getGenerator();
         for(int x=-1;x<=1;x++)for(int z=-1;z<=1;z++)
-            if(!g.getNoiseBiome((p.x()>>2)+x,p.y()>>2,(p.z()>>2)+z).unwrapKey().orElseThrow()
+            if(!g.getBiomeSource().getNoiseBiome((p.x()>>2)+x,p.y()>>2,(p.z()>>2)+z,w.getChunkSource().randomState().sampler()).unwrapKey().orElseThrow()
                 .location().getNamespace().equals(profile))return false;
         return true;
     }
@@ -38,9 +38,9 @@ final class TerrainMods {
                     !Masonry.cover(Blocks.STONE_SLAB.defaultBlockState())&&!Masonry.filler(Blocks.STONE_SLAB.defaultBlockState()),
                     "player leaves, crops, inventory and village structures stay protected");
         if(profile.equals("biomesoplenty")){
-            var branch=Registry.BLOCK.get(ResourceLocation.tryParse("biomesoplenty:dead_branch"));
+            var branch=net.minecraft.core.registries.BuiltInRegistries.BLOCK.get(ResourceLocation.tryParse("biomesoplenty:dead_branch"));
             test.verify(branch!=Blocks.AIR&&Masonry.cover(branch.defaultBlockState()),"tagged dead branch");
-            var petal=Registry.BLOCK.get(ResourceLocation.tryParse("biomesoplenty:huge_clover_petal"));
+            var petal=net.minecraft.core.registries.BuiltInRegistries.BLOCK.get(ResourceLocation.tryParse("biomesoplenty:huge_clover_petal"));
             test.verify(petal!=Blocks.AIR&&Masonry.cover(petal.defaultBlockState()),"clover from the natural canopy");
             // The same block under a player edit still vetoes a write.
             var marker=w.getSharedSpawnPos().atY(w.getMaxBuildHeight()-2);
@@ -55,7 +55,7 @@ final class TerrainMods {
             test.verify(!ledger.claims.at(w,marker),"restoring the marker releases its claim");
         }
         if(profile.equals("regions_unexplored")){
-            var moss=Registry.BLOCK.get(ResourceLocation.tryParse("regions_unexplored:mossy_stone"));
+            var moss=net.minecraft.core.registries.BuiltInRegistries.BLOCK.get(ResourceLocation.tryParse("regions_unexplored:mossy_stone"));
             test.verify(moss!=Blocks.AIR&&!Masonry.cover(moss.defaultBlockState())&&!Masonry.filler(moss.defaultBlockState()),
                 "stonework remains protected");
         }

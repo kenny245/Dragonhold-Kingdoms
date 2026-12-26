@@ -3,7 +3,6 @@ import java.nio.file.*;
 import java.util.*;
 import net.minecraft.SharedConstants;
 import net.minecraft.server.Bootstrap;
-import net.minecraft.server.packs.PackType;
 import net.minecraft.server.packs.repository.*;
 import net.minecraft.server.level.*;
 import net.minecraft.world.level.storage.*;
@@ -27,7 +26,7 @@ public final class ForgeCheck {
             say("Registry "+Crown.of(1).name()+" actual pricing interface "+Quote.class.isAssignableFrom(net.minecraft.world.item.trading.MerchantOffer.class));
             var tests=List.of(new GameTestBatch("town",List.of(new TestFunction("town","line","empty",1200,0L,true,h->h.succeed())),null,null));
             var access=LevelStorageSource.createDefault(Path.of(System.getProperty("check.sandbox"))).createAccess("court");
-            var packs=new PackRepository(PackType.SERVER_DATA,new ServerPacksSource());
+            var packs=ServerPacksSource.createPackRepository(access);
             var server=phase.startsWith("world")?WorldChecks.server(access,packs,tests,phase):
                 GameTestServer.create(Thread.currentThread(),access,packs,tests,new BlockPos(0,6,0));
             long begin=System.nanoTime();

@@ -175,7 +175,7 @@ final class BorderChecks {
             var pos=mark.block(site);var box=chest(pos);
             if(newlyBuilt&&mark.phase()==t.made){
                 var data=box.saveWithFullMetadata();
-                x.verify(box.getTileData().getString("DragonholdDiscovery").endsWith("/"+mark.district()+"/"+mark.id())&&
+                x.verify(box.getPersistentData().getString("DragonholdDiscovery").endsWith("/"+mark.district()+"/"+mark.id())&&
                     data.getString("LootTable").equals("dragonkingdoms:discovery/"+t.builder+"/"+mark.profile()),"marked chest "+mark.id());
                 box.unpackLootTable(x.host);
                 int taken=0;
@@ -189,12 +189,12 @@ final class BorderChecks {
                 box=chest(pos);box.setItem(0,new ItemStack(Items.DIAMOND,4));box.setChanged();
                 x.f.ledger.claims.finish(x.w);
             }
-            x.verify(!box.getTileData().contains("DragonholdDiscovery")&&!box.saveWithFullMetadata().contains("LootTable")&&
+            x.verify(!box.getPersistentData().contains("DragonholdDiscovery")&&!box.saveWithFullMetadata().contains("LootTable")&&
                 box.getItem(0).is(Items.DIAMOND)&&box.getItem(0).getCount()==4,"private replacement "+pos);
         }
         for(int n=1;n<=t.made;n++)for(var task:plan.phases.get(n))if(task.state().is(Blocks.CHEST)&&!plan.loot.containsKey(task)){
             var box=chest(at(task));
-            x.verify(!box.getTileData().contains("DragonholdDiscovery")&&!box.saveWithFullMetadata().contains("LootTable"),
+            x.verify(!box.getPersistentData().contains("DragonholdDiscovery")&&!box.saveWithFullMetadata().contains("LootTable"),
                 "no discovery or vanilla roll on an unmarked prop");
         }
     }

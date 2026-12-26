@@ -22,9 +22,9 @@ final class SupplyChecks {
         var chest=(ChestBlockEntity)x.w.getBlockEntity(box);
         if(back){
             x.verify(chest.getItem(2).is(Items.EMERALD)&&chest.getItem(2).getCount()==13,"private supplies");
-            x.verify(!chest.getTileData().contains("DragonholdDiscovery"),"never recapture a chest");
+            x.verify(!chest.getPersistentData().contains("DragonholdDiscovery"),"never recapture a chest");
         }else{
-            x.verify(chest.getTileData().getString("DragonholdDiscovery").equals("1/"+p.key()+"/meeting/supplies"),"supply provenance");
+            x.verify(chest.getPersistentData().getString("DragonholdDiscovery").equals("1/"+p.key()+"/meeting/supplies"),"supply provenance");
             chest.unpackLootTable(x.host);
             x.verify(!chest.isEmpty(),"supply contents");
             chest.clearContent();chest.unpackLootTable(x.host);
@@ -35,7 +35,7 @@ final class SupplyChecks {
             personal.setItem(2,new ItemStack(Items.EMERALD,13));personal.setChanged();
         }
         if(h==Crown.MARKET)x.verify(x.w.getBlockEntity(p.at(2,1,32)) instanceof SignBlockEntity sign&&
-            !sign.getMessage(1,false).getString().isEmpty(),"currency board");
+            !sign.getFrontText().getMessage(1,false).getString().isEmpty(),"currency board");
         var b=Blueprint.forSite(p).beds.get(0);
         var feet=p.at(b.x(),b.floor()+1,b.z());
         shop.pos=p.at(b.jobX(),b.floor()+1,b.jobZ());

@@ -2,7 +2,7 @@ package realm.kingdoms;
 
 import java.util.*;
 import net.minecraft.core.*;
-import net.minecraft.network.chat.TextComponent;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.*;
 import net.minecraft.util.Unit;
 import net.minecraft.world.entity.EntityType;
@@ -35,7 +35,7 @@ final class Household {
         }
         w.setBlock(HOUSE,Blocks.CHEST.defaultBlockState(),FLAGS);
         var chest=(ChestBlockEntity)w.getBlockEntity(HOUSE);
-        chest.setCustomName(new TextComponent("远行私储"));
+        chest.setCustomName(Component.literal("远行私储"));
         chest.setItem(7,new ItemStack(Items.EMERALD,13));
         chest.setItem(18,new ItemStack(Items.DIAMOND,4));
         var bed=Blocks.RED_BED.defaultBlockState().setValue(BedBlock.FACING,Direction.EAST);
@@ -43,7 +43,7 @@ final class Household {
         w.setBlock(HOUSE.north(2).east(),bed.setValue(BedBlock.PART,BedPart.HEAD),FLAGS);
         w.setBlock(HOUSE.west(2),Blocks.COMPOSTER.defaultBlockState(),FLAGS);
         var v=EntityType.VILLAGER.create(w);
-        v.setUUID(ID);v.setCustomName(new TextComponent("许谷"));
+        v.setUUID(ID);v.setCustomName(Component.literal("许谷"));
         v.setNoAi(true);v.setPersistenceRequired();
         v.setVillagerData(v.getVillagerData().setProfession(VillagerProfession.FARMER));
         v.setVillagerXp(23);

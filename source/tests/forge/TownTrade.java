@@ -111,7 +111,7 @@ final class TownTrade {
         var plan=CityPlan.of(site);
         var mark=plan.shops.stream().filter(a->a.block(site).equals(pos)).findFirst().orElseThrow();
         int i=plan.trader(mark);long sequence=market.book.sequence;
-        old.setHealth(0);old.die(net.minecraft.world.damagesource.DamageSource.GENERIC);
+        old.setHealth(0);old.die(old.damageSources().generic());
         x.watch.book.death(old,x.w.getGameTime());
         x.verify(x.watch.book.tenant(site,i)==null,"vacancy confirmed");
         x.clock(11999);

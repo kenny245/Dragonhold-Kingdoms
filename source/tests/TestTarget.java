@@ -1,6 +1,6 @@
 package dragonhold.test;
 
-import java.util.concurrent.Callable;
+import cpw.mods.modlauncher.api.ServiceRunner;
 import net.minecraftforge.fml.loading.targets.ForgeServerLaunchHandler;
 import net.minecraftforge.fml.loading.targets.ForgeClientLaunchHandler;
 
@@ -14,7 +14,7 @@ public final class TestTarget extends ForgeServerLaunchHandler {
     @Override public LocatedPaths getMinecraftPaths(){
         return new ForgeClientLaunchHandler().getMinecraftPaths();
     }
-    @Override public Callable<Void> launchService(String[] args,ModuleLayer layer){
+    @Override public ServiceRunner launchService(String[] args,ModuleLayer layer){
         return ()->{
             if(!Boolean.getBoolean("java.awt.headless")||!getDist().isDedicatedServer())
                 throw new IllegalStateException("Only headless server checks are allowed");
@@ -22,7 +22,6 @@ public final class TestTarget extends ForgeServerLaunchHandler {
             var mod=layer.findModule(bare?"priorworld":"dragonkingdoms").orElseThrow();
             var entry=Class.forName(mod,bare?"realm.kingdoms.PriorWorld":"realm.kingdoms.ForgeCheck");
             entry.getMethod("run").invoke(null);
-            return null;
         };
     }
 }

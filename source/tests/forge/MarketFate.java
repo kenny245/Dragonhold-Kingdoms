@@ -43,7 +43,7 @@ final class MarketFate {
         CityChecks.load(x,rare.feet(city),1);
         var box=(ChestBlockEntity)x.w.getBlockEntity(at);
         var data=box.saveWithFullMetadata();
-        x.verify(data.contains("LootTable")&&box.getTileData().getString("DragonholdDiscovery").equals(rare.key(city)),
+        x.verify(data.contains("LootTable")&&box.getPersistentData().getString("DragonholdDiscovery").equals(rare.key(city)),
             "same unopened chest");
         say("LOOT-01 "+phase+" seller="+id+" desk="+shop.pos+" chest="+at+" seed="+data.getLong("LootTableSeed")+" funds="+bag.total());
         if(start){shop.save();return;}

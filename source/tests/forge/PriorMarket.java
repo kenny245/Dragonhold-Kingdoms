@@ -3,7 +3,7 @@ package realm.kingdoms;
 import java.nio.file.*;
 import java.util.*;
 import net.minecraft.nbt.*;
-import net.minecraft.network.chat.TextComponent;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.item.*;
 import static realm.kingdoms.ForgeCheck.say;
 
@@ -38,7 +38,7 @@ final class PriorMarket {
             s.law.help(owner,HOUSE,new UUID(4,9),Justice.Help.CARE,PAID,s.c);
             var f=s.law.peek(owner,HOUSE);f.debt=3;
             s.hero.getInventory().items.set(0,new ItemStack(Items.EMERALD,24));
-            s.hero.getInventory().items.set(2,new ItemStack(Items.EMERALD,3).setHoverName(new TextComponent("keepsake")));
+            s.hero.getInventory().items.set(2,new ItemStack(Items.EMERALD,3).setHoverName(Component.literal("keepsake")));
             s.c.pay(s.hero,HOUSE,3,f.quoteStamp());verify(s);save(s);
             say("MIG-01 old version wrote villager XP 23/1 trade, private 13 emeralds/4 diamonds and debt 2 after payment");
         }else{

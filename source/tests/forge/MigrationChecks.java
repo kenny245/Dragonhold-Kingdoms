@@ -2,7 +2,6 @@ package realm.kingdoms;
 
 import java.nio.file.*;
 import java.util.*;
-import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.entity.living.LivingDeathEvent;
@@ -34,7 +33,7 @@ final class MigrationChecks extends Migrants {
         ok(!x.m.migrantDeaths(t,63),"no late deaths after camp");
     }
     private static LivingDeathEvent report(LivingEntity v){
-        var ev=new LivingDeathEvent(v,DamageSource.OUT_OF_WORLD);
+        var ev=new LivingDeathEvent(v,v.damageSources().fellOutOfWorld());
         MinecraftForge.EVENT_BUS.post(ev);return ev;
     }
     private String survivors(){

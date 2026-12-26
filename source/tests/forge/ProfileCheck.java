@@ -39,7 +39,7 @@ final class ProfileCheck {
             " p95 us="+times[n*95/100]/1000+" max us="+times[n-1]/1000);
     }
     void run()throws Exception{
-        x.server.getPlayerList().addPlayer(x.host);
+        x.server.getPlayerList().getPlayers().add(x.host);
         try{
             callbacks(1600,"first");
             x.server.saveEverything(true,true,false);
@@ -71,6 +71,6 @@ final class ProfileCheck {
             Path book=BookIO.directory(x.w).resolve(Ledger.KEY+".dat");
             say("Profile end bytes="+files()+" ledger="+(Files.isRegularFile(book)?Files.size(book):0)+
                 " towns="+(x.f==null?0:x.f.sim.towns.size()));
-        }finally{x.server.getPlayerList().removePlayer(x.host);}
+        }finally{x.server.getPlayerList().getPlayers().remove(x.host);}
     }
 }

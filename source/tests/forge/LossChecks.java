@@ -15,11 +15,11 @@ import static realm.kingdoms.ForgeCheck.say;
 final class LossChecks {
     private final FrontierWorld x;
     private static final int POST=2008;
-    private static final DamageSource OUT=DamageSource.OUT_OF_WORLD;
+    private final DamageSource OUT;
     private Expanse.Battle battle;
     private Human post,attacker;
     private int checks;
-    LossChecks(Scenario s){x=new FrontierWorld(s);}
+    LossChecks(Scenario s){x=new FrontierWorld(s);OUT=x.w.damageSources().fellOutOfWorld();}
     private void ok(boolean b,String context){checks++;x.expect(b,context);}
     private void setup(int survivors,int defenders,boolean arrived,boolean ordered)throws Exception{
         x.w.getDataStorage().set("dragonkingdoms",new Census());
@@ -185,7 +185,7 @@ final class LossChecks {
         for(int i=0;i<witnesses;i++)
             ok(x.watch.spawn(1,1,10100+i,x.at(-9+i,0,4),x.at(-6,0,7),true),"witness");
         x.hero.moveTo(X-9.5,Y,Z+7,0,0);
-        var cause=DamageSource.playerAttack(x.hero);
+        var cause=x.hero.damageSources().playerAttack(x.hero);
         fatal(attacker,OUT);fatal(post,cause);fatal(citizen,cause);
         x.pass(1);long stamp=x.w.getGameTime();
         exact(1,stamp);
@@ -207,7 +207,7 @@ final class LossChecks {
         long stamp=10501;
         if(phase.equals("debit")){
             x.terrain();q.setup(1,5,true,true);
-            q.fatal(q.attacker,OUT);q.fatal(q.post,OUT);x.pass(1);
+            q.fatal(q.attacker,q.OUT);q.fatal(q.post,q.OUT);x.pass(1);
             q.ok(x.w.getGameTime()==stamp,"fixture clock");
             q.exact(1,stamp);
             q.ok(x.m.wars.size()==1&&x.m.lastCost.isEmpty(),"save before verdict");

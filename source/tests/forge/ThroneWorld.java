@@ -1,7 +1,6 @@
 package realm.kingdoms;
 
 import java.util.*;
-import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.entity.living.LivingDeathEvent;
@@ -41,12 +40,12 @@ class ThroneWorld extends Capital {
         t.accounts.supply(m,t,1,20);
         var king=person(peers().ruler);var heir=court().stream().filter(n->n!=king).findFirst().orElseThrow();
         x.expect(Decree.designate(m,1,heir.peer).apply(m,1).isEmpty(),"foreign heir");
-        var cancelled=new LivingDeathEvent(king,DamageSource.OUT_OF_WORLD);
+        var cancelled=new LivingDeathEvent(king,king.damageSources().fellOutOfWorld());
         king.setHealth(0);MinecraftForge.EVENT_BUS.post(cancelled);cancelled.setCanceled(true);x.pass(1);king.setHealth(15);
         x.expect(peers().ruler==king.peer,"cancelled death cannot grant a crown");
-        x.expect(heir.hurt(DamageSource.OUT_OF_WORLD,200)&&king.hurt(DamageSource.OUT_OF_WORLD,200),"same tick");
+        x.expect(heir.hurt(heir.damageSources().fellOutOfWorld(),200)&&king.hurt(king.damageSources().fellOutOfWorld(),200),"same tick");
         x.pass(1);
-        MinecraftForge.EVENT_BUS.post(new LivingDeathEvent(king,DamageSource.OUT_OF_WORLD));x.pass(1);
+        MinecraftForge.EVENT_BUS.post(new LivingDeathEvent(king,king.damageSources().fellOutOfWorld()));x.pass(1);
         x.expect(peers().ruler==0&&peers().line.heir==0&&peers().line.until==23&&peers().line.regent!=0,"interregnum");
         x.expect(m.log.stream().filter(l->l.text.contains("君主")&&l.text.contains("身故")).count()==1,"one confirmed vacancy");
         say("P3 CP6 both died at 20. One regency until 23; tax and aid on the road");

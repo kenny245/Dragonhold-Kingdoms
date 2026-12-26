@@ -54,9 +54,18 @@ python -B tests/p5/supply.py
 python -B art/boroughs.py --geometry
 ```
 
-上述命令检查重映射后的引用、商业账本升级与职业货架。复建与静态检查只需本地依赖，不需要个人存档。其余主线游戏场景和历史文档保留用于对照，其中的 1.18.2 运行指令只适用于主线。详见[版本记录](../docs/releases/CHECKPOINTS.md)。
+上述命令检查重映射后的引用、商业账本升级与职业货架。复建与静态检查只需本地依赖，不需要个人存档。通用测试入口已适配 1.20.1，历史文档里绑定旧版本的世界与模组参数仍须按对应版本准备。详见[版本记录](../docs/releases/CHECKPOINTS.md)。
 
-This command checks remapped references with ASM. Building and checking links require no player save. The historical gameplay fixtures still target 1.18.2. Run those scenarios on the mainline only. See the [verification record](../docs/releases/CHECKPOINTS.md).
+This command checks remapped references with ASM. Building and checking links require no player save. The shared Forge test harness now compiles on 1.20.1. Historical world inputs remain version-specific. See the [verification record](../docs/releases/CHECKPOINTS.md).
+
+## Forge 回归 / Forge checks
+
+```powershell
+python -B tests/quiet.py compile
+python -B tests/quiet.py reuse full
+python -B tests/quiet.py reuse cityAssets
+python -B tests/quiet.py reuse crownStores
+```
 
 ## 市集回归 / Market checks
 

@@ -4,7 +4,7 @@ import io.netty.buffer.Unpooled;
 import java.util.*;
 import net.minecraft.core.*;
 import net.minecraft.network.FriendlyByteBuf;
-import net.minecraft.network.chat.TextComponent;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.animal.horse.Horse;
 import net.minecraft.world.entity.npc.*;
@@ -66,7 +66,7 @@ final class CounterChecks {
         var wire=new FriendlyByteBuf(Unpooled.buffer());
         try{
             q.write(wire);
-            ok(wire.readableBytes()==18&&q.equals(TradeView.Request.read(wire)),"choice packet");
+            ok(wire.readableBytes()==19&&q.equals(TradeView.Request.read(wire)),"choice packet");
         }finally{wire.release();}
         return q;
     }
@@ -80,7 +80,7 @@ final class CounterChecks {
     private void malformed(){
         var all=open(counter(3,Goods.FACILITIES));
         ok(all.routes().size()==7,"all public routes");
-        for(int i:new int[]{-100,-3,40,254})try{
+        for(int i:new int[]{-100,-3,TradeView.MAX_ROWS,254})try{
             new TradeView.Request(all.session(),all.token(),i,1);throw new AssertionError("bad selection");
         }catch(IllegalArgumentException expected){}
         for(int n:new int[]{0,-1,65,256})try{
@@ -90,7 +90,7 @@ final class CounterChecks {
         try{
             all.write(wire);wire.writeByte(1);
             try{TradeView.read(wire);throw new AssertionError("extra bytes");}catch(IllegalArgumentException expected){}
-            wire.clear();wire.writeZero(8193);
+            wire.clear();wire.writeZero(TradeView.MAX_BYTES+1);
             try{TradeView.read(wire);throw new AssertionError("oversize");}catch(IllegalArgumentException expected){}
         }finally{wire.release();}
         for(int h=1;h<=7;h++){
@@ -211,7 +211,7 @@ final class CounterChecks {
     private net.minecraft.server.level.ServerPlayer anotherGuest(){
         var second=new net.minecraftforge.common.util.FakePlayer(s.w,new com.mojang.authlib.GameProfile(new UUID(45,782),"LotBuyer")){
             @Override public Vec3 position(){return new Vec3(getX(),getY(),getZ());}
-            @Override public BlockPos blockPosition(){return new BlockPos(getX(),getY(),getZ());}
+            @Override public BlockPos blockPosition(){return BlockPos.containing(getX(),getY(),getZ());}
         };
         second.moveTo(2.5,Scenario.Y,1.5,0,0);s.w.addNewPlayer(second);
         return second;
@@ -289,7 +289,7 @@ final class CounterChecks {
         if(Boolean.getBoolean("check.ice"))thirdParty(id);
     }
     private void thirdParty(long last){
-        var type=net.minecraftforge.registries.ForgeRegistries.ENTITIES.getValue(
+        var type=net.minecraftforge.registries.ForgeRegistries.ENTITY_TYPES.getValue(
             net.minecraft.resources.ResourceLocation.tryParse("iceandfire:myrmex_worker"));
         var entity=Objects.requireNonNull(type).create(s.w);
         ok(entity instanceof LivingEntity&&entity instanceof net.minecraft.world.item.trading.Merchant,"optional merchant");
@@ -314,7 +314,7 @@ final class CounterChecks {
     private void services(){
         clear();put(0,new ItemStack(Mint.GOLD.get()));
         var smith=counter(7,SMITH);
-        var tool=new ItemStack(Items.IRON_PICKAXE).setHoverName(new TextComponent("Test"));
+        var tool=new ItemStack(Items.IRON_PICKAXE).setHoverName(Component.literal("Test"));
         tool.setDamageValue(21);tool.enchant(Enchantments.UNBREAKING,2);
         put(1,tool);p.getInventory().selected=1;
         var view=open(smith);var r=view.rows().get(index(view,"repair"));
@@ -446,7 +446,7 @@ final class CounterChecks {
             horse.load(net.minecraft.nbt.NbtIo.readCompressed(animal));
             ok(s.w.addFreshEntity(horse),"returning unloaded original mount");
             net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(
-                new net.minecraftforge.event.entity.EntityJoinWorldEvent(horse,s.w,true));
+                new net.minecraftforge.event.entity.EntityJoinLevelEvent(horse,s.w,true));
             var screen=open(stable);
             var restored=screen.rows().get(index(screen,"horse"));
             ok(restored.reason()==HORSE_SPACE&&restored.left()==1&&shop.book.recent.size()==1&&balance()==9720,

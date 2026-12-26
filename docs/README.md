@@ -2,9 +2,15 @@
 
 仓库文档按用途分为三类，源码与构建入口位于 [source/](../source/README.md)。
 
+## 1.4.0 开发线 · Forge 1.20.1
+
+- [地区贸易、产业与公仓](dev/MARKETS-1.4.0.md)
+- [七国市集、建材、旧版布局与农夫乐事装饰](dev/BOROUGHS-1.4.0.md)
+- [摊位、行商、居民作息、性能预算和复验](dev/MARKET-LIFE-1.4.0.md)
+
 ## 发布说明与版本记录 (`docs/releases/`)
 
-- [1.3.10｜冰火兼容、射箭防护与世界生成热修复](releases/RELEASE-1.3.10.md)（当前版本）
+- [1.3.10｜冰火兼容、射箭防护与世界生成热修复](releases/RELEASE-1.3.10.md)（当前正式版本）
 - [1.3.9｜状态码双语守护、协议对齐与门禁加固](releases/RELEASE-1.3.9.md)
 - [1.3.8｜驻地口粮、离线边镇与再次开战](releases/RELEASE-1.3.8.md)
 - [1.3.7｜自由拓境与王国财政](releases/RELEASE-1.3.7.md)

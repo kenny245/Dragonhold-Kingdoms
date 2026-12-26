@@ -12,8 +12,6 @@ import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.npc.*;
 import net.minecraft.world.entity.monster.*;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
-import net.minecraft.world.entity.ai.village.poi.PoiType;
-import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.level.*;
 import net.minecraft.world.level.block.*;
 import net.minecraft.world.level.block.entity.ChestBlockEntity;
@@ -25,7 +23,7 @@ import net.minecraft.world.item.*;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.entity.living.LivingDeathEvent;
 import net.minecraftforge.common.util.BlockSnapshot;
-import net.minecraftforge.event.world.BlockEvent;
+import net.minecraftforge.event.level.BlockEvent;
 import net.minecraftforge.registries.ForgeRegistries;
 import net.minecraft.resources.ResourceLocation;
 import static realm.kingdoms.ForgeCheck.say;
@@ -138,7 +136,7 @@ final class FrontierWorld {
         expect(town.hold==OPEN&&town.blockedAt==-1&&town.cursor>0,"released when body moves");
         if(Boolean.getBoolean("check.ice")){
             base();terrain();
-            var kind=ForgeRegistries.ENTITIES.getValue(ResourceLocation.tryParse("iceandfire:fire_dragon"));
+            var kind=ForgeRegistries.ENTITY_TYPES.getValue(ResourceLocation.tryParse("iceandfire:fire_dragon"));
             var dragon=(Mob)kind.create(w);dragon.setNoAi(true);dragon.moveTo(X+11,Y,Z,0,0);
             expect(w.addFreshEntity(dragon),"dragon in real construction area");
             f.buildNext(w.getGameTime());
@@ -168,7 +166,7 @@ final class FrontierWorld {
     }
     void kill(LivingEntity target){
         target.invulnerableTime=0;
-        expect(target.hurt(DamageSource.OUT_OF_WORLD,200),"real mortality");
+        expect(target.hurt(target.damageSources().fellOutOfWorld(),200),"real mortality");
         pass(1);expect(target.isDeadOrDying(),"actual death");
     }
     Battle war(){
@@ -195,7 +193,7 @@ final class FrontierWorld {
         var victim=unit(0).get(0);var surv=unit(0).get(1);
         surv.setHealth(7);f.checkMarches();
         var uid=surv.getUUID();kill(victim);
-        MinecraftForge.EVENT_BUS.post(new LivingDeathEvent(victim,DamageSource.OUT_OF_WORLD));pass(1);
+        MinecraftForge.EVENT_BUS.post(new LivingDeathEvent(victim,victim.damageSources().fellOutOfWorld()));pass(1);
         expect(b.gone==1&&m.realms[2].loss==1,"one loss, not two");
         for(int i=0;i<4;i++)deploy(b);
         expect(unit(0).size()==2&&!b.alive(0,0),"no road refill");
@@ -500,7 +498,7 @@ final class FrontierWorld {
         var member=watch.active.get(first+1);var uid=member.getUUID();
         member.setHealth(7);f.checkMarches();
         var lost=watch.active.get(first);kill(lost);
-        MinecraftForge.EVENT_BUS.post(new LivingDeathEvent(lost,DamageSource.OUT_OF_WORLD));pass(1);
+        MinecraftForge.EVENT_BUS.post(new LivingDeathEvent(lost,lost.damageSources().fellOutOfWorld()));pass(1);
         expect(b.foes==1&&m.realms[1].loss==1&&watch.book.depleted(first,w.getGameTime()),"casualty and relief posted once before autosave");
         saveCensus();b=m.battle(9);
         for(int n=0;n<6;n++){pass(20);dispatch();f.checkMarches();}

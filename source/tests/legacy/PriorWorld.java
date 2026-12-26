@@ -27,7 +27,7 @@ public final class PriorWorld {
             if(ModList.get().isLoaded("dragonkingdoms"))throw new AssertionError("unexpected installation");
             var tests=List.of(new GameTestBatch("prior",List.of(new TestFunction("prior","home","empty",1200,0L,true,h->h.succeed())),null,null));
             var access=LevelStorageSource.createDefault(Path.of(System.getProperty("check.sandbox"))).createAccess("court");
-            var packs=new PackRepository(PackType.SERVER_DATA,new ServerPacksSource());
+            var packs=ServerPacksSource.createPackRepository(access);
             var server=NoiseWorld.open(access,packs,tests,Long.getLong("check.seed",42L));
             if(!server.initServer())throw new AssertionError("prior server");
             var w=server.overworld();

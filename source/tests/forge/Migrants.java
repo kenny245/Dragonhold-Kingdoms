@@ -2,7 +2,6 @@ package realm.kingdoms;
 
 import java.util.*;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.damagesource.DamageSource;
 import static realm.kingdoms.ForgeCheck.say;
 import static realm.kingdoms.FrontierWorld.*;
 
@@ -46,7 +45,7 @@ class Migrants {
     }
     void fatal(LivingEntity body){
         body.invulnerableTime=0;
-        x.expect(body.hurt(DamageSource.OUT_OF_WORLD,200)&&body.isDeadOrDying(),"real fatal hit");
+        x.expect(body.hurt(body.damageSources().fellOutOfWorld(),200)&&body.isDeadOrDying(),"real fatal hit");
     }
     void wipe(){
         for(var p:delegates())fatal(p);
