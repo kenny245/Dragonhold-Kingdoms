@@ -4,7 +4,8 @@
 
 ## 发布说明与版本记录 (`docs/releases/`)
 
-- [1.3.10｜冰火兼容、射箭防护与世界生成热修复](releases/RELEASE-1.3.10.md)（当前版本）
+- [1.4.0｜七国市集与行商](https://github.com/kenny245/Dragonhold-Kingdoms/blob/v1.4.0/docs/releases/RELEASE-1.4.0.md)（Forge 1.20.1） · [技术文档](https://github.com/kenny245/Dragonhold-Kingdoms/blob/v1.4.0/docs/README.md)
+- [1.3.10｜冰火兼容、射箭防护与世界生成热修复](releases/RELEASE-1.3.10.md)（Forge 1.18.2 最新版）
 - [1.3.9｜状态码双语守护、协议对齐与门禁加固](releases/RELEASE-1.3.9.md)
 - [1.3.8｜驻地口粮、离线边镇与再次开战](releases/RELEASE-1.3.8.md)
 - [1.3.7｜自由拓境与王国财政](releases/RELEASE-1.3.7.md)
