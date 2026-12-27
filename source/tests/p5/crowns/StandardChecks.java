@@ -152,7 +152,14 @@ final class StandardChecks {
                 f.sim.observedSquares.isEmpty(),"empty server clears combat and display");
             f.alarms.sample(site.key(),2,false,pos,pos,now+2);
             ok(!f.alarms.active(site.key()),"no stale hit on re-entry");
-            System.out.println("CHECK real soldiers, compact banner, display removal, 899/900, title, map and empty-server cleanup");
+            var seat=f.sieges.at(0);
+            w.getChunkAt(seat);
+            w.setBlock(seat.below(),Blocks.STONE_BRICKS.defaultBlockState(),Masonry.FLAGS);
+            w.setBlock(seat.above(20),Blocks.STONE_BRICKS.defaultBlockState(),Masonry.FLAGS);
+            p.moveTo(seat.getX()+.5,seat.getY(),seat.getZ()+2.5,0,0);
+            f.sieges.tick(now+10);
+            ok(f.sim.atStandard(0)&&f.sieges.at(0).equals(seat),"a high roof cannot move the wilderness objective");
+            System.out.println("CHECK real soldiers, low and high roofs, display removal, 899/900, title, map and empty-server cleanup");
         }finally{
             w.removePlayerImmediately(p,Entity.RemovalReason.DISCARDED);
             watch.active.values().forEach(Entity::discard);

@@ -242,7 +242,12 @@ final class Warehouse {
     static int py(long p){return (int)(p<<52>>52);}
     static int pz(long p){return (int)(p<<26>>38);}
     boolean isMillBay(Bay bay){
-        if(bay==null||bay.closed()||mills.isEmpty())return false;
+        return bay!=null&&!bay.closed()&&nearMill(bay);
+    }
+    // Civilian shifts may use a registered local mill without authorising
+    // deliveries to the closed depot next door.
+    boolean nearMill(Bay bay){
+        if(bay.broken||mills.isEmpty())return false;
         int bx=px(bay.at),by=py(bay.at),bz=pz(bay.at);
         for(long m:mills){
             int dx=bx-px(m),dy=by-py(m),dz=bz-pz(m);

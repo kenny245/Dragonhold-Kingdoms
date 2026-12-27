@@ -142,7 +142,7 @@ public final class Expanse {
         else if(r.home>12)r.home--;
         else return;
         emigrants++;
-        if(emigrants==1||emigrants%3==0)note(0,-1,4,origin,"民心不安，"+(origin==null?"龙冠堡":origin.name)+"有居民携物离乡");
+        if(emigrants==1||emigrants%3==0)note(0,-1,4,origin,"民心不安，"+(origin==null?Crown.of(original(0)).places()[0]:origin.name)+"有居民携物离乡");
     }
     public final Stewardship steward=new Stewardship();
     public Expanse(){

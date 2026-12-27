@@ -551,6 +551,22 @@ public final class Watch {
         if(world.getBlockState(p.below()).is(Blocks.SNOW))p=p.below();
         return clear(world,p)?p:null;
     }
+    int patrolEnemy(int primary,int x,int z,int serial){
+        int enemy=Crown.WOLVES;
+        double min=Double.MAX_VALUE;
+        for(var site:chart.sites){
+            int flag=frontier==null?site.house():frontier.sim.ownerOf(site.key());
+            if(flag==0||!atWar(world,primary,flag))continue;
+            double d=site.d2(x,z);
+            if(d<min){enemy=flag;min=d;}
+        }
+        if(primary>0&&primary<=7&&enemy==Crown.WOLVES&&serial%2==0){
+            var opponents=new ArrayList<Integer>();
+            for(int h=1;h<8;h++)if(atWar(world,primary,h))opponents.add(h);
+            if(!opponents.isEmpty())enemy=opponents.get(patrolRng.nextInt(opponents.size()));
+        }
+        return enemy;
+    }
     private boolean sendPair(ServerPlayer p,Traveller t){
         var here=p.blockPosition();
         if(Math.max(Math.abs(here.getX()),Math.abs(here.getZ()))<529||!p.onGround()&&!p.getAbilities().flying)return false;
@@ -584,20 +600,9 @@ public final class Watch {
             }
             if(!ok)continue;
             var closest=chart.nearest(x,z);
-            int primary=frontier==null?closest.house():frontier.fieldOwner(x,z,frontier.sim.ownerOf(closest.key())),enemy=Crown.WOLVES;
+            int primary=frontier==null?closest.house():frontier.fieldOwner(x,z,frontier.sim.ownerOf(closest.key()));
             if(primary==0&&frontier==null&&!marked)primary=1;
-            double min=Double.MAX_VALUE;
-            for(var site:chart.sites){
-                int flag=frontier==null?site.house():frontier.sim.ownerOf(site.key());
-                if(flag==0||!foes(world,primary,flag))continue;
-                double d=site.d2(x,z);
-                if(d<min){enemy=flag;min=d;}
-            }
-            if(primary>0&&primary<=7&&enemy==Crown.WOLVES&&t.serial%2==0){
-                var opponents=new ArrayList<Integer>();
-                for(int h=1;h<8;h++)if(foes(world,primary,h))opponents.add(h);
-                if(!opponents.isEmpty())enemy=opponents.get(patrolRng.nextInt(opponents.size()));
-            }
+            int enemy=patrolEnemy(primary,x,z,t.serial);
             if(wolvesGone()&&(primary==Crown.WOLVES||enemy==Crown.WOLVES))continue;
             boolean both=t.serial++%3!=2;
             for(int i=0;i<(both?6:3);i++){
@@ -614,7 +619,7 @@ public final class Watch {
     }
     static void engaged(Human a,Human b){
         Watch w=live;
-        if(w==null||w.world!=a.level()||!foes(w.world,a.house(),b.house())||w.world.getGameTime()-w.lastNews<600)return;
+        if(w==null||w.world!=a.level()||!atWar(w.world,a.house(),b.house())||w.world.getGameTime()-w.lastNews<600)return;
         w.lastNews=w.world.getGameTime();
         var region=w.chart.nearest(a.getX(),a.getZ());
         if(region==null)return;

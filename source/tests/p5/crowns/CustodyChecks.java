@@ -184,7 +184,21 @@ final class CustodyChecks {
             ok(dock.emergency(3)==1&&dock.emergency(3)==0&&donor.grain==have-1,"one ration per watch");
             donor.issue(donor.grain-PublicDock.FLOOR,0,0,"emergency floor");
             ok(new PublicDock(donor,5,8,false,donor).emergency(2)==0,"no imaginary bread");
-            System.out.println("CHECK 20 days of occupied household shifts, sealed original stock and bounded real relief");
+            ok(m.militaryTitle(3,1,2),"occupied capital");c.map.refresh();
+            var original=m.realms[1].warehouse;
+            var roof=original.find(new BlockPos(2100,64,1).asLong());
+            var field=new BlockPos(2103,64,1);w.getChunkAt(field);
+            w.setBlock(field.below(),net.minecraft.world.level.block.Blocks.FARMLAND.defaultBlockState(),Masonry.FLAGS);
+            w.setBlock(field,net.minecraft.world.level.block.Blocks.WHEAT.defaultBlockState(),Masonry.FLAGS);
+            data.harvest.fields.add(3,field,WHEAT);
+            donor.warehouse.mills.add(new BlockPos(4200,64,1).asLong());
+            original.mills.add(new BlockPos(2100,64,401).asLong());
+            var capacity=LocalEconomy.capacity(f,3,donor,null);
+            ok(capacity.farms()==1&&capacity.mills()==0,"local field, no borrowed mill");
+            original.mills.add(field.east().asLong());
+            ok(LocalEconomy.capacity(f,3,donor,null).mills()==1&&roof.seized&&!original.isMillBay(roof),
+                "public dock stays closed to milling deliveries");
+            System.out.println("CHECK 20 days of occupied household shifts, sealed original stock, local fields and mill, bounded real relief");
         }finally{live.set(null,previous);watch.chart.sites=prior;w.setDayTime(time);}
     }
     private static void estate(){

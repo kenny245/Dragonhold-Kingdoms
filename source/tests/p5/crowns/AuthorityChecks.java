@@ -45,7 +45,7 @@ final class AuthorityChecks {
                 .updateChunkStatus(new net.minecraft.world.level.ChunkPos(pos),net.minecraft.world.level.entity.Visibility.TICKING);
             for(int x=-8;x<=8;x++)for(int z=-8;z<=8;z++)w.setBlock(pos.offset(x,-1,z),Blocks.STONE.defaultBlockState(),Masonry.FLAGS);
             player.moveTo(907.5,65,100.5,0,0);w.addNewPlayer(player);
-            watch.chart.sites=List.of(new Site(3,0,3600,64,200,0,2,true));
+            watch.chart.sites=List.of(new Site(3,0,3600,64,200,0,2,true),new Site(2,0,1600,64,100,0,2,true));
             var data=new Ledger();var m=data.sim;m.continent=true;m.found(new Expanse.Founding(3,0,0,0,1,1));
             watch.frontier=new Frontier(watch,w,data);
             var c=watch.court;c.book.ruler=player.getUUID();
@@ -61,12 +61,14 @@ final class AuthorityChecks {
                 ok(Court.sees(witness,player,34)&&Court.sees(witness,guard,27)&&
                     w.getEntitiesOfClass(Human.class,guard.getBoundingBox().inflate(15)).contains(witness),"witness loaded");
                 c.response.assign(c.time());
+                ok(watch.patrolEnemy(0,902,100,0)==Crown.WOLVES,"no undeclared patrol encounter");
                 ok(m.foes(0,h)&&!m.diplomacy.declared(h)&&guard.getTarget()!=player&&
                     !guard.opponent(player)&&!guard.order.enforcing(player),"diplomatic rival does not attack");
                 if(h==2){
                     ok(m.diplomacy.declare(m,m.diplomacy.preview(m,h))==Diplomacy.Result.OK,"formal war");
                     c.response.assign(c.time());
                     ok(guard.getTarget()==player&&guard.opponent(player)&&FieldCommand.combatant(guard,player),"wartime intercept");
+                    ok(watch.patrolEnemy(0,902,100,0)==h,"declared patrol encounter");
                 }
                 ok(guard.hurt(w.damageSources().playerAttack(player),100f)&&guard.isDeadOrDying(),"witnessed fatal hit");
                 settle.invoke(c);

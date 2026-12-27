@@ -5,9 +5,15 @@ import static realm.kingdoms.Warehouse.*;
 final class LocalEconomy {
     static Cooperative.Capacity capacity(Frontier f,int site,Expanse.Stores store,Expanse.Town t){
         int farms=0,mills=0,forests=0,mines=0;
-        boolean dock=false;
-        for(var b:store.warehouse.bays)if(!b.closed()&&b.site==site){
+        boolean dock=false,localMill=false;
+        int origin=site>=0&&site<24?f.sim.original(site/3):-1;
+        boolean occupied=origin>=0&&f.sim.ownerOf(site)!=origin;
+        // Read the original district's buildings, independently of the treasury
+        // backing the relief budget. An occupier cannot lend a distant mill.
+        var facilities=occupied?f.sim.realms[origin].warehouse:store.warehouse;
+        for(var b:facilities.bays)if(!b.broken&&b.site==site){
             dock=true;
+            if(occupied&&facilities.nearMill(b))localMill=true;
             if(site==0&&f.watch.marked){
                 var at=net.minecraft.core.BlockPos.of(b.at);
                 // Named depots attest the surveyed agricultural, forestry and
@@ -25,15 +31,14 @@ final class LocalEconomy {
         }else if(site>0&&site<24){
             // Conquest stops the national delivery, not the village's own
             // commissioned harvest. Do not extend that lease to a foreign city.
-            int origin=f.sim.original(site/3);
             var farm=f.sim.realms[origin].outfarm;
             boolean local=farm.district==site&&!f.sim.controlsFarm(origin);
             if((local||dock&&f.sim.controlsFarm(origin)&&f.sim.ownerOf(site)==origin)&&farm.active!=0){
                 if(farm.working(0)||farm.working(1))farms=site%3==0?3:1;
                 if(farm.working(2))mills=2;
             }
-            if(dock&&f.ledger.harvest.fields.cultivated(f,site))farms++;
-            if(farms>0&&!store.warehouse.mills.isEmpty())mills=Math.max(mills,1);
+            if((dock||occupied)&&f.ledger.harvest.fields.cultivated(f,site))farms++;
+            if(farms>0&&(occupied?localMill:!facilities.mills.isEmpty()))mills=Math.max(mills,1);
         }
         for(var o:f.buildings.book.orders)if(o.district(f.sim)==site&&o.phase==Works.Phase.OPEN&&!o.tampered){
             if(site>=Justice.FRONTIER&&(t==null||t.occupier!=0))continue;

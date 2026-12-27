@@ -215,6 +215,12 @@ public final class KingdomChecks {
         System.out.println("Standards: persistent quote revision, real or remote victory, no double combat, third-party control PASS");
     }
     static void thirdParty(){
+        for(int h=0;h<8;h++){
+            var unhappy=realm(h,Government.FEUDAL);unhappy.turn=2;unhappy.govern(20,false);
+            unhappy.develop(new Survey(3,List.of(),List.of()),k->true,false);
+            ok(unhappy.emigrants==1&&unhappy.log.stream().anyMatch(l->l.text.contains(Crown.of(unhappy.original(0)).places()[0])),
+                "actual capital in migration report "+h);
+        }
         for(boolean declared:new boolean[]{false,true})for(boolean collapse:new boolean[]{false,true}){
             var m=realm(0,Government.FEUDAL);m.continent=true;
             m.diplomacy.pair(1,2).relation=Diplomacy.Relation.HOSTILE;
