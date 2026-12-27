@@ -48,6 +48,14 @@ final class MarketSupply {
             if(town.owner!=place.house()){town.owner=place.house();stock.changed();}
             town.merchantRepublic=map.watch.frontier.sim.realms[town.owner].government==Expanse.Government.MERCHANT_REPUBLIC;
         }
+        // A visitor already delivered to the destination. Close its
+        // consignment under the original contract before reporting another sale.
+        for(var visit:book.network.visits.values()){
+            var trip=visit.trip;
+            if(visit.returning||book.network.towns.get(trip.to).owner==trip.buyer)continue;
+            var id=book.network.towns.get(trip.from).merchant;
+            if(!disputed(book,id,stock.traders.get(id)))book.network.close(stock,visit,book.clock);
+        }
         if(stock.revision()!=before)book.saveOrders();
     }
     static boolean work(Watch w,Human h){

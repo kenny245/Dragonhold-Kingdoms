@@ -52,7 +52,8 @@ final class MarketLife {
             square=null;own=null;
             if(!(mob instanceof Human h)||h.person==null||!h.resident()||h.guard())return;
             var court=Watch.court(h.level());
-            if(court==null||!hours(court.watch)||WarAlarm.closed(court.watch,h.person.site))return;
+            if(court==null||!hours(court.watch)||WarAlarm.closed(court.watch,h.person.site)||
+                court.response.sealed(h.person.site))return;
             var market=court.watch.markets;
             square=market.square(h.person.site);
             if(square!=null)own=market.post(square,h);
