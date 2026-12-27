@@ -200,6 +200,9 @@ public final class Human extends HumanBase implements Uniform {
         if(e instanceof Human r&&r.guard())return Watch.atWar(level(),house(),r.house());
         if(e instanceof Player p)return house()!=Crown.WOLVES?order.permitted(this,p)||fieldEnemy(p):!p.isCreative()&&!p.isSpectator()
                 &&Math.max(Math.abs(p.getX()),Math.abs(p.getZ()))>475&&(ranged()||Math.abs(p.getY()-getY())<=3.5);
+        var mount=Aerie.body(e);
+        var rider=WarMounts.rider(mount);
+        if(rider!=null)return rider!=this&&Watch.atWar(level(),house(),rider.house());
         if(house()==Crown.WOLVES||!(e instanceof Mob threat)||protectedAnimal(e)||super.isAlliedTo(e))return false;
         // The archer handles a live fuse without bringing it into the crowd.
         if(e instanceof Creeper&&!ranged())return false;
@@ -240,9 +243,12 @@ public final class Human extends HumanBase implements Uniform {
     @Override public boolean canAttack(LivingEntity victim){return opponent(victim)&&super.canAttack(victim);}
     @Override public boolean doHurtTarget(Entity victim){return opponent(victim)&&hasLineOfSight(victim)&&super.doHurtTarget(victim);}
     @Override public void setTarget(LivingEntity t){super.setTarget(t!=null&&opponent(t)?t:null);}
+    private static boolean aerialTarget(Entity e){
+        return Court.wildDragon(e)||Aerie.dragon(e)||Aerie.knight(e);
+    }
     private boolean nearRoute(Entity e){
         if(e instanceof Player p&&house()!=Crown.WOLVES)return order.permitted(this,p)||fieldEnemy(p);
-        double leash=Court.wildDragon(e)?44:sortie?53:27;
+        double leash=aerialTarget(e)?44:sortie?53:27;
         return start.distToCenterSqr(e.position())<=leash*leash||end.distToCenterSqr(e.position())<=leash*leash||
             WarAlarm.holds(this,e.blockPosition(),(int)leash);
     }
@@ -266,7 +272,7 @@ public final class Human extends HumanBase implements Uniform {
             order.lost(this,level().getGameTime());target=getTarget();
         }
         if(FieldCommand.step(this))return;
-        if(target!=null&&(!opponent(target)||distanceToSqr(target)>(Court.wildDragon(target)?38*38:30*30)||!nearRoute(target))){
+        if(target!=null&&(!opponent(target)||distanceToSqr(target)>(aerialTarget(target)?38*38:30*30)||!nearRoute(target))){
             setTarget(null);navigation.stop();target=null;
         }
         if(target!=null){
@@ -293,11 +299,12 @@ public final class Human extends HumanBase implements Uniform {
             LivingEntity choice=null;
             double d=Double.MAX_VALUE;
             boolean defending=target!=null;
-            for(var mob:level().getEntitiesOfClass(LivingEntity.class,getBoundingBox().inflate(28,16,28),this::opponent)){
+            int height=ranged()&&court.watch.frontier!=null&&court.watch.frontier.aerie.airborne()?28:16;
+            for(var mob:level().getEntitiesOfClass(LivingEntity.class,getBoundingBox().inflate(28,height,28),this::opponent)){
                 if(mob.getId()==skipped&&tickCount<retry)continue;
                 double check=distanceToSqr(mob);
                 boolean urgent=court.attacked(mob,house());
-                if(check>(Court.wildDragon(mob)?28*28:rad*rad)||defending&&!urgent||urgent==defending&&check>=d)continue;
+                if(check>(aerialTarget(mob)?28*28:rad*rad)||defending&&!urgent||urgent==defending&&check>=d)continue;
                 if(nearRoute(mob)&&canAttack(mob)&&getSensing().hasLineOfSight(mob)){
                     choice=mob;d=check;defending=urgent;
                 }
@@ -310,11 +317,11 @@ public final class Human extends HumanBase implements Uniform {
             }
             if(target!=null)return;
         }
+        if(enlisted&&branch()==WarMounts.Branch.SHIELD&&isUsingItem())stopUsingItem();
         if(order.move(this)){
             if(column!=null&&order.aim!=null&&order.job!=GuardOrder.Job.POST)WarMounts.rally(this,order.aim);
             return;
         }
-        if(enlisted&&branch()==WarMounts.Branch.SHIELD&&isUsingItem())stopUsingItem();
         if(WarMounts.patrol(this))return;
         if(--idle>0||!navigation.isDone())return;
         BlockPos dest=arrived?start:end;
@@ -350,7 +357,7 @@ public final class Human extends HumanBase implements Uniform {
         return InteractionResult.sidedSuccess(level().isClientSide);
     }
     private int rangeSquared(LivingEntity t){
-        return Court.wildDragon(t)?26*26:order.hunting()?24*24:
+        return aerialTarget(t)?26*26:order.hunting()?24*24:
             enlisted&&branch()==WarMounts.Branch.MARKSMAN?21*21:15*15;
     }
     private final class Shoot extends Goal {
@@ -397,7 +404,16 @@ public final class Human extends HumanBase implements Uniform {
                 stopUsingItem();cool=21+getRandom().nextInt(12);
                 var arrow=new WatchArrow((ServerLevel)level(),Human.this);
                 double x=t.getX()-getX(),z=t.getZ()-getZ(),y=t.getY(.51)-arrow.getY();
-                boolean dragon=Court.wildDragon(t);
+                boolean dragon=aerialTarget(t);
+                if(Aerie.dragon(t)||Aerie.knight(t)){
+                    // Predict a short arc from the last physical step. No lead
+                    // on a teleport, spawn or section jump.
+                    double ahead=Math.min(12,distanceTo(t)/2.15);
+                    if(t.distanceToSqr(t.xo,t.yo,t.zo)<1){
+                        x+=(t.getX()-t.xo)*ahead;z+=(t.getZ()-t.zo)*ahead;
+                        y+=(t.getY()-t.yo)*ahead;
+                    }
+                }
                 if(!aimArrow(arrow,x,y,z,dragon))return;
                 if(!level().addFreshEntity(arrow))return;
                 FieldCommand.shot(Human.this);
@@ -423,7 +439,9 @@ public final class Human extends HumanBase implements Uniform {
     static final class WatchArrow extends Arrow {
         WatchArrow(ServerLevel w,Human owner){super(w,owner);pickup=Pickup.DISALLOWED;setBaseDamage(2.25);}
         @Override protected void onHitEntity(EntityHitResult hit){
-            if(getOwner() instanceof Human r&&r.guard()&&r.isAlive()&&r.opponent(hit.getEntity()))super.onHitEntity(hit);
+            var target=Aerie.body(hit.getEntity());
+            if(getOwner() instanceof Human r&&r.guard()&&r.isAlive()&&r.opponent(target))
+                super.onHitEntity(target==hit.getEntity()?hit:new EntityHitResult(target,hit.getLocation()));
             discard();
         }
         @Override protected void onHitBlock(BlockHitResult hit){discard();}

@@ -507,7 +507,8 @@ final class FieldCommand {
     Receipt issue(ServerPlayer p,List<Guard> selected,Task task,BlockPos at,int target,int radius,int facing){
         if(!allowed(p)||task==null||radius<3||radius>24||facing<0||facing>=4)
             return new Receipt(0,selected.size(),0,INVALID,"");
-        var who=task==Task.FOLLOW?p:target>0&&world.getEntity(target) instanceof LivingEntity other?other:null;
+        var marked=target>0?world.getEntity(target):null;
+        var who=task==Task.FOLLOW?p:marked!=null&&Aerie.body(marked) instanceof LivingEntity other?other:null;
         boolean person=task==Task.ATTACK||task==Task.PROTECT||task==Task.FOLLOW;
         boolean recorded=task==Task.RETREAT&&at!=null&&!selected.isEmpty()&&selected.stream().allMatch(g->
             g.group>0&&army.companies[g.group-1].hasDefence&&army.companies[g.group-1].defence==at.asLong());

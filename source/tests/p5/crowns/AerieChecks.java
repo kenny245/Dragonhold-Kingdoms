@@ -105,6 +105,49 @@ final class AerieChecks {
         ok(g.lost&&g.knight==0&&g.vitality>0&&dragons(w).isEmpty(),"no replacement knight or abandoned mount");
         guard.discard();
     }
+    private static void airDefence(Frontier f,TamableAnimal mount)throws Exception{
+        var w=f.world;
+        var clock=net.minecraft.server.MinecraftServer.class.getDeclaredField("f_129766_");clock.setAccessible(true);
+        int original=clock.getInt(w.getServer());
+        var archer=Human.create(w);archer.muster(ENEMY,Human.RANGER,120,SEAT.east(3),SEAT.east(3),false);
+        archer.arrows=20;
+        ok(w.addFreshEntity(archer),"defender");f.watch.active.put(archer.slot,archer);WarMounts.enlist(archer,f.watch);
+        try{
+            step(f,6);
+            var knight=mount.getControllingPassenger();
+            var part=parts(w).stream().filter(p->Aerie.body(p)==mount).findFirst().orElseThrow();
+            ok(archer.opponent(knight)&&archer.opponent(mount)&&archer.opponent(part)&&
+                archer.canAttack(mount)&&WarMounts.rider(mount)==knight,"military targets include dragon and parts");
+            var before=mount.getHealth();
+            var relation=f.sim.diplomacy.pair(H,ENEMY);
+            var friend=new Human.WatchArrow(w,archer);friend.setDeltaMovement(0,2,0);
+            relation.relation=Diplomacy.Relation.TRUCE;
+            friend.onHitEntity(new net.minecraft.world.phys.EntityHitResult(part));
+            ok(!archer.opponent(mount)&&!archer.opponent(part)&&mount.getHealth()==before,"truce applies to arrows in flight");
+            relation.relation=Diplomacy.Relation.HOSTILE;
+            var arrow=new Human.WatchArrow(w,archer);arrow.setDeltaMovement(0,2,0);
+            arrow.onHitEntity(new net.minecraft.world.phys.EntityHitResult(part));
+            ok(mount.getHealth()<before,"wing hit reaches active dragon "+mount.getHealth()+"/"+before);
+            var hp=mount.getHealth();
+            int tracking=0,shots=0;
+            for(int i=0;i<140&&archer.isAlive()&&mount.isAlive();i++){
+                step(f,1);clock.setInt(w.getServer(),(int)w.getGameTime());
+                w.tickNonPassenger(archer);
+                if(archer.getTarget()==mount||archer.getTarget()==knight)tracking++;
+                for(var shot:w.getEntitiesOfClass(Human.WatchArrow.class,new AABB(SEAT).inflate(70))){
+                    if(shot.tickCount==0)shots++;
+                    w.tickNonPassenger(shot);
+                }
+            }
+            ok(archer.isAlive()&&tracking>0&&archer.arrows<20&&shots>0,"real airborne acquisition and shots: "+tracking+"/"+shots);
+            System.out.println("CHECK defending archer tracked="+tracking+" ticks shots="+shots+
+                " natural damage="+(hp-mount.getHealth())+" part hit="+(before-hp)+" truce protected");
+        }finally{
+            clock.setInt(w.getServer(),original);
+            f.watch.active.remove(archer.slot);archer.discard();
+            for(var shot:w.getEntitiesOfClass(Human.WatchArrow.class,new AABB(SEAT).inflate(70)))shot.discard();
+        }
+    }
     static void run(ServerLevel w,boolean ice)throws Exception{
         var ctor=Watch.class.getDeclaredConstructor(ServerLevel.class);ctor.setAccessible(true);
         var live=Watch.class.getDeclaredField("live");live.setAccessible(true);
@@ -187,6 +230,7 @@ final class AerieChecks {
             ok(dragons(w).size()==1&&dragons(w).get(0).getUUID().equals(id)&&Math.abs(g.vitality-previous)<.0001,
                 "same dragon and wounds after reload");
             mount=dragons(w).get(0);
+            airDefence(f,mount);
             ok(mount.hurt(w.damageSources().generic(),10000),"lethal hit");
             step(f,2);
             ok(g.lost&&dragons(w).isEmpty(),"a harvestable body is a permanent loss");

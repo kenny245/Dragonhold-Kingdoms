@@ -69,6 +69,17 @@ public final class WarMounts extends Goal {
                vehicle.getClass().getName().equals("com.github.alexthe666.iceandfire.entity.EntityDragonPart"))&&
                vehicle.getPersistentData().getBoolean(MARK);
     }
+    // A taming tag is not a uniform. Only a live, registered rider may
+    // identify a military target. Disconnected mounts remain protected.
+    static Human rider(Entity body){
+        if(!(body.getFirstPassenger() instanceof Human h)||!h.guard()||!h.isAlive()||h.isRemoved()||
+            h.getVehicle()!=body||!marked(body))return null;
+        var c=Watch.court(body.level());
+        if(c==null)return null;
+        if(h.column!=null&&h.column.vehicle==body&&h.column.linked()&&c.watch.active.get(h.slot)==h)return h;
+        return Aerie.knight(h)&&Aerie.dragon(body)&&c.watch.frontier!=null&&
+            c.watch.frontier.aerie.current(h)&&Court.dragonAlive((LivingEntity)body)?h:null;
+    }
     static void bind(IEventBus bus){
         bus.addListener(EventPriority.HIGHEST,false,EntityJoinLevelEvent.class,e->{
             if(e.loadedFromDisk()&&marked(e.getEntity()))e.setCanceled(true);

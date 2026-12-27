@@ -163,6 +163,10 @@ final class MountChecks {
                 "excluded from sector and passenger writes");
             ok(r.getX()>BASE.getX()+13,"formation movement "+expected+at);
             if(z>=15)ok(vehicle.getY()>67,"flight over wall"+at);
+            var foe=Human.create(w);foe.muster(2,Human.RANGER,120,BASE,BASE,false);
+            ok(foe.opponent(vehicle)&&!r.opponent(vehicle)&&WarMounts.rider(vehicle)==r,"identified combat mount");
+            var pet=EntityType.HORSE.create(w);pet.setTamed(true);
+            ok(!foe.opponent(pet)&&!r.opponent(pet),"private animal protected");
             var spare=EntityType.COW.create(w);
             ok(spare!=null&&!spare.startRiding(vehicle,true)&&vehicle.getPassengers().size()==1,"no extra rider");
             order(r,Army.Task.RETREAT,r.start);step(r,122);
@@ -198,6 +202,8 @@ final class MountChecks {
             var proof=new MountChecks(watch);proof.arena();
             ok(WarMounts.ice()==ice,"optional mounts");
             ok(WarMounts.branch(180,1,ice)==SHIELD&&WarMounts.branch(183,1,ice)==PIKE,"infantry branches");
+            var m=ledger.sim;
+            ok(m.diplomacy.declare(m,m.diplomacy.preview(m,2))==Diplomacy.Result.OK,"wartime");
             proof.ride(181,Human.GUARD,0,"minecraft:horse");
             proof.ride(182,Human.GUARD,10,ice?"iceandfire:hippocampus":"minecraft:boat");
             proof.ride(185,Human.RANGER,19,ice?"iceandfire:hippogryph":null);
@@ -208,6 +214,14 @@ final class MountChecks {
             ok(horse!=null&&!WarMounts.marked(horse)&&horse.shouldBeSaved()&&horse.save(new CompoundTag()),"ordinary mount untouched");
             var restored=Ledger.read(ledger.save(new CompoundTag()));
             ok(restored.sim.army.roll.size()==6,"six durable guards, no extra soldiers");
+            var shield=proof.post(180,Human.GUARD,0);
+            var enemy=EntityType.HUSK.create(w);enemy.moveTo(BASE.getX()+7,BASE.getY(),BASE.getZ(),0,0);
+            WarMounts.enlist(shield,watch);WarMounts.fight(shield,enemy);
+            ok(shield.isUsingItem(),"shields up");
+            shield.setTarget(null);shield.order.assign(shield,GuardOrder.Job.COVER,BASE.east(15),proof.time+200);
+            proof.step(shield,15);
+            ok(!shield.isUsingItem()&&shield.order.job==GuardOrder.Job.COVER,"shield lowered before rally");
+            shield.discard();watch.active.remove(shield.slot);
         }finally{
             w.getChunkSource().removeRegionTicket(net.minecraft.server.level.TicketType.START,new ChunkPos(BASE),6,net.minecraft.util.Unit.INSTANCE);
             live.set(null,prior);

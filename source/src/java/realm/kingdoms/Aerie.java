@@ -25,6 +25,7 @@ import realm.kingdoms.Expanse.*;
 public final class Aerie {
     private static final String MOUNT="DragonholdMilitaryMount",HOUSE="DragonholdAerie",RIDER="DragonholdDragonKnight";
     private static final String ICE="com.github.alexthe666.iceandfire.";
+    private static final String PART=ICE+"entity.EntityDragonPart",PARENT="DragonholdMilitaryParent";
     private static final String[] TYPES={"","fire_dragon","ice_dragon","lightning_dragon"};
     private static boolean guarded;
     private final Frontier f;
@@ -86,16 +87,33 @@ public final class Aerie {
     // Keep their UUID references and interactions as transient as the mount.
     private static void part(EntityJoinLevelEvent event){
         var part=event.getEntity();
-        if(!(event.getLevel() instanceof ServerLevel world)||!part.getClass().getName().equals(ICE+"entity.EntityDragonPart"))return;
+        if(!(event.getLevel() instanceof ServerLevel world)||!part.getClass().getName().equals(PART))return;
         try{
             var id=(UUID)part.getClass().getMethod("getParentId").invoke(part);
-            if(id!=null&&dragon(world.getEntity(id)))part.getPersistentData().putBoolean(MOUNT,true);
+            if(id!=null&&dragon(world.getEntity(id))){
+                part.getPersistentData().putBoolean(MOUNT,true);
+                part.getPersistentData().putUUID(PARENT,id);
+            }
         }catch(ReflectiveOperationException|LinkageError incompatible){
             if(guarded)com.mojang.logging.LogUtils.getLogger().warn("Incompatible dragon parts. Aeries suspended.",incompatible);
             guarded=false;
         }
     }
 
+    static Entity body(Entity hit){
+        if(hit.level() instanceof ServerLevel world&&hit.getClass().getName().equals(PART)){
+            var mark=hit.getPersistentData();
+            if(mark.hasUUID(PARENT)){
+                var parent=world.getEntity(mark.getUUID(PARENT));
+                if(dragon(parent))return parent;
+            }
+        }
+        return hit;
+    }
+    boolean airborne(){
+        if(enabled)for(var flight:flights)if(flight!=null)return true;
+        return false;
+    }
     void tick(){
         if(!enabled||!f.sim.continent||f.sim.realms[1].guardian==null)return;
         int day=f.sim.turn/Expanse.DAY;
