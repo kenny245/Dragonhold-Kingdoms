@@ -365,10 +365,11 @@ final class TradeBook {
     private void verify(UUID id,ServerPlayer player,Court court){
         if(failed||prepared!=null||pending.isEmpty()||frozen.contains(id)||head(id)==checkpoint.getOrDefault(id,0L))return;
         var server=court.world.getServer();
-        if(!server.isDedicatedServer()&&(player==null||!checked.contains(id)))return;
+        boolean host=player!=null&&BookIO.integratedHost(player);
+        if(player==null&&!BookIO.separateFile(server,id)||host&&!checked.contains(id))return;
         Path root=server.getWorldPath(LevelResource.ROOT);
         try{
-            var tag=BookIO.savedPlayer(root,id,player!=null&&BookIO.integratedHost(player));
+            var tag=BookIO.savedPlayer(root,id,host);
             if(tag==null)return;
             long saved=marker(tag.getCompound("ForgeData").getCompound(Player.PERSISTED_NBT_TAG));
             if(saved!=head(id)||player!=null&&saved!=marker(player))return;
@@ -390,7 +391,7 @@ final class TradeBook {
     private void roomFor(ServerPlayer p,Court court){
         saved(p,court);
         var server=court.world.getServer();
-        if(pending.size()<TAIL||!server.isDedicatedServer()||checkedAt==court.time())return;
+        if(pending.size()<TAIL||checkedAt==court.time())return;
         checkedAt=court.time();
         var writers=new LinkedHashSet<UUID>();
         for(var ticket:pending)if(!ticket.player.equals(p.getUUID()))writers.add(ticket.player);

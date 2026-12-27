@@ -28,6 +28,13 @@ final class BookIO {
         var server=p.getServer();
         return server!=null&&!server.isDedicatedServer()&&server.isSingleplayerOwner(p.getGameProfile());
     }
+    // Only guest UUIDs may be verified offline in a LAN world. If the
+    // integrated profile is unavailable, defer rather than guess the host.
+    static boolean separateFile(net.minecraft.server.MinecraftServer server,UUID id){
+        if(server.isDedicatedServer())return true;
+        var host=server.getSingleplayerProfile();
+        return host!=null&&host.getId()!=null&&!id.equals(host.getId());
+    }
     static CompoundTag savedPlayer(Path root,UUID id,boolean host)throws IOException{
         Path file=host?root.resolve("level.dat"):root.resolve("playerdata").resolve(id+".dat");
         if(!Files.isRegularFile(file,LinkOption.NOFOLLOW_LINKS))return null;

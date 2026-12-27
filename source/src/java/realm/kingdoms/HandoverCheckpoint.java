@@ -32,7 +32,7 @@ final class HandoverCheckpoint {
             if(confirmed.getOrDefault(id,0L)>=limit)continue;
             var p=level.getServer().getPlayerList().getPlayer(id);
             if(p!=null)probes.add(new Probe(id,limit,BookIO.integratedHost(p)?Kind.OWNER:Kind.PLAYER,null));
-            else if(players.contains(id)&&level.getServer().isDedicatedServer())
+            else if(players.contains(id)&&BookIO.separateFile(level.getServer(),id))
                 probes.add(new Probe(id,limit,Kind.PLAYER,null));
             else if(level.getEntity(id) instanceof Human h&&h.isAlive())
                 probes.add(new Probe(id,limit,h.resident()?Kind.RESIDENT:Kind.POST,h.chunkPosition()));

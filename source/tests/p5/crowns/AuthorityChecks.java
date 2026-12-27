@@ -22,6 +22,8 @@ final class AuthorityChecks {
             jurisdiction(w,host);
             System.setProperty("check.dedicated","true");
             dedicated(w,players);
+            System.clearProperty("check.dedicated");
+            lan(w,players,host.getGameProfile());
         }finally{
             System.clearProperty("check.dedicated");
             Accession.clear();
@@ -176,6 +178,37 @@ final class AuthorityChecks {
         w.removePlayerImmediately(guest,net.minecraft.world.entity.Entity.RemovalReason.DISCARDED);
         System.out.println("CHECK offline 128-ticket tail: stale refused, verified head permits next guest, private and depot checkpoints");
         System.out.println("CHECK dedicated sovereign and guest: 130 exchanges, SaveToFile layouts, private marker, 15 iron released, clean reload");
+    }
+    private static void lan(ServerLevel w,PlayerDataStorage players,com.mojang.authlib.GameProfile profile)throws Exception{
+        var server=w.getServer();var prior=server.getSingleplayerProfile();server.setSingleplayerProfile(profile);
+        var guest=hero(w,201);var host=new FakePlayer(w,profile);w.addNewPlayer(host);
+        var book=Commerce.market(w).book;var c=Watch.court(w);var keeper=new UUID(10,7);
+        try{
+            ok(!server.isDedicatedServer()&&BookIO.integratedHost(host)&&!BookIO.integratedHost(guest)&&
+                !BookIO.separateFile(server,host.getUUID())&&BookIO.separateFile(server,guest.getUUID()),"LAN roles");
+            for(var p:List.of(guest,host))p.getInventory().setItem(10,new ItemStack(Mint.coin(Wallet.SILVER),1));
+            ok(swap(guest,book,c,keeper)==TradeStatus.OK,"LAN transaction");
+            book.leave(guest.getUUID());players.save(guest);
+            ok(book.pending.isEmpty(),"SaveToFile after LAN logout");
+            for(int i=0;i<128;i++)ok(swap(guest,book,c,keeper)==TradeStatus.OK,"LAN receipt "+i);
+            var latest=guest.saveWithoutId(new CompoundTag());
+            book.leave(guest.getUUID());w.removePlayerImmediately(guest,net.minecraft.world.entity.Entity.RemovalReason.DISCARDED);
+            NbtIo.writeCompressed(latest,file(guest).toFile());
+            var clock=(net.minecraft.world.level.storage.ServerLevelData)w.getLevelData();clock.setGameTime(w.getGameTime()+1);
+            ok(swap(host,book,c,keeper)==TradeStatus.OK&&book.pending.size()==1,"host unblocked by guest file");
+            players.save(host);book.saved(host,c);
+            ok(book.pending.size()==1,"host playerdata is not authoritative");
+            var level=server.getWorldPath(LevelResource.ROOT).resolve("level.dat").toFile();
+            var n=NbtIo.readCompressed(level);var data=n.getCompound("Data");
+            data.put("Player",host.saveWithoutId(new CompoundTag()));n.put("Data",data);NbtIo.writeCompressed(n,level);
+            book.saved(host,c);
+            ok(book.pending.isEmpty(),"only host level.dat confirms a host transaction");
+            System.out.println("CHECK LAN guest SaveToFile, offline 128 receipts, host level.dat only");
+        }finally{
+            server.setSingleplayerProfile(prior);
+            if(!guest.isRemoved())w.removePlayerImmediately(guest,net.minecraft.world.entity.Entity.RemovalReason.DISCARDED);
+            w.removePlayerImmediately(host,net.minecraft.world.entity.Entity.RemovalReason.DISCARDED);
+        }
     }
     static void set(Object obj,String name,Object value)throws Exception{
         var f=Watch.class.getDeclaredField(name);f.setAccessible(true);f.set(obj,value);

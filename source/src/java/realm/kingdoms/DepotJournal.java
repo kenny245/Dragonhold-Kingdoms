@@ -514,11 +514,13 @@ final class DepotJournal {
     private int nextReceipt;
     void savedOffline(TradeBook book){
         var server=f.world.getServer();
-        if(failed||slips.isEmpty()||!server.isDedicatedServer())return;
-        // The world side of a logout may have been saved later. Retry one
-        // pending sender per save, never release from a journal marker alone.
-        var id=slips.getCompound(Math.floorMod(nextReceipt++,slips.size())).getUUID("Actor");
-        if(server.getPlayerList().getPlayer(id)==null)verify(id,null,book);
+        if(failed||slips.isEmpty())return;
+        // Count distinct offline senders, not their outstanding receipts.
+        // Retry at most one file per world save, including LAN guests.
+        var offline=new ArrayList<UUID>();
+        for(var id:heads.keySet())if(!Objects.equals(heads.get(id),confirmed.get(id))&&!disputed.contains(id)&&
+            server.getPlayerList().getPlayer(id)==null&&BookIO.separateFile(server,id))offline.add(id);
+        if(!offline.isEmpty())verify(offline.get(Math.floorMod(nextReceipt++,offline.size())),null,book);
     }
     private void verify(UUID actor,ServerPlayer p,TradeBook book){
         if(!heads.containsKey(actor)||disputed.contains(actor)||Objects.equals(heads.get(actor),confirmed.get(actor)))return;
