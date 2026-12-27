@@ -111,7 +111,7 @@ final class Audience {
             for(var n:f.sim.realms[h].peers.members)if(f.sim.fief(n.id)==null){
                 // The public Northwind starter has open terrain at the royal seat.
                 var p=site.districts()?court.offset(site.dx((i%3-1)*3,i/3*3),0,site.dz((i%3-1)*3,i/3*3)):
-                    site.at((i%3-1)*3,1,(h==0?0:site.approach()-9)+i/3*3);
+                    site.at((i%3-1)*3,1,(site.house()==0?0:site.approach()-9)+i/3*3);
                 invite(n,0,p,site.house()==0);i++;
             }
         }

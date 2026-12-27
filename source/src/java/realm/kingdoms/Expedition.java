@@ -183,6 +183,7 @@ public final class Expedition {
         if((from.kind==Kind.DEPOT||to.kind==Kind.DEPOT)&&duty!=Duty.ESCORT)return q.reject(Result.INVALID);
         if((duty==Duty.SIEGE||duty==Duty.RAID)&&!fight)return q.reject(Result.RIGHTS);
         if(duty==Duty.SIEGE){
+            if(to.kind==Kind.CAPITAL&&to.key==0)q.opposition=Integer.bitCount(m.rallyPosts(to.owner));
             if(to.owner<=0||to.kind!=Kind.CAPITAL&&to.kind!=Kind.STANDARD&&(to.kind!=Kind.TOWN||!m.besiegeable(m.town(to.key))))
                 return q.reject(Result.PROTECTED);
             var pair=m.diplomacy.pair(0,to.owner);
@@ -619,6 +620,8 @@ public final class Expedition {
     }
     private void fight(Expanse m,Battle b){
         if(observed>=m.turn||b!=null&&b.lastWitness>=m.turn||fightingAtFlag(m))return;
+        if(duty==Duty.SIEGE&&goal.kind==Kind.CAPITAL&&goal.key==0)
+            opposition=Integer.bitCount(m.rallyPosts(goal.owner));
         int enemy=b==null?opposition:b.remaining(1);
         if(enemy<=0||ready()==0)return;
         int power=0;

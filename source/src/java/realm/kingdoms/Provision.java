@@ -357,8 +357,15 @@ public final class Provision {
             !h.getInventory().canAddItem(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.BREAD)))return false;
         if(h.guard()&&(f.field.away(h)||f.field.detached(h.slot)||h.slot<0&&!h.resident()))return false;
         var home=w.court.map.home(h);
-        if(home==null||home.house()!=h.house()||!w.court.map.inSettlement(home.key(),h)||
-            w.court.response.sealed(home.key())||w.court.response.unsafe(h.blockPosition()))return false;
+        if(home==null||home.house()!=h.house()||w.court.response.sealed(home.key())||
+            w.court.response.unsafe(h.blockPosition()))return false;
+        if(home.key()==0&&!w.marked&&h.house()>0&&h.house()<8&&f.sim.controlsHome(h.house())&&
+            f.sim.capital(h.house())==0&&home.distance(h.getBlockX(),h.getBlockZ())<=28){
+            var r=f.sim.realms[h.house()];
+            if(r.grain<=PublicDock.FLOOR||!r.issue(1,0,0,Life.name(h)+" 驻地领餐"))return false;
+            f.changed();return true;
+        }
+        if(!w.court.map.inSettlement(home.key(),h))return false;
         var owner=owner(f,home.key());
         if(owner==null)return false;
         if(home.key()>=Justice.FRONTIER){

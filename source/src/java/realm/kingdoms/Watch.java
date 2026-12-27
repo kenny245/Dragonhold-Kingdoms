@@ -329,7 +329,10 @@ public final class Watch {
             }
         }
         for(Site place:chart.sites){
-            if(place.house()==0)continue;
+            if(place.house()==0){
+                if(frontier!=null&&!marked)frontier.capitals.rally(place);
+                continue;
+            }
             var center=place.at(0,-1,0);
             if(!nearby(center,place.districts()?place.envelope()+125:119)||!landmarks.inspect(place).valid())continue;
             court.map.discover(place);

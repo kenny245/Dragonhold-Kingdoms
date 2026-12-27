@@ -101,5 +101,28 @@ final class TerritoryChecks {
             ok(n==5,"partial guard posts, current ruler "+owner+" count "+n);
         }
         System.out.println("CHECK five partial outpost slots follow both exchanged colours");
+        var seat=watch.chart.sites.get(0);
+        var guest=new net.minecraftforge.common.util.FakePlayer(w,new com.mojang.authlib.GameProfile(new UUID(15,88),"Scout"));
+        var at=seat.waypoint();
+        for(int x=-19;x<=19;x++)for(int z=-19;z<=19;z++)w.setBlock(at.offset(x,0,z),Blocks.GRASS_BLOCK.defaultBlockState(),Masonry.FLAGS);
+        guest.moveTo(seat.x()+.5,66,seat.z()+.5,0,0);w.addNewPlayer(guest);
+        try{
+            var r=m.realms[3];
+            ok(m.diplomacy.declare(m,m.diplomacy.preview(m,3))==Diplomacy.Result.OK,"war");
+            int men=r.men,food=r.grain;
+            for(int i=0;i<3;i++){watch.postBudget=3;f.capitals.rally(seat);}
+            ok(f.capitals.strength(3)==Army.PALACE&&watch.active.size()==Army.PALACE&&
+                watch.active.values().stream().allMatch(h->h.house()==3&&h.slot>=0&&h.slot<Army.PALACE),
+                "real reserve posts "+watch.active.size());
+            ok(Provision.dutyRation(watch,watch.active.get(0))&&r.grain==food-1,"one real ration");
+            f.capitals.loss(3,0);f.capitals.loss(3,0);
+            ok(m.postDown(3,0)&&r.men==men-1&&f.capitals.strength(3)==Army.PALACE-1,"one loss");
+            r.men=2;
+            ok(f.capitals.strength(3)==2,"personnel cap");
+            System.out.println("CHECK wilderness defence: eight real seats, bounded roster, paid rations, single casualty");
+        }finally{
+            w.removePlayerImmediately(guest,net.minecraft.world.entity.Entity.RemovalReason.DISCARDED);
+            watch.active.values().forEach(Human::discard);
+        }
     }
 }

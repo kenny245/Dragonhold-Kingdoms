@@ -247,12 +247,27 @@ public final class Expanse {
         };
         announcements.add(new Bulletin(h,code,-1,t==null?"":t.name));
     }
+    // Eight possible places at the unbuilt seat, staffed from the same
+    // remaining strength as the strategic defence. No second pool of men.
+    int rallyPosts(int h){
+        if(h<=0||h>=8||capital(h)!=0||!controlsHome(h))return 0;
+        int men=realms[h].men-army.mobilized(h);
+        for(var b:wars)if(b.marchId==0&&b.attacker==h)men-=b.remaining(0);
+        int slots=(1<<Army.PALACE)-1;
+        slots&=~realms[h].fallenPosts;
+        while(slots!=0&&Integer.bitCount(slots)>men)slots^=Integer.highestOneBit(slots);
+        return slots;
+    }
     boolean postDown(int h,int post){
         return h>0&&h<8&&post>=0&&post/20==capital(h)&&diplomacy.declared(h)&&
             (realms[h].fallenPosts&(1<<(post%20)))!=0;
     }
     boolean losePost(int h,int post){
         if(h<=0||h>=8||post<0||post/20!=capital(h)||!controlsHome(h)||!diplomacy.declared(h)||postDown(h,post))return false;
+        if(capital(h)==0){
+            if(post>=Army.PALACE||realms[h].men==0)return false;
+            debit(realms[h],1);
+        }
         realms[h].fallenPosts|=1<<(post%20);return true;
     }
     boolean captureCapital(int h){

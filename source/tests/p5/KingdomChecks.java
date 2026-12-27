@@ -118,6 +118,22 @@ public final class KingdomChecks {
     }
     static void siege(){
         for(int h=1;h<=7;h++){
+            var m=realm(h,Government.FEUDAL);m.continent=true;declare(m,h);
+            var from=new Point(Kind.CAPITAL,m.capital(0),0,0,2100,70,0,"Palace");
+            var to=new Point(Kind.CAPITAL,0,h,0,0,70,0,"Rally ground");
+            var g=m.army.enlist(new UUID(150,h),60*h,1,2100,70,0,24);
+            m.army.arrange(g,1,false);
+            var q=Expedition.quote(m,new UUID(151,h),Duty.SIEGE,from,to,null,List.of(g),g.post,false,false,true,12,25,0,0);
+            ok(q.result==Result.READY&&q.opposition==Army.PALACE,"rally strength, not a vacant flag");
+            var column=Expedition.launch(m,q);ok(column!=null&&column.depart(m),"single attacker");
+            for(int i=0;i<65;i++){
+                m.turn++;Expedition.advance(m,true);m.reconcile(true);
+                if(i==3)m=reload(m);
+            }
+            ok(m.controlsHome(h)&&m.army.reports.stream().noneMatch(e->e.result==Result.VICTORY),"no undefended swap "+h);
+            reload(m);
+        }
+        for(int h=1;h<=7;h++){
             var m=new Expanse();declare(m,h);
             var from=new Point(Kind.CAPITAL,0,0,0,0,70,0,"Royal seat");
             var to=new Point(Kind.CAPITAL,h*3,h,0,240,70,0,"Capital");
