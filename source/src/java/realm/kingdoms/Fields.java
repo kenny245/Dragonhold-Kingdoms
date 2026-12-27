@@ -164,7 +164,30 @@ final class Fields {
         if(b.crop==BERRY)return s.getValue(SweetBerryBushBlock.AGE)==3;
         return true;
     }
+    // The former farmers may not work while the royal depots are sealed.
+    // On a cold occupation the ordinary worker therefore never indexes the
+    // district. Consult loaded crop sections only, once per unmapped plot.
+    private void occupied(Frontier f,Site site){
+        int radius=site.envelope();
+        var source=f.world.getChunkSource();
+        for(int x=(site.x()-radius)>>4;x<=(site.x()+radius)>>4;x++)
+            for(int z=(site.z()-radius)>>4;z<=(site.z()+radius)>>4;z++){
+                var chunk=source.getChunkNow(x,z);
+                if(chunk==null||mapped.contains(BlockPos.asLong(x,site.key(),z)))continue;
+                for(var section:chunk.getSections())if(!section.hasOnlyAir()&&section.maybeHas(s->s.getBlock() instanceof CropBlock)){
+                    district(site,new BlockPos(x*16,site.y(),z*16));
+                    break;
+                }
+            }
+    }
     boolean cultivated(Frontier f,int site){
+        if(hasCrops(f,site))return true;
+        if(site<=0||!Expanse.permanent(site)||f.sim.ownerOf(site)==f.sim.original(site/3))return false;
+        int count=beds.size();
+        for(var place:f.watch.chart.sites)if(place.key()==site){occupied(f,place);break;}
+        return count!=beds.size()&&hasCrops(f,site);
+    }
+    private boolean hasCrops(Frontier f,int site){
         // A blueprint is not evidence that a plot still exists. Check only
         // resident chunks or the saved survey of an unloaded district.
         for(var bed:plots.getOrDefault(site,List.of()))if(seed(bed.crop)!=0&&Watch.loaded(f.world,bed.at,0)&&

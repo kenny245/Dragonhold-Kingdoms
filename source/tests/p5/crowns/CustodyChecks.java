@@ -146,7 +146,8 @@ final class CustodyChecks {
                 var s=new Site(h,k,2100*h,64,400*k,0,2,true);
                 sites.add(s);hubs.add(new Survey.Hub(h,s.x(),s.z(),s.envelope(),k));
             }
-            watch.chart.sites=List.copyOf(sites);
+            var keep=new Site(1,2,2100,64,800,1,2,true);
+            sites.add(keep);watch.chart.sites=List.copyOf(sites);
             var data=new Ledger();var m=data.sim;m.continent=true;m.found(new Expanse.Founding(0,0,1,0,1,1));
             var f=watch.frontier=new Frontier(watch,w,data);
             var c=watch.court;c.map.sites.clear();c.map.registerSites();
@@ -184,20 +185,34 @@ final class CustodyChecks {
             ok(dock.emergency(3)==1&&dock.emergency(3)==0&&donor.grain==have-1,"one ration per watch");
             donor.issue(donor.grain-PublicDock.FLOOR,0,0,"emergency floor");
             ok(new PublicDock(donor,5,8,false,donor).emergency(2)==0,"no imaginary bread");
-            ok(m.militaryTitle(3,1,2),"occupied capital");c.map.refresh();
             var original=m.realms[1].warehouse;
-            var roof=original.find(new BlockPos(2100,64,1).asLong());
-            var field=new BlockPos(2103,64,1);w.getChunkAt(field);
-            w.setBlock(field.below(),net.minecraft.world.level.block.Blocks.FARMLAND.defaultBlockState(),Masonry.FLAGS);
-            w.setBlock(field,net.minecraft.world.level.block.Blocks.WHEAT.defaultBlockState(),Masonry.FLAGS);
-            data.harvest.fields.add(3,field,WHEAT);
+            var depot=original.add(5,keep.at(0,1,0).asLong());
+            ok(m.militaryTitle(5,1,2),"occupied keep");c.map.refresh();
+            // A real rotated blueprint crop. The original farmer has never
+            // visited this district and there is no archived survey to reopen.
+            var plan=Blueprint.forSite(keep);var col=plan.column(-20,15);
+            var field=keep.at(-20,1,15);w.getChunkAt(field);
+            boolean planted=false;
+            for(int i=0;i<col.states.length;i++){
+                var state=plan.palette[col.states[i]];
+                if(col.heights[i]==1&&state.getBlock() instanceof net.minecraft.world.level.block.CropBlock){
+                    w.setBlock(field.below(),net.minecraft.world.level.block.Blocks.FARMLAND.defaultBlockState(),Masonry.FLAGS);
+                    w.setBlock(field,state,Masonry.FLAGS);planted=true;
+                }
+            }
+            ok(planted&&data.harvest.fields.get(field)==null&&data.harvest.land.pages.isEmpty(),"cold occupied district");
+            int loaded=w.getChunkSource().getLoadedChunksCount();
             donor.warehouse.mills.add(new BlockPos(4200,64,1).asLong());
             original.mills.add(new BlockPos(2100,64,401).asLong());
-            var capacity=LocalEconomy.capacity(f,3,donor,null);
-            ok(capacity.farms()==1&&capacity.mills()==0,"local field, no borrowed mill");
+            var capacity=LocalEconomy.capacity(f,5,donor,null);
+            ok(capacity.farms()==1&&capacity.mills()==0&&data.harvest.fields.get(field)!=null,
+                "index loaded occupation without a grant "+capacity);
             original.mills.add(field.east().asLong());
-            ok(LocalEconomy.capacity(f,3,donor,null).mills()==1&&roof.seized&&!original.isMillBay(roof),
+            ok(LocalEconomy.capacity(f,5,donor,null).mills()==1&&depot.seized&&!original.isMillBay(depot),
                 "public dock stays closed to milling deliveries");
+            w.setBlock(field.below(),net.minecraft.world.level.block.Blocks.DIRT.defaultBlockState(),Masonry.FLAGS);
+            ok(LocalEconomy.capacity(f,5,donor,null).farms()==0&&w.getChunkSource().getLoadedChunksCount()==loaded,
+                "no crop after removal, no chunk load");
             System.out.println("CHECK 20 days of occupied household shifts, sealed original stock, local fields and mill, bounded real relief");
         }finally{live.set(null,previous);watch.chart.sites=prior;w.setDayTime(time);}
     }
