@@ -94,7 +94,7 @@ public final class ForgeCheck {
         ok(f.deposits.recover(p),"deposits ready");
         var file=p.getServer().getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT).resolve("playerdata").resolve(p.getUUID()+".dat");
         Files.createDirectories(file.getParent());
-        if(phase.equals("estateWriteV1")){
+        if(phase.equals("estateWriteV1")||phase.equals("estateWriteV1Split")){
             ok(m.edition==24&&a.count(1)==80,"v1 opening balance");
             var dir=BookIO.directory(w);
             f.changed();w.getDataStorage().save();
@@ -107,11 +107,27 @@ public final class ForgeCheck {
             move.clicked(9,1,ClickType.PICKUP,p);move.clicked(54,0,ClickType.PICKUP,p);
             ok(p.getInventory().countItem(Items.BREAD)==24&&a.count(1)==88,"v1 food withdrawal");
             move.clicked(54,0,ClickType.QUICK_MOVE,p);
-            move.clicked(1,0,ClickType.QUICK_MOVE,p);move.clicked(2,0,ClickType.QUICK_MOVE,p);move.removed(p);
-            ok(a.count(1)==112&&a.count(2)==34&&a.count(3)==0&&p.getInventory().countItem(Items.OAK_LOG)==64&&
-                p.getInventory().countItem(Items.COBBLESTONE)==45,"v1 timber and rock withdrawals");
+            if(phase.equals("estateWriteV1Split")){
+                // Draw half of each displayed stack and put half of that back.
+                // The player, local store and civil reserve all keep a nonzero share.
+                move.clicked(1,1,ClickType.PICKUP,p);move.clicked(54,0,ClickType.PICKUP,p);
+                move.clicked(2,1,ClickType.PICKUP,p);move.clicked(55,0,ClickType.PICKUP,p);
+                ok(a.count(2)==66&&a.count(3)==22,"v1 unallocated principal");
+                move.clicked(54,1,ClickType.PICKUP,p);move.clicked(10,0,ClickType.PICKUP,p);
+                move.clicked(55,1,ClickType.PICKUP,p);move.clicked(2,0,ClickType.PICKUP,p);
+                ok(move.getCarried().isEmpty(),"no split stack on cursor");
+                move.removed(p);
+                ok(a.count(2)==82&&a.count(3)==34&&p.getInventory().countItem(Items.OAK_LOG)==16&&
+                    p.getInventory().countItem(Items.COBBLESTONE)==11,"v1 signed timber and rock returns");
+                System.out.println("CHECK 1.3.10 timber 98-32+16, rock 45-23+12");
+            }else{
+                move.clicked(1,0,ClickType.QUICK_MOVE,p);move.clicked(2,0,ClickType.QUICK_MOVE,p);move.removed(p);
+                ok(a.count(2)==34&&a.count(3)==0&&p.getInventory().countItem(Items.OAK_LOG)==64&&
+                    p.getInventory().countItem(Items.COBBLESTONE)==45,"v1 timber and rock withdrawals");
+                System.out.println("CHECK 1.3.10 signed 32 into 80, withdrew and returned 24 bread, withdrew 64 timber and 45 stone");
+            }
+            ok(a.count(1)==112,"v1 bread balance");
             net.minecraft.nbt.NbtIo.writeCompressed(p.saveWithoutId(new net.minecraft.nbt.CompoundTag()),file.toFile());
-            System.out.println("CHECK 1.3.10 signed 32 into 80, withdrew and returned 24 bread, withdrew 64 timber and 45 stone");
             return;
         }
         var secure=control.warehouse.add(0,pos.east(5).asLong());

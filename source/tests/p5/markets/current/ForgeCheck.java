@@ -127,23 +127,33 @@ public final class ForgeCheck {
             System.out.println("CHECK confirmed v2 recovery: 9 iron returned, 24 bread withdrawn, 8 still local, 80 civil");
             return;
         }
-        if(phase.equals("estateV1")){
+        if(phase.equals("estateV1")||phase.equals("estateV1Split")){
+            boolean split=phase.equals("estateV1Split");
+            var journal=net.minecraft.nbt.NbtIo.readCompressed(directory.resolve("dragonkingdoms_depot.dat").toFile());
+            ok(journal.getInt("Edition")==1,"legacy public transfer format");
             ok(addr!=null&&addr.house()==0&&addr.count(1)==32&&r.physical(1)==112&&r.warehouse.civil(r,1)==80,
                "v1 principal replay separates the signed deposit from the treasury");
             var actor=new net.minecraftforge.common.util.FakePlayer(w,new com.mojang.authlib.GameProfile(new UUID(140,79),"LegacyHolder"));
             actor.load(net.minecraft.nbt.NbtIo.readCompressed(JournalChecks.file(actor).toFile()));
             w.addNewPlayer(actor);
+            int carriedWood=split?16:64,carriedRock=split?11:45;
+            int storedWood=split?16:0,storedRock=split?12:0;
+            int civilWood=split?66:34,civilRock=split?22:0;
             ok(f.deposits.recover(actor)&&actor.getInventory().countItem(Items.BREAD)==0&&
-                actor.getInventory().countItem(Items.OAK_LOG)==64&&actor.getInventory().countItem(Items.COBBLESTONE)==45&&
-                r.physical(2)==34&&r.physical(3)==0,"v1 base goods recovered once");
-            ok(addr.count(2)==0&&addr.count(3)==0&&r.warehouse.civil(r,2)==34&&r.warehouse.civil(r,3)==0,
-                "v1 timber and stone do not reappear in the principal bay");
-            System.out.println("CHECK v1 timber local=0 civil=34 in bag=64, rock local=0 civil=0 in bag=45");
+                actor.getInventory().countItem(Items.OAK_LOG)==carriedWood&&actor.getInventory().countItem(Items.COBBLESTONE)==carriedRock&&
+                r.physical(2)+carriedWood==98&&r.physical(3)+carriedRock==45,"v1 base goods recovered once");
+            ok(addr.count(2)==storedWood&&addr.count(3)==storedRock&&r.warehouse.civil(r,2)==civilWood&&
+                r.warehouse.civil(r,3)==civilRock,"separate signed returns from the national remainder");
             f.changed();w.getDataStorage().save();f.deposits.saved(actor);
             ok(f.deposits.outstanding()==0&&!f.deposits.blocked(),"v1 settled");
             var restored=Ledger.read(f.ledger.save(new net.minecraft.nbt.CompoundTag())).sim.realms[1];
-            ok(restored.warehouse.available(restored,restored.warehouse.find(pos.asLong()),1)==32&&
-                restored.warehouse.civil(restored,1)==80,"signed allocation survives restart");
+            var wh=restored.warehouse;var bay=wh.find(pos.asLong());
+            ok(wh.available(restored,bay,1)==32&&wh.civil(restored,1)==80&&
+                wh.available(restored,bay,2)==storedWood&&wh.civil(restored,2)==civilWood&&
+                wh.available(restored,bay,3)==storedRock&&wh.civil(restored,3)==civilRock&&
+                restored.physical(2)+carriedWood==98&&restored.physical(3)+carriedRock==45,"signed allocations survive reload");
+            System.out.println("CHECK v1 timber local="+storedWood+" civil="+civilWood+" in bag="+carriedWood+
+                ", rock local="+storedRock+" civil="+civilRock+" in bag="+carriedRock+" after reload");
             System.out.println("CHECK v1 interrupted deposit retains 32 local and 80 civil bread, no duplicate");
             return;
         }

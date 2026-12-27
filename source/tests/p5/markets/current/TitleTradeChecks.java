@@ -132,7 +132,7 @@ final class TitleTradeChecks {
         var receipt=new TradeBook.Receipt(book.next(),book.clock,b.site,0,b.owner,b.origin,line.id(),1,item.lot(),7,0,before,before-1);
         var ticket=book.ticket(actor,tray,receipt,shelf,null,null,null);
         ok(book.saveOrders(),"visit checkpoint");
-        var branch=book.file.resolveSibling("interrupted-visit-"+a.site+".dat");
+        var branch=java.nio.file.Files.createTempDirectory(book.file.getParent(),"interrupted-visit-").resolve("book.dat");
         java.nio.file.Files.copy(book.file,branch);
         var held=new TradeBook(branch);var pending=held.network.visits.get(a.site);
         ok(!held.failed&&pending!=null,"unpaid branch");
@@ -142,7 +142,7 @@ final class TitleTradeChecks {
         ok(desk.cash==7&&desk.count(item.item())==item.lot(),"cash and remainder waiting");
         if(dead){trip.health=0;pending.trip.health=0;}
         field.occupier=dead?4:-1;
-        ok(court.map.refresh()&&visit.returning&&(!dead||a.merchant==null),"visitor stranded after title change dead="+dead);
+        ok(court.map.refresh()&&visit.returning&&Objects.equals(a.merchant,dead?null:original),"visitor stranded after title change dead="+dead);
         net.close(stock,visit,book.clock);
         ok(copper(book)==coins+7&&buyer.cash==paid+7&&new Tray(actor).total()==93&&desk.cash==0&&desk.goods.isEmpty()&&
             seller.count(item.item())+buyer.count(item.item())+actor.getInventory().countItem(Items.GOLD_INGOT)==total,
@@ -157,15 +157,21 @@ final class TitleTradeChecks {
         court.world.removePlayerImmediately(actor,Entity.RemovalReason.DISCARDED);
         var copy=new TradeBook(court.world);
         ok(!copy.failed&&copy.network.visits.get(a.site).returning&&
-            (!dead||copy.network.towns.get(a.site).merchant==null),"pending return survives restart");
+            Objects.equals(copy.network.towns.get(a.site).merchant,dead?null:original),"pending return survives restart");
         book.clock=visit.home;net.returnHome(stock,visit);
         if(dead){
             // The preceding writer could have stored a dead UUID on the way home.
             var past=copy.network;var oldSource=past.towns.get(a.site);oldSource.merchant=original;
             var oldTrip=past.visits.get(a.site);copy.clock=oldTrip.home;
             past.returnHome(copy.stock,oldTrip);
-            ok(oldSource.merchant==null&&past.depart(copy.stock,new TradeNetwork.Route(oldSource,past.towns.get(b.site),
-                item,1,5,0,1,a.distance(b)),copy.clock)!=null&&!original.equals(oldSource.merchant),"old dead return replaced");
+            ok(oldSource.merchant==null,"old dead return retired");
+            var next=past.depart(copy.stock,new TradeNetwork.Route(oldSource,past.towns.get(b.site),item,1,5,0,1,a.distance(b)),copy.clock);
+            ok(next!=null&&oldSource.merchant!=null&&!original.equals(oldSource.merchant),"old dead return replaced");
+            copy.clock=next.due;
+            ok(past.advance(copy.stock,next,copy.clock,true),"next merchant arrived");
+            past.present(copy.stock,next,copy.clock);
+            ok(past.visits.containsKey(a.site)&&!copy.stock.traders.containsKey(original)&&
+                oldSource.merchant.equals(copy.stock.destination(original)),"new factor holds the former post");
             var repeat=net.depart(stock,route,book.clock);
             ok(repeat!=null&&a.merchant!=null&&!original.equals(a.merchant),"replace the dead factor");
         }

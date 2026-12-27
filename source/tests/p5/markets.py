@@ -94,6 +94,8 @@ def test(delight=None,old=None,prior=None,baseline=None,layouts=False,release=No
                 if tag=='1310':
                     first=work/'captured-v1';first.mkdir()
                     launch('estateWriteV1',first)
+                    split=work/'captured-v1-split';split.mkdir()
+                    launch('estateWriteV1Split',split)
                 if tag=='140release':
                     estate=work/'captured';estate.mkdir()
                     launch('estateWrite',estate)
@@ -108,9 +110,10 @@ def test(delight=None,old=None,prior=None,baseline=None,layouts=False,release=No
             upgrades.append((tag,after))
         compile_suite('current')
         if prior:
-            data=first/'court/data'
-            shutil.copyfile(data/'before-last-deposit.dat',data/'dragonkingdoms_frontier.dat')
-            launch('estateV1',first)
+            for name,trial in [('estateV1',first),('estateV1Split',split)]:
+                data=trial/'court/data'
+                shutil.copyfile(data/'before-last-deposit.dat',data/'dragonkingdoms_frontier.dat')
+                launch(name,trial)
         if release:
             data=confirmed/'court/data'
             shutil.copyfile(data/'pending.dat',data/'dragonkingdoms_frontier.dat')
