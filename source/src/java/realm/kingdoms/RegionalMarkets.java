@@ -74,7 +74,7 @@ final class RegionalMarkets {
         return counts;
     }
     private static void publicCounts(Expanse.Stores owner,Town town,Map<String,Integer> counts,Frontier f){
-        for(var bay:owner.warehouse.bays)if(!bay.broken&&bay.site==town.site&&!f.deposits.held(bay.at)){
+        for(var bay:owner.warehouse.bays)if(!bay.closed()&&bay.site==town.site&&!f.deposits.held(bay.at)){
             for(int slot:Warehouse.BAYS){
                 var p=BY_SLOT.get(slot);if(p==null)continue;
                 int n=owner.warehouse.available(owner,bay,slot);

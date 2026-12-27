@@ -195,6 +195,11 @@ final class CounterMarket {
         if(access!=OK)return new Result(access,null);
         var ready=book.recover(p,court);
         if(ready!=OK)return new Result(ready,null);
+        var district=book.network.towns.get(counter.site());
+        if(district!=null&&district.owner!=counter.owner()){
+            MarketSupply.titles(court.map,book);
+            if(book.failed)return new Result(FROZEN,null);
+        }
         var keeperId=counter.merchant().getUUID();
         TradeNetwork.Wagon freight=null;
         if(counter.merchant() instanceof Human carrier&&carrier.freight!=0){

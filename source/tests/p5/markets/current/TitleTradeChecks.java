@@ -39,7 +39,12 @@ final class TitleTradeChecks {
         var parcel=stall.crate;ok(stall.cash==price-parcel.paid(),"escrow");
         long total=copper(book);
         ok(m.diplomacy.declare(m,m.diplomacy.preview(m,1))==Diplomacy.Result.OK&&m.militaryTitle(4,1,0),"captured");
+        long turn=book.stock.guild.lastRun;
         c.map.refresh();
+        checkOwners(book,all,0);
+        ok(stall.crate==null&&pool.count(line.item())==units&&copper(book)==total&&book.stock.guild.lastRun==turn,
+            "the entire market moves before a click or a new watch");
+        checkOwners(new TradeBook(w),all,0);
         for(int i=0;i<40;i++){
             m.turn++;MarketSupply.step(c,book);
             ok(!book.failed&&copper(book)==total,"money and escrow "+i);
@@ -54,8 +59,10 @@ final class TitleTradeChecks {
         checkOwners(book,all,0);
         var menu=sale.view();
         var request=new TradeView.Request(menu.session(),menu.token(),0,1);
-        var tray=new Tray(p);long next=book.next(),revision=book.stock.revision();
+        var tray=new Tray(p);long next=book.next();
         ok(m.militaryTitle(4,0,1),"counterattack");c.map.refresh();
+        checkOwners(book,all,1);
+        long revision=book.stock.revision();
         var expired=cm.act(p,request,Counters.personal(c,first));
         ok(expired.status()==TradeStatus.EMBARGO&&expired.view()==null&&tray.matches(p)&&
             book.next()==next&&book.stock.revision()==revision,"pre-capture quote cannot settle");
@@ -88,7 +95,7 @@ final class TitleTradeChecks {
         ok(MarketWorks.improve(f,place,4,6,work)&&!MarketWorks.improve(f,place,4,6,work)&&
             source.wood==timber-1&&source.grain==bread-1&&depot.raw(26)==0&&depot.raw(19)==0,"civil funds paid once");
         System.out.println("CHECK inherited works use restricted grain and wood once and require real wool and iron");
-        System.out.println("CHECK four shop licences, prepaid return, actual desks, unopened tenants, recapture, stale quote and embargo");
+        System.out.println("CHECK four shop licences before clock advance, prepaid return, actual desks, unopened tenants, recapture, stale quote and embargo");
     }
     private static void checkOwners(TradeBook book,List<Human> keepers,int owner){
         var town=book.network.towns.get(4);

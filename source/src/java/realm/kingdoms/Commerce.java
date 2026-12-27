@@ -58,7 +58,11 @@ final class Commerce {
     private static CounterMarket current;
     static TradeBook existing(ServerLevel world){return current!=null&&current.world==world?current.book:null;}
     static CounterMarket market(ServerLevel world){
-        if(current==null||current.world!=world)current=new CounterMarket(world);
+        if(current==null||current.world!=world){
+            current=new CounterMarket(world);
+            var court=Watch.court(world);
+            if(court!=null)MarketSupply.titles(court.map,current.book);
+        }
         return current;
     }
     static void suspend(Human seller){

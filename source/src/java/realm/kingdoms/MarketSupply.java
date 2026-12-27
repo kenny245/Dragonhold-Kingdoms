@@ -13,8 +13,8 @@ final class MarketSupply {
     static void licence(TradeBook book,Commerce.Counter counter){
         var person=counter.merchant() instanceof Human h?h.person:null;
         var shop=book.stock.traders.get(counter.merchant().getUUID());
-        if(shop.stall!=counter.stall()){shop.stall=counter.stall();book.stock.changed();}
         if(disputed(book,counter.merchant().getUUID(),shop))return;
+        if(shop.stall!=counter.stall()){shop.stall=counter.stall();book.stock.changed();}
         recall(book.stock,shop,counter.owner());
         book.stock.guild.licence(shop,counter.owner(),counter.services(),
             person==null?null:person.first,person==null?null:person.second);
@@ -23,6 +23,32 @@ final class MarketSupply {
     // cargo to the old parties before changing the licence, even on a direct visit.
     private static void recall(Stockroom stock,Shop shop,int ruler){
         if(shop.crate!=null&&shop.crate.buyer()!=ruler)stock.guild.arrive(shop,false,true);
+    }
+    private static boolean align(TradeBook book,UUID id,Shop shop,Justice.Place place){
+        if(shop.post.startsWith("caravan/"))return false;
+        if(place!=null&&(place.house()!=shop.owner||shop.crate!=null&&place.house()!=shop.crate.buyer())){
+            if(disputed(book,id,shop))return false;
+            recall(book.stock,shop,place.house());
+            book.stock.guild.licence(shop,place.house(),shop.services,null,null);
+        }
+        return true;
+    }
+    // Match the whole existing market at the moment the civil register changes,
+    // before the first new quote. No founding grant, production or clock advance.
+    static void titles(Territory map,TradeBook book){
+        if(book==null||book.failed||book.prepared!=null||map.watch.frontier==null)return;
+        var stock=book.stock;long before=stock.revision();
+        for(var entry:stock.traders.entrySet()){
+            var shop=entry.getValue();
+            align(book,entry.getKey(),shop,map.sites.get(shop.site));
+        }
+        for(var town:book.network.towns.values()){
+            var place=map.sites.get(town.site);
+            if(place==null||place.house()<0||place.house()>7)continue;
+            if(town.owner!=place.house()){town.owner=place.house();stock.changed();}
+            town.merchantRepublic=map.watch.frontier.sim.realms[town.owner].government==Expanse.Government.MERCHANT_REPUBLIC;
+        }
+        if(stock.revision()!=before)book.saveOrders();
     }
     static boolean work(Watch w,Human h){
         if(h.person==null||h.isBaby()||h.guard()||!h.resident()||!h.person.current(h.ticket))return false;
@@ -148,14 +174,8 @@ final class MarketSupply {
         for(int h=0;h<wagons.length;h++)guild.collect(h,taxRoute(c,h));
         for(var entry:stock.traders.entrySet()){
             var shop=entry.getValue();
-            if(shop.post.startsWith("caravan/"))continue;
             var town=c.map.sites.get(shop.site);var id=entry.getKey();
-            if(town!=null&&(town.house()!=shop.owner||shop.crate!=null&&town.house()!=shop.crate.buyer())){
-                if(disputed(book,id,shop))continue;
-                recall(stock,shop,town.house());
-                // Neither reopen the post nor pay a second business grant.
-                guild.licence(shop,town.house(),shop.services,null,null);
-            }
+            if(!align(book,id,shop,town))continue;
             var crate=shop.crate;
             if(crate==null)continue;
             var person=c.watch.book.people.get(id);

@@ -63,7 +63,10 @@ final class Territory {
             radii.put(id,42);
             if(t.surveyed&&t.made>=1)established.add(id);
         }
-        if(changed)watch.frontier.dominion.refresh();
+        if(changed){
+            watch.frontier.dominion.refresh();
+            MarketSupply.titles(this,Commerce.existing(watch.world));
+        }
         return changed;
     }
     void discover(Site a){established.add(a.key());}
