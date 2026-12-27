@@ -12,6 +12,7 @@ public final class StoresChecks {
         pinned();
         seal();
         deposits();
+        assignments();
         succession();
         autoRouting();
         var s=new Expanse.Stores();
@@ -67,6 +68,27 @@ public final class StoresChecks {
             for(var p:r.warehouse.inbox)totals[p.kind()]+=p.count();
         }
         return totals;
+    }
+    private static void assignments(){
+        var gson=new Gson();
+        for(int lost:new int[]{3,4}){
+            var m=new Expanse();m.continent=true;var r=m.realms[1];var stock=r.warehouse;
+            int food=r.grain;
+            stock.add(3,3100);var local=stock.add(4,4100);
+            check(stock.put(r,local,Warehouse.BREAD,120,"village delivery")==120);
+            check(m.transfer(lost,1,2));
+            m=gson.fromJson(gson.toJson(m),Expanse.class);m.validate();
+            check(m.diplomacy.declare(m,m.diplomacy.preview(m,1))==Diplomacy.Result.OK);
+            if(lost==3)check(m.diplomacy.declare(m,m.diplomacy.preview(m,2))==Diplomacy.Result.OK);
+            check(m.militaryTitle(3,lost==3?2:1,0)&&m.dead(1));
+            if(lost==4)check(m.transfer(4,2,0));
+            m=gson.fromJson(gson.toJson(m),Expanse.class);m.validate();
+            r=m.realms[1];stock=r.warehouse;local=stock.find(4100);
+            if(stock.available(r,local,Warehouse.BREAD)!=120||stock.civil(r,Warehouse.BREAD)!=food)
+                throw new AssertionError("first lost "+lost+" local="+stock.available(r,local,1)+" civil="+stock.civil(r,1));
+            check(stock.take(r,local,1,120,"receipt",false)==120&&r.physical(1)==food);
+        }
+        System.out.println("Physical allocations survive both occupation orders, restart, dissolution and final withdrawal PASS");
     }
     private static void succession(){
         var gson=new Gson();var donor=new UUID(15,1);

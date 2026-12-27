@@ -341,7 +341,7 @@ final class Ledger extends SavedData {
             if(roster)BookIO.object(j,"id","lostMask","load","salvaged","vitality");
         }
         data.sim=JSON.fromJson(raw,Expanse.class);
-        if(edition<Expanse.CUSTODY_EDITION)data.oldDepots=edition;
+        if(edition<Expanse.EDITION)data.oldDepots=edition;
         data.sim.validate(data.oldDepots==0);
         if(sites!=null&&data.sim.continent)checkSites(sites,data.sim,edition);
         for(var t:data.sim.towns){
@@ -369,18 +369,30 @@ final class Ledger extends SavedData {
     }
     void handover(){
         if(oldDepots==0)return;
-        // Old hand-built depots used the Crown's books even outside its
-        // capital. A signed, completed order proves the physical address.
+        // The shell may have been edited or queued for removal. Require
+        // a signed address with the depot part still built and a live bay.
         var locations=new HashMap<Long,Integer>();
-        for(var o:construction.orders)if(o.kind==Works.Kind.GRANARY&&o.phase==Works.Phase.OPEN&&!o.tampered){
+        for(var o:construction.orders)if(o.kind==Works.Kind.GRANARY&&
+            (o.phase==Works.Phase.OPEN||o.phase==Works.Phase.REMOVING)&&o.cursor==o.plan().parts.size()){
             locations.merge(o.plan().facility.asLong(),o.district(sim),(a,b)->-1);
         }
-        for(var b:sim.realms[0].warehouse.bays){
-            if(b.broken||b.site!=sim.capital(0))continue;
+        var crown=sim.realms[0];var stock=crown.warehouse;
+        var main=stock.primary();
+        for(var b:stock.bays)if(!b.broken){
             int site=locations.getOrDefault(b.at,-1);
-            if(site>=Justice.FRONTIER&&sim.town(site-Justice.FRONTIER)!=null)b.site=site;
+            if(b.site==sim.capital(0)&&site>=Justice.FRONTIER&&sim.town(site-Justice.FRONTIER)!=null)b.site=site;
+            if(b.site>=Justice.FRONTIER){
+                if(b==main)b.separate(crown);
+                else b.branch=true;
+            }
         }
+        var next=stock.primary();
+        if(next!=null&&next!=main)for(int i=Warehouse.BREAD;i<=Warehouse.ROCK;i++)next.bins[i]=0;
+        for(int h=1;h<8;h++)sim.realms[h].warehouse.identifyLegacy(sim);
         sim.finishCustody();
+        // A live kingdom may spend its stock normally after the migration.
+        // No replay evidence may survive to a later war.
+        for(var r:sim.realms)for(var b:r.warehouse.bays)b.replayed=null;
         oldDepots=0;setDirty();
     }
     // A well-formed list may still have lost a complete route or an entire

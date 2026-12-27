@@ -102,12 +102,27 @@ public final class ForgeCheck {
         if(watch.frontier==null)watch.frontier=new Frontier(watch,w);
         var f=watch.frontier;var m=f.sim;var r=m.realms[1];
         boolean reopen=phase.equals("estateReopen");
-        ok(m.edition==30&&m.founding==null&&!Accession.waiting(w)&&m.dead(1)&&r.warehouse.inherited,"permanent handover");
+        ok(m.edition==Expanse.EDITION&&m.founding==null&&!Accession.waiting(w)&&m.dead(1)&&r.warehouse.inherited,"permanent handover");
         if(!reopen)try(var snapshots=Files.list(directory.resolve("dragonkingdoms-recovery"))){
             var match=snapshots.filter(path->path.toString().endsWith(".dat.original")).findFirst().orElseThrow();
             ok(Arrays.equals(original,Files.readAllBytes(match)),"byte-identical original");
         }
         var addr=Granary.at(f,pos);
+        if(phase.equals("estateV1")){
+            ok(addr!=null&&addr.house()==0&&addr.count(1)==32&&r.physical(1)==112&&r.warehouse.civil(r,1)==80,
+               "v1 principal replay separates the signed deposit from the treasury");
+            var actor=new net.minecraftforge.common.util.FakePlayer(w,new com.mojang.authlib.GameProfile(new UUID(140,79),"LegacyHolder"));
+            actor.load(net.minecraft.nbt.NbtIo.readCompressed(JournalChecks.file(actor).toFile()));
+            w.addNewPlayer(actor);
+            ok(f.deposits.recover(actor)&&actor.getInventory().countItem(Items.BREAD)==0,"no v1 duplicate on recovery");
+            f.changed();w.getDataStorage().save();f.deposits.saved(actor);
+            ok(f.deposits.outstanding()==0&&!f.deposits.blocked(),"v1 settled");
+            var restored=Ledger.read(f.ledger.save(new net.minecraft.nbt.CompoundTag())).sim.realms[1];
+            ok(restored.warehouse.available(restored,restored.warehouse.find(pos.asLong()),1)==32&&
+                restored.warehouse.civil(restored,1)==80,"signed allocation survives restart");
+            System.out.println("CHECK v1 interrupted deposit retains 32 local and 80 civil bread, no duplicate");
+            return;
+        }
         ok(addr!=null&&addr.open()&&addr.house()==0&&addr.owner()==r&&addr.count(19)==14&&
             Granary.at(f,pos.east(5)).count(19)==4&&!f.deposits.blocked(),"source stock and surviving branch");
         ok(addr.count(1)==0&&r.physical(1)==(reopen?79:80)&&r.warehouse.civil(r,1)==r.physical(1),

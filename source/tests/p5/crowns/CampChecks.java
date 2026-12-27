@@ -39,22 +39,34 @@ final class CampChecks {
         }
         order.phase=Phase.OPEN;
         var at=order.plan().facility;var a=Granary.at(f,at);
-        ok(a!=null&&a.open()&&a.bay().site==key&&a.count(Warehouse.BREAD)==36,"physical district");
-        // Recreate the address used in a v29 register. No other data is changed.
+        ok(a!=null&&a.open()&&a.bay().site==key&&a.bay().branch&&a.count(Warehouse.BREAD)==0&&
+            a.owner().grain==36&&Provision.retire(f.world,0,at,false),"first outpost is empty and removable");
+        // Old principal held the entire implicit treasury. A changed shell
+        // or removal order cannot erase title evidence for an intact depot.
         f.buildings.book.orders.add(order);f.buildings.book.next=2;
-        a.bay().site=0;f.sim.edition=29;
+        a.bay().branch=false;a.bay().site=0;f.sim.edition=29;
+        for(var phase:new Phase[]{Phase.OPEN,Phase.REMOVING}){
+            order.tampered=phase==Phase.OPEN;order.phase=phase;
+            var restored=Ledger.read(f.ledger.save(new CompoundTag()));
+            var b=restored.sim.realms[0].warehouse.find(at.asLong());
+            ok(b.site==key&&b.branch&&restored.sim.realms[0].grain==36,"signed late order "+phase);
+        }
+        order.phase=Phase.OPEN;
         f=reload(f.watch,f);
         var m=f.sim;
         a=Granary.at(f,at);
-        ok(a!=null&&a.open()&&a.bay().site==key,"old depot repaired against exact construction proof");
+        ok(a!=null&&a.open()&&a.bay().site==key&&a.bay().branch&&a.count(1)==0,"repaired address, no windfall");
+        ok(a.owner().issue(12,0,0,"allocate")&&a.store().put(a.owner(),a.bay(),1,12,"delivered")==12,
+            "twelve loaves from the original 36");
         ok(m.diplomacy.declare(m,m.diplomacy.preview(m,1))==Diplomacy.Result.OK,"war");
         ok(m.militaryTitle(key,0,1)&&a.bay().seized&&Granary.at(f,at)==null,"lost town seals its own branch");
-        ok(!m.realms[0].issue(1,0,0,"sealed")&&!Warehouse.routeKingdom(m,id->false),"no access from capital");
+        ok(m.realms[0].grain==24&&!m.realms[0].issue(25,0,0,"sealed")&&
+            !Warehouse.routeKingdom(m,id->false),"only local stock sealed, 24 at home");
         f=reload(f.watch,f);m=f.sim;
         ok(Granary.at(f,at)==null&&m.militaryTitle(key,1,0)&&m.militaryTitle(0,0,1),"recover outpost then lose capital");
         a=Granary.at(f,at);
-        ok(a!=null&&a.open()&&a.bay().site==key&&a.count(Warehouse.BREAD)==36&&a.owner().grain==36,"only original 36");
-        System.out.println("CHECK completed outpost warehouse, old address, capture, restart, recapture and loss of capital");
+        ok(a!=null&&a.open()&&a.bay().site==key&&a.count(Warehouse.BREAD)==12&&a.owner().grain==36,"twelve at site, 36 in total");
+        System.out.println("CHECK completed outpost warehouse: empty removal, tampered and removing v29 orders, 12 field + 24 home through capture and restart");
     }
     static void run(ServerLevel w)throws Exception{
         var ctor=Watch.class.getDeclaredConstructor(ServerLevel.class);ctor.setAccessible(true);

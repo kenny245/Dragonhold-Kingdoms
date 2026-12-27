@@ -34,7 +34,8 @@ public final class Provision {
             !w.getEntitiesOfClass(LivingEntity.class,new AABB(pos)).isEmpty())return false;
         if(!w.setBlock(pos,Mint.GRANARY.get().defaultBlockState(),3))return false;
         var bay=storage.add(site,pos.asLong());
-        if(!storage.inherited&&f.sim.founding!=null&&owner instanceof Expanse.Realm&&Expanse.permanent(site)&&site%3!=0){
+        if(owner instanceof Expanse.Realm&&site>=Justice.FRONTIER)bay.branch=true;
+        else if(!storage.inherited&&f.sim.founding!=null&&owner instanceof Expanse.Realm&&Expanse.permanent(site)&&site%3!=0){
             var main=storage.primary();
             storage.outstation(owner,bay,main!=null&&main!=bay&&f.deposits.held(main.at));
         }

@@ -91,6 +91,9 @@ def test(delight=None,old=None,prior=None,baseline=None,layouts=False,release=No
             try:
                 q.JAR=jar.resolve()
                 launch('marketWrite'+tag,original)
+                if tag=='1310':
+                    first=work/'captured-v1';first.mkdir()
+                    launch('estateWriteV1',first)
                 if tag=='140release':
                     estate=work/'captured';estate.mkdir()
                     launch('estateWrite',estate)
@@ -102,6 +105,10 @@ def test(delight=None,old=None,prior=None,baseline=None,layouts=False,release=No
             shutil.copytree(original,after)
             upgrades.append((tag,after))
         compile_suite('current')
+        if prior:
+            data=first/'court/data'
+            shutil.copyfile(data/'before-last-deposit.dat',data/'dragonkingdoms_frontier.dat')
+            launch('estateV1',first)
         if release:
             upgraded=work/'inherited';shutil.copytree(estate,upgraded)
             launch('estateUpgrade',upgraded)

@@ -75,7 +75,7 @@ public final class ForgeCheck {
     }
     // Run in the unmodified 1.4.0 release. The player could already use
     // this captured warehouse and has a second parcel awaiting confirmation.
-    static void estate(ServerLevel w)throws Exception{
+    static void estate(ServerLevel w,boolean first)throws Exception{
         var pos=new BlockPos(9,64,8);w.getChunkAt(pos);
         var data=Ledger.get(w);ok(data!=null,"readable frontier");
         var ctor=Watch.class.getDeclaredConstructor(ServerLevel.class);ctor.setAccessible(true);
@@ -89,19 +89,32 @@ public final class ForgeCheck {
         ok(m.diplomacy.declare(m,m.diplomacy.preview(m,1))==Diplomacy.Result.OK,"legitimate declaration");
         var bay=r.warehouse.add(3,pos.asLong());
         w.setBlock(pos,Mint.GRANARY.get().defaultBlockState(),2);
-        var secure=control.warehouse.add(0,pos.east(5).asLong());
-        w.setBlock(pos.east(5),Mint.GRANARY.get().defaultBlockState(),2);
-        ok(control.warehouse.put(control,secure,19,4,"test")==4,"royal comparison");
         ok(m.captureCapital(1)&&m.dead(1),"old conquest without remaining town");
         var a=Granary.at(f,pos);ok(a!=null&&a.house()==0&&a.open(),"public door");
         ok(f.deposits.recover(p),"deposits ready");
+        var file=p.getServer().getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT).resolve("playerdata").resolve(p.getUUID()+".dat");
+        Files.createDirectories(file.getParent());
+        if(first){
+            ok(m.edition==24&&a.count(1)==80,"v1 opening balance");
+            var dir=BookIO.directory(w);
+            f.changed();w.getDataStorage().save();
+            Files.copy(dir.resolve(Ledger.KEY+".dat"),dir.resolve("before-last-deposit.dat"));
+            p.getInventory().setItem(9,new ItemStack(Items.BREAD,32));
+            var move=new Granary.Menu(1,p.getInventory(),a);
+            move.clicked(54,0,ClickType.QUICK_MOVE,p);move.removed(p);
+            ok(p.getInventory().countItem(Items.BREAD)==0&&a.count(1)==112,"v1 deposit");
+            net.minecraft.nbt.NbtIo.writeCompressed(p.saveWithoutId(new net.minecraft.nbt.CompoundTag()),file.toFile());
+            System.out.println("CHECK 1.3.10 signed deposit of 32 into an 80-loaf principal");
+            return;
+        }
+        var secure=control.warehouse.add(0,pos.east(5).asLong());
+        w.setBlock(pos.east(5),Mint.GRANARY.get().defaultBlockState(),2);
+        ok(control.warehouse.put(control,secure,19,4,"test")==4,"royal comparison");
         p.getInventory().setItem(9,new ItemStack(Items.IRON_INGOT,9));
         var menu=new Granary.Menu(1,p.getInventory(),a);
         ok(menu.stillValid(p),"usable old captured store");
         menu.clicked(54,0,ClickType.QUICK_MOVE,p);menu.removed(p);
         ok(a.count(19)==9&&p.getInventory().countItem(Items.IRON_INGOT)==0,"player deposit");
-        var file=p.getServer().getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT).resolve("playerdata").resolve(p.getUUID()+".dat");
-        Files.createDirectories(file.getParent());
         net.minecraft.nbt.NbtIo.writeCompressed(p.saveWithoutId(new net.minecraft.nbt.CompoundTag()),file.toFile());
         f.changed();w.getDataStorage().save();
         f.deposits.saved(p);
@@ -127,7 +140,7 @@ public final class ForgeCheck {
         System.out.println("CHECK 1.4.0 captured store before upgrade: 9 iron settled, 5 pending, 80 unassigned, 4 at home, timber 64 withdrawn / 34 left");
     }
     static void test(ServerLevel w,String phase)throws Exception{
-        if(phase.equals("estateWrite")){estate(w);return;}
+        if(phase.startsWith("estateWrite")){estate(w,phase.equals("estateWriteV1"));return;}
         ok(phase.startsWith("marketWrite"),"writer");
         var pos=new BlockPos(4,64,4);w.getChunkAt(pos);
         w.setBlock(pos,Blocks.CHISELED_STONE_BRICKS.defaultBlockState(),2);

@@ -34,13 +34,13 @@
 - `WarAlarm` 在警报开始时敲响已加载的钟，暂停该镇交易和交谈，居民撤向可达的床位或公仓，携带中的货物和身份不变。守军按岗分守城门和市集，不覆盖已有军令。没有新威胁 120 刻后解除，易主即时撤旧岗、恢复作息，真实援军可以再次触发。
 - `Expanse.militaryTitle` 统一处理固定据点、实景边镇和已有战役。现场由战旗裁定，离开后按原战略节奏推演，不能同时扣除两次战损。`titles` 按地理编号记录变更，`titleSeals` 使旧军令在夺回后也失效。边镇继续使用 `occupier` 与 `seal`。沙盘签署时重新核对部队、所属、关系和库存。
 - 1.5 新世界的固定村哨首次开设分仓时，各分配至多当时可用粮、木、石的六分之一。只记账内划分，王都未加载也不会把全国产物划给最先到访的村庄。旧档保留原有实物分配。固定公仓暂时失守时按原址封存，原主不能远程支出，新主不能提取对方的全国余额。商行先退回不再有效的预付货箱，再为既有店铺更新领主。民用合作社可以在警报解除后使用已核验的本地农场，缺粮时由现有库存支付有限救济。收复后原单据继续有效。边镇领主账按旧制交割，战损与在途物资各走原来的结算路径。
-- 拓境账本 30，军务协议 5，客户端和服务端用同一构建。1.20.1 不需要冰火传说参与编译。可选验证组合为 Ice and Fire 2.1.13 beta 5 与 Citadel 2.6.3，农夫乐事为另一条独立可选联动。
+- 拓境账本 31，军务协议 5，客户端和服务端用同一构建。1.20.1 不需要冰火传说参与编译。可选验证组合为 Ice and Fire 2.1.13 beta 5 与 Citadel 2.6.3，农夫乐事为另一条独立可选联动。
 
 ## 第三国与公仓交割
 
 玩家从第三方手中取得王都或占领军灭国时，未与玩家宣战的在世原主收回王都。已宣战的原主按既有流亡、复国和灭国规则结算。占领第三国的村庄仍只改变对应站点。
 
-进入旧档先备份整个世界。拓境账本首次升级到第 30 版时，加载器在世界 data/dragonkingdoms-recovery 下按摘要保留原始拓境账本，再按旧地址回放凭证。恢复完成后，已完工且地址唯一的营建单才能更正王室分仓辖区。迁移未完成时不覆盖原账本。回退须恢复同一次整份备份，不可只还原单本账或删除 .page 文件。
+进入旧档先备份整个世界。拓境账本首次升级到第 31 版时，加载器在世界 data/dragonkingdoms-recovery 下按摘要保留原始拓境账本，再按旧地址回放凭证。恢复完成后，凭唯一的已签营建单和仍在账上的实体仓位更正辖区。已改外墙或刚下令拆除的建筑保留原仓位，已拆掉仓位的订单不参与。边镇自建仓单独记货，不代管全国未分配余额。迁移未完成时不覆盖原账本。回退须恢复同一次整份备份，不可只还原单本账或删除 .page 文件。
 
 原主灭国后，原址实物和有据可查的分仓配额由接管方在原地使用。旧王室的未分配粮、木、石在原账内单列，供民生救济与实际改建使用，不能作为第二份个人可提取库存。打开公仓可查看余额。未清委托保留原单号，个人暂存仍须核对角色和仓库两端，后续改旗不会重复交割。领主和商行资金规则维持原状。
 
@@ -63,6 +63,6 @@ python -B tests/p5/markets_client.py --siege --ice --lang en_us
 
 Create a fresh Overworld with structures enabled. In Military, press **H** for the unit guide and the eight royal clutches. Hold **V** for orders. Visit a target, select its standard on the expedition table, review the declaration and issue a march separately. Hold an uncontested numerical advantage within ten blocks for 900 server ticks. At least one real soldier must be present. A ruler can join that soldier, but cannot take a square alone. A tie, truce or withdrawal ends the attempt. Press **N** on the map to inspect control after the horn.
 
-Without Ice and Fire, sailors use vanilla boats and archers seek high ground. An AI realm can train one guardian after six paid incubation days and thirty more days of feeding. It may defend the capital or join a major battle. Military dragons cannot terraform towns. Older worlds keep existing troops, buildings, inventories and orders. Keep a full world backup before updating. The edition 30 ledger retains the original file under data/dragonkingdoms-recovery, reconciles legacy receipts, and then updates verified depot addresses. A dissolved kingdom’s local goods stay at their recorded depots. Its unallocated stores are restricted to relief and civic work. Reopening a save cannot repeat this handover.
+Without Ice and Fire, sailors use vanilla boats and archers seek high ground. An AI realm can train one guardian after six paid incubation days and thirty more days of feeding. It may defend the capital or join a major battle. Military dragons cannot terraform towns. Older worlds keep existing troops, buildings, inventories and orders. Keep a full world backup before updating. The edition 31 ledger retains the original file under data/dragonkingdoms-recovery, reconciles legacy receipts, and then updates verified depot addresses. A dissolved kingdom’s local goods stay at their recorded depots. Its unallocated stores are restricted to relief and civic work. Reopening a save cannot repeat this handover.
 
 A hostile relationship alone does not authorize a military intercept. An undeclared third party recovers its capital when the occupying court falls. Deployed mounts share their riders’ allegiance. A low roof shortens the banner without moving the capture circle. The wilderness court fields up to eight available defenders. Dedicated hosts use each ruler’s playerdata file for settlement. Keep the same optional mods when reloading an established world.

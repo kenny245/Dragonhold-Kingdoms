@@ -30,6 +30,16 @@ final class Warehouse {
             else merchandise.put(id,n);
         }
         boolean broken,seized,branch;
+        // Only for v1 receipts being replayed against a pre-handover principal.
+        transient int[] replayed;
+        void replay(int kind,int delta){
+            if(replayed==null)replayed=new int[ROCK+1];
+            replayed[kind]=Math.max(0,replayed[kind]+delta);
+        }
+        void separate(Stores owner){
+            for(int k=BREAD;k<=ROCK;k++)bins[k]=owner.bound(at,k)+(replayed==null?0:replayed[k]);
+            replayed=null;branch=true;
+        }
         boolean closed(){return broken||seized;}
         // Frozen units are evidence on a closed bay. They never re-enter live bins.
         int[] custody;
@@ -218,6 +228,7 @@ final class Warehouse {
     private int[] close(Stores owner,Bay b,String reason){
         int[] dropped=new int[b.merchandise.isEmpty()?GOODS:SLOTS];
         if(!bays.contains(b)||b.closed())return dropped;
+        keepAllocations(owner);
         for(int i:BAYS)dropped[i]=take(owner,b,i,at(owner,b,i),reason,true);
         for(int id:List.copyOf(b.merchandise.keySet()))
             dropped[id]=take(owner,b,id,at(owner,b,id),reason,true);
@@ -502,18 +513,33 @@ final class Warehouse {
         }
         return new int[]{bread,wheat,wood,stone,nodes.size()-1};
     }
+    // An AI crown can dissolve. Before a change of principal, remember which
+    // addresses already have explicit balances. An occupied capital may not
+    // promote a village's own food into the national remainder.
+    private void keepAllocations(Stores owner){
+        if(!(owner instanceof Expanse.Realm r)||r.id==0||inherited)return;
+        var main=primary();
+        for(var b:bays)if(b!=main&&!b.closed())b.branch=true;
+    }
+    // Older writers did not mark all branches. A second address at the
+    // same site, or behind a never-displaced principal, cannot have been
+    // principal. A possible former principal without proof stays restricted.
+    void identifyLegacy(Expanse m){
+        if(inherited)return;
+        boolean stable=false;
+        var sites=new HashSet<Integer>();
+        for(var b:bays)if(!b.broken&&!b.branch){
+            if(b.seized&&(stable||sites.contains(b.site)))b.branch=true;
+            sites.add(b.site);
+            if(Expanse.permanent(b.site)&&m.titleSeals[b.site]==0&&!m.titles.containsKey(b.site))stable=true;
+        }
+    }
     // Before the handover the principal's base balance was computed from
     // the national ledger. Do not turn that implicit remainder into loot.
     // Explicit branch allocations, physical merchandise and pending parcels
     // stay at their exact address. A bound pledge remains there too.
     private void inherit(Expanse.Realm r){
-        var main=primary();
-        for(var b:bays)if(!b.broken){
-            if(b==main||b.seized&&!b.branch){
-                for(int k=BREAD;k<=ROCK;k++)b.bins[k]=r.bound(b.at,k);
-            }
-            b.branch=true;
-        }
+        for(var b:bays)if(!b.broken&&!b.branch)b.separate(r);
         inherited=true;
     }
     int civil(Stores owner,int item){
@@ -532,6 +558,7 @@ final class Warehouse {
     static void custody(Expanse sim){
         for(var owner:sim.realms){
             var stock=owner.warehouse;
+            stock.keepAllocations(owner);
             boolean handover=sim.dead(owner.id)&&!stock.inherited;
             if(handover)stock.inherit(owner);
             boolean changed=handover;

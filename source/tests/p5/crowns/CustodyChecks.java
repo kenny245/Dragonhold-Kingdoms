@@ -218,11 +218,14 @@ final class CustodyChecks {
         // Last pre-seal writer: an inherited palace, and a different
         // sovereign's district whose formal title has already changed.
         r.extinct=1;m.titles.put(7,3);
+        var healthy=m.realms[3];var door=healthy.warehouse.add(9,FORT.asLong());
+        door.replay(BREAD,23);
         ledger.oldDepots=28;
         ok(Granary.at(f,HOME).house()==0&&Granary.at(f,MARKET).house()==2,"replay the v28 receipt addresses");
         ledger.oldDepots=29;
         ok(Granary.at(f,HOME)==null&&Granary.at(f,MARKET)==null,"v29 honours title restrictions");
         ledger.handover();
+        ok(door.replayed==null,"replay evidence expires before the next war");
         ok(Granary.at(f,HOME).owner()==r&&Granary.at(f,HOME).house()==0&&
             Granary.at(f,MARKET)==null&&m.realms[2].warehouse.find(MARKET.asLong()).seized,"return to current authority");
         System.out.println("CHECK v28 receipts use old offices only during replay, v29 and current enforce titles");

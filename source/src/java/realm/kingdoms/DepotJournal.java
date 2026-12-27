@@ -183,6 +183,13 @@ final class DepotJournal {
             if(r.contains("Trade"))store.stage(owner,bay,actor,id,kind,delta);
             else if(store.put(owner,bay,kind,delta,why)!=delta)return false; // v1
         }
+        // The old journal put signed v1 deposits straight into the national
+        // balance. Keep only the net proven units at this address, including
+        // any subsequent withdrawals. V2 already keeps its own inbox.
+        if(f.ledger.oldDepots!=0&&kind<=ROCK&&owner instanceof Expanse.Realm&&bay==store.primary()){
+            if(!r.contains("Trade")&&delta>0)bay.replay(kind,delta);
+            else if(spend>0&&bay.replayed!=null)bay.replay(kind,-spend);
+        }
         f.ledger.transferred=id;f.changed();
         return true;
     }
