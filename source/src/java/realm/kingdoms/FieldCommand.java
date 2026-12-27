@@ -33,6 +33,10 @@ final class FieldCommand {
     }
     /** A crown is a combatant at its actual front. A truce immediately
      * invalidates this permission, independent of personal criminal cases. */
+    static boolean wartimeEnemy(Human r,ServerPlayer p){
+        return r.house()>0&&r.house()<8&&Watch.atWar(r.level(),r.house(),Crown.HOME)
+            &&(r.campaign!=0||r.sortie||combatant(r,p));
+    }
     static boolean combatant(Human r,net.minecraft.world.entity.player.Player player){
         if(!(player instanceof ServerPlayer p)||!Court.actual(p)||r.house()<=0||r.house()>=8||
             !(r.level() instanceof ServerLevel world))return false;

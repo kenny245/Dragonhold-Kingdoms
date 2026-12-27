@@ -198,7 +198,30 @@ public final class KingdomChecks {
         reload(m);
         System.out.println("Standards: persistent quote revision, real or remote victory, no double combat, third-party control PASS");
     }
+    static void thirdParty(){
+        for(boolean declared:new boolean[]{false,true})for(boolean collapse:new boolean[]{false,true}){
+            var m=realm(0,Government.FEUDAL);m.continent=true;
+            m.diplomacy.pair(1,2).relation=Diplomacy.Relation.HOSTILE;
+            declare(m,2);if(declared)declare(m,1);
+            ok(m.militaryTitle(3,1,2),"foreign capital occupation");
+            m=reload(m);
+            ok(collapse?m.militaryTitle(6,2,0):m.militaryTitle(3,2,0),"foreign occupation ended");
+            for(int tick=0;tick<600;tick++){m.turn++;m.reconcile(true);}
+            m=reload(m);
+            ok(m.dead(2)==collapse&&m.controlsHome(1)!=declared&&m.dead(1)==declared&&m.held(3)==declared&&
+                m.ownerOf(3)==(declared?0:1),"correct successor, no imaginary war or stranded crown");
+        }
+        var m=realm(0,Government.FEUDAL);m.continent=true;declare(m,1);declare(m,2);
+        var town=add(m,1,2);
+        m.diplomacy.pair(1,2).relation=Diplomacy.Relation.HOSTILE;
+        ok(m.militaryTitle(3,1,2)&&m.militaryTitle(3,2,0)&&!m.dead(1)&&m.realms[1].exile==town.id,"third-country exile");
+        ok(m.militaryTitle(3,0,1)&&m.realms[1].exile==0&&m.controlsHome(1),"restoration");
+        m.titles.put(3,0); // stale third-party inheritance in the earlier development writer
+        m=reload(m);ok(m.held(3)&&m.realms[1].exile==town.id,"seatless ledger recovers");
+        System.out.println("Third-party handovers: neutrality, declaration, exile, dissolution and reload PASS");
+    }
     static void crowns(Survey geo,int games){
+        thirdParty();
         int moved=0,restored=0,extinct=0,blocked=0;
         for(int seed=0;seed<games;seed++){
             int h=1+seed%7;

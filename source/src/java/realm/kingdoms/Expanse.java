@@ -190,9 +190,8 @@ public final class Expanse {
             siege.withdraw(this,Expedition.Result.VICTORY);
         if(key%3==0){
             int nativeHouse=original(key/3);
-            if(to==0&&nativeHouse==from&&!held(key)){
-                titles.remove(key);
-                if(!captureCapital(from))return false;
+            if(to==0&&nativeHouse>0&&!dead(nativeHouse)){
+                settleCapital(nativeHouse);
                 Expedition.prune(this);
                 return true;
             }
@@ -258,22 +257,41 @@ public final class Expanse {
     }
     boolean captureCapital(int h){
         if(h<=0||h>=8||held(capital(h))||ownerOf(capital(h))!=h||!diplomacy.declared(h))return false;
-        Realm r=realms[h];
-        titles.remove(capital(h));titleSeals[capital(h)]++;
-        r.capitalLost=turn+1;r.fallenPosts=0;r.liberation=0;
-        convoys.recall(this,capital(h));
-        milestone(r,null,Annals.Kind.FALL,"王都陷落，"+banner(0)+"接管城防");
-        reconcile(r,false);
-        Warehouse.custody(this);
+        settleCapital(h);
         return true;
+    }
+    // When the occupying power falls, a third crown has not declared war
+    // on the player by implication. Restore it, or adjudicate the existing
+    // war exactly as for a direct capture. No second fall for exiled courts.
+    private void settleCapital(int h){
+        var r=realms[h];int key=capital(h);
+        titles.remove(key);titleSeals[key]++;convoys.recall(this,key);
+        r.fallenPosts=r.liberation=0;
+        if(!diplomacy.declared(h)){
+            r.capitalLost=r.exile=0;
+            milestone(r,null,Annals.Kind.RESTORE,"收复王都，王廷迁回");
+        }else{
+            if(r.capitalLost==0){
+                r.capitalLost=turn+1;
+                milestone(r,null,Annals.Kind.FALL,"王都陷落，"+banner(0)+"接管城防");
+            }else r.sovereigntyRevision++;
+            reconcile(r,false);
+        }
+        Warehouse.custody(this);
     }
     private void dissolve(Realm r){
         int h=r.id;
         r.extinct=turn+1;r.exile=r.liberation=r.fallenPosts=0;
-        titles.replaceAll((site,owner)->{
-            if(owner!=h)return owner;
-            titleSeals[site]++;return 0;
-        });
+        // Settling a third-party seat can in turn end another court.
+        for(int key:List.copyOf(titles.keySet())){
+            if(ownerOf(key)!=h)continue;
+            int home=original(key/3);
+            if(key%3==0&&home>0&&!dead(home))settleCapital(home);
+            else{
+                titles.put(key,0);titleSeals[key]++;
+                if(key%3==0){realms[home].sovereigntyRevision++;convoys.recall(this,key);}
+            }
+        }
         Warehouse.custody(this);
         for(int other=0;other<8;other++)if(other!=h)standDown(h,other);
         for(var e:army.marches)if(e.house==h)e.withdraw(this,Expedition.Result.PEACE);
@@ -1812,6 +1830,11 @@ public final class Expanse {
         if(edition<GOVERNMENT_EDITION)diplomacy=Diplomacy.legacy(this);
         diplomacy.validate(this);
         army.validate(this);
+        for(int h=1;h<8;h++)if(!held(capital(h))&&ownerOf(capital(h))==0){
+            // Development ledgers could have an active, seatless third country.
+            settleCapital(h);
+            Expedition.prune(this);
+        }
         Warehouse.custody(this);
         edition=EDITION;
     }

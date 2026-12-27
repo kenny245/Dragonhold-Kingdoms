@@ -212,7 +212,7 @@ final class Response {
         }
     }
     private boolean wartime(){
-        for(int h=1;h<8;h++)if(Watch.foes(world,h,Crown.HOME))return true;
+        for(int h=1;h<8;h++)if(Watch.atWar(world,h,Crown.HOME))return true;
         return false;
     }
     void assign(long now){
@@ -242,7 +242,7 @@ final class Response {
             ServerPlayer suspect=null;
             int strongest=0;
             boolean actualThreat=false,warFoe=false;
-            boolean kingdomAtWar=r.house()>0&&r.house()<8&&Watch.foes(world,r.house(),Crown.HOME);
+            boolean kingdomAtWar=r.house()>0&&r.house()<8&&Watch.atWar(world,r.house(),Crown.HOME);
             // Knowledge permits recognition, never tracking. Every acquisition checks sight again.
             for(var p:world.players()){
                 if(!Court.actual(p))continue;
@@ -251,7 +251,7 @@ final class Response {
                 boolean direct=alarm!=null&&id.equals(alarm.culprit)&&
                         (alarm.proven&&alarm.local||alarm.officers.contains(r.getUUID()));
                 boolean urgent=direct&&alarm.danger;
-                boolean enemyKing=kingdomAtWar;
+                boolean enemyKing=kingdomAtWar&&FieldCommand.wartimeEnemy(r,p);
                 if(!direct&&level==CLEAR&&!enemyKing)continue;
                 int effective=enemyKing?Math.max(level,WANTED):level;
                 int score=urgent?6:direct?Math.max(1,effective):effective;
@@ -444,7 +444,7 @@ final class Response {
         var f=court.law.peek(p.getUUID(),r.house());
         String msg=null;
         if(r.house()==0&&court.rebellion())msg="大家已经不认这顶王冠了！请先赈济百姓。";
-        else if(r.house()>0&&r.house()<8&&Watch.foes(world,r.house(),Crown.HOME))msg="两国已经开战，别靠过来！";
+        else if(r.house()>0&&r.house()<8&&Watch.atWar(world,r.house(),Crown.HOME))msg="两国已经开战，别靠过来！";
         else if(r.order.job==INQUIRE)msg="刚才有人呼救。先查清楚是谁动的手。";
         else if(r.order.job==COVER)msg="我留下保护居民，请让孩子们先走。";
         else if(r.order.job==DISSENT)msg="陛下，民心已失，我们不会听令。";

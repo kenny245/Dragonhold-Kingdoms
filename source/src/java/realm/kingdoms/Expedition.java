@@ -711,7 +711,7 @@ public final class Expedition {
                     if(!goal.current(m)||!m.militaryTitle(goal.key,goal.owner,house))withdraw(m,Result.CHANGED);
                     else{
                         if(stage==Stage.CONTACT)withdraw(m,Result.VICTORY);
-                        m.announcements.add(new Bulletin(house,StatusNote.Code.BANNER_CAPTURED,goal.key,""));
+                        m.announcements.add(new Bulletin(m.ownerOf(goal.key),StatusNote.Code.BANNER_CAPTURED,goal.key,""));
                     }
                     return;
                 }

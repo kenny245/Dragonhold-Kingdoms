@@ -243,7 +243,8 @@ final class BannerSiege {
         var meter=s.contest;
         if(meter.count(now,owner,attacker)){
             if(model.militaryTitle(s.key,owner,attacker)){
-                signal(s,owner,attacker);owner=attacker;
+                int successor=holder(s.key);
+                signal(s,owner,successor);owner=successor;
             }
             meter.clear();
         }

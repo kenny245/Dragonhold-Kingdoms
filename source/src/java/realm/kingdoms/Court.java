@@ -233,7 +233,7 @@ final class Court implements Justice.Sink {
         if(!(e instanceof Mob mob))return null;
         var known=threats.get(e.getUUID());
         if(known!=null&&known.until>=time()){
-            if(!(e instanceof Human r&&r.guard())||Watch.foes(world,r.house(),known.house))return known;
+            if(!(e instanceof Human r&&r.guard())||Watch.atWar(world,r.house(),known.house))return known;
             threats.remove(e.getUUID());
         }
         LivingEntity v=mob.getTarget();
@@ -262,7 +262,7 @@ final class Court implements Justice.Sink {
         assaults.clear();
     }
     boolean validThreat(Entity mob,Place target){
-        if(mob instanceof Human r&&r.guard())return Watch.foes(world,r.house(),target.house());
+        if(mob instanceof Human r&&r.guard())return Watch.atWar(world,r.house(),target.house());
         // Evidence at death can still establish a rescue after combat has ended.
         return wildDragon(mob)||Human.hostileMob(mob)||attacked(mob,target.house());
     }
@@ -296,8 +296,7 @@ final class Court implements Justice.Sink {
         if(indirect[0]&&proxy instanceof TamableAnimal&&p.getVehicle()!=proxy&&!serious)return;
         if(v instanceof Human r&&r.guard()){
             // Wartime combat creates neither a personal case nor a post-truce grudge.
-            if(r.house()>0&&r.house()<8&&Watch.foes(world,r.house(),Crown.HOME)
-                &&(r.campaign!=0||r.sortie||FieldCommand.combatant(r,p)))return;
+            if(FieldCommand.wartimeEnemy(r,p))return;
             r.provoke(p,now+240);
         }
         wounded.put(v.getUUID(),now+3L*MINUTE);

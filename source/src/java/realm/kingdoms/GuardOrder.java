@@ -25,7 +25,7 @@ final class GuardOrder {
     boolean enforcing(Player p){return target!=null&&target.equals(p.getUUID())&&
             (hunting()||job==Job.SEARCH||job==Job.COVER);}
     boolean permitted(Human r,Player p){
-        if(wartime&&!Watch.foes(r.level(),r.house(),Crown.HOME))return false;
+        if(wartime&&(!(p instanceof ServerPlayer ruler)||!FieldCommand.wartimeEnemy(r,ruler)))return false;
         if(!hunting()||!enforcing(p)||!(p instanceof ServerPlayer sp)||!Court.actual(sp)||
                 r.level().getGameTime()>ends||!inside(r,p.blockPosition(),limit)||r.distanceToSqr(p)>34*34)return false;
         return Court.sees(r,p,34);

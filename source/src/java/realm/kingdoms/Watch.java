@@ -50,6 +50,15 @@ public final class Watch {
         var sim=f!=null?f.sim:world.isClientSide?Chronicle.current:null;
         return sim==null?Crown.foes(a,b):sim.foes(a,b);
     }
+    // Commercial hostility alone cannot authorise combat against an
+    // undeclared rival. Outlaws and independent houses keep their own rules.
+    static boolean atWar(Level world,int a,int b){
+        if((a==0||b==0)&&a>=0&&b>=0&&a<8&&b<8&&world instanceof ServerLevel w){
+            var f=border(w);
+            if(f!=null)return f.sim.combatants(a,b);
+        }
+        return foes(world,a,b);
+    }
     private final Random patrolRng;
     final boolean marked;
     Opening opening;

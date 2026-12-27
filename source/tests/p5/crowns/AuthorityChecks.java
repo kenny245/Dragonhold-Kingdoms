@@ -7,6 +7,7 @@ import net.minecraft.nbt.*;
 import net.minecraft.server.level.*;
 import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.item.*;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.storage.LevelResource;
 import net.minecraftforge.common.util.FakePlayer;
 import static realm.kingdoms.ForgeCheck.ok;
@@ -17,12 +18,66 @@ final class AuthorityChecks {
         var host=new FakePlayer(w,new com.mojang.authlib.GameProfile(new UUID(45,781),"CourtGuest"));
         ok(BookIO.integratedHost(host)&&Court.owner(host),"integrated fixture");
         try{
+            jurisdiction(w,host);
             System.setProperty("check.dedicated","true");
             dedicated(w);
         }finally{
             System.clearProperty("check.dedicated");
             Accession.clear();
             set(null,"live",null);
+        }
+    }
+    private static void jurisdiction(ServerLevel w,FakePlayer player)throws Exception{
+        var difficulty=w.getDifficulty();var rule=w.getGameRules().getRule(net.minecraft.world.level.GameRules.RULE_DOMOBSPAWNING);
+        boolean before=rule.get();
+        var ctor=Watch.class.getDeclaredConstructor(ServerLevel.class);ctor.setAccessible(true);
+        var watch=ctor.newInstance(w);set(null,"live",watch);
+        var old=watch.chart.sites;
+        try{
+            w.getServer().setDifficulty(net.minecraft.world.Difficulty.NORMAL,true);rule.set(true,w.getServer());
+            var pos=new BlockPos(902,65,100);
+            for(int dx=-24;dx<=24;dx+=16)for(int dz=-24;dz<=24;dz+=16)w.getChunkAt(pos.offset(dx,0,dz));
+            var manager=Arrays.stream(ServerLevel.class.getDeclaredFields()).filter(field->
+                field.getType()==net.minecraft.world.level.entity.PersistentEntitySectionManager.class).findFirst().orElseThrow();
+            manager.setAccessible(true);
+            ((net.minecraft.world.level.entity.PersistentEntitySectionManager<?>)manager.get(w))
+                .updateChunkStatus(new net.minecraft.world.level.ChunkPos(pos),net.minecraft.world.level.entity.Visibility.TICKING);
+            for(int x=-8;x<=8;x++)for(int z=-8;z<=8;z++)w.setBlock(pos.offset(x,-1,z),Blocks.STONE.defaultBlockState(),Masonry.FLAGS);
+            player.moveTo(907.5,65,100.5,0,0);w.addNewPlayer(player);
+            watch.chart.sites=List.of(new Site(3,0,3600,64,200,0,2,true));
+            var data=new Ledger();var m=data.sim;m.continent=true;m.found(new Expanse.Founding(3,0,0,0,1,1));
+            watch.frontier=new Frontier(watch,w,data);
+            var c=watch.court;c.book.ruler=player.getUUID();
+            c.map.sites.clear();c.map.registerSites();
+            var settle=Court.class.getDeclaredMethod("settle");settle.setAccessible(true);
+            for(int h:new int[]{4,2}){
+                int key=h*3,slot=key*20;
+                c.map.sites.put(key,new Justice.Place(key,h,902,100,"Town"+h));c.map.radii.put(key,64);c.map.established.add(key);
+                var guard=Human.create(w);guard.muster(h,Human.GUARD,slot,pos,pos.east(1),false);
+                var witness=Human.create(w);witness.muster(h,Human.GUARD,slot+1,pos.north(3),pos.north(3),false);
+                ok(w.addFreshEntity(guard)&&w.addFreshEntity(witness),"two posts");
+                watch.active.put(slot,guard);watch.active.put(slot+1,witness);
+                ok(Court.sees(witness,player,34)&&Court.sees(witness,guard,27)&&
+                    w.getEntitiesOfClass(Human.class,guard.getBoundingBox().inflate(15)).contains(witness),"witness loaded");
+                c.response.assign(c.time());
+                ok(m.foes(0,h)&&!m.diplomacy.declared(h)&&guard.getTarget()!=player&&
+                    !guard.opponent(player)&&!guard.order.enforcing(player),"diplomatic rival does not attack");
+                if(h==2){
+                    ok(m.diplomacy.declare(m,m.diplomacy.preview(m,h))==Diplomacy.Result.OK,"formal war");
+                    c.response.assign(c.time());
+                    ok(guard.getTarget()==player&&guard.opponent(player)&&FieldCommand.combatant(guard,player),"wartime intercept");
+                }
+                ok(guard.hurt(w.damageSources().playerAttack(player),100f)&&guard.isDeadOrDying(),"witnessed fatal hit");
+                settle.invoke(c);
+                int grade=c.law.grade(player.getUUID(),h,key,c.time());
+                ok(grade==(h==2?Justice.CLEAR:Justice.WANTED),"warrant only for unprovoked peacetime killing "+h+"/"+grade);
+                guard.discard();witness.discard();watch.active.remove(slot);watch.active.remove(slot+1);
+            }
+            System.out.println("CHECK exchanged crown: no first strike before declaration, personal warrant and wartime immunity");
+        }finally{
+            watch.chart.sites=old;set(null,"live",null);
+            w.removePlayerImmediately(player,net.minecraft.world.entity.Entity.RemovalReason.DISCARDED);
+            w.getServer().setDifficulty(difficulty,true);rule.set(before,w.getServer());
         }
     }
     private static void dedicated(ServerLevel w)throws Exception{

@@ -90,7 +90,7 @@ public final class Human extends HumanBase implements Uniform {
     private boolean fieldEnemy(Player p){
         if(FieldCommand.combatant(this,p))return true;
         return campaign!=0&&p instanceof ServerPlayer sp&&Court.actual(sp)&&GuardOrder.inside(this,p.blockPosition(),56)
-            &&Court.sees(this,p,34)&&(Watch.foes(level(),house(),Crown.HOME)||isProvokedBy(p));
+            &&Court.sees(this,p,34)&&(Watch.atWar(level(),house(),Crown.HOME)||isProvokedBy(p));
     }
     int idle,stuck,seek;
     private int skipped,retry;
@@ -180,7 +180,7 @@ public final class Human extends HumanBase implements Uniform {
     /** A paired field patrol disperses after peace. Personal writs, fixed
      * posts and migration escorts have their own duties and lifetimes. */
     boolean dismissedPatrol(){
-        return rival>=0&&order.job==GuardOrder.Job.POST&&!Watch.foes(level(),house(),rival);
+        return rival>=0&&order.job==GuardOrder.Job.POST&&!Watch.atWar(level(),house(),rival);
     }
     void reviewOpponent(){
         if((Human.guard(getTarget())||getTarget() instanceof Player)&&!opponent(getTarget())){
@@ -189,7 +189,7 @@ public final class Human extends HumanBase implements Uniform {
     }
     @Override public boolean isAlliedTo(Entity other){
         if(!guard())return super.isAlliedTo(other);
-        if(other instanceof Human r&&r.guard())return !Watch.foes(level(),house(),r.house());
+        if(other instanceof Human r&&r.guard())return !Watch.atWar(level(),house(),r.house());
         if(other instanceof Player p)return house()!=Crown.WOLVES&&!opponent(p);
         return super.isAlliedTo(other);
     }
@@ -197,7 +197,7 @@ public final class Human extends HumanBase implements Uniform {
     boolean opponent(Entity e){
         if(!guard()||!isAlive()||isRemoved()||isSleeping()||isBaby()||person!=null&&!person.current(ticket)||
             e==null||e==this||!e.isAlive()||e.isRemoved()||e.level()!=level())return false;
-        if(e instanceof Human r&&r.guard())return Watch.foes(level(),house(),r.house());
+        if(e instanceof Human r&&r.guard())return Watch.atWar(level(),house(),r.house());
         if(e instanceof Player p)return house()!=Crown.WOLVES?order.permitted(this,p)||fieldEnemy(p):!p.isCreative()&&!p.isSpectator()
                 &&Math.max(Math.abs(p.getX()),Math.abs(p.getZ()))>475&&(ranged()||Math.abs(p.getY()-getY())<=3.5);
         if(house()==Crown.WOLVES||!(e instanceof Mob threat)||protectedAnimal(e)||super.isAlliedTo(e))return false;
