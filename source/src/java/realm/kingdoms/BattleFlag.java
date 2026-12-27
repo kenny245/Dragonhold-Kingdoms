@@ -29,33 +29,35 @@ final class BattleFlag {
         return a;
     }
     private static final class Pole extends Display.BlockDisplay {
-        Pole(ServerLevel w,BlockPos p){
+        Pole(ServerLevel w,BlockPos p,boolean compact){
             super(EntityType.BLOCK_DISPLAY,w);
-            var n=transform(.19f,5.2f,.19f);
+            var n=transform(.19f,compact?1.65f:5.2f,.19f);
             n.put("block_state",NbtUtils.writeBlockState(Blocks.DARK_OAK_LOG.defaultBlockState()));
             readAdditionalSaveData(n);setPos(p.getX()+.405,p.getY(),p.getZ()+.405);
         }
         @Override public boolean shouldBeSaved(){return false;}
     }
     private static final class Cloth extends Display.ItemDisplay {
-        Cloth(ServerLevel w){
+        Cloth(ServerLevel w,boolean compact){
             super(EntityType.ITEM_DISPLAY,w);
-            var n=transform(2.5f,2.5f,2.5f);
+            var n=compact?transform(.9f,.9f,.9f):transform(2.5f,2.5f,2.5f);
             // Keep the vanilla nameplate above the crossbar and the cloth
             // in front of the pole from any horizontal viewing angle.
-            n.getCompound("transformation").put("translation",vector(0,-3.95f,.42f));
+            n.getCompound("transformation").put("translation",compact?vector(0,-.48f,.20f):vector(0,-3.95f,.42f));
             n.getCompound("transformation").put("right_rotation",vector(0,1,0,0));
             n.putString("billboard","vertical");
             readAdditionalSaveData(n);
         }
         @Override public boolean shouldBeSaved(){return false;}
     }
-    private final BlockPos at;
+    final BlockPos at;
+    final boolean compact;
     private final Pole pole;
     private final Cloth cloth;
     private int dye=-1,step=-1;
-    BattleFlag(ServerLevel world,BlockPos p,int flag){
-        at=p;pole=new Pole(world,p);cloth=new Cloth(world);
+    BattleFlag(ServerLevel world,BlockPos p,int flag,boolean compact){
+        this.compact=compact;
+        at=p;pole=new Pole(world,p,compact);cloth=new Cloth(world,compact);
         set(flag,0);
         if(!world.addFreshEntity(pole)||!world.addFreshEntity(cloth))remove();
     }
@@ -73,7 +75,8 @@ final class BattleFlag {
         }
         if(step!=phase){
             step=phase;
-            cloth.setPos(at.getX()+.5,at.getY()+7.70-2.5*phase/45.0,at.getZ()+.5);
+            double height=compact?1.80-.70*phase/45.0:7.70-2.5*phase/45.0;
+            cloth.setPos(at.getX()+.5,at.getY()+height,at.getZ()+.5);
         }
     }
 }

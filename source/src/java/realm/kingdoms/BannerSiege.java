@@ -47,6 +47,7 @@ final class BannerSiege {
         final int[] force=new int[8];
         BlockPos anchor,flag;
         BattleFlag standard;
+        long nextVisual;
         Square(int key,Site site,int rank){
             this.key=key;this.site=site;this.rank=rank;
             gate=rank>0?site.at(0,1,rank>=5?25:15):site.waypoint();
@@ -69,7 +70,7 @@ final class BannerSiege {
         BlockPos target(){return flag==null?anchor():flag;}
         void hide(){
             if(standard!=null){standard.remove();standard=null;}
-            contest.clear();
+            flag=null;nextVisual=0;contest.clear();
         }
     }
     BannerSiege(Frontier frontier){f=frontier;model=f.sim;}
@@ -132,19 +133,34 @@ final class BannerSiege {
         }
         return true;
     }
-    private BlockPos locate(Square s){
-        var origin=s.anchor();
-        if(!Watch.loaded(f.world,origin,0))return null;
-        // Deterministic and bounded. In the unbuilt homeland the recorded
-        // meeting point can be well above natural terrain.
-        for(int r=0;r<=8;r++)for(int x=-r;x<=r;x++)for(int z=-r;z<=r;z++){
+    // Only the display moves. The occupation circle stays at the surveyed
+    // objective even if every possible footing is blocked or displays are vetoed.
+    private BlockPos footing(BlockPos origin){
+        for(int r=0;r<=4;r++)for(int x=-r;x<=r;x++)for(int z=-r;z<=r;z++){
             if(Math.max(Math.abs(x),Math.abs(z))!=r)continue;
-            BlockPos at=origin.offset(x,0,z);
-            if(!Watch.loaded(f.world,at,0))continue;
-            if(s.key==0)at=f.world.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,at);
-            if(highEnough(at))return at;
+            var at=origin.offset(x,0,z);
+            if(Watch.loaded(f.world,at,0)&&Watch.clear(f.world,at))return at;
         }
         return null;
+    }
+    private void project(Square s,int owner,long now){
+        var old=s.standard;
+        if(old!=null&&(!old.valid()||!Watch.loaded(f.world,old.at,0))){
+            old.remove();s.standard=old=null;
+        }
+        if(now<s.nextVisual)return;
+        s.nextVisual=now+40;
+        var at=old!=null&&Watch.clear(f.world,old.at)?old.at:footing(s.flag);
+        boolean compact=at!=null&&!highEnough(at);
+        if(old!=null){
+            if(old.at.equals(at)&&old.compact==compact)return;
+            old.remove();s.standard=null;
+        }
+        if(at!=null){
+            var next=new BattleFlag(f.world,at,model.original(owner),compact);
+            if(next.valid())s.standard=next;
+        }
+        if(s.standard==null)s.nextVisual=now+100;
     }
     private static boolean soldier(Human h){
         return h!=null&&h.guard()&&h.isAlive()&&!h.isRemoved()&&h.isAddedToWorld()&&h.house()<8;
@@ -225,19 +241,13 @@ final class BannerSiege {
         }
         boolean fighting=f.watch.wildEnabled()&&engaged(s,owner);
         if(now%10==0)f.alarms.sample(s.key,owner,fighting,s.target(),s.gate,now);
-        if(s.flag==null&&f.near(s.anchor(),100))s.flag=locate(s);
+        var anchor=s.anchor();
+        if(s.flag==null&&f.near(anchor,104)&&Watch.loaded(f.world,anchor,0))
+            s.flag=s.key==0?f.world.getHeightmapPos(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,anchor):anchor;
         if(s.flag==null||!Watch.loaded(f.world,s.flag,0)||!f.near(s.flag,104)){
             s.hide();model.observedSquares.remove(s.key);return;
         }
-        if(s.standard==null||!s.standard.valid()){
-            if(s.standard!=null)s.standard.remove();
-            s.standard=new BattleFlag(f.world,s.flag,model.original(owner));
-        }
-        // A bell is audible farther away than the projected fighters.
-        // Only an actually present, loaded standard takes over the verdict.
-        if(!s.standard.valid()){
-            s.hide();model.observedSquares.remove(s.key);return;
-        }
+        project(s,owner,now);
         model.observedSquares.add(s.key);
         int attacker=fighting?control(s,owner):-1;
         var meter=s.contest;
@@ -248,7 +258,7 @@ final class BannerSiege {
             }
             meter.clear();
         }
-        s.standard.set(model.original(meter.ticks>0?meter.colors():owner),meter.lift());
+        if(s.standard!=null)s.standard.set(model.original(meter.ticks>0?meter.colors():owner),meter.lift());
         if(meter.ticks>0&&(meter.ticks==1||meter.ticks%20==0)){
             var line=Accession.message(stage(meter.ticks)).copy().append(" · ").append(Component.translatable("dragonkingdoms.siege.progress",label(s),label(attacker),
                 s.force[attacker],s.force[owner],(DURATION-meter.ticks+19)/20));
@@ -256,7 +266,7 @@ final class BannerSiege {
         }
     }
     void idle(){
-        if(visible.isEmpty())return;
+        f.alarms.idle();
         for(var s:visible)s.hide();
         visible.clear();seen.clear();model.observedSquares.clear();
     }
@@ -268,7 +278,7 @@ final class BannerSiege {
         }
         for(var s:visible)if(now%10==0||s.contest.ticks!=0)measure(s,now);
         if(now%10==0)f.alarms.expire(now);
-        else for(var s:visible)if(s.standard!=null&&(!s.standard.valid()||!Watch.loaded(f.world,s.flag,0)||!f.near(s.flag,104))){
+        else for(var s:visible)if(s.flag!=null&&(!Watch.loaded(f.world,s.flag,0)||!f.near(s.flag,104))){
             s.hide();model.observedSquares.remove(s.key);
         }
     }

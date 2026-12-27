@@ -76,6 +76,9 @@ final class WarAlarm {
         }
         state.until=now+CALM;
     }
+    // No observer remains to notify. A retained hit must not fire a
+    // second alarm when a different player logs in hours later.
+    void idle(){combat.clear();live.clear();}
     void expire(long now){
         combat.clear();
         if(live.isEmpty())return;

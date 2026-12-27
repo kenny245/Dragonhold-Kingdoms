@@ -102,13 +102,16 @@ final class StandardChecks {
             p.moveTo(pos.getX()+150.5,65,pos.getZ()+.5,0,0);
             f.sieges.tick(now);
             ok(!f.sim.atStandard(site.key())&&f.alarms.active(site.key()),"a distant witness hears the alarm but cannot lock the verdict");
+            for(int x=-8;x<=8;x++)for(int z=-8;z<=8;z++)
+                w.setBlock(pos.offset(x,7,z),Blocks.GLASS.defaultBlockState(),Masonry.FLAGS);
             p.moveTo(pos.getX()+5,65,pos.getZ()+4,0,0);now+=10;
             f.sieges.tick(now++);
             ok(f.sim.atStandard(site.key()),"in-person occupation started");
             ok(f.alarms.active(site.key()),"alarm when opposing troops approach");
             var box=new AABB(pos).inflate(8);
             var flags=w.getEntitiesOfClass(Display.class,box);
-            ok(flags.size()==2&&flags.stream().noneMatch(Entity::shouldBeSaved),"one transient pole and one banner");
+            ok(flags.size()==2&&flags.stream().noneMatch(Entity::shouldBeSaved)&&
+                flags.stream().allMatch(e->e.getY()<pos.getY()+2),"compact transient standard under roof");
             int loaded=w.getChunkSource().getLoadedChunksCount();
             for(int i=0;i<203;i++)f.sieges.tick(now++);
             var unit=watch.active.get(11001);
@@ -116,7 +119,17 @@ final class StandardChecks {
             f.sieges.tick(now++);
             unit.setPos(pos.getX()+2.5,65,pos.getZ()+.5);
             while(now%10!=0)f.sieges.tick(now++);
-            for(int i=0;i<899;i++)f.sieges.tick(now++);
+            for(int i=0;i<899;i++){
+                if(i==120)w.setBlock(pos.above(7),Blocks.AIR.defaultBlockState(),Masonry.FLAGS);
+                if(i==200){
+                    var raised=w.getEntitiesOfClass(Display.class,box);
+                    ok(raised.size()==2&&raised.stream().anyMatch(e->e.getY()>pos.getY()+4),"clearance rechecked");
+                    raised.forEach(Entity::discard);
+                }
+                if(i==300)w.setBlock(pos.above(7),Blocks.GLASS.defaultBlockState(),Masonry.FLAGS);
+                f.sieges.tick(now++);
+                ok(f.sim.atStandard(site.key()),"no offline takeover between displays "+i);
+            }
             ok(f.sim.ownerOf(site.key())==1,"no instant capture after interruption");
             f.sieges.tick(now++);
             ok(f.sim.ownerOf(site.key())==2&&court.map.sites.get(site.key()).house()==2&&f.dominion.owns(2,site.x(),site.z()),"political, physical and civil ownership");
@@ -129,7 +142,17 @@ final class StandardChecks {
             while(now%10!=0)f.sieges.tick(now++);
             f.sieges.tick(now);
             ok(f.alarms.active(site.key()),"a real counterattack must still sound the alarm");
-            System.out.println("CHECK real soldiers, banner display, 899/900 threshold, interruption, title, map and stand-down");
+            var hit=new net.minecraftforge.event.entity.living.LivingDamageEvent(watch.active.get(11000),
+                w.damageSources().mobAttack(watch.active.get(11002)),3);
+            net.minecraftforge.common.MinecraftForge.EVENT_BUS.post(hit);
+            var combat=WarAlarm.class.getDeclaredField("combat");combat.setAccessible(true);
+            ok(((Map<?,?>)combat.get(f.alarms)).containsValue(hit),"held until cancellation is settled");
+            f.sieges.idle();f.sieges.idle();
+            ok(!f.alarms.active(site.key())&&((Map<?,?>)combat.get(f.alarms)).isEmpty()&&
+                f.sim.observedSquares.isEmpty(),"empty server clears combat and display");
+            f.alarms.sample(site.key(),2,false,pos,pos,now+2);
+            ok(!f.alarms.active(site.key()),"no stale hit on re-entry");
+            System.out.println("CHECK real soldiers, compact banner, display removal, 899/900, title, map and empty-server cleanup");
         }finally{
             w.removePlayerImmediately(p,Entity.RemovalReason.DISCARDED);
             watch.active.values().forEach(Entity::discard);
