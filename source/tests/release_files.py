@@ -27,6 +27,13 @@ def check_pack(archive, folder, expected):
             raise ValueError("Unexpected mod version: " + key)
     if [n for n in members if n.endswith("/level.dat")] != [pkg.WORLD+"level.dat"]:
         raise ValueError("Expected exactly one public starter")
+    if len([n for n in members if n.startswith("minecraft/mods/") and n.endswith(".jar")])!=13:
+        raise ValueError("Expected exactly 13 bundled mods")
+    guide=archive.read("minecraft/Dragonhold/README.txt").decode("utf8")
+    if pkg.TITLE not in guide or "skip coronation" not in guide or "新建" not in guide:
+        raise ValueError("Missing distinct new-world and castle instructions")
+    if archive.read("minecraft/Dragonhold/LICENSE-Dragonhold.txt")!=(ROOT/"LICENSE").read_bytes():
+        raise ValueError("Incorrect bundled project notice")
     if (folder / (pkg.OUTPUT+".sha256")).read_text("utf8") != f"{expected}  {pkg.OUTPUT}\n":
         raise ValueError("Incorrect HMCL sidecar checksum")
 

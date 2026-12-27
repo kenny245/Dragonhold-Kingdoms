@@ -27,13 +27,13 @@ public final class Diplomacy {
     }
     public enum Reason {
         NONE("尚无交涉"), PENDING("等待答复"), TIMEOUT("提案已过期"), CROWN("签署人更替，须重议"),
-        ACCEPTED("橙旗同意"), REFUSED("橙旗谢绝"), EXPIRED("条约期满"), BREACH("主动中断通商，双方禁运"),
+        ACCEPTED("本国同意"), REFUSED("本国谢绝"), EXPIRED("条约期满"), BREACH("主动中断通商，双方禁运"),
         CLAIM("旧领由邻国接管，引发争端"), FOOD("粮源告急"), NEAR("两地相近，商旅可通"),
         RELIABLE("此前如期履约"), MERCHANT("君主看重商利"), PEACE("同意和平终止"),
         FATIGUE("久战求和"), MERCY("君主体恤民生"), REST("双方休整"),
         DISTRUST("前约失信，暂不愿再签"), DISTANT("路远，暂难维持商路"),
         BESIEGED("边地有战事，先保库藏"), RESOLVE("争端尚新，暂不愿罢战"),
-        REGICIDE("君主遇害，兴兵问罪"), DECLARED("橙旗正式宣战"), FRONTIER("边境竞争再起");
+        REGICIDE("君主遇害，兴兵问罪"), DECLARED("本国正式宣战"), FRONTIER("边境竞争再起");
         public final String text;
         Reason(String text){this.text=text;}
         boolean refusal(){return this==REFUSED||this==DISTRUST||this==DISTANT||this==BESIEGED||this==RESOLVE;}
@@ -180,7 +180,7 @@ public final class Diplomacy {
             case DECLINE->answer(m,p,Reason.REFUSED);
             case EMBARGO->{
                 p.credit=-2;
-                change(m,p,Relation.HOSTILE,Reason.BREACH,Annals.Kind.BREACH,"橙旗违约禁运");
+                change(m,p,Relation.HOSTILE,Reason.BREACH,Annals.Kind.BREACH,m.banner(0)+"违约禁运");
             }
             default->propose(m,0,order.other,order.action,Reason.NONE);
         }
@@ -193,14 +193,14 @@ public final class Diplomacy {
         q.author=signer(m,from);q.recipient=signer(m,to);
         q.revision=p.revision;q.action=action;q.motive=motive;
         p.pending=q;p.mark(m.turn,Reason.PENDING);
-        if(p.low==0)m.note(from,to,0,null,flag(from)+"向"+flag(to)+"提出"+action.text+"，第 "+q.expires+" 轮到期");
+        if(p.low==0)m.note(from,to,0,null,m.banner(from)+"向"+m.banner(to)+"提出"+action.text+"，第 "+q.expires+" 轮到期");
     }
     private void answer(Expanse m,Pair p,Reason why){
         var q=p.pending;
         if(why.refusal()){
             p.retry[q.action.ordinal()]=m.turn+COOLDOWN;
             p.mark(m.turn,why);
-            if(p.low==0)m.note(q.to,q.from,0,null,flag(q.to)+"谢绝"+flag(q.from)+"的"+q.action.text+"提案 · "+why.text);
+            if(p.low==0)m.note(q.to,q.from,0,null,m.banner(q.to)+"谢绝"+m.banner(q.from)+"的"+q.action.text+"提案 · "+why.text);
             return;
         }
         switch(q.action){
@@ -227,7 +227,7 @@ public final class Diplomacy {
             m.annals[p.low].treaty(m.turn,p.high,kind,p.revision,m.realms[p.low].peers.ruler);
             m.annals[p.high].treaty(m.turn,p.low,kind,p.revision,m.realms[p.high].peers.ruler);
         }
-        m.note(p.low,p.high,relation==Relation.HOSTILE?4:2,null,flag(p.low)+"与"+flag(p.high)+" · "+text+
+        m.note(p.low,p.high,relation==Relation.HOSTILE?4:2,null,m.banner(p.low)+"与"+m.banner(p.high)+" · "+text+
             (p.until>0?"至第 "+p.until+" 轮":"")+" · "+why.text);
     }
     /** A foreign crown reopening an abandoned charter establishes a specific
@@ -332,7 +332,7 @@ public final class Diplomacy {
             if(q.low==p.high||q.high==p.high)frontsB++;
         }
         if(frontsA>=2||frontsB>=2)return false;
-        boolean old=Crown.foes(p.low,p.high),near=adjacent(geo,p);
+        boolean old=Crown.foes(m.original(p.low),m.original(p.high)),near=adjacent(geo,p);
         if(!old&&!near)near=localBorder(m,p.low,p.high);
         if(!old&&!near)return false;
         int ambition=Math.max(readyA?a.peers.find(a.peers.ruler).ambition():0,readyB?b.peers.find(b.peers.ruler).ambition():0);

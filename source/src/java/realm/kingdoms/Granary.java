@@ -44,12 +44,12 @@ final class Granary extends Block {
         Warehouse store(){return owner.warehouse;}
         int count(int item){return onHand(item,null);}
         int onHand(int item,java.util.UUID viewer){
-            return store().at(owner,bay,item)+(bay.broken?0:store().waiting(bay,item,viewer));
+            return bay.closed()?0:store().at(owner,bay,item)+store().waiting(bay,item,viewer);
         }
         int room(int item){return store().room(owner,bay,item);}
         BlockPos pos(){return BlockPos.of(bay.at);}
         boolean open(){
-            return !bay.broken&&Watch.loaded(f.world,pos(),0)&&f.world.getBlockState(pos()).is(Mint.GRANARY.get());
+            return !bay.closed()&&Watch.loaded(f.world,pos(),0)&&f.world.getBlockState(pos()).is(Mint.GRANARY.get());
         }
         boolean reachable(ServerPlayer user){
             return user.level()==f.world&&user.isAlive()&&!user.isRemoved()&&!user.isSpectator()&&
@@ -57,7 +57,7 @@ final class Granary extends Block {
                 visible(f.world,user,pos())&&
                 f.watch.court.law.grade(user.getUUID(),house,bay.site,f.world.getGameTime())<Justice.EXPEL;
         }
-        boolean authorised(ServerPlayer user){return house==0&&f.allowed(user);}
+        boolean authorised(ServerPlayer user){return !bay.closed()&&house==0&&f.allowed(user);}
         void report(ServerPlayer who,int amount){
             if(amount<1||authorised(who)||!Court.actual(who))return;
             var court=f.watch.court;
@@ -80,7 +80,13 @@ final class Granary extends Block {
         if(f==null)return null;
         for(var r:f.sim.realms){
             var b=r.warehouse.find(pos.asLong());
-            if(b!=null&&!b.broken)return new Address(f,r,b,f.sim.held(b.site)?0:r.id);
+            if(b==null||b.closed())continue;
+            // Edition 28 introduced titles, but receipts still used held()
+            // alone. The title check and physical seals first shipped in 29.
+            if(f.ledger.oldDepots>0&&f.ledger.oldDepots<29)
+                return new Address(f,r,b,f.sim.held(b.site)?0:r.id);
+            int ruler=r.stewardId();
+            if(f.sim.ownerOf(b.site)==ruler)return new Address(f,r,b,ruler);
         }
         for(var t:f.sim.towns)if(!t.fallen()){
             var b=t.local.warehouse.find(pos.asLong());
@@ -117,7 +123,10 @@ final class Granary extends Block {
         var viewer=p.getUUID();
         p.displayClientMessage(Component.translatable("dragonkingdoms.depot.stock",a.onHand(BREAD,viewer),a.onHand(WHEAT,viewer),
             a.onHand(WOOD,viewer),a.onHand(ROCK,viewer),a.owner.held(1),a.owner.held(2),a.owner.held(3)),false);
-        if(a.house()==0){
+        if(a.store().inherited){
+            var note=a.store().estateNote(a.owner);
+            p.displayClientMessage(Component.literal(note.render(!p.getLanguage().startsWith("zh"))),false);
+        }else if(a.house()==0){
             int[] net=Warehouse.kingdomTotals(a.f.sim);
             p.displayClientMessage(Component.translatable("dragonkingdoms.depot.network",
                 net[0],net[1],net[2],net[3],net[4]),false);

@@ -104,6 +104,51 @@ final class StreetLifeChecks {
         }
         return active;
     }
+    // A commuter used to jump across this desk and pin the vendor beyond
+    // the opposite customer's reach. Exercise the crossing even on quiet days.
+    private boolean through(Human actor,BlockPos from,BlockPos to,BlockPos desk,BlockPos feet){
+        var prior=actor.position();var nav=actor.getNavigation();
+        try{
+            nav.stop();actor.moveTo(from.getX()+.5,from.getY(),from.getZ()+.5,0,0);
+            var path=nav.createPath(to,0);
+            ok(path!=null&&path.canReach(),"walk to "+to);
+            for(int n=0;n<path.getNodeCount();n++){
+                var at=path.getNodePos(n);
+                if(at.equals(desk)||at.equals(desk.above())||!to.equals(feet)&&at.equals(feet))return true;
+            }
+            return false;
+        }finally{actor.moveTo(prior.x,prior.y,prior.z,actor.getYRot(),actor.getXRot());}
+    }
+    private void crossing(){
+        var stand=plan.shops.stream().filter(s->s.id().equals("stall_stone")).findFirst().orElseThrow();
+        var feet=stand.feet(site);var desk=stand.block(site);var direction=desk.subtract(feet);
+        var front=desk.offset(direction.multiply(2));var behind=feet.subtract(direction.multiply(3));
+        var sellers=booths();var own=sellers.get(plan.shops.indexOf(stand));
+        var walker=residents.stream().filter(h->!sellers.contains(h)).findFirst().orElseThrow();
+        ok(!through(walker,front,behind,desk,feet),"path cuts through a working stall");
+        ok(!through(own,front,feet,desk,feet),"owner reaches own post from the side");
+        long time=w.getDayTime();var held=walker.getMainHandItem().copy();
+        try{
+            w.setDayTime(MarketLife.RULES.close());
+            ok(through(walker,front,behind,desk,feet),"closed booth releases the route");
+            w.setDayTime(time);
+            walker.localWatch(site.house(),true);
+            ok(through(walker,front,behind,desk,feet),"a resident serving as a guard is exempt");
+        }finally{
+            w.setDayTime(time);walker.localWatch(site.house(),false);
+            walker.setItemSlot(net.minecraft.world.entity.EquipmentSlot.MAINHAND,held);
+        }
+        var alarms=watch.frontier.alarms;
+        alarms.sample(site.key(),site.house(),true,desk,front,now);
+        try{ok(through(walker,front,behind,desk,feet),"war alarm releases route");}
+        finally{alarms.restored(site.key());}
+        var scene=new Response.Scene();scene.local=scene.bell=true;scene.gate=site.key();scene.ends=now+100;scene.noise=desk;
+        watch.court.response.alarms.add(scene);
+        try{ok(through(walker,front,behind,desk,feet),"civil alarm releases route");}
+        finally{watch.court.response.alarms.remove(scene);}
+        ok(!through(walker,front,behind,desk,feet),"ordinary service resumes");
+        System.out.println("CHECK commuter detour, owner admission, guard, closing time and both alarm releases");
+    }
     private void dialogue()throws Exception{
         var p=plan.shops.get(0);var seller=booths().get(0);
         var desk=p.block(site);var feet=p.feet(site);
@@ -205,7 +250,13 @@ final class StreetLifeChecks {
         ok(!written.failed&&written.network.visits.size()==1&&written.stock.traders.get(source.merchant).count(gold.item())==
             load.units-gold.lot(),"sold stock on disk");
         market.close(hero.getUUID());
-        book.clock=pitch.until;
+        var sim=watch.frontier.sim;long arrived=book.clock;
+        ok(sim.transfer(site.key(),site.house(),4),"change host while selling");
+        watch.court.map.refresh();watch.caravans.pulse();
+        ok(book.clock==arrived&&pitch.returning&&trader.tripState==StatusNote.Code.CARAVAN_RETURN&&
+            Counters.personal(watch.court,trader)==null,"end the consignment before the next watch");
+        ok(sim.transfer(site.key(),4,site.house()),"restore trading town");
+        watch.court.map.refresh();
         net.close(stock,pitch,book.clock);net.close(stock,pitch,book.clock);
         ok(consignment.cash==0&&consignment.goods.isEmpty()&&Counters.personal(watch.court,trader)==null,
             "close once");
@@ -217,7 +268,7 @@ final class StreetLifeChecks {
         book.clock=pitch.home;net.returnHome(stock,pitch);watch.caravans.pulse();
         ok(!person.present&&watch.caravans.bodies()==0&&watch.active.size()==guards&&book.saveOrders(),"no ghost workers");
         System.out.println("CHECK paid caravan "+load.units+" units, two actors, unload, arrival, sold "+gold.lot()+
-            ", return and persistent stock. Guard slots unchanged");
+            ", immediate title return and persistent stock. Guard slots unchanged");
         // Second trip: no cargo or cash may be copied when a live carrier dies.
         long funded=buyer.cash;
         var casualty=net.depart(stock,route,book.clock);
@@ -248,7 +299,7 @@ final class StreetLifeChecks {
         int service=serving();
         System.out.println("CHECK morning staffed="+service+" paths="+paths);
         ok(service==4,"all four vendors must walk to their own desk");
-        dialogue();
+        crossing();dialogue();
         hero(site.at(0,1,5));
         int noon=run(5150,780);
         int visiting=0;

@@ -1,6 +1,7 @@
 package realm.kingdoms;
 
 import com.google.gson.Gson;
+import java.util.*;
 
 /** These transactions are shared by civilian meals, field armies and site crews. */
 public final class StoresChecks {
@@ -11,6 +12,8 @@ public final class StoresChecks {
         pinned();
         seal();
         deposits();
+        assignments();
+        succession();
         autoRouting();
         var s=new Expanse.Stores();
         check(s.accept(1,12,"seed")==12&&s.accept(2,20,"seed")==20&&s.accept(3,16,"seed")==16);
@@ -50,6 +53,85 @@ public final class StoresChecks {
         check(store.release(s,java.util.Map.of(second,3L))&&s.grain==347&&store.primary().raw(26)==7&&s.valid());
         check(store.inbox.isEmpty()&&!store.release(s,java.util.Map.of(second,3L)));
         System.out.println("Pending deposits: two senders, capacity, partial return, destroyed bay and confirmed release once PASS");
+    }
+    // Count base stocks exactly once (including holds), physical merchandise
+    // at every address, and unconfirmed parcels still outside the public bins.
+    private static int[] inventory(Expanse m){
+        int[] totals=new int[Warehouse.SLOTS];
+        for(var r:m.realms){
+            check(r.valid());
+            for(int k=1;k<=3;k++)totals[k]+=r.physical(k);
+            for(var b:r.warehouse.bays){
+                for(int k=5;k<totals.length;k++)totals[k]+=b.raw(k);
+                if(b.seized)for(int k:Warehouse.BAYS)check(r.warehouse.available(r,b,k)==0);
+            }
+            for(var p:r.warehouse.inbox)totals[p.kind()]+=p.count();
+        }
+        return totals;
+    }
+    private static void assignments(){
+        var gson=new Gson();
+        for(int lost:new int[]{3,4}){
+            var m=new Expanse();m.continent=true;var r=m.realms[1];var stock=r.warehouse;
+            int food=r.grain;
+            stock.add(3,3100);var local=stock.add(4,4100);
+            check(stock.put(r,local,Warehouse.BREAD,120,"village delivery")==120);
+            check(m.transfer(lost,1,2));
+            m=gson.fromJson(gson.toJson(m),Expanse.class);m.validate();
+            check(m.diplomacy.declare(m,m.diplomacy.preview(m,1))==Diplomacy.Result.OK);
+            if(lost==3)check(m.diplomacy.declare(m,m.diplomacy.preview(m,2))==Diplomacy.Result.OK);
+            check(m.militaryTitle(3,lost==3?2:1,0)&&m.dead(1));
+            if(lost==4)check(m.transfer(4,2,0));
+            m=gson.fromJson(gson.toJson(m),Expanse.class);m.validate();
+            r=m.realms[1];stock=r.warehouse;local=stock.find(4100);
+            if(stock.available(r,local,Warehouse.BREAD)!=120||stock.civil(r,Warehouse.BREAD)!=food)
+                throw new AssertionError("first lost "+lost+" local="+stock.available(r,local,1)+" civil="+stock.civil(r,1));
+            check(stock.take(r,local,1,120,"receipt",false)==120&&r.physical(1)==food);
+        }
+        System.out.println("Physical allocations survive both occupation orders, restart, dissolution and final withdrawal PASS");
+    }
+    private static void succession(){
+        var gson=new Gson();var donor=new UUID(15,1);
+        for(int seed=0;seed<32;seed++){
+            var random=new Random(724+seed);
+            var m=new Expanse();m.continent=true;
+            m.found(new Expanse.Founding(seed%8,0,seed/8,0,1,1));
+            long id=0;
+            for(var r:m.realms){
+                int home=m.capital(r.id);var stock=r.warehouse;
+                for(int i=0;i<(home==0?1:3);i++){
+                    var b=stock.add(home+i,200+home+i);
+                    if(i!=0&&random.nextBoolean())stock.outstation(r,b,false);
+                    for(int k:new int[]{1,2,3,5,7,19,32})stock.put(r,b,k,1+random.nextInt(18),"stock");
+                    stock.stage(r,b,donor,++id,random.nextBoolean()?1:19,7);
+                }
+                check(r.reserve("build/1",0,5,2)&&r.bind("build/1",stock.primary()));
+            }
+            int[] expected=inventory(m);
+            for(int h=1;h<8;h++){
+                int home=m.capital(h);
+                if(h<7&&random.nextBoolean()&&home!=0)check(m.transfer(home+1,h,h+1));
+                check(m.diplomacy.declare(m,m.diplomacy.preview(m,h))==Diplomacy.Result.OK);
+                check(m.militaryTitle(home,h,0)&&m.dead(h));
+                for(var r:m.realms){
+                    r.warehouse.release(r,Map.of(donor,id));
+                    check(!r.warehouse.release(r,Map.of(donor,id)));
+                }
+                var r=m.realms[h];var stock=r.warehouse;
+                check(stock.inherited&&stock.primary()==null&&r.pendingAt(200+home));
+                if(random.nextBoolean())check(r.release("build/1"));
+                else{
+                    check(r.collect("build/1","work"));
+                    expected[2]-=5;expected[3]-=2;
+                }
+                for(int k=1;k<=3;k++)expected[k]-=stock.administer(r,k,random.nextInt(15),"civil");
+                m.validate();check(Arrays.equals(expected,inventory(m)));
+                m=gson.fromJson(gson.toJson(m),Expanse.class);
+                m.validate();check(Arrays.equals(expected,inventory(m)));
+            }
+            for(var r:m.realms)check(r.warehouse.inbox.isEmpty());
+        }
+        System.out.println("Succession: 8 seats x 4 governments, 224 handovers and reloads, no duplicate goods or lost parcels PASS");
     }
     private static void seal(){
         var s=new Expanse.Stores();

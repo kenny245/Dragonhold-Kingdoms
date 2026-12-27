@@ -90,7 +90,6 @@ public final class Blueprint {
     private static final Map<Integer,Blueprint> MODELS=new ConcurrentHashMap<>();
     static void clear(){MODELS.clear();}
     public static Blueprint forSite(Site p){
-        int variant=p.districts()?p.variant():0;
-        return MODELS.computeIfAbsent(p.key()*16+variant*4+p.turn(),k->new Blueprint(p));
+        return MODELS.computeIfAbsent(p.modelKey(),k->new Blueprint(p));
     }
 }

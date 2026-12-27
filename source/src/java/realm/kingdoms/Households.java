@@ -131,8 +131,9 @@ final class Households {
             default->TOOLSMITH;
         };
         var memory=home?MemoryModuleType.HOME:MemoryModuleType.JOB_SITE;
+        int district=o.district(w.frontier.sim);
         var applicants=w.world.getEntitiesOfClass(Human.class,new AABB(at).inflate(38,6,38),
-            h->h.person!=null&&h.person.site==o.site&&h.resident()&&!h.guard()&&Life.fit(h)&&
+            h->h.person!=null&&h.person.site==district&&h.resident()&&!h.guard()&&Life.fit(h)&&
                 h.person.sentUntil<=w.world.getGameTime()&&(home||h.getVillagerData().getProfession()==profession)&&
                 Watch.loaded(w.world,h.blockPosition(),40)&&canMove(w.world,h,home));
         applicants.sort(Comparator.comparingDouble(a->at.distToCenterSqr(a.position())));

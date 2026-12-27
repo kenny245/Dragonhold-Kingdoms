@@ -32,6 +32,7 @@ final class DistrictPermit {
         if(site<0||d.kind().town()||d.parent()!=0||Math.abs((long)d.x())>=29_999_950||Math.abs((long)d.z())>=29_999_950)
             return OUTSIDE;
         if(mode==2)return mask==0?OK:DENIED;
+        if(!works.plots.district(d.x(),d.z()))return OUTSIDE;
         if(!permitted(mode,mask)||mask==0||mode==0&&mask!=63)return DENIED;
         if(!Watch.loaded(works.world,d.anchor(),1))return UNSEEN;
         var t=site==0?null:works.f.sim.town(site-Justice.FRONTIER);
@@ -55,6 +56,7 @@ final class DistrictPermit {
         var f=works.f;
         if(player==null||!Court.actual(player)||!Parley.orders(f.watch.court,player)||
             seal!=Parley.seal(f.watch.court,site))return DENIED;
+        if(!works.plots.district(x,z))return OUTSIDE;
         var town=site==0?null:f.sim.town(site-Justice.FRONTIER);
         if(site!=0&&(town==null||town.occupier!=0||town.fallen()||town.autonomy>mode))return DENIED;
         for(var o:works.book.orders)if(o.site==site&&o.active()&&!o.paused&&o.why==OK)return WAIT;

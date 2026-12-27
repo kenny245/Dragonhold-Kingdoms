@@ -71,6 +71,8 @@ final class DepotJournal {
             for(var t:f.sim.towns)verify(t.local.warehouse,pending);
             // The journal is pruned before staged stock becomes available.
             // A cut between the two writes resumes by the confirmed sender id.
+            // A later withdrawal may already have spent the confirmed
+            // goods, even when the frontier still shows them as pending.
             release();
             int held=0;
             for(var value:slips){
@@ -148,8 +150,14 @@ final class DepotJournal {
                 throw new IOException("Missing or inconsistent inbound parcel");
         }
     }
-    private void release(){
-        for(var r:f.sim.realms)if(r.warehouse.release(r,confirmed))f.changed();
+    // Confirmation may have arrived while a foreign army controlled the
+    // address. The original inbound ticket remains there until recovery.
+    void resume(){
+        if(failed||confirmed.isEmpty())return;
+        for(var r:f.sim.realms)if(!r.warehouse.inbox.isEmpty()&&r.warehouse.release(r,confirmed))f.changed();
+    }
+    void release(){
+        for(var r:f.sim.realms)if(r.warehouse.release(r,confirmed,f.ledger.oldDepots!=0))f.changed();
         for(var t:f.sim.towns)if(t.local.warehouse.release(t.local,confirmed))f.changed();
     }
     private boolean accept(Granary.Address a,CompoundTag r){
@@ -176,6 +184,13 @@ final class DepotJournal {
         if(delta>0){
             if(r.contains("Trade"))store.stage(owner,bay,actor,id,kind,delta);
             else if(store.put(owner,bay,kind,delta,why)!=delta)return false; // v1
+        }
+        // The old journal put signed v1 deposits straight into the national
+        // balance. Keep only the net proven units at this address, including
+        // any subsequent withdrawals. V2 counts on confirmed release.
+        if(f.ledger.oldDepots!=0&&kind<=ROCK&&owner instanceof Expanse.Realm&&bay==store.primary()){
+            if(!r.contains("Trade")&&delta>0)bay.replay(kind,delta);
+            else if(spend>0&&bay.replayed!=null)bay.replay(kind,-spend);
         }
         f.ledger.transferred=id;f.changed();
         return true;
@@ -273,7 +288,7 @@ final class DepotJournal {
             }
         }
     }
-    boolean available(Granary.Address a){return heldReceipt(a.pos())==0;}
+    boolean available(Granary.Address a){return !a.bay().closed()&&heldReceipt(a.pos())==0;}
     boolean ready(ServerPlayer p){
         long id=stamp(data(p));
         return !failed&&!disputed.contains(p.getUUID())&&id>=0&&id<=serial&&heads.getOrDefault(p.getUUID(),0L)==id;
@@ -492,32 +507,45 @@ final class DepotJournal {
     /** Single-player uses level.dat, which can lag behind playerdata. Drop
      * only the part independently confirmed by both saved participants. */
     void saved(ServerPlayer p){
-        if(failed||slips.isEmpty()||!heads.containsKey(p.getUUID())||disputed.contains(p.getUUID())||
-            !Commerce.market(f.world).book.current(p))return;
+        if(failed||slips.isEmpty())return;
+        var book=Commerce.market(f.world).book;
+        if(book.current(p))verify(p.getUUID(),p,book);
+    }
+    private int nextReceipt;
+    void savedOffline(TradeBook book){
+        var server=f.world.getServer();
+        if(failed||slips.isEmpty())return;
+        // Count distinct offline senders, not their outstanding receipts.
+        // Retry at most one file per world save, including LAN guests.
+        var offline=new ArrayList<UUID>();
+        for(var id:heads.keySet())if(!Objects.equals(heads.get(id),confirmed.get(id))&&!disputed.contains(id)&&
+            server.getPlayerList().getPlayer(id)==null&&BookIO.separateFile(server,id))offline.add(id);
+        if(!offline.isEmpty())verify(offline.get(Math.floorMod(nextReceipt++,offline.size())),null,book);
+    }
+    private void verify(UUID actor,ServerPlayer p,TradeBook book){
+        if(!heads.containsKey(actor)||disputed.contains(actor)||Objects.equals(heads.get(actor),confirmed.get(actor)))return;
         try{
-            var root=p.getServer().getWorldPath(LevelResource.ROOT);
-            boolean owner=Court.owner(p);
-            var player=owner?root.resolve("level.dat"):root.resolve("playerdata").resolve(p.getUUID()+".dat");
+            var root=f.world.getServer().getWorldPath(LevelResource.ROOT);
             var ledger=file.resolveSibling(Ledger.KEY+".dat");
-            if(!Files.isRegularFile(player)||!Files.isRegularFile(ledger))return;
-            var n=NbtIo.readCompressed(player.toFile());
-            if(owner)n=n.getCompound("Data").getCompound("Player");
-            if(!n.hasUUID("UUID")||!n.getUUID("UUID").equals(p.getUUID()))return;
-            long id=stamp(n.getCompound("ForgeData").getCompound(Player.PERSISTED_NBT_TAG));
-            if(id<=0||id!=heads.get(p.getUUID())||id!=stamp(data(p)))return;
+            if(!Files.isRegularFile(ledger))return;
+            var n=BookIO.savedPlayer(root,actor,p!=null&&BookIO.integratedHost(p));
+            if(n==null)return;
+            var saved=n.getCompound("ForgeData").getCompound(Player.PERSISTED_NBT_TAG);
+            long id=stamp(saved);
+            if(id<=0||id!=heads.get(actor)||p!=null&&id!=stamp(data(p))||!book.current(actor,saved))return;
             var world=NbtIo.readCompressed(ledger.toFile()).getCompound("data");
             if(!world.hasUUID("Workforce")||!world.getUUID("Workforce").equals(f.ledger.workforce))return;
             long limit=Math.min(id,world.getLong("Transferred"));
             if(limit!=id)return;
-            long last=confirmed.getOrDefault(p.getUUID(),0L);
+            long last=confirmed.getOrDefault(actor,0L);
             for(var it=slips.iterator();it.hasNext();){
                 var slip=(CompoundTag)it.next();
-                if(slip.getLong("Id")<=limit&&slip.getUUID("Actor").equals(p.getUUID())){
+                if(slip.getLong("Id")<=limit&&slip.getUUID("Actor").equals(actor)){
                     last=slip.getLong("Id");it.remove();
                 }
             }
-            if(last>confirmed.getOrDefault(p.getUUID(),0L)){
-                confirmed.put(p.getUUID(),last);if(publish())release();
+            if(last>confirmed.getOrDefault(actor,0L)){
+                confirmed.put(actor,last);if(publish())release();
             }
         }catch(IOException error){LOG.warn("Keeping depot receipts for the next save",error);}
     }

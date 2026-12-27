@@ -189,15 +189,35 @@ final class Terrain {
         if(h<sea-2||h>252||high-low>10||wet>1){samples=0;cursor++;return;}
         if(samples<heights.length)return;
         Arrays.sort(heights);
-        int y=heights[heights.length/2],slope=high-low;
+        var cell=survey(g,state,x,z,heights[heights.length/2],high-low,wet,low);
+        observations.add(cell);map.cells.add(cell);
+        samples=0;cursor++;
+    }
+    // Sample a player-selected site now. Never inject it into the background
+    // journal: those cells use grid centres and have their own saved cursor.
+    static Survey.Cell local(Masonry site,int x,int z){
+        int[] heights=new int[X.length];
+        var source=site.w.getChunkSource();
+        var generator=source.getGenerator();int sea=generator.getSeaLevel();
+        int low=Integer.MAX_VALUE,high=Integer.MIN_VALUE,wet=0;
+        for(int i=0;i<X.length;i++){
+            int h=site.campHeight(x+X[i],z+Z[i]);
+            if(h<sea-2||h>252||h<sea&&++wet>1)return null;
+            low=Math.min(low,h);high=Math.max(high,h);
+            if(high-low>10)return null;
+            heights[i]=h;
+        }
+        Arrays.sort(heights);
+        return survey(generator,source.randomState(),x,z,heights[heights.length/2],high-low,wet,low);
+    }
+    private static Survey.Cell survey(ChunkGenerator g,RandomState state,int x,int z,int y,int slope,int wet,int low){
+        int sea=g.getSeaLevel();
         int terrain=climate(g,state,x,y,z);
         int water=wet*2+(terrain==1?3:low<=sea+1?1:0);
         int soil=Math.min(14,3+(terrain==7||terrain==8?8:terrain==3||terrain==2?3:0)+Math.min(water,3));
         int wood=terrain==2||terrain==3?13:terrain==7||terrain==8?6:3;
         int rock=Math.min(14,4+(terrain==5||terrain==6||terrain==9?6:0)+slope/3+(y-sea)/19);
-        var cell=new Survey.Cell(x,z,y,slope,soil,wood,rock,water,terrain);
-        observations.add(cell);map.cells.add(cell);
-        samples=0;cursor++;
+        return new Survey.Cell(x,z,y,slope,soil,wood,rock,water,terrain);
     }
     CompoundTag save(){
         var n=new CompoundTag();

@@ -58,11 +58,22 @@ final class Commerce {
     private static CounterMarket current;
     static TradeBook existing(ServerLevel world){return current!=null&&current.world==world?current.book:null;}
     static CounterMarket market(ServerLevel world){
-        if(current==null||current.world!=world)current=new CounterMarket(world);
+        if(current==null||current.world!=world){
+            current=new CounterMarket(world);
+            var court=Watch.court(world);
+            if(court!=null)MarketSupply.titles(court.map,current.book);
+        }
         return current;
     }
     static void suspend(Human seller){
         if(current!=null&&current.world==seller.level())current.suspend(seller);
+    }
+    static void interrupt(ServerPlayer player,int site,boolean linked){
+        if(current==null||current.world!=player.level())return;
+        var session=current.session(player);
+        if(session==null||session.counter().site()!=site)return;
+        current.close(player.getUUID());
+        if(linked)TradeView.end(session.view().session(),ALARM).send(player);
     }
     static void register(){
         TradeView.register();
@@ -74,16 +85,22 @@ final class Commerce {
         bus.addListener(EventPriority.NORMAL,false,PlayerEvent.PlayerChangedDimensionEvent.class,Commerce::close);
         bus.addListener(EventPriority.NORMAL,false,PlayerEvent.Clone.class,Commerce::close);
         bus.addListener(EventPriority.NORMAL,false,PlayerEvent.SaveToFile.class,e->{
-            if(e.getEntity() instanceof ServerPlayer p&&!Court.owner(p)){
-                var f=Watch.border(p.serverLevel());
+            if(e.getEntity() instanceof ServerPlayer p&&!BookIO.integratedHost(p)){
+                var world=p.getServer().overworld();
+                var f=Watch.border(world);
                 if(f!=null)f.deposits.pin(p);
+                var court=Watch.court(world);
+                if(court!=null&&current!=null&&current.world==world){
+                    current.book.saved(p,court);
+                    if(f!=null)f.deposits.saved(p);
+                }
             }
         });
         bus.addListener(EventPriority.NORMAL,false,LevelEvent.Save.class,e->{
             if(e.getLevel() instanceof ServerLevel world){
                 PrivateTrade.saved(world);
                 var f=Watch.border(world);
-                if(f!=null)for(var player:world.players())if(Court.owner(player))f.deposits.pin(player);
+                if(f!=null)for(var player:world.players())if(BookIO.integratedHost(player))f.deposits.pin(player);
             }
             if(current!=null&&current.world==e.getLevel()){current.book.saveOrders();current.saved=true;}
         });
@@ -144,10 +161,12 @@ final class Commerce {
         }
         if(m.saved){
             m.saved=false;
-            for(var other:m.world.players()){
+            var f=court.watch.frontier;
+            for(var other:m.world.getServer().getPlayerList().getPlayers()){
                 m.book.saved(other,court);
-                if(court.watch.frontier!=null)court.watch.frontier.deposits.saved(other);
+                if(f!=null)f.deposits.saved(other);
             }
+            if(f!=null)f.deposits.savedOffline(m.book);
         }
         if(!Court.actual(p)||p.containerMenu!=p.inventoryMenu||p.isSleeping())m.close(id);
         else m.expire(p);
@@ -167,6 +186,9 @@ final class Commerce {
     static boolean offer(Court court,ServerPlayer p,LivingEntity seller){
         var market=market(p.serverLevel());
         market.close(p.getUUID());
+        if(WarAlarm.limited(court,seller)){
+            p.displayClientMessage(WarAlarm.closed(),true);return true;
+        }
         var counter=Counters.personal(court,seller);
         if(counter==null)return false;
         deliver(p,market.openResident(p,seller.blockPosition(),counter));
@@ -182,6 +204,9 @@ final class Commerce {
         event.setCanceled(true);event.setCancellationResult(InteractionResult.SUCCESS);
         if(event.getHand()!=InteractionHand.MAIN_HAND)return;
         var seller=counter.merchant();
+        if(WarAlarm.closed(Watch.running(p.serverLevel()),counter.site())){
+            p.displayClientMessage(WarAlarm.closed(),true);return;
+        }
         if(counter.site()!=0||Watch.court(p.level()).map.residence(seller)==0){
             if(!Counters.inTown(Watch.court(p.level()),counter))
                 p.displayClientMessage(CLOSED.message(),true);
@@ -211,6 +236,9 @@ final class Commerce {
         }
         if(session==null||session.view().session()!=action.session()){TradeView.end(action.session(),MENU).send(p);return;}
         if(action.token()!=session.view().token()){p.displayClientMessage(EXPIRED.message(),false);return;}
+        if(WarAlarm.closed(Watch.running(p.serverLevel()),session.counter().site())){
+            interrupt(p,session.counter().site(),true);return;
+        }
         if(action.choice()==TradeView.TALK){
             var seller=session.counter().merchant();
             if(seller instanceof Human){

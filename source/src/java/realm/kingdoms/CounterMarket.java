@@ -71,6 +71,7 @@ final class CounterMarket {
         if(p.level()!=world||court==null||court.player(p.getUUID())!=p||!Court.actual(p))return WORLD;
         if(p.containerMenu!=p.inventoryMenu||p.isSleeping())return MENU;
         if(!direct&&!Watch.loaded(world,pos,0))return DISTANCE;
+        if(c!=null&&WarAlarm.closed(court.watch,c.site()))return ALARM;
         if(c==null||c.merchant()==null)return CLOSED;
         var seller=c.merchant();
         if(seller instanceof Human h&&h.freight==0&&(!h.resident()||h.guard()||court.map.residence(h)<0))return CLOSED;
@@ -121,10 +122,12 @@ final class CounterMarket {
             int h=site.house();
             if(site.type()!=Site.CAPITAL||h<1||h>7)continue;
             for(var item:lines(site.key(),h,turn))if(item.kind()==Goods.Kind.ORDER){
-                var shelf=book.stock.quote(site.key(),0,null,h,item,turn,shortage(site.key(),h,null),distance(h));
+                var frontier=Watch.border(world);
+                int owner=frontier==null?h:frontier.sim.ownerOf(site.key());
+                var shelf=book.stock.quote(site.key(),0,null,h,item,turn,shortage(site.key(),owner,null),distance(h));
                 var bin=shelf.bin();var gate=site.waypoint();
                 int price=Goods.price(item,0,0,0,bin.shortage(),bin.left()).unit();
-                var status=Counters.policy(player,h).permission(item);
+                var status=Counters.policy(player,owner).permission(item);
                 int left=book.stock.sellable(shelf.key(),item,bin.left(),price);
                 if(status==OK&&left==0)status=STOCK;
                 result.add(new TradeView.Route(h,gate.getX(),gate.getZ(),item.id(),left,price,
@@ -157,7 +160,7 @@ final class CounterMarket {
         if(product!=null){
             var town=market.town();
             int units=market.count(product);
-            int limit=product.lots(town.industry,town.origin,line.bid());
+            int limit=town.allowance(product,line.bid());
             allowance=book.stock.allowance(shelf,counter.stall(),limit,book.clock);
             price=town.quote(product,units,line.bid(),profile.discount,policy.tariffBasisPoints());
         }else price=Goods.price(line,repair.fee(),profile.discount,policy.tariffBasisPoints(),bin.shortage(),bin.left());
@@ -192,6 +195,11 @@ final class CounterMarket {
         if(access!=OK)return new Result(access,null);
         var ready=book.recover(p,court);
         if(ready!=OK)return new Result(ready,null);
+        var district=book.network.towns.get(counter.site());
+        if(district!=null&&district.owner!=counter.owner()){
+            MarketSupply.titles(court.map,book);
+            if(book.failed)return new Result(FROZEN,null);
+        }
         var keeperId=counter.merchant().getUUID();
         TradeNetwork.Wagon freight=null;
         if(counter.merchant() instanceof Human carrier&&carrier.freight!=0){
@@ -250,6 +258,7 @@ final class CounterMarket {
         // Consume the token before any lookup capable of executing a service.
         close(p.getUUID());
         Court court=Watch.court(world);
+        if(court!=null&&WarAlarm.closed(court.watch,previous.counter.site()))return new Result(ALARM,null);
         if(!previous.inReach(p))return new Result(DISTANCE,null);
         if(current!=null&&current.merchant()!=null&&current.merchant()!=previous.counter.merchant())
             return new Result(CHANGED,null);

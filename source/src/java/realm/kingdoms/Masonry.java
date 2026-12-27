@@ -107,6 +107,20 @@ final class Masonry {
         }
         return water>0?"深水":"未探到坚实地基";
     }
+    // An explicit camp uses live soil, not the tree canopy or a client-supplied y.
+    // The complete, sliced foundation inspection still runs before construction.
+    int campHeight(int x,int z){
+        int y=top(x,z);
+        if(y<w.getMinBuildHeight()||y>=w.getMaxBuildHeight())return -1000;
+        var cursor=new BlockPos.MutableBlockPos(x,y,z);
+        int water=0;
+        for(int h=y;h>=Math.max(w.getMinBuildHeight(),y-48);h--){
+            var state=w.getBlockState(cursor.setY(h));
+            if(state.is(WATER)&&++water>3)return -1000;
+            if(!cover(state))return filler(state)?h:-1000;
+        }
+        return -1000;
+    }
     // Coarse rejection for an already loaded column. No new terrain tickets.
     static boolean loadedObstruction(ServerLevel world,int x,int z){
         var chunk=world.getChunkSource().getChunkNow(x>>4,z>>4);
@@ -144,6 +158,44 @@ final class Masonry {
         }else fail(t,cause);
         return false;
     }
+    private static int foundation(Check check,int y){
+        return Math.max(64,Math.max(y+1,check.max-3));
+    }
+    // Exactly the same column, grade, water and foundation rules at the
+    // architect's desk and on site. Approval never advances the real cursor.
+    private String inspectGround(Check check,Site origin,int y,Charter plan,int budget){
+        int stop=Math.min(plan.surfaces.size(),check.index+budget);
+        while(check.index<stop){
+            var job=plan.surfaces.get(check.index++);
+            int x=origin.x()+origin.dx(job.x(),job.z()),z=origin.z()+origin.dz(job.x(),job.z());
+            var pos=new BlockPos(x,y,z);
+            int height=top(x,z);
+            if(!withinReach(pos,height,y))return "高差过大";
+            int ground=soil(pos,height,y);
+            if(ground<y-10||ground>y+10)return ground!=-1000?"陡坡":rejectedGround(pos,height,y);
+            check.min=Math.min(check.min,ground);check.max=Math.max(check.max,ground);
+            if(w.getBlockState(pos.atY(height)).is(WATER))check.wet++;
+            if(check.wet>plan.surfaces.size()*3/10)return "水面过宽";
+        }
+        return check.index==plan.surfaces.size()&&foundation(check,y)-check.min>13?"地基过高":null;
+    }
+    final class CampSurvey {
+        // One request can examine several rough sites. A partially checked
+        // plan never qualifies, even when the last probe uses the budget.
+        private int remaining=8192;
+        boolean fits(Survey.Cell cell,Works.Draft d){
+            if(remaining<=0)return false;
+            var test=new Expanse.Town(0,true);
+            test.azimuth=d.turn();test.purpose=d.kind().purpose();
+            if(front.sim.founding!=null)test.palette(front.sim.founding.palette());
+            var plan=Charter.plan(test);
+            var origin=new Site(0,0,cell.x(),cell.y(),cell.z(),test.azimuth);
+            var check=new Check();
+            var failure=inspectGround(check,origin,cell.y(),plan,remaining);
+            remaining-=check.index;
+            return failure==null&&check.index==plan.surfaces.size();
+        }
+    }
     private boolean inspect(Expanse.Town t,Charter plan){
         if(!front.ledger.newPlot(t)){
             // The server may still be draining this visit's decoration events.
@@ -155,26 +207,10 @@ final class Masonry {
             checks.remove(t.id);return false;
         }
         var origin=new Site(t.builder,0,t.x,t.base,t.z,(t.azimuth+TURNS[check.orientation])&3);
-        int stop=Math.min(plan.surfaces.size(),check.index+INSPECTION_COLUMNS);
-        for(;check.index<stop;check.index++){
-            Charter.Task job=plan.surfaces.get(check.index);
-            int x=t.x+origin.dx(job.x(),job.z()),z=t.z+origin.dz(job.x(),job.z());
-            var pos=new BlockPos(x,t.y,z);
-            int height=top(x,z);
-            if(!withinReach(pos,height,t.y))return blocked(t,check,"高差过大");
-            int ground=soil(pos,height,t.y);
-            if(ground<t.y-10||ground>t.y+10){
-                return blocked(t,check,ground!=-1000?"陡坡":rejectedGround(pos,height,t.y));
-            }
-            check.min=Math.min(check.min,ground);check.max=Math.max(check.max,ground);
-            if(w.getBlockState(pos.atY(height)).is(WATER))check.wet++;
-            if(check.wet>plan.surfaces.size()*3/10)return blocked(t,check,"水面过宽");
-        }
+        var failure=inspectGround(check,origin,t.y,plan,INSPECTION_COLUMNS);
+        if(failure!=null)return blocked(t,check,failure);
         if(check.index<plan.surfaces.size())return false;
-        // Raise the floor a little. This reduces excavation, and keeps riverbanks dry.
-        int base=Math.max(64,Math.max(t.y+1,check.max-3));
-        if(base-check.min>13)return blocked(t,check,"地基过高");
-        t.azimuth=origin.turn();t.surveyed=true;t.base=base;
+        t.azimuth=origin.turn();t.surveyed=true;t.base=foundation(check,t.y);
         t.firstRound=t.fallen()?0:front.sim.turn;
         if(t.fallen())t.advanceTo=t.stage;
         checks.remove(t.id);
@@ -203,9 +239,9 @@ final class Masonry {
     private void decorate(Expanse.Town t,BlockPos at,Charter.Task task){
         var be=w.getBlockEntity(at);
         if(be instanceof BannerBlockEntity banner){
-            banner.load(Devices.heraldry(t.fallen()?7:t.occupier));
+            banner.load(Devices.heraldry(t.fallen()?7:front.sim.original(t.occupier)));
         }else if(be instanceof SignBlockEntity sign){
-            String[] lines={"◇  拓 境  ◇",t.name,t.fallen()?"无主荒镇":Crown.of(t.occupier).name(),"建于第 "+(1+t.founded/Expanse.DAY)+" 日"};
+            String[] lines={"◇  拓 境  ◇",t.name,t.fallen()?"无主荒镇":Crown.of(front.sim.original(t.occupier)).name(),"建于第 "+(1+t.founded/Expanse.DAY)+" 日"};
             var text=sign.getFrontText();
             for(int i=0;i<lines.length;i++)text=text.setMessage(i,Component.literal(lines[i]));
             sign.setText(text,true);
@@ -222,13 +258,14 @@ final class Masonry {
     void recolor(Expanse.Town t,Charter plan){
         int id=t.fallen()?-1:t.occupier;
         if((t.paint==id&&t.erosion==(t.fallen()||t.scorched?1:0))||!t.surveyed||t.made<1)return;
+        if(!front.dominion.camp(t.fallen()?t.builder:id,t.x,t.z))return;
         Site origin=Charter.base(t);
         for(var job:plan.emblems){
             var at=origin.at(job.x(),job.y(),job.z());
             if(t.held(at.getX()-t.x,at.getZ()-t.z)||front.ledger.claims.at(w,at))continue;
             var state=w.getBlockState(at);
             if(state.getBlock() instanceof WallBannerBlock){
-                var banner=BuiltInRegistries.BLOCK.get(ResourceLocation.tryParse("minecraft:"+(t.fallen()?"gray":Crown.of(id).dye())+"_wall_banner"));
+                var banner=BuiltInRegistries.BLOCK.get(ResourceLocation.tryParse("minecraft:"+(t.fallen()?"gray":Crown.of(front.sim.original(id)).dye())+"_wall_banner"));
                 if(!(banner instanceof WallBannerBlock))continue;
                 if(state.getBlock()!=banner)w.setBlock(at,banner.withPropertiesOf(state),FLAGS);
                 decorate(t,at,job);
@@ -239,7 +276,7 @@ final class Masonry {
             var at=origin.at(task.x(),task.y(),task.z());
             if(t.held(at.getX()-t.x,at.getZ()-t.z)||front.ledger.claims.at(w,at))continue;
             if(w.getBlockState(at).is(BlockTags.WOOL)){
-                var color=t.fallen()?"gray":Crown.of(t.occupier).dye();
+                var color=t.fallen()?"gray":Crown.of(front.sim.original(t.occupier)).dye();
                 var block=BuiltInRegistries.BLOCK.get(ResourceLocation.tryParse("minecraft:"+color+"_wool"));
                 if(!block.defaultBlockState().isAir()&&!w.getBlockState(at).is(block))w.setBlock(at,block.defaultBlockState(),FLAGS);
             }
@@ -255,8 +292,8 @@ final class Masonry {
         t.erosion=worn?1:0;t.paint=id;front.ledger.setDirty();
     }
     private BlockState flag(Expanse.Town t,BlockState intended){
-        if(intended.getBlock() instanceof WallBannerBlock&&t.occupier!=t.builder&&t.occupier>=0){
-            var b=BuiltInRegistries.BLOCK.get(ResourceLocation.tryParse("minecraft:"+Crown.of(t.occupier).dye()+"_wall_banner"));
+        if(intended.getBlock() instanceof WallBannerBlock&&t.occupier>=0&&front.sim.original(t.occupier)!=t.builder){
+            var b=BuiltInRegistries.BLOCK.get(ResourceLocation.tryParse("minecraft:"+Crown.of(front.sim.original(t.occupier)).dye()+"_wall_banner"));
             if(b instanceof WallBannerBlock)return b.withPropertiesOf(intended);
         }
         return intended;
@@ -369,6 +406,9 @@ final class Masonry {
     }
     void advance(Expanse.Town t,Charter plan){
         if(!ready(t)||t.frozen||t.stage<=t.made||t.stage<=0||!t.fallen()&&!front.sim.active(t.occupier)||!safeCell(t))return;
+        if(front.sim.continent&&!front.dominion.camp(t.fallen()?t.builder:t.occupier,t.x,t.z)){
+            checks.remove(t.id);front.hold(t,Expanse.SIEGE);return;
+        }
         if(!t.surveyed){
             if(!inspect(t,plan))return;
             plan=Charter.plan(t);
@@ -387,6 +427,8 @@ final class Masonry {
             return;
         }
         int max=fast?118:switch(t.made){case 0,1->2;case 2->3;case 4->7;default->5;};
+        // Affect the ordinary staffed slice only. Retain the time and unit ceilings below.
+        if(!fast&&!t.fallen())max=front.sim.realms[t.occupier].construction(max);
         int points=0,units=0,cur=t.cursor;
         long budget=System.nanoTime()+1_800_000L;
         BlockPos target=null;
@@ -418,6 +460,8 @@ final class Masonry {
         front.ledger.setDirty();
         if(t.cursor>=todo.size()){
             t.made++;t.cursor=0;t.stepPct=0;t.paint=-2;
+            if(t.made==1)front.dominion.update(t);
+            front.sieges.update(t);
             delay=12;
             if(!t.fallen()){
                 front.sim.note(t.occupier,-1,1,t,t.name+" · "+Expanse.RANK[t.made]+"完工");

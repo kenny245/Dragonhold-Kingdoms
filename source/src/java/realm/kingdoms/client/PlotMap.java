@@ -16,6 +16,8 @@ final class PlotMap {
     private static final int X=9,Y=43,W=287,H=195,MID_X=X+W/2,MID_Z=Y+H/2;
     private static final double[] ZOOM={1./32,1./16,1./8,.25,.5,1,2,4,8};
     private final Planner ui;
+    private final BorderLayer borders=new BorderLayer(X,Y,W,H,false);
+    private Box legend;
     private int x,z,zoom=7,startX,startY,baseX,baseZ;
     private boolean dirty=true,held,moved;
     private long painted;
@@ -28,7 +30,7 @@ final class PlotMap {
     private int screenZ(int wz){return MID_Z+(int)Math.round((wz-z)*ZOOM[zoom]);}
     private boolean inside(int a,int b){return a>X+2&&a<X+W-3&&b>Y+2&&b<Y+H-3;}
     boolean begin(int a,int b,int key){
-        if(!inside(a,b)||key!=0)return false;
+        if(!inside(a,b)||key!=0||legend!=null&&legend.contains(a,b))return false;
         held=true;moved=false;startX=a;startY=b;baseX=x;baseZ=z;return true;
     }
     boolean drag(int a,int b){
@@ -122,6 +124,7 @@ final class PlotMap {
     }
     private record Label(int x,int y,int color,String text){}
     private record Box(int x,int y,int w,int h){
+        boolean contains(int a,int b){return a>=x&&a<x+w&&b>=y&&b<y+h;}
         boolean overlaps(Box b){return x<=b.x+b.w&&x+w>=b.x&&y<=b.y+b.h&&y+h>=b.y;}
         boolean inside(){return x>X+1&&y>Y+1&&x+w<X+W-1&&y+h<Y+H-1;}
     }
@@ -172,10 +175,11 @@ final class PlotMap {
     }
     void paint(GuiGraphics g,Draft draft,BuildingWire.Page page){
         terrain(g);labels.clear();occupied.clear();
+        borders.draw(g,x,z,ZOOM[zoom]);
         var gazette=Gazette.client;
-        if(gazette!=null)for(var s:gazette.chart())if(s.house()==0||gazette.known(s)){
+        if(gazette!=null)for(var s:gazette.chart())if(s.house()==0||AtlasRoutes.owner(s.key())==0||gazette.known(s)){
             int rad=s.envelope();
-            boundary(g,s.x()-rad,s.z()-rad,s.x()+rad,s.z()+rad,s.house()==0?0xffebba65:0xffcf8d77);
+            boundary(g,s.x()-rad,s.z()-rad,s.x()+rad,s.z()+rad,AtlasRoutes.owner(s.key())==0?0xffebba65:0xffcf8d77);
             mark(g,s.x(),s.z(),PALE,AtlasNames.place(s));
         }
         if(Chronicle.current!=null)for(var t:Chronicle.current.towns)if(t.occupier==0&&!t.fallen())
@@ -220,9 +224,24 @@ final class PlotMap {
         ui.line(g,north,X+9,Y+8,ruler,PALE);
         ui.rect(g,X+ruler+2,Y+12,32,1,GOLD);
         for(int i=0;i<=4;i++)ui.rect(g,X+ruler+2+i*8,Y+10,1,i%2==0?5:3,GOLD);
-        if(inside(ui.mx,ui.my)){
-            String here="X "+worldX(ui.mx)+"   Z "+worldZ(ui.my);
-            int width=ui.labelWidth(here)+11;
+        legend=null;
+        if(BorderLayer.available()){
+            // Avoid stealing a click from an existing pin or an obstruction.
+            for(int sy=Y+4;sy<=Y+44;sy+=20){
+                var test=new Box(X+W-129,sy,125,16);
+                if(occupied.stream().anyMatch(test::overlaps))continue;
+                legend=test;occupied.add(test);
+                ui.button(g,test.x,test.y,test.w,test.h,borders.legend(),borders.active(),borders::toggle);
+                if(test.contains(ui.mx,ui.my))ui.hint(borders.help()+"\n"+BorderLayer.label("plot"));
+                break;
+            }
+        }
+        boolean cursor=inside(ui.mx,ui.my)&&(legend==null||!legend.contains(ui.mx,ui.my));
+        if(cursor||borders.active()){
+            int wx=cursor?worldX(ui.mx):x,wz=cursor?worldZ(ui.my):z;
+            String here="X "+wx+"   Z "+wz;
+            if(borders.active())here+="   ·   "+borders.at(wx,wz);
+            int width=Math.min(W-8,ui.labelWidth(here)+11);
             occupied.add(new Box(X+4,Y+H-20,width,16));
             ui.rect(g,X+4,Y+H-20,width,16,0xe710282c);
             ui.line(g,here,X+9,Y+H-16,width-10,GOLD);

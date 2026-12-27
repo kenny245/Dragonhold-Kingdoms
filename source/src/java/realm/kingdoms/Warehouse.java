@@ -4,8 +4,8 @@ import java.util.*;
 import static realm.kingdoms.Expanse.Stores;
 
 /**
- * A location is a real public storage block. The first location holds the
- * unallocated part of the existing treasury. A branch's earmarked goods are
+ * A location is a real public storage block. The first principal location
+ * holds the unallocated treasury. A branch's earmarked goods are
  * part of that same total. Raw materials have no equivalent treasury entry.
  * No second balance in a block entity or unloaded chunk can be spent.
  */
@@ -29,7 +29,18 @@ final class Warehouse {
             else if(n==0)merchandise.remove(id);
             else merchandise.put(id,n);
         }
-        boolean broken;
+        boolean broken,seized,branch;
+        // Only for proven receipts replayed against a pre-handover principal.
+        transient int[] replayed;
+        void replay(int kind,int delta){
+            if(replayed==null)replayed=new int[ROCK+1];
+            replayed[kind]=Math.max(0,replayed[kind]+delta);
+        }
+        void separate(Stores owner){
+            for(int k=BREAD;k<=ROCK;k++)bins[k]=owner.bound(at,k)+(replayed==null?0:replayed[k]);
+            replayed=null;branch=true;
+        }
+        boolean closed(){return broken||seized;}
         // Frozen units are evidence on a closed bay. They never re-enter live bins.
         int[] custody;
         Bay(){}
@@ -52,7 +63,7 @@ final class Warehouse {
         return n;
     }
     void stage(Stores owner,Bay bay,UUID sender,long id,int kind,int delta){
-        if(id<=0||sender==null||delta==0||bay.broken||!bays.contains(bay)||
+        if(id<=0||sender==null||delta==0||bay.closed()||!bays.contains(bay)||
             delta>room(owner,bay,kind)||-delta>waiting(bay,kind,sender))throw new IllegalStateException("Invalid deposit");
         int units=delta;
         if(delta>0)inbox.add(new Parcel(id,bay.at,sender,kind,delta));
@@ -66,6 +77,9 @@ final class Warehouse {
         owner.record("#"+id+" @"+bay.at+" "+label(kind)+" "+(units>0?"… +":"↩ ")+units);
     }
     boolean release(Stores owner,Map<UUID,Long> confirmed){
+        return release(owner,confirmed,false);
+    }
+    boolean release(Stores owner,Map<UUID,Long> confirmed,boolean replay){
         boolean changed=false;
         for(var it=inbox.iterator();it.hasNext();){
             var lot=it.next();
@@ -73,9 +87,10 @@ final class Warehouse {
             var bay=find(lot.bay);
             // A destroyed depot cannot spawn an unverified stack. Preserve the
             // receipt until the surviving network has room for the shipment.
-            if(bay.broken){
+            if(bay.seized)continue;
+            if(bay.closed()){
                 bay=null;
-                for(var candidate:bays)if(!candidate.broken&&(lot.kind<=ROCK||room(owner,candidate,lot.kind)>=lot.count)){
+                for(var candidate:bays)if(!candidate.closed()&&(lot.kind<=ROCK||room(owner,candidate,lot.kind)>=lot.count)){
                     bay=candidate;break;
                 }
                 if(bay==null)continue;
@@ -83,6 +98,7 @@ final class Warehouse {
             it.remove();
             if(put(owner,bay,lot.kind,lot.count,"#"+lot.id+" @"+lot.bay)!=lot.count)
                 throw new IllegalStateException("Missing space for confirmed deposit");
+            if(replay&&lot.kind<=ROCK&&bay==primary())bay.replay(lot.kind,lot.count);
             changed=true;
         }
         return changed;
@@ -91,13 +107,16 @@ final class Warehouse {
     final Set<Long> mills=new LinkedHashSet<>();
     final Set<Long> endowed=new LinkedHashSet<>();
     int opening=-1;
+    // A dissolved crown retains its original accounts, warehouse addresses
+    // and receipt IDs. Its stores become local depots, never a second treasury.
+    boolean inherited;
     /** One named serving station may receive one share of the existing
      * balance. An intact unloaded or retired address never gets it again. */
     int allot(Stores owner,Bay bay,int share){
-        if(share<1||share>80||!bays.contains(bay)||bay.broken||!endowed.add(bay.at))return 0;
+        if(share<1||share>80||!bays.contains(bay)||bay.closed()||!endowed.add(bay.at))return 0;
         if(opening<0)opening=Math.min(80,owner.grain);
         var source=primary();
-        if(source==bay||owner.pendingAt(source.at))return 0;
+        if(source==null||source==bay||owner.pendingAt(source.at))return 0;
         int n=Math.min(share*opening/80,Math.min(owner.grain,at(owner,source,BREAD)));
         if(n<=0)return 0;
         bay.bins[BREAD]+=n;
@@ -109,14 +128,35 @@ final class Warehouse {
     }
     Bay add(int site,long pos){
         if(bays.size()>=96||find(pos)!=null)return null;
-        var bay=new Bay(site,pos);bays.add(bay);return bay;
+        var bay=new Bay(site,pos);bay.branch=inherited;bays.add(bay);return bay;
+    }
+    // A visit to a village must not relocate a whole nation's treasury.
+    // Keep the unassigned balance at the capital even before its first
+    // physical store is loaded. Existing saves retain their actual allocations.
+    void outstation(Stores owner,Bay branch,boolean locked){
+        branch.branch=true;
+        if(locked||bays.stream().anyMatch(b->b!=branch&&b.site==branch.site))return;
+        var root=primary();
+        if(root!=null&&owner.pendingAt(root.at))return;
+        // One working share per original district. This is an allocation
+        // of the existing total; no material or fiscal income is created.
+        for(int i=BREAD;i<=ROCK;i++){
+            int free=root==null?unassigned(owner,i):available(owner,root,i);
+            branch.bins[i]=Math.min(owner.amount(i)/6,Math.max(0,free));
+        }
+        owner.record("分仓 @"+branch.at+" "+branch.bins[BREAD]+"/"+branch.bins[WOOD]+"/"+branch.bins[ROCK]);
+    }
+    private int unassigned(Stores owner,int item){
+        int n=owner.physical(item);
+        for(var b:bays)n-=b.bins[item];
+        return n;
     }
     Bay primary(){
-        for(var b:bays)if(!b.broken)return b;
+        for(var b:bays)if(!b.closed()&&!b.branch)return b;
         return null;
     }
     int at(Stores owner,Bay bay,int item){
-        if(bay.broken)return 0;
+        if(bay.closed())return 0;
         if(item>ROCK||bay!=primary())return bay.raw(item);
         int count=owner.physical(item);
         for(var b:bays)if(b!=bay)count-=b.bins[item];
@@ -131,14 +171,14 @@ final class Warehouse {
      * treasury happens to be closest. available() protects every pledge. */
     boolean dutyRation(Stores owner,int site,java.util.function.Predicate<Bay> usable,String reason){
         Bay best=null;int stock=0;
-        for(var bay:bays)if(!bay.broken&&bay.site==site){
+        for(var bay:bays)if(!bay.closed()&&bay.site==site){
             int n=available(owner,bay,BREAD);
             if(n>stock&&usable.test(bay)){best=bay;stock=n;}
         }
         return best!=null&&take(owner,best,BREAD,1,reason,false)==1;
     }
     int room(Stores owner,Bay bay,int item){
-        if(bay.broken||item==4||!bays.contains(bay))return 0;
+        if(bay.closed()||item==4||!bays.contains(bay))return 0;
         return item<=ROCK?owner.room(item):capacity(item)-bay.raw(item)-waiting(bay,item,null);
     }
     void collected(Bay source,int[] units){
@@ -160,7 +200,7 @@ final class Warehouse {
     /** Caller already validated distance and ownership. Forced withdrawals
      * invalidate any order whose held units can no longer be guaranteed. */
     int take(Stores owner,Bay bay,int item,int count,String reason,boolean force){
-        if(count<=0||bay.broken||item==4||!bays.contains(bay)||reason==null||reason.isBlank())return 0;
+        if(count<=0||bay.closed()||item==4||!bays.contains(bay)||reason==null||reason.isBlank())return 0;
         int n=Math.min(count,at(owner,bay,item));
         if(force&&item<=ROCK&&n>0)owner.revoke(bay.at,item,n,at(owner,bay,item)-n);
         n=Math.min(n,available(owner,bay,item));
@@ -173,25 +213,26 @@ final class Warehouse {
     /** General levies draw the principal balance first. Reconcile only
      * the remainder with branch allocations. */
     void reconcile(Stores owner,int item){
-        if(bays.size()<2||item>ROCK)return;
+        if(bays.isEmpty()||item>ROCK)return;
         var main=primary();
-        if(main==null)return;
-        int excess=owner.bound(main.at,item)-at(owner,main,item);
+        int excess=main==null?-unassigned(owner,item):owner.bound(main.at,item)-at(owner,main,item);
         for(int i=bays.size()-1;i>=0&&excess>0;i--){
             var b=bays.get(i);
+            if(b.seized)continue;
             int free=Math.max(0,b.bins[item]-owner.bound(b.at,item));
             int n=Math.min(free,excess);
             b.bins[item]-=n;excess-=n;
         }
     }
     void isolate(Stores owner,Bay b,long receipt){
-        if(b.broken)return;
+        if(b.closed())return;
         b.custody=close(owner,b,"封存 #"+receipt);
     }
     int[] destroy(Stores owner,Bay b){return close(owner,b,"仓毁");}
     private int[] close(Stores owner,Bay b,String reason){
         int[] dropped=new int[b.merchandise.isEmpty()?GOODS:SLOTS];
-        if(!bays.contains(b)||b.broken)return dropped;
+        if(!bays.contains(b)||b.closed())return dropped;
+        keepAllocations(owner);
         for(int i:BAYS)dropped[i]=take(owner,b,i,at(owner,b,i),reason,true);
         for(int id:List.copyOf(b.merchandise.keySet()))
             dropped[id]=take(owner,b,id,at(owner,b,id),reason,true);
@@ -205,7 +246,12 @@ final class Warehouse {
     static int py(long p){return (int)(p<<52>>52);}
     static int pz(long p){return (int)(p<<26>>38);}
     boolean isMillBay(Bay bay){
-        if(bay==null||bay.broken||mills.isEmpty())return false;
+        return bay!=null&&!bay.closed()&&nearMill(bay);
+    }
+    // Civilian shifts may use a registered local mill without authorising
+    // deliveries to the closed depot next door.
+    boolean nearMill(Bay bay){
+        if(bay.broken||mills.isEmpty())return false;
         int bx=px(bay.at),by=py(bay.at),bz=pz(bay.at);
         for(long m:mills){
             int dx=bx-px(m),dy=by-py(m),dz=bz-pz(m);
@@ -219,9 +265,10 @@ final class Warehouse {
         var main=primary();
         if(main==null||locked.test(main.at)||bays.size()<2)return false;
         var eligible=new ArrayList<Bay>(bays.size());
-        for(var b:bays)if(!b.broken&&!locked.test(b.at))eligible.add(b);
+        eligible.add(main);
+        for(var b:bays)if(b!=main&&!b.closed()&&!locked.test(b.at))eligible.add(b);
         int k=eligible.size();
-        if(k<2||eligible.get(0)!=main)return false;
+        if(k<2)return false;
         boolean changed=false;
         for(int item=BREAD;item<=ROCK;item++){
             int[] floor=new int[k],cur=new int[k],target=new int[k];
@@ -253,7 +300,7 @@ final class Warehouse {
      * dest so an authorized construction order can bind and collect cleanly. */
     boolean gather(Stores owner,Bay dest,String ticket,java.util.function.LongPredicate locked){
         int[] need=owner.reservedBatch(ticket);
-        if(need==null||dest==null||dest.broken||locked.test(dest.at)||!bays.contains(dest))return false;
+        if(need==null||owner.blocked(ticket)||dest==null||dest.closed()||locked.test(dest.at)||!bays.contains(dest))return false;
         if(owner.canCollect(ticket,dest))return false;
         var main=primary();
         int[] miss=new int[3];
@@ -263,7 +310,7 @@ final class Warehouse {
             int deficit=req-at(owner,dest,item);
             if(deficit<=0)continue;
             int pullable=0;
-            for(var b:bays)if(b!=dest&&!b.broken&&!locked.test(b.at))
+            for(var b:bays)if(b!=dest&&!b.closed()&&!locked.test(b.at))
                 pullable+=Math.max(0,at(owner,b,item)-owner.bound(b.at,item));
             if(pullable<deficit)return false;
             miss[item-1]=deficit;
@@ -273,7 +320,7 @@ final class Warehouse {
             int deficit=miss[item-1];
             if(deficit<=0)continue;
             if(dest==main){
-                for(var b:bays)if(b!=main&&!b.broken&&!locked.test(b.at)&&deficit>0){
+                for(var b:bays)if(b!=main&&!b.closed()&&!locked.test(b.at)&&deficit>0){
                     int n=Math.min(deficit,Math.max(0,b.bins[item]-owner.bound(b.at,item)));
                     b.bins[item]-=n;deficit-=n;
                 }
@@ -282,7 +329,7 @@ final class Warehouse {
                     int fromMain=Math.min(deficit,Math.max(0,at(owner,main,item)-owner.bound(main.at,item)));
                     dest.bins[item]+=fromMain;deficit-=fromMain;
                 }
-                for(var b:bays)if(b!=main&&b!=dest&&!b.broken&&!locked.test(b.at)&&deficit>0){
+                for(var b:bays)if(b!=main&&b!=dest&&!b.closed()&&!locked.test(b.at)&&deficit>0){
                     int n=Math.min(deficit,Math.max(0,b.bins[item]-owner.bound(b.at,item)));
                     b.bins[item]-=n;dest.bins[item]+=n;deficit-=n;
                 }
@@ -299,7 +346,7 @@ final class Warehouse {
         var donors=new ArrayList<Bay>();
         var donorOwners=new ArrayList<Stores>();
         for(var s:network)for(var b:s.warehouse.bays){
-            if(b.broken||locked.test(b.at))continue;
+            if(b.closed()||locked.test(b.at))continue;
             if(s.warehouse.waiting(b,WHEAT,null)>0)continue;
             if(s.warehouse.isMillBay(b)){millBays.add(b);millOwners.add(s);}
             else if(b.bins[WHEAT]>0){donors.add(b);donorOwners.add(s);}
@@ -351,7 +398,7 @@ final class Warehouse {
     }
     private static int healthyBays(Stores s){
         int n=0;
-        for(var b:s.warehouse.bays)if(!b.broken)n++;
+        for(var b:s.warehouse.bays)if(!b.closed())n++;
         return n;
     }
     /** Unconditional kingdom-wide auto-routing across the player capital and all
@@ -367,7 +414,7 @@ final class Warehouse {
             for(int idx=0;idx<nodes.size();idx++){
                 var s=nodes.get(idx);
                 boolean busy=false;
-                for(var b:s.warehouse.bays)if(!b.broken&&locked.test(b.at)){busy=true;break;}
+                for(var b:s.warehouse.bays)if(!b.closed()&&locked.test(b.at)){busy=true;break;}
                 if(busy)continue;
                 active.add(s);
                 int hb=healthyBays(s);
@@ -437,7 +484,7 @@ final class Warehouse {
         var bays=new ArrayList<Bay>();
         var owners=new ArrayList<Stores>();
         var kinds=new BitSet(SLOTS);
-        for(var s:nodes)for(var b:s.warehouse.bays)if(!b.broken&&!locked.test(b.at)){
+        for(var s:nodes)for(var b:s.warehouse.bays)if(!b.closed()&&!locked.test(b.at)){
             bays.add(b);owners.add(s);
             for(int i:b.merchandise.keySet())kinds.set(i);
         }
@@ -471,9 +518,106 @@ final class Warehouse {
         int bread=0,wheat=0,wood=0,stone=0;
         for(var s:nodes){
             bread+=s.grain;wood+=s.wood;stone+=s.stone;
-            for(var b:s.warehouse.bays)if(!b.broken)wheat+=b.bins[WHEAT];
+            for(var b:s.warehouse.bays)if(!b.closed())wheat+=b.bins[WHEAT];
         }
         return new int[]{bread,wheat,wood,stone,nodes.size()-1};
+    }
+    // An AI crown can dissolve. Before a change of principal, remember which
+    // addresses already have explicit balances. An occupied capital may not
+    // promote a village's own food into the national remainder.
+    private void keepAllocations(Stores owner){
+        if(!(owner instanceof Expanse.Realm r)||r.id==0||inherited)return;
+        var main=primary();
+        for(var b:bays)if(b!=main&&!b.closed())b.branch=true;
+    }
+    // Older writers did not mark all branches. A second address at the
+    // same site, or behind a never-displaced principal, cannot have been
+    // principal. A possible former principal without proof stays restricted.
+    void identifyLegacy(Expanse m,Expanse.Realm r){
+        if(inherited)return;
+        boolean stable=false;
+        var sites=new HashSet<Integer>();
+        for(var b:bays)if(!b.broken&&!b.branch){
+            if(b.seized&&(stable||sites.contains(b.site)))b.branch=true;
+            sites.add(b.site);
+            if(!Expanse.permanent(b.site)||m.titles.containsKey(b.site))continue;
+            int changes=m.titleSeals[b.site];
+            // v29 incremented the seat seal just before dissolving the court.
+            // A single, terminal loss left no intervening watch for a village
+            // behind that seat to assume the national account.
+            // A pre-v29 exile has no seal counter, even though it lost
+            // the capital and may have given a village national custody.
+            boolean capital=b.site==m.capital(r.id);
+            boolean terminal=capital&&r.extinct>0&&r.extinct==r.capitalLost;
+            if((changes==0&&(!capital||r.capitalLost==0))||(terminal&&changes<=1))stable=true;
+        }
+    }
+    // Before the handover the principal's base balance was computed from
+    // the national ledger. Do not turn that implicit remainder into loot.
+    // Explicit branch allocations, physical merchandise and pending parcels
+    // stay at their exact address. A bound pledge remains there too.
+    private void inherit(Expanse.Realm r){
+        for(var b:bays)if(!b.broken&&!b.branch)b.separate(r);
+        inherited=true;
+    }
+    int civil(Stores owner,int item){
+        if(!inherited||item<BREAD||item>ROCK)return 0;
+        return Math.max(0,Math.min(unassigned(owner,item),owner.amount(item)));
+    }
+    int administer(Stores owner,int item,int need,String reason){
+        int n=Math.min(need,civil(owner,item));
+        if(n<=0)return 0;
+        owner.spend(item,n,reason);return n;
+    }
+    /** A fixed granary stays attached to its original books when the banner
+     * changes. Close both ends of the address. The primary bay normally holds
+     * the implicit remainder, so make its physical share explicit before
+     * electing a different primary. No cargo, tickets or fiscal flow are copied. */
+    static void custody(Expanse sim){
+        for(var owner:sim.realms){
+            var stock=owner.warehouse;
+            stock.keepAllocations(owner);
+            boolean handover=sim.dead(owner.id)&&!stock.inherited;
+            if(handover)stock.inherit(owner);
+            boolean changed=handover;
+            var primary=stock.primary();
+            int holder=owner.stewardId();
+            for(var b:stock.bays){
+                boolean seized=!b.broken&&(Expanse.permanent(b.site)||b.site>=Justice.FRONTIER)&&sim.ownerOf(b.site)!=holder;
+                if(seized==b.seized)continue;
+                if(!changed&&primary!=null){
+                    for(int i=BREAD;i<=ROCK;i++)primary.bins[i]=stock.at(owner,primary,i);
+                }
+                b.seized=seized;changed=true;
+            }
+            if(!changed)continue;
+            var next=stock.primary();
+            if(next!=null)for(int i=BREAD;i<=ROCK;i++)next.bins[i]=0;
+            owner.secure();
+            if(handover)owner.record(stock.estateNote(owner).server());
+        }
+    }
+    StatusNote estateNote(Stores owner){
+        return StatusNote.of(StatusNote.Code.DEPOT_ESTATE,civil(owner,BREAD),civil(owner,WOOD),civil(owner,ROCK));
+    }
+    // Only outstanding orders already tied to this address are covered
+    // by their own reservation. The rest cannot back a fresh public expense.
+    boolean occupied(){for(var b:bays)if(b.seized)return true;return false;}
+    int[] exposure(Stores owner){
+        int[] locked=new int[3];
+        for(var b:bays)if(b.seized)for(int i=BREAD;i<=ROCK;i++)
+            locked[i-1]+=Math.max(0,b.bins[i]-owner.bound(b.at,i));
+        return locked;
+    }
+    // An old unbound march may already have pledged part of an occupied
+    // granary. It must wait for an accessible ration or cancel for a refund.
+    boolean reachable(Stores owner,int[] needs){
+        for(int i=BREAD;i<=ROCK;i++)if(needs[i-1]>0){
+            int left=owner.physical(i);
+            for(var b:bays)if(!b.broken)left-=b.seized?b.bins[i]:owner.bound(b.at,i);
+            if(left<needs[i-1])return false;
+        }
+        return true;
     }
     boolean valid(Stores owner){
         if(bays==null||bays.size()>96||mills==null||mills.size()>96||endowed==null||endowed.size()>96||
@@ -482,7 +626,8 @@ final class Warehouse {
         for(var bay:bays){
             if(bay==null||!occupied.add(bay.at)||bay.site<0||bay.site>Justice.LAST_SITE||bay.bins==null||
                 bay.bins.length!=GOODS||bay.bins[0]!=0||bay.bins[4]!=0)return false;
-            if(bay.merchandise==null||bay.broken&&!bay.merchandise.isEmpty())return false;
+            if(inherited&&!bay.broken&&!bay.branch)return false;
+            if(bay.merchandise==null||bay.broken&&(bay.seized||!bay.merchandise.isEmpty()))return false;
             for(var e:bay.merchandise.entrySet())if(e.getKey()<GOODS||e.getKey()>=SLOTS||
                 e.getValue()<1||e.getValue()>capacity(e.getKey()))return false;
             var locked=bay.custody;
@@ -505,7 +650,7 @@ final class Warehouse {
             last=lot.id;
         }
         var root=primary();
-        if(root!=null)for(int i=BREAD;i<=ROCK;i++)if(root.bins[i]!=0||at(owner,root,i)<0)return false;
+        for(int i=BREAD;i<=ROCK;i++)if(root!=null&&root.bins[i]!=0||unassigned(owner,i)<0)return false;
         return true;
     }
 }

@@ -21,7 +21,7 @@ final class HandoverCheckpoint {
     private CompletableFuture<Map<UUID,Long>> pending;
     private int offset;
 
-    void schedule(ServerLevel level,UUID book,Map<UUID,Long> heads,Map<UUID,Long> confirmed){
+    void schedule(ServerLevel level,UUID book,Map<UUID,Long> heads,Map<UUID,Long> confirmed,Set<UUID> players){
         if(pending!=null||heads.isEmpty())return;
         var probes=new ArrayList<Probe>();
         var ids=new ArrayList<>(heads.keySet());
@@ -31,7 +31,9 @@ final class HandoverCheckpoint {
             long limit=heads.get(id);
             if(confirmed.getOrDefault(id,0L)>=limit)continue;
             var p=level.getServer().getPlayerList().getPlayer(id);
-            if(p!=null)probes.add(new Probe(id,limit,Court.owner(p)?Kind.OWNER:Kind.PLAYER,null));
+            if(p!=null)probes.add(new Probe(id,limit,BookIO.integratedHost(p)?Kind.OWNER:Kind.PLAYER,null));
+            else if(players.contains(id)&&BookIO.separateFile(level.getServer(),id))
+                probes.add(new Probe(id,limit,Kind.PLAYER,null));
             else if(level.getEntity(id) instanceof Human h&&h.isAlive())
                 probes.add(new Probe(id,limit,h.resident()?Kind.RESIDENT:Kind.POST,h.chunkPosition()));
         }
@@ -71,12 +73,8 @@ final class HandoverCheckpoint {
                 data=resident(root,probe);
                 if(data==null)continue;
             }else{
-                boolean owner=probe.kind==Kind.OWNER;
-                var file=owner?root.resolve("level.dat"):root.resolve("playerdata").resolve(probe.id+".dat");
-                if(!Files.isRegularFile(file,LinkOption.NOFOLLOW_LINKS))continue;
-                var tag=NbtIo.readCompressed(file.toFile());
-                if(owner)tag=tag.getCompound("Data").getCompound("Player");
-                if(!tag.hasUUID("UUID")||!probe.id.equals(tag.getUUID("UUID")))continue;
+                var tag=BookIO.savedPlayer(root,probe.id,probe.kind==Kind.OWNER);
+                if(tag==null)continue;
                 data=tag.getCompound("ForgeData").getCompound(Player.PERSISTED_NBT_TAG);
             }
             var mark=data.getCompound(PrivateTrade.MARK);

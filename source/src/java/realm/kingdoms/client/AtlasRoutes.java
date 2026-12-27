@@ -10,6 +10,12 @@ import static realm.kingdoms.client.AtlasNames.*;
 /** Read-only explanations of the published sites and expedition records. */
 final class AtlasRoutes {
     private AtlasRoutes(){}
+    // Chart keys, gate coordinates and courier lane IDs remain geographical. Only
+    // jurisdiction, diplomatic relations and trader eligibility use the current ruler.
+    static int owner(int key){
+        var current=Chronicle.current;
+        return current==null||key/3>=Crown.CHAPEL?key/3:current.ownerOf(key);
+    }
     static boolean hostile(int a,int b){
         var current=Chronicle.current;
         return current==null?Crown.foes(a,b):current.foes(a,b);
@@ -18,12 +24,12 @@ final class AtlasRoutes {
     static Rivals enemies(int house){
         StringJoiner names=new StringJoiner(" / ");
         int count=0;
-        for(int i=0;i<Crown.ALL.length;i++)if(hostile(house,i)){names.add(badge(i));count++;}
+        for(int i=0;i<Crown.ALL.length;i++)if(hostile(house,i)){names.add(arms(i));count++;}
         return new Rivals(tr("enemies",count==0?tr("none"):names.toString()),count);
     }
     private static int grade(Site site){
         var report=Reputation.currentBook;
-        if(report!=null)for(var entry:report.rows().get(site.house()).towns())
+        if(report!=null)for(var entry:report.rows().get(owner(site.key())).towns())
             if(entry.key()==site.key())return entry.grade();
         return -1;
     }
@@ -44,7 +50,7 @@ final class AtlasRoutes {
         double direct=distance(player,end),best=direct*1.16;
         var market=issue.find(3*Crown.MARKET);
         boolean relay=hasRelay(lane);
-        if(!relay&&direct<300)return destination.house()==Crown.HOME&&market!=null&&
+        if(!relay&&direct<300)return owner(destination.key())==Crown.HOME&&market!=null&&
             grade(market)<Justice.REFUSE&&!hostile(Crown.HOME,Crown.MARKET)?market:null;
         // Windsalt is still the courier relay. A traveller may find a
         // nearer counter along the same leg of the grain route.
@@ -55,7 +61,7 @@ final class AtlasRoutes {
             boolean independent=s.house()==Crown.CHAPEL||s.house()==Crown.MARKET;
             if(s.key()==destination.key()||s.house()==Crown.WOLVES||
                (relay? !independent||s.type()==0 : !independent&&s.type()!=Site.VILLAGE)||
-               grade(s)>=Justice.REFUSE||hostile(Crown.HOME,s.house()))continue;
+               grade(s)>=Justice.REFUSE||hostile(Crown.HOME,owner(s.key())))continue;
             double a=distance(player,s.waypoint()),b=distance(s.waypoint(),end);
             if(a<=80||b<=80||a>=nearest||b>=direct||a+b>=best)continue;
             candidate=s;
@@ -90,7 +96,7 @@ final class AtlasRoutes {
     }
     static void roads(AtlasInk ink,Convoys.Lane lane,Site selected,BlockPos player,Site supply){
         if(supply==null||hasRelay(lane))ink.between(player,selected.waypoint(),UNKNOWN);
-        else if(selected.house()==Crown.HOME&&distance(player,selected.waypoint())<300)
+        else if(owner(selected.key())==Crown.HOME&&distance(player,selected.waypoint())<300)
             ink.between(selected.waypoint(),supply.waypoint(),SUGGESTED);
         else{
             ink.between(player,supply.waypoint(),SUGGESTED);

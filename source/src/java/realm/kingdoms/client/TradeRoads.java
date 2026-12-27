@@ -15,13 +15,15 @@ import static realm.kingdoms.client.Compass.*;
 final class TradeRoads extends AtlasCanvas {
     private final Screen parent;
     private int row;
-    TradeRoads(Screen parent){this(parent,FrontierBook.realm);}
-    TradeRoads(Screen parent,int house){
+    TradeRoads(Screen parent){this(parent,banner(FrontierBook.realm));}
+    TradeRoads(Screen parent,int physical){
         super("trade.title");
         this.parent=parent;
         List<Lane> lanes=routes();
-        for(int i=0;i<lanes.size();i++)if(lanes.get(i).from==house||
-            (house==Crown.HOME||house==Crown.MARKET)&&lanes.get(i).relay){row=i;break;}
+        for(int i=0;i<lanes.size();i++)if(lanes.get(i).from==physical){row=i;return;}
+        int ruler=banner(physical);
+        for(int i=0;i<lanes.size();i++)if(AtlasRoutes.owner(3*lanes.get(i).from)==ruler||
+            (ruler==Crown.HOME||ruler==Crown.MARKET)&&lanes.get(i).relay){row=i;break;}
     }
     private List<Lane> routes(){
         var m=Chronicle.current;
@@ -65,11 +67,12 @@ final class TradeRoads extends AtlasCanvas {
             int y=39+25*i;
             boolean hot=hit(16,y,210,23);
             OakTheme.row(g,16,y,210,23,row==i,hot,i%2==1,OakTheme.COPPER);
-            image(g,ARMS[l.from],21,y+3,13,16,32,40);
+            image(g,ARMS[banner(AtlasRoutes.owner(3*l.from))],21,y+3,13,16,32,40);
             text(g,capital(l.from)+"  →  "+capital(l.to),41,y+8,167,row==i?OakTheme.INK_GOLD:OakTheme.INK);
             gem(g,216,y+11,3,l.halted>0?OakTheme.INK_CRIMSON:l.moving()?OakTheme.INK_EMERALD:OakTheme.BORDER_WARM);
             int j=i;
-            area(16,y,210,23,AtlasRoutes.journey(l)+"\n"+AtlasRoutes.progress(l,m.turn)+"\n"+tr("trade.row"),()->select(j));
+            String rulers=BorderLayer.label("route",nation(AtlasRoutes.owner(3*l.from)),nation(AtlasRoutes.owner(3*l.to)));
+            area(16,y,210,23,AtlasRoutes.journey(l)+"\n"+rulers+"\n"+AtlasRoutes.progress(l,m.turn)+"\n"+tr("trade.row"),()->select(j));
         }
         var l=all.get(row);
         OakTheme.card(g,235,39,266,173,OakTheme.VELLUM_CARD,OakTheme.BORDER_DARK);

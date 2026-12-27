@@ -25,6 +25,9 @@ final class Ledger extends SavedData {
     Harvest harvest=new Harvest();
     UUID workforce=UUID.randomUUID();
     long transferred;
+    // On disk loads, replay pre-upgrade player receipts against their original
+    // addresses before exposing a new jurisdiction. Never save an interim view.
+    int oldDepots;
     // Signed high-water marks per district. Only a read-back acknowledgement
     // may release the escrow in the separately committed market archive.
     final Map<Integer,Integer> improved=new TreeMap<>();
@@ -58,14 +61,16 @@ final class Ledger extends SavedData {
     Terrain terrain; // Optional generator journal lives outside P3 history.
     static Ledger get(ServerLevel w){
         Ledger result=BookIO.open(w,KEY,tag->{
-            Ledger ledger=read(tag,Site.chart(w).sites);
+            Ledger ledger=read(tag,Site.chart(w).sites,true);
             if(ledger.terrain!=null&&ledger.terrain.seed!=w.getSeed())throw new IllegalStateException("Mismatched terrain seed");
+            if(ledger.oldDepots!=0)BookIO.retain(BookIO.directory(w).resolve(KEY+".dat"),"");
             if(ledger.sim.towns.stream().anyMatch(Expanse.Town::invalidWork)){
                 ledger.original=BookIO.retain(BookIO.directory(w).resolve(KEY+".dat"),tag.getString("CursorOriginal"));
             }
             return ledger;
         },Ledger::new);
         if(result!=null){
+            if(!Accession.seed(w,result))return null;
             var hubs=Site.chart(w).sites.stream().map(s->new Survey.Hub(s.house(),s.x(),s.z(),s.envelope(),s.type())).toList();
             if(Outfarm.appoint(result.sim,result.workforce,hubs))result.setDirty();
         }
@@ -107,6 +112,10 @@ final class Ledger extends SavedData {
     private static void stock(com.google.gson.JsonObject store,int edition){
         var sheet=BookIO.object(store,"serial","warehouse","receipts","reserved","collection");
         var warehouse=BookIO.object(sheet.get("warehouse"),"bays","mills");
+        if(edition>=Expanse.CUSTODY_EDITION){
+            BookIO.object(warehouse,"inherited");
+            for(var b:warehouse.getAsJsonArray("bays"))BookIO.object(b,"branch","seized");
+        }
         if(edition>=26)for(var lot:BookIO.object(warehouse,"inbox").getAsJsonArray("inbox"))
             BookIO.object(lot,"id","bay","sender","kind","count");
         for(var b:warehouse.getAsJsonArray("bays"))BookIO.object(b,"at","site","bins","broken");
@@ -130,7 +139,7 @@ final class Ledger extends SavedData {
             for(var entry:seats)BookIO.object(entry,"person","name","post","role","group","arrows","health","fate","injured","confirmed");
         }
         var guards=army.getAsJsonObject("roll");
-        if(guards.size()>10+5*raw.getAsJsonArray("towns").size()||army.getAsJsonArray("companies").size()!=Army.GROUPS)
+        if(guards.size()>Army.HOME+5*raw.getAsJsonArray("towns").size()||army.getAsJsonArray("companies").size()!=Army.GROUPS)
             throw new IllegalStateException("Invalid military register size");
         for(var c:army.getAsJsonArray("companies"))BookIO.object(c,"assembly","defence","hasAssembly","hasDefence");
         for(var row:guards.entrySet()){
@@ -140,7 +149,8 @@ final class Ledger extends SavedData {
         }
     }
     static Ledger read(CompoundTag n){return read(n,null);}
-    static Ledger read(CompoundTag n,List<Site> sites){
+    static Ledger read(CompoundTag n,List<Site> sites){return read(n,sites,false);}
+    private static Ledger read(CompoundTag n,List<Site> sites,boolean opening){
         var data=new Ledger();
         data.readReceipts(n);
         if(n.contains("MarketWorks")){
@@ -214,6 +224,15 @@ final class Ledger extends SavedData {
             for(var lane:routes)BookIO.object(lane,"from","to","sent","due","distance","x","z","endX","endZ",
                 "relay","viaX","viaZ","need","report","delivered","received","sourceTurn","departures","cycle",
                 "allowance","revoked","lost","health","halted");
+        }
+        if(edition>=28)BookIO.object(raw,"titles");
+        for(var r:raw.getAsJsonArray("realms")){
+            var realm=r.getAsJsonObject();
+            if(realm.has("guardian"))BookIO.object(realm.get("guardian"),"kind","age","lastDay","lost","vitality","knight");
+        }
+        if(raw.has("founding")){
+            BookIO.object(raw.get("founding"),"house","egg","government","style","population","wealth");
+            for(var r:raw.getAsJsonArray("realms"))BookIO.object(r,"government");
         }
         if(edition>=Expanse.GOVERNMENT_EDITION)government(raw);
         else if(raw.has("annals")||raw.has("diplomacy"))throw new IllegalStateException("Unversioned royal register");
@@ -322,7 +341,8 @@ final class Ledger extends SavedData {
             if(roster)BookIO.object(j,"id","lostMask","load","salvaged","vitality");
         }
         data.sim=JSON.fromJson(raw,Expanse.class);
-        data.sim.validate();
+        if(edition<Expanse.EDITION)data.oldDepots=edition;
+        data.sim.validate(data.oldDepots==0);
         if(sites!=null&&data.sim.continent)checkSites(sites,data.sim,edition);
         for(var t:data.sim.towns){
             if(edition<13&&t.rationAppeal){
@@ -344,7 +364,50 @@ final class Ledger extends SavedData {
             data.terrain=Terrain.read(n.getCompound("Terrain"));
             if(data.sim.continent!=data.terrain.wide())throw new IllegalStateException("Wrong terrain layout");
         }
+        if(!opening)data.handover();
         return data;
+    }
+    void handover(){
+        if(oldDepots==0)return;
+        // The shell may have been edited or queued for removal. Require
+        // a signed address with the depot part still built and a live bay.
+        var locations=new HashMap<Long,Integer>();
+        var cancelled=new HashMap<Long,Integer>();
+        for(var o:construction.orders)if(o.kind==Works.Kind.GRANARY&&o.cursor==o.plan().parts.size()){
+            // Registration is the final block, just before inspection. An
+            // interrupted inspection can leave a warehouse after cancellation.
+            var records=switch(o.phase){
+                case WORKING,OPEN,REMOVING->locations;
+                case CANCELLED->cancelled;
+                default->null;
+            };
+            if(records!=null)records.merge(o.plan().facility.asLong(),o.district(sim),(a,b)->-1);
+        }
+        var crown=sim.realms[0];var stock=crown.warehouse;
+        var main=stock.primary();
+        // The first principal may already be sealed. Do not demote the
+        // explicit allocations of other closed field depots along with it.
+        var first=stock.bays.stream().filter(b->!b.broken&&!b.branch).findFirst().orElse(null);
+        boolean detached=false;
+        for(var b:stock.bays)if(!b.broken){
+            int site=locations.getOrDefault(b.at,cancelled.getOrDefault(b.at,-1));
+            if(b.site==sim.capital(0)&&site>=Justice.FRONTIER&&sim.town(site-Justice.FRONTIER)!=null)b.site=site;
+            if(b.site>=Justice.FRONTIER){
+                if(b==main||b.seized&&b==first){
+                    b.separate(crown);
+                    detached|=b.seized;
+                }else b.branch=true;
+            }
+        }
+        var next=stock.primary();
+        if(next!=null&&next!=main)for(int i=Warehouse.BREAD;i<=Warehouse.ROCK;i++)next.bins[i]=0;
+        if(detached)crown.secure();
+        for(int h=1;h<8;h++)sim.realms[h].warehouse.identifyLegacy(sim,sim.realms[h]);
+        sim.finishCustody();
+        // A live kingdom may spend its stock normally after the migration.
+        // No replay evidence may survive to a later war.
+        for(var r:sim.realms)for(var b:r.warehouse.bays)b.replayed=null;
+        oldDepots=0;setDirty();
     }
     // A well-formed list may still have lost a complete route or an entire
     // city's pair of permits. Only the pre-feature editions may start anew.
@@ -371,6 +434,7 @@ final class Ledger extends SavedData {
     /** A baking receipt cannot release merchandise in the independently
      * saved market before the matching debit can be read from disk. */
     @Override public void save(java.io.File file){
+        if(oldDepots!=0)return;
         super.save(file);
         boolean market=!applied.equals(confirmed);
         boolean bakery=harvest.stalls.stream().anyMatch(p->p.id>harvest.durable);
@@ -428,14 +492,15 @@ final class Ledger extends SavedData {
     void growth(int key){pages.record(wild,key);}
     boolean fresh(int cx,int cz){return pages.known(wild,cx,cz);}
     boolean reserved(int key){return key<0||occupied.get(key)||claims.any(key);}
-    boolean newPlot(Expanse.Town t){
-        if(t.pinned){
-            for(int cx=(t.x-32)>>4;cx<=(t.x+31)>>4;cx++)for(int cz=(t.z-32)>>4;cz<=(t.z+31)>>4;cz++){
-                int tile=Survey.tile(cx<<4,cz<<4);
-                if(tile<0||occupied.get(tile)||!fresh(cx,cz))return false;
-            }
-            return true;
+    boolean newPlot(int x,int z){
+        for(int cx=(x-32)>>4;cx<=(x+31)>>4;cx++)for(int cz=(z-32)>>4;cz<=(z+31)>>4;cz++){
+            int tile=Survey.tile(cx<<4,cz<<4);
+            if(tile<0||occupied.get(tile)||!fresh(cx,cz))return false;
         }
+        return true;
+    }
+    boolean newPlot(Expanse.Town t){
+        if(t.pinned)return newPlot(t.x,t.z);
         if(occupied.get(t.tile()))return false;
         for(int i=-2;i<2;i++)for(int j=-2;j<2;j++)if(!fresh((t.x>>4)+i,(t.z>>4)+j))return false;
         return true;

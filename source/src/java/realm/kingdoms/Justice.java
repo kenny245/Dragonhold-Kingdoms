@@ -332,7 +332,7 @@ public final class Justice {
             f.riotAt=0;
             if(f.loyalty<=12){
                 f.revolt=true;
-                emit(sink,e.getKey(),0,0,Type.INSURGENCY,"橙旗叛乱！禁卫倒戈，各镇停工。请在声望页赈济，并把民心恢复到 40。");
+                emit(sink,e.getKey(),0,0,Type.INSURGENCY,"本国叛乱！禁卫倒戈，各镇停工。请在声望页赈济，并把民心恢复到 40。");
             }
             dirty=true;
         }

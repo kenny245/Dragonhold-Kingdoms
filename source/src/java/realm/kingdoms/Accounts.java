@@ -27,7 +27,7 @@ public final class Accounts {
         }
         public int remaining(){return amount-received-returned-lost;}
         public boolean moving(){return remaining()>0;}
-        private String endpoint(Expanse m,int town){return town==0?flag(house)+"王库":m.town(town).name;}
+        private String endpoint(Expanse m,int town){return town==0?m.banner(house)+"王库":m.town(town).name;}
         public String route(Expanse m){
             return endpoint(m,from)+" → "+endpoint(m,to)+" · "+GOODS[job]+" "+amount;
         }

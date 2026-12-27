@@ -29,6 +29,14 @@ final class Routine {
     int retries;
     double distance;
     BlockPos gather,lastAim;
+    WarAlarm.Alert warning;
+    BlockPos refuge;
+    long musterAt;
+    void leaveAlarm(Watch w,Human h){
+        stop(w,h);
+        warning=null;refuge=gather=lastAim=null;
+        retries=0;next=musterAt=0;
+    }
     void advanceSummary(Watch w,Human h,long now){
         var p=h.person;var b=p.body;
         if(now<=p.last)return;
@@ -74,7 +82,8 @@ final class Routine {
     Body.Effort doing(Human h){
         if(h.isSleeping()||action==SLEEP&&h.person!=null&&h.person.home!=0&&
                 BlockPos.of(h.person.home).distToCenterSqr(h.position())<=12)return Body.Effort.SLEEP;
-        if(h.getTarget()!=null||action==COVER&&!h.guard())return Body.Effort.SPRINT;
+        if(h.getTarget()!=null)return Body.Effort.SPRINT;
+        if(action==COVER&&!h.guard())return warning!=null&&h.getNavigation().isDone()?Body.Effort.REST:Body.Effort.SPRINT;
         if(!h.getNavigation().isDone())return Body.Effort.WALK;
         if(h.crew()&&h.swinging||action==WORK&&h.swinging)return Body.Effort.WORK;
         if(h.crew()&&h.getTarget()==null&&h.hurtTime==0&&h.level().getGameTime()>=safeAfter){
@@ -141,7 +150,7 @@ final class Routine {
         for(var item:FOOD)if(h.getInventory().countItem(item)>0)return item;
         return null;
     }
-    private void dine(Watch w,Human h,long now){
+    void dine(Watch w,Human h,long now){
         var item=meal(h);
         if(item==null){
             if(h.resident()&&!h.guard()&&w.frontier!=null){
@@ -239,6 +248,7 @@ final class Routine {
         return Temper.change(current,score,now-began)?best:action;
     }
     void step(Watch w,Human h,long now){
+        if(w.frontier!=null&&w.frontier.alarms.shelter(h,now))return;
         if(now<next)return;
         if(h.resident())h.person.account.role=Harvest.role(h);
         if(Inspector.ENABLED)Observation.street(h,now);

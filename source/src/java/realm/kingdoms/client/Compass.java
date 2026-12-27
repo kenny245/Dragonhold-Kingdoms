@@ -66,7 +66,7 @@ public final class Compass {
         Gazette.client=null;Reputation.currentBook=null;Chronicle.resetAtlas();TradeView.incoming=null;
         Chronicle.owner=false;Chronicle.launch=Expanse.Launch.UNSIGNED;FrontierBook.reset();
     }
-    @SubscribeEvent public static void leave(ClientPlayerNetworkEvent.LoggingOut event){reset();Chronicle.mail.reset();}
+    @SubscribeEvent public static void leave(ClientPlayerNetworkEvent.LoggingOut event){reset();Chronicle.mail.reset();Accession.invitation=null;}
     @SubscribeEvent public static void unload(LevelEvent.Unload event){
         if(event.getLevel() instanceof ClientLevel)reset();
     }
@@ -102,6 +102,14 @@ public final class Compass {
         if(event.phase!=TickEvent.Phase.END||key==null)return;
         var mc=Minecraft.getInstance();
         if(mc.player==null||mc.level==null)return;
+        var open=Accession.invitation;
+        if(open!=null){
+            if(open.ticket()==0||mc.screen==null||mc.screen instanceof FoundingScreen){
+                FoundingScreen.show(open.ticket(),open.ice(),open.mask());
+                if(open.ticket()==0)Accession.invitation=null;
+            }
+            if(open.ticket()!=0)return;
+        }
         CourtMail.update(mc);
         boolean overworld=mc.level.dimension()==Level.OVERWORLD;
         var issue=Gazette.client;

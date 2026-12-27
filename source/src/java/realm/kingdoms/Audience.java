@@ -70,8 +70,8 @@ final class Audience {
         var n=f.sim.realms[u.house()].peers.find(u.peer);
         if(n==null)return;
         String memo=n.memories.isEmpty()?"":"（"+n.recall()+"）";
-        f.watch.court.chat(viewer,Crown.of(n.house()).name()+"王廷 · "+f.sim.office(n)+" "+n.name()+
-            "：「"+Crown.of(n.house()).motto()+"」"+memo);
+        f.watch.court.chat(viewer,Crown.of(f.sim.original(n.house())).name()+"王廷 · "+f.sim.office(n)+" "+n.name()+
+            "：「"+Crown.of(f.sim.original(n.house())).motto()+"」"+memo);
         var t=f.sim.fief(n.id);
         if(t!=null&&t.occupier==0&&f.allowed(viewer)){
             var plea=Petition.current(f.sim,t);
@@ -86,7 +86,7 @@ final class Audience {
             var u=it.next();
             var n=f.sim.realms[u.house()].peers.find(u.peer);
             var t=f.sim.fief(u.peer);
-            if(u.isRemoved()||!u.isAlive()||n==null||u.project!=(t==null?f.sim.realms[u.house()].exile:t.id)||
+            if(u.isRemoved()||!u.isAlive()||n==null||u.project==0&&!f.sim.controlsHome(u.house())||u.project!=(t==null?f.sim.realms[u.house()].exile:t.id)||
                     (u.role()==Human.KING)!=(f.sim.realms[u.house()].peers.ruler==u.peer)||
                     !f.near(u.blockPosition(),104)){
                 if(u.isAlive())u.discard();
@@ -94,9 +94,9 @@ final class Audience {
             }
         }
         for(var site:f.watch.chart.sites){
-            int h=site.house();
+            int h=f.sim.original(site.house());
             if(h>=8||site.type()!=Site.CAPITAL)continue;
-            if(f.sim.held(site.key())){
+            if(!f.sim.controlsHome(h)){
                 var seat=f.sim.town(f.sim.realms[h].exile);
                 if(seat!=null&&seat.occupier==h&&seat.made>0&&seat.surveyed){
                     var gate=Charter.base(seat).at(0,1,7);
@@ -106,13 +106,13 @@ final class Audience {
                 continue;
             }
             var court=site.districts()?CityPlan.of(site).first("court").feet(site):site.at(0,0,0);
-            if(!f.near(court,112)||h!=0&&!f.watch.landmarks.status(site).valid())continue;
+            if(!f.near(court,112)||site.house()!=0&&!f.watch.landmarks.status(site).valid())continue;
             int i=0;
             for(var n:f.sim.realms[h].peers.members)if(f.sim.fief(n.id)==null){
                 // The public Northwind starter has open terrain at the royal seat.
                 var p=site.districts()?court.offset(site.dx((i%3-1)*3,i/3*3),0,site.dz((i%3-1)*3,i/3*3)):
-                    site.at((i%3-1)*3,1,(h==0?0:site.approach()-9)+i/3*3);
-                invite(n,0,p,h==0);i++;
+                    site.at((i%3-1)*3,1,(site.house()==0?0:site.approach()-9)+i/3*3);
+                invite(n,0,p,site.house()==0);i++;
             }
         }
         for(var t:f.sim.towns)if(t.lord!=0&&t.made>0&&t.surveyed){
@@ -126,7 +126,7 @@ final class Audience {
         // Reserve distant labels for office holders. A crowded doorway
         // should still let the player read the name of the sovereign.
         boolean officer=king||town!=0||f.sim.realms[n.house()].peers.line.regent==n.id;
-        String title=(king?"§6":"§e")+Expanse.flag(n.house())+" · "+f.sim.office(n)+" "+n.name();
+        String title=(king?"§6":"§e")+f.sim.banner(n.house())+" · "+f.sim.office(n)+" "+n.name();
         if(u!=null){
             if(!u.getName().getString().equals(title))u.setCustomName(Component.literal(title));
             u.setCustomNameVisible(officer||f.near(u.blockPosition(),5));

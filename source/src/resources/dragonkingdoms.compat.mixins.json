@@ -4,6 +4,7 @@
   "package": "realm.kingdoms.mixin",
   "compatibilityLevel": "JAVA_17",
   "plugin": "realm.kingdoms.mixin.CompatMixinPlugin",
-  "mixins": ["SurfaceSpacing"],
+  "mixins": ["SurfaceSpacing", "DragonSeat"],
+  "client": ["DragonEyes"],
   "injectors": { "defaultRequire": 0 }
 }

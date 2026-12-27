@@ -166,7 +166,7 @@ final class Inspector {
         line("Subsets children="+children+" seconded="+away+" leased farm="+abstractCrew+" sample entity IDs="+examples);
         if(t!=null)line("Strategic residents="+t.residents+" households="+t.households+
             " migrants="+Arrays.stream(t.migrantIds).filter(Objects::nonNull).count()+" garrison="+t.garrison+", never add these rolls.");
-        else if(f!=null&&place!=null&&place.house()>=0&&place.house()<8&&site==place.house()*3)
+        else if(f!=null&&place!=null&&place.house()>=0&&place.house()<8&&site==f.sim.capital(place.house()))
             line("Strategic population="+f.sim.realms[place.house()].home+" (separate household model)");
         if(f!=null&&(t!=null||site==0)){
             int posts=0,out=0;

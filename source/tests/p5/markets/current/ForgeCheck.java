@@ -40,11 +40,13 @@ public final class ForgeCheck {
     static void upgrade(ServerLevel w,String phase)throws Exception{
         var pos=new BlockPos(4,64,4);w.getChunkAt(pos);
         var raw=net.minecraft.nbt.NbtIo.readCompressed(BookIO.directory(w).resolve(Ledger.KEY+".dat").toFile());
-        boolean dev=phase.equals("marketUpgrade140");
+        boolean dev=phase.equals("marketUpgrade140"),released=phase.equals("marketUpgrade140release");
         var history=BookIO.JSON.fromJson(new String(raw.getCompound("data").getByteArray("History"),
             java.nio.charset.StandardCharsets.UTF_8),com.google.gson.JsonObject.class);
-        ok(history.get("edition").getAsInt()==(dev?25:24),"actual old frontier");
+        ok(history.get("edition").getAsInt()==(released?26:dev?25:24),"actual old frontier");
         var ledger=Ledger.get(w);var realm=ledger.sim.realms[0];
+        ok(ledger.sim.founding==null&&ledger.sim.titles.isEmpty()&&Arrays.stream(ledger.sim.realms).allMatch(r->
+            r.government==null&&r.guardian==null)&&!Accession.waiting(w),"no retroactive charter, egg or government");
         if(dev)ok(ledger.improved.get(4)==2&&ledger.workReceipts.isEmpty(),"preserve unreceipted development work");
         ok(w.getBlockState(pos).is(Blocks.CHISELED_STONE_BRICKS),"old building preserved");
         var bay=realm.warehouse.find(pos.east().asLong());
@@ -64,8 +66,8 @@ public final class ForgeCheck {
         var a=Granary.at(watch.frontier,new BlockPos(9,64,8));
         ok(watch.frontier.deposits.recover(p)&&market.recover(p,watch.court)==TradeStatus.OK&&
             new Tray(p).total()==502&&p.getInventory().countItem(Items.WHEAT)==0&&p.getInventory().countItem(Items.BREAD)==0&&
-            !a.bay().broken&&a.count(Warehouse.BREAD)==83&&a.count(Warehouse.WHEAT)==0,"exact v7/v1 interleaving");
-        System.out.println("CHECK "+phase+" purchase / v1 deposit / v1 withdrawal / sale, 502 coins and 83 public bread, no extra delivery");
+            !a.bay().broken&&a.count(Warehouse.BREAD)==83&&a.count(Warehouse.WHEAT)==0,"exact interleaving of player and public receipts");
+        System.out.println("CHECK "+phase+" purchase / deposit / withdrawal / sale, 502 coins and 83 public bread, no extra delivery");
         watch.court.map.sites.put(0,new Justice.Place(0,0,4,4,"Seat"));
         watch.book.people.register(baker,"resident/"+baker,0,w.getGameTime());
         market.network.admit(stock,0,0,0,4,4,MarketGoods.profile(0,0),16);
@@ -80,9 +82,109 @@ public final class ForgeCheck {
         ok(new TradeBook(w).stock.quote(0,2,baker,0,line,20,false,0).bin().left()==0,"exhausted shelf reopened");
         System.out.println("CHECK "+phase+" -> current, building, stock, purse, exhausted quotas and coffer across two periods");
     }
+    static void estate(ServerLevel w,String phase)throws Exception{
+        var pos=new BlockPos(9,64,8);w.getChunkAt(pos);
+        var directory=BookIO.directory(w);var file=directory.resolve(Ledger.KEY+".dat");
+        var original=Files.readAllBytes(file);
+        var ctor=Watch.class.getDeclaredConstructor(ServerLevel.class);ctor.setAccessible(true);
+        var watch=ctor.newInstance(w);set(null,"live",watch);
+        if(phase.equals("estateMissing")){
+            var data=Ledger.get(w);
+            if(watch.opening==Opening.ACTIVE){
+                ok(watch.frontier==null&&watch.court==null&&watch.unavailable.contains("dragonkingdoms_depot.dat"),"pause incomplete backup");
+            }else ok(new Frontier(watch,w,data).deposits.stopped(),"test world refuses a missing journal");
+            ok(data.oldDepots==26&&!data.sim.realms[1].warehouse.inherited,"defer title changes");
+            data.setDirty();w.getDataStorage().save();
+            ok(Arrays.equals(original,Files.readAllBytes(file)),"autosave preserves original");
+            System.out.println("CHECK estateMissing paused before handover, old ledger byte-identical after autosave");
+            return;
+        }
+        if(watch.frontier==null)watch.frontier=new Frontier(watch,w);
+        var f=watch.frontier;var m=f.sim;var r=m.realms[1];
+        boolean reopen=phase.equals("estateReopen");
+        ok(m.edition==Expanse.EDITION&&m.founding==null&&!Accession.waiting(w)&&m.dead(1)&&r.warehouse.inherited,"permanent handover");
+        if(!reopen)try(var snapshots=Files.list(directory.resolve("dragonkingdoms-recovery"))){
+            var match=snapshots.filter(path->path.toString().endsWith(".dat.original")).findFirst().orElseThrow();
+            ok(Arrays.equals(original,Files.readAllBytes(match)),"byte-identical original");
+        }
+        var addr=Granary.at(f,pos);
+        if(phase.equals("estateAck")){
+            ok(addr!=null&&!f.deposits.blocked()&&r.warehouse.inbox.isEmpty()&&!addr.bay().broken,
+                "replay confirmed parcels before later withdrawals");
+            ok(addr.count(19)==0&&addr.count(1)==8&&r.warehouse.civil(r,1)==80&&r.physical(1)==88,"no treasury leak");
+            f.changed();w.getDataStorage().save();
+            for(int id:new int[]{79,80}){
+                var actor=new net.minecraftforge.common.util.FakePlayer(w,new com.mojang.authlib.GameProfile(
+                    new UUID(140,id),id==79?"LegacyHolder":"Buyer"));
+                actor.load(net.minecraft.nbt.NbtIo.readCompressed(JournalChecks.file(actor).toFile()));
+                w.addNewPlayer(actor);ok(f.deposits.recover(actor),"unblocked after recovery");
+                ok(actor.getInventory().countItem(Items.IRON_INGOT)==(id==79?9:0)&&
+                    actor.getInventory().countItem(Items.BREAD)==(id==80?24:0),"each withdrawal paid once");
+                f.deposits.saved(actor);
+            }
+            var back=Ledger.read(f.ledger.save(new net.minecraft.nbt.CompoundTag())).sim.realms[1];
+            ok(f.deposits.outstanding()==0&&back.warehouse.civil(back,1)==80&&back.physical(1)==88,"durable receipt heads");
+            System.out.println("CHECK confirmed v2 recovery: 9 iron returned, 24 bread withdrawn, 8 still local, 80 civil");
+            return;
+        }
+        if(phase.equals("estateV1")||phase.equals("estateV1Split")){
+            boolean split=phase.equals("estateV1Split");
+            var journal=net.minecraft.nbt.NbtIo.readCompressed(directory.resolve("dragonkingdoms_depot.dat").toFile());
+            ok(journal.getInt("Edition")==1,"legacy public transfer format");
+            ok(addr!=null&&addr.house()==0&&addr.count(1)==32&&r.physical(1)==112&&r.warehouse.civil(r,1)==80,
+               "v1 principal replay separates the signed deposit from the treasury");
+            var actor=new net.minecraftforge.common.util.FakePlayer(w,new com.mojang.authlib.GameProfile(new UUID(140,79),"LegacyHolder"));
+            actor.load(net.minecraft.nbt.NbtIo.readCompressed(JournalChecks.file(actor).toFile()));
+            w.addNewPlayer(actor);
+            int carriedWood=split?16:64,carriedRock=split?11:45;
+            int storedWood=split?16:0,storedRock=split?12:0;
+            int civilWood=split?66:34,civilRock=split?22:0;
+            ok(f.deposits.recover(actor)&&actor.getInventory().countItem(Items.BREAD)==0&&
+                actor.getInventory().countItem(Items.OAK_LOG)==carriedWood&&actor.getInventory().countItem(Items.COBBLESTONE)==carriedRock&&
+                r.physical(2)+carriedWood==98&&r.physical(3)+carriedRock==45,"v1 base goods recovered once");
+            ok(addr.count(2)==storedWood&&addr.count(3)==storedRock&&r.warehouse.civil(r,2)==civilWood&&
+                r.warehouse.civil(r,3)==civilRock,"separate signed returns from the national remainder");
+            f.changed();w.getDataStorage().save();f.deposits.saved(actor);
+            ok(f.deposits.outstanding()==0&&!f.deposits.blocked(),"v1 settled");
+            var restored=Ledger.read(f.ledger.save(new net.minecraft.nbt.CompoundTag())).sim.realms[1];
+            var wh=restored.warehouse;var bay=wh.find(pos.asLong());
+            ok(wh.available(restored,bay,1)==32&&wh.civil(restored,1)==80&&
+                wh.available(restored,bay,2)==storedWood&&wh.civil(restored,2)==civilWood&&
+                wh.available(restored,bay,3)==storedRock&&wh.civil(restored,3)==civilRock&&
+                restored.physical(2)+carriedWood==98&&restored.physical(3)+carriedRock==45,"signed allocations survive reload");
+            System.out.println("CHECK v1 timber local="+storedWood+" civil="+civilWood+" in bag="+carriedWood+
+                ", rock local="+storedRock+" civil="+civilRock+" in bag="+carriedRock+" after reload");
+            System.out.println("CHECK v1 interrupted deposit retains 32 local and 80 civil bread, no duplicate");
+            return;
+        }
+        ok(addr!=null&&addr.open()&&addr.house()==0&&addr.owner()==r&&addr.count(19)==14&&
+            Granary.at(f,pos.east(5)).count(19)==4&&!f.deposits.blocked(),"source stock and surviving branch");
+        ok(addr.count(1)==0&&r.physical(1)==(reopen?79:80)&&r.warehouse.civil(r,1)==r.physical(1),
+            "national remainder is not loot");
+        var p=new net.minecraftforge.common.util.FakePlayer(w,new com.mojang.authlib.GameProfile(new UUID(140,79),"LegacyHolder"));
+        p.load(net.minecraft.nbt.NbtIo.readCompressed(JournalChecks.file(p).toFile()));
+        w.addNewPlayer(p);
+        ok(f.deposits.recover(p)&&p.getInventory().countItem(Items.IRON_INGOT)==0,"no replay to treasury and backpack");
+        ok(p.getInventory().countItem(Items.OAK_LOG)==64&&addr.count(Warehouse.WOOD)==0&&
+            r.physical(Warehouse.WOOD)==34&&r.warehouse.civil(r,Warehouse.WOOD)==34,"withdraw once before handover");
+        if(!reopen){
+            ok(r.warehouse.available(r,addr.bay(),19)==9&&f.deposits.outstanding()==2,"no early release");
+            ok(new PublicDock(r,3,8,false).emergency(1)==1&&r.physical(1)==79,"one civil meal");
+        }
+        f.changed();w.getDataStorage().save();
+        f.deposits.saved(p);f.deposits.saved(p);
+        ok(f.deposits.outstanding()==0&&addr.count(19)==14&&r.warehouse.available(r,addr.bay(),19)==14,
+            "both sides saved, released once");
+        ok(r.history().stream().filter(text->text.contains("原仓实物")).count()==1,"single handover");
+        ok(m.realms[0].physical(1)==80,"no spoils credited to crown");
+        f.changed();w.getDataStorage().save();
+        System.out.println("CHECK "+phase+" verified local iron 14, capital iron 4, relief reserve 79, timber 64+34, no regrant");
+    }
     static void test(ServerLevel w,String phase)throws Exception{
+        if(phase.startsWith("estate")){estate(w,phase);return;}
         if(phase.startsWith("marketUpgrade")){upgrade(w,phase);return;}
         if(phase.startsWith("works")){WorksChecks.run(w,phase);return;}
+        if(phase.equals("marketTitles")){TitleTradeChecks.run(w);return;}
         if(phase.equals("marketShifts")){ShiftChecks.run(w);return;}
         if(phase.startsWith("optional")){OptionalClaims.run(w,phase);return;}
         if(phase.startsWith("journal")){JournalChecks.run(w,phase);return;}

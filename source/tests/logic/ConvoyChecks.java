@@ -42,7 +42,32 @@ public final class ConvoyChecks {
         test(lane.moving()&&lane.id()!=original&&lane.departures==2&&lane.allowance==0);
         System.out.println("GOV-02 official route PASS one recall, one truce, new dispatch after expiry");
     }
+    private static void founding(){
+        var m=sample();
+        m.found(new Expanse.Founding(3,0,0,0,1,1));
+        m.realms[0].grain=30;m.realms[3].grain=140;
+        for(int i=0;i<6;i++)tick(m);
+        var line=m.convoys.route(3);
+        long id=line.id();
+        test(line.moving()&&line.sender(m)==0&&line.need==1&&Convoys.Lane.origin(id)==3);
+        // The NPC now occupying the wilderness cannot revoke the crown's physical mail route.
+        test(m.diplomacy.declare(m,m.diplomacy.preview(m,3))==Diplomacy.Result.OK&&m.captureCapital(3));
+        test(line.id()==id&&line.moving()&&line.revoked==0);
+        m=JSON.fromJson(JSON.toJson(m),Expanse.class);m.validate();
+        line=m.convoys.route(Convoys.Lane.origin(id));
+        test(m.diplomacy.declare(m,m.diplomacy.preview(m,7))==Diplomacy.Result.OK);
+        m.convoys.step(m);
+        test(!line.moving()&&line.revoked==1&&line.halted==1);
+        test(m.captureCapital(7));
+        for(int i=0;i<8;i++)tick(m);
+        var reverse=m.convoys.route(7);
+        test(reverse.moving()&&reverse.sender(m)==0&&reverse.need==1);
+        test(m.convoys.lost(Convoys.Lane.origin(reverse.id()),reverse.id())&&!m.convoys.lost(7,reverse.id()));
+        m.validate();
+        System.out.println("CROWN mail PASS stable gate IDs, war, title transfer and one casualty");
+    }
     public static void main(String[] args){
+        founding();
         dispute();
         var a=sample();var b=sample();
         String finances=JSON.toJson(a.realms);

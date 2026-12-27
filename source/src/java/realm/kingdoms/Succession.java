@@ -32,14 +32,14 @@ public final class Succession {
         heir=person;seal++;
         m.annals[r.id].nominate(person);
         report=person==0?"已撤回继承指定":"指定"+r.peers.find(person).name()+"为继承人";
-        m.note(r.id,-1,0,null,flag(r.id)+report);
+        m.note(r.id,-1,0,null,m.banner(r.id)+report);
     }
     void review(Expanse m,Realm r){
         if(heir==0)return;
         String why=ineligible(m,r.id,heir);
         if(why.isEmpty())return;
         report=Peerage.nameOf(heir)+"不再具备继承资格 · "+why;
-        m.note(r.id,-1,4,null,flag(r.id)+report);
+        m.note(r.id,-1,4,null,m.banner(r.id)+report);
         heir=0;seal++;
     }
     // A majority of eligible landed voters is necessary on the first ballot.
@@ -72,7 +72,7 @@ public final class Succession {
         var reign=m.annals[r.id].accede(king.id,m.turn,how);
         m.diplomacy.succession(m,r.id);
         report=king.name()+"即位 · "+how.text+(reign.opened()?" · 推举开朝":"");
-        m.note(r.id,-1,0,null,flag(r.id)+report);
+        m.note(r.id,-1,0,null,m.banner(r.id)+report);
     }
     private void interim(Expanse m,Realm r,List<Noble> pool,String why){
         var deputy=pool.stream().max(MERIT).orElse(null);
@@ -82,7 +82,7 @@ public final class Succession {
         m.annals[r.id].interim(m.turn,regent,until,replacing);
         m.diplomacy.succession(m,r.id);
         report=why+"，"+(deputy==null?"王室":deputy.name())+"摄政至第 "+until+" 轮";
-        m.note(r.id,-1,4,null,flag(r.id)+report);
+        m.note(r.id,-1,4,null,m.banner(r.id)+report);
     }
     private void vacancy(Expanse m,Realm r){
         var pool=eligible(m,r);
@@ -109,7 +109,7 @@ public final class Succession {
                 peers.ruler=0;
             }
             if(n.id==peers.line.regent)peers.line.regent=0;
-            m.note(h,-1,4,t,flag(h)+title+n.name()+"身故"+(t==null?"":"，王室接管"));
+            m.note(h,-1,4,t,m.banner(h)+title+n.name()+"身故"+(t==null?"":"，王室接管"));
         }
         for(int h:houses){
             var r=m.realms[h];var line=r.peers.line;

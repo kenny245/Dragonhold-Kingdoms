@@ -25,19 +25,19 @@ final class GuardOrder {
     boolean enforcing(Player p){return target!=null&&target.equals(p.getUUID())&&
             (hunting()||job==Job.SEARCH||job==Job.COVER);}
     boolean permitted(Human r,Player p){
-        if(wartime&&!Watch.foes(r.level(),r.house(),Crown.HOME))return false;
+        if(wartime&&(!(p instanceof ServerPlayer ruler)||!FieldCommand.wartimeEnemy(r,ruler)))return false;
         if(!hunting()||!enforcing(p)||!(p instanceof ServerPlayer sp)||!Court.actual(sp)||
                 r.level().getGameTime()>ends||!inside(r,p.blockPosition(),limit)||r.distanceToSqr(p)>34*34)return false;
         return Court.sees(r,p,34);
     }
     static boolean inside(Human r,BlockPos at,int limit){
         double d=limit*limit;
-        return r.start.distSqr(at)<=d||r.end.distSqr(at)<=d;
+        return r.start.distSqr(at)<=d||r.end.distSqr(at)<=d||WarAlarm.holds(r,at,limit);
     }
     void mark(Human r,Job next){
         if(job==next)return;
         job=next;delay=0;
-        var crown=Crown.of(r.house());
+        var crown=Crown.of(Watch.banner(r.level(),r.house()));
         String name=crown.regiment()+(troop?"讨伐队":"")+" · "+Human.RANK[r.duty()]+(next==Job.POST?"":" · "+next.title);
         r.setCustomName(Component.literal(name).withStyle(s->s.withColor(TextColor.fromRgb(crown.contrast()))));
     }
@@ -73,7 +73,8 @@ final class GuardOrder {
         target=null;aim=null;ends=0;mark(r,Job.POST);r.idle=5;
     }
     boolean move(Human r){
-        if(job==Job.POST||hunting()||aim==null)return false;
+        if(job==Job.POST)return WarAlarm.muster(r);
+        if(hunting()||aim==null)return false;
         long now=r.level().getGameTime();
         if(now>ends){
             if(job==Job.WITHDRAW)clear(r);else standDown(r,now);

@@ -26,6 +26,10 @@ final class Frontier {
     final Ledger ledger;
     final Expanse sim;
     final Survey geo;
+    final Dominion dominion;
+    final BannerSiege sieges;
+    final WarAlarm alarms;
+    final Aerie aerie;
     final Labour workers;
     final Masonry works;
     final Works buildings;
@@ -50,8 +54,10 @@ final class Frontier {
         var chart=commander.chart;
         var terrain=ledger.terrain;
         if(terrain!=null)chart.meetingPoint(terrain.seat);
-        var hubs=chart.sites.stream().map(s->new Survey.Hub(s.house(),s.x(),s.z(),s.envelope(),s.type())).toList();
-        geo=new Survey(w.getSeed(),terrain==null?Survey.northwind():terrain.observations,hubs);
+        var hubs=chart.sites.stream().map(s->new Survey.Hub(sim.original(s.house()),s.x(),s.z(),s.envelope(),s.type())).toList();
+        dominion=new Dominion(sim,chart.sites);
+        alarms=new WarAlarm(this);sieges=new BannerSiege(this);aerie=new Aerie(this);
+        geo=new Survey(w.getSeed(),terrain==null?Survey.northwind():terrain.observations,hubs,dominion);
         geo.roaming=terrain!=null;geo.scouting=geo.roaming&&!terrain.complete();
         chart.recording=true;
         if(sim.continent&&sim.convoys.lanes.isEmpty()){
@@ -64,6 +70,10 @@ final class Frontier {
         yards=new YardWorks(this);
         buildings=new Works(this);
         deposits=new DepotJournal(this);
+        if(ledger.oldDepots!=0&&!deposits.stopped()){
+            ledger.handover();
+            deposits.release();
+        }
         reserve();
     }
     static Convoys routes(List<Site> sites){
@@ -77,6 +87,7 @@ final class Frontier {
         return book;
     }
     void reserve(){
+        dominion.refresh();sieges.refresh();
         int[] points=new int[2*sim.towns.size()];int i=0;
         for(var t:sim.towns)if(!t.awaitingSite()){points[i++]=t.x;points[i++]=t.z;}
         watch.chart.frontier=i==points.length?points:Arrays.copyOf(points,i);
@@ -108,6 +119,7 @@ final class Frontier {
         }
     }
     static void register(){
+        Aerie.register();
         var events=MinecraftForge.EVENT_BUS;
         events.addListener(EventPriority.LOWEST,false,BlockEvent.BreakEvent.class,e->touched(e.getLevel(),e.getPos(),e.getState(),true));
         events.addListener(EventPriority.LOWEST,false,BlockEvent.EntityPlaceEvent.class,e->{
@@ -213,7 +225,7 @@ final class Frontier {
         }
         send(p);
     }
-    static final String NO_LAND="橙旗"+Launch.NO_SITE.label+"。旧地不补建，原有聚落照常运作。可另建默认世界。";
+    static final String NO_LAND="本国"+Launch.NO_SITE.label+"。旧地不补建，原有聚落照常运作。可另建默认世界。";
     boolean exhausted(){
         return !geo.scouting&&sim.realms[0].launches==0&&geo.seek(sim,0,0,ledger::reserved)==null;
     }
@@ -237,6 +249,10 @@ final class Frontier {
         }
         p.displayClientMessage(Component.literal(message),true);
         changed();send(p);
+    }
+    private void bulletin(String key,Object... values){
+        var line=Component.translatable("dragonkingdoms.frontier.news",Component.translatable("dragonkingdoms.border."+key,values));
+        for(var p:world.players())p.displayClientMessage(line,false);
     }
     void announce(String text){
         for(var p:world.players())p.displayClientMessage(Component.literal("§6◆ §e拓境志  §7·  §f"+text),false);
@@ -282,10 +298,12 @@ final class Frontier {
         Provision.route(this);
     }
     public void step(){
-        if(world.getServer().getPlayerList().getPlayers().isEmpty()){manager.stop();return;}
+        aerie.tick();
+        if(world.getServer().getPlayerList().getPlayers().isEmpty()){sieges.idle();manager.stop();return;}
         long stamp=world.getGameTime();
         works.reports(stamp);
         ledger.claims.finish(world);
+        sieges.tick(stamp);
         capitals.tick(stamp);
         if(geo.scouting){
             int count=geo.cells.size();
@@ -293,7 +311,7 @@ final class Frontier {
             if((count!=geo.cells.size()||!geo.scouting)&&sim.charter&&sim.realms[0].launches==0&&
                sim.attempt(geo,sim.realms[0],ledger::reserved)==Launch.READY){
                 reserve();changed();
-                announce("橙旗斥候正前往"+sim.towns.get(sim.towns.size()-1).name+"。");
+                bulletin("march",sim.towns.get(sim.towns.size()-1).name);
             }
             if(!geo.scouting){
                 announce(exhausted()?NO_LAND:
@@ -323,19 +341,19 @@ final class Frontier {
             watch.court.map.refresh();
             if(sim.emigrants>oldDepartures){
                 workers.depart();
-                if(sim.emigrants==1||sim.emigrants%3==0)announce("有臣民携带行李离开了橙旗领地。");
+                if(sim.emigrants==1||sim.emigrants%3==0)bulletin("depart");
             }
             // A deferred relocation may move a charter without changing the count.
             reserve();
             if(sim.towns.size()!=count){
                 var start=sim.towns.get(sim.towns.size()-1);
-                if(count==0)announce("第一支斥候已出发。按 J 打开图志，再按 Tab 查看。");
-                else if(start.builder==0)announce("橙旗斥候正前往"+start.name+"。");
+                if(count==0)bulletin("first");
+                else if(start.builder==0)bulletin("march",start.name);
             }
-            if(last<1&&sim.claimed>0)announce("第一处新营已立旗，可在拓境志中选中并指路。");
-            if(before==0&&sim.completed>0)announce("首座领主堡的物资已经备齐，靠近边镇可查看实际施工。");
-            if(falls==0&&sim.deserted>0)announce("边地出现了荒镇，国史已记下缘由。");
-            if(captures==0&&sim.taken>0)announce("第一处边镇易帜，可在国史中查看。");
+            if(last<1&&sim.claimed>0)bulletin("raised");
+            if(before==0&&sim.completed>0)bulletin("supplied");
+            if(falls==0&&sim.deserted>0)bulletin("ruin");
+            if(captures==0&&sim.taken>0)bulletin("first_conquest");
             changed();
         }
         royal.step();
@@ -353,7 +371,9 @@ final class Frontier {
         field.remember();
         if(!sim.wars.isEmpty()||!sim.army.marches.isEmpty()){
             if(!watch.wildEnabled()&&sim.standDown(world.getDifficulty()==net.minecraft.world.Difficulty.PEACEFUL?"和平":"停战")){
-                muster.recall();announce("战事中止，生还者归队。军费与损失见战局。");changed();
+                muster.recall();
+                for(var p:world.players())p.displayClientMessage(Accession.message(StatusNote.Code.BANNER_RECALLED),false);
+                changed();
             }
         }
         workers.remember();
@@ -412,7 +432,7 @@ final class Frontier {
             var flag=site.at(emblem.x(),emblem.y(),emblem.z());
             if(!Watch.loaded(world,flag,0)||t.held(flag.getX()-t.x,flag.getZ()-t.z)||ledger.claims.at(world,flag))continue;
             var id=ForgeRegistries.BLOCKS.getKey(world.getBlockState(flag).getBlock());
-            if(id!=null&&id.getNamespace().equals("minecraft")&&id.getPath().equals(Crown.of(t.occupier).dye()+"_wall_banner"))return true;
+            if(id!=null&&id.getNamespace().equals("minecraft")&&id.getPath().equals(Crown.of(sim.original(t.occupier)).dye()+"_wall_banner"))return true;
         }
         return false;
     }
@@ -480,7 +500,8 @@ final class Frontier {
     void remove(UUID uuid){synced.remove(uuid);royal.remove(uuid);military.remove(uuid);deposits.leave(uuid);}
     boolean obsolete(Human unit){
         return sim.dead(unit.house())||!unit.sortie&&unit.slot>=0&&unit.slot<1000&&
-            (sim.held(unit.slot/20)||capitals.defeated(unit.house(),unit.slot))||
+            (!field.detached(unit.slot)&&sim.ownerOf(unit.slot/20)!=unit.house()||capitals.defeated(unit.house(),unit.slot)||
+             unit.slot<Army.PALACE&&unit.house()>0&&(sim.rallyPosts(unit.house())&(1<<unit.slot))==0)||
             muster.released(unit)||muster.ended(unit)||
             unit.campaign==0&&unit.route&&unit.orderExpiry<=world.getGameTime();
     }

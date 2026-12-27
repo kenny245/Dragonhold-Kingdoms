@@ -14,6 +14,13 @@ public final class AtlasNames {
     private static String optional(String key,String fallback){
         return I18n.exists(PREFIX+key)?tr(key):tr(fallback);
     }
+    static int banner(int house){
+        var m=realm.kingdoms.Chronicle.current;
+        return m==null?house:m.original(house);
+    }
+    static String nation(int h){return realm(banner(h));}
+    static String seat(int h){return capital(banner(h));}
+    static String arms(int h){return badge(banner(h));}
     public static String realm(int house){return tr("realm."+house);}
     public static String badge(int house){return tr("badge."+house);}
     public static String place(Site site){return tr("place."+site.key());}

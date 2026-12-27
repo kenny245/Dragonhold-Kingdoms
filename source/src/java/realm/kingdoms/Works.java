@@ -61,6 +61,9 @@ public final class Works {
             this.id=id;this.site=site;signer=actor;this.seal=seal;
             kind=d.kind;turn=d.turn;x=d.x;y=d.y;z=d.z;hands=d.hands;budget=d.budget;parent=d.parent;
         }
+        // Site 0 denotes the royal works district. Census, trade and
+        // warehouse addresses use the capital's actual geographic site key.
+        int district(Expanse sim){return site==0?sim.capital(0):site;}
         Draft draft(){return new Draft(kind,x,y,z,turn,hands,budget,parent);}
         Building plan(){if(building==null)building=draft().plan();return building;}
         boolean active(){return !closed()&&phase!=Phase.OPEN&&phase!=Phase.DRAFT;}
@@ -187,9 +190,43 @@ public final class Works {
         }
         return o.crew.size();
     }
+    Draft findCamp(Draft d){
+        if(!d.kind.town()||!f.sim.continent)return null;
+        var survey=f.works.new CampSurvey();
+        var pick=PlotSearch.camp(d.x,d.z,d.turn,(x,z)->{
+            if(!f.dominion.owns(0,x,z)||plots.campGround(x,z)!=OK)return Integer.MIN_VALUE;
+            var sample=Terrain.local(f.works,x,z);
+            if(sample==null||f.geo.exact(f.sim,x,z,f.ledger::reserved,sample)==null||!survey.fits(sample,d))return Integer.MIN_VALUE;
+            var at=new BlockPos(x,sample.y()+1,z);
+            return f.watch.court.response.unsafe(at)||Watch.nearDragon(world,at,34)?Integer.MIN_VALUE:at.getY();
+        });
+        return pick==null?null:new Draft(d.kind,pick.x(),pick.y(),pick.z(),pick.facing(),d.hands,d.budget,0);
+    }
+    private Check camp(ServerPlayer player,Draft d,boolean sign){
+        var at=d.anchor();
+        var land=plots.campGround(d.x,d.z);
+        if(land!=OK)return new Check(land,at);
+        Survey.Cell sample=null;
+        if(f.sim.continent&&f.dominion.owns(0,d.x,d.z)){
+            sample=Terrain.local(f.works,d.x,d.z);
+            if(sample==null||!f.works.new CampSurvey().fits(sample,d))return new Check(NO_SITE,at);
+            at=at.atY(sample.y()+1);
+            if(f.watch.court.response.unsafe(at)||Watch.nearDragon(world,at,34))return new Check(DANGER,at);
+            if(sign&&!plots.permittedCamp(player,sample))return new Check(PROTECTED,at);
+        }
+        var status=f.sim.pin(f.geo,f.ledger::reserved,d.x,d.z,d.kind.purpose(),d.turn,sign,sample);
+        return new Check(switch(status){
+            case READY->OK;case SUPPLIES->SUPPLIES;case PEOPLE->PEOPLE;
+            case WAIT->WAIT;case PREVIOUS->PREVIOUS;case NO_SITE->NO_SITE;default->DENIED;
+        },at);
+    }
     Reason draft(ServerPlayer p,Draft d){
         int site=d.kind.town()?0:plots.owner(d);
-        if(site<0||d.kind.town()&&!f.geo.available(d.x(),d.z()))return OUTSIDE;
+        if(site<0)return OUTSIDE;
+        if(d.kind.town()){
+            var reason=plots.campArea(d.x,d.z);
+            if(reason!=OK)return reason;
+        }
         if(book.next>1_000_000||book.orders.size()>=256)return CAPACITY;
         book.orders.removeIf(o->o.phase==Phase.DRAFT&&o.signer.equals(p.getUUID()));
         var draft=new Order(d,site,p.getUUID(),Parley.seal(f.watch.court,site),book.next++);
@@ -199,15 +236,9 @@ public final class Works {
     }
     Check validate(ServerPlayer p,Draft d){
         if(!Parley.orders(f.watch.court,p)||!Court.actual(p))return new Check(DENIED,d.anchor());
-        if(d.cost()>d.budget)return new Check(BUDGET,d.anchor());
-        if(d.kind.town()){
-            if(!Watch.loaded(world,d.anchor(),36))return new Check(UNSEEN,d.anchor());
-            var status=f.sim.pin(f.geo,f.ledger::reserved,d.x,d.z,d.kind.purpose(),d.turn,false);
-            return new Check(switch(status){
-                case READY->OK;case SUPPLIES->SUPPLIES;case PEOPLE->PEOPLE;
-                case WAIT->WAIT;case PREVIOUS->PREVIOUS;case NO_SITE->NO_SITE;default->DENIED;
-            },d.anchor());
-        }
+        int bill=d.kind.town()?realm.costAt(1,2)+realm.costAt(1,3):d.cost();
+        if(bill>d.budget)return new Check(BUDGET,d.anchor());
+        if(d.kind.town())return camp(p,d,false);
         var check=plots.inspect(d,null);
         if(!check.ok())return check;
         if(book.next>1_000_000||book.orders.size()>=256)return new Check(CAPACITY,d.anchor());
@@ -219,7 +250,7 @@ public final class Works {
     Reason sign(ServerPlayer p,Draft d,boolean local){
         var check=validate(p,d);if(!check.ok())return check.reason;
         if(d.kind.town()){
-            if(f.sim.pin(f.geo,f.ledger::reserved,d.x,d.z,d.kind.purpose(),d.turn,true)!=Expanse.Launch.READY)return STALE;
+            var issued=camp(p,d,true);if(!issued.ok())return issued.reason;
             book.orders.removeIf(old->old.phase==Phase.DRAFT&&old.signer.equals(p.getUUID()));
             f.reserve();f.changed();return OK;
         }
@@ -335,6 +366,14 @@ public final class Works {
         if(o.crew.isEmpty()){change(o,LABOUR,site);return;}
         var first=worker(o.crew.get(0));
         if(o.phase==Phase.RETURNING){
+            var destination=realm.warehouse.find(o.from);
+            if(destination!=null&&destination.seized){
+                // Keep the very same carrier and refund cargo. Redirect only
+                // the return address; the old worksite need not be visited again.
+                var alternate=Provision.depot(world,0,site);
+                if(alternate==null){change(o,DEPOT,site);return;}
+                o.from=alternate.asLong();f.changed();
+            }
             if(o.from==0){
                 if(!arrive(o,first,plan.stand))return;
                 var nearest=Provision.depot(world,0,site);o.from=nearest==null?0:nearest.asLong();
@@ -347,7 +386,7 @@ public final class Works {
             if(!arrive(o,first,at))return;
             if(!(first instanceof Mob mob)||!Provision.arrived(world,mob,at)){change(o,ROUTE,at);return;}
             var bay=realm.warehouse.find(o.from);
-            if(bay==null||bay.broken||!world.getBlockState(at).is(Mint.GRANARY.get())){change(o,DEPOT,at);return;}
+            if(bay==null||bay.closed()||!world.getBlockState(at).is(Mint.GRANARY.get())){change(o,DEPOT,at);return;}
             o.wood-=realm.warehouse.put(realm,bay,2,o.wood,o.ticket()+" 退料");
             o.stone-=realm.warehouse.put(realm,bay,3,o.stone,o.ticket()+" 退料");
             if(o.wood+o.stone>0){change(o,SHORT,at);return;}

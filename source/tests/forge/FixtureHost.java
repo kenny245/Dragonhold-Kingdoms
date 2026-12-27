@@ -11,6 +11,11 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
  * dedicated or integrated game server. Only included in the isolated host test. */
 @Mixin(value=GameTestServer.class,remap=false)
 public abstract class FixtureHost {
+    @Inject(method={"m_6982_()Z","isDedicatedServer()Z"},at=@At("HEAD"),remap=false,cancellable=true,require=1)
+    private void fixture$dedicated(CallbackInfoReturnable<Boolean> result){
+        if(Boolean.getBoolean("java.awt.headless")&&"crownAuthority".equals(System.getProperty("check.phase"))&&
+                Boolean.getBoolean("check.dedicated"))result.setReturnValue(true);
+    }
     @Inject(method={"m_7779_(Lcom/mojang/authlib/GameProfile;)Z","isSingleplayerOwner(Lcom/mojang/authlib/GameProfile;)Z"},
             at=@At("HEAD"),remap=false,cancellable=true,require=1)
     private void fixture$host(GameProfile subject,CallbackInfoReturnable<Boolean> result){

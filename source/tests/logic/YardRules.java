@@ -17,7 +17,25 @@ public final class YardRules {
         try{plan.validate(turn);throw new AssertionError("invalid record");}
         catch(IllegalStateException expected){}
     }
+    private static void founding(){
+        var m=new Expanse();
+        m.found(new Expanse.Founding(3,0,0,0,1,1));
+        var city=yard(3,1);
+        m.outworks.plans.add(city);m.outworks.plans.add(yard(3,2));
+        m.outworks.visit(3,0);m.turn=city.earliest();
+        int wood=m.realms[0].wood,other=m.realms[3].wood;
+        m.outworks.step(m);
+        check(city.paid==m.turn&&m.realms[0].wood==wood-city.wood()&&m.realms[3].wood==other,"charge the current sovereign");
+        m.turn+=3;city.cursor=city.total;city.done=m.turn;
+        check(m.expanded(city.house,0)&&m.annals[0].districts==1&&m.annals[3].districts==0,
+                "credit the same crown as the payer");
+        var notice=m.log.get(m.log.size()-1);
+        check(notice.a==0&&notice.text.startsWith(Crown.of(3).places()[0]),"geographical city keeps its name");
+        var gson=new Gson();m=gson.fromJson(gson.toJson(m),Expanse.class);m.validate();
+        check(!m.expanded(city.house,0),"receipt cannot migrate on reload");
+    }
     public static void main(String[] args){
+        founding();
         var m=new Expanse();
         for(int h=1;h<=7;h++){
             m.outworks.plans.add(yard(h,1));m.outworks.plans.add(yard(h,2));

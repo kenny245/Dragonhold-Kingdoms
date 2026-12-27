@@ -26,20 +26,30 @@ public final class Provision {
     private static boolean install(Frontier f,Expanse.Stores owner,int site,BlockPos pos){
         var w=f.world;
         var storage=owner.warehouse;
+        if(owner instanceof Expanse.Realm r&&f.sim.ownerOf(site)!=r.stewardId())return false;
         if(!Watch.loaded(w,pos,1))return false;
         var current=storage.find(pos.asLong());
-        if(current!=null)return !current.broken&&w.getBlockState(pos).is(Mint.GRANARY.get());
+        if(current!=null)return !current.closed()&&w.getBlockState(pos).is(Mint.GRANARY.get());
         if(storage.bays.size()>=96||!w.isEmptyBlock(pos)||!Watch.clear(w,pos)||f.ledger.claims.at(w,pos)||
             !w.getEntitiesOfClass(LivingEntity.class,new AABB(pos)).isEmpty())return false;
         if(!w.setBlock(pos,Mint.GRANARY.get().defaultBlockState(),3))return false;
-        storage.add(site,pos.asLong());
+        var bay=storage.add(site,pos.asLong());
+        if(owner instanceof Expanse.Realm&&site>=Justice.FRONTIER)bay.branch=true;
+        else if(!storage.inherited&&f.sim.founding!=null&&owner instanceof Expanse.Realm&&Expanse.permanent(site)&&site%3!=0){
+            var main=storage.primary();
+            storage.outstation(owner,bay,main!=null&&main!=bay&&f.deposits.held(main.at));
+        }
         owner.record("启用 "+pos.toShortString());
         f.changed();
         return true;
     }
     static boolean register(ServerLevel w,int house,BlockPos pos){
         var f=Watch.border(w);
-        return f!=null&&house>=0&&house<8&&install(f,f.sim.realms[house],house*3,pos);
+        return f!=null&&house>=0&&house<8&&register(w,house,f.sim.capital(house),pos);
+    }
+    static boolean register(ServerLevel w,int house,int site,BlockPos pos){
+        var f=Watch.border(w);
+        return f!=null&&house>=0&&house<8&&install(f,f.sim.realms[house],site,pos);
     }
     static boolean retire(ServerLevel w,int house,BlockPos pos,boolean commit){
         var f=Watch.border(w);
@@ -52,7 +62,7 @@ public final class Provision {
             return true;
         }
         var b=storage.find(pos.asLong());
-        if(b==null||b.broken||!w.getBlockState(pos).is(Mint.GRANARY.get()))return false;
+        if(b==null||b.closed()||!w.getBlockState(pos).is(Mint.GRANARY.get()))return false;
         if(!b.merchandise.isEmpty()||storage.inbox.stream().anyMatch(l->l.bay()==b.at))return false;
         for(int i:BAYS)if(storage.at(owner,b,i)>0)return false;
         if(commit){
@@ -87,7 +97,7 @@ public final class Provision {
         if(n>0)r.record("期初分仓 → "+pos.toShortString()+" 面包 "+n);
     }
     private static void crown(Frontier f){
-        if(!f.watch.marked)return;
+        if(!f.watch.marked||f.sim.ownerOf(0)!=0)return;
         var w=f.world;
         var r=f.sim.realms[0];
         // The public bakery keeps the largest share. Check the authored
@@ -124,7 +134,8 @@ public final class Provision {
      * public storage. Leave doors, work blocks, loot and player edits alone. */
     private static void city(Frontier f,Site s){
         if(s.house()<1||s.house()>7||!f.watch.landmarks.status(s).valid())return;
-        var owner=f.sim.realms[s.house()];
+        var owner=f.sim.realms[f.sim.original(s.house())];
+        if(f.sim.ownerOf(s.key())!=owner.stewardId())return;
         if(s.districts()){
             for(var p:CityPlan.of(s).points){
                 if(!p.kind().equals("delivery")||p.phase()!=0)continue;
@@ -165,6 +176,32 @@ public final class Provision {
         return null;
     }
     // The normal saved-data pass precedes the final chunk snapshots.
+    // A sealed public address and its uncollected receipts must survive
+    // until relief. Ordinary granaries retain their normal break and loot rules.
+    private static boolean sealed(ServerLevel w,BlockPos at){
+        var f=Watch.border(w);
+        if(f==null)return false;
+        for(var r:f.sim.realms){
+            var b=r.warehouse.find(at.asLong());
+            if(b!=null&&b.seized)return true;
+        }
+        return false;
+    }
+    @SubscribeEvent public static void protect(net.minecraftforge.event.level.BlockEvent.BreakEvent e){
+        if(e.getLevel() instanceof ServerLevel w&&e.getState().is(Mint.GRANARY.get())&&sealed(w,e.getPos()))e.setCanceled(true);
+    }
+    @SubscribeEvent public static void protect(net.minecraftforge.event.entity.living.LivingDestroyBlockEvent e){
+        if(e.getEntity().level() instanceof ServerLevel w&&e.getState().is(Mint.GRANARY.get())&&sealed(w,e.getPos()))e.setCanceled(true);
+    }
+    @SubscribeEvent public static void protect(net.minecraftforge.event.level.ExplosionEvent.Detonate e){
+        if(!(e.getLevel() instanceof ServerLevel w)||e.getAffectedBlocks().isEmpty())return;
+        var f=Watch.border(w);
+        if(f!=null)for(var r:f.sim.realms)for(var b:r.warehouse.bays)if(b.seized){
+            var at=BlockPos.of(b.at);
+            if(e.getAffectedBlocks().contains(at)&&Watch.loaded(w,at,0)&&w.getBlockState(at).is(Mint.GRANARY.get()))
+                e.getAffectedBlocks().remove(at);
+        }
+    }
     @SubscribeEvent public static void afterSave(net.minecraftforge.event.level.LevelEvent.Save e){
         if(!(e.getLevel() instanceof ServerLevel w))return;
         var f=Watch.border(w);
@@ -178,7 +215,10 @@ public final class Provision {
     // visible again without another Load, before the next economic turn.
     @SubscribeEvent public static void revisit(ChunkWatchEvent.Watch e){
         var f=Watch.border(e.getLevel());
-        if(f!=null)f.ledger.harvest.land.apply(f,e.getChunk());
+        if(f!=null){
+            f.ledger.harvest.fields.arriving(e.getChunk().getPos());
+            f.ledger.harvest.land.apply(f,e.getChunk());
+        }
     }
     @SubscribeEvent public static void suspend(ChunkEvent.Unload e){handoff(e,false);}
     @SubscribeEvent public static void workReceipts(ChunkDataEvent.Load e){MarketWorks.load(e.getChunk(),e.getData());}
@@ -192,8 +232,10 @@ public final class Provision {
         var f=Watch.border(w);
         if(f==null)return;
         var land=f.ledger.harvest.land;
-        if(entering)land.apply(f,chunk);
-        else land.capture(f,chunk);
+        if(entering){
+            f.ledger.harvest.fields.arriving(chunk.getPos());
+            land.apply(f,chunk);
+        }else land.capture(f,chunk);
     }
     @SubscribeEvent public static void maintain(TickEvent.LevelTickEvent e){
         if(e.phase==TickEvent.Phase.END&&e.level instanceof ServerLevel w)tick(w);
@@ -203,6 +245,7 @@ public final class Provision {
         if(f==null||w.players().isEmpty())return;
         f.ledger.harvest.tick(f);
         if(w.getGameTime()%80==0){
+            f.deposits.resume();
             crown(f);
             for(var site:f.watch.chart.sites)if(site.house()!=0&&f.watch.nearby(site.waypoint(),site.envelope()*2+64))city(f,site);
             for(var t:f.sim.towns)if(!t.fallen()&&t.made>=2&&Watch.loaded(w,Charter.base(t).at(0,1,0),0)){
@@ -260,7 +303,7 @@ public final class Provision {
             Bay fallback=null;
             for(var bay:owner.warehouse.bays){
                 var pos=BlockPos.of(bay.at);
-                if(bay.broken||f.deposits.held(bay.at)||!Watch.loaded(w,pos,1)||
+                if(bay.closed()||f.deposits.held(bay.at)||!Watch.loaded(w,pos,1)||
                         !w.getBlockState(pos).is(Mint.GRANARY.get())||f.watch.court.response.unsafe(pos))continue;
                 if(fallback==null||pos.distSqr(from)<BlockPos.of(fallback.at).distSqr(from))fallback=bay;
             }
@@ -278,7 +321,7 @@ public final class Provision {
         Granary.Address best=null;
         double cost=Double.MAX_VALUE;
         for(var b:owner.warehouse.bays){
-            if(b.broken||avoid.test(b.at))continue;
+            if(b.closed()||avoid.test(b.at))continue;
             var pos=BlockPos.of(b.at);
             // Branch stores in the signed mine and timber stands are for
             // that work area. A blocked farmhouse is no reason to send a
@@ -299,7 +342,7 @@ public final class Provision {
             if(item!=0&&(needsRoom?owner.warehouse.room(owner,b,item):owner.warehouse.available(owner,b,item))<=0)continue;
             if(!f.world.getBlockState(pos).is(Mint.GRANARY.get())||f.watch.court.response.unsafe(pos))continue;
             var place=f.watch.court.map.sites.get(b.site);
-            if(place==null)continue;
+            if(place==null||owner instanceof Expanse.Realm r&&place.house()!=r.stewardId())continue;
             best=new Granary.Address(f,owner,b,place.house());cost=distance;
         }
         return best;
@@ -307,7 +350,12 @@ public final class Provision {
     static Expanse.Stores owner(Frontier f,int site){
         var place=f.watch.court.map.sites.get(site);
         if(place==null||place.house()>=8)return null;
-        if(site<Justice.FRONTIER)return f.sim.realms[f.sim.held(site)?site/3:place.house()];
+        if(site<Justice.FRONTIER){
+            int origin=f.sim.original(site/3);
+            var r=f.sim.realms[origin];
+            int ruler=r.stewardId();
+            return ruler==place.house()&&f.sim.ownerOf(site)==ruler?r:null;
+        }
         var town=f.sim.town(site-Justice.FRONTIER);
         return town==null||town.fallen()?null:town.local;
     }
@@ -321,8 +369,15 @@ public final class Provision {
             !h.getInventory().canAddItem(new net.minecraft.world.item.ItemStack(net.minecraft.world.item.Items.BREAD)))return false;
         if(h.guard()&&(f.field.away(h)||f.field.detached(h.slot)||h.slot<0&&!h.resident()))return false;
         var home=w.court.map.home(h);
-        if(home==null||home.house()!=h.house()||!w.court.map.inSettlement(home.key(),h)||
-            w.court.response.sealed(home.key())||w.court.response.unsafe(h.blockPosition()))return false;
+        if(home==null||home.house()!=h.house()||w.court.response.sealed(home.key())||
+            w.court.response.unsafe(h.blockPosition()))return false;
+        if(home.key()==0&&!w.marked&&h.house()>0&&h.house()<8&&f.sim.controlsHome(h.house())&&
+            f.sim.capital(h.house())==0&&home.distance(h.getBlockX(),h.getBlockZ())<=28){
+            var r=f.sim.realms[h.house()];
+            if(r.grain<=PublicDock.FLOOR||!r.issue(1,0,0,Life.name(h)+" 驻地领餐"))return false;
+            f.changed();return true;
+        }
+        if(!w.court.map.inSettlement(home.key(),h))return false;
         var owner=owner(f,home.key());
         if(owner==null)return false;
         if(home.key()>=Justice.FRONTIER){

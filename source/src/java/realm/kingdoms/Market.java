@@ -21,6 +21,9 @@ final class Market {
     private boolean denied(ServerPlayer p,AbstractVillager v,Place at){
         // An existing emerald menu must also close if its owner returns to town.
         if(v instanceof Villager resident&&court.map.residence(resident)>=0)return true;
+        if(WarAlarm.closed(court.watch,at.key())){
+            p.displayClientMessage(WarAlarm.closed(),true);return true;
+        }
         String reason;
         if(court.response.sealed(at.key())||court.response.frightened(v,at))reason="§e市集暂歇，居民正在避难。";
         else if(at.house()>0&&at.house()<8&&Watch.foes(court.world,at.house(),Crown.HOME))

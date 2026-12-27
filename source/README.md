@@ -1,10 +1,12 @@
-# 龙冠诸国 1.4.0 · Forge 1.20.1 · 七国市集与行商
+# 龙冠诸国 1.5.0 正式版 · Forge 1.20.1 · 王旗与龙骑
 
-[地区贸易](../docs/dev/MARKETS-1.4.0.md) · [市集蓝图与调色板](../docs/dev/BOROUGHS-1.4.0.md) · [作息、游商与性能](../docs/dev/MARKET-LIFE-1.4.0.md) · [1.4.0 发行说明](../docs/releases/RELEASE-1.4.0.md) · [上一个正式版 1.3.10](https://github.com/kenny245/Dragonhold-Kingdoms/releases/tag/v1.3.10)
+[开局选国与政体](../docs/dev/ACCESSION-1.5.0.md) · [实控区与建营](../docs/dev/DOMINION-1.5.0.md) · [军制、夺旗与护国龙](../docs/dev/WAR-1.5.0.md)
 
-本版面向 Minecraft 1.20.1、Forge 47.4.23 和 Java 17。复建正式版请检出 `v1.4.0`。新建默认主世界可启用 B 版市集。已有世界沿用已登记的蓝图与工地。请用独立实例和存档副本验证。农夫乐事是可选联动，编译无需安装。
+[1.5.0 发行说明](../docs/releases/RELEASE-1.5.0.md) · [地区贸易](../docs/dev/MARKETS-1.4.0.md) · [市集蓝图与调色板](../docs/dev/BOROUGHS-1.4.0.md) · [作息、游商与性能](../docs/dev/MARKET-LIFE-1.4.0.md) · [1.4.0 发行说明](../docs/releases/RELEASE-1.4.0.md) · [1.18.2 正式版 1.3.10](https://github.com/kenny245/Dragonhold-Kingdoms/releases/tag/v1.3.10)
 
-Check out `v1.4.0` for this release. It targets Minecraft 1.20.1, Forge 47.4.23 and Java 17. A fresh Overworld uses the new market plans. Existing worlds retain their original layouts and unfinished construction orders. Use a separate instance and a copy of your save. Farmer's Delight is optional.
+本版面向 Minecraft 1.20.1、Forge 47.4.23 和 Java 17。复建本版请检出 `v1.5.0`。新建默认主世界并启用结构生成可选择王国、政体、物资和风格。旧世界沿用原有账本和工地，不自动补发开局奖励。请用独立实例和存档副本验证。农夫乐事和冰火传说均为可选联动，编译无需安装。
+
+Check out `v1.5.0` to build this release. It targets Minecraft 1.20.1, Forge 47.4.23 and Java 17. Create a fresh Overworld with structures enabled to choose a crown. Existing worlds keep their layouts and orders, with no retroactive grants. Use a separate instance and a copy of your save. Both Ice and Fire and Farmer's Delight are optional.
 
 ## 在干净环境中构建 / Clean build
 
@@ -27,15 +29,19 @@ python -B build.py
 Get-ChildItem -LiteralPath .build -File -Filter 'DragonholdKingdoms-*.jar' | Get-FileHash -Algorithm SHA256
 ```
 
-构建产物为 `.build/DragonholdKingdoms-1.4.0-forge-1.20.1.jar`。仓库根目录的 SHA256SUMS 对应本版正式附件。不会自动安装或打开世界。
+构建产物为 `.build/DragonholdKingdoms-1.5.0-forge-1.20.1.jar`。仓库根目录的 SHA256SUMS 对应已发布的 1.5.0。不会自动安装或打开世界。
 
-The output is `.build/DragonholdKingdoms-1.4.0-forge-1.20.1.jar`. The root checksum list covers the 1.4.0 release assets. No installation or game launch takes place during compilation.
+The output is `.build/DragonholdKingdoms-1.5.0-forge-1.20.1.jar`. The root checksum list covers the 1.5.0 release assets. No installation or game launch takes place during compilation.
 
 ## 静态检查 / Static checks
 
-普通回归不需要个人存档或旧版 JAR。拓境账本 26、司法账本 2、商业账本 9。拓境志协议 20，大陆图志协议 7，商铺通道 10、声望通道 7、王廷通道 4、对话通道 4、营建通道 5、民政通道 4、军务通道 4，私人交接账本写入第 2 版并兼容读取第 1 版。
+修改固定聚落蓝图的农田布局后，运行 `python -B art/streetmaps.py --crop-index` 重新生成 `crop_tiles.json`。`tests/p5/cities.py` 从打包蓝图复算并核对索引。索引只定位候选列，实际产能仍需现场耕地与作物或已保存的有效勘测记录。
 
-The regular suite needs no old binaries or player saves. 1.4.0 uses frontier ledger 26, justice ledger 2, commercial ledger 9, frontier protocol 20, map protocol 7, shop protocol 10, accord protocol 7, royal protocol 4, parley protocol 4, build protocol 5, civic protocol 4 and military protocol 4. The handover journal reads editions 1 and 2 and writes edition 2. Match the client and server builds.
+After changing fixed settlement fields, regenerate `crop_tiles.json` with `python -B art/streetmaps.py --crop-index`. The city checks compare it with the packed plans. Production still requires live crops and farmland or a valid saved survey.
+
+普通回归不需要个人存档或旧版 JAR。拓境账本 31、司法账本 2、商业账本 9。拓境志协议 22，大陆图志协议 8，商铺通道 10、声望通道 7、王廷通道 4、对话通道 4、营建通道 5、民政通道 4、军务通道 5，私人交接账本写入第 2 版并兼容读取第 1 版。
+
+The regular suite needs no old binaries or player saves. 1.5.0 uses frontier ledger 31, justice ledger 2, commercial ledger 9, frontier protocol 22, map protocol 8, shop protocol 10, accord protocol 7, royal protocol 4, parley protocol 4, build protocol 5, civic protocol 4 and military protocol 5. The handover journal reads editions 1 and 2 and writes edition 2. Match the client and server builds.
 
 ```powershell
 python -B tests/links.py
@@ -67,11 +73,22 @@ python -B tests/quiet.py reuse cityAssets
 python -B tests/quiet.py reuse crownStores
 ```
 
+## 王旗与龙骑 / Crowns and Dragon Knights
+
+```powershell
+python -B tests/p5/crowns.py
+python -B tests/p5/crowns.py --ice
+```
+
+第二条命令在独立角色测试之后，依次复验纯模组和装有冰火传说的 Forge 环境。只需跑其中一条。冰火环境使用 Ice and Fire 2.1.13 beta 5 与 Citadel 2.6.3，校验值见 `ci_prepare.py`。图形测试另见[实机演练](../docs/dev/WAR-1.5.0.md)。
+
+The `--ice` run checks both profiles. Install only the verified optional JARs in an isolated test instance. The separate Windows client tests use private desktops.
+
 ## 市集回归 / Market checks
 
-在独立 Forge 实例运行 `python -B tests/p5/markets.py`。传入 `--delight` 可验证农夫乐事安装、卸载和重装。`--old` 与 `--prior` 分别使用 1.3.9 和 1.3.10 的正式 JAR 写出旧档并复验升级。`--baseline` 使用从 `1e51025` 构建的早期 1.4.0 JAR 复验商业账本 8 和拓境账本 25。图形验证使用 [Windows 私有桌面测试](../docs/dev/MARKET-LIFE-1.4.0.md)。合并门禁见 [check.yml](../.github/workflows/check.yml)。
+在独立 Forge 实例运行 `python -B tests/p5/markets.py`。传入 `--delight` 可验证农夫乐事安装、卸载和重装。`--old` 与 `--prior` 分别使用 1.3.9 和 1.3.10 的正式 JAR 写出旧档并复验升级。`--baseline` 使用从 `1e51025` 构建的早期 1.4.0 JAR 复验商业账本 8 和拓境账本 25。使用 `--release` 另验正式 1.4.0 商业账本 9 与拓境账本 26，包括永久接管、旧仓暂存、重开及中途恢复。图形验证使用 [Windows 私有桌面测试](../docs/dev/MARKET-LIFE-1.4.0.md)。合并门禁见 [check.yml](../.github/workflows/check.yml)。
 
-Run `python -B tests/p5/markets.py` with an isolated Forge setup. Use `--delight` to test Farmer's Delight installation, removal and reinstallation. The `--old` and `--prior` options take the official 1.3.9 and 1.3.10 release JARs as save writers. Use `--baseline` with an earlier 1.4.0 build from `1e51025` to check the v8 market and v25 frontier. The optional Windows client probe uses a private desktop.
+Run `python -B tests/p5/markets.py` with an isolated Forge setup. Use `--delight` to test Farmer's Delight installation, removal and reinstallation. The `--old` and `--prior` options take the official 1.3.9 and 1.3.10 release JARs as save writers. Use `--baseline` with an earlier 1.4.0 build from `1e51025` to check the v8 market and v25 frontier. Add `--release` with the official 1.4.0 JAR to test the v9 market, v26 frontier, inherited depots and interrupted handovers. The Windows client probe uses a private desktop.
 
 ## 旧世界工具 / World upgrade kit
 
@@ -81,26 +98,21 @@ python -B tools/package_upgrade.py
 
 此命令生成同一份迁移压缩包，无需提供世界文件。解压后按照 README 操作。The ZIP is source only. It contains no player world or game files. See [the copy procedure](../docs/guides/P5-13-HISTORY.md) for requirements.
 
-## 复建 1.4.0 整合包 / Rebuild the 1.4.0 starter
+## 1.5.0 整合包复建 / Rebuilding the HMCL pack
 
-仅使用[公开 1.3.10 整合包](https://github.com/kenny245/Dragonhold-Kingdoms/releases/download/v1.3.10/Dragonhold-Kingdoms-1.3.10-MC1.20.1-HMCL.zip)、[农夫乐事 1.3.4](https://modrinth.com/mod/farmers-delight/version/SiIpcZzM)和[三相飞龙方块版 2.1.0](https://github.com/kenny245/Triune-Wyverns/releases/tag/v2.1.0)作为打包输入。请将公开文件放入单独的输入目录。脚本校验文件散列，使用 nbtlib 2.0.4 更新新开局显示名和七国 14 处未生成村哨的蓝图编号。旧版王城、已生成区块和拓境账本原样保留。打包器不接受玩家世界。
+使用 [1.4.0 公开整合包](https://github.com/kenny245/Dragonhold-Kingdoms/releases/download/v1.4.0/Dragonhold-Kingdoms-1.4.0-MC1.20.1-HMCL.zip) 作为输入。打包工具校验整个 ZIP 和每个文件的 SHA-256，保留公开开局中的 14 座市集和预建王城。无需读取玩家实例。使用参考构建环境，并为打包脚本安装 nbtlib 2.0.4。以下命令在 source 目录运行，输出到独立目录。
 
-Use the unmodified downloads linked above, including the **MC** edition of Triune Wyverns. Install nbtlib 2.0.4 in the packaging environment. The tool checks the input hashes and updates the title and 14 ungenerated sites in the public starter. It preserves existing chunks and never reads installed worlds.
+Use the official 1.4.0 HMCL ZIP. The tool verifies the pack and its contents before updating the public starter. It retains the castle and the 14 market layouts. Run these commands from source after building the JAR. Packaging also requires nbtlib 2.0.4.
 
 ```powershell
-$inputs = Read-Host 'Directory containing the three public downloads'
-$out = '.build/release'
-python -B tools/package_hmcl.py "$inputs/Dragonhold-Kingdoms-1.3.10-MC1.20.1-HMCL.zip" .build/DragonholdKingdoms-1.4.0-forge-1.20.1.jar $out --delight "$inputs/FarmersDelight-1.20.1-1.3.4.jar" --wyverns "$inputs/TriuneWyverns-MC-2.1.0-forge-1.20.1.jar"
+$inputZip = Read-Host 'Official 1.4.0 HMCL ZIP'
+$out = New-Item -ItemType Directory -Path .build/release-150
 python -B tools/package_upgrade.py
-Copy-Item -LiteralPath .build/DragonholdKingdoms-1.4.0-world-upgrade.zip,.build/DragonholdKingdoms-1.4.0-forge-1.20.1.jar,../SHA256SUMS -Destination $out
+Copy-Item -LiteralPath .build/DragonholdKingdoms-1.5.0-forge-1.20.1.jar, .build/DragonholdKingdoms-1.5.0-world-upgrade.zip, ../SHA256SUMS -Destination $out
+python -B tools/package_hmcl.py $inputZip .build/DragonholdKingdoms-1.5.0-forge-1.20.1.jar $out
 python -B tests/release_files.py $out
-python -B tests/p5/issue22_runtime.py --hmcl "$out/Dragonhold-Kingdoms-1.4.0-MC1.20.1-HMCL.zip"
 ```
 
-整套发布校验要求文件逐字节一致。编译器版本和压缩库不同会改变散列。无头检查读取公开地图及注册表。Windows 图形测试使用临时实例、私有桌面和测试角色，载入预建世界副本，启用包内模组和光影，使用独立的分辨率、视距和静音配置。加 `--tour` 巡检七村七哨。
+可在隔离的 Windows Forge 环境使用 `python -B tests/p5/markets_client.py --hmcl <ZIP>` 检查预建地图，追加 `--founding` 验证同一套模组下的新建世界、选国和重新进入。使用仓库 SHA256SUMS 对应的客户端构建，测试只运行在私有桌面。
 
-Release checks require byte-identical artifacts. The optional Windows client test loads the verified pack on a private desktop with test-only video and sound settings. Use `--tour` to visit all 14 districts.
-
-```powershell
-python -B tests/p5/markets_client.py --hmcl "$out/Dragonhold-Kingdoms-1.4.0-MC1.20.1-HMCL.zip"
-```
+For the optional Windows client check, pass the verified 1.5.0 pack to tests/p5/markets_client.py with --hmcl. Add --founding to create a new world with the same components and verify coronation and reload. Use the release JAR matching SHA256SUMS in an isolated instance.

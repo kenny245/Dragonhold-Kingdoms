@@ -99,7 +99,7 @@ final class NobleDrawer extends Screen {
                 ? "「陛下，"+fief.name+"眼下遇到难处："+Council.humanize(plea)+"，请您定夺！」"
                 : "\""+fief.name+" needs your word: "+Council.humanize(plea)+"\"";
         }
-        String motto=Crown.of(house).motto();
+        String motto=AtlasNames.tr("motto."+AtlasNames.banner(house));
         if(house==Crown.HOME){
             if(fief!=null)return zh
                 ? "「"+motto+"」陛下亲临，"+fief.name+"一切安稳，随时听候差遣。"
@@ -134,10 +134,10 @@ final class NobleDrawer extends Screen {
 
         // Header: Crest + Noble Name + Role + Close
         card(g,12,12,24,28,VELLUM_CARD,BORDER_DARK);
-        art(g,FLAGS[house],16,15,16,20,32,40);
+        art(g,FLAGS[AtlasNames.banner(house)],16,15,16,20,32,40);
         String role=n.id==peers.ruler?ui("court.king"):fief==null?ui(n.id==peers.line.regent?"court.acting":"court.candidate"):ui("court.estate",fief.name);
-        ink.left(g,n.name(),41,14,152,crestInk(house));
-        ink.left(g,AtlasNames.realm(house)+" · "+role,41,27,152,INK_SOFT);
+        ink.left(g,n.name(),41,14,152,crestInk(AtlasNames.banner(house)));
+        ink.left(g,AtlasNames.nation(house)+" · "+role,41,27,152,INK_SOFT);
         drawBtn(g,W-28,13,16,16,"×",Tone.OAK,false,this::onClose);
 
         divider(g,12,44,W-24);

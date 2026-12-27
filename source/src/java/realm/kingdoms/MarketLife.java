@@ -5,7 +5,12 @@ import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.PathNavigationRegion;
 import net.minecraft.world.level.block.DoorBlock;
+import net.minecraft.world.level.pathfinder.BlockPathTypes;
+import net.minecraft.world.level.pathfinder.WalkNodeEvaluator;
 import net.minecraft.world.phys.AABB;
 import static realm.kingdoms.Temper.Act.*;
 
@@ -37,12 +42,43 @@ final class MarketLife {
     private final Map<Integer,Square> squares=new HashMap<>();
     record Stall(int slot,BlockPos desk,BlockPos feet,String type){}
     record Square(Site site,int rank,List<Stall> stalls,List<BlockPos> visits,List<BlockPos> inn){}
+    // Vanilla sees a low counter as a step. A trip through it can pin the
+    // vendor outside interaction range. Capture the local plan once per path.
+    static final class Walker extends WalkNodeEvaluator {
+        private Square square;
+        private Stall own;
+        @Override public void prepare(PathNavigationRegion region,Mob mob){
+            super.prepare(region,mob);
+            square=null;own=null;
+            if(!(mob instanceof Human h)||h.person==null||!h.resident()||h.guard())return;
+            var court=Watch.court(h.level());
+            if(court==null||!hours(court.watch)||WarAlarm.closed(court.watch,h.person.site)||
+                court.response.sealed(h.person.site))return;
+            var market=court.watch.markets;
+            square=market.square(h.person.site);
+            if(square!=null)own=market.post(square,h);
+        }
+        @Override public void done(){
+            square=null;own=null;super.done();
+        }
+        @Override public BlockPathTypes getBlockPathType(BlockGetter area,int x,int y,int z,Mob mob){
+            if(square!=null)for(int i=0;i<square.stalls.size();i++){
+                var stall=square.stalls.get(i);
+                if(y<stall.feet.getY()||y>stall.feet.getY()+1)continue;
+                if((column(stall.desk,x,z)||stall!=own&&column(stall.feet,x,z))&&
+                    !area.getBlockState(stall.desk).isAir())return BlockPathTypes.BLOCKED;
+            }
+            return super.getBlockPathType(area,x,y,z,mob);
+        }
+        private static boolean column(BlockPos p,int x,int z){return x==p.getX()&&z==p.getZ();}
+    }
     static boolean outdoor(CityPlan.Point point){return point.id().startsWith("stall_")&&point.district().equals("square");}
     static boolean hours(Watch w){
         int time=Math.floorMod(w.world.getDayTime(),24000);
         return time>=RULES.open&&time<RULES.close;
     }
     static boolean trading(Watch w,CityPlan.Point point,BlockPos feet,net.minecraft.world.entity.LivingEntity seller){
+        if(seller instanceof Human keeper&&keeper.person!=null&&WarAlarm.closed(w,keeper.person.site))return false;
         if(!outdoor(point))return true;
         return hours(w)&&seller instanceof Human h&&h.resident()&&!h.guard()&&!h.isSleeping()&&!h.isBaby()&&
             !h.day.coarse&&feet.distToCenterSqr(h.position())<=6.25&&h.day.safeAfter<=w.world.getGameTime()&&
@@ -133,17 +169,18 @@ final class MarketLife {
         return false;
     }
     boolean onDuty(Human h){
-        if(h.person==null||!hours(w))return false;
+        if(h.person==null||!hours(w)||WarAlarm.closed(w,h.person.site))return false;
         var sq=square(h.person.site);return sq!=null&&post(sq,h)!=null;
     }
     boolean selling(Human h){
-        if(h.person==null||!hours(w))return false;
+        if(h.person==null||!hours(w)||WarAlarm.closed(w,h.person.site))return false;
         var sq=square(h.person.site);var stall=sq==null?null:post(sq,h);
         return stall!=null&&stall.feet.distToCenterSqr(h.position())<=6.25;
     }
     private static boolean window(int t,int[] interval){return t>=interval[0]&&t<interval[1];}
     boolean schedule(Human h,long now){
         var person=h.person;
+        if(WarAlarm.closed(w,person.site))return false;
         var sq=square(person.site);if(sq==null)return false;
         var day=h.day;var body=person.body;
         if(person.sentUntil>now||body.sleepy||body.tired||body.pain>=500||
@@ -203,6 +240,7 @@ final class MarketLife {
         return true;
     }
     static boolean door(Watch w,BlockPos at){
+        if(!Watch.loaded(w.world,at,1))return true;
         if(w.world.getBlockState(at).getBlock() instanceof DoorBlock)return true;
         for(var dir:net.minecraft.core.Direction.Plane.HORIZONTAL)
             if(w.world.getBlockState(at.relative(dir)).getBlock() instanceof DoorBlock)return true;

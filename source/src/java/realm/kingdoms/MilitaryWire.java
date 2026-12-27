@@ -14,7 +14,7 @@ import static realm.kingdoms.Army.*;
  * carry individual orders, reserve figures or position evidence. */
 public final class MilitaryWire {
     static final SimpleChannel BUS=NetworkRegistry.newSimpleChannel(
-        ResourceLocation.tryParse(Kingdoms.ID+":military"),()->"4","4"::equals,"4"::equals);
+        ResourceLocation.tryParse(Kingdoms.ID+":military"),()->"5","5"::equals,"5"::equals);
     public static final int ROWS=8;
     private static final int LIMIT=12288;
     public enum Action { VIEW, CLOSE, FIELD, GROUP, PROMOTE, RALLY, BASE, DRAFT, DISMISS }

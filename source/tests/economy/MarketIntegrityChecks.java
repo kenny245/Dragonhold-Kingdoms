@@ -83,6 +83,47 @@ public final class MarketIntegrityChecks {
                 shop.cash+desk.cash==coins,"regional restock and buyback "+p.item());
         }
     }
+    private static void republic(){
+        var s=new Stockroom();s.opening();var n=new TradeNetwork();
+        var seller=n.admit(s,4,1,0,0,0,profile(1,1),16);
+        var buyer=n.admit(s,10,3,3,1200,0,profile(3,1),16);
+        var logs=BY_ITEM.get("spruce_log");
+        var a=s.shops.get(seller.site);var b=s.shops.get(buyer.site);
+        a.goods.put(logs.item(),130);
+        var counts=Map.of(4,n.inventory(s,seller),10,n.inventory(s,buyer));
+        var ordinary=n.best(s,seller,List.of(buyer),List.of(logs),counts,h->true);
+        ok(ordinary!=null&&ordinary.tax()==(ordinary.price()+19)/20&&seller.transit(1200)==6&&!seller.canDispatch(3),"ordinary routes");
+        seller.merchantRepublic=buyer.merchantRepublic=true;
+        ok(seller.canDispatch(3)&&!seller.canDispatch(4)&&seller.transit(1200)==4,"only one additional departure");
+        for(var p:CONFIG.products()){
+            int bid=p.lots(seller.industry,seller.origin,true);
+            ok(seller.allowance(p,true)==Math.min(16,bid+bid/4)&&
+                seller.allowance(p,false)==p.lots(seller.industry,seller.origin,false),"bid ceiling without new stock");
+        }
+        var route=n.best(s,seller,List.of(buyer),List.of(logs),counts,h->true);
+        ok(route!=null&&route.tax()==(route.price()+24)/25&&Guild.duty(100,true,true)==4&&
+            n.best(s,seller,List.of(buyer),List.of(logs),counts,h->false).tax()==0,"reduced import duty, pact still free");
+        long coins=a.cash+b.cash;
+        var w=n.depart(s,route,0);
+        ok(w!=null&&w.due==4&&a.cash+b.cash+w.cost()==coins&&a.count(logs.item())+w.units==130,"escrow, no bonus cargo");
+        ok(n.advance(s,w,4,true)&&a.cash+b.cash+s.duties[3]==coins&&s.duties[3]==route.tax()&&
+            a.count(logs.item())+b.count(logs.item())==130&&s.guild.offices[3].owed[1]==route.tax()&&
+            s.guild.offices[3].owed[0]==0,"one duty with the actual geographic source");
+        var id=new UUID(56,1);
+        ok(s.admit(id,"mapped",4,0,1,Goods.GUILD),"physical home shop");
+        var shop=s.traders.get(id);
+        s.guild.licence(shop,0,Goods.GUILD,null,null);
+        var bid=Goods.get(1,logs.id(false));
+        var shelf=s.quote(4,0,id,1,bid,5,false,0);
+        int limit=s.allowance(shelf,0,seller.allowance(logs,true),5);
+        int unit=seller.quote(logs,seller.target(logs),true,0,0).unit();
+        long till=shop.cash;int stock=shop.count(logs.item());
+        ok(limit>logs.lots(seller.industry,seller.origin,true)&&s.sellable(shelf.key(),bid,limit,unit)==limit,"higher funded quota");
+        s.settle(shelf.key(),0,bid,limit,-unit*limit,0);s.store(shelf.take(limit));
+        ok(shop.goods.get(logs.item())==stock+logs.lot()*limit&&shop.cash==till-unit*limit&&
+            s.allowance(s.quote(4,2,id,1,bid,6,false,0),2,seller.allowance(logs,true),6)==0,"no second market allowance at a new desk");
+        System.out.println("Merchant republic: allowance, dispatch, transit and real duty settlement PASS");
+    }
     private static void consignments(){
         var s=new Stockroom();s.opening();var n=new TradeNetwork();
         var from=n.admit(s,4,1,1,0,0,profile(1,1),16);
@@ -111,7 +152,7 @@ public final class MarketIntegrityChecks {
         ok(s.shops.get(4).count(p.item())==130-12*p.lot(),"origin paid for both consignments");
     }
     public static void main(String[] args){
-        quota();fuel();consignments();licences();
+        quota();fuel();consignments();licences();republic();
         crafts(5,"sand",2,"sandstone",1);
         crafts(7,"iron_ingot",3,"iron_bars",4);
         System.out.println("Cross-period quotas, two same-period consignments and regional margins PASS");

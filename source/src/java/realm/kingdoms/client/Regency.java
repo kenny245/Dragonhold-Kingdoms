@@ -77,7 +77,8 @@ public final class Regency extends PaperScreen {
     }
     private void overview(GuiGraphics g){
         var m=Chronicle.current;
-        line(g,AtlasNames.realm(0)+"   /   "+tr("day",minecraft.level.getDayTime()/24000+1),21,55,265,INK);
+        String rule=m!=null&&m.founding!=null?" · "+word("rule."+m.founding.government):"";
+        line(g,AtlasNames.nation(0)+rule+"   /   "+tr("day",minecraft.level.getDayTime()/24000+1),21,55,265,INK);
         rect(g,21,71,269,1,BRASS);
         if(m==null){
             var issue=Gazette.client;
@@ -189,7 +190,7 @@ public final class Regency extends PaperScreen {
     }
     private String place(int id){
         if(id<0)return tr("near");
-        if(id==0)return AtlasNames.capital(0);
+        if(id==0)return AtlasNames.seat(0);
         if(id<33)return AtlasNames.tr("place."+id);
         var t=Chronicle.current==null?null:Chronicle.current.town(id-128);
         return t==null?tr("unknown"):t.name;

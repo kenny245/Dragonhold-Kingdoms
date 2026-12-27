@@ -37,6 +37,392 @@ public final class MarketVisit {
     private static int inserted;
     private static volatile int stackLimit,openingStock;
     private static boolean ended,checkedStarter;
+    private static final boolean FOUND=Boolean.getBoolean("dk.founding"),ICE=Boolean.getBoolean("dk.ice");
+    private static long ticket;
+    private static int pageTick;
+    private static boolean again;
+    private static void checkCrown(ServerPlayer p){
+        var w=Watch.running(p.serverLevel());
+        ok(w!=null&&w.frontier!=null,"running court");
+        var sim=w.frontier.sim;
+        var crown=sim.founding;
+        ok(crown!=null&&crown.house==3&&crown.government==1&&crown.wealth==2&&crown.population==2,"selected terms");
+        var palace=w.chart.sites.stream().filter(s->s.key()==9).findFirst().orElseThrow();
+        ok(palace.style()==(ICE?1:0)&&crown.style==palace.style(),"personal palette persists");
+        ok(palace.d2(p.getX(),p.getZ())<310*310&&p.isAlive()&&!p.isInWall(),"safe landing");
+        ok(w.court.map.sites.get(9).house()==0&&w.court.map.sites.get(10).house()==0&&w.court.map.sites.get(0).house()==3,"origin and holder");
+        ok(sim.realms[0].government==Expanse.Government.MERCHANT_REPUBLIC&&w.frontier.allowed(p),"ruling office");
+        ok(p.getInventory().countItem(Items.BREAD)==12&&p.getInventory().countItem(Items.OAK_LOG)==12,"unique supplies");
+        ok(crown.egg==(ICE?2:0)&&(!ICE||p.getInventory().countItem(Accession.egg(2))==1),"only one seed egg");
+        if(again)ok(!sim.army.roll.isEmpty(),"royal guard command roster");
+        info("founding house=3 at="+p.blockPosition()+" registered="+sim.army.roll.size()+" egg="+crown.egg+
+             " site="+palace+" treasury="+sim.realms[0].treasury+" replay/reload="+again);
+    }
+    // Private field exercise. Only the observers and attack formation are
+    // fixtures; actual generated streets, title, clock and treasury are used.
+    private static final boolean FIELD=Boolean.getBoolean("dk.siege");
+    private static volatile BlockPos standard;
+    private static volatile long began;
+    private static volatile boolean clear;
+    private static void approachSquare(ServerPlayer p){
+        var f=Watch.border(p.serverLevel());
+        town=f.watch.chart.sites.stream().filter(v->v.key()==4).findFirst().orElseThrow();
+        standard=f.sieges.at(town.key());
+        ok(standard!=null&&f.sim.ownerOf(4)==1,"initial standard");
+        if(ICE){
+            // Compress only the pre-war harvest in this fixture. Bread and
+            // timber must be produced and delivered before the village falls.
+            var r=f.sim.realms[1];var farm=r.outfarm;
+            ok(f.sim.controlsFarm(1)&&!farm.observed,"unseen prewar village and capital");
+            int before=r.grain,delivered=farm.received;
+            for(int ticks=0;ticks<110&&r.grain<164;ticks++)farm.step(r,++f.sim.turn,f.ledger::reserved);
+            ok(r.grain>=164&&r.grain-before<=farm.received-delivered&&farm.valid(1,f.sim.turn),"documented prewar harvest");
+            info("prewar deliveries="+(farm.received-delivered)+" grain="+r.grain+" strategic watch="+f.sim.turn);
+        }
+        p.setInvulnerable(true);
+        p.serverLevel().setDayTime(5550);
+        go(p,standard.offset(0,3,12),180,10,true);
+    }
+    private static void attackSquare(ServerPlayer p){
+        var f=Watch.border(p.serverLevel());var w=f.world;
+        var m=f.sim;
+        standard=f.sieges.at(4);
+        ok(f.watch.landmarks.status(town).valid(),"fortified square");
+        ok(!f.alarms.active(4),"peaceful bazaar");
+        var units=w.getEntitiesOfClass(net.minecraft.world.entity.Display.class,
+            new net.minecraft.world.phys.AABB(standard).inflate(8));
+        ok(units.size()==2,"one standard");
+        ok(m.diplomacy.declared(1)&&m.combatants(0,1),"declaration from the actual sand table");
+        var origin=f.watch.chart.sites.stream().filter(v->v.key()==9).findFirst().orElseThrow();
+        int count=0;
+        for(int dx:new int[]{-1,1,-2,2,-3,3,-4,4}){
+            var pos=standard.offset(dx,0,1);
+            if(!Watch.clear(w,pos))pos=standard.offset(dx,0,2);
+            if(!Watch.clear(w,pos))continue;
+            var unit=Blueprint.forSite(origin).posts.get(count);
+            int k=180+count;
+            // Keep the formation holding its position long enough to observe both halves.
+            if(f.watch.spawn(0,unit.role(),k,pos,pos,false,r->{r.setNoAi(true);r.setInvulnerable(true);})){
+                count++;
+            }
+        }
+        ok(count>=5,"an actual attacking formation: "+count);
+        began=w.getGameTime();
+        info("siege formation="+count+" flag="+standard+" original holder=1");
+    }
+    private static void observeSquare(ServerPlayer p){
+        var f=Watch.border(p.serverLevel());
+        long elapsed=f.world.getGameTime()-began;
+        if(f.sim.ownerOf(4)==0){
+            ok(elapsed>=BannerSiege.DURATION,"early outcome "+elapsed);
+            ok(f.dominion.owns(0,town.x(),town.z())&&f.watch.court.map.sites.get(4).house()==0,"local authorities");
+            ok(!f.alarms.active(4),"stand down after raising");
+            if(!clear)info("flag won after "+elapsed+" server ticks, actual owner="+f.sim.ownerOf(4));
+            clear=true;
+        }else if(elapsed>25){
+            ok(f.alarms.active(4),"alarm while contested");
+            ok(elapsed<1350,"prolonged occupation "+elapsed);
+        }
+    }
+    private static void deskClick(int x,int y){
+        var s=MC.screen;
+        double scale=Math.min((s.width-8.0)/518,(s.height-8.0)/292);
+        double u=s.width/2.0+(x-259)*scale,v=s.height/2.0+(y-146)*scale;
+        ok(s.mouseClicked(u,v,0),"sand table input");s.mouseReleased(u,v,0);
+    }
+    private static void besiegePalace(ServerPlayer p){
+        var f=Watch.border(p.serverLevel());var m=f.sim;
+        ok(m.diplomacy.declared(1)&&m.ownerOf(3)==1&&m.ownerOf(4)==0,"the capital was not captured with its village");
+        p.setInvulnerable(true);
+        standard=f.sieges.at(3);
+        go(p,standard.offset(0,19,28),180,8,true);
+    }
+    private static int attacking;
+    private static volatile int dragon,knight;
+    private static void defendPalace(ServerPlayer p){
+        var f=Watch.border(p.serverLevel());var m=f.sim;
+        var r=m.realms[1];var guardian=r.guardian;
+        ok(guardian!=null&&!guardian.ready()&&!f.alarms.active(3),"early dynasty at peace in the capital");
+        // Time-compressed private fixture. Use the production care function,
+        // fixed inventory and real flight. Never give a mature dragon directly.
+        int before=r.grain,logs=r.wood,age=guardian.age;
+        var granary=r.warehouse.primary();
+        ok(granary!=null&&granary.site==3&&r.warehouse.bays.stream().anyMatch(b->b.site==4&&b.seized&&b.branch)
+            &&r.grain>0&&r.wood>0&&r.stone>0,"real capital stores remain after village loss");
+        for(int i=age;i<Expanse.Guardian.READY;i++){
+            m.turn=(m.turn/Expanse.DAY+1)*Expanse.DAY;
+            guardian.tend(m,r,false);
+        }
+        info("guardian age="+guardian.age+" capital grain="+before+"->"+r.grain+" timber="+logs+"->"+r.wood);
+        ok(guardian.ready()&&before-r.grain==2*(Expanse.Guardian.READY-Math.max(age,Expanse.Guardian.HATCH))
+            &&logs-r.wood==Math.max(0,Expanse.Guardian.HATCH-age),"paid growth in the live ledger");
+        standard=f.sieges.at(3);
+        int slot=180;
+        var origin=f.watch.chart.sites.stream().filter(v->v.key()==9).findFirst().orElseThrow();
+        var duty=Blueprint.forSite(origin).posts.get(0).role();
+        ok(f.watch.spawn(0,duty,slot,standard,standard,false,u->{
+            u.setNoAi(true);u.setInvulnerable(true);
+        }),"hostile guard at the palace");
+        attacking=slot;
+        f.changed();info("royal egg matured after 36 paid days, capital standard="+standard);
+    }
+    private static void locateDragon(ServerPlayer p){
+        var f=Watch.border(p.serverLevel());
+        ok(f.alarms.active(3),"capital alarm");
+        var list=f.world.getEntitiesOfClass(net.minecraft.world.entity.TamableAnimal.class,
+            new net.minecraft.world.phys.AABB(standard).inflate(80),Aerie::dragon);
+        ok(list.size()==1,"one deployed dragon over the capital");
+        var mount=list.get(0);var rider=mount.getControllingPassenger();
+        ok(Aerie.knight(rider)&&!mount.shouldBeSaved()&&!rider.shouldBeSaved(),"one temporary dragon and rider");
+        dragon=mount.getId();knight=rider.getId();
+        go(p,mount.blockPosition().offset(11,4,13),139,14,true);
+        info("guardian mount="+mount.getType()+" controls="+rider.getType());
+    }
+    private static boolean exercise()throws Exception{
+        if(!FIELD)return false;
+        if(phase==1&&ticks>230&&MC.screen==null&&Chronicle.current!=null&&Gazette.client!=null){
+            ok(MC.player!=null&&Chronicle.current.founding.house==3,"selected crown");
+            realm.kingdoms.client.WarRoom.open(null,-1,-1);next(90);
+        }else if(phase==90&&ticks>30){
+            ok(MC.screen instanceof realm.kingdoms.client.WarRoom,"army roster");
+            shot("15-formation");key(72);next(91);
+        }else if(phase==91&&ticks>15){
+            shot("16-army");key(72);MC.setScreen(null);
+            server(MarketVisit::approachSquare);next(92);
+        }else if(phase==92&&ticks>380&&MC.screen==null){
+            server(p->{standard=Watch.border(p.serverLevel()).sieges.at(4);go(p,standard.offset(0,2,9),180,6,true);});next(93);
+        }else if(phase==93&&ticks>40){
+            shot("17-standard");realm.kingdoms.client.WarRoom.open(null,-1,4);next(101);
+        }else if(phase==101&&ticks>28){
+            ok(MC.screen instanceof realm.kingdoms.client.SandTable,"sand table");
+            var field=MC.screen.getClass().getDeclaredField("view");field.setAccessible(true);
+            var page=(MarchWire.Page)field.get(MC.screen);
+            ok(page!=null&&page.to()!=null&&page.to().kind()==Expedition.Kind.STANDARD&&page.to().owner()==1&&
+                page.options().duty()==Expedition.Duty.SIEGE&&page.check()==Expedition.Result.DECLARE,"market target and declaration");
+            shot("17a-march");deskClick(378,239);next(102);
+        }else if(phase==102&&ticks>10){
+            shot("17b-declare");deskClick(378,216);next(103);
+        }else if(phase==103&&ticks>20){
+            MC.setScreen(null);server(MarketVisit::attackSquare);next(94);
+        }else if(phase==94){
+            if(ticks==72)shot("18-alarms");
+            if(ticks==405)shot("19-lowering");
+            if(ticks==635)shot("20-raising");
+            if(ticks%20==0)server(MarketVisit::observeSquare);
+            if(clear)next(95);
+        }else if(phase==95&&ticks>10){
+            shot("21-victory");
+            ok(Chronicle.current.ownerOf(4)==0,"client received the title");
+            MC.level.disconnect();MC.clearLevel();again=true;MC.setScreen(new TitleScreen());next(96);
+        }else if(phase==96&&ticks>30&&MC.screen instanceof TitleScreen){
+            next(97);MC.createWorldOpenFlows().loadLevel(MC.screen,"Markets");
+        }else if(phase==97&&MC.level!=null&&MC.player!=null&&MC.screen==null&&Gazette.client!=null&&ticks>110){
+            server(p->{
+                var f=Watch.border(p.serverLevel());
+                ok(f.sim.ownerOf(4)==0&&f.dominion.owns(0,town.x(),town.z())&&f.watch.court.map.sites.get(4).house()==0,"reloaded occupation");
+                ok(!f.alarms.active(4),"peace after restart");
+                info("reloaded: one title, new court and protection intact");
+            });next(98);
+        }else if(phase==98&&ticks>14){
+            if(!ICE)finish(true);
+            else{server(MarketVisit::besiegePalace);next(104);}
+        }else if(phase==104&&ticks>350){
+            server(MarketVisit::defendPalace);next(105);
+        }else if(phase==105&&ticks>76){
+            server(MarketVisit::locateDragon);next(106);
+        }else if(phase==106&&ticks>9){
+            var drake=MC.level.getEntity(dragon);var rider=MC.level.getEntity(knight);
+            ok(drake!=null&&rider instanceof Human&&rider.getVehicle()==drake&&drake.getControllingPassenger()==rider,
+                "client sees the mounted rider in the saddle");
+            shot("22-dragon-knight");
+            MC.options.hideGui=true;
+            server(p->{
+                var w=p.serverLevel();
+                var mount=w.getEntity(dragon);var guard=w.getEntity(knight);
+                ok(mount!=null&&Aerie.knight(guard),"mounted pair retained on the server");
+                var center=mount.blockPosition();
+                var height=w.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING,center.getX(),center.getZ());
+                info("flight at "+center+" roof="+height+" rider="+guard.blockPosition());
+                ok(center.getY()>height+2,"dragon's approach clears the roof");
+                go(p,center.offset(9,6,5),119,31,true);
+            });next(108);
+        }else if(phase==108&&ticks>8){
+            shot("23-saddle");
+            var rider=MC.level.getEntity(knight);
+            ok(rider!=null&&rider.getVehicle()==MC.level.getEntity(dragon),"saddle survived a turn");
+            server(p->{
+                var mount=p.serverLevel().getEntity(dragon);
+                go(p,mount.blockPosition().offset(-10,10,0),-90,38,true);
+            });next(109);
+        }else if(phase==109&&ticks>8){
+            shot("24-flight");
+            server(p->{
+                var f=Watch.border(p.serverLevel());
+                var enemy=f.watch.active.remove(attacking);ok(enemy!=null,"surviving field unit");enemy.discard();
+                f.alarms.restored(3);
+            });next(107);
+        }else if(phase==107&&ticks>55){
+            ok(MC.level.getEntity(dragon)==null&&MC.level.getEntity(knight)==null,"withdraw on all clear");
+            info("client observed one royal rider and no residual dragon");finish(true);
+        }
+        return true;
+    }
+    private static final boolean CONTROL=Boolean.getBoolean("dk.dominion");
+    private static volatile int attempt,camp;
+    private static volatile boolean finished;
+    private static final int[][] LOCATIONS={{412,0},{-409,0},{0,418},{0,-408},{420,243},{-427,-259},{-333,419},{428,-403}};
+    private static void approachCamp(ServerPlayer p){
+        var f=Watch.border(p.serverLevel());
+        var seat=f.watch.chart.sites.stream().filter(site->site.key()==f.sim.capital(0)).findFirst().orElseThrow();
+        ok(f.sim.founding!=null&&f.sim.founding.house==0&&f.sim.founding.government==3,"wilderness pioneer");
+        int x=seat.x()+LOCATIONS[attempt][0],z=seat.z()+LOCATIONS[attempt][1];
+        go(p,new BlockPos(x,119,z),180,70,true);
+        info("scouting "+x+" "+z);
+    }
+    private static void commission(ServerPlayer p){
+        var f=Watch.border(p.serverLevel());var m=f.sim;
+        int x=p.getBlockX(),z=p.getBlockZ();
+        var proposal=new Works.Draft(Works.Kind.FORT,x,80,z,0,1,48,0);
+        var desk=f.buildings.desk;
+        var finder=desk.handle(p,new BuildingWire.Query(110+attempt,0,BuildingWire.Action.FIND,0,0,0,proposal));
+        var pick=finder!=null&&finder.result()==Works.Reason.OK?finder.draft():null;
+        if(pick==null){
+            info("plot unavailable "+(finder==null?"absent":finder.result())+" area="+f.buildings.plots.campGround(x,z)+" protected="+f.ledger.reserved(LandGrid.tile(x,z)));
+            ok(++attempt<LOCATIONS.length,"no camps offered");approachCamp(p);return;
+        }
+        ok(f.dominion.covers(0,pick.x()-32,pick.z()-32,pick.x()+31,pick.z()+31),"core grant");
+        var prep=new BuildingWire.Query(230,0,BuildingWire.Action.PREVIEW,0,0,0,pick);
+        var preview=desk.handle(p,prep);
+        ok(preview!=null&&preview.result()==Works.Reason.OK,"camp preview "+(preview==null?"absent":preview.result()));
+        int before=m.towns.size();
+        var ask=new BuildingWire.Query(231,0,BuildingWire.Action.SIGN,0,0,0,pick);
+        var terms=desk.handle(p,ask);
+        ok(terms!=null&&terms.proof()!=0,"camp quote");
+        var order=ask.signed(terms.proof());
+        var signed=desk.handle(p,order);
+        ok(signed!=null&&signed.signed(),"camp signed "+(signed==null?"absent":signed.result()));
+        ok(desk.handle(p,order).equals(signed)&&m.towns.size()==before+1,"camp signing replay");
+        var out=m.towns.get(before);
+        ok(out.builder==0&&out.pinned&&out.x==pick.x()&&out.z==pick.z(),"exact pin");
+        camp=out.id;
+        go(p,new BlockPos(pick.x(),pick.y()+29,pick.z()+9),180,68,true);
+        info("camp sealed "+pick+" turn="+m.turn);
+    }
+    private static void inspectCamp(ServerPlayer p){
+        var f=Watch.border(p.serverLevel());var m=f.sim;
+        var t=m.town(camp);
+        if(t.stage<1)m.remainder=Expanse.PERIOD-1; // compress travel time only
+        if(t.frozen||t.made>=1||t.hold!=0)info("camp "+t.stage+"/"+t.made+" hold="+t.hold+" reason="+t.reason);
+        ok(!t.frozen,"camp materialization "+t.reason);
+        if(t.made>=1){
+            ok(f.dominion.covers(0,t.x-96,t.z-96,t.x+95,t.z+95),"completed area");
+            ok(Dominion.areas(m,f.watch.chart.sites).stream().anyMatch(a->a.site()==Justice.FRONTIER+t.id&&a.owner()==0),"visible post");
+            finished=true;
+        }
+    }
+    private static boolean inspectLand()throws Exception{
+        if(!CONTROL)return false;
+        if(phase==1&&ticks>180&&MC.screen==null&&Gazette.client!=null&&Chronicle.current!=null){
+            MC.setScreen(new realm.kingdoms.client.FrontierBook());next(71);
+        }else if(phase==71&&ticks>20){
+            shot("11-claims");key(78);next(72);
+        }else if(phase==72&&ticks>12){
+            shot("11-claims-hidden");MC.setScreen(new realm.kingdoms.client.Almanac(Gazette.client));next(73);
+        }else if(phase==73&&ticks>20){
+            shot("12-atlas");MC.setScreen(null);server(MarketVisit::approachCamp);next(74);
+        }else if(phase==74&&ticks>200&&MC.screen==null){
+            server(MarketVisit::commission);next(75);
+        }else if(phase==75&&ticks>8){
+            if(camp==0)next(74);
+            else{KeyMapping.click(InputConstants.Type.KEYSYM.getOrCreate(74));next(76);}
+        }else if(phase==76&&ticks>10&&MC.screen instanceof realm.kingdoms.client.Regency){
+            key(51);next(77);
+        }else if(phase==77&&ticks>16&&MC.screen instanceof realm.kingdoms.client.Planner){
+            key(70);next(78);
+        }else if(phase==78&&ticks>20){
+            shot("13-plot");MC.screen.onClose();MC.setScreen(null);next(79);
+        }else if(phase==79&&finished){
+            MC.options.hideGui=true;next(80);
+        }else if(phase==79&&ticks%40==0){
+            server(MarketVisit::inspectCamp);
+        }else if(phase==80&&ticks>65){
+            shot("14-new-camp");finish(true);
+        }
+        return true;
+    }
+    private static boolean coronation()throws Exception{
+        if(MC.screen instanceof realm.kingdoms.client.FoundingScreen){
+            ok(!again&&System.getProperty("dk.starter")==null,"a returning player must never be reprompted");
+            if(++pageTick==12){
+                for(int i=0;i<4;i++){
+                    var key="dragonkingdoms.rule."+i;
+                    ok(net.minecraft.client.resources.language.I18n.exists(key)&&!net.minecraft.client.resources.language.I18n.get(key).contains("dragonkingdoms."),"government translation "+i);
+                }
+                ticket=Accession.invitation.ticket();ok(ticket!=0&&Accession.invitation.ice()==ICE,"egg selector visibility");
+                shot("00-a-crowns");
+                server(p->{ok(Watch.running(p.serverLevel())==null,"no royal tick before signature");
+                    float before=p.getHealth();p.hurt(p.damageSources().magic(),3f);
+                    ok(p.getHealth()==before,"protected");});
+                key(FOUND||FIELD?52:49);key(262);
+            }else if(pageTick==28){
+                if(FOUND){key(50);if(ICE)key(73);}else if(CONTROL)key(52);
+            }else if(pageTick==35&&FOUND&&ICE){
+                var c=MC.screen;double x=c.width/2.0+240,y=c.height/2.0-58;
+                c.mouseClicked(x,y,0);c.mouseReleased(x,y,0);
+            }else if(pageTick==42){shot("00-b-terms");key(262);}
+            else if(pageTick==60){shot("00-c-confirm");key(257);}
+            else if(pageTick>1200)throw new AssertionError("stalled at confirmation "+Accession.problem());
+            return true;
+        }
+        if(!FOUND)return false;
+        if(phase==1&&MC.screen==null&&Gazette.client!=null&&ticks>100){
+            ok(pageTick>=60,"new world was not offered a charter");
+            server(MarketVisit::checkCrown);
+            Accession.choose(ticket,1,0,3,0,2,2);
+            next(61);
+        }else if(phase==61&&ticks>240&&MC.screen==null){
+            shot("00-d-capital");server(MarketVisit::checkCrown);
+            realm.kingdoms.client.FrontierBook.reset();
+            MC.setScreen(new realm.kingdoms.client.FrontierBook());
+            key(52);key(86);next(66);
+        }else if(phase==66&&ticks>20){
+            ok(MC.screen instanceof realm.kingdoms.client.RoyalBook,"royal house");
+            var screen=MC.screen.getClass();
+            var field=screen.getDeclaredField("page");field.setAccessible(true);
+            if(field.get(MC.screen)==null)return true;
+            shot("00-e-throne");
+            var method=screen.getDeclaredMethod("mark",int.class);method.setAccessible(true);
+            realm.kingdoms.client.Compass.target=-1;
+            method.invoke(MC.screen,0);
+            ok(realm.kingdoms.client.Compass.target==9,"Goldgrain palace waypoint");
+            method.invoke(MC.screen,0);
+            MC.setScreen(new realm.kingdoms.client.Standing(null,0));next(67);
+        }else if(phase==67&&ticks>12){
+            ok(Reputation.currentBook!=null,"living court");
+            shot("00-f-standing");
+            MC.setScreen(new realm.kingdoms.client.FrontierBook());key(89);next(68);
+        }else if(phase==68&&ticks>12){
+            var screen=MC.screen.getClass();
+            var houses=screen.getDeclaredField("houses");houses.setAccessible(true);
+            var row=screen.getDeclaredField("row");row.setAccessible(true);
+            ok(((List<?>)houses.get(MC.screen)).get(row.getInt(MC.screen)).equals(3),"selected geographic works");
+            shot("00-g-yards");
+            realm.kingdoms.client.Council.openFor(0,Chronicle.current.realms[0].peers.members.get(0).identity());next(69);
+        }else if(phase==69&&ticks>14){
+            ok(MC.screen!=null&&MC.screen.getClass().getSimpleName().equals("NobleDrawer"),"court audience");
+            shot("00-h-motto");
+            info("Goldgrain waypoint=9, city works=3, standing and noble audience");
+            MC.setScreen(null);next(62);
+        }else if(phase==62&&ticks>10){
+            MC.level.disconnect();MC.clearLevel();again=true;
+            MC.setScreen(new TitleScreen());next(63);
+        }else if(phase==63&&MC.screen instanceof TitleScreen&&ticks>30){
+            next(64);MC.createWorldOpenFlows().loadLevel(MC.screen,"Markets");
+        }else if(phase==64&&MC.screen==null&&MC.level!=null&&MC.player!=null&&Gazette.client!=null&&ticks>120){
+            server(MarketVisit::checkCrown);next(65);
+        }else if(phase==65&&ticks>10)finish(true);
+        return true;
+    }
     private static CompletableFuture<Void> task;
     private static final long[] samples=new long[400];
     private static long started,first;
@@ -188,7 +574,7 @@ public final class MarketVisit {
             if(frames<ready)return;
             ++ticks;
             if(ticks%360==0)info("waiting stage="+phase+" ticks="+ticks+" screen="+MC.screen+" overlay="+MC.getOverlay());
-            if(ticks>(phase==1?5800:phase==2?2100:phase==5||phase==10?160:950)){
+            if(ticks>(phase==1||phase==64||phase==79||phase==94||phase==97?5800:phase==2?2100:phase==5||phase==10?160:950)){
                 shot("blocked");throw new IllegalStateException("timeout "+phase+" "+MC.screen);
             }
             if(MC.getOverlay()!=null)return;
@@ -212,7 +598,10 @@ public final class MarketVisit {
                     WorldPresets::createNormalWorldDimensions);
                 return;
             }
+            if(phase==63||phase==64){coronation();return;}
+            if(phase==96||phase==97){exercise();return;}
             if(MC.player==null||MC.level==null)return;
+            if(coronation()||inspectLand()||exercise())return;
             if(!checkedStarter&&System.getProperty("dk.starter")!=null&&phase==1&&ticks>80&&MC.screen==null&&Gazette.client!=null){
                 shot("00-castle");
                 server(p->{

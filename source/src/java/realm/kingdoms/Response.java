@@ -212,7 +212,7 @@ final class Response {
         }
     }
     private boolean wartime(){
-        for(int h=1;h<8;h++)if(Watch.foes(world,h,Crown.HOME))return true;
+        for(int h=1;h<8;h++)if(Watch.atWar(world,h,Crown.HOME))return true;
         return false;
     }
     void assign(long now){
@@ -242,7 +242,7 @@ final class Response {
             ServerPlayer suspect=null;
             int strongest=0;
             boolean actualThreat=false,warFoe=false;
-            boolean kingdomAtWar=r.house()>0&&r.house()<8&&Watch.foes(world,r.house(),Crown.HOME);
+            boolean kingdomAtWar=r.house()>0&&r.house()<8&&Watch.atWar(world,r.house(),Crown.HOME);
             // Knowledge permits recognition, never tracking. Every acquisition checks sight again.
             for(var p:world.players()){
                 if(!Court.actual(p))continue;
@@ -251,7 +251,7 @@ final class Response {
                 boolean direct=alarm!=null&&id.equals(alarm.culprit)&&
                         (alarm.proven&&alarm.local||alarm.officers.contains(r.getUUID()));
                 boolean urgent=direct&&alarm.danger;
-                boolean enemyKing=kingdomAtWar;
+                boolean enemyKing=kingdomAtWar&&FieldCommand.wartimeEnemy(r,p);
                 if(!direct&&level==CLEAR&&!enemyKing)continue;
                 int effective=enemyKing?Math.max(level,WANTED):level;
                 int score=urgent?6:direct?Math.max(1,effective):effective;
@@ -271,8 +271,11 @@ final class Response {
                 int leash=holding?Math.max(16,engageDist):r.sortie?72:strongest==EXPEL?29:48;
                 if(hostile&&(!holding||r.distanceToSqr(p)<=engageDist*engageDist)&&GuardOrder.inside(r,p.blockPosition(),leash)){
                     if(!o.hunting()&&now>=talked.getOrDefault(p.getUUID(),OLD)){
-                        String warn=rebel?"已倒戈！":warFoe?"视你为交战国君主，正在拦截！":strongest==WANTED?"认出了你，正在追缉！":"正在拦截你。请离开！";
-                        court.hint(p,"§c"+Crown.of(r.house()).regiment()+warn,45);
+                        var regiment=Component.translatable("dragonkingdoms.atlas.regiment."+Watch.banner(world,r.house()));
+                        String warn=rebel?"rebel":strongest==WANTED?"wanted":"expel";
+                        var alert=warFoe&&!rebel?regiment.append(" · ").append(Accession.message(StatusNote.Code.BANNER_INTERCEPT)):
+                            Component.translatable("dragonkingdoms.war_alarm."+warn,regiment);
+                        court.hint(p,alert.withStyle(net.minecraft.ChatFormatting.RED),45);
                         talked.put(p.getUUID(),now+180);
                     }
                     o.pursue(r,p,now,leash,holding,rebel,warFoe);continue;
@@ -429,7 +432,7 @@ final class Response {
                 }
                 if(count>0){
                     f.nextParty=now+4800;court.dirty();sent.put(p.getUUID(),now+1200);
-                    court.chat(p,"§c"+Crown.of(r.house()).name()+"派出了讨伐队，正在向最后的目击点集结。");
+                    court.chat(p,"§c"+Crown.of(Watch.banner(world,r.house())).name()+"派出了讨伐队，正在向最后的目击点集结。");
                     return;
                 }
             }
@@ -441,7 +444,7 @@ final class Response {
         var f=court.law.peek(p.getUUID(),r.house());
         String msg=null;
         if(r.house()==0&&court.rebellion())msg="大家已经不认这顶王冠了！请先赈济百姓。";
-        else if(r.house()>0&&r.house()<8&&Watch.foes(world,r.house(),Crown.HOME))msg="两国已经开战，别靠过来！";
+        else if(r.house()>0&&r.house()<8&&Watch.atWar(world,r.house(),Crown.HOME))msg="两国已经开战，别靠过来！";
         else if(r.order.job==INQUIRE)msg="刚才有人呼救。先查清楚是谁动的手。";
         else if(r.order.job==COVER)msg="我留下保护居民，请让孩子们先走。";
         else if(r.order.job==DISSENT)msg="陛下，民心已失，我们不会听令。";
@@ -449,7 +452,7 @@ final class Response {
         else if(r.house()==0&&court.loyalty()<55)msg="陛下，请救助伤员，别再让百姓受苦了。";
         else if(f!=null&&f.standing(court.time())>=20)msg=(r.house()==0?"陛下，":"恩人，")+"我们不会忘记你守护这片土地。";
         if(msg==null)return false;
-        p.displayClientMessage(Component.literal("§6"+Crown.of(r.house()).name()+" §7· §f"+msg),true);
+        p.displayClientMessage(Component.literal("§6"+Crown.of(Watch.banner(world,r.house())).name()+" §7· §f"+msg),true);
         return true;
     }
 }

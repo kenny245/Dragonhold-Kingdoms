@@ -124,7 +124,8 @@ final class Continent {
                 if(Math.abs(site.x()-other.x())<=clearance&&Math.abs(site.z()-other.z())<=clearance)
                     throw new IOException("two sites share a reservation");
             }
-            last=site.key();result.add(site);
+            last=site.key();
+            result.add(built&&h>=1&&h<=7?site.styled(Accession.style(w,h)):site);
         }
         if(districts!=0)throw new IOException("district without a site");
         return List.copyOf(result);

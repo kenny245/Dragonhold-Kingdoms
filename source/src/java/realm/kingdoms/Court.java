@@ -83,6 +83,14 @@ final class Court implements Justice.Sink {
                 c.hands.put(p.getUUID(),new Hand(c.time(),++c.handId,friendly));
             }
         });
+        // The same feudal drill bonus as an unobserved battle. Damage is dealt by
+        // a soldier (including a fired arrow), never by his player's own weapon.
+        bus.addListener(EventPriority.NORMAL,false,LivingHurtEvent.class,e->{
+            if(!(e.getSource().getEntity() instanceof Human h)||!h.guard()||h.house()<0||h.house()>=8||
+                !(h.level() instanceof ServerLevel w))return;
+            var f=Watch.border(w);
+            if(f!=null)e.setAmount(f.sim.realms[h.house()].military(e.getAmount()));
+        });
         bus.addListener(EventPriority.LOWEST,false,LivingDamageEvent.class,e->{
             LivingEntity v=e.getEntity();
             if(!(v.level() instanceof ServerLevel w))return;
@@ -225,7 +233,7 @@ final class Court implements Justice.Sink {
         if(!(e instanceof Mob mob))return null;
         var known=threats.get(e.getUUID());
         if(known!=null&&known.until>=time()){
-            if(!(e instanceof Human r&&r.guard())||Watch.foes(world,r.house(),known.house))return known;
+            if(!(e instanceof Human r&&r.guard())||Watch.atWar(world,r.house(),known.house))return known;
             threats.remove(e.getUUID());
         }
         LivingEntity v=mob.getTarget();
@@ -254,7 +262,7 @@ final class Court implements Justice.Sink {
         assaults.clear();
     }
     boolean validThreat(Entity mob,Place target){
-        if(mob instanceof Human r&&r.guard())return Watch.foes(world,r.house(),target.house());
+        if(mob instanceof Human r&&r.guard())return Watch.atWar(world,r.house(),target.house());
         // Evidence at death can still establish a rescue after combat has ended.
         return wildDragon(mob)||Human.hostileMob(mob)||attacked(mob,target.house());
     }
@@ -288,8 +296,7 @@ final class Court implements Justice.Sink {
         if(indirect[0]&&proxy instanceof TamableAnimal&&p.getVehicle()!=proxy&&!serious)return;
         if(v instanceof Human r&&r.guard()){
             // Wartime combat creates neither a personal case nor a post-truce grudge.
-            if(r.house()>0&&r.house()<8&&Watch.foes(world,r.house(),Crown.HOME)
-                &&(r.campaign!=0||r.sortie||FieldCommand.combatant(r,p)))return;
+            if(FieldCommand.wartimeEnemy(r,p))return;
             r.provoke(p,now+240);
         }
         wounded.put(v.getUUID(),now+3L*MINUTE);
@@ -402,9 +409,10 @@ final class Court implements Justice.Sink {
     void chat(ServerPlayer p,String text){
         if(p!=null)p.displayClientMessage(Component.literal("§6◆ §e王国纪事 §8· §f"+text),false);
     }
-    void hint(ServerPlayer p,String text,int cooldown){
+    void hint(ServerPlayer p,String text,int cooldown){hint(p,Component.literal(text),cooldown);}
+    void hint(ServerPlayer p,Component text,int cooldown){
         if(p==null||!actual(p)||time()<lastHint.getOrDefault(p.getUUID(),OLD))return;
-        p.displayClientMessage(Component.literal(text),true);
+        p.displayClientMessage(text,true);
         lastHint.put(p.getUUID(),time()+cooldown);
     }
     @Override public void send(Event e){
@@ -421,7 +429,7 @@ final class Court implements Justice.Sink {
         if(p!=null){
             if(e.type()==Type.ASSAULT&&time()<ahead.getOrDefault(e.who(),OLD))return;
             if(e.type()==Type.ASSAULT)ahead.put(e.who(),time()+70);
-            String text="§7"+Crown.of(e.house()).name()+" §8· §f"+e.text();
+            String text="§7"+Crown.of(Watch.banner(world,e.house())).name()+" §8· §f"+e.text();
             if(e.type()==Type.DEFENCE)hint(p,text,30);else chat(p,text);
         }
         if(e.type()==Type.INSURGENCY||e.type()==Type.RECONCILED||e.type()==Type.HIGHER){
@@ -489,7 +497,7 @@ final class Court implements Justice.Sink {
     }
     static boolean owner(ServerPlayer p){
         var server=p.getServer();
-        return server!=null&&!server.isDedicatedServer()&&server.isSingleplayerOwner(p.getGameProfile());
+        return server!=null&&(server.isDedicatedServer()?Accession.ruler(p):server.isSingleplayerOwner(p.getGameProfile()));
     }
     static boolean canSettle(ServerPlayer p,int h){
         var server=p.getServer();

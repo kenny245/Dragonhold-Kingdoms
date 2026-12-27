@@ -156,10 +156,11 @@ final class PrivateTrade {
         }
         private final List<Page> pages=new ArrayList<>();
         private final Map<UUID,Long> heads=new LinkedHashMap<>();
+        private final Set<UUID> players=new HashSet<>();
         private final HandoverCheckpoint checkpoint=new HandoverCheckpoint();
         private void saved(ServerLevel level){
             checkpoint.collect(durable);
-            if(!pages.isEmpty()||receipts.size()>=64)checkpoint.schedule(level,world,heads,durable);
+            if(!pages.isEmpty()||receipts.size()>=64)checkpoint.schedule(level,world,heads,durable,players);
         }
         private long openedAt;
         private Path page(UUID key){return path.resolveSibling(path.getFileName()+"."+key+".page");}
@@ -176,6 +177,7 @@ final class PrivateTrade {
             return BookIO.list(tag,"Receipts",Tag.TAG_COMPOUND);
         }
         private void index(Map<UUID,Long> entries,CompoundTag r){
+            players.add(r.getUUID("Player"));
             entries.put(r.getUUID("Player"),r.getLong("Id"));
             entries.put(r.getUUID("Person"),r.getLong("Id"));
         }

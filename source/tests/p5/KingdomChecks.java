@@ -24,6 +24,77 @@ public final class KingdomChecks {
     static void declare(Expanse m,int h){
         ok(m.diplomacy.declare(m,m.diplomacy.preview(m,h))==Diplomacy.Result.OK,"war");
     }
+    static Expanse realm(int house,Government government){
+        var m=new Expanse();
+        m.found(new Founding(house,0,government.ordinal(),0,1,1));
+        return m;
+    }
+    static void governments(Survey geo){
+        var old=reload(new Expanse());
+        ok(old.founding==null&&old.realms[0].government==null&&old.realms[0].costAt(1,2)==20,"legacy neutrality");
+        for(int physical=0;physical<8;physical++){
+            var m=reload(realm(physical,Government.FEUDAL));
+            for(int h=0;h<8;h++){
+                int key=m.capital(h);
+                var point=new Point(Kind.CAPITAL,key,h,0,0,70,0,"Palace");
+                ok(m.ownerOf(key)==h&&!m.held(key)&&point.current(m)&&m.realms[h].government!=null,"capital "+physical+"/"+h);
+                if(key!=h*3)ok(!new Point(Kind.CAPITAL,h*3,h,0,0,70,0,"Wrong flag").valid(m),"stale palace address");
+            }
+            if(physical==0)continue;
+            declare(m,physical);
+            ok(!m.losePost(physical,physical*60)&&m.losePost(physical,0),"no loss charged to player's own capital");
+            ok(m.captureCapital(physical)&&m.held(0)&&!m.held(physical*3)&&!m.departures(physical),"capture swapped capital");
+            reload(m);
+        }
+        var m=realm(3,Government.FEUDAL);
+        var r=m.realms[0];var t=add(m,0,2);
+        ok(r.garrisonLimit(t)==6&&r.military(8)==9,"feudal town and field strength");
+        t.lord=1;ok(r.garrisonLimit(t)==7,"one extra seat in a vassal town");t.lord=0;
+        var from=new Point(Kind.CAPITAL,m.capital(0),0,0,0,70,0,"Capital");
+        var to=new Point(Kind.TOWN,t.id,0,t.seal,t.x,70,t.z,t.name);
+        var actor=new UUID(1,70);
+        var guards=new ArrayList<Army.Guard>();
+        for(int i=0;i<7;i++)guards.add(m.army.enlist(new UUID(70,i+1),180+i,1,0,70,0,24));
+        var q=Expedition.quote(m,actor,Duty.GARRISON,from,to,null,guards,-1,false,true,false,12,25,0,0);
+        ok(q.result==Result.OVER_LIMIT,"too many stationed guards");
+        q=Expedition.quote(m,actor,Duty.GARRISON,from,to,null,guards.subList(0,6),-1,false,true,false,12,25,0,0);
+        int food=r.grain;
+        var march=Expedition.launch(m,q);
+        ok(march!=null&&march.left()==6&&r.grain==food-q.food&&r.held(1)==q.food,"real garrison with an actual reservation");
+        q=Expedition.quote(m,actor,Duty.GARRISON,from,to,null,guards.subList(6,7),-1,false,true,false,12,25,0,0);
+        ok(q.result==Result.OVER_LIMIT,"assembling garrison occupies its seats");
+        march.withdraw(m,Result.CANCELED);Expedition.prune(m);
+        ok(r.grain==food&&r.held(1)==0&&guards.stream().noneMatch(Army.Guard::detached),"garrison recall releases each soldier and meal");
+        m=realm(0,Government.MILITARIST);r=m.realms[0];m.permit(true);r.next=100;
+        ok(r.standingLimit(0)==18&&r.standingLimit(18)==54&&r.garrisonLimit(t)==4,"standing and local limits");
+        var guard=new Army.Guard();
+        ok(!guard.drill(899,r.government)&&guard.drill(900,r.government)&&!guard.drill(901,r.government),"one shortened drill");
+        int morale=guard.resolve(300,300,60,0,30,0,0);
+        ok(guard.resolve(300,300,60,0,30,0,0,r.government)==morale+8,"discipline");
+        int grain=r.grain,cash=r.treasury;m.turn=1;r.men=17;
+        m.advance(geo,k->true,false);
+        ok(r.men==18&&r.grain==grain-2&&r.treasury==cash-1&&r.levy==1,"extra recruit is paid");
+        m=realm(0,Government.PIONEER);r=m.realms[0];t=add(m,0,-1);
+        t.residents=0;t.due=1;r.grain=18;r.wood=16;r.stone=5;
+        ok(!r.fund(1)&&r.need(1)==3,"pioneer cannot create the missing stone");
+        r.stone=6;
+        ok(r.fund(1)&&r.costAt(1,1)==12&&r.costAt(1,2)==16&&r.costAt(1,3)==6&&r.stewardInterval()==4,"camp terms");
+        m.advance(geo,k->true,false);
+        ok(t.stage==0&&t.residents==4&&r.grain==6&&r.wood==0&&r.stone==0,"one discounted payment at departure");
+        m=realm(0,Government.PIONEER);r=m.realms[0];t=add(m,0,1);
+        m.advance(geo,k->true,false);
+        ok(t.progress==15&&r.costAt(2,1)==8&&r.costAt(2,2)==16&&r.costAt(2,3)==6,"faster work, unchanged upgrade bill");
+        m=realm(3,Government.MERCHANT_REPUBLIC);
+        ok(reload(m).realms[0].freightLimit()==24&&old.realms[0].freightLimit()==18,"larger funded caravans");
+        var yard=new Outworks.Yard();
+        yard.house=3;yard.number=1;yard.seen=0;yard.total=1;
+        m.turn=yard.earliest();m.outworks.plans.add(yard);
+        int ownWood=m.realms[0].wood,ownStone=m.realms[0].stone,otherWood=m.realms[3].wood,otherStone=m.realms[3].stone;
+        m.outworks.step(m);m.outworks.step(m);
+        ok(yard.paid==m.turn&&m.realms[0].wood==ownWood-yard.wood()&&m.realms[0].stone==ownStone-yard.stone()&&
+            m.realms[3].wood==otherWood&&m.realms[3].stone==otherStone,"only the new sovereign pays for capital extensions");
+        System.out.println("Governments: mapped seats, garrison orders, paid enlistment, discipline, camp costs and charter progress PASS");
+    }
     static void succession(Survey geo){
         var m=new Expanse();m.edition=21;
         m=reload(m);
@@ -47,6 +118,22 @@ public final class KingdomChecks {
     }
     static void siege(){
         for(int h=1;h<=7;h++){
+            var m=realm(h,Government.FEUDAL);m.continent=true;declare(m,h);
+            var from=new Point(Kind.CAPITAL,m.capital(0),0,0,2100,70,0,"Palace");
+            var to=new Point(Kind.CAPITAL,0,h,0,0,70,0,"Rally ground");
+            var g=m.army.enlist(new UUID(150,h),60*h,1,2100,70,0,24);
+            m.army.arrange(g,1,false);
+            var q=Expedition.quote(m,new UUID(151,h),Duty.SIEGE,from,to,null,List.of(g),g.post,false,false,true,12,25,0,0);
+            ok(q.result==Result.READY&&q.opposition==Army.PALACE,"rally strength, not a vacant flag");
+            var column=Expedition.launch(m,q);ok(column!=null&&column.depart(m),"single attacker");
+            for(int i=0;i<65;i++){
+                m.turn++;Expedition.advance(m,true);m.reconcile(true);
+                if(i==3)m=reload(m);
+            }
+            ok(m.controlsHome(h)&&m.army.reports.stream().noneMatch(e->e.result==Result.VICTORY),"no undefended swap "+h);
+            reload(m);
+        }
+        for(int h=1;h<=7;h++){
             var m=new Expanse();declare(m,h);
             var from=new Point(Kind.CAPITAL,0,0,0,0,70,0,"Royal seat");
             var to=new Point(Kind.CAPITAL,h*3,h,0,240,70,0,"Capital");
@@ -69,7 +156,94 @@ public final class KingdomChecks {
             reload(m);
         }
     }
+    // Real orders, rations and survivors. Leave the flag watched for several
+    // strategic watches, then try both the battle and the remote return path.
+    static void standards(Survey geo){
+        for(boolean onsite:new boolean[]{false,true}){
+            var m=realm(3,Government.FEUDAL);m.continent=true;
+            declare(m,1);
+            var from=new Point(Kind.CAPITAL,9,0,0,0,70,0,"Palace");
+            var goal=new Point(Kind.STANDARD,4,1,0,120,70,0,"Village");
+            for(int i=0;i<7;i++)m.army.enlist(new UUID(141,i+1),180+i,1,0,70,0,24);
+            var actor=new UUID(141,0);
+            int grain=m.realms[0].grain;
+            var selected=new ArrayList<>(m.army.roll.values());
+            var offer=Expedition.quote(m,actor,Duty.SIEGE,from,goal,null,selected,180,false,false,true,10,10,0,4);
+            var march=Expedition.launch(m,offer);
+            ok(march!=null&&march.depart(m)&&m.army.assaulting(4)==march&&m.army.besieging(1)==null,
+                "market standard mission independent of the palace");
+            int id=march.id;
+            ok(Expedition.quote(m,actor,Duty.SIEGE,from,goal,null,selected,180,false,false,true,10,10,0,4).result==Result.OCCUPIED,
+                "no duplicate column");
+            if(onsite){
+                m.observedSquares.add(4);
+                for(int i=0;i<7;i++){m.turn++;Expedition.advance(m,true);}
+                ok(march.opposition==4&&march.stage==Stage.CONTACT&&march.ready()==7&&m.ownerOf(4)==1,
+                    "no virtual kills or occupation while the standard is loaded");
+                ok(m.militaryTitle(4,1,0)&&!m.militaryTitle(4,1,0)&&march.stage==Stage.HOMEBOUND,
+                    "one award recalls one real column");
+                m.observedSquares.clear();
+                m.army.capital=from;
+                ok(m.militaryTitle(9,0,1)&&m.militaryTitle(9,1,0)&&!from.current(m),
+                    "a restored home must not validate the old signing seal");
+            }
+            for(int i=0;i<25;i++){
+                m.turn++;Expedition.advance(m,true);
+                if(i==1)m=reload(m);
+            }
+            ok(m.ownerOf(4)==0&&m.ownerOf(3)==1&&m.taken==(onsite?3:1)&&!m.held(3)&&m.army.cleared.isEmpty()&&
+                m.army.marches.isEmpty()&&m.army.reports.size()==1,"no camp or palace victory for a village");
+            if(onsite)ok(m.army.capital.current(m)&&!from.current(m),"survivors can return under the renewed seal");
+            var record=m.army.reports.get(0);
+            ok(record.id==id&&record.result==Result.VICTORY&&record.supply()==0&&record.held==0&&
+                m.realms[0].grain==grain-record.spent-record.lost&&m.army.roll.values().stream().noneMatch(Army.Guard::detached),
+                "survivors and unused supplies returned exactly once");
+            ok(m.militaryTitle(4,0,1)&&!goal.current(m)&&!goal.current(reload(m)),"old bid invalid even after recapture");
+        }
+        var m=realm(0,Government.FEUDAL);m.continent=true;
+        m.diplomacy.pair(1,2).relation=Diplomacy.Relation.HOSTILE;
+        Outfarm.appoint(m,new UUID(150,1),geo.hubs);
+        ok(m.controlsFarm(1)&&m.militaryTitle(4,1,2)&&!m.controlsFarm(1)&&m.controlsHome(1),"outfarm title required");
+        ok(m.militaryTitle(4,2,1)&&m.controlsFarm(1)&&m.militaryTitle(3,1,2)&&!m.controlsHome(1)&&
+            !m.controlsFarm(1)&&!m.departures(1)&&!m.dead(1)&&!m.held(3),"foreign occupation is not extinction");
+        m=reload(m);
+        ok(m.militaryTitle(3,2,1)&&m.controlsHome(1)&&m.controlsFarm(1)&&m.departures(1),"restore home and production");
+        declare(m,1);m.permit(true);
+        ok(m.militaryTitle(0,0,1)&&!m.departures(0)&&!m.controlsHome(0),"player cannot muster from a lost palace");
+        ok(m.militaryTitle(0,1,0)&&m.departures(0)&&m.controlsHome(0),"player can recover the palace");
+        reload(m);
+        System.out.println("Standards: persistent quote revision, real or remote victory, no double combat, third-party control PASS");
+    }
+    static void thirdParty(){
+        for(int h=0;h<8;h++){
+            var unhappy=realm(h,Government.FEUDAL);unhappy.turn=2;unhappy.govern(20,false);
+            unhappy.develop(new Survey(3,List.of(),List.of()),k->true,false);
+            ok(unhappy.emigrants==1&&unhappy.log.stream().anyMatch(l->l.text.contains(Crown.of(unhappy.original(0)).places()[0])),
+                "actual capital in migration report "+h);
+        }
+        for(boolean declared:new boolean[]{false,true})for(boolean collapse:new boolean[]{false,true}){
+            var m=realm(0,Government.FEUDAL);m.continent=true;
+            m.diplomacy.pair(1,2).relation=Diplomacy.Relation.HOSTILE;
+            declare(m,2);if(declared)declare(m,1);
+            ok(m.militaryTitle(3,1,2),"foreign capital occupation");
+            m=reload(m);
+            ok(collapse?m.militaryTitle(6,2,0):m.militaryTitle(3,2,0),"foreign occupation ended");
+            for(int tick=0;tick<600;tick++){m.turn++;m.reconcile(true);}
+            m=reload(m);
+            ok(m.dead(2)==collapse&&m.controlsHome(1)!=declared&&m.dead(1)==declared&&m.held(3)==declared&&
+                m.ownerOf(3)==(declared?0:1),"correct successor, no imaginary war or stranded crown");
+        }
+        var m=realm(0,Government.FEUDAL);m.continent=true;declare(m,1);declare(m,2);
+        var town=add(m,1,2);
+        m.diplomacy.pair(1,2).relation=Diplomacy.Relation.HOSTILE;
+        ok(m.militaryTitle(3,1,2)&&m.militaryTitle(3,2,0)&&!m.dead(1)&&m.realms[1].exile==town.id,"third-country exile");
+        ok(m.militaryTitle(3,0,1)&&m.realms[1].exile==0&&m.controlsHome(1),"restoration");
+        m.titles.put(3,0); // stale third-party inheritance in the earlier development writer
+        m=reload(m);ok(m.held(3)&&m.realms[1].exile==town.id,"seatless ledger recovers");
+        System.out.println("Third-party handovers: neutrality, declaration, exile, dissolution and reload PASS");
+    }
     static void crowns(Survey geo,int games){
+        thirdParty();
         int moved=0,restored=0,extinct=0,blocked=0;
         for(int seed=0;seed<games;seed++){
             int h=1+seed%7;
@@ -130,6 +304,26 @@ public final class KingdomChecks {
         ok(result==null&&set.size()==132,"bounded probe");
         var hit=PlotSearch.find(4,65,-5,3,(x,y,z,f)->x==7&&y==64&&z==-5);
         ok(hit!=null&&hit.y()==64&&hit.x()==7,"shallow shift");
+
+        var m=realm(0,Government.PIONEER);m.continent=true;m.turn=1;
+        var map=new Survey(1,List.of(),List.of(new Survey.Hub(0,0,0,303,0),new Survey.Hub(1,6100,0,303,0)));
+        var point=new Survey.Cell(-442,-72,70,4,8,5,8,0,7);
+        ok(!map.available(-442,-72)&&map.seek(m,0,0,id->false)==null&&
+            map.exact(m,-442,-72,id->false)==null,"old survey and autonomous gate unchanged");
+        ok(!map.fitsCamp(-335,-72)&&map.fitsCamp(-336,-72),"immutable city bounds");
+        int other=Survey.tile(-474,-104);
+        ok(other!=point.key()&&map.exact(m,-442,-72,id->id==other,point)==null,"off-centre private tile");
+        ok(map.exact(m,-442,-72,id->false,new Survey.Cell(-442,-72,70,11,8,5,8,0,7))==null,"slope limit");
+        ok(m.pin(map,id->false,-442,-72,3,2,false,point)==Launch.READY&&m.towns.isEmpty(),"read-only local preview");
+        ok(m.pin(map,id->false,-442,-72,3,2,true,point)==Launch.READY&&m.town(1).tile()==point.key()&&
+            m.town(1).x==-442&&m.town(1).azimuth==2&&map.cells.isEmpty(),"independent precise survey");
+        ok(map.exact(m,-442,-72,id->false,point)==null,"occupied tile");
+        var second=new Survey.Cell(-506,-72,70,4,8,5,8,0,7);
+        ok(map.exact(m,-506,-72,id->false,second)!=null,"non-overlapping neighbouring cell");
+        set.clear();
+        ok(PlotSearch.camp(0,0,2,(x,z)->{
+            ok(set.add(new PlotSearch.Choice(x,0,z,2)),"distinct camp sites");return Integer.MIN_VALUE;
+        })==null&&set.size()==49,"bounded camp advisor");
     }
     static final Cooperative.Capacity FULL=new Cooperative.Capacity(4,2,2,2);
     static final Cooperative.Capacity NONE=new Cooperative.Capacity(0,0,0,0);
@@ -596,6 +790,8 @@ public final class KingdomChecks {
 
     public static void main(String[] args)throws Exception{
         var geo=OutfarmChecks.mainland();
+        governments(geo);
+        standards(geo);
         fiscal(geo);
         expansion(args.length==0?1000:Integer.parseInt(args[0]));
         dispatches(args.length==0?1000:Integer.parseInt(args[0]));

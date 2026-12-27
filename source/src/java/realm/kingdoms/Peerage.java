@@ -206,17 +206,17 @@ public final class Peerage {
      * No offender identifier goes into the public chronicle. */
     void news(Expanse m,Justice.Event e){
         if(e.type()==Justice.Type.WARRANT)
-            m.note(e.house(),-1,4,null,Expanse.flag(e.house())+"先王"+nameOf(e.monarch())+"遇害，证词已送达，弑君案立案");
+            m.note(e.house(),-1,4,null,m.banner(e.house())+"先王"+nameOf(e.monarch())+"遇害，证词已送达，弑君案立案");
         for(var n:members){
             var t=m.fief(n.id);
-            int seat=t==null?e.house()*3:Justice.FRONTIER+t.id;
+            int seat=t==null?m.capital(e.house()):Justice.FRONTIER+t.id;
             if(seat!=e.key())continue;
             boolean mourns=n.memories.stream().anyMatch(v->v.peer==e.monarch()&&v.deed==Deed.MOURN);
             n.remember(m,e.defending()?Deed.DEFENCE:mourns?Deed.VOW:Deed.RESTRAINT,e.monarch(),Source.WRIT);
         }
     }
     public String sovereign(int house){
-        if(house==Crown.HOME)return "龙冠国王";
+        if(house==Crown.HOME)return "本国君主";
         if(ruler!=0)return find(ruler).name();
         return line.regent==0?"王室摄政":find(line.regent).name()+"摄政";
     }

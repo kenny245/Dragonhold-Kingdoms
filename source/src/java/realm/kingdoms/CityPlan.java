@@ -35,6 +35,14 @@ final class CityPlan {
     final List<Point> lots,shops;
     private final Map<Point,Integer> traders=new HashMap<>();
     int trader(Point p){return traders.getOrDefault(p,-1);}
+    // Everyone with a shop is available on day one. Remaining households
+    // arrive in three interleaved waves, without closing an existing lease.
+    private final byte[] arrivals;
+    boolean arrived(Site site,int lot,Expanse sim){
+        var choice=sim.founding;
+        return choice==null||choice.house!=site.house()||site.type()!=Site.CAPITAL||
+            arrivals[lot]<=choice.population+sim.turn/(2*Expanse.DAY);
+    }
     final List<Addition> anchors;
     final List<MarketWorks.Batch> upgrades;
     final List<List<Addition>> additions;
@@ -52,7 +60,7 @@ final class CityPlan {
     }
     static CityPlan of(Site site){
         if(!site.districts())throw new IllegalArgumentException("Legacy plan "+site.key());
-        return MODELS.computeIfAbsent(16*site.key()+4*site.variant()+site.turn(),k->new CityPlan(site));
+        return MODELS.computeIfAbsent(site.modelKey(),k->new CityPlan(site));
     }
     static void clear(){MODELS.clear();CACHE.clear();}
     static int cached(){return CACHE.size();}
@@ -81,9 +89,10 @@ final class CityPlan {
             if(in.readInt()!=0x444B4331||in.readUnsignedByte()!=site.house()||in.readUnsignedByte()!=site.type()||
                in.readUnsignedByte()!=site.variant())throw new IOException(name);
             palette=new BlockState[in.readUnsignedShort()];
-            for(int k=0;k<palette.length;k++)palette[k]=Blueprint.parse(in.readUTF(),site.rotation());
+            var style=Architecture.of(site.house(),site.style(),site.type()==Site.CAPITAL);
+            for(int k=0;k<palette.length;k++)palette[k]=style.apply(Blueprint.parse(in.readUTF(),site.rotation()));
             points=readPoints(in);
-            upgrades=MarketWorks.plan(points,site.rotation());
+            upgrades=MarketWorks.plan(points,site.rotation(),style);
             entrance=points.stream().filter(p->p.kind.equals("gate")&&p.id.equals("south")).findFirst().orElseThrow();
             lots=points.stream().filter(p->p.kind.equals("home")).toList();
             var beds=new ArrayList<Blueprint.Bed>();
@@ -102,6 +111,8 @@ final class CityPlan {
                 if(selected<0)throw new IOException("No designated household for "+shop.id);
                 traders.put(shop,selected);
             }
+            arrivals=new byte[homes.size()];
+            for(int i=0,wave=0;i<lots.size();i++)if(!traders.containsValue(i))arrivals[i]=(byte)(wave++%3);
             var patrols=new ArrayList<Blueprint.Post>();
             for(int i=in.readUnsignedByte();i>0;i--)
                 patrols.add(new Blueprint.Post(in.readUnsignedByte(),in.readShort(),in.readShort(),in.readShort(),in.readShort(),in.readShort()));

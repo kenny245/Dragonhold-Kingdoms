@@ -1,0 +1,10 @@
+[
+  {"wood": "oak", "beam": "spruce", "wall": "stone_bricks", "stone": "polished_andesite", "wattle": "white_terracotta", "roof": "waxed_cut_copper", "rib": "deepslate_tile", "dye": "orange", "accent": "white", "glass": "orange"},
+  {"wood": "spruce", "beam": "dark_oak", "wall": "stone_bricks", "stone": "polished_andesite", "wattle": "light_gray_terracotta", "roof": "deepslate_tile", "rib": "spruce", "dye": "blue", "accent": "light_blue", "glass": "light_blue"},
+  {"wood": "birch", "beam": "dark_oak", "wall": "calcite", "stone": "quartz_bricks", "wattle": "white_terracotta", "roof": "purpur", "rib": "dark_oak", "dye": "purple", "accent": "magenta", "glass": "magenta"},
+  {"wood": "oak", "beam": "spruce", "wall": "smooth_sandstone", "stone": "bricks", "wattle": "white_terracotta", "roof": "brick", "rib": "spruce", "dye": "yellow", "accent": "white", "glass": "yellow"},
+  {"wood": "dark_oak", "beam": "birch", "wall": "mossy_stone_bricks", "stone": "stone_bricks", "wattle": "stripped_oak_wood", "roof": "mossy_stone_brick", "rib": "dark_oak", "dye": "green", "accent": "lime", "glass": "lime"},
+  {"wood": "mangrove", "beam": "jungle", "wall": "sandstone", "stone": "prismarine_bricks", "wattle": "white_terracotta", "roof": "waxed_oxidized_cut_copper", "rib": "prismarine_brick", "dye": "cyan", "accent": "white", "glass": "cyan"},
+  {"wood": "acacia", "beam": "dark_oak", "wall": "smooth_sandstone", "stone": "cut_sandstone", "wattle": "orange_terracotta", "roof": "smooth_red_sandstone", "rib": "smooth_sandstone", "dye": "red", "accent": "orange", "glass": "orange"},
+  {"wood": "spruce", "beam": "dark_oak", "wall": "deepslate_bricks", "stone": "polished_blackstone_bricks", "wattle": "gray_terracotta", "roof": "polished_blackstone_brick", "rib": "deepslate_tile", "dye": "black", "accent": "orange", "glass": "orange"}
+]

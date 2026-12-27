@@ -43,6 +43,9 @@ public final class HomeCounter {
     static boolean workplace(LivingEntity v,BlockState state){
         return PoiTypes.forState(state).filter(Scriptorium.profile(v).getProfession().heldJobSite()).isPresent();
     }
+    static int ruler(Watch watch){
+        return watch.frontier==null?0:watch.frontier.sim.ownerOf(0);
+    }
     static Counter find(Watch watch,Site seat,BlockPos pos){
         var world=watch.world;
         boolean loaded=Watch.loaded(world,pos,0);
@@ -51,7 +54,7 @@ public final class HomeCounter {
             boolean ready=loaded?workplace(v,world.getBlockState(pos)):
                 watch.book.shops.known(ShopSites.Part.JOB,pos);
             int role=Scriptorium.trade(Scriptorium.profile(v).getProfession());
-            if(ready&&role!=0)return new Counter(0,0,0,0,role,v,null,null,0);
+            if(ready&&role!=0)return new Counter(0,0,0,ruler(watch),role,v,null,null,0);
         }
         if(!loaded)return null;
         var frame=marker(world,seat,pos);
@@ -68,7 +71,7 @@ public final class HomeCounter {
                 worksHere(v,seat,job)&&Scriptorium.profile(v).getProfession()==VillagerProfession.CARTOGRAPHER);
             if(workers.size()==1)merchant=workers.get(0);
         }
-        return new Counter(0,0,0,0,Goods.CARTOGRAPHER,merchant,null,null,frame.getId(),new Posting(frame.getItem(),station));
+        return new Counter(0,0,0,ruler(watch),Goods.CARTOGRAPHER,merchant,null,null,frame.getId(),new Posting(frame.getItem(),station));
     }
     private static boolean worksHere(LivingEntity v,Site seat,GlobalPos job){
         if(v instanceof Human h&&(!h.resident()||h.guard()))return false;

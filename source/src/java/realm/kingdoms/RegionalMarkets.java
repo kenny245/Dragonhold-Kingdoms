@@ -37,10 +37,11 @@ final class RegionalMarkets {
             var f=c.watch.frontier;
             var t=f==null?null:f.sim.town(site-Justice.FRONTIER);
             if(t==null||t.fallen()||!t.surveyed||t.made<2)return null;
-            origin=t.builder;industry=industry(t);
+            origin=f.sim.original(t.builder);industry=industry(t);
             hands=t.residents;
         }
         var t=b.network.admit(b.stock,site,origin,place.house(),place.x(),place.z(),industry,hands);
+        t.merchantRepublic=c.watch.frontier.sim.realms[place.house()].government==Expanse.Government.MERCHANT_REPUBLIC;
         if(t.day<0)b.network.produce(b.stock,t,t.workDay(b.clock),open(c,t),goods);
         return t;
     }
@@ -73,7 +74,7 @@ final class RegionalMarkets {
         return counts;
     }
     private static void publicCounts(Expanse.Stores owner,Town town,Map<String,Integer> counts,Frontier f){
-        for(var bay:owner.warehouse.bays)if(!bay.broken&&bay.site==town.site&&!f.deposits.held(bay.at)){
+        for(var bay:owner.warehouse.bays)if(!bay.closed()&&bay.site==town.site&&!f.deposits.held(bay.at)){
             for(int slot:Warehouse.BAYS){
                 var p=BY_SLOT.get(slot);if(p==null)continue;
                 int n=owner.warehouse.available(owner,bay,slot);
@@ -140,7 +141,6 @@ final class RegionalMarkets {
                 !permitted(c,source,destination)||!Delight.active(w.product()))&&
                 !MarketSupply.disputed(b,source.merchant,stock.traders.get(source.merchant))){
                 net.close(stock,v,turn);
-                if(w.health==0)source.merchant=null;
             }
             if(v.returning&&turn>=v.home)net.returnHome(stock,v);
         }
@@ -184,7 +184,9 @@ final class RegionalMarkets {
         for(int i=0;i<open.size();i++){
             var t=open.get(Math.floorMod(i+turn/4,open.size()));
             if(c.watch.frontier!=null)order(c.watch.frontier,b,t,goods,turn);
-            if(!demand||sent>=3||(t.site+turn)%4!=0||busy.contains(t))continue;
+            // The first three departures retain the regular rotation. Only
+            // a republic may claim a fourth berth, still within the global cap.
+            if(!demand||!t.canDispatch(sent)||net.wagons.size()>=24||(t.site+turn)%4!=0||busy.contains(t))continue;
             var neighbours=nearest(c,t,open,busy);
             var route=net.best(stock,t,neighbours,goods,totals,h->taxable(c,t,h));
             if(net.depart(stock,route,turn)!=null){

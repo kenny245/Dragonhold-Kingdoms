@@ -359,9 +359,14 @@ final class Census extends SavedData {
     boolean house(ServerLevel w,Site p,Blueprint.Bed b,int i){
         if(p.house()==0)return false;
         if(p.districts()){
-            String key=CityPlan.of(p).lots.get(i).key(p);
+            var city=CityPlan.of(p);
+            String key=city.lots.get(i).key(p);
             var lease=leases.get(key);
             if(lease!=null&&(lease.person!=null||w.getGameTime()-lease.lost<REPLACEMENT_WAIT))return false;
+            if(lease==null&&p.type()==Site.CAPITAL){
+                var frontier=Watch.border(w);
+                if(frontier!=null&&!city.arrived(p,i,frontier.sim))return false;
+            }
             return settle(w,p,b,Math.floorMod(key.hashCode(),65536),Crown.of(p.house()).badge(),key);
         }
         int slot=p.key()*ResidentIndex.STRIDE+i;

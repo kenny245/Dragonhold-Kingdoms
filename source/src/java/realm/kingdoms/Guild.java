@@ -182,7 +182,15 @@ final class Guild {
     static int price(Line line){
         return Math.max(1,(line.base()*line.percent()+199)/200);
     }
+    static int duty(int price,boolean taxable,boolean merchantRepublic){
+        if(!taxable)return 0;
+        int divisor=merchantRepublic?25:20;
+        return (price+divisor-1)/divisor;
+    }
     boolean ship(Shop shop,Line line,int supplier,int watches,boolean taxable){
+        return ship(shop,line,supplier,watches,taxable,false);
+    }
+    boolean ship(Shop shop,Line line,int supplier,int watches,boolean taxable,boolean merchantRepublic){
         if(shop.crate!=null||watches<1||!needs(shop,line))return false;
         var seller=stock.grants.get(supplier);
         int units=line.count(),unit=price(line);
@@ -190,7 +198,7 @@ final class Guild {
             Math.min(seller.count(line.item())/units,shop.room(line.item())/units));
         for(int n=lots;n>0;n--){
             int price=n*unit;
-            int duty=taxable?(price+19)/20:0;
+            int duty=duty(price,taxable,merchantRepublic);
             if(shop.cash<price+duty)continue;
             shop.crate=new Crate(supplier,shop.owner,line.item(),units*n,price,duty,watches,0,false,0);
             shop.cash-=price+duty;seller.goods.merge(line.item(),-units*n,Integer::sum);
@@ -201,8 +209,9 @@ final class Guild {
     /** A cash-strapped shop can send its own purchased inputs back to
      * the regional factor. Never touch public orders or retail-only lines.
      * The factor pays less than a player's bid and has finite space and cash. */
-    boolean backhaul(Shop shop,int watches){
-        if(shop.crate!=null||watches<1||shop.cash>=60||shop.owner!=shop.origin)return false;
+    boolean backhaul(Shop shop,int watches){return backhaul(shop,watches,shop.origin);}
+    boolean backhaul(Shop shop,int watches,int nativeOwner){
+        if(shop.crate!=null||watches<1||shop.cash>=60||shop.owner!=nativeOwner)return false;
         var factor=stock.grants.get(shop.origin);
         for(var line:Goods.lines(shop.origin)){
             if(line.kind()!=Kind.SELL||!Goods.offered(line,shop.services,shop.site,shop.origin))continue;

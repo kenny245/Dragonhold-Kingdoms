@@ -33,12 +33,17 @@ final class FieldCommand {
     }
     /** A crown is a combatant at its actual front. A truce immediately
      * invalidates this permission, independent of personal criminal cases. */
+    static boolean wartimeEnemy(Human r,ServerPlayer p){
+        return r.house()>0&&r.house()<8&&Watch.atWar(r.level(),r.house(),Crown.HOME)
+            &&(r.campaign!=0||r.sortie||combatant(r,p));
+    }
     static boolean combatant(Human r,net.minecraft.world.entity.player.Player player){
         if(!(player instanceof ServerPlayer p)||!Court.actual(p)||r.house()<=0||r.house()>=8||
             !(r.level() instanceof ServerLevel world))return false;
         var f=Watch.border(world);
         if(f==null||!f.watch.wildEnabled()||!f.sim.diplomacy.declared(r.house())||!f.allowed(p))return false;
-        if(!r.sortie&&r.slot>=0&&r.slot/20==r.house()*3&&!f.sim.held(r.house()*3))return true;
+        if(!r.sortie&&r.slot>=0&&r.slot<480&&f.sim.ownerOf(r.slot/20)==r.house()&&
+            (f.sim.continent||r.slot/20==f.sim.capital(r.house())))return true;
         for(var b:f.sim.wars){
             if(b.marchId==0)continue;
             if(r.campaign==b.id&&b.attacker==r.house()&&b.defender==0)return true;
@@ -54,14 +59,14 @@ final class FieldCommand {
         return town!=null&&town.detached()&&town.service.post==g.post%8;
     }
     private boolean ours(Guard g){
-        if(g.town()==0)return f.watch.marked;
+        if(g.town()==0)return (f.watch.marked||f.sim.homePost(g.post))&&f.sim.ownerOf(g.post/20)==0;
         var t=f.sim.town(g.town());
         return t!=null&&t.occupier==0&&t.made>0;
     }
     boolean enrol(Human r){
         if(!r.guard()||r.resident()||r.house()!=0||r.sortie||r.slot<0||
             !Army.address(r.slot))return true;
-        if(r.slot>=10&&f.sim.town(Army.postTown(r.slot))==null)return true;
+        if(r.slot>=10&&!f.sim.homePost(r.slot)&&f.sim.town(Army.postTown(r.slot))==null)return true;
         var g=army.roll.get(r.slot);
         if(g==null){
             g=army.enlist(r.getUUID(),r.slot,r.duty(),r.start.getX(),r.start.getY(),r.start.getZ(),r.getHealth());
@@ -106,6 +111,13 @@ final class FieldCommand {
     void deaths(Set<LivingEntity> bodies){
         for(var body:bodies)if(body instanceof Human r&&r.guard()){
             witness(r);
+            if(!r.sortie&&r.slot>=0&&r.slot<480&&r.house()>0){
+                var siege=army.assaulting(r.slot/20);
+                if(siege!=null&&siege.goal.kind==Expedition.Kind.STANDARD&&siege.stage==Expedition.Stage.CONTACT&&
+                    siege.goal.owner==r.house()&&siege.opposition>0){
+                    siege.opposition--;siege.observed=f.sim.turn+1;f.changed();
+                }
+            }
             if(r.house()==Crown.WOLVES&&!r.sortie&&r.slot>=0){
                 for(var e:army.marches)if(e.duty==Expedition.Duty.RAID&&e.goal.key==r.slot/20&&
                     e.stage==Expedition.Stage.CONTACT&&e.opposition>0){
@@ -127,7 +139,8 @@ final class FieldCommand {
         army.refresh(f.sim);
     }
     private void remember(Human r,Guard g){
-        int x=r.getBlockX(),y=r.getBlockY(),z=r.getBlockZ();
+        var post=WarMounts.position(r);
+        int x=post.getX(),y=post.getY(),z=post.getZ();
         if(g.x!=x||g.y!=y||g.z!=z||g.health!=r.getHealth()||g.arrows!=r.arrows){
             g.x=x;g.y=y;g.z=z;g.health=r.getHealth();g.arrows=r.arrows;
             f.ledger.setDirty();
@@ -175,7 +188,8 @@ final class FieldCommand {
         for(int i=0;i<50;i++){
             var q=i==0?pos:pos.offset((i-1)%7-3,0,(i-1)/7-3);
             if(g.mission!=0&&f.near(q,3))continue;
-            if(!Watch.clear(world,q)||!world.getEntitiesOfClass(LivingEntity.class,new AABB(q).inflate(.12),
+            if(!Watch.clear(world,q)&&!(f.sim.founding!=null&&WarMounts.canReturn(world,g,q))||
+               !world.getEntitiesOfClass(LivingEntity.class,new AABB(q).inflate(.12),
                 e->e.isAlive()&&!e.isSpectator()).isEmpty())continue;
             if(f.watch.spawn(0,g.role,g.post,q,BlockPos.of(g.patrol),false))f.watch.postBudget--;
             return;
@@ -313,6 +327,11 @@ final class FieldCommand {
             o.task=Task.FOLLOW;o.target=e.actor;
         }else if(e.stage==Expedition.Stage.CONTACT||e.stage==Expedition.Stage.STATION)
             o.task=e.attack?Task.ENGAGE:Task.HOLD;
+        if(e.stage==Expedition.Stage.CONTACT&&e.duty==Expedition.Duty.SIEGE){
+            int key=e.goal.kind==Expedition.Kind.TOWN?Justice.FRONTIER+e.goal.key:e.goal.key;
+            var at=f.sieges.at(key);
+            if(at!=null){o.x=at.getX();o.y=at.getY();o.z=at.getZ();o.radius=BannerSiege.RADIUS;}
+        }
         return o;
     }
     private boolean commands(Guard captain,Guard soldier){
@@ -365,7 +384,7 @@ final class FieldCommand {
                         b.shock=Math.max(0,b.shock-24);b.wants();f.watch.book.setDirty();
                     }
                 }
-                if(drill&&g.drill(now)){
+                if(drill&&g.drill(now,f.sim.realms[0].government)){
                     r.swing(InteractionHand.MAIN_HAND);f.ledger.setDirty();
                 }
                 if(aid&&r.distanceToSqr(friend)<nearest){
@@ -441,7 +460,7 @@ final class FieldCommand {
         if(person==null)return -1;
         var b=person.body;
         return g.resolve(person.traits().courage,person.traits().duty,f.watch.court.loyalty(),
-            trust(person,issuer),b.shock,b.stress,b.pain);
+            trust(person,issuer),b.shock,b.stress,b.pain,f.sim.realms[0].government);
     }
     private static State body(Human r){
         if(!Life.managed(r)||r.isBaby()||r.isSleeping()||!Army.fit(r.duty(),r.getHealth())||r.person.body.pain>=500)return WOUNDED;
@@ -468,7 +487,8 @@ final class FieldCommand {
         return release||condition==HUNGRY?READY:condition;
     }
     boolean safeMark(ServerPlayer p,BlockPos at){
-        if(at==null||at.distToCenterSqr(p.position())>RANGE*RANGE||!Watch.loaded(world,at,1)||!Watch.clear(world,at))return false;
+        if(at==null||at.distToCenterSqr(p.position())>RANGE*RANGE||!Watch.loaded(world,at,1)||
+           !Watch.clear(world,at)&&!WarMounts.waterMark(world,at))return false;
         var delta=Vec3.atCenterOf(at).subtract(p.getEyePosition());
         for(int i=1;i<=8;i++)if(!Watch.loaded(world,BlockPos.containing(p.getEyePosition().add(delta.scale(i/8.0))),1))return false;
         var hit=world.clip(new ClipContext(p.getEyePosition(),Vec3.atCenterOf(at),ClipContext.Block.COLLIDER,
@@ -487,7 +507,8 @@ final class FieldCommand {
     Receipt issue(ServerPlayer p,List<Guard> selected,Task task,BlockPos at,int target,int radius,int facing){
         if(!allowed(p)||task==null||radius<3||radius>24||facing<0||facing>=4)
             return new Receipt(0,selected.size(),0,INVALID,"");
-        var who=task==Task.FOLLOW?p:target>0&&world.getEntity(target) instanceof LivingEntity other?other:null;
+        var marked=target>0?world.getEntity(target):null;
+        var who=task==Task.FOLLOW?p:marked!=null&&Aerie.body(marked) instanceof LivingEntity other?other:null;
         boolean person=task==Task.ATTACK||task==Task.PROTECT||task==Task.FOLLOW;
         boolean recorded=task==Task.RETREAT&&at!=null&&!selected.isEmpty()&&selected.stream().allMatch(g->
             g.group>0&&army.companies[g.group-1].hasDefence&&army.companies[g.group-1].defence==at.asLong());
@@ -506,6 +527,9 @@ final class FieldCommand {
             if(why==READY&&(task==Task.ATTACK&&(!r.opponent(who)||!f.watch.wildEnabled())||
                 task==Task.PROTECT&&r==who))why=INVALID;
             if(why==READY&&task==Task.ATTACK&&r.person.body.energy<120)why=HUNGRY;
+            if(why==READY&&!person&&task!=Task.RELEASE&&at!=null&&WarMounts.waterMark(world,at)&&
+                    r.branch()!=WarMounts.Branch.MARINE&&r.branch()!=WarMounts.Branch.AMPHITHERE&&
+                    r.branch()!=WarMounts.Branch.HIPPOGRYPH)why=INVALID;
             if(why==READY&&(task==Task.ATTACK||task==Task.ENGAGE)){
                 boolean giant=who!=null&&who.getMaxHealth()>=80&&Court.sees(r,who,RANGE);
                 why=g.accept(task,resolve(g,p),giant,r.person.body.shock,trust(r.person,p),world.getGameTime());
@@ -519,10 +543,10 @@ final class FieldCommand {
             o.number=number;o.issuer=p.getUUID();o.task=task;o.facing=facing;o.radius=radius;
             o.issued=world.getGameTime();o.target=person?who.getUUID():null;
             o.index=task==Task.HOLD?0:task==Task.FORM?(g.role==2?back++:front++):count;
-            var point=task==Task.RELEASE?home(g):task==Task.HOLD?r.blockPosition():person?who.blockPosition():at;
+            var point=task==Task.RELEASE?home(g):task==Task.HOLD?WarMounts.position(r):person?who.blockPosition():at;
             o.x=point.getX();o.y=point.getY();o.z=point.getZ();
             g.order=o;g.receipt=number;g.state=HEARD;g.retry=0;g.reported=null;g.stalls=0;
-            r.setTarget(null);r.stopUsingItem();r.getNavigation().stop();r.getLookControl().setLookAt(p,38,26);
+            stop(r);r.getLookControl().setLookAt(p,38,26);
             count++;
         }
         if(count>0){army.next++;army.revision++;army.refresh(f.sim);f.changed();}
@@ -547,6 +571,7 @@ final class FieldCommand {
         f.field.move(r,g,command);return true;
     }
     private static void stop(Human r){
+        WarMounts.halt(r);
         r.setTarget(null);r.stopUsingItem();r.getNavigation().stop();
     }
     private void release(Human r,Guard g,State state){
@@ -626,12 +651,13 @@ final class FieldCommand {
             }
             if(g.state==REGROUP)r.stopUsingItem();
             if(choice!=r.getTarget()){r.getNavigation().stop();r.setTarget(choice);}
+            WarMounts.fight(r,choice);
             g.state=ENGAGED;return;
         }
         if(r.getTarget()!=null||g.state==REGROUP||g.state==COVERING){stop(r);g.retry=0;}
         if(g.retry>now)return;
         g.retry=now+8+Math.floorMod(g.post,5);
-        if(o.task==Task.RELEASE&&center.distToCenterSqr(r.position())<8){
+        if(o.task==Task.RELEASE&&center.distSqr(WarMounts.position(r))<8){
             release(r,g,READY);return;
         }
         if(g.mission!=0&&g.order==null){
@@ -640,6 +666,7 @@ final class FieldCommand {
             if(depot!=null){
                 var at=new BlockPos(depot.x,depot.y,depot.z);
                 if(at.distToCenterSqr(r.position())<=16*16){
+                    if(WarMounts.land(r,at)){g.state=MARCHING;return;}
                     if(Provision.arrived(world,r,at)){
                         r.getNavigation().stop();g.stalls=0;g.state=ARRIVED;
                     }else if(Provision.walk(world,r,at))g.state=MARCHING;
@@ -651,6 +678,10 @@ final class FieldCommand {
         var facing=Direction.from2DDataValue(o.facing);
         var goal=stand(r,g,center,facing,o);
         if(goal==null){blocked(r,g,now);return;}
+        if(r.enlisted&&r.branch()==WarMounts.Branch.MARKSMAN&&(o.task==Task.FORM||o.task==Task.ENGAGE)&&
+           goal.distToCenterSqr(r.position())<10*10)goal=overlook(r,o,goal);
+        double pace=condition==WOUNDED?.60:condition==HUNGRY||Life.stamina(r)<300?.76:1.04;
+        if(WarMounts.march(r,g,o,goal,pace))return;
         double d=goal.distToCenterSqr(r.position());
         if(d<2.5){
             if(!r.getNavigation().isDone())r.getNavigation().stop();
@@ -669,7 +700,6 @@ final class FieldCommand {
         if(goal==null||!Watch.loaded(world,goal,10)){blocked(r,g,now);return;}
         var path=r.getNavigation().getTargetPos();
         if(path!=null&&!r.getNavigation().isDone()&&goal.distSqr(path)<3)return;
-        double pace=condition==WOUNDED?.60:condition==HUNGRY||Life.stamina(r)<300?.76:1.04;
         if(!r.getNavigation().moveTo(goal.getX()+.5,goal.getY(),goal.getZ()+.5,pace)){
             blocked(r,g,now);return;
         }
@@ -688,20 +718,37 @@ final class FieldCommand {
         if(r.getTarget()!=null)stop(r);
         if(r.distanceToSqr(hurt)<10){
             g.state=COVERING;
-            r.getNavigation().stop();brace(r,hurt);return true;
+            WarMounts.halt(r);r.getNavigation().stop();brace(r,hurt);return true;
         }
         if(now<g.retry)return true;
         g.retry=now+12;r.stopUsingItem();
-        if(!Watch.loaded(world,hurt.blockPosition(),3)||!r.getNavigation().moveTo(hurt,.84))blocked(r,g,now);
+        if(!Watch.loaded(world,hurt.blockPosition(),3)||!WarMounts.rally(r,hurt.blockPosition())&&
+           !r.getNavigation().moveTo(hurt,.84))blocked(r,g,now);
         else g.state=COVERING;
         return true;
     }
+    // A bowman can take a nearby reachable firing step, never a roof
+    // reached by teleport. Cache the search for the life of the order.
+    private BlockPos overlook(Human r,Order order,BlockPos goal){
+        if(r.onGround()&&r.overlookOrder!=order.number&&WarMounts.corridor(world,r)){
+            r.overlookOrder=order.number;r.overlook=null;
+            for(int dy=3;dy>=1&&r.overlook==null;dy--)for(var d:Direction.Plane.HORIZONTAL){
+                var p=goal.relative(d,dy+1).above(dy);
+                if(!Watch.loaded(world,p,4)||!Watch.clear(world,p))continue;
+                var path=r.getNavigation().createPath(p,0);
+                if(path!=null&&path.canReach()){r.overlook=p;break;}
+            }
+        }
+        var high=r.overlook;
+        return high!=null&&high.distSqr(goal)<36&&Watch.loaded(world,high,1)&&Watch.clear(world,high)?high:goal;
+    }
     private void blocked(Human r,Guard g,long now){
+        WarMounts.halt(r);
         g.state=BLOCKED;g.retry=now+Math.min(80,10+10*++g.stalls);
         r.getNavigation().stop();
     }
     private BlockPos stand(Human r,Guard g,BlockPos center,Direction face,Order o){
-        if(o.task==Task.RELEASE||o.task==Task.ATTACK||center.distToCenterSqr(r.position())>17*17)return center;
+        if(o.task==Task.RELEASE||o.task==Task.ATTACK||WarMounts.waterMark(world,center)||center.distToCenterSqr(r.position())>17*17)return center;
         int side=o.index%5;
         side=side==0?0:(1+(side-1)/2)*(side%2==1?2:-2);
         int behind=o.index/5*2;

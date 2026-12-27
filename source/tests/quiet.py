@@ -92,6 +92,12 @@ def launch(ice=False,phase='full',saved=None):
    for n in tests.namelist():
     if not host and n.endswith('/FixtureHost.class'):continue
     put(z,n,tests.read(n))
+ if phase=='sovereignty':
+  # Test the exact optional manifest in a server JVM; eye textures are client-only.
+  with zipfile.ZipFile(f) as launched:
+   optional=json.loads(launched.read('dragonkingdoms.compat.mixins.json'))
+   assert optional['mixins']==['SurfaceSpacing','DragonSeat'] and optional['client']==['DragonEyes']
+   assert optional['required'] is False and optional['plugin']=='realm.kingdoms.mixin.CompatMixinPlugin'
  if profile:terrain_mods(profile,mods)
  if ice:
   for pat in ['iceandfire*.jar','citadel*.jar','DragonholdWard*.jar','higan*.jar']:

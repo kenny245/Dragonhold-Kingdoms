@@ -1,5 +1,6 @@
 """Read shipped capital indexes directly. No world data, block queries or Forge."""
 from pathlib import Path
+import sys
 from struct import unpack
 
 root=Path(__file__).resolve().parents[2]/'src/resources/realm/kingdoms'
@@ -32,3 +33,7 @@ for h in range(1,8):
     assert data[:4]==b'DHK1' and 1<=data[5]<=20,h
     count+=1
 print('Verified capital layouts',count)
+
+sys.path.insert(0,str(root.parents[3]/'art'))
+from streetmaps import crop_index
+crop_index(True)
