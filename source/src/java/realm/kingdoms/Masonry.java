@@ -187,7 +187,7 @@ final class Masonry {
             if(remaining<=0)return false;
             var test=new Expanse.Town(0,true);
             test.azimuth=d.turn();test.purpose=d.kind().purpose();
-            if(front.sim.founding!=null)test.style=front.sim.founding.palette();
+            if(front.sim.founding!=null)test.palette(front.sim.founding.palette());
             var plan=Charter.plan(test);
             var origin=new Site(0,0,cell.x(),cell.y(),cell.z(),test.azimuth);
             var check=new Check();

@@ -35,6 +35,9 @@ final class ArchitectureChecks {
         sim.turn=0;sim.founding=null;
         for(int i=0;i<plan.homes.size();i++)ok(plan.arrived(site,i,sim),"legacy census");
     }
+    private static long cloth(Charter plan,net.minecraft.world.level.block.Block block){
+        return plan.phases.stream().flatMap(List::stream).filter(t->t.y()==4&&t.state().is(block)).count();
+    }
     static void verify(Site.Atlas chart)throws Exception{
         var index=Site.Atlas.class.getDeclaredField("byChunk");index.setAccessible(true);
         var saved=chart.sites;var old=index.get(chart);
@@ -75,16 +78,33 @@ final class ArchitectureChecks {
         var town=new Expanse.Town(0,true);
         var standard=Charter.plan(town);
         for(int i=1;i<=7;i++){
-            town.style=i;
+            town.palette(i);
             var c=Charter.plan(town);
             ok(c!=standard&&c.homes.equals(standard.homes)&&c.posts.equals(standard.posts)&&
                 c.shops.size()==4&&c.crops.size()==18&&c.logs.size()==4&&c.quarry.size()==4,"owned charter duties");
             for(int n=1;n<=6;n++)
                 ok(c.phases.get(n).size()==standard.phases.get(n).size(),"identical progress units "+n);
             ok(c.phases.get(6).stream().anyMatch(t->!standard.phases.get(6).contains(t)),"new frontier materials");
+            var primary=net.minecraft.core.registries.BuiltInRegistries.BLOCK.get(
+                net.minecraft.resources.ResourceLocation.tryParse("minecraft:"+Crown.of(i).dye()+"_wool"));
+            ok(cloth(c,primary)==12&&c.standards.isEmpty(),"twelve primary stripes, no wool banner");
+            if(i>=6)ok(cloth(c,Blocks.ORANGE_WOOL)==8,"orange trim remains distinct");
+            var swapped=new Expanse.Town(i,true);
+            var legacy=Charter.plan(swapped);
+            swapped.palette(0);
+            var home=Charter.plan(swapped);
+            ok(home!=legacy&&cloth(home,Blocks.ORANGE_WOOL)==12&&cloth(home,Blocks.WHITE_WOOL)==8&&
+                home.standards.isEmpty()&&home.posts.equals(legacy.posts),"actual Dragonhold palette "+i);
+            ok(home.quarry.equals(legacy.quarry)&&home.quarry.size()==4&&home.phases.get(3).containsAll(home.quarry),
+                "quarry material survives the palette "+i);
+            var gson=BookIO.JSON;
+            var reopened=gson.fromJson(gson.toJson(swapped),Expanse.Town.class);
+            ok(Charter.plan(reopened)==home,"selection survives reload");
+            var previous=gson.toJsonTree(swapped).getAsJsonObject();previous.remove("paletteAssigned");
+            ok(Charter.plan(gson.fromJson(previous,Expanse.Town.class))==legacy,"no repaint of older signed work");
         }
-        town.style=0;
+        town.palette(0);
         ok(Charter.plan(town)==standard,"original unstyled charter");
-        System.out.println("CHECK material swaps, cache isolation, paid upgrades and staged household arrivals");
+        System.out.println("CHECK material swaps, 7 displaced crowns, 12/8 stripes, legacy plans, paid upgrades and staged households");
     }
 }

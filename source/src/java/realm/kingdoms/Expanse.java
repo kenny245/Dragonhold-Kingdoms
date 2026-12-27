@@ -726,6 +726,10 @@ public final class Expanse {
         /** Fixed when the charter leaves home. Later surveys and banners do not reissue it. */
         public final int layout;
         public int style;
+        // An absent selection keeps the legacy plan and its paid build cursor.
+        // Palette zero is a real choice for the displaced Dragonhold crown.
+        boolean paletteAssigned;
+        void palette(int id){style=id;paletteAssigned=layout==2;}
         public boolean everTaken;
         public Town(){this(0,false);} // Gson and old ledgers always start with DKF2.
         Town(int builder,boolean continent){
@@ -1131,7 +1135,7 @@ public final class Expanse {
     }
     private Launch launch(Survey world,Realm r,Survey.Discovery d,int purpose,int facing){
         Town t=new Town(r.id,continent);t.id=towns.size()+1;
-        if(founding!=null)t.style=r.id==0?founding.palette():original(r.id);
+        if(founding!=null)t.palette(r.id==0?founding.palette():original(r.id));
         assign(world,t,d,r.id);
         if(purpose!=0){t.pinned=true;t.purpose=purpose;t.autonomy=2;t.azimuth=facing;}
         towns.add(t);r.launches++;

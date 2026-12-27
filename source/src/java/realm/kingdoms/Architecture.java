@@ -25,7 +25,10 @@ final class Architecture {
     private final Map<Block,Block> blocks=new IdentityHashMap<>();
 
     static Architecture of(int source,int target,boolean capital){
-        if(target==0||source==target)return DEFAULT;
+        return of(source,target,capital,false);
+    }
+    static Architecture of(int source,int target,boolean capital,boolean assigned){
+        if(source==target||target==0&&!assigned)return DEFAULT;
         var style=new Architecture();
         var from=SETS[source];
         var to=SETS[target];
@@ -38,6 +41,7 @@ final class Architecture {
         style.swap(from.wattle,to.wattle);
         style.swap(from.glass+"_stained_glass",to.glass+"_stained_glass");
         style.swap(from.glass+"_stained_glass_pane",to.glass+"_stained_glass_pane");
+        if(assigned)style.swap(from.dye+"_wool",to.dye+"_wool");
         style.swap(from.accent+"_wool",to.accent+"_wool");
         style.swap(from.dye+"_carpet",to.dye+"_carpet");
         // Hand-built capitals predate the common market kit.
