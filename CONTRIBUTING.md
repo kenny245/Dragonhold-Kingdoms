@@ -6,16 +6,16 @@ Thanks for helping Dragonhold Kingdoms stay stable. Read `README.md` and `source
 
 ## 分支与提交 / Branches and commits
 
-- `forge-1.20.1` 对应 1.4.0 主线，发布标签为 `v1.4.0`。`main` 维护 1.18.2 的 1.3.10。
+- `forge-1.20.1` 对应 1.5.0 主线，发布标签为 `v1.5.0`。`main` 维护 1.18.2 的 1.3.10。
 - 请从目标分支切出独立分支，通过 Pull Request 合并。跨版本修复请说明另一版本的适用性。保留已发布历史。
-- Target `forge-1.20.1` for 1.4.0 and `main` for 1.18.2 maintenance. The `v1.4.0` tag points to the 1.20.1 source.
+- Target `forge-1.20.1` for 1.5.0 and `main` for 1.18.2 maintenance. The `v1.5.0` tag points to the 1.20.1 source.
 - Branch from the appropriate base and open a focused pull request. Note whether a fix applies to the other version. Keep published history intact.
 
 ## 构建 / Build
 
-以下示例适用于 1.18.2。1.4.0 请参阅 [1.20.1 构建指南](https://github.com/kenny245/Dragonhold-Kingdoms/blob/v1.4.0/source/README.md)。在 `source/` 目录执行。需要 JDK 17+、Python 3、本地 Minecraft/Forge 输入（路径与校验见 `source/README.md` 与 `build-inputs.json`）。
+以下示例适用于 1.18.2。1.5.0 请参阅 [1.20.1 构建指南](https://github.com/kenny245/Dragonhold-Kingdoms/blob/v1.5.0/source/README.md)。在 `source/` 目录执行。需要 JDK 17+、Python 3、本地 Minecraft/Forge 输入（路径与校验见 `source/README.md` 与 `build-inputs.json`）。
 
-For 1.18.2, run from `source/`. See [1.20.1 build instructions](https://github.com/kenny245/Dragonhold-Kingdoms/blob/v1.4.0/source/README.md) for 1.4.0. Requires JDK 17+, Python 3 and local Minecraft/Forge inputs (see `source/README.md` and `build-inputs.json`).
+For 1.18.2, run from `source/`. See [1.20.1 build instructions](https://github.com/kenny245/Dragonhold-Kingdoms/blob/v1.5.0/source/README.md) for 1.5.0. Requires JDK 17+, Python 3 and local Minecraft/Forge inputs (see `source/README.md` and `build-inputs.json`).
 
 ```powershell
 $env:JAVA_HOME = '<JDK 17+ home>'
