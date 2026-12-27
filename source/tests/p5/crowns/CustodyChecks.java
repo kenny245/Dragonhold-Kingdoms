@@ -235,6 +235,22 @@ final class CustodyChecks {
                 largest=Math.max(largest,crops.size());
             }
             ok(loaded==w.getChunkSource().getLoadedChunksCount(),"no chunk ticket for farm index");
+            // A v1 village has no districts or saved survey. Start with an empty
+            // index for each rotation, and plant only its actual legacy wheat tile.
+            for(int turn=0;turn<4;turn++){
+                var village=new Site(1,1,-2705-128*turn,64,-2203,turn);
+                var oldField=village.at(-20,1,-20);
+                var parcel=new net.minecraft.world.level.ChunkPos(oldField);
+                ok(Fields.footprint(village).contains(parcel.toLong()),"legacy projection "+turn);
+                w.getChunkAt(oldField);
+                w.setBlock(oldField.below(),net.minecraft.world.level.block.Blocks.FARMLAND.defaultBlockState(),Masonry.FLAGS);
+                w.setBlock(oldField,net.minecraft.world.level.block.Blocks.WHEAT.defaultBlockState(),Masonry.FLAGS);
+                var cold=new Fields();watch.chart.sites=List.of(village);
+                int priorChunks=w.getChunkSource().getLoadedChunksCount();
+                ok(cold.cultivated(f,4)&&cold.get(oldField)!=null&&w.getChunkSource().getLoadedChunksCount()==priorChunks,
+                    "legacy cold field "+turn);
+            }
+            System.out.println("CHECK legacy 1-1-L cold wheat plot at all four rotations, no loading during discovery");
             System.out.println("CHECK 1000 dry palace reads, zero crop chunks; largest rotated agricultural footprint="+largest);
             System.out.println("CHECK 20 days of occupied household shifts, sealed original stock, local fields and mill, bounded real relief");
         }finally{live.set(null,previous);watch.chart.sites=prior;w.setDayTime(time);}

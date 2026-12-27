@@ -136,6 +136,9 @@ public final class ForgeCheck {
             ok(f.deposits.recover(actor)&&actor.getInventory().countItem(Items.BREAD)==0&&
                 actor.getInventory().countItem(Items.OAK_LOG)==64&&actor.getInventory().countItem(Items.COBBLESTONE)==45&&
                 r.physical(2)==34&&r.physical(3)==0,"v1 base goods recovered once");
+            ok(addr.count(2)==0&&addr.count(3)==0&&r.warehouse.civil(r,2)==34&&r.warehouse.civil(r,3)==0,
+                "v1 timber and stone do not reappear in the principal bay");
+            System.out.println("CHECK v1 timber local=0 civil=34 in bag=64, rock local=0 civil=0 in bag=45");
             f.changed();w.getDataStorage().save();f.deposits.saved(actor);
             ok(f.deposits.outstanding()==0&&!f.deposits.blocked(),"v1 settled");
             var restored=Ledger.read(f.ledger.save(new net.minecraft.nbt.CompoundTag())).sim.realms[1];

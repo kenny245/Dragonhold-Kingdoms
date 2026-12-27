@@ -203,16 +203,44 @@ final class AuthorityChecks {
             book.leave(host.getUUID());book.saved(host,c);
             ok(book.pending.size()==TradeBook.TAIL,"host playerdata is not authoritative");
             var level=server.getWorldPath(LevelResource.ROOT).resolve("level.dat").toFile();
-            var n=NbtIo.readCompressed(level);var data=n.getCompound("Data");
-            data.put("Player",host.saveWithoutId(new CompoundTag()));n.put("Data",data);NbtIo.writeCompressed(n,level);
-            book.saved(host,c);
-            ok(book.pending.isEmpty(),"only host level.dat confirms a host transaction");
+            var n=NbtIo.readCompressed(level);var data=n.getCompound("Data");n.put("Data",data);
+            var actor=host.saveWithoutId(new CompoundTag());data.put("Player",actor);
+            // GameTestServer doesn't connect FakePlayers. Populate its normal UUID lookup
+            // for the lifetime of this case so checkout itself has to make room.
+            var list=server.getPlayerList();
+            var field=Arrays.stream(net.minecraft.server.players.PlayerList.class.getDeclaredFields())
+                .filter(f->f.getType()==Map.class&&f.getGenericType() instanceof java.lang.reflect.ParameterizedType type&&
+                    Arrays.equals(type.getActualTypeArguments(),new Class<?>[]{UUID.class,ServerPlayer.class})).findFirst().orElseThrow();
+            field.setAccessible(true);
+            @SuppressWarnings("unchecked") var online=(Map<UUID,ServerPlayer>)field.get(list);
             var buyer=hero(w,202);
+            var remote=new FakePlayer(Objects.requireNonNull(server.getLevel(net.minecraft.world.level.Level.NETHER)),profile);
+            remote.load(actor.copy());
+            ok(online.putIfAbsent(host.getUUID(),remote)==null,"empty role fixture");
             try{
+                ok(list.getPlayer(host.getUUID())==remote&&remote.serverLevel()!=w,"host online in another dimension");
                 buyer.getInventory().setItem(10,new ItemStack(Mint.coin(Wallet.SILVER),1));
-                ok(swap(buyer,book,c,keeper)==TradeStatus.OK,"host need not revisit the market to release the queue");
+                actor.putUUID("UUID",buyer.getUUID());NbtIo.writeCompressed(n,level);
+                clock.setGameTime(w.getGameTime()+1);
+                ok(swap(buyer,book,c,keeper)==TradeStatus.CHECKPOINT&&book.pending.size()==TradeBook.TAIL,
+                    "a matching trade number from another player cannot release the queue");
+                actor.putUUID("UUID",host.getUUID());NbtIo.writeCompressed(n,level);
+                var stamp=remote.getPersistentData().getCompound(net.minecraft.world.entity.player.Player.PERSISTED_NBT_TAG)
+                    .getCompound("DragonholdTrade");
+                long last=book.marker(host);stamp.putLong("Trade",last-1);
+                clock.setGameTime(w.getGameTime()+1);
+                ok(swap(buyer,book,c,keeper)==TradeStatus.CHECKPOINT&&book.pending.size()==TradeBook.TAIL,
+                    "disk ahead of online host");
+                stamp.putLong("Trade",last);
+                clock.setGameTime(w.getGameTime()+1);
+                ok(swap(buyer,book,c,keeper)==TradeStatus.OK&&book.pending.size()==1&&new Tray(buyer).total()==100,
+                    "guest checkout verifies online host against level.dat without a market visit");
                 players.save(buyer);ok(book.pending.isEmpty(),"LAN checkout after verified host save");
-            }finally{w.removePlayerImmediately(buyer,net.minecraft.world.entity.Entity.RemovalReason.DISCARDED);}
+            }finally{
+                online.remove(host.getUUID(),remote);
+                w.removePlayerImmediately(buyer,net.minecraft.world.entity.Entity.RemovalReason.DISCARDED);
+            }
+            System.out.println("CHECK LAN checkout guest->128 host receipts, wrong UUID refused, stale live marker refused, Nether host matched");
             System.out.println("CHECK LAN guest SaveToFile, offline 128 receipts, unchecked host 128 receipts via level.dat only");
         }finally{
             server.setSingleplayerProfile(prior);

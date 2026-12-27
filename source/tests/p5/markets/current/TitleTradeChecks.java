@@ -1,6 +1,10 @@
 package realm.kingdoms;
 
 import java.util.*;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.server.level.ServerLevel;
 import static realm.kingdoms.ForgeCheck.*;
 
@@ -98,7 +102,7 @@ final class TitleTradeChecks {
         System.out.println("CHECK inherited works use restricted grain and wood once and require real wool and iron");
         System.out.println("CHECK four shop licences before clock advance, prepaid return, actual desks, unopened tenants, recapture, stale quote and embargo");
     }
-    private static void missingHost(Court court,TradeBook book,boolean dead){
+    private static void missingHost(Court court,TradeBook book,boolean dead)throws Exception{
         var sim=court.watch.frontier.sim;
         var field=new Expanse.Town(5,true);field.id=sim.towns.size()+1;
         field.stage=field.made=4;field.surveyed=true;field.x=1500+256*field.id;field.z=500;field.name="Test post";
@@ -109,25 +113,63 @@ final class TitleTradeChecks {
         var item=MarketGoods.BY_ITEM.get("gold_ingot");var seller=stock.shops.get(a.site);var buyer=stock.shops.get(b.site);
         seller.goods.put(item.item(),20);int total=buyer.count(item.item())+20;
         long coins=copper(book);
-        var route=new TradeNetwork.Route(a,b,item,1,5,0,1,a.distance(b));
+        var route=new TradeNetwork.Route(a,b,item,2,5,0,1,a.distance(b));
         var trip=net.depart(stock,route,book.clock);ok(trip!=null,"dispatch to a frontier town");
         book.clock=trip.due;ok(net.advance(stock,trip,book.clock,true),"arrival");
         net.present(stock,trip,book.clock);
         var visit=net.visits.get(a.site);var original=a.merchant;
         ok(visit!=null&&!visit.returning&&original!=null,"arrived");
-        // State left by Caravans.casualty when a sale was still disputed.
-        if(dead)trip.health=0;
+        // Fork before checkout. The main case pays for one lot and closes the
+        // remainder. The other branch must not close an unresolved transaction.
+        var actor=JournalChecks.hero(court.world,950+field.id,BlockPos.ZERO);
+        actor.getInventory().setItem(10,new ItemStack(Mint.coin(Wallet.SILVER)));
+        var tray=new Tray(actor);
+        var line=Goods.get(b.origin,item.id(true));
+        var shelf=stock.quote(b.site,0,original,b.origin,line,book.clock,false,0);
+        int before=shelf.bin().left();
+        ok(before==2&&tray.buy(new ItemStack(Items.GOLD_INGOT),
+            item.lot(),7)==TradeStatus.OK,"part of consignment");
+        var receipt=new TradeBook.Receipt(book.next(),book.clock,b.site,0,b.owner,b.origin,line.id(),1,item.lot(),7,0,before,before-1);
+        var ticket=book.ticket(actor,tray,receipt,shelf,null,null,null);
+        ok(book.saveOrders(),"visit checkpoint");
+        var branch=book.file.resolveSibling("interrupted-visit-"+a.site+".dat");
+        java.nio.file.Files.copy(book.file,branch);
+        var held=new TradeBook(branch);var pending=held.network.visits.get(a.site);
+        ok(!held.failed&&pending!=null,"unpaid branch");
+        ok(book.exchange(actor,court,tray,ticket,()->TradeStatus.OK)==TradeStatus.OK,"settle one real lot");
+        long paid=buyer.cash;
+        var desk=stock.traders.get(original);
+        ok(desk.cash==7&&desk.count(item.item())==item.lot(),"cash and remainder waiting");
+        if(dead){trip.health=0;pending.trip.health=0;}
         field.occupier=dead?4:-1;
         ok(court.map.refresh()&&visit.returning&&(!dead||a.merchant==null),"visitor stranded after title change dead="+dead);
-        ok(copper(book)==coins&&seller.count(item.item())+buyer.count(item.item())==total,"one return of stock and money");
+        net.close(stock,visit,book.clock);
+        ok(copper(book)==coins+7&&buyer.cash==paid+7&&new Tray(actor).total()==93&&desk.cash==0&&desk.goods.isEmpty()&&
+            seller.count(item.item())+buyer.count(item.item())+actor.getInventory().countItem(Items.GOLD_INGOT)==total,
+            "one return of stock and money");
+        held.prepared=ticket;held.sequence=receipt.id();held.checkpoint.put(actor.getUUID(),0L);
+        MarketSupply.titles(court.map,held);
+        ok(!pending.returning&&held.network.towns.get(a.site).merchant.equals(original),"retain prepared sale");
+        held.prepared=null;held.frozen.add(actor.getUUID());held.disputed.put(actor.getUUID(),ticket);
+        MarketSupply.titles(court.map,held);
+        ok(!held.failed&&!pending.returning&&copper(held)==coins&&held.stock.traders.get(original).count(item.item())==trip.units,
+            "retain disputed stock and money");
+        court.world.removePlayerImmediately(actor,Entity.RemovalReason.DISCARDED);
         var copy=new TradeBook(court.world);
         ok(!copy.failed&&copy.network.visits.get(a.site).returning&&
             (!dead||copy.network.towns.get(a.site).merchant==null),"pending return survives restart");
         book.clock=visit.home;net.returnHome(stock,visit);
         if(dead){
+            // The preceding writer could have stored a dead UUID on the way home.
+            var past=copy.network;var oldSource=past.towns.get(a.site);oldSource.merchant=original;
+            var oldTrip=past.visits.get(a.site);copy.clock=oldTrip.home;
+            past.returnHome(copy.stock,oldTrip);
+            ok(oldSource.merchant==null&&past.depart(copy.stock,new TradeNetwork.Route(oldSource,past.towns.get(b.site),
+                item,1,5,0,1,a.distance(b)),copy.clock)!=null&&!original.equals(oldSource.merchant),"old dead return replaced");
             var repeat=net.depart(stock,route,book.clock);
             ok(repeat!=null&&a.merchant!=null&&!original.equals(a.merchant),"replace the dead factor");
         }
+        System.out.println("CHECK partial consignment, 7 copper paid once, prepared and disputed retained, dead="+dead);
         System.out.println("CHECK title closure, dead factor="+dead+" abandoned="+!dead+", stock and coins retained");
     }
     private static void checkOwners(TradeBook book,List<Human> keepers,int owner){
