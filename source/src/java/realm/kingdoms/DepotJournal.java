@@ -502,13 +502,10 @@ final class DepotJournal {
             !Commerce.market(f.world).book.current(p))return;
         try{
             var root=p.getServer().getWorldPath(LevelResource.ROOT);
-            boolean owner=Court.owner(p);
-            var player=owner?root.resolve("level.dat"):root.resolve("playerdata").resolve(p.getUUID()+".dat");
             var ledger=file.resolveSibling(Ledger.KEY+".dat");
-            if(!Files.isRegularFile(player)||!Files.isRegularFile(ledger))return;
-            var n=NbtIo.readCompressed(player.toFile());
-            if(owner)n=n.getCompound("Data").getCompound("Player");
-            if(!n.hasUUID("UUID")||!n.getUUID("UUID").equals(p.getUUID()))return;
+            if(!Files.isRegularFile(ledger))return;
+            var n=BookIO.savedPlayer(root,p.getUUID(),BookIO.integratedHost(p));
+            if(n==null)return;
             long id=stamp(n.getCompound("ForgeData").getCompound(Player.PERSISTED_NBT_TAG));
             if(id<=0||id!=heads.get(p.getUUID())||id!=stamp(data(p)))return;
             var world=NbtIo.readCompressed(ledger.toFile()).getCompound("data");

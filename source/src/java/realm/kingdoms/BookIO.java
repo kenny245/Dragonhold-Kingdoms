@@ -9,10 +9,12 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.*;
 import java.security.*;
 import java.util.HexFormat;
+import java.util.UUID;
 import java.util.function.*;
 import java.util.zip.GZIPInputStream;
 import net.minecraft.nbt.*;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.saveddata.SavedData;
 import net.minecraft.world.level.storage.*;
 
@@ -20,6 +22,19 @@ import net.minecraft.world.level.storage.*;
  * permits a new register. A null result means that this session cannot use it. */
 final class BookIO {
     private BookIO(){}
+
+    // Holding the crown never changes the file Minecraft restores on next login.
+    static boolean integratedHost(ServerPlayer p){
+        var server=p.getServer();
+        return server!=null&&!server.isDedicatedServer()&&server.isSingleplayerOwner(p.getGameProfile());
+    }
+    static CompoundTag savedPlayer(Path root,UUID id,boolean host)throws IOException{
+        Path file=host?root.resolve("level.dat"):root.resolve("playerdata").resolve(id+".dat");
+        if(!Files.isRegularFile(file,LinkOption.NOFOLLOW_LINKS))return null;
+        CompoundTag saved=NbtIo.readCompressed(file.toFile());
+        if(host)saved=saved.getCompound("Data").getCompound("Player");
+        return saved.hasUUID("UUID")&&id.equals(saved.getUUID("UUID"))?saved:null;
+    }
 
     // The ordinary Gson tree reader truncates fractional numbers, wraps large
     // integers and accepts strings as booleans. Enforce storage types before

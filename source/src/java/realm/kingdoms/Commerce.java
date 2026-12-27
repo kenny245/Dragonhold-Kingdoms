@@ -81,7 +81,7 @@ final class Commerce {
         bus.addListener(EventPriority.NORMAL,false,PlayerEvent.PlayerChangedDimensionEvent.class,Commerce::close);
         bus.addListener(EventPriority.NORMAL,false,PlayerEvent.Clone.class,Commerce::close);
         bus.addListener(EventPriority.NORMAL,false,PlayerEvent.SaveToFile.class,e->{
-            if(e.getEntity() instanceof ServerPlayer p&&!Court.owner(p)){
+            if(e.getEntity() instanceof ServerPlayer p&&!BookIO.integratedHost(p)){
                 var f=Watch.border(p.serverLevel());
                 if(f!=null)f.deposits.pin(p);
             }
@@ -90,7 +90,7 @@ final class Commerce {
             if(e.getLevel() instanceof ServerLevel world){
                 PrivateTrade.saved(world);
                 var f=Watch.border(world);
-                if(f!=null)for(var player:world.players())if(Court.owner(player))f.deposits.pin(player);
+                if(f!=null)for(var player:world.players())if(BookIO.integratedHost(player))f.deposits.pin(player);
             }
             if(current!=null&&current.world==e.getLevel()){current.book.saveOrders();current.saved=true;}
         });

@@ -18,10 +18,13 @@ def run_forge_checks(with_ice=False):
             target = ROOT / 'tests/TestTarget.java'
         quiet.compile_to([target], out / 'launch', libs)
         quiet.pack(out / 'launch', quiet.QA / 'tests.jar', True)
-        quiet.compile_to(sorted(Path(__file__).with_name('crowns').glob('*.java')), out / 'suite', [dev] + libs)
+        cases = sorted(Path(__file__).with_name('crowns').glob('*.java'))
+        quiet.compile_to([*cases, ROOT/'tests/forge/FixtureHost.java'], out / 'suite', [dev] + libs)
         quiet.pack(out / 'suite', quiet.QA / 'suite.jar')
         quiet.remap(quiet.QA / 'suite.jar', quiet.QA / 'suite-srg.jar', 'named', 'srg',
                     quiet.CACHE / 'official.jar', quiet.CACHE / 'forge.jar', dev)
+        # Only the role fixture gets a modified test-only Mixin manifest.
+        quiet.launch(False, 'crownAuthority')
         modes = [False, True] if with_ice else [False]
         for ice in modes:
             quiet.launch(ice, 'sovereignty')

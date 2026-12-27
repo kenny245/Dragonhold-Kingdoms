@@ -257,11 +257,8 @@ public final class Accession {
             var bag=p.getInventory().save(new ListTag());
             server.saveEverything(true,true,false);
             var root=BookIO.directory(world).getParent();
-            boolean host=server.isSingleplayerOwner(p.getGameProfile());
-            var path=host?root.resolve("level.dat"):root.resolve("playerdata").resolve(p.getUUID()+".dat");
-            var saved=NbtIo.readCompressed(path.toFile());
-            if(host)saved=saved.getCompound("Data").getCompound("Player");
-            return verifies(saved,p.getUUID(),charter,bag);
+            var saved=BookIO.savedPlayer(root,p.getUUID(),BookIO.integratedHost(p));
+            return saved!=null&&verifies(saved,p.getUUID(),charter,bag);
         }catch(IOException|RuntimeException failure){
             com.mojang.logging.LogUtils.getLogger().error("Failed to commit the starting supplies",failure);
             return false;

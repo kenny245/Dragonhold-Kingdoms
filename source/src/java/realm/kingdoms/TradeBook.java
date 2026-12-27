@@ -357,13 +357,9 @@ final class TradeBook {
         var id=player.getUUID();
         if(!checked.contains(id)||frozen.contains(id)||head(id)==checkpoint.getOrDefault(id,0L))return;
         Path root=player.getServer().getWorldPath(LevelResource.ROOT);
-        boolean owner=Court.owner(player);
-        Path path=owner?root.resolve("level.dat"):root.resolve("playerdata").resolve(id+".dat");
         try{
-            if(!Files.isRegularFile(path,LinkOption.NOFOLLOW_LINKS))return;
-            CompoundTag tag=NbtIo.readCompressed(path.toFile());
-            if(owner)tag=tag.getCompound("Data").getCompound("Player");
-            if(!tag.hasUUID("UUID")||!id.equals(tag.getUUID("UUID")))return;
+            var tag=BookIO.savedPlayer(root,id,BookIO.integratedHost(player));
+            if(tag==null)return;
             long saved=marker(tag.getCompound("ForgeData").getCompound(Player.PERSISTED_NBT_TAG));
             if(saved!=head(id)||saved!=marker(player))return;
             if(pending.stream().anyMatch(t->t.player.equals(id)&&t.relief!=null)){
