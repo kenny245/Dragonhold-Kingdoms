@@ -529,14 +529,19 @@ final class Warehouse {
     // Older writers did not mark all branches. A second address at the
     // same site, or behind a never-displaced principal, cannot have been
     // principal. A possible former principal without proof stays restricted.
-    void identifyLegacy(Expanse m){
+    void identifyLegacy(Expanse m,Expanse.Realm r){
         if(inherited)return;
         boolean stable=false;
         var sites=new HashSet<Integer>();
         for(var b:bays)if(!b.broken&&!b.branch){
             if(b.seized&&(stable||sites.contains(b.site)))b.branch=true;
             sites.add(b.site);
-            if(Expanse.permanent(b.site)&&m.titleSeals[b.site]==0&&!m.titles.containsKey(b.site))stable=true;
+            if(!Expanse.permanent(b.site)||m.titles.containsKey(b.site))continue;
+            int changes=m.titleSeals[b.site];
+            // v29 incremented the seat seal just before dissolving the court.
+            // A single, terminal loss left no intervening watch for a village
+            // behind that seat to assume the national account.
+            if(changes==0||changes==1&&b.site==m.capital(r.id)&&r.extinct>0&&r.extinct==r.capitalLost)stable=true;
         }
     }
     // Before the handover the principal's base balance was computed from

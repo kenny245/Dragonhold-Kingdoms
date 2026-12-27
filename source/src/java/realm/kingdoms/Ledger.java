@@ -388,7 +388,7 @@ final class Ledger extends SavedData {
         }
         var next=stock.primary();
         if(next!=null&&next!=main)for(int i=Warehouse.BREAD;i<=Warehouse.ROCK;i++)next.bins[i]=0;
-        for(int h=1;h<8;h++)sim.realms[h].warehouse.identifyLegacy(sim);
+        for(int h=1;h<8;h++)sim.realms[h].warehouse.identifyLegacy(sim,sim.realms[h]);
         sim.finishCustody();
         // A live kingdom may spend its stock normally after the migration.
         // No replay evidence may survive to a later war.

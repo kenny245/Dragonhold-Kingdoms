@@ -224,6 +224,28 @@ final class CustodyChecks {
             stock.at(r,branch,WOOD)==13,"no second endowment after further changes");
         reopen(l);
     }
+    private static void sealedOffices(){
+        for(int prior=0;prior<3;prior++){
+            var l=new Ledger();var m=l.sim;var r=m.realms[1];var stock=r.warehouse;
+            var city=stock.add(3,HOME.asLong());var local=stock.add(4,MARKET.asLong());
+            ok(stock.put(r,local,BREAD,120,"delivered")==120,"explicit local food");
+            if(prior==1)ok(m.transfer(4,1,0),"lost the village first");
+            ok(m.diplomacy.declare(m,m.diplomacy.preview(m,1))==Diplomacy.Result.OK&&m.captureCapital(1)&&m.dead(1),"terminal loss");
+            // Mirror the old writer: both bays were sealed and neither was
+            // labelled a branch. The principal held the national remainder.
+            m.edition=29;stock.inherited=false;
+            city.branch=local.branch=false;city.seized=local.seized=true;
+            for(int k=BREAD;k<=ROCK;k++)city.bins[k]=r.physical(k)-local.bins[k];
+            r.secure();
+            if(prior==2)m.titleSeals[3]=3; // no proof which bay held the remainder
+            ok(r.grain==0&&city.raw(BREAD)==80&&local.raw(BREAD)==120,"old sealed balance");
+            var restored=reopen(reopen(l)).sim.realms[1];var bays=restored.warehouse;
+            int known=prior==2?0:120;
+            ok(bays.available(restored,bays.find(MARKET.asLong()),BREAD)==known&&
+                bays.civil(restored,BREAD)==200-known&&restored.physical(BREAD)==200,"legacy attribution "+prior);
+        }
+        System.out.println("CHECK v29 sealed pair: 120 local and 80 civil, ambiguous principal restricted, reload stable");
+    }
     private static void replayAddresses(Watch watch,ServerLevel w){
         var ledger=new Ledger();var f=new Frontier(watch,w,ledger);
         var m=f.sim;var r=m.realms[1];
@@ -245,7 +267,7 @@ final class CustodyChecks {
         System.out.println("CHECK v28 receipts use old offices only during replay, v29 and current enforce titles");
     }
     static void run(ServerLevel w)throws Exception{
-        estate();relief(w);
+        sealedOffices();estate();relief(w);
         orderOfDiscovery();operations();loneBay();outstanding();convoy(false);convoy(true);
         var ctor=Watch.class.getDeclaredConstructor(ServerLevel.class);ctor.setAccessible(true);
         var watch=ctor.newInstance(w);
