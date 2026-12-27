@@ -5,7 +5,8 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.core.*;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.DoorBlock;
+import net.minecraft.world.level.block.*;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.RenderNameTagEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
@@ -107,13 +108,20 @@ public final class ShopTrail {
             return;
         }
     }
+    static boolean walkableFloor(BlockState floor,net.minecraft.world.level.BlockGetter level,BlockPos at){
+        return floor.is(Blocks.DIRT_PATH)||floor.getBlock() instanceof SlabBlock||floor.getBlock() instanceof StairBlock||
+            floor.isFaceSturdy(level,at,Direction.UP);
+    }
+    static boolean door(BlockState state){
+        return state.getBlock() instanceof DoorBlock d&&(d.isOpen(state)||d.type().canOpenByHand());
+    }
     private static boolean free(Level level,BlockPos p){
         if(!level.hasChunkAt(p))return false;
         var floor=level.getBlockState(p.below());
-        if(!floor.isFaceSturdy(level,p.below(),Direction.UP))return false;
+        if(!walkableFloor(floor,level,p.below()))return false;
         for(int y=0;y<2;y++){
             var q=p.above(y);var b=level.getBlockState(q);
-            if(!b.getFluidState().isEmpty()||!b.getCollisionShape(level,q).isEmpty()&&!(b.getBlock() instanceof DoorBlock))return false;
+            if(!b.getFluidState().isEmpty()||!b.getCollisionShape(level,q).isEmpty()&&!door(b))return false;
         }
         return true;
     }

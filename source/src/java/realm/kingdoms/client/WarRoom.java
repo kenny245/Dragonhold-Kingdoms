@@ -208,7 +208,7 @@ public final class WarRoom extends AtlasCanvas {
             detail=words("nerve",m.training(),m.resolve())+(m.rallied()?"   ·   "+words("rallied"):"");
             if(m.refusal()!=Army.State.READY)detail+="   ·   "+words("declined",m.refusalResolve(),words("state."+m.refusal()));
         }
-        text(g,words("strategy",roll.strategic(),page.turn())+"   ·   "+detail,18,263,483,MUTE);
+        text(g,words("strategic_roll",roll.strategic(),page.turn())+"   ·   "+detail,18,263,483,MUTE);
     }
     @Override public boolean mouseClicked(double x,double y,int button){
         if(button>1&&Compass.key!=null&&Compass.key.matchesMouse(button)){onClose();return true;}

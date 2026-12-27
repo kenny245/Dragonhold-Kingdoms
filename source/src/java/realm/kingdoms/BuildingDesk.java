@@ -199,7 +199,7 @@ final class BuildingDesk {
         return new Page(q.id(),token,q.action(),result,problem,signed,d,o==null?conflict:o.id,allowed?Math.max(0,scope(q,o)):0,previous,next,
             count,o==null?Phase.DRAFT:o.phase,hold,o!=null&&o.paused,o==null?0:o.priority,o==null?0:o.cursor,
             d.kind().town()?0:(o==null?d.plan():o.plan()).parts.size(),o==null?0:o.crew.size(),o==null?0:o.wood,o==null?0:o.stone,
-            allowed?r.wood:0,allowed?r.stone:0,allowed?r.held(2):0,allowed?r.held(3):0,active,blocked,
+            allowed?r.grain:0,allowed?r.wood:0,allowed?r.stone:0,allowed?r.held(2):0,allowed?r.held(3):0,active,blocked,
             o!=null&&o.from!=0?BlockPos.of(o.from):depot==null?BlockPos.ZERO:depot,
             area==null?2:area.mode|(area.mask<<2),area==null?0:area.balance,
             area==null?BlockPos.ZERO:area.center(),area==null?OK:area.hold,

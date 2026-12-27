@@ -120,7 +120,7 @@ public final class Chronicle {
         },Optional.of(NetworkDirection.PLAY_TO_CLIENT));
         BUS.registerMessage(5,Accession.Invite.class,Chronicle::writeInvite,Chronicle::invitation,(p,ctx)->{
             var net=ctx.get();
-            net.enqueueWork(()->{if(net.getNetworkManager().isConnected())Accession.invitation=p;});
+            net.enqueueWork(()->{if(net.getNetworkManager().isConnected())Accession.receive(p);});
             net.setPacketHandled(true);
         },Optional.of(NetworkDirection.PLAY_TO_CLIENT));
         BUS.registerMessage(6,Accession.Choice.class,(p,b)->{

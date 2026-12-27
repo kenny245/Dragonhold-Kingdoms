@@ -205,7 +205,7 @@
   "dragonkingdoms.army.waypoint": "Via %s",
   "dragonkingdoms.army.travel": "%s watches one way, before detours",
   "dragonkingdoms.army.costs": "Standing kit, no extra pay",
-  "dragonkingdoms.army.strategy": "Realm strength %s · Turn %s",
+  "dragonkingdoms.army.strategy": "Radius %s   Retreat below %s%% fit",
   "dragonkingdoms.army.choose": "Companies, leader and orders",
   "dragonkingdoms.army.muster": "Depart %s   Remain %s",
   "dragonkingdoms.army.estimate": "Bread required %s   Available %s",
@@ -2044,10 +2044,13 @@
   "dragonkingdoms.talk.directions": "Ask for directions",
   "dragonkingdoms.talk.my_shop": "Looking to trade? I can show you my wares.",
   "dragonkingdoms.talk.local_shop": "If you want to trade, %s is close by.",
-  "dragonkingdoms.realm.physical": "Stores   Food %s   Wood %s   Stone %s",
+  "dragonkingdoms.realm.physical": "Available   Food %s   Wood %s   Stone %s",
   "dragonkingdoms.realm.first_day": "First day in progress",
   "dragonkingdoms.mail.reserve_gap": "Short %s food, %s wood, %s stone. Expansion and upgrades resume after recovery.",
   "dragonkingdoms.realm.pending_tab": "Pending",
   "dragonkingdoms.realm.settled": "No outstanding depot orders.",
-  "dragonkingdoms.realm.settlement_tip": "Depot orders settle after confirmed handover. Purchase funds are held. Sale proceeds become available on receipt."
+  "dragonkingdoms.realm.settlement_tip": "Depot orders settle after confirmed handover. Purchase funds are held. Sale proceeds become available on receipt.",
+  "dragonkingdoms.status.found_disabled": "Saving is disabled. Enable world saves to receive your supplies.",
+  "dragonkingdoms.status.found_damaged": "The charter is unreadable. Simulation paused. Restore a complete matching backup.",
+  "dragonkingdoms.army.strategic_roll": "Realm strength %s · Turn %s"
 }

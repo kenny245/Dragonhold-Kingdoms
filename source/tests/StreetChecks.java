@@ -3,6 +3,7 @@ package realm.kingdoms.client;
 import net.minecraft.SharedConstants;
 import net.minecraft.server.Bootstrap;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.block.Blocks;
 import realm.kingdoms.Site;
 import realm.kingdoms.ShopGuide;
 import realm.kingdoms.StreetGuide;
@@ -147,6 +148,12 @@ public final class StreetChecks {
         convoys++;
     }
     static void nearest(){
+        var air=net.minecraft.world.level.EmptyBlockGetter.INSTANCE;
+        for(var block:List.of(Blocks.DIRT_PATH,Blocks.OAK_SLAB,Blocks.STONE_STAIRS,Blocks.SANDSTONE))
+            check(ShopTrail.walkableFloor(block.defaultBlockState(),air,BlockPos.ZERO),"walkable "+block);
+        check(!ShopTrail.walkableFloor(Blocks.AIR.defaultBlockState(),air,BlockPos.ZERO),"no airborne detour");
+        check(!ShopTrail.door(Blocks.IRON_DOOR.defaultBlockState())&&ShopTrail.door(Blocks.OAK_DOOR.defaultBlockState()),
+            "closed iron doors are not walking routes");
         // Tide palace and the public market share one district. The public
         // list starts with the market but the royal workshop is much nearer.
         for(int turn=0;turn<4;turn++){
@@ -157,7 +164,7 @@ public final class StreetChecks {
             check(closest.profile().equals("royal"),"closest workshop in four rotations");
             var market=map.stops.stream().filter(p->p.profile().equals("market")).findFirst().orElseThrow();
             var prices=new ShopGuide(city.key(),List.of(
-                new ShopGuide.Entry(closest.block(),closest.feet(),ShopGuide.State.RESTING,"keeper",1,closest.feet()),
+                new ShopGuide.Entry(closest.block(),closest.feet(),ShopGuide.State.RESTING,"",-1,null),
                 new ShopGuide.Entry(market.block(),market.feet(),ShopGuide.State.OPEN,"fish",2,market.feet())),null);
             check(map.stops.get(map.nearestCounter(start,prices)).equals(market),"prefer awake over sleeping");
             check(StreetGuide.entrance(city,market)!=null,"door");

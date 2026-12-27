@@ -119,6 +119,11 @@ final class MilitaryDesk {
         for(var g:army.roll.values()){
             if(!g.detached()){
                 if(available(army,g,f.field.eligibility(actor,g,false,false)))free++;
+            }else if(g.mission!=0){
+                var expedition=army.mission(g.mission);
+                if(expedition!=null&&expedition.stage==Expedition.Stage.HOMEBOUND)returning++;
+                else if(expedition!=null&&expedition.stage==Expedition.Stage.STATION)holding++;
+                else other++;
             }else if(g.state==RETURNING||g.order!=null&&g.order.task==Task.RELEASE)returning++;
             else if(g.order!=null&&g.order.task==Task.HOLD&&g.state==ARRIVED)holding++;
             else other++;

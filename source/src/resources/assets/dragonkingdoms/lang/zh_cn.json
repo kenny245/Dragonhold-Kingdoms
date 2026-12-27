@@ -205,7 +205,7 @@
   "dragonkingdoms.army.waypoint": "途经 %s",
   "dragonkingdoms.army.travel": "预计单程 %s 轮 · 未计绕路",
   "dragonkingdoms.army.costs": "自带现役装备，无额外军费",
-  "dragonkingdoms.army.strategy": "战略兵员 %s · 第 %s 轮",
+  "dragonkingdoms.army.strategy": "警戒 %s 格 · 可战低于 %s%% 时撤回",
   "dragonkingdoms.army.choose": "调整编队、将领与授权",
   "dragonkingdoms.army.muster": "出征 %s 人 · 本地留守 %s 人",
   "dragonkingdoms.army.estimate": "需领面包 %s 份 · 仓内可用 %s",
@@ -2044,10 +2044,13 @@
   "dragonkingdoms.talk.directions": "问路，找附近商铺",
   "dragonkingdoms.talk.my_shop": "要买卖吗？现在就能看我的货单。",
   "dragonkingdoms.talk.local_shop": "想做买卖的话，%s就在附近。",
-  "dragonkingdoms.realm.physical": "实物库存　粮 %s　木 %s　石 %s",
+  "dragonkingdoms.realm.physical": "可用物资　粮 %s　木 %s　石 %s",
   "dragonkingdoms.realm.first_day": "首日尚未结算",
   "dragonkingdoms.mail.reserve_gap": "还需补粮 %s、木 %s、石 %s。自动拓境和高阶建设暂缓，储备恢复后复工。",
   "dragonkingdoms.realm.pending_tab": "待结订单",
   "dragonkingdoms.realm.settled": "当前没有待结的公仓订单。",
-  "dragonkingdoms.realm.settlement_tip": "公仓与商行确认交货后才结算。采购款已从钱箱暂扣，售货款到账后才可取。"
+  "dragonkingdoms.realm.settlement_tip": "公仓与商行确认交货后才结算。采购款已从钱箱暂扣，售货款到账后才可取。",
+  "dragonkingdoms.status.found_disabled": "服务器已暂停存档。恢复保存后才能领取开局物资。",
+  "dragonkingdoms.status.found_damaged": "建国记录损坏，王国模拟已暂停。请恢复同一备份中的完整世界。",
+  "dragonkingdoms.army.strategic_roll": "战略兵员 %s · 第 %s 轮"
 }

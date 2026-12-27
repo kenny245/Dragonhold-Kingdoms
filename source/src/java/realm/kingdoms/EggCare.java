@@ -42,7 +42,7 @@ public enum EggCare {
         catch(IllegalArgumentException malformed){return null;}
     }
     static void placed(EntityJoinLevelEvent event){
-        if(event.loadedFromDisk()||!(event.getLevel() instanceof ServerLevel world))return;
+        if(event.isCanceled()||event.loadedFromDisk()||!(event.getLevel() instanceof ServerLevel world))return;
         var egg=event.getEntity();
         var id=ForgeRegistries.ENTITY_TYPES.getKey(egg.getType());
         if(id==null||!id.getPath().equals("dragon_egg")||!id.getNamespace().equals("iceandfire")||

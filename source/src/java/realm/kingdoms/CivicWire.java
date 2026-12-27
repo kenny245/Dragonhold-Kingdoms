@@ -163,8 +163,8 @@ public final class CivicWire {
             var r=f.sim.realms[0];
             grain=r.held(1);wood=r.held(2);stone=r.held(3);
             if(q.book==Book.PAYMENTS){
-                var book=Commerce.existing(f.world);
-                if(book!=null&&!book.failed)for(var d:book.network.docks.values()){
+                var book=Commerce.market(f.world).book;
+                if(!book.failed)for(var d:book.network.docks.values()){
                     if(d.owner()!=0)continue;
                     if(total++<begin||rows.size()>=SIZE)continue;
                     var product=MarketGoods.BY_SLOT.get(d.slot());

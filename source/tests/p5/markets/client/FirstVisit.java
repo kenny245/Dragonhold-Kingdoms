@@ -32,7 +32,9 @@ public final class FirstVisit {
     private static int phase,ticks,ready,frames,submitted,stuck;
     private static long ticket;
     private static volatile long started,serverLast,longest;
-    private static boolean ended,confirmed,reloaded,interrupted;
+    private static boolean ended,confirmed,reloaded,interrupted,resumed;
+    private static MilitaryWire.Strength overview;
+    private static int overviewTurn;
     private static final boolean INTERRUPT=Boolean.getBoolean("dk.interrupt");
     private static Vec3 last;
     private static double walked;
@@ -121,7 +123,8 @@ public final class FirstVisit {
             var flow=page.flow();
             if(phase==30){
                 info("accounts turn="+flow.turn()+" cash="+flow.cash()+" budget="+flow.budget()+" "+flow.strength());
-                require(flow.strength().available()+flow.strength().busy()+flow.strength().unavailable()==flow.strength().total(),"double counted");
+                overview=flow.strength();overviewTurn=flow.turn();
+                require(overview.total()>0&&overview.strategic()==Chronicle.current.realms[0].men,"national strength");
                 shot("court");key(53);next(31);return;
             }
             if(phase==31){press(241,59);next(32);return;}
@@ -136,6 +139,9 @@ public final class FirstVisit {
         }
         if(phase==34&&ticks>18&&mc.screen instanceof WarRoom room&&field(room,"page") instanceof MilitaryWire.Page page){
             info("military turn="+page.turn()+" "+page.strength());shot("strength");
+            require(page.turn()==overviewTurn&&page.strength().equals(overview),"civic and military totals disagree");
+            require(COPY||page.groups().stream().mapToInt(MilitaryWire.Squad::available).sum()==page.strength().available(),
+                "ready squads in fixture");
             if(HATCH&&!COPY){mc.setScreen(null);next(35);}else finish(true);
         }
     }
@@ -247,11 +253,14 @@ public final class FirstVisit {
                     if(INTERRUPT&&!interrupted&&Accession.invitation!=null&&Accession.invitation.locked()){
                         require(coins()==0&&count(Accession.egg(2))==0,"interrupt before any supplies");
                         info("leaving after signature, before landing");
-                        interrupted=true;started=0;serverLast=0;longest=0;submitted=245;
+                        interrupted=true;started=0;serverLast=0;longest=0;submitted=219;
                         mc.level.disconnect();mc.clearLevel();mc.setScreen(new TitleScreen());next(12);return;
                     }
                     if(interrupted&&started==0){
                         require(Accession.invitation!=null&&Accession.invitation.locked(),"unsigned replay after leaving");
+                        var offer=Accession.invitation;
+                        require(offer.signed().house==5&&offer.signed().egg==2&&offer.signed().government==1,"reloaded terms");
+                        ticket=offer.ticket();Accession.check(ticket);resumed=true;
                         started=System.nanoTime();
                     }
                     if(submitted==241)shot("arrival");
@@ -262,11 +271,9 @@ public final class FirstVisit {
                 return;
             }
             if(phase==1&&!COPY&&(started>0||interrupted)&&Accession.invitation==null&&mc.screen==null&&Chronicle.current!=null){
-                require(!INTERRUPT||interrupted,"could not leave after signing");
-                if(!INTERRUPT){
-                    info("arrival ms="+(System.nanoTime()-started)/1_000_000+" largest gap between server ticks ms="+longest/1_000_000);
-                    require(longest>0&&longest<2_000_000_000L,"blocking coronation");
-                }
+                require(!INTERRUPT||interrupted&&resumed,"no verified signed resume");
+                info("arrival ms="+(System.nanoTime()-started)/1_000_000+" largest gap between server ticks ms="+longest/1_000_000);
+                require(longest>0&&longest<2_000_000_000L,"blocking coronation");
                 started=0;
                 confirmed=true;next(10);return;
             }

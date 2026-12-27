@@ -57,7 +57,7 @@ print('PASS market points, caravan roles and codex version in both languages')
 # Crown GUI: dynamic translation keys must agree in names and placeholders.
 locales=[json.loads((ROOT/'src/resources/assets/dragonkingdoms/lang'/(loc+'.json')).read_text(encoding='utf8'))
          for loc in ('zh_cn','en_us')]
-prefixes=tuple('dragonkingdoms.'+p for p in ('founding.','rule.','founded','atlas.motto.','frontier.emigrant','status.','border.','siege.','forces.','aerie.','war_alarm.','army.kind.STANDARD','frontier.news','egg.','atlas.shop.','realm.','talk.','army.','works.reason.','codex.c1.','codex.c5.'))
+prefixes=tuple('dragonkingdoms.'+p for p in ('founding.','rule.','founded','atlas.motto.','frontier.emigrant','status.','border.','siege.','forces.','aerie.','war_alarm.','army.kind.STANDARD','frontier.news','egg.','atlas.shop.','realm.','talk.','army.','works.reason.','works.camp.','mail.','market.local_welcome','codex.c3.','codex.c1.','codex.c5.'))
 keys=[{k for k in loc if k.startswith(prefixes)} for loc in locales]
 for locale in locales:
     for k in ('entity.dragonkingdoms.dragon_knight','entity.dragonkingdoms.guardian_dragon'):
@@ -105,3 +105,16 @@ for filename,enum,stem in [('ShopGuide','State','atlas.shop.'),('Works','Reason'
         key='dragonkingdoms.'+stem+name.strip().lower()
         assert key in keys[0],key
 print('PASS all shop and plot result labels')
+
+for locale in locales:
+    assert '%%' in locale['dragonkingdoms.army.strategy']
+    assert '%%' not in locale['dragonkingdoms.army.strategic_roll']
+assert (client/'SandTable.java').read_text('utf8').count('words("strategy",radius,retreat)')==2
+assert 'words("strategic_roll",roll.strategic(),page.turn())' in (client/'WarRoom.java').read_text('utf8')
+
+# Dynamic keys and translatable arguments also need the right slot count.
+for key,argc in {'market.local_welcome':2,'mail.reserve_gap':3,'army.obstruction':6,'army.roll':4,
+                 'army.strategy':2,'army.strategic_roll':2,'works.camp.short':3,'realm.muster':4,
+                 'realm.accounts':2,'realm.physical':3,'egg.duration':1,'talk.local_shop':1}.items():
+    for locale in locales:
+        assert len(slots(locale['dragonkingdoms.'+key]))==argc,key

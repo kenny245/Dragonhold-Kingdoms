@@ -76,7 +76,8 @@ public final class Watch {
     private static final class Traveller {
         int welcome=2,delay=11,serial=0;
         int area=-1,authority=-1,posts=-1;
-        long shopUpdate;
+        long shopUpdate,trackingUntil;
+        BlockPos tracking;
         boolean offered,legacy;
         String condition="";
     }
@@ -197,7 +198,7 @@ public final class Watch {
         if(level==null||server.getPlayerList().getPlayers().isEmpty()&&live==null)return;
         if(Accession.waiting(level))return;
         if(live==null||live.world!=level)live=new Watch(level);
-        if(Accession.arrive(live))return;
+        if(Accession.arrive(live)&&server.getPlayerList().getPlayerCount()==1)return;
         if(live.court==null){
             if(server.getTickCount()%20==0)live.dispatch();
             return;
@@ -382,6 +383,10 @@ public final class Watch {
             }
         }
     }
+    void trackMerchant(ServerPlayer p,BlockPos desk){
+        var t=players.get(p.getUUID());
+        if(t!=null){t.tracking=desk.immutable();t.trackingUntil=world.getGameTime()+1200;}
+    }
     private void notify(ServerPlayer p,long now){
         var t=players.computeIfAbsent(p.getUUID(),k->new Traveller());
         if(t.welcome>0&&--t.welcome==0){
@@ -463,8 +468,13 @@ public final class Watch {
                 if(!p.isSpectator())p.displayClientMessage(label.withStyle(s->s.withColor(TextColor.fromRgb(c.contrast()))),true);
             }
             if(t.area!=area||now>=t.shopUpdate){
-                var guide=ShopGuide.nearby(this,a,p,null);
-                if(guide!=null)guide.send(p);
+                if(now>=t.trackingUntil||t.area!=area)t.tracking=null;
+                var guide=ShopGuide.nearby(this,a,p,t.tracking,false);
+                if(guide!=null){
+                    var target=guide.at(t.tracking);
+                    if(target==null||!target.available())t.tracking=null;
+                    guide.send(p);
+                }
                 t.shopUpdate=now+40;
             }
             t.condition=notice;

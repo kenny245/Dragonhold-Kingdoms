@@ -81,9 +81,23 @@ public final class ExpansionCodecChecks {
             var guide=new ShopGuide(15,List.of(new ShopGuide.Entry(at,at.north(),ShopGuide.State.AWAY,
                 "店主",200,at.east(31)),new ShopGuide.Entry(at.west(6),at.west(7),ShopGuide.State.VACANT,"",-1,null)),at);
             guide.write(b);same(guide,ShopGuide.read(b),b);
+            for(var why:List.of(ShopGuide.State.ALARM,ShopGuide.State.RESTRICTED,ShopGuide.State.RESTING)){
+                try{new ShopGuide.Entry(at,at,why,"hidden",4,at);throw new AssertionError("restricted location sent");}
+                catch(IllegalArgumentException expected){}
+            }
+            var denied=new Accession.Invite(101,true,255,StatusNote.Code.FOUND_NO_ROOM,null);
+            Accession.receive(denied);Accession.receive(new Accession.Invite(101,true,255,StatusNote.Code.NONE,null));
+            if(Accession.invitation!=denied)throw new AssertionError("heartbeat cleared denial before inventory");
+            Accession.invitation=null;
+            var camp=new BuildingWire.Page(66,0,BuildingWire.Action.PREVIEW,Works.Reason.SUPPLIES,at,false,
+                new Works.Draft(Works.Kind.FARM,23,73,41,0,1,48,0),0,0,0,0,0,Works.Phase.DRAFT,Works.Reason.OK,
+                false,0,0,0,0,0,0,44,31,12,0,0,0,0,at,0,0,at,Works.Reason.OK,0);
+            camp.write(b);same(camp,BuildingWire.Page.read(b),b);
             var strength=new MilitaryWire.Strength(15,5,2,2,1,0);
             var flow=new CivicWire.Flow(1,2,3,4,1024,25,7,1,0,5,31,42,true,9,5,strength);
-            var accounts=new CivicWire.Page(123,true,0,0,0,1,2,3,9,1,flow,List.of());
+            var payments=List.of(new CivicWire.Row("#7","block.minecraft.sand",at,-1,0,0,15,8,9,48),
+                new CivicWire.Row("#9","item.minecraft.bread",at.east(9),-1,0,0,16,-3,5,1));
+            var accounts=new CivicWire.Page(123,true,2,0,0,1,2,3,9,1,flow,payments);
             accounts.write(b);same(accounts,CivicWire.Page.read(b),b);
             if(strength.unavailable()!=0||strength.busy()!=3)throw new AssertionError("overlapping guards");
             try{

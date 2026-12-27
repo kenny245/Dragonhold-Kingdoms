@@ -106,48 +106,55 @@ public final class Counters {
     static BlockPos servicePoint(Watch w,Site site,CityPlan.Point mark){
         var stand=mark.feet(site);
         if(standReady(w,stand))return stand;
-        if(MarketLife.outdoor(mark)||!Watch.loaded(w.world,stand,0)||
-            !w.world.getBlockState(stand).is(Mint.GRANARY.get()))return null;
+        var chunk=w.world.getChunkSource().getChunkNow(stand.getX()>>4,stand.getZ()>>4);
+        return chunk==null?null:depotSide(w,site,mark,chunk);
+    }
+    static BlockPos depotSide(Watch w,Site site,CityPlan.Point mark,net.minecraft.world.level.chunk.LevelChunk chunk){
+        var stand=mark.feet(site);
+        if(MarketLife.outdoor(mark)||!chunk.getBlockState(stand).is(Mint.GRANARY.get()))return null;
         var bay=Granary.at(w.frontier,stand);
         if(bay==null||bay.bay().site!=site.key())return null;
         var desk=mark.block(site);
         for(var d:net.minecraft.core.Direction.Plane.HORIZONTAL){
             var side=desk.relative(d);
-            if(Watch.loaded(w.world,side,1)&&Watch.clear(w.world,side))return side;
+            if(chunk.getPos().equals(new net.minecraft.world.level.ChunkPos(side))){
+                if(Watch.clear(chunk,side))return side;
+            }else if(Watch.loaded(w.world,side,0)&&Watch.clear(w.world,side))return side;
         }
         return null;
     }
-    static ShopGuide.Entry describe(Watch w,Site site,CityPlan plan,CityPlan.Point mark,ServerPlayer viewer){
+    static ShopGuide.Entry describe(Watch w,Site site,CityPlan plan,CityPlan.Point mark,ServerPlayer viewer,boolean requested){
         var desk=mark.block(site);
-        var stand=mark.feet(site);
-        int i=plan.trader(mark),id=-1;
+        var safe=servicePoint(w,site,mark);
+        var stand=safe!=null?safe:mark.feet(site);
+        int i=plan.trader(mark);
         UUID tenant=w.book.tenant(site,i);
         var place=w.court.map.sites.get(site.key());
         var person=tenant==null?null:keeper(w,site.key(),tenant);
-        BlockPos at=null;
-        String name="";
-        if(person!=null&&person.distanceToSqr(viewer)<=112*112){
-            name=person.getDisplayName().getString(96);id=person.getId();at=person.blockPosition();
-        }
         ShopGuide.State state;
         if(place==null)state=ShopGuide.State.UNKNOWN;
         else if(WarAlarm.closed(w,site.key())||w.court.response.sealed(site.key()))state=ShopGuide.State.ALARM;
         else if(place.house()>0&&place.house()<8&&Watch.foes(w.world,place.house(),Crown.HOME)||
             w.court.law.grade(viewer.getUUID(),place.house(),site.key(),w.court.time())>=Justice.REFUSE)state=ShopGuide.State.RESTRICTED;
-        else if(!Watch.loaded(w.world,desk,1))state=ShopGuide.State.UNKNOWN;
-        else if(!counterBlock(Blueprint.forSite(site),mark,w.world.getBlockState(desk))||
-            !workplace(w,site,plan.homes.get(i))||servicePoint(w,site,mark)==null)state=ShopGuide.State.BLOCKED;
+        else if(!Watch.loaded(w.world,desk,1)&&!requested)state=ShopGuide.State.UNKNOWN;
+        else if(!intact(w,site,mark)||!workplace(w,site,plan.homes.get(i))||safe==null)state=ShopGuide.State.BLOCKED;
         else if(tenant==null)state=ShopGuide.State.VACANT;
-        else if(person==null||at==null)state=ShopGuide.State.UNKNOWN;
+        else if(person==null||person.isInvisibleTo(viewer)||!w.court.map.inSettlement(site.key(),person)||
+            !requested&&person.distanceToSqr(viewer)>112*112)state=ShopGuide.State.UNKNOWN;
         else if(person.isSleeping())state=ShopGuide.State.RESTING;
         else if(person.isBaby()||person instanceof Human h&&h.guard()||!MarketLife.trading(w,mark,stand,person))
             state=ShopGuide.State.OFF_SHIFT;
         else if(w.court.response.frightened(person,place))state=ShopGuide.State.ALARM;
         else{
-            stand=servicePoint(w,site,mark);
             state=desk.distToCenterSqr(person.position())<=25?ShopGuide.State.OPEN:ShopGuide.State.AWAY;
+            return new ShopGuide.Entry(desk,stand,state,person.getDisplayName().getString(96),person.getId(),person.blockPosition());
         }
-        return new ShopGuide.Entry(desk,stand,state,name,id,at);
+        return new ShopGuide.Entry(desk,stand,state,"",-1,null);
+    }
+    private static boolean intact(Watch w,Site site,CityPlan.Point mark){
+        var at=mark.block(site);
+        return Watch.loaded(w.world,at,0)?counterBlock(Blueprint.forSite(site),mark,w.world.getBlockState(at)):
+            w.book.shops.known(DESK,at);
     }
     static boolean inTown(Court court,Counter counter){
         var seller=counter.merchant();
@@ -273,9 +280,7 @@ public final class Counters {
         }
         for(var mark:plan.city.shops){
             if(!mark.block(site).equals(pos)||mark.phase()!=0)continue;
-            boolean intact=Watch.loaded(w.world,pos,0)?
-                counterBlock(plan,mark,w.world.getBlockState(pos)):w.book.shops.known(DESK,pos);
-            if(!intact)return null;
+            if(!intact(w,site,mark))return null;
             var stand=servicePoint(w,site,mark);
             var owner=stand!=null?staff(w,site,plan.city,mark):null;
             if(owner!=null&&!MarketLife.trading(w,mark,stand,owner))owner=null;

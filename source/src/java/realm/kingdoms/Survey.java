@@ -96,7 +96,8 @@ public final class Survey {
         for(int dx:new int[]{-32,31})for(int dz:new int[]{-32,31}){
             int k=tile(x+dx,z+dz);
             if(k<0)return new Selection(Refusal.EDGE);
-            if(veto.test(k)||sim.rejected.contains(k))return new Selection(Refusal.PROTECTED);
+            if(veto.test(k))return new Selection(Refusal.PROTECTED);
+            if(sim.rejected.contains(k))return new Selection(Refusal.OVERLAP);
         }
         if(local!=null)return seek(sim,0,0,veto,List.of(local),true);
         int wanted=tile(x,z);

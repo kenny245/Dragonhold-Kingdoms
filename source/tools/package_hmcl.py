@@ -54,9 +54,13 @@ BLOCKS = "shaders/block.properties"
 def rice_states(data):
     # Farmer's Delight uses distinct block ids for stalk and panicles.
     for ref in (b"farmersdelight:rice:half=lower", b"farmersdelight:rice_panicles:half=upper"):
-        if data.count(ref)!=1:
+        item=ref.split(b":half=")[0]
+        found=re.findall(rb"(?<!\S)"+re.escape(item)+rb"(?=[:\s]|$)\S*",data)
+        if found==[item]:
+            continue
+        if found!=[ref]:
             raise ValueError("Unexpected rice block mapping")
-        data=data.replace(ref,ref.split(b":half=")[0])
+        data=data.replace(ref,item)
     return data
 
 def replace_shader(data):
@@ -151,7 +155,9 @@ def starter(src, world, rel):
 
 def notes(raw,version):
     # Keep all upstream notices and credits from the verified public package.
-    tail = raw.decode().split("This player-made pack",1)[1].replace(version,TARGET)
+    tail = raw.decode().split("This player-made pack",1)[1]
+    for prefix in ("Dragonhold Kingdoms ","https://github.com/kenny245/Dragonhold-Kingdoms/tree/v"):
+        tail=tail.replace(prefix+version,prefix+TARGET)
     text = f"""龙冠诸国 {TARGET}　{TITLES[TARGET]}
 Dragonhold Kingdoms | Minecraft Java 1.20.1 | Forge 47.4.23
 

@@ -31,7 +31,7 @@ public final class Accession {
     private Accession(){}
     private static final String FILE="dragonkingdoms_accession.dat",MARK="DragonholdAccession";
     private static final Map<ServerLevel,Session> SESSIONS=Collections.synchronizedMap(new WeakHashMap<>());
-    private static final Session LEGACY=new Session(null,null,null);
+    private static final Session LEGACY=new Session(null,null,null),DAMAGED=new Session(null,null,null);
     private static final TicketType<ChunkPos> ARRIVAL=TicketType.create("dragonhold_arrival",
         Comparator.comparingLong((ChunkPos pos)->pos.toLong()),140);
     static final class Session {
@@ -39,7 +39,7 @@ public final class Accession {
         UUID player;
         volatile Founding choice;
         long ticket,reminder;
-        Vec3 pin;
+        final Map<UUID,Vec3> pins=new HashMap<>();
         boolean done,failed;
         StatusNote.Code phase=NONE;
         long nextQuery;
@@ -60,14 +60,15 @@ public final class Accession {
             CompoundTag tag=NbtIo.readCompressed(file.toFile());
             return decode(tag,w.getSeed());
         }catch(IOException|RuntimeException ex){
-            throw new IllegalStateException("Unreadable founding record. Keep the world and its original charter together.",ex);
+            com.mojang.logging.LogUtils.getLogger().error("Dragonhold paused: unreadable founding record. Restore the matching charter.",ex);
+            return DAMAGED;
         }
     }
     static Session decode(CompoundTag tag,long seed){
         BookIO.require(tag,Tag.TAG_LONG,"Seed");
         BookIO.require(tag,Tag.TAG_INT,"Version");
         BookIO.require(tag,Tag.TAG_BYTE,"Signed");
-        if(tag.getInt("Version")!=1||tag.getLong("Seed")!=seed||!tag.hasUUID("Charter"))
+        if(tag.getInt("Version")!=1||tag.getLong("Seed")!=seed||!tag.hasUUID("Charter")||(tag.getByte("Signed")&~1)!=0)
             throw new IllegalArgumentException("Wrong world charter");
         var id=tag.getUUID("Charter");
         if(!tag.getBoolean("Signed")){
@@ -135,10 +136,13 @@ public final class Accession {
     private static boolean protectedPlayer(Entity entity){
         if(!(entity instanceof ServerPlayer p)||p.level().dimension()!=Level.OVERWORLD)return false;
         var s=session(p.serverLevel());
-        return s!=LEGACY&&!s.done&&(s.player==null||s.player.equals(p.getUUID()));
+        return protects(s,p.getUUID());
+    }
+    static boolean protects(Session s,UUID id){
+        return s!=LEGACY&&s!=DAMAGED&&!s.done&&(s.choice==null||id.equals(s.player));
     }
     static void bind(IEventBus bus){
-        bus.addListener(EggCare::placed);
+        bus.addListener(EventPriority.LOWEST,false,EggCare::placed);
         bus.addListener(EventPriority.HIGHEST,false,LivingAttackEvent.class,e->{
             if(protectedPlayer(e.getEntity()))e.setCanceled(true);
         });
@@ -160,15 +164,27 @@ public final class Accession {
                 e.setSpawnCancelled(true);return;
             }
         });
-        bus.addListener((PlayerEvent.PlayerLoggedOutEvent e)->{
-            if(e.getEntity() instanceof ServerPlayer p&&protectedPlayer(p)){
-                var s=session(p.serverLevel());
-                release(p.serverLevel(),s);
-                s.pin=null;s.ticket=0;s.reminder=0;s.nextQuery=0;
-                s.loading=0;s.failed=false;s.fallback=false;s.phase=NONE;
-                if(s.choice==null)s.player=null;
-            }
+        bus.addListener((PlayerEvent.PlayerLoggedOutEvent e)->leave(e,true));
+        bus.addListener((PlayerEvent.PlayerChangedDimensionEvent e)->leave(e,false));
+        bus.addListener((PlayerEvent.PlayerRespawnEvent e)->leave(e,false));
+        bus.addListener((PlayerEvent.PlayerLoggedInEvent e)->{
+            if(e.getEntity() instanceof ServerPlayer p&&session(p.serverLevel().getServer().overworld())==DAMAGED)
+                p.displayClientMessage(message(FOUND_DAMAGED),false);
         });
+    }
+    private static void leave(PlayerEvent event,boolean logout){
+        if(!(event.getEntity() instanceof ServerPlayer p))return;
+        var w=p.serverLevel().getServer().overworld();
+        var s=SESSIONS.get(w);
+        if(s!=null&&s!=LEGACY&&s!=DAMAGED&&!s.done)reset(w,s,p.getUUID(),logout||p.level()!=w);
+    }
+    static void reset(ServerLevel w,Session s,UUID who,boolean relinquish){
+        s.pins.remove(who);
+        if(!who.equals(s.player))return;
+        release(w,s);
+        s.ticket=0;s.reminder=0;s.nextQuery=0;
+        s.loading=0;s.failed=false;s.fallback=false;s.phase=NONE;
+        if(relinquish&&s.choice==null)s.player=null;
     }
     private static int options(ServerLevel w){
         int mask=0;
@@ -177,44 +193,21 @@ public final class Accession {
         return mask;
     }
     private static void freeze(Session s,ServerPlayer p){
-        if(s.pin==null)s.pin=p.position();
+        var pin=s.pins.computeIfAbsent(p.getUUID(),id->p.position());
         p.setDeltaMovement(Vec3.ZERO);p.fallDistance=0;
-        if(p.distanceToSqr(s.pin)>.015625)p.connection.teleport(s.pin.x,s.pin.y,s.pin.z,p.getYRot(),p.getXRot());
+        if(p.distanceToSqr(pin)>.015625)p.connection.teleport(pin.x,pin.y,pin.z,p.getYRot(),p.getXRot());
     }
     static boolean waiting(ServerLevel w){
         var s=session(w);
-        if(s==LEGACY||s.done)return false;
-        if(s.choice!=null){
-            var p=w.getServer().getPlayerList().getPlayer(s.player);
-            if(p==null||p.level()!=w||!p.isAlive()){
-                release(w,s);
-                return false;
-            }
-            if(s.failed)return true;
-            var tag=p.getPersistentData().getCompound(Player.PERSISTED_NBT_TAG);
-            if(tag.hasUUID(MARK)&&s.charter.equals(tag.getUUID(MARK))){
-                complete(p,s);return false;
-            }
-            freeze(s,p);
-            if(s.ticket==0)s.ticket=newTicket(w);
-            if(!room(p,s.choice.egg!=0)){
-                release(w,s);update(p,s,FOUND_NO_ROOM);return true;
-            }
-            if(s.choice.egg!=0&&egg(s.choice.egg)==Items.AIR)return abort(p,s,FOUND_EGG_MISSING);
-            if(s.landing!=null){
-                if(safe(w,s.landing))return false;
-                s.landing=null;
-            }
-            update(p,s,FOUND_PREPARING);
-            return prepare(w,p,s);
-        }
+        if(s==DAMAGED)return true;
+        if(s==LEGACY||s.done||s.choice!=null)return false;
         for(var p:w.players()){
             if(p.isSpectator()||!p.isAlive())continue;
             if(s.player==null&&(w.getServer().isDedicatedServer()||Court.owner(p)))s.player=p.getUUID();
-            if(!p.getUUID().equals(s.player))continue;
             freeze(s,p);
+            if(!p.getUUID().equals(s.player))continue;
             if(s.ticket==0)s.ticket=newTicket(w);
-            if(p.tickCount>=s.reminder)send(p,s);
+            if(w.getGameTime()>=s.reminder)send(p,s);
         }
         return true;
     }
@@ -235,18 +228,18 @@ public final class Accession {
     private static void send(ServerPlayer p,Session s){
         Chronicle.prompt(p,s.done?new Invite(0,false,0,NONE,null):
             new Invite(s.ticket,eggs(),options(p.serverLevel()),s.phase,s.choice));
-        s.reminder=p.tickCount+60L;
+        s.reminder=p.serverLevel().getGameTime()+60L;
     }
     private static void update(ServerPlayer p,Session s,StatusNote.Code code){
-        if(s.phase==code&&p.tickCount<s.reminder)return;
+        if(s.phase==code&&p.serverLevel().getGameTime()<s.reminder)return;
         s.phase=code;send(p,s);
     }
     static void query(ServerPlayer p,long ticket){
         var w=p.serverLevel();
         if(w.dimension()!=Level.OVERWORLD||ticket==0||w.getServer().getPlayerList().getPlayer(p.getUUID())!=p)return;
         var s=session(w);
-        if(s.ticket!=ticket||!p.getUUID().equals(s.player)||p.tickCount<s.nextQuery||s.failed)return;
-        s.nextQuery=p.tickCount+20L;
+        if(s.ticket!=ticket||!p.getUUID().equals(s.player)||w.getGameTime()<s.nextQuery||s.failed)return;
+        s.nextQuery=w.getGameTime()+20L;
         send(p,s);
     }
     public static void check(long ticket){Chronicle.check(new Query(ticket));}
@@ -273,7 +266,14 @@ public final class Accession {
              (mask&(1<<q.house))!=0&&(ice||q.egg==0);
     }
     private static void refuse(ServerPlayer p,Session s,StatusNote.Code code){
-        s.phase=code;send(p,s);
+        // Refusals belong to one submission. The recurring invitation must
+        // never unlock a later, already-in-flight attempt with an old error.
+        s.phase=code;send(p,s);s.phase=NONE;
+    }
+    static void receive(Invite packet){
+        var current=invitation;
+        if(current!=null&&current.ticket==packet.ticket&&current.problem!=NONE&&!packet.locked()&&packet.problem==NONE)return;
+        invitation=packet;
     }
     private static boolean room(ServerPlayer p,boolean ice){
         return p.containerMenu==p.inventoryMenu&&p.containerMenu.getCarried().isEmpty()&&free(p)>=(ice?4:3);
@@ -285,6 +285,7 @@ public final class Accession {
         var s=session(w);
         if(s==LEGACY||s.ticket!=q.ticket||!p.getUUID().equals(s.player)||s.failed)return;
         if(s.choice!=null){query(p,q.ticket);return;}
+        if(w.noSave){refuse(p,s,FOUND_DISABLED);return;}
         boolean ice=eggs();
         if(!accepts(s,p.getUUID(),q,options(w),ice)){refuse(p,s,FOUND_INVALID);return;}
         if(!room(p,ice)){refuse(p,s,FOUND_NO_ROOM);return;}
@@ -292,7 +293,7 @@ public final class Accession {
         var chosen=new Founding(q.house,egg,q.government,q.style,q.population,q.wealth);
         try{write(w,s.charter,s.player,chosen);}
         catch(IOException ex){refuse(p,s,FOUND_SAVE);return;}
-        s.choice=chosen;
+        s.choice=chosen;s.pins.clear();
         if(q.style!=0)Site.chart(w).style(q.house,q.style);
         update(p,s,FOUND_ACCEPTED);
     }
@@ -306,7 +307,7 @@ public final class Accession {
     }
     private static void complete(ServerPlayer p,Session s){
         release(p.serverLevel(),s);
-        s.done=true;send(p,s);
+        s.done=true;s.pins.clear();send(p,s);
     }
     private static boolean abort(ServerPlayer p,Session s,StatusNote.Code code){
         release(p.serverLevel(),s);
@@ -363,8 +364,16 @@ public final class Accession {
             var root=BookIO.directory(world).getParent();
             var saved=BookIO.savedPlayer(root,p.getUUID(),BookIO.integratedHost(p));
             if(saved==null||!verifies(saved,p.getUUID(),s.charter,bag)||!atLanding(saved,pos))return false;
+            return recorded(world,s);
+        }catch(IOException|RuntimeException failure){
+            com.mojang.logging.LogUtils.getLogger().error("Failed to save the starting supplies",failure);
+            return false;
+        }
+    }
+    private static boolean recorded(ServerLevel world,Session s){
+        try{
             var charter=decode(NbtIo.readCompressed(path(world).toFile()),world.getSeed());
-            if(!s.charter.equals(charter.charter)||!p.getUUID().equals(charter.player)||!s.choice.same(charter.choice))return false;
+            if(!s.charter.equals(charter.charter)||!s.player.equals(charter.player)||!s.choice.same(charter.choice))return false;
             var book=NbtIo.readCompressed(BookIO.directory(world).resolve(Ledger.KEY+".dat").toFile());
             var history=book.getCompound("data").getByteArray("History");
             var json=com.google.gson.JsonParser.parseString(new String(history,java.nio.charset.StandardCharsets.UTF_8));
@@ -385,44 +394,91 @@ public final class Accession {
         return saved.hasUUID("UUID")&&who.equals(saved.getUUID("UUID"))&&tags.hasUUID(MARK)&&charter.equals(tags.getUUID(MARK))
             &&bag.equals(saved.getList("Inventory",Tag.TAG_COMPOUND));
     }
+    private static boolean receipt(ServerPlayer p,Session s){
+        var tag=p.getPersistentData().getCompound(Player.PERSISTED_NBT_TAG);
+        return tag.hasUUID(MARK)&&s.charter.equals(tag.getUUID(MARK));
+    }
+    // A signed world's clock must not depend on the ruler remaining online.
+    // Only a solitary recipient waits for their delivery before simulation.
     static boolean arrive(Watch watch){
         var w=watch.world;
         var s=session(w);
-        if(s==LEGACY||s.done||s.choice==null)return false;
+        if(s==LEGACY||s==DAMAGED||s.done||s.choice==null)return false;
         var p=w.getServer().getPlayerList().getPlayer(s.player);
-        if(p==null||p.level()!=w)return false;
-        if(s.failed||s.landing==null)return true;
-        var persisted=p.getPersistentData().getCompound(Player.PERSISTED_NBT_TAG);
+        if(p==null||p.level()!=w||!p.isAlive()){
+            release(w,s);return false;
+        }
+        if(s.failed)return true;
         var c=s.choice;
         if(watch.frontier==null||watch.court==null||!c.same(watch.frontier.sim.founding))
             return abort(p,s,FOUND_SAVE);
-        var capital=capital(w,c);
-        var pos=s.landing;
+        if(receipt(p,s)){
+            // A normal returning player may already have spent the grant.
+            // Require the matching durable founding, never mint a replacement.
+            if(!recorded(w,s))return abort(p,s,FOUND_SAVE);
+            complete(p,s);return false;
+        }
+        freeze(s,p);
+        if(s.ticket==0)s.ticket=newTicket(w);
+        if(w.noSave){release(w,s);update(p,s,FOUND_DISABLED);return true;}
+        if(!room(p,c.egg!=0)){release(w,s);update(p,s,FOUND_NO_ROOM);return true;}
         Item royal=egg(c.egg);
         if(c.egg!=0&&royal==Items.AIR)return abort(p,s,FOUND_EGG_MISSING);
-        if(!room(p,c.egg!=0)){release(w,s);update(p,s,FOUND_NO_ROOM);return true;}
-        // Deliver the status before the durable handoff, and keep court
-        // construction and the commit on separate ticks. Recheck the site.
-        if(s.phase!=FOUND_CHECKING){update(p,s,FOUND_CHECKING);return true;}
-        p.stopRiding();
-        p.teleportTo(w,pos.getX()+.5,pos.getY()+.01,pos.getZ()+.5,180+90*capital.turn(),0);
-        p.setRespawnPosition(Level.OVERWORLD,pos,p.getYRot(),true,false);
-        p.fallDistance=0;p.setDeltaMovement(Vec3.ZERO);
-        var bag=p.getInventory();
-        for(var stack:List.of(new ItemStack(Items.BREAD,6+3*c.wealth),new ItemStack(Items.OAK_LOG,4+4*c.wealth),
-                new ItemStack(Mint.coin(Wallet.SILVER),1+c.wealth)))bag.setItem(bag.getFreeSlot(),stack);
-        if(c.egg!=0)bag.setItem(bag.getFreeSlot(),new ItemStack(royal));
-        persisted.putUUID(MARK,s.charter);p.getPersistentData().put(Player.PERSISTED_NBT_TAG,persisted);
-        bag.setChanged();
+        if(s.landing!=null&&!safe(w,s.landing))s.landing=null;
+        if(s.landing==null){
+            update(p,s,FOUND_PREPARING);
+            if(prepare(w,p,s))return true;
+            update(p,s,FOUND_CHECKING);return true;
+        }
+        var capital=capital(w,c);
+        var pos=s.landing;
         watch.court.recognize(p);watch.frontier.changed();
-        // The player must not be able to place the egg until both the marker
-        // and all starting stacks are present in the actual restoration source.
-        if(!checkpoint(w,p,s,pos))return abort(p,s,FOUND_SAVE);
+        if(!deliver(p,s,pos,180+90*capital.turn(),royal))return abort(p,s,FOUND_SAVE);
         p.inventoryMenu.broadcastChanges();
         complete(p,s);
         p.displayClientMessage(Component.translatable("dragonkingdoms.founded",
             Component.translatable("dragonkingdoms.atlas.realm."+c.house),
             Component.translatable("dragonkingdoms.rule."+c.government)),false);
         return false;
+    }
+    // The disconnect path may itself save the current player. Undo the entire
+    // tentative player handoff first if persistence or read-back failed.
+    record Prior(Vec3 location,float yaw,float pitch,net.minecraft.resources.ResourceKey<Level> dimension,
+                 BlockPos spawn,float angle,boolean forced,ListTag inventory,CompoundTag personal){
+        Prior(ServerPlayer p){
+            this(p.position(),p.getYRot(),p.getXRot(),p.getRespawnDimension(),p.getRespawnPosition(),
+                p.getRespawnAngle(),p.isRespawnForced(),p.getInventory().save(new ListTag()),
+                p.getPersistentData().getCompound(Player.PERSISTED_NBT_TAG).copy());
+        }
+        void restore(ServerPlayer p){
+            p.getInventory().load(inventory);p.getInventory().setChanged();
+            p.getPersistentData().put(Player.PERSISTED_NBT_TAG,personal);
+            p.setRespawnPosition(dimension,spawn,angle,forced,false);
+            p.teleportTo(p.serverLevel(),location.x,location.y,location.z,yaw,pitch);
+            p.inventoryMenu.broadcastChanges();
+        }
+    }
+    static boolean deliver(ServerPlayer p,Session s,BlockPos pos,float facing,Item royal){
+        var w=p.serverLevel();
+        var c=s.choice;
+        if(w.noSave||receipt(p,s)||!room(p,c.egg!=0))return false;
+        var before=new Prior(p);boolean committed=false;
+        try{
+            var persisted=p.getPersistentData().getCompound(Player.PERSISTED_NBT_TAG);
+            p.stopRiding();
+            p.teleportTo(w,pos.getX()+.5,pos.getY()+.01,pos.getZ()+.5,facing,0);
+            p.setRespawnPosition(Level.OVERWORLD,pos,p.getYRot(),true,false);
+            p.fallDistance=0;p.setDeltaMovement(Vec3.ZERO);
+            var bag=p.getInventory();
+            for(var stack:List.of(new ItemStack(Items.BREAD,6+3*c.wealth),new ItemStack(Items.OAK_LOG,4+4*c.wealth),
+                    new ItemStack(Mint.coin(Wallet.SILVER),1+c.wealth)))bag.setItem(bag.getFreeSlot(),stack);
+            if(c.egg!=0)bag.setItem(bag.getFreeSlot(),new ItemStack(royal));
+            persisted.putUUID(MARK,s.charter);p.getPersistentData().put(Player.PERSISTED_NBT_TAG,persisted);
+            bag.setChanged();
+            committed=checkpoint(w,p,s,pos);
+            return committed;
+        }finally{
+            if(!committed)before.restore(p);
+        }
     }
 }

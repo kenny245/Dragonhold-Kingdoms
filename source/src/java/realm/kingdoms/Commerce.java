@@ -210,14 +210,18 @@ final class Commerce {
         var here=Watch.running(p.serverLevel());
         if(counter.site()>=3&&counter.site()<24&&here!=null){
             for(var site:here.chart.sites)if(site.key()==counter.site()){
-                var guide=ShopGuide.nearby(here,site,p,pos);
+                var guide=ShopGuide.nearby(here,site,p,pos,true);
                 var entry=guide==null?null:guide.at(pos);
                 if(entry==null)break;
                 guide.send(p);
                 if(!entry.available()){
                     p.displayClientMessage(Component.translatable("dragonkingdoms.atlas."+entry.key()),true);return;
                 }
-                break;
+                here.trackMerchant(p,pos);
+                var location=entry.location();
+                p.displayClientMessage(Component.translatable("dragonkingdoms.market.keeper",entry.name(),
+                    location.getX(),location.getY(),location.getZ()),true);
+                return;
             }
         }
         if(counter.site()!=0||Watch.court(p.level()).map.residence(seller)==0){

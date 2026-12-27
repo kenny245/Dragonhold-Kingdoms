@@ -92,14 +92,15 @@ public final class Regency extends PaperScreen {
             long wars=m.wars.stream().filter(w->w.attacker==0||w.defender==0).count();
             var flow=page!=null&&page.allowed()?page.flow():null;
             var strength=flow==null?null:flow.strength();
-            String accounts=flow==null?tr("loading"):flow.verified()?tr("accounts",flow.cash(),flow.budget()):tr("audit");
+            String restricted=page==null?tr("loading"):tr("public");
+            String accounts=flow==null?restricted:flow.verified()?tr("accounts",flow.cash(),flow.budget()):tr("audit");
             lines(g,tr("finance")+(Chronicle.owner?" · "+tr("fiscal."+r.fiscal.state):""),Chronicle.owner?accounts:tr("public"),
                 82,Chronicle.owner&&r.fiscal.stressed(),()->select(4));
-            if(Chronicle.owner)line(g,tr("physical",r.grain,r.wood,r.stone),21,108,267,INK);
+            if(Chronicle.owner&&flow!=null)line(g,tr("physical",r.grain,r.wood,r.stone),21,108,267,INK);
             lines(g,tr("works"),page==null?tr("loading"):page.allowed()?tr("progress",active,blocked):tr("public"),
                 122,blocked>0,()->Planner.orders(this));
             lines(g,tr("petition"),tr("attention",urgent),162,urgent>0,()->hearing(3));
-            lines(g,tr("war")+" · "+tr("forces",strength==null?r.men:strength.strategic(),wars),strength==null?tr("public"):
+            lines(g,tr("war")+" · "+tr("forces",strength==null?r.men:strength.strategic(),wars),strength==null?restricted:
                 tr("muster",strength.available(),strength.total(),strength.holding(),strength.returning()),202,wars>0,()->select(5));
             line(g,tr("charter",tr(m.charter?"signed":"unsigned")),21,246,125,SOFT);
             if(page!=null&&page.allowed())line(g,tr("residents",page.residents(),page.young()),152,246,139,INK);

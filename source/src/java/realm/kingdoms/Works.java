@@ -209,7 +209,7 @@ public final class Works {
     static final class Search {
         Check rejected;
         int skip(Check problem){
-            if(rejected==null||problem.reason==SURVEY_LIMIT||
+            if(rejected==null||problem.reason==SURVEY_LIMIT&&rejected.reason!=SURVEY_LIMIT||
                 (rejected.reason==OUTSIDE||rejected.reason==UNSEEN)&&problem.reason!=OUTSIDE&&problem.reason!=UNSEEN)
                 rejected=problem;
             return Integer.MIN_VALUE;

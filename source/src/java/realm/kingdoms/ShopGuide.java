@@ -11,6 +11,11 @@ import net.minecraftforge.network.PacketDistributor;
 public record ShopGuide(int site,List<Entry> shops,BlockPos follow) {
     public enum State { OPEN, AWAY, RESTING, VACANT, BLOCKED, ALARM, OFF_SHIFT, RESTRICTED, UNKNOWN }
     public record Entry(BlockPos desk,BlockPos stand,State state,String name,int entity,BlockPos location){
+        public Entry {
+            boolean active=state==State.OPEN||state==State.AWAY;
+            if(active!=(location!=null)||active!=(entity>=0)||!active&&!name.isEmpty())
+                throw new IllegalArgumentException("Unconfirmed keeper information");
+        }
         public boolean available(){return state==State.OPEN||state==State.AWAY;}
         public String key(){return "shop."+state.name().toLowerCase(Locale.ROOT);}
     }
@@ -23,13 +28,15 @@ public record ShopGuide(int site,List<Entry> shops,BlockPos follow) {
         for(var shop:shops)if(shop.desk.equals(desk))return shop;
         return null;
     }
-    static ShopGuide nearby(Watch w,Site site,ServerPlayer viewer,BlockPos requested){
+    static ShopGuide nearby(Watch w,Site site,ServerPlayer viewer,BlockPos requested,boolean click){
         if(!site.districts()||site.house()<1||site.house()>7||viewer.isSpectator()||
             viewer.level()!=w.world||site.d2(viewer.getX(),viewer.getZ())>Math.pow(site.envelope()+15,2))return null;
         var plan=CityPlan.of(site);
         var entries=new ArrayList<Entry>();
-        for(var shop:plan.shops)if(shop.phase()==0)entries.add(Counters.describe(w,site,plan,shop,viewer));
-        return new ShopGuide(site.key(),entries,requested);
+        for(var shop:plan.shops)if(shop.phase()==0)entries.add(Counters.describe(w,site,plan,shop,viewer,shop.block(site).equals(requested)));
+        var guide=new ShopGuide(site.key(),entries,null);
+        var wanted=guide.at(requested);
+        return click&&wanted!=null&&wanted.available()?new ShopGuide(site.key(),entries,requested):guide;
     }
     void send(ServerPlayer player){TradeView.BUS.send(PacketDistributor.PLAYER.with(()->player),this);}
     void write(FriendlyByteBuf b){
