@@ -215,7 +215,10 @@ public final class Provision {
     // visible again without another Load, before the next economic turn.
     @SubscribeEvent public static void revisit(ChunkWatchEvent.Watch e){
         var f=Watch.border(e.getLevel());
-        if(f!=null)f.ledger.harvest.land.apply(f,e.getChunk());
+        if(f!=null){
+            f.ledger.harvest.fields.arriving(e.getChunk().getPos());
+            f.ledger.harvest.land.apply(f,e.getChunk());
+        }
     }
     @SubscribeEvent public static void suspend(ChunkEvent.Unload e){handoff(e,false);}
     @SubscribeEvent public static void workReceipts(ChunkDataEvent.Load e){MarketWorks.load(e.getChunk(),e.getData());}
@@ -229,8 +232,10 @@ public final class Provision {
         var f=Watch.border(w);
         if(f==null)return;
         var land=f.ledger.harvest.land;
-        if(entering)land.apply(f,chunk);
-        else land.capture(f,chunk);
+        if(entering){
+            f.ledger.harvest.fields.arriving(chunk.getPos());
+            land.apply(f,chunk);
+        }else land.capture(f,chunk);
     }
     @SubscribeEvent public static void maintain(TickEvent.LevelTickEvent e){
         if(e.phase==TickEvent.Phase.END&&e.level instanceof ServerLevel w)tick(w);

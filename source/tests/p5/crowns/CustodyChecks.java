@@ -210,9 +210,32 @@ final class CustodyChecks {
             original.mills.add(field.east().asLong());
             ok(LocalEconomy.capacity(f,5,donor,null).mills()==1&&depot.seized&&!original.isMillBay(depot),
                 "public dock stays closed to milling deliveries");
+            var plant=w.getBlockState(field);
             w.setBlock(field.below(),net.minecraft.world.level.block.Blocks.DIRT.defaultBlockState(),Masonry.FLAGS);
             ok(LocalEconomy.capacity(f,5,donor,null).farms()==0&&w.getChunkSource().getLoadedChunksCount()==loaded,
                 "no crop after removal, no chunk load");
+            w.setBlock(field.below(),net.minecraft.world.level.block.Blocks.FARMLAND.defaultBlockState(),Masonry.FLAGS);
+            w.setBlock(field,plant,Masonry.FLAGS);
+            ok(data.harvest.fields.cultivated(f,5),"replant after a negative reading");
+            var later=keep.at(-14,1,19);
+            var chunk=w.getChunkAt(later);
+            data.harvest.fields.arriving(chunk.getPos());
+            ok(data.harvest.fields.get(later)!=null,"late loaded blueprint chunk");
+            var dry=sites.get(0);var garden=dry.at(3,1,1);
+            w.getChunkAt(garden);
+            w.setBlock(garden.below(),net.minecraft.world.level.block.Blocks.FARMLAND.defaultBlockState(),Masonry.FLAGS);
+            w.setBlock(garden,plant,Masonry.FLAGS);
+            ok(m.militaryTitle(3,1,2)&&Fields.footprint(dry).isEmpty(),"crop-free palace");c.map.refresh();
+            loaded=w.getChunkSource().getLoadedChunksCount();
+            for(int i=0;i<1000;i++)ok(!data.harvest.fields.cultivated(f,3),"private garden grants no capacity");
+            int largest=0;
+            for(int turn=0;turn<4;turn++){
+                var crops=Fields.footprint(new Site(3,0,-2105,64,-7,turn,2,true));
+                ok(!crops.isEmpty()&&crops.size()<=114*4,"only authored crop chunks "+turn);
+                largest=Math.max(largest,crops.size());
+            }
+            ok(loaded==w.getChunkSource().getLoadedChunksCount(),"no chunk ticket for farm index");
+            System.out.println("CHECK 1000 dry palace reads, zero crop chunks; largest rotated agricultural footprint="+largest);
             System.out.println("CHECK 20 days of occupied household shifts, sealed original stock, local fields and mill, bounded real relief");
         }finally{live.set(null,previous);watch.chart.sites=prior;w.setDayTime(time);}
     }

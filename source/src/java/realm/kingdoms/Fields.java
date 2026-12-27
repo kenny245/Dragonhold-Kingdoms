@@ -1,6 +1,7 @@
 package realm.kingdoms;
 
 import java.util.*;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.core.*;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.InteractionHand;
@@ -30,6 +31,7 @@ final class Fields {
     // Capture routes only around known public fields, not every visited chunk.
     private final Map<Long,Bed> bounds=new HashMap<>();
     private final Map<Long,List<Bed>> strips=new HashMap<>();
+    private final Map<Integer,Set<Long>> fieldChunks=new HashMap<>();
     Bed nearby(long chunk){return bounds.get(chunk);}
     List<Bed> strip(long chunk){return strips.getOrDefault(chunk,List.of());}
     private int cursor;
@@ -63,6 +65,7 @@ final class Fields {
         if(seed(crop)==0)return;
         int x=at.getX()>>4,z=at.getZ()>>4;
         long key=net.minecraft.world.level.ChunkPos.asLong(x,z);
+        fieldChunks.computeIfAbsent(site,k->new LinkedHashSet<>()).add(key);
         var row=strips.computeIfAbsent(key,k->new ArrayList<>());
         if(row.isEmpty()){
             for(int dx=-2;dx<=2;dx++)for(int dz=-2;dz<=2;dz++)
@@ -132,16 +135,18 @@ final class Fields {
         var plan=Blueprint.forSite(site);
         if(Arrays.stream(plan.palette).noneMatch(s->s.getBlock() instanceof CropBlock))return;
         for(int cx=(from.getX()>>4)-1;cx<=(from.getX()>>4)+1;cx++)
-            for(int cz=(from.getZ()>>4)-1;cz<=(from.getZ()>>4)+1;cz++){
-                if(!mapped.add(BlockPos.asLong(cx,site.key(),cz)))continue;
-                for(int u=cx*16;u<cx*16+16;u++)for(int v=cz*16;v<cz*16+16;v++){
-                    int dx=u-site.x(),dz=v-site.z();
-                    var col=plan.column(site.dx(dx,-dz),-site.dz(dx,-dz));
-                    if(col==null)continue;
-                    for(int i=1;i<col.states.length;i++)if(plan.palette[col.states[i]].getBlock() instanceof CropBlock)
-                        add(site.key(),new BlockPos(u,site.y()+col.heights[i],v),kind(plan.palette[col.states[i]]));
-                }
-            }
+            for(int cz=(from.getZ()>>4)-1;cz<=(from.getZ()>>4)+1;cz++)index(site,plan,cx,cz);
+    }
+    private void index(Site site,Blueprint plan,int cx,int cz){
+        if(!mapped.add(BlockPos.asLong(cx,site.key(),cz)))return;
+        waiting.remove(ChunkPos.asLong(cx,cz));
+        for(int u=cx*16;u<cx*16+16;u++)for(int v=cz*16;v<cz*16+16;v++){
+            int dx=u-site.x(),dz=v-site.z();
+            var col=plan.column(site.dx(dx,-dz),-site.dz(dx,-dz));
+            if(col==null)continue;
+            for(int i=1;i<col.states.length;i++)if(plan.palette[col.states[i]].getBlock() instanceof CropBlock)
+                add(site.key(),new BlockPos(u,site.y()+col.heights[i],v),kind(plan.palette[col.states[i]]));
+        }
     }
     boolean available(Frontier f,Bed b){
         var w=f.world;
@@ -164,21 +169,43 @@ final class Fields {
         if(b.crop==BERRY)return s.getValue(SweetBerryBushBlock.AGE)==3;
         return true;
     }
-    // The former farmers may not work while the royal depots are sealed.
-    // On a cold occupation the ordinary worker therefore never indexes the
-    // district. Consult loaded crop sections only, once per unmapped plot.
+    // Static local bounds come from the shipped plans. They locate candidate
+    // columns only and cannot grant production or request a chunk.
+    private static final Map<String,int[][]> CROP_TILES=tiles();
+    private static Map<String,int[][]> tiles(){
+        try(var reader=Crown.resource("crop_tiles.json")){
+            return new com.google.gson.Gson().fromJson(reader,
+                new com.google.gson.reflect.TypeToken<Map<String,int[][]>>(){}.getType());
+        }catch(java.io.IOException e){throw new java.io.UncheckedIOException(e);}
+    }
+    static Set<Long> footprint(Site site){
+        String name=site.house()+"-"+site.type()+"-"+(site.districts()?(char)('A'+site.variant()-1):'L');
+        var tiles=CROP_TILES.get(name);
+        if(tiles==null||tiles.length==0)return Set.of();
+        var result=new LinkedHashSet<Long>();
+        for(var tile:tiles){
+            var a=site.at(tile[0],0,tile[1]);var b=site.at(tile[2],0,tile[3]);
+            for(int x=Math.min(a.getX(),b.getX())>>4;x<=(Math.max(a.getX(),b.getX())>>4);x++)
+                for(int z=Math.min(a.getZ(),b.getZ())>>4;z<=(Math.max(a.getZ(),b.getZ())>>4);z++)
+                    result.add(ChunkPos.asLong(x,z));
+        }
+        return result;
+    }
+    private final Map<Long,Site> waiting=new HashMap<>();
     private void occupied(Frontier f,Site site){
-        int radius=site.envelope();
-        var source=f.world.getChunkSource();
-        for(int x=(site.x()-radius)>>4;x<=(site.x()+radius)>>4;x++)
-            for(int z=(site.z()-radius)>>4;z<=(site.z()+radius)>>4;z++){
-                var chunk=source.getChunkNow(x,z);
-                if(chunk==null||mapped.contains(BlockPos.asLong(x,site.key(),z)))continue;
-                for(var section:chunk.getSections())if(!section.hasOnlyAir()&&section.maybeHas(s->s.getBlock() instanceof CropBlock)){
-                    district(site,new BlockPos(x*16,site.y(),z*16));
-                    break;
-                }
-            }
+        if(!surveyed.add(site.key()))return;
+        for(long key:footprint(site)){
+            int x=ChunkPos.getX(key),z=ChunkPos.getZ(key);
+            if(mapped.contains(BlockPos.asLong(x,site.key(),z)))continue;
+            if(f.world.getChunkSource().getChunkNow(x,z)==null)waiting.put(key,site);
+            else index(site,Blueprint.forSite(site),x,z);
+        }
+    }
+    // Chunk load can precede the full-chunk future. Read blueprint data only.
+    void arriving(ChunkPos pos){
+        if(waiting.isEmpty())return;
+        var site=waiting.remove(pos.toLong());
+        if(site!=null)index(site,Blueprint.forSite(site),pos.x,pos.z);
     }
     boolean cultivated(Frontier f,int site){
         if(hasCrops(f,site))return true;
@@ -190,9 +217,12 @@ final class Fields {
     private boolean hasCrops(Frontier f,int site){
         // A blueprint is not evidence that a plot still exists. Check only
         // resident chunks or the saved survey of an unloaded district.
-        for(var bed:plots.getOrDefault(site,List.of()))if(seed(bed.crop)!=0&&Watch.loaded(f.world,bed.at,0)&&
-            f.world.getBlockState(bed.at.below()).is(Blocks.FARMLAND)&&
-            (kind(f.world.getBlockState(bed.at))==bed.crop||gaps.contains(bed)))return true;
+        for(long key:fieldChunks.getOrDefault(site,Set.of())){
+            var chunk=f.world.getChunkSource().getChunkNow(ChunkPos.getX(key),ChunkPos.getZ(key));
+            if(chunk==null)continue;
+            for(var bed:strip(key))if(bed.site==site&&chunk.getBlockState(bed.at.below()).is(Blocks.FARMLAND)&&
+                (kind(chunk.getBlockState(bed.at))==bed.crop||gaps.contains(bed)))return true;
+        }
         for(var page:f.ledger.harvest.land.pages.values())if(page.site==site&&page.squares.length>0&&!page.live&&
             !Watch.loaded(f.world,page.pos(0),0))return true;
         return false;

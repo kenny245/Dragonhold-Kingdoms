@@ -4,6 +4,7 @@ Run after citypack.py. Reads DKC1 and DHK1 local coordinates. No game, world or
 image dependencies. No player knowledge or game state is baked into a map.
 """
 import argparse
+import json
 from functools import lru_cache
 from heapq import heappush, heappop
 from io import BytesIO
@@ -316,12 +317,46 @@ def compile_sheet(key, check):
     print(key, len(p.stops), 'public stops', len(nodes), 'walkable positions', len(art), 'png bytes', flush=True)
 
 
+def crop_index(check):
+    # One signed footprint per 16x16 template tile. These bounds locate
+    # potential growing areas only. Live farmland is verified in the world.
+    records = {}
+    names = [p.stem.replace('_','-')+'-L' for p in sorted((DATA/'plans').glob('*.dk'))]
+    names.extend((CITIES/'index.txt').read_text(encoding='ascii').splitlines())
+    for key in names:
+        if not 1 <= int(key.split('-')[0]) <= 7:
+            continue
+        sheet = Legacy(key) if key.endswith('-L') else Sheet(key)
+        tiles = {}
+        for (x,y,z),state in sheet.cells.items():
+            if block(state) not in {'wheat','potatoes','carrots','beetroots'}:
+                continue
+            k = x>>4,z>>4
+            a,b,c,d = tiles.get(k,(x,z,x,z))
+            tiles[k] = min(a,x),min(b,z),max(c,x),max(d,z)
+        records[key] = [tiles[k] for k in sorted(tiles)]
+        del sheet
+    target = DATA/'crop_tiles.json'
+    raw = ('{\n'+',\n'.join('  '+json.dumps(k)+': '+json.dumps(v,separators=(',',':'))
+                            for k,v in sorted(records.items()))+'\n}\n').encode('ascii')
+    if check:
+        if json.loads(target.read_bytes()) != json.loads(raw):
+            raise ValueError('Stale farm index. Run python -B art/streetmaps.py --crop-index')
+    else:
+        target.write_bytes(raw)
+    print('Verified crop footprints for',len(records),'plans,',sum(map(len,records.values())),'tiles')
+
+
 if __name__ == '__main__':
     args = argparse.ArgumentParser(description=__doc__)
     args.add_argument('houses', type=int, nargs='*')
     args.add_argument('--check', action='store_true')
     args.add_argument('--legacy-only', action='store_true')
+    args.add_argument('--crop-index',action='store_true',help='Only update the farm index for all shipped plans')
     opts = args.parse_args()
+    if opts.crop_index:
+        crop_index(opts.check)
+        raise SystemExit(0)
     names = [path.stem.replace('_','-')+'-L' for path in sorted((DATA/'plans').glob('*.dk'))]
     if not opts.legacy_only:
         names.extend((CITIES/'index.txt').read_text(encoding='ascii').splitlines())

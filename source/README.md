@@ -35,6 +35,10 @@ The output is `.build/DragonholdKingdoms-1.5.0-forge-1.20.1.jar`. The root check
 
 ## 静态检查 / Static checks
 
+修改固定聚落蓝图的农田布局后，运行 `python -B art/streetmaps.py --crop-index` 重新生成 `crop_tiles.json`。`tests/p5/cities.py` 从打包蓝图复算并核对索引。索引只定位候选列，实际产能仍需现场耕地与作物或已保存的有效勘测记录。
+
+After changing fixed settlement fields, regenerate `crop_tiles.json` with `python -B art/streetmaps.py --crop-index`. The city checks compare it with the packed plans. Production still requires live crops and farmland or a valid saved survey.
+
 普通回归不需要个人存档或旧版 JAR。拓境账本 31、司法账本 2、商业账本 9。拓境志协议 22，大陆图志协议 8，商铺通道 10、声望通道 7、王廷通道 4、对话通道 4、营建通道 5、民政通道 4、军务通道 5，私人交接账本写入第 2 版并兼容读取第 1 版。
 
 The regular suite needs no old binaries or player saves. 1.5.0 uses frontier ledger 31, justice ledger 2, commercial ledger 9, frontier protocol 22, map protocol 8, shop protocol 10, accord protocol 7, royal protocol 4, parley protocol 4, build protocol 5, civic protocol 4 and military protocol 5. The handover journal reads editions 1 and 2 and writes edition 2. Match the client and server builds.
