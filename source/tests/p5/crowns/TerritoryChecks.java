@@ -40,6 +40,13 @@ final class TerritoryChecks {
         int grain=r.grain,timber=r.wood,stone=r.stone,pop=r.home;
         ok(m.attempt(f.geo,r,l::reserved)==Expanse.Launch.NO_SITE&&m.towns.size()==1&&
             grain==r.grain&&timber==r.wood&&stone==r.stone&&pop==r.home,"automatic rejected before debit");
+        // Lose the title after the previous refresh, with exactly one attractive
+        // candidate. The watch must refresh before its automatic departure.
+        ok(m.transfer(3,1,0),"move frontier");f.reserve();
+        ok(m.transfer(3,0,1)&&f.dominion.owns(0,X,Z),"old survey map");
+        for(int h=1;h<8;h++)m.realms[h].next=m.turn+40;
+        r.next=m.turn;m.develop(f.geo,l::reserved,false);
+        ok(f.dominion.owns(1,X,Z)&&r.launches==1&&m.towns.size()==1,"no same-watch stale departure");
         // A change of hands while the survey is in flight must not commit the settler bill.
         r.next=m.turn;
         ok(m.transfer(3,1,0),"claim");f.reserve();
@@ -67,7 +74,37 @@ final class TerritoryChecks {
         var plan=Charter.plan(t);
         for(int i=0;i<50;i++)f.works.advance(t,plan);
         ok(!t.surveyed&&t.cursor==0&&t.spent==0&&t.hold==Expanse.SIEGE,"automatic construction blocked");
-        System.out.println("CHECK manual, auto, prepayment hold, paid reroute and on-site control");
+        t.surveyed=true;t.made=1;t.base=64;t.paint=-2;
+        var emblem=plan.emblems.stream().filter(q->q.state().getBlock() instanceof net.minecraft.world.level.block.WallBannerBlock)
+            .findFirst().orElseThrow();
+        var flag=Charter.base(t).at(emblem.x(),emblem.y(),emblem.z());
+        w.setBlock(flag,emblem.state(),Masonry.FLAGS);
+        f.works.recolor(t,plan);
+        ok(t.paint==-2&&w.getBlockState(flag)==emblem.state(),"no repaint across a foreign title");
+        approach(f,X+94,Z);
+        System.out.println("CHECK manual, automatic, same-watch title, single bill, reroute, no foreign flag or road writes");
+    }
+    private static void approach(Frontier f,int x,int z){
+        var w=f.world;
+        var road=new Expanse.Town(0,true);
+        road.id=3;road.made=road.stage=5;road.x=x;road.z=z;road.azimuth=1;road.base=64;road.lane=40;
+        var site=Charter.base(road);var stop=site.at(0,0,43);
+        var visitor=new net.minecraftforge.common.util.FakePlayer(w,new com.mojang.authlib.GameProfile(new UUID(15,50),"RoadTester"));
+        visitor.moveTo(x+.5,65,z+.5,0,0);w.addNewPlayer(visitor);
+        try{
+            for(int a=-12;a<=12;a++)for(int b=-9;b<=9;b++){
+                var p=stop.offset(a,0,b);w.getChunkAt(p);
+                f.ledger.growth(Ledger.chunk(p.getX()>>4,p.getZ()>>4));
+                w.setBlock(p,Blocks.GRASS_BLOCK.defaultBlockState(),Masonry.FLAGS);
+            }
+            ok(f.dominion.owner(stop.getX(),z)==1&&f.dominion.owner(stop.getX()+1,z)==-1,"boundary at road end");
+            for(int i=0;i<3;i++)f.causeway.build(road);
+            ok(road.lane==42&&road.roadHold==Expanse.PRIVATE&&w.getBlockState(stop).is(Blocks.GRASS_BLOCK),
+                "road stops before foreign column "+road.lane+"/"+road.roadHold);
+            ok(f.sim.transfer(3,1,0),"secure road");f.reserve();
+            new Causeway(f).build(road);
+            ok(road.lane==43&&!w.getBlockState(stop).is(Blocks.GRASS_BLOCK),"real road resumes after transfer");
+        }finally{w.removePlayerImmediately(visitor,net.minecraft.world.entity.Entity.RemovalReason.DISCARDED);}
     }
     private static void posts(ServerLevel w)throws Exception{
         var ctor=Watch.class.getDeclaredConstructor(ServerLevel.class);ctor.setAccessible(true);

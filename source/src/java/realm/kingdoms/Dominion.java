@@ -16,7 +16,7 @@ import net.minecraftforge.eventbus.api.IEventBus;
 /** Borders are claims, not hostility radii or a licence to take another's
  * warehouse. The saved chart and the occupation ledger are the sole owners of
  * the geometry. Only cells touched by a changed grant are rasterised. */
-public final class Dominion {
+public final class Dominion implements Survey.Ground {
     public static final int RADIUS=2000,CORE=500,OUTPOST=96;
     private static final int SHIFT=6,SIZE=1<<SHIFT,MASK=SIZE-1;
     private final Long2ObjectOpenHashMap<Cell> cells=new Long2ObjectOpenHashMap<>();
@@ -76,7 +76,7 @@ public final class Dominion {
     boolean covers(int country,int x,int z,int maxX,int maxZ){
         return all(country,x,z,maxX,maxZ,false);
     }
-    boolean camp(int country,int x,int z){
+    @Override public boolean camp(int country,int x,int z){
         return permitted(country,x-32,z-32,x+31,z+31);
     }
     boolean permitted(int country,int x,int z,int maxX,int maxZ){
@@ -132,10 +132,10 @@ public final class Dominion {
         return ruler!=m.original(s.house())||m.titles.containsKey(s.key())?
             new Area(s.key(),ruler,s.x(),s.z(),OUTPOST):null;
     }
-    void update(Expanse.Town t){
+    @Override public void update(Expanse.Town t){
         if(model.continent)install(Justice.FRONTIER+t.id,grant(model,seats[t.builder],t));
     }
-    void refresh(){
+    @Override public void refresh(){
         if(!model.continent)return;
         for(var s:chart)if(s.house()<8)install(s.key(),fixed(model,s));
         // A parcel's id is never recycled. Abandoned grants are removed by update.

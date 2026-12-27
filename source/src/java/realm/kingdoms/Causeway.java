@@ -14,9 +14,11 @@ final class Causeway {
     private final Frontier f;
     private final ServerLevel w;
     Causeway(Frontier frontier){f=frontier;w=frontier.world;}
-    private boolean free(BlockPos at){
+    private boolean free(int house,BlockPos at){
         int x=at.getX(),z=at.getZ();
         if(f.sim.continent){
+            int owner=f.dominion.owner(x,z);
+            if(owner>=0&&owner!=house)return false;
             var seat=f.ledger.terrain.seat;
             if(!LandGrid.inside(x,z)||seat.d2(x,z)<700L*700)return false;
         }else if(x< -3990||x>3990||z< -3990||z>3990||Math.max(Math.abs(x),Math.abs(z))<700)return false;
@@ -41,13 +43,13 @@ final class Causeway {
     }
     // A bridge is authorized only after both natural banks and every deck
     // position have been checked. The build still rechecks each row on arrival.
-    private int span(Site base,int start,int floor){
+    private int span(int house,Site base,int start,int floor){
         int low=0;
         for(int k=start;k<=Math.min(74,start+21);k++){
             boolean pass=true;
             for(int dx=-1;dx<=1;dx++){
                 var p=base.at(dx,floor-base.y(),k);
-                if(!free(p)||!Watch.loaded(w,p,1))return -1;
+                if(!free(house,p)||!Watch.loaded(w,p,1))return -1;
                 int top=natural(p.getX(),p.getZ());
                 if(top<0||top>floor+2||(!lightCover(w.getBlockState(p.above(2)))))return -1;
                 if(top<floor-2||w.getBlockState(p.atY(top)).is(WATER)){
@@ -86,7 +88,7 @@ final class Causeway {
                 if(bh>=0&&bh<old-2)crossing=true;
             }
             if(crossing){
-                int end=span(base,index,old);
+                int end=span(t.occupier,base,index,old);
                 if(end>=index){t.bridgeEnd=end;t.bridgeHeight=old;f.ledger.setDirty();}
             }
         }
@@ -103,7 +105,7 @@ final class Causeway {
         for(int dx=-width;dx<=width;dx++){
             var p=base.at(dx,level-t.base,index);
             int bottom=natural(p.getX(),p.getZ());
-            if(!free(p)||bottom<0||f.ledger.claims.obstructs(w,p,
+            if(!free(t.occupier,p)||bottom<0||f.ledger.claims.obstructs(w,p,
                     span?Math.max(level-7,bottom+1):Math.min(level,bottom+1),Math.max(level,bottom)+2)){
                 status(t,f.ledger.claims.uncertain(p)?Expanse.UNCERTAIN:Expanse.PRIVATE);return;
             }

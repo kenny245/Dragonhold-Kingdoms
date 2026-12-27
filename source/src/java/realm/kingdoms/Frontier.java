@@ -57,7 +57,7 @@ final class Frontier {
         var hubs=chart.sites.stream().map(s->new Survey.Hub(sim.original(s.house()),s.x(),s.z(),s.envelope(),s.type())).toList();
         dominion=new Dominion(sim,chart.sites);
         alarms=new WarAlarm(this);sieges=new BannerSiege(this);aerie=new Aerie(this);
-        geo=new Survey(w.getSeed(),terrain==null?Survey.northwind():terrain.observations,hubs,dominion::camp);
+        geo=new Survey(w.getSeed(),terrain==null?Survey.northwind():terrain.observations,hubs,dominion);
         geo.roaming=terrain!=null;geo.scouting=geo.roaming&&!terrain.complete();
         chart.recording=true;
         if(sim.continent&&sim.convoys.lanes.isEmpty()){

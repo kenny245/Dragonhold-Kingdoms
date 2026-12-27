@@ -1165,6 +1165,7 @@ public final class Expanse {
         if(d==null)return false;
         assign(world,t,d,main);
         t.firstVisit=-1;t.frozen=false;t.hold=OPEN;t.blockedAt=-1;t.lastNear=0;
+        world.ground.update(t);
         note(main,-1,0,t,t.siteMessage());
         return true;
     }
@@ -1307,7 +1308,7 @@ public final class Expanse {
             for(Hub h:geo.hubs)if(h.house()<8&&h.type()==0&&active(h.house())&&controlsHome(h.house())&&(h.house()!=0||accepts())){
                 Realm q=realms[h.house()];
                 if(q.grain<46||q.wood<36||q.stone<26||q.home<20||!q.fiscal.optional(this,q,30,26,16))continue;
-                if(q.id==0&&t.builder!=0||q.id!=0&&t.builder==0||!geo.ground.permits(q.id,t.x,t.z))continue;
+                if(q.id==0&&t.builder!=0||q.id!=0&&t.builder==0||!geo.ground.camp(q.id,t.x,t.z))continue;
                 int d=dist(h.x(),h.z(),t.x,t.z);
                 int score=(q.id==t.builder?300:0)-d+q.grain+q.wood;
                 if(score>best){chosen=q.id;best=score;}
@@ -1330,7 +1331,7 @@ public final class Expanse {
         if(t.stage<1){
             // The title can change between survey, payment and arrival. Keep
             // the same party, including paid cargo and losses, on a new route.
-            if(turn>=t.due&&!geo.ground.permits(nation,t.x,t.z)){
+            if(turn>=t.due&&!geo.ground.camp(nation,t.x,t.z)){
                 if(!t.pinned&&relocate(geo,t,geoVeto))return;
                 t.waiting=4;t.due=turn+(t.pinned?1:8);return;
             }
@@ -1722,8 +1723,9 @@ public final class Expanse {
         }
         for(var r:realms)r.fiscal.plan(this,r);
         for(Town t:towns){
-            boolean fallen=t.fallen();
+            boolean fallen=t.fallen(),settled=t.stage>=1;
             settle(geo,t,t.accounts.grainComing(this,t)&&reliefRoad(t,veto),veto);
+            if(fallen!=t.fallen()||settled!=(t.stage>=1))geo.ground.update(t);
             if(fallen&&!t.fallen()){
                 if(revivals==null)revivals=new ArrayList<>();
                 revivals.add(t);
@@ -1735,6 +1737,8 @@ public final class Expanse {
         if(allowWar)resolve(geo);else standDown("停战");
         reconcile(allowWar);
         mobilize(geo,allowWar);
+        // A victory or a restoration in this watch precedes every new survey.
+        geo.ground.refresh();
         retrySite(geo,veto);
         // New departures retain their ordinary rotation.
         for(int i=0;i<8;i++){

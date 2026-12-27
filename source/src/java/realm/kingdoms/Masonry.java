@@ -258,6 +258,7 @@ final class Masonry {
     void recolor(Expanse.Town t,Charter plan){
         int id=t.fallen()?-1:t.occupier;
         if((t.paint==id&&t.erosion==(t.fallen()||t.scorched?1:0))||!t.surveyed||t.made<1)return;
+        if(!front.dominion.camp(t.fallen()?t.builder:id,t.x,t.z))return;
         Site origin=Charter.base(t);
         for(var job:plan.emblems){
             var at=origin.at(job.x(),job.y(),job.z());

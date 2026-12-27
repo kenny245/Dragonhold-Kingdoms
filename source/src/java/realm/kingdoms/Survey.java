@@ -17,7 +17,11 @@ public final class Survey {
     final boolean continent;
     // The server supplies its live, indexed control map. Standalone survey
     // tools have no territorial layer.
-    interface Ground { boolean permits(int owner,int x,int z); }
+    interface Ground {
+        boolean camp(int owner,int x,int z);
+        default void update(Expanse.Town town){}
+        default void refresh(){}
+    }
     final Ground ground;
     public Survey(long salt,List<Cell> source,List<Hub> hubs) {
         this(salt,source,hubs,(owner,x,z)->true);
@@ -124,7 +128,7 @@ public final class Survey {
                 delta=dist(c.x,c.z,pt[0],pt[1]);
                 if(delta<d){d=delta;ix=pt[0];iz=pt[1];}
             }
-            if(!local&&d<224||d>reach||!ground.permits(owner,c.x,c.z))continue;
+            if(!local&&d<224||d>reach||!ground.camp(owner,c.x,c.z))continue;
             int rival=2500;
             for(var s:sim.towns){
                 if(local&&s.tile()==id)continue outer;
