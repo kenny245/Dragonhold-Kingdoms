@@ -63,7 +63,7 @@ final class Plots {
         boolean controlled=f.dominion.owns(0,x,z);
         if(controlled){
             if(!f.dominion.covers(0,x-32,z-32,x+31,z+31)||!f.geo.fitsCamp(x,z))return OUTSIDE;
-        }else if(!f.geo.available(x,z)||!f.dominion.permitted(0,x-32,z-32,x+31,z+31))return OUTSIDE;
+        }else if(!f.geo.available(x,z)||!f.dominion.camp(0,x,z))return OUTSIDE;
         var border=w.getWorldBorder();
         if(!border.isWithinBounds(new BlockPos(x-32,64,z-32))||!border.isWithinBounds(new BlockPos(x+31,64,z+31)))return OUTSIDE;
         // A camp changes the district of nearby jobs before any building

@@ -91,6 +91,7 @@ public final class ForgeCheck {
         ok(!Accession.accepts(state,who,new Accession.Choice(33,2,1,0,0,0,0),255,false),"reject egg without IAF");
         DominionChecks.run(w);
         CampChecks.run(w);
+        TerritoryChecks.run(w);
         StandardChecks.run(w);
         CustodyChecks.run(w);
         MountChecks.run(w,ice);

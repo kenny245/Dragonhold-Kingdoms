@@ -15,7 +15,15 @@ public final class Survey {
     final List<Hub> hubs;
     final long seed;
     final boolean continent;
+    // The server supplies its live, indexed control map. Standalone survey
+    // tools have no territorial layer.
+    interface Ground { boolean permits(int owner,int x,int z); }
+    final Ground ground;
     public Survey(long salt,List<Cell> source,List<Hub> hubs) {
+        this(salt,source,hubs,(owner,x,z)->true);
+    }
+    Survey(long salt,List<Cell> source,List<Hub> hubs,Ground ground) {
+        this.ground=ground;
         this.seed=salt;this.hubs=List.copyOf(hubs);
         continent=hubs.stream().anyMatch(h->h.house>0&&h.radius>=303);
         for(Cell c:source)if(available(c.x,c.z))cells.add(c);
@@ -116,7 +124,7 @@ public final class Survey {
                 delta=dist(c.x,c.z,pt[0],pt[1]);
                 if(delta<d){d=delta;ix=pt[0];iz=pt[1];}
             }
-            if(!local&&d<224||d>reach)continue;
+            if(!local&&d<224||d>reach||!ground.permits(owner,c.x,c.z))continue;
             int rival=2500;
             for(var s:sim.towns){
                 if(local&&s.tile()==id)continue outer;

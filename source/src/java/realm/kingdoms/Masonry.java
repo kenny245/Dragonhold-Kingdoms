@@ -405,8 +405,7 @@ final class Masonry {
     }
     void advance(Expanse.Town t,Charter plan){
         if(!ready(t)||t.frozen||t.stage<=t.made||t.stage<=0||!t.fallen()&&!front.sim.active(t.occupier)||!safeCell(t))return;
-        if(t.pinned&&!t.fallen()&&front.sim.continent&&
-            !front.dominion.permitted(t.occupier,t.x-32,t.z-32,t.x+31,t.z+31)){
+        if(front.sim.continent&&!front.dominion.camp(t.fallen()?t.builder:t.occupier,t.x,t.z)){
             checks.remove(t.id);front.hold(t,Expanse.SIEGE);return;
         }
         if(!t.surveyed){

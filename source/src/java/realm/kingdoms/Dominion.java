@@ -76,6 +76,9 @@ public final class Dominion {
     boolean covers(int country,int x,int z,int maxX,int maxZ){
         return all(country,x,z,maxX,maxZ,false);
     }
+    boolean camp(int country,int x,int z){
+        return permitted(country,x-32,z-32,x+31,z+31);
+    }
     boolean permitted(int country,int x,int z,int maxX,int maxZ){
         return all(country,x,z,maxX,maxZ,true);
     }

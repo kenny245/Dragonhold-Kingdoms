@@ -57,7 +57,7 @@ final class Frontier {
         var hubs=chart.sites.stream().map(s->new Survey.Hub(sim.original(s.house()),s.x(),s.z(),s.envelope(),s.type())).toList();
         dominion=new Dominion(sim,chart.sites);
         alarms=new WarAlarm(this);sieges=new BannerSiege(this);aerie=new Aerie(this);
-        geo=new Survey(w.getSeed(),terrain==null?Survey.northwind():terrain.observations,hubs);
+        geo=new Survey(w.getSeed(),terrain==null?Survey.northwind():terrain.observations,hubs,dominion::camp);
         geo.roaming=terrain!=null;geo.scouting=geo.roaming&&!terrain.complete();
         chart.recording=true;
         if(sim.continent&&sim.convoys.lanes.isEmpty()){
@@ -428,7 +428,7 @@ final class Frontier {
             var flag=site.at(emblem.x(),emblem.y(),emblem.z());
             if(!Watch.loaded(world,flag,0)||t.held(flag.getX()-t.x,flag.getZ()-t.z)||ledger.claims.at(world,flag))continue;
             var id=ForgeRegistries.BLOCKS.getKey(world.getBlockState(flag).getBlock());
-            if(id!=null&&id.getNamespace().equals("minecraft")&&id.getPath().equals(Crown.of(t.occupier).dye()+"_wall_banner"))return true;
+            if(id!=null&&id.getNamespace().equals("minecraft")&&id.getPath().equals(Crown.of(sim.original(t.occupier)).dye()+"_wall_banner"))return true;
         }
         return false;
     }

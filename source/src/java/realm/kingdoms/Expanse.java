@@ -1260,7 +1260,7 @@ public final class Expanse {
         note(t.occupier,-1,4,t,t.name+"移民途中累计"+t.toll()+"，仍有 "+t.residents+" 户同行");
         return true;
     }
-    private void settle(Survey geo,Town t,boolean reliefInReach){
+    private void settle(Survey geo,Town t,boolean reliefInReach,IntPredicate geoVeto){
         if(t.blockedCamp())return;
         if(t.fallen()){
             if(turn<t.fallenAt+16||turn%3!=t.id%3)return;
@@ -1268,7 +1268,7 @@ public final class Expanse {
             for(Hub h:geo.hubs)if(h.house()<8&&h.type()==0&&active(h.house())&&controlsHome(h.house())&&(h.house()!=0||accepts())){
                 Realm q=realms[h.house()];
                 if(q.grain<46||q.wood<36||q.stone<26||q.home<20||!q.fiscal.optional(this,q,30,26,16))continue;
-                if(q.id==0&&t.builder!=0||q.id!=0&&t.builder==0)continue;
+                if(q.id==0&&t.builder!=0||q.id!=0&&t.builder==0||!geo.ground.permits(q.id,t.x,t.z))continue;
                 int d=dist(h.x(),h.z(),t.x,t.z);
                 int score=(q.id==t.builder?300:0)-d+q.grain+q.wood;
                 if(score>best){chosen=q.id;best=score;}
@@ -1288,6 +1288,12 @@ public final class Expanse {
             return;
         }
         if(t.stage<1){
+            // The title can change between survey, payment and arrival. Keep
+            // the same party, including paid cargo and losses, on a new route.
+            if(turn>=t.due&&!geo.ground.permits(nation,t.x,t.z)){
+                if(!t.pinned&&relocate(geo,t,geoVeto))return;
+                t.waiting=4;t.due=turn+(t.pinned?1:8);return;
+            }
             var q=realms[nation];
             if(turn<t.due)return;
             if(t.stage<0){
@@ -1676,7 +1682,7 @@ public final class Expanse {
         for(var r:realms)r.fiscal.plan(this,r);
         for(Town t:towns){
             boolean fallen=t.fallen();
-            settle(geo,t,t.accounts.grainComing(this,t)&&reliefRoad(t,veto));
+            settle(geo,t,t.accounts.grainComing(this,t)&&reliefRoad(t,veto),veto);
             if(fallen&&!t.fallen()){
                 if(revivals==null)revivals=new ArrayList<>();
                 revivals.add(t);
