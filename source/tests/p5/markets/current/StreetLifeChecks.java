@@ -108,8 +108,12 @@ final class StreetLifeChecks {
     // the opposite customer's reach. Exercise the crossing even on quiet days.
     private boolean through(Human actor,BlockPos from,BlockPos to,BlockPos desk,BlockPos feet){
         var prior=actor.position();var nav=actor.getNavigation();
+        boolean grounded=actor.onGround();
+        ok(Watch.clear(w,from),"unsupported or blocked crossing start "+from);
         try{
             nav.stop();actor.moveTo(from.getX()+.5,from.getY(),from.getZ()+.5,0,0);
+            // moveTo retains a previous jump. Ground navigation needs the state of this street.
+            actor.setOnGround(true);
             var path=nav.createPath(to,0);
             ok(path!=null&&path.canReach(),"walk to "+to);
             for(int n=0;n<path.getNodeCount();n++){
@@ -117,7 +121,10 @@ final class StreetLifeChecks {
                 if(at.equals(desk)||at.equals(desk.above())||!to.equals(feet)&&at.equals(feet))return true;
             }
             return false;
-        }finally{actor.moveTo(prior.x,prior.y,prior.z,actor.getYRot(),actor.getXRot());}
+        }finally{
+            actor.moveTo(prior.x,prior.y,prior.z,actor.getYRot(),actor.getXRot());
+            actor.setOnGround(grounded);
+        }
     }
     private void crossing(){
         var stand=plan.shops.stream().filter(s->s.id().equals("stall_stone")).findFirst().orElseThrow();
@@ -126,6 +133,11 @@ final class StreetLifeChecks {
         var sellers=booths();var own=sellers.get(plan.shops.indexOf(stand));
         var walker=residents.stream().filter(h->!sellers.contains(h)).findFirst().orElseThrow();
         ok(!through(walker,front,behind,desk,feet),"path cuts through a working stall");
+        boolean grounded=walker.onGround();
+        try{
+            walker.setOnGround(false);
+            ok(!through(walker,front,behind,desk,feet)&&!walker.onGround(),"crossing during a jump must detour and restore state");
+        }finally{walker.setOnGround(grounded);}
         ok(!through(own,front,feet,desk,feet),"owner reaches own post from the side");
         long time=w.getDayTime();var held=walker.getMainHandItem().copy();
         try{

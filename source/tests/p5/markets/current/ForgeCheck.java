@@ -32,7 +32,11 @@ public final class ForgeCheck {
             server.stopServer();
             System.out.println("CHECK FINISHED");
             System.exit(0);
-        }catch(Throwable e){e.printStackTrace();System.exit(4);}
+        }catch(Throwable e){
+            // The launcher keeps CHECK lines even when a long Forge stack fills the log tail.
+            System.err.println("CHECK "+System.getProperty("check.phase")+" failed: "+e);
+            e.printStackTrace();System.exit(4);
+        }
     }
     static void set(Object obj,String name,Object value)throws Exception{
         var f=Watch.class.getDeclaredField(name);f.setAccessible(true);f.set(obj,value);
