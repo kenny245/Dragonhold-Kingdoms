@@ -1,6 +1,6 @@
 # 1.5.1 · 初入王国 / First Days in the Kingdom
 
-`dev/1.5.1-1201` · Minecraft 1.20.1 · Forge 47.4.23 · Java 17。当前正式版为 1.5.0。
+[1.5.1 发行说明](../releases/RELEASE-1.5.1.md) · Minecraft 1.20.1 · Forge 47.4.23 · Java 17。
 
 ## 第一次进城
 
