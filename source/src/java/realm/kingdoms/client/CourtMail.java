@@ -50,6 +50,11 @@ final class CourtMail extends PaperScreen {
         return title(l);
     }
     private static String body(Letter l){
+        if(l.kind()==Kind.AUSTERITY&&Chronicle.owner&&Chronicle.current!=null){
+            var r=Chronicle.current.realms[0];var f=r.fiscal;
+            int food=Math.max(0,f.food-r.grain),wood=Math.max(0,f.timber-r.wood),stone=Math.max(0,f.rock-r.stone);
+            if(food+wood+stone>0)return tr("reserve_gap",food,wood,stone);
+        }
         if(l.kind()==Kind.WRIT)return tr("deadline",l.stamp(),Math.max(0,l.stamp()-mail.turn()))+
                 (l.detail().isBlank()?"":" · "+l.detail());
         if(l.kind()==Kind.DEFIANCE)return tr("defy",Math.max(0,l.stamp()-mail.turn()));

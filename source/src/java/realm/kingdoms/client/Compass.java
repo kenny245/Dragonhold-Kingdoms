@@ -38,6 +38,8 @@ public final class Compass {
     static final int GOLD=0xfff4cc79,IVORY=0xfff5e7c8;
     private static StreetMap streets;
     private static StreetMap.Route route;
+    private static BlockPos cachedAim;
+    private static boolean joining,nearKeeper;
     private static List<Stop> itinerary=List.of();
     private static int leg;
     private static Site local;
@@ -54,15 +56,19 @@ public final class Compass {
             FieldWheel.registerKeys(event);
         }
     }
+    @SubscribeEvent public static void eggTooltip(net.minecraftforge.event.entity.player.ItemTooltipEvent event){
+        var care=EggCare.of(event.getItemStack().getItem());
+        if(care!=null)event.getToolTip().add(care.tip().copy().withStyle(net.minecraft.ChatFormatting.AQUA));
+    }
     static void clear(){
         target=-1;waypoint=null;waypointName="";
         forgetStreet();
     }
     private static void forgetStreet(){
-        route=null;streets=null;itinerary=List.of();leg=0;
+        ShopTrail.clear();cachedAim=null;nearKeeper=joining=false;route=null;streets=null;itinerary=List.of();leg=0;
     }
     private static void reset(){
-        clear();Planner.reset();last=-1;local=null;gates=List.of();entered=null;
+        clear();ShopTrail.reset();Planner.reset();last=-1;local=null;gates=List.of();entered=null;
         Gazette.client=null;Reputation.currentBook=null;Chronicle.resetAtlas();TradeView.incoming=null;
         Chronicle.owner=false;Chronicle.launch=Expanse.Launch.UNSIGNED;FrontierBook.reset();
     }
@@ -97,6 +103,7 @@ public final class Compass {
         if(trip.isEmpty())return;
         leg=0;streets=map;itinerary=trip;target=DISTRICT+map.site.key();
         route=map.new Route(trip.get(0));
+        cachedAim=null;nearKeeper=joining=false;ShopTrail.selected(map.site,route.stop);
     }
     @SubscribeEvent public static void tick(TickEvent.ClientTickEvent event){
         if(event.phase!=TickEvent.Phase.END||key==null)return;
@@ -111,6 +118,7 @@ public final class Compass {
             if(open.ticket()!=0)return;
         }
         CourtMail.update(mc);
+        ShopTrail.tick(mc,Gazette.client);
         boolean overworld=mc.level.dimension()==Level.OVERWORLD;
         var issue=Gazette.client;
         if(!overworld){
@@ -148,6 +156,19 @@ public final class Compass {
         if(streets!=null&&target!=DISTRICT+streets.site.key())forgetStreet();
         if(!overworld||target<0||issue==null)return;
         if(streets!=null&&!streets.site.equals(issue.find(streets.site.key()))){clear();return;}
+        if(route!=null&&route.stop.counter()&&!touring()){
+            route=ShopTrail.update(streets,route,mc);
+            if(route==null){clear();return;}
+        }
+        if(route!=null){
+            // Collision, detour state and line of sight belong to client
+            // ticks. High refresh rates should not do additional world work.
+            var trace=route.from(mc.player.blockPosition());
+            joining=trace.approach();
+            cachedAim=ShopTrail.aim(mc,trace.aim());
+            nearKeeper=ShopTrail.close(mc);
+            if(ShopTrail.following())return;
+        }
         BlockPos goal=goal();
         if(goal==null){
             if(target<128||Chronicle.current!=null)clear();
@@ -165,12 +186,16 @@ public final class Compass {
         if(site!=null&&site.house()!=0&&issue.known(site))
             message=tr("arrived",place(site),key.getTranslatedKeyMessage().getString());
         if(route!=null&&route.stop.counter()){
+            if(!touring()&&ShopTrail.arrive(streets.site,route.stop))return;
             var p=route.stop.block();
             message=tr("check.counter",stop(streets.site,route.stop),p.getX(),p.getY(),p.getZ());
         }
         mc.player.displayClientMessage(Component.literal("§6◆ §f"+message),true);
         mc.getSoundManager().play(SimpleSoundInstance.forUI(SoundEvents.NOTE_BLOCK_CHIME.value(),1.15f,.55f));
-        if(streets!=null&&++leg<itinerary.size())route=streets.new Route(itinerary.get(leg));
+        if(streets!=null&&++leg<itinerary.size()){
+            route=streets.new Route(itinerary.get(leg));
+            cachedAim=null;nearKeeper=joining=false;ShopTrail.selected(streets.site,route.stop);
+        }
         else clear();
     }
     public static Site outpost(Expanse.Town t){
@@ -185,7 +210,7 @@ public final class Compass {
             var t=report==null?null:report.town(target-128);
             return t==null?null:outpost(t).waypoint();
         }
-        if(target>=DISTRICT)return route==null?null:route.stop.feet();
+        if(target>=DISTRICT)return route==null?null:route.destination;
         var site=Gazette.client==null?null:Gazette.client.find(target);
         return site==null?null:site.waypoint();
     }
@@ -231,6 +256,10 @@ public final class Compass {
     static String direction(BlockPos point){
         return tr("direction."+Math.floorMod((int)Math.round(angle(point)/45),8));
     }
+    static BlockPos bearing(){
+        if(route==null||streets==null||target!=DISTRICT+streets.site.key())return goal();
+        return cachedAim!=null?cachedAim:route.destination;
+    }
     @SubscribeEvent public static void ribbon(RenderGuiEvent.Post event){
         CourtMail.popup(event.getGuiGraphics());
         if(target<0||Gazette.client==null)return;
@@ -240,11 +269,15 @@ public final class Compass {
         if(pin==null)return;
         String caption=destination(),detail="";
         if(target>=DISTRICT&&target<128&&route!=null){
-            var path=route.from(mc.player.blockPosition());
-            pin=path.aim();
+            pin=bearing();
             int dy=pin.getY()-mc.player.getBlockY();
             String rise=Math.abs(dy)<2?"":"  "+tr(dy>0?"up":"down",Math.abs(dy));
-            detail=tr("compass",tr(path.approach()?"join":"trail"),direction(pin),tr("blocks",distance(pin)))+rise;
+            detail=tr("compass",tr(joining?"join":"trail"),direction(pin),tr("blocks",distance(pin)))+rise;
+            if(route.stop.counter()&&!touring()){
+                var status=ShopTrail.title(streets.site,route.stop);
+                if(!status.isEmpty())caption=stop(streets.site,route.stop)+" · "+status;
+                if(nearKeeper)detail=tr("shop.interact");
+            }
             if(touring())caption=(leg+1)+"/"+itinerary.size()+"  "+caption;
         }else caption=tr("compass",caption,direction(pin),tr("blocks",distance(pin)));
         double diff=Mth.wrapDegrees(angle(pin)-mc.player.getYRot());

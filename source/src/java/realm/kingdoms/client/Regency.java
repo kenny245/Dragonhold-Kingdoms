@@ -90,12 +90,18 @@ public final class Regency extends PaperScreen {
             int active=page==null?0:page.active(),blocked=page==null?0:page.blocked();
             int urgent=OakTheme.urgentCount(m);
             long wars=m.wars.stream().filter(w->w.attacker==0||w.defender==0).count();
-            lines(g,tr("finance")+(Chronicle.owner?" · "+tr("fiscal."+r.fiscal.state):""),Chronicle.owner?tr("balance",r.grain,r.wood,r.stone,r.treasury):tr("public"),
+            var flow=page!=null&&page.allowed()?page.flow():null;
+            var strength=flow==null?null:flow.strength();
+            String restricted=page==null?tr("loading"):tr("public");
+            String accounts=flow==null?restricted:flow.verified()?tr("accounts",flow.cash(),flow.budget()):tr("audit");
+            lines(g,tr("finance")+(Chronicle.owner?" · "+tr("fiscal."+r.fiscal.state):""),Chronicle.owner?accounts:tr("public"),
                 82,Chronicle.owner&&r.fiscal.stressed(),()->select(4));
+            if(Chronicle.owner&&flow!=null)line(g,tr("physical",r.grain,r.wood,r.stone),21,108,267,INK);
             lines(g,tr("works"),page==null?tr("loading"):page.allowed()?tr("progress",active,blocked):tr("public"),
                 122,blocked>0,()->Planner.orders(this));
             lines(g,tr("petition"),tr("attention",urgent),162,urgent>0,()->hearing(3));
-            lines(g,tr("war"),tr("forces",r.men,wars),202,wars>0,()->select(5));
+            lines(g,tr("war")+" · "+tr("forces",strength==null?r.men:strength.strategic(),wars),strength==null?restricted:
+                tr("muster",strength.available(),strength.total(),strength.holding(),strength.returning()),202,wars>0,()->select(5));
             line(g,tr("charter",tr(m.charter?"signed":"unsigned")),21,246,125,SOFT);
             if(page!=null&&page.allowed())line(g,tr("residents",page.residents(),page.young()),152,246,139,INK);
         }
@@ -184,7 +190,7 @@ public final class Regency extends PaperScreen {
         paragraph(g,tr("steward.reserve"),319,225,201,3,SOFT);
     }
     private void place(){
-        var places=new ArrayList<Integer>();places.add(-1);places.add(0);
+        var places=new ArrayList<Integer>();places.add(-1);places.add(Chronicle.current==null?0:Chronicle.current.capital(0));
         if(Chronicle.current!=null)for(var t:Chronicle.current.towns)if(t.occupier==0&&!t.fallen())places.add(128+t.id);
         site=places.get((places.indexOf(site)+1)%places.size());change(Book.PEOPLE);
     }
@@ -210,17 +216,20 @@ public final class Regency extends PaperScreen {
             button(g,20,50,132,place(site),this::place);
             button(g,156,50,134,tr("group."+group),()->{group=(group+1)%6;change(Book.PEOPLE);});
         }else{
-            button(g,20,50,85,20,tr("stores"),!till&&book==Book.STORES,()->change(Book.STORES));
-            button(g,109,50,86,20,tr("receipts"),!till&&book==Book.RECEIPTS,()->change(Book.RECEIPTS));
-            button(g,199,50,91,20,tr("coffer"),till,()->{till=true;clearFocus();load();});
+            button(g,20,50,61,20,tr("stores"),!till&&book==Book.STORES,()->change(Book.STORES));
+            button(g,84,50,61,20,tr("receipts"),!till&&book==Book.RECEIPTS,()->change(Book.RECEIPTS));
+            button(g,148,50,61,20,tr("pending_tab"),!till&&book==Book.PAYMENTS,()->change(Book.PAYMENTS));
+            button(g,212,50,78,20,tr("coffer"),till,()->{till=true;clearFocus();load();});
         }
         if(page==null){line(g,tr("loading"),24,90,250,SOFT);return;}
         if(!people&&till&&page.allowed()){treasury(g);return;}
-        if(page.rows().isEmpty())paragraph(g,tr(!page.allowed()&&!people?"public":"empty"),24,91,255,5,SOFT);
+        if(page.rows().isEmpty())paragraph(g,tr(!page.allowed()&&!people?"public":
+            book==Book.PAYMENTS?page.flow().verified()?"settled":"audit":"empty"),24,91,255,5,SOFT);
         for(int i=0;i<page.rows().size();i++){
             var data=page.rows().get(i);int n=i;
             String text=people?personLabel(data):
-                book==Book.STORES?tr("store."+data.status())+"  ·  "+data.where().toShortString():data.name();
+                book==Book.STORES?tr("store."+data.status())+"  ·  "+data.where().toShortString():
+                book==Book.PAYMENTS?data.name()+"  "+place(data.first())+"  "+tr(data.second()>0?"paid":"collect",data.third()):data.name();
             button(g,20,77+25*i,270,22,(i==row?"> ":"")+text,i==row,()->row=n);
         }
         button(g,20,235,42,"<",()->turnPage(-1));button(g,248,235,42,">",()->turnPage(1));
@@ -261,32 +270,48 @@ public final class Regency extends PaperScreen {
     }
     private void treasury(GuiGraphics g){
         var flow=page.flow();
-        line(g,tr("cash",flow.cash()),21,86,262,GOOD);
-        OakTheme.divider(g,21,103,261);
-        line(g,tr("due",flow.due()),21,115,262,INK);
-        line(g,tr("moving",flow.moving()),21,133,262,INK);
-        line(g,tr("loads",flow.loads()),21,151,262,INK);
-        if(flow.source()>=0)line(g,tr("received",AtlasNames.realm(flow.source()),flow.received()),21,169,262,SOFT);
+        line(g,flow.verified()?tr("cash",flow.cash()):tr("audit"),21,80,262,GOOD);
+        line(g,tr("budget",flow.budget(),flow.turn()),21,95,262,INK);
+        OakTheme.divider(g,21,109,261);
+        if(flow.verified()){
+            center(g,tr("due",flow.due()),20,117,132,INK);center(g,tr("moving",flow.moving()),155,117,132,INK);
+            center(g,tr("paid",flow.prepaid()),20,132,132,INK);center(g,tr("collect",flow.incoming()),155,132,132,INK);
+            if(flow.source()>=0)line(g,tr("received",AtlasNames.realm(flow.source()),flow.received()),21,147,265,SOFT);
+            else line(g,tr("loads",flow.loads()),21,147,265,SOFT);
+        }
+        button(g,20,163,270,tr("payments"),flow.verified()?()->change(Book.PAYMENTS):null);
         var m=Chronicle.current;
         if(m!=null&&Chronicle.owner){
             var r=m.realms[0];var f=r.fiscal;
-            line(g,tr("fiscal."+f.state)+" · "+tr("fiscal.net",f.samples(),f.net(1),f.net(2),f.net(3)),
-                21,189,265,f.stressed()?BAD:GOOD);
-            line(g,tr("fiscal.reserve",f.food,f.timber,f.rock),21,205,265,INK);
-            line(g,tr("fiscal.free",f.free(m,r,1),f.free(m,r,2),f.free(m,r,3)),21,221,265,INK);
-            paragraph(g,tr("fiscal.tip"),21,237,265,2,SOFT);
-        }else paragraph(g,tr("coffer_tip"),21,199,260,4,SOFT);
-        line(g,tr("bread_route"),319,55,201,INK);
-        grain(g,318,75,204,flow);
-        paragraph(g,tr("chain"),319,124,201,5,SOFT);
+            line(g,tr("fiscal."+f.state)+" · "+tr("snapshot",m.turn),21,193,265,f.stressed()?BAD:GOOD);
+            line(g,f.samples()==0?tr("first_day"):tr("fiscal.net",f.samples(),f.net(1),f.net(2),f.net(3)),21,208,265,INK);
+            line(g,tr("fiscal.reserve",f.food,f.timber,f.rock),21,223,265,INK);
+            line(g,tr("fiscal.free",f.free(m,r,1),f.free(m,r,2),f.free(m,r,3)),21,238,265,INK);
+            line(g,tr("shortage",Math.max(0,f.food-r.grain),Math.max(0,f.timber-r.wood),
+                Math.max(0,f.rock-r.stone)),319,55,201,f.stressed()?BAD:GOOD);
+            line(g,tr("need",r.costAt(1,1)+r.costAt(2,1)+r.costAt(3,1),r.costAt(1,2)+r.costAt(2,2)+r.costAt(3,2),
+                r.costAt(1,3)+r.costAt(2,3)+r.costAt(3,3)),319,71,201,INK);
+        }
+        paragraph(g,tr("budget_tip"),319,92,201,5,SOFT);
+        paragraph(g,tr("coffer_tip"),319,148,201,5,SOFT);
         button(g,319,206,201,tr("stores"),()->change(Book.STORES));
         button(g,319,232,201,tr("receipts"),()->change(Book.RECEIPTS));
     }
     private void economy(GuiGraphics g,Row r){
         if(page.allowed()){
-            line(g,tr("held",page.grain(),page.wood(),page.stone()),319,55,202,INK);
+            if(book==Book.PAYMENTS){
+                var flow=page.flow();
+                line(g,flow.verified()?tr("paid",flow.prepaid())+" · "+tr("collect",flow.incoming()):tr("audit"),319,55,202,INK);
+                if(r==null)paragraph(g,tr("settlement_tip"),319,85,201,8,SOFT);
+            }else line(g,tr("held",page.grain(),page.wood(),page.stone()),319,55,202,INK);
             rect(g,319,71,201,1,BRASS);
-            if(r!=null&&book==Book.STORES){
+            if(r!=null&&book==Book.PAYMENTS){
+                line(g,r.name()+" · "+place(r.first()),319,83,201,INK);
+                var name=I18n.exists(r.job())?I18n.get(r.job()):tr("slot",r.extra());
+                line(g,tr(r.second()>0?"purchase":"sale",name,Math.abs(r.second()),r.third()),319,103,201,INK);
+                line(g,r.where().toShortString(),319,123,201,SOFT);
+                paragraph(g,tr(r.second()>0?"purchase_tip":"sale_tip"),319,143,201,5,SOFT);
+            }else if(r!=null&&book==Book.STORES){
                 line(g,tr("store."+r.status()),319,83,201,SOFT);
                 line(g,r.where().toShortString(),319,100,201,INK);
                 line(g,tr("food",r.first(),r.extra()),319,118,201,INK);

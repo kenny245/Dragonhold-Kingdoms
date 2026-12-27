@@ -6,8 +6,8 @@ modId="dragonkingdoms"
 version="@VERSION@"
 displayName="龙冠诸国 | Dragonhold Kingdoms"
 authors="Dragonhold"
-description='''Crowns and dragon knights · Choose a realm and a government in a new world. Secure your borders and take the market standard. J opens the atlas, K starts a conversation, V commands your company. Optional Ice and Fire support. Back up your world before upgrading.
-王旗与龙骑 · 新世界自选帝国与政体，开拓疆域，指挥军队在市集夺旗。J 王国总览，K 当面交谈，V 阵前军令。冰火传说为可选联动，升级前请备份世界。'''
+description='''First Days in the Kingdom · Choose a realm and a government in a new world. Secure your borders and take the market standard. J opens the atlas, K starts a conversation, V commands your company. Optional Ice and Fire support. Back up your world before upgrading.
+初入王国 · 新世界自选帝国与政体，开拓疆域，指挥军队在市集夺旗。J 王国总览，K 当面交谈，V 阵前军令。冰火传说为可选联动，升级前请备份世界。'''
 [[dependencies.dragonkingdoms]]
 modId="minecraft"
 mandatory=true

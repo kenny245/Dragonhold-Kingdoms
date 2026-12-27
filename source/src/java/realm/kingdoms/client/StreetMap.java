@@ -4,6 +4,7 @@ import java.io.*;
 import java.util.*;
 import net.minecraft.core.BlockPos;
 import realm.kingdoms.Site;
+import realm.kingdoms.ShopGuide;
 import realm.kingdoms.StreetGuide;
 import realm.kingdoms.StreetGuide.Stop;
 
@@ -85,6 +86,39 @@ final class StreetMap {
         for(var s:stops)if(s.entrance()&&gap(s.feet(),player)<gap(gate.feet(),player))gate=s;
         return gate;
     }
+    private int closest(BlockPos p){
+        double best=Double.MAX_VALUE;
+        int chosen=0;
+        for(int i=0;i<feet.length;i++){
+            double d=gap(p,feet[i]);
+            if(d<best){best=d;chosen=i;}
+        }
+        return chosen;
+    }
+    // One walk from the player's nearest vertex, not one search per shop.
+    int nearestCounter(BlockPos p,ShopGuide guide){
+        int[] distance=new int[feet.length],queue=new int[feet.length];
+        Arrays.fill(distance,-1);
+        queue[0]=closest(p);distance[queue[0]]=0;
+        for(int a=0,n=1;a<n;a++){
+            int at=queue[a];
+            for(int b:links[at])if(b>=0&&distance[b]<0){
+                distance[b]=distance[at]+1;queue[n++]=b;
+            }
+        }
+        int chosen=-1,score=Integer.MAX_VALUE;
+        for(int i=0;i<stops.size();i++){
+            var stop=stops.get(i);
+            if(!stop.counter())continue;
+            int steps=distance[vertex(stop.feet())];
+            if(steps<0)continue;
+            var shop=guide==null||guide.site()!=site.key()?null:guide.at(stop.block());
+            int tier=shop==null||shop.state()==ShopGuide.State.UNKNOWN?1:shop.available()?0:2;
+            int value=steps+tier*feet.length;
+            if(value<score){chosen=i;score=value;}
+        }
+        return chosen;
+    }
     record Trace(List<BlockPos> corners,BlockPos aim,int steps,boolean approach){}
     final class Route {
         final Stop stop;
@@ -92,13 +126,15 @@ final class StreetMap {
         private final int gate;
         private BlockPos last;
         private Trace trace;
-        Route(Stop stop){
-            this.stop=stop;
+        final BlockPos destination;
+        Route(Stop stop){this(stop,stop.feet());}
+        Route(Stop stop,BlockPos destination){
+            this.stop=stop;this.destination=destination;
             gate=vertex(stops.get(0).feet());
             // One reverse breadth-first pass per selection. Walking a block
             // only changes the nearest street, never redoes the path search.
             Arrays.fill(next,-1);
-            int end=vertex(stop.feet());
+            int end=closest(destination);
             next[end]=end;
             int[] queue=new int[feet.length];
             queue[0]=end;
@@ -130,13 +166,14 @@ final class StreetMap {
             if(next[start]<0)return trace=new Trace(List.of(stop.feet()),stop.feet(),0,true);
             var corners=new ArrayList<BlockPos>();
             corners.add(feet[start]);
-            int dx=0,dz=0;
+            int dx=0,dz=0,end=start;
             for(int a=start;next[a]!=a;a=next[a]){
                 int b=next[a],x=feet[b].getX()-feet[a].getX(),z=feet[b].getZ()-feet[a].getZ();
                 if(a!=start&&(dx!=x||dz!=z))corners.add(feet[a]);
-                dx=x;dz=z;
+                dx=x;dz=z;end=b;
             }
-            if(next[start]!=start)corners.add(stop.feet());
+            if(start!=end)corners.add(feet[end]);
+            if(!feet[end].equals(destination))corners.add(destination);
             var aim=corners.get(0);
             if(!approach)for(int i=1;i<corners.size();i++){
                 aim=corners.get(i);

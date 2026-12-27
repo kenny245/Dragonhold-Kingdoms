@@ -440,6 +440,23 @@ final class Life {
         }
         return zh?"这两天没碰到什么大事。":"I have nothing unusual to report.";
     }
+    static String chat(Human h,ServerPlayer p,Court c,boolean trade){
+        var who=h.person;
+        if(who.body.hungry||who.body.pain>=200||who.body.startled||who.sentUntil>c.time()||
+           h.guard()||h.crew()||h.freight!=0)return story(h,p);
+        // Use the resident's own recollections, not kingdom-wide rumours.
+        for(var event:who.memory.recent){
+            if(event.at<c.time()-48000)continue;
+            switch(event.kind){
+                case WORK,RELAY,COLLECT,FALLEN,WARNING,HURT,CHILD,GIFT,RESCUE,ASSIST,GAVE,TEACH,LESSON->{
+                    return news(h,p,c);
+                }
+                default->{}
+            }
+        }
+        return work(h,p,c,trade);
+    }
+
     static String story(LivingEntity e,ServerPlayer p){
         if(!managed(e))return "";
         var h=(Human)e;var who=h.person;var b=who.body;

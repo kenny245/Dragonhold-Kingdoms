@@ -64,6 +64,10 @@ final class ShopSites {
     private static void stand(Watch w,LevelChunk c,BlockPos pos){
         if(here(c,pos))record(w,Part.STAND,pos,Watch.clear(c,pos));
     }
+    static void captureStand(Watch w,LevelChunk c,Site site,CityPlan.Point mark){
+        var pos=mark.feet(site);
+        if(here(c,pos))record(w,Part.STAND,pos,Watch.clear(c,pos)||Counters.depotSide(w,site,mark,c)!=null);
+    }
     private static void capture(Watch w,LevelChunk c){
         var cp=c.getPos();
         if(w.marked)w.court.map.homeShops.forEach((pos,id)->{
@@ -80,7 +84,7 @@ final class ShopSites {
             for(var mark:plan.city.shops)if(mark.phase()==0){
                 var at=mark.block(site);
                 if(here(c,at))record(w,Part.DESK,at,Counters.counterBlock(plan,mark,c.getBlockState(at)));
-                stand(w,c,mark.feet(site));
+                captureStand(w,c,site,mark);
                 int i=plan.city.trader(mark);
                 if(i>=0)job(w,c,site,plan.city.homes.get(i));
             }

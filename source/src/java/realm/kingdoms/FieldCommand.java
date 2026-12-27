@@ -196,7 +196,25 @@ final class FieldCommand {
         }
         g.state=BLOCKED;
     }
-    private record Tally(int total,int done,Guard problem){}
+    record Tally(int total,int done,int blocked,Guard obstacle,Guard problem){
+        static final Tally EMPTY=new Tally(0,0,0,null,null);
+        Tally include(Guard g){
+            Guard warning=switch(g.state){
+                case OUTSIDE,WOUNDED,UNSAFE,LOST,TIRED,LAWFUL,HUNGRY,INVALID,REGROUP,COVERING->g;
+                default->problem;
+            };
+            return new Tally(total+1,done+(g.state==ARRIVED?1:0),blocked+(g.state==BLOCKED?1:0),
+                g.state==BLOCKED?g:obstacle,warning);
+        }
+        Component message(long number){
+            if(blocked==0&&problem==null&&done==0)return null;
+            var out=blocked>0?
+                Component.translatable("dragonkingdoms.army.obstruction",number,done,total,blocked,obstacle.x,obstacle.z):
+                Component.translatable("dragonkingdoms.army.receipt",number,done,total,"","");
+            if(problem!=null)out.append(" · "+problem.name+" ").append(Component.translatable("dragonkingdoms.army.state."+problem.state));
+            return out;
+        }
+    }
     private Expedition counter(Human r){
         if(r.house()==0||r.house()>=8||!Army.stationSlot(r.slot)&&r.campaign==0)return null;
         for(var e:army.marches)if(e.house==r.house()&&(e.battle==r.campaign||e.stage==Expedition.Stage.STATION)){
@@ -409,20 +427,11 @@ final class FieldCommand {
             if(g.state!=g.reported&&g.state!=MARCHING&&g.state!=HEARD&&g.state!=ENGAGED){
                 g.reported=g.state;changes.add(g.receipt);
             }
-            var old=notes.getOrDefault(g.receipt,new Tally(0,0,null));
-            var problem=switch(g.state){
-                case BLOCKED,OUTSIDE,WOUNDED,UNSAFE,LOST,TIRED,LAWFUL,HUNGRY,INVALID,REGROUP,COVERING->g;
-                default->old.problem;
-            };
-            notes.put(g.receipt,new Tally(old.total+1,old.done+(g.state==ARRIVED?1:0),problem));
+            notes.put(g.receipt,notes.getOrDefault(g.receipt,Tally.EMPTY).include(g));
         }
         for(long number:changes){
-            var row=notes.get(number);
-            var g=row.problem;
-            if(g==null&&row.done==0)continue;
-            for(var p:world.players())if(allowed(p))
-                p.displayClientMessage(Component.translatable("dragonkingdoms.army.receipt",number,row.done,row.total,
-                    g==null?"":g.name,g==null?"":Component.translatable("dragonkingdoms.army.state."+g.state)),true);
+            var notice=notes.get(number).message(number);
+            if(notice!=null)for(var p:world.players())if(allowed(p))p.displayClientMessage(notice,true);
         }
         // A quiver can only be replenished back on the post, with actual stores.
         for(var r:f.watch.active.values())if(r.duty()==Human.RANGER&&r.arrows==0&&!r.sortie&&

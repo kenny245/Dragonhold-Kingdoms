@@ -157,6 +157,7 @@ public final class TradeScreen extends Screen {
         if(confirm==0){change();confirm=80;Compass.turn();return;}
         confirm=0;waiting=180;report.buy(choices.get(selected),lots);Compass.turn();
     }
+    String lastReceipt(){return receipt;}
     boolean switching(long id){return report.session()==id&&asking&&!done;}
     private void talk(){
         if(report.chart()||counterOnly||waiting>0)return;

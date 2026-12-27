@@ -102,6 +102,7 @@ final class Parley {
             Life.face(v,p);
             if(reply==Reply.WORK)story=Life.work((Human)v,p,c,(actions&TRADE)!=0);
             else if(reply==Reply.NEWS)story=Life.news((Human)v,p,c);
+            else if(reply==Reply.CHAT&&Life.managed(v))story=Life.chat((Human)v,p,c,(actions&TRADE)!=0);
             else if(reply==Reply.HELP||reply==Reply.RELAY)story=Life.help((Human)v,p,c,reply==Reply.RELAY);
             else if(reply==Reply.FAMILY)story=Households.family(c.watch,(Human)v,p.getLanguage().startsWith("zh"));
             else story=Life.story(v,p);

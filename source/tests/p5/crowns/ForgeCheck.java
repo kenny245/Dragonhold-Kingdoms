@@ -97,6 +97,7 @@ public final class ForgeCheck {
         MountChecks.run(w,ice);
         AerieChecks.run(w,ice);
         AlarmChecks.run(w);
+        FirstDaysChecks.run(w,ice);
         System.out.println("CHECK signed charters, 8 origins x 4 governments, replay, tiers, ledger and egg registry ice="+ice);
     }
 }

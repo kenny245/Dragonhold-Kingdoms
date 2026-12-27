@@ -148,7 +148,8 @@ public final class WarRoom extends AtlasCanvas {
         if(fieldGuide){guide(g);return;}
         text(g,words("count",page.total(),page.available(),page.busy(),page.food()),118,17,190,INK);
         OakTheme.card(g,14,37,263,214);
-        text(g,words("formation"),21,44,209,OakTheme.INK_GOLD);
+        var roll=page.strength();
+        text(g,words("roll",roll.holding(),roll.returning(),roll.tasked(),roll.unavailable()),21,44,209,OakTheme.INK_GOLD);
         right(g,(page.page()+1)+" / "+page.pages(),269,44,38,MUTE);
         int y=55;
         for(var m:page.members()){
@@ -207,7 +208,7 @@ public final class WarRoom extends AtlasCanvas {
             detail=words("nerve",m.training(),m.resolve())+(m.rallied()?"   ·   "+words("rallied"):"");
             if(m.refusal()!=Army.State.READY)detail+="   ·   "+words("declined",m.refusalResolve(),words("state."+m.refusal()));
         }
-        text(g,detail,18,263,483,MUTE);
+        text(g,words("strategic_roll",roll.strategic(),page.turn())+"   ·   "+detail,18,263,483,MUTE);
     }
     @Override public boolean mouseClicked(double x,double y,int button){
         if(button>1&&Compass.key!=null&&Compass.key.matchesMouse(button)){onClose();return true;}

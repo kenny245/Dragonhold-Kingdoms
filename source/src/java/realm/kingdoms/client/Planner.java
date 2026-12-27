@@ -218,6 +218,12 @@ public final class Planner extends PaperScreen {
         if(page==null)return cooldown>0?tr("waiting"):tr("retry");
         if(page.signed())return tr("issued");
         if(page.result()!=Reason.OK){
+            if(page.result()==Reason.SUPPLIES){
+                var r=Chronicle.current.realms[0];
+                int grain=Math.max(0,r.costAt(1,1)+Expanse.SURVIVAL_GRAIN-page.stockFood());
+                int timber=Math.max(0,r.costAt(1,2)-page.stockWood()),stone=Math.max(0,r.costAt(1,3)-page.stockStone());
+                return grain+timber+stone>0?tr("camp.short",grain,timber,stone):label(Reason.SUPPLIES);
+            }
             if(tab==1&&page.action()==Action.FIND&&page.result()==Reason.NO_SITE)return tr("camp.none");
             boolean entrance=page.result()==Reason.ROUTE&&page.order()==0&&tab==0;
             if(page.result()==Reason.OCCUPIED&&page.order()>0)return "#"+page.order()+" "+label(page.result())+" "+page.problem().toShortString();

@@ -116,15 +116,21 @@ final class BuildingDesk {
                 return answer(q,null,STALE,at,false,0,true);
             visit.searchAfter=c.time()+20;
             Draft chosen;
-            if(d.kind().town())chosen=works.findCamp(d);
+            var search=new Works.Search();
+            if(d.kind().town())chosen=works.findCamp(d,search);
             else{
                 var pick=PlotSearch.find(d.x(),d.y(),d.z(),d.turn(),(x,y,z,r)->{
                     var test=new Draft(d.kind(),x,y,z,r,d.hands(),d.budget(),0);
-                    return Watch.loaded(f.world,test.anchor(),9)&&works.plots.inspect(test,null).ok();
+                    var probe=Watch.loaded(f.world,test.anchor(),9)?works.plots.inspect(test,null):new Check(UNSEEN,test.anchor());
+                    if(!probe.ok())search.skip(probe);
+                    return probe.ok();
                 });
                 chosen=pick==null?null:new Draft(d.kind(),pick.x(),pick.y(),pick.z(),pick.facing(),d.hands(),d.budget(),0);
             }
-            if(chosen==null)return answer(q,null,NO_SITE,at,false,0,true);
+            if(chosen==null){
+                var why=search.rejected==null?new Check(NO_SITE,at):search.rejected;
+                return answer(q,null,why.reason(),why.pos(),false,0,true);
+            }
             var found=new Query(q.id(),0,Action.FIND,0,0,0,chosen);
             var check=works.validate(p,chosen);
             return answer(found,null,check.reason(),check.pos(),false,0,true);
@@ -193,7 +199,7 @@ final class BuildingDesk {
         return new Page(q.id(),token,q.action(),result,problem,signed,d,o==null?conflict:o.id,allowed?Math.max(0,scope(q,o)):0,previous,next,
             count,o==null?Phase.DRAFT:o.phase,hold,o!=null&&o.paused,o==null?0:o.priority,o==null?0:o.cursor,
             d.kind().town()?0:(o==null?d.plan():o.plan()).parts.size(),o==null?0:o.crew.size(),o==null?0:o.wood,o==null?0:o.stone,
-            allowed?r.wood:0,allowed?r.stone:0,allowed?r.held(2):0,allowed?r.held(3):0,active,blocked,
+            allowed?r.grain:0,allowed?r.wood:0,allowed?r.stone:0,allowed?r.held(2):0,allowed?r.held(3):0,active,blocked,
             o!=null&&o.from!=0?BlockPos.of(o.from):depot==null?BlockPos.ZERO:depot,
             area==null?2:area.mode|(area.mask<<2),area==null?0:area.balance,
             area==null?BlockPos.ZERO:area.center(),area==null?OK:area.hold,

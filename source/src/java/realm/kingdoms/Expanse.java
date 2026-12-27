@@ -15,7 +15,7 @@ public final class Expanse {
     public static final String[] SEASONS={"播种季","盛夏","丰收季","霜降季"};
     public static final String[] CLIMATES={"旷野","河岸","针叶林","密林","沙地","冷原","荒原","疏林","平原","山地"};
     private static final int[] WOOD={0,20,16,24,36,42,54}, ROCK={0,7,6,13,24,41,74}, FOOD={0,15,8,9,14,16,21};
-    static final int SURVIVAL_GRAIN=6;
+    public static final int SURVIVAL_GRAIN=6;
     static int price(int rank,int item){
         return switch(item){
             case 1->FOOD[rank];case 2->WOOD[rank];case 3->ROCK[rank];

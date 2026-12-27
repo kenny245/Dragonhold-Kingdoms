@@ -108,8 +108,8 @@ final class MarchDesk {
         int free=0,risk=0;
         if(source!=null&&source.place.supply()){
             int origin=source.point.district();
-            for(var g:army.roll.values())if(g.town()==origin&&!g.detached()&&!army.pending.containsKey(g.person)&&
-                f.field.eligibility(actor,g,false,false)==Army.State.READY){
+            for(var g:army.roll.values())if(g.town()==origin&&
+                MilitaryDesk.available(army,g,f.field.eligibility(actor,g,false,false))){
                 free++;
                 if(g.group==0)continue;
                 int i=g.group-1;groups.set(i,groups.get(i)+1);

@@ -79,35 +79,45 @@ public final class Survey {
         for(var h:hubs)if(Math.abs(x-h.x)<=h.radius+32&&Math.abs(z-h.z)<=h.radius+32)return false;
         return true;
     }
+    enum Refusal { NONE, EDGE, OVERLAP, PROTECTED, UNSURVEYED, SLOPE, FAR, NEAR, RIVAL }
+    record Selection(Discovery site,Refusal failure){
+        Selection(Refusal refusal){this(null,refusal);}
+    }
     Discovery exact(Expanse sim,int x,int z,IntPredicate veto,Cell local){
+        return inspect(sim,x,z,veto,local).site;
+    }
+    Selection inspect(Expanse sim,int x,int z,IntPredicate veto,Cell local){
         if(local==null){
-            if(!available(x,z))return null;
-        }else if(!sim.continent||local.x!=x||local.z!=z||local.y<63||local.y>252||
-                 local.slope<0||local.slope>10||!fitsCamp(x,z))return null;
+            if(!available(x,z))return new Selection(Refusal.EDGE);
+        }else{
+            if(!sim.continent||local.x!=x||local.z!=z||!fitsCamp(x,z))return new Selection(Refusal.EDGE);
+            if(local.y<63||local.y>252||local.slope<0||local.slope>10)return new Selection(Refusal.SLOPE);
+        }
         for(int dx:new int[]{-32,31})for(int dz:new int[]{-32,31}){
             int k=tile(x+dx,z+dz);
-            if(k<0||veto.test(k)||sim.rejected.contains(k))return null;
+            if(k<0)return new Selection(Refusal.EDGE);
+            if(veto.test(k))return new Selection(Refusal.PROTECTED);
+            if(sim.rejected.contains(k))return new Selection(Refusal.OVERLAP);
         }
         if(local!=null)return seek(sim,0,0,veto,List.of(local),true);
-        // The sampled cell describes the area. The approved centre remains
-        // the exact point the player chose, including negative coordinates.
         int wanted=tile(x,z);
         for(var c:cells)if(c.key()==wanted){
             var selected=new Cell(x,z,c.y,c.slope,c.soil,c.forest,c.rock,c.water,c.biome);
             return seek(sim,0,0,veto,List.of(selected),false);
         }
-        return null;
+        return new Selection(Refusal.UNSURVEYED);
     }
     public Discovery seek(Expanse sim,int owner,int salt,IntPredicate veto){
-        return seek(sim,owner,salt,veto,cells,false);
+        return seek(sim,owner,salt,veto,cells,false).site;
     }
-    private Discovery seek(Expanse sim,int owner,int salt,IntPredicate veto,List<Cell> candidates,boolean local){
+    private Selection seek(Expanse sim,int owner,int salt,IntPredicate veto,List<Cell> candidates,boolean local){
         var r=sim.realms[owner];
         List<int[]> starts=new ArrayList<>();
         for(var h:hubs)if(h.house<8&&sim.holder(h)==owner&&(local||h.house==owner))
             starts.add(new int[]{h.x,h.z});
         for(var s:sim.towns)if(s.occupier==owner&&s.id!=salt&&s.facilities()>=(local?1:3))starts.add(new int[]{s.x,s.z});
-        if(starts.isEmpty())return null;
+        if(starts.isEmpty())return new Selection(Refusal.FAR);
+        var refusal=Refusal.UNSURVEYED;
         int best=-100000,ax=0,az=0,examined=0;
         Cell target=null;
         int needFood=r.grain<86?5:2,needLog=r.wood<45?4:2,needRock=r.stone<42?5:2;
@@ -128,20 +138,22 @@ public final class Survey {
                 delta=dist(c.x,c.z,pt[0],pt[1]);
                 if(delta<d){d=delta;ix=pt[0];iz=pt[1];}
             }
-            if(!local&&d<224||d>reach||!ground.camp(owner,c.x,c.z))continue;
+            if(!local&&d<224){refusal=Refusal.NEAR;continue;}
+            if(d>reach){refusal=Refusal.FAR;continue;}
+            if(!ground.camp(owner,c.x,c.z)){refusal=Refusal.EDGE;continue;}
             int rival=2500;
             for(var s:sim.towns){
-                if(local&&s.tile()==id)continue outer;
+                if(local&&s.tile()==id){refusal=Refusal.OVERLAP;continue outer;}
                 if(s.awaitingSite()||s.id==salt&&s.relocating)continue;
                 int sep=dist(s.x,s.z,c.x,c.z);
-                if(local?Math.abs(s.x-c.x)<64&&Math.abs(s.z-c.z)<64:sep<237)continue outer;
+                if(local?Math.abs(s.x-c.x)<64&&Math.abs(s.z-c.z)<64:sep<237){refusal=Refusal.OVERLAP;continue outer;}
                 if(s.occupier>=0&&sim.foes(s.occupier,owner))rival=Math.min(rival,sep);
             }
             for(var h:hubs)if(h.house<=7){
                 int holder=sim.holder(h);
                 if(holder==owner)continue;
                 int delta=dist(c.x,c.z,h.x,h.z);
-                if(h.type==0&&delta<370)continue outer;
+                if(h.type==0&&delta<370){refusal=Refusal.RIVAL;continue outer;}
                 if(sim.foes(holder,owner))rival=Math.min(rival,delta);
             }
             if(owner>0&&rival<265&&r.men<12)continue;
@@ -175,6 +187,6 @@ public final class Survey {
             examined++;
             if(score>best){best=score;target=c;ax=ix;az=iz;}
         }
-        return target==null?null:new Discovery(target,ax,az,best,examined);
+        return target==null?new Selection(refusal):new Selection(new Discovery(target,ax,az,best,examined),Refusal.NONE);
     }
 }

@@ -82,6 +82,21 @@ public final class FieldOutline {
         lines.vertex(pose.pose(),(float)x1,(float)y1,(float)z1).color(r,g,b,a).normal(pose.normal(),dx,dy,dz).endVertex();
     }
 
+    private static void shop(RenderLevelStageEvent event,Minecraft mc){
+        BlockPos desk=ShopTrail.desk(),door=ShopTrail.door();
+        if(desk==null||ShopTrail.following()||desk.distToCenterSqr(mc.player.position())>48*48)return;
+        var view=event.getCamera();var camera=view.getPosition();
+        var pose=new PoseStack();
+        pose.mulPose(Axis.XP.rotationDegrees(view.getXRot()));
+        pose.mulPose(Axis.YP.rotationDegrees(view.getYRot()+180));
+        pose.translate(-camera.x,-camera.y,-camera.z);
+        var lines=Tesselator.getInstance().getBuilder();
+        lines.begin(VertexFormat.Mode.LINES,DefaultVertexFormat.POSITION_COLOR_NORMAL);
+        LevelRenderer.renderLineBox(pose,lines,new AABB(desk).inflate(.04),.25f,1f,.55f,1f);
+        if(door!=null)LevelRenderer.renderLineBox(pose,lines,new AABB(door).expandTowards(0,1,0).inflate(.02),1f,.8f,.26f,1f);
+        drawOverlay(RenderType.lines());
+    }
+
     @SubscribeEvent public static void render(RenderLevelStageEvent event){
         if(event.getStage()!=RenderLevelStageEvent.Stage.AFTER_LEVEL)return;
         var mc=Minecraft.getInstance();
@@ -95,7 +110,10 @@ public final class FieldOutline {
             footings=planner.footings();
         }else if(mc.screen==null&&walking()){
             plan=walkPlan;
-        }else return;
+        }else{
+            if(mc.screen==null&&!mc.options.hideGui)shop(event,mc);
+            return;
+        }
         if(plan==null||plan.entry.distToCenterSqr(mc.player.position())>128*128)return;
 
         // AFTER_LEVEL runs after shader post-processing. The projection is

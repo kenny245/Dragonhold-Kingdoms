@@ -148,8 +148,9 @@ final class CampChecks {
             // and then freeze as soon as the same charter surveyed all columns.
             var peak=new BlockPos(X+4,76,Z);
             w.setBlock(peak,Blocks.STONE.defaultBlockState(),Masonry.FLAGS);
-            ok(Terrain.local(f.works,X,Z)!=null&&authorize(works,p,d,false).reason()==NO_SITE&&
-                authorize(works,p,d,true).reason()==NO_SITE&&!d.equals(works.findCamp(d)),"hidden cliff, no false approval");
+            var cliff=authorize(works,p,d,false);
+            ok(Terrain.local(f.works,X,Z)!=null&&cliff.reason()==CAMP_SLOPE&&cliff.pos().equals(peak)&&
+                authorize(works,p,d,true).equals(cliff)&&!d.equals(works.findCamp(d)),"hidden cliff: specific denial at "+cliff);
             w.setBlock(peak,Blocks.AIR.defaultBlockState(),Masonry.FLAGS);
             var chosen=works.findCamp(d);
             var preview=authorize(works,p,d,false);

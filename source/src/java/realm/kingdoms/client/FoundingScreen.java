@@ -101,8 +101,8 @@ public final class FoundingScreen extends PaperScreen {
         return government==i&&style==0&&population==POPULATION[i]&&wealth==WEALTH[i];
     }
     private void submit(){
-        if(waiting>0||!allowed(house)||page!=2)return;
-        waiting=120;
+        if(waiting>0||locked()||!allowed(house)||page!=2)return;
+        waiting=1;
         needsRoom=false;
         clearFocus();
         Accession.choose(ticket,house,ice?egg:0,government,style,population,wealth);
@@ -110,12 +110,23 @@ public final class FoundingScreen extends PaperScreen {
     @Override public void tick(){
         ticks++;
         var invite=Accession.invitation;
-        if(invite!=null&&invite.ticket()==ticket&&invite.problem()==StatusNote.Code.FOUND_NO_ROOM)needsRoom=true;
-        if(waiting>0&&(Accession.problem()!=null||--waiting==0)){
-            waiting=0;
-            retry=true;
-            clearFocus();
+        if(invite==null||invite.ticket()!=ticket)return;
+        var code=invite.problem();
+        if(invite.locked()){
+            var c=invite.signed();
+            if(waiting==0||page!=2)clearFocus();
+            house=c.house;government=c.government;style=c.style;population=c.population;wealth=c.wealth;egg=c.egg;
+            page=2;retry=false;waiting=Math.max(1,waiting);
+        }else if(waiting>0&&code!=StatusNote.Code.NONE){
+            waiting=0;retry=true;clearFocus();
         }
+        needsRoom=code==StatusNote.Code.FOUND_NO_ROOM;
+        // A timeout cannot revoke a signature. Only ask for the existing receipt.
+        if(waiting>0&&++waiting%100==0)Accession.check(ticket);
+    }
+    private boolean locked(){
+        var invite=Accession.invitation;
+        return invite!=null&&invite.ticket()==ticket&&invite.locked();
     }
     private void go(int next){
         if(waiting>0||mask==0)return;
@@ -137,7 +148,7 @@ public final class FoundingScreen extends PaperScreen {
         minecraft.setScreen(new TitleScreen());
     }
     private void inventory(){
-        if(!needsRoom||leaving||waiting>0||minecraft.player==null)return;
+        if(!needsRoom||leaving||minecraft.player==null)return;
         resume=new Draft(ticket,house,egg,government,style,population,wealth,page);
         minecraft.setScreen(new InventoryScreen(minecraft.player));
     }
@@ -299,7 +310,7 @@ public final class FoundingScreen extends PaperScreen {
         if(leaving){
             seal(g,house,250,55,40);
             center(g,tr("exit_title"),30,124,480,INK);
-            center(g,tr("exit_body"),24,147,492,SOFT);
+            center(g,tr(locked()?"safe_exit":"exit_body"),24,147,492,SOFT);
             button(g,126,181,140,25,tr("stay"),true,this::onClose);
             button(g,274,181,140,25,tr("quit"),false,this::quit);
             center(g,tr("exit_keys"),10,282,520,GOLD);
@@ -310,13 +321,13 @@ public final class FoundingScreen extends PaperScreen {
         if(page==2){preview(g,13);review(g);}
         var issue=Accession.problem();
         if(issue==null)OakTheme.divider(g,13,236,513);
-        else center(g,issue.getString(),13,232,513,BAD);
+        else center(g,issue.getString(),13,232,513,locked()&&!needsRoom?GOOD:BAD);
         button(g,13,244,83,23,tr("exit"),false,this::onClose);
         if(needsRoom){
             var key=minecraft.options.keyInventory;
             String label=key.isUnbound()?tr("inventory"):tr("inventory")+"  ["+key.getTranslatedKeyMessage().getString()+"]";
             button(g,104,244,198,23,label,false,this::inventory);
-        }else line(g,mask==0?tr("no_realm"):waiting>0?tr("waiting"):tr("chosen",seat(house)),105,251,196,waiting>0?GOOD:SOFT);
+        }else line(g,mask==0?tr("no_realm"):waiting>0?tr(locked()?"locked":waiting>=100?"checking":"pending"):tr("chosen",seat(house)),105,251,196,waiting>0?GOOD:SOFT);
         if(page>0)button(g,311,244,78,23,tr("back"),false,waiting==0?()->go(page-1):null);
         String action=page<2?tr("next."+page):waiting>0?tr("sending"):retry?tr("retry"):tr("submit");
         pill(g,394,244,132,23,action,false,true,waiting>0||mask==0?null:()->{
@@ -327,7 +338,7 @@ public final class FoundingScreen extends PaperScreen {
             button(g,270+i*87,9,83,21,(i+1)+"  "+tr("tab."+i),page==i,
                 waiting==0&&mask!=0?()->go(n):null);
         }
-        center(g,tr(page==0?"keys_realm":page==1?(ice?"keys_egg":"keys_start"):"keys_review"),10,282,520,GOLD);
+        center(g,tr(locked()?"safe_exit":page==0?"keys_realm":page==1?(ice?"keys_egg":"keys_start"):"keys_review"),10,282,520,GOLD);
     }
     // A heraldic scene rather than a terrain survey. All coordinates here are in the 245 × 74 inset.
     private void vista(GuiGraphics g,int x,int y){

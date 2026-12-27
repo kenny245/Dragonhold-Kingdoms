@@ -34,7 +34,7 @@ final class MilitaryDesk {
     }
     private Page empty(Request q,State why){
         var s=new Squad(0,0,0,0,0,false,false);
-        return new Page(q.id(),token(),0,0,1,0,0,0,0,-1,false,List.of(),Collections.nCopies(GROUPS,s),why,0,0,0,"");
+        return new Page(q.id(),token(),0,0,1,Strength.EMPTY,0,-1,false,List.of(),Collections.nCopies(GROUPS,s),why,0,0,0,"");
     }
     private LivingEntity meeting(ServerPlayer p,int id){
         if(id<=0||!(f.world.getEntity(id) instanceof LivingEntity e)||!e.isAlive()||!Court.sees(p,e,6))return null;
@@ -111,21 +111,38 @@ final class MilitaryDesk {
         if(ok)f.changed();
         return new FieldCommand.Receipt(0,0,0,ok?READY:state,"");
     }
+    static boolean available(Army army,Guard g,State eligibility){
+        return eligibility==READY&&!g.detached()&&!army.pending.containsKey(g.person);
+    }
+    Strength strength(ServerPlayer actor){
+        int free=0,holding=0,returning=0,other=0;
+        for(var g:army.roll.values()){
+            if(!g.detached()){
+                if(available(army,g,f.field.eligibility(actor,g,false,false)))free++;
+            }else if(g.mission!=0){
+                var expedition=army.mission(g.mission);
+                if(expedition!=null&&expedition.stage==Expedition.Stage.HOMEBOUND)returning++;
+                else if(expedition!=null&&expedition.stage==Expedition.Stage.STATION)holding++;
+                else other++;
+            }else if(g.state==RETURNING||g.order!=null&&g.order.task==Task.RELEASE)returning++;
+            else if(g.order!=null&&g.order.task==Task.HOLD&&g.state==ARRIVED)holding++;
+            else other++;
+        }
+        return new Strength(f.sim.realms[0].men,army.roll.size(),free,holding,returning,other);
+    }
     private Page display(Session s,Request q,FieldCommand.Receipt feedback){
         var p=s.owner;
         f.field.remember();
         var members=new ArrayList<Member>();
         var groups=new ArrayList<Squad>();
         int[] sizes=new int[GROUPS],can=new int[GROUPS],near=new int[GROUPS];
-        int busy=0,free=0,focus=-1,selectedPage=-1;
+        int focus=-1,selectedPage=-1;
         for(var g:army.roll.values()){
             var r=f.field.live(g);
             State here=f.field.eligibility(p,g,true,false),ready=f.field.eligibility(p,g,false,false);
-            if(g.detached())busy++;
-            if(ready==READY&&!g.detached())free++;
             if(g.group>0){
                 int i=g.group-1;sizes[i]++;
-                if(ready==READY&&!g.detached())can[i]++;
+                if(available(army,g,ready))can[i]++;
                 if(here==READY)near[i]++;
             }
             if(q.nearby()&&(r==null||r.distanceToSqr(p)>RANGE*RANGE))continue;
@@ -146,7 +163,7 @@ final class MilitaryDesk {
         int from=page*ROWS,to=q.nearby()?members.size():Math.min(members.size(),from+ROWS);
         s.issued=f.world.getGameTime();s.revision=army.revision;
         var note=feedback==null?new FieldCommand.Receipt(0,0,0,READY,""):feedback;
-        s.page=new Page(q.id(),token(),f.sim.turn,page,pages,army.roll.size(),free,busy,f.sim.realms[0].grain,
+        s.page=new Page(q.id(),token(),f.sim.turn,page,pages,strength(p),f.sim.realms[0].grain,
             focus,s.person!=null&&Parley.watchable(s.person),List.copyOf(members.subList(from,to)),List.copyOf(groups),
             note.reason(),note.number(),note.requested(),note.heard(),note.name());
         return s.page;

@@ -1,8 +1,9 @@
-"""Migrate the published HMCL starter (1.3.7–1.4.0), never an installed game or user save."""
+"""Migrate the published HMCL starter (1.3.7–1.5.0), never an installed game or user save."""
 import argparse, collections, copy, gzip, hashlib, io, json, os, re, tempfile, zipfile
 from pathlib import Path
 
 SOURCES = {
+    "4dca31f4e2aaf87f0d58b09efba33f885d75b5989c670e07b50fa920f0b6f8de": "1.5.0",
     "b661ad47e47c2e34fa6fc53b2764a11b25823a8718bab60d9a267fbfcb1a0408": "1.4.0",
     "2fffa50a83ac1326b92910d7be018d0991a90901d634cfd2efffb1d9be4f3996": "1.3.10",
     "7afee7541b85825af8006684f5af9924cf27c3176808e51857c60152bc229440": "1.3.7",
@@ -10,7 +11,7 @@ SOURCES = {
     "44ec4500df66f1386e7e08590e6b3c1b5c933ef2a50a235bd08db61bfe4194fe": "1.3.9",
 }
 SOURCE = "7afee7541b85825af8006684f5af9924cf27c3176808e51857c60152bc229440"
-TARGET = "1.5.0"
+TARGET = "1.5.1"
 SHADER = "minecraft/shaderpacks/Dragonhold_AmberTide_1.20.1.zip"
 PROPS = "shaders/shaders.properties"
 MANIFEST = "SHA256SUMS.txt"
@@ -19,7 +20,7 @@ OUTPUT = "Dragonhold-Kingdoms-" + TARGET + "-MC1.20.1-HMCL.zip"
 BOOL = {"SHADOW":2,"SH_SKYLIGHT":1,"TAAU":3,"BLOOM":42,
         "DOF":3,"MOTION_BLUR":3,"FXAA":3,"COLORED_LIGHTS":7}
 TITLES = {"1.3.7":"自由拓境与王国财政", "1.3.8":"长局民生与边境勘址修复",
-          "1.3.9":"状态码双语守护与门禁加固", "1.3.10":"冰火兼容与生成期热修复", "1.4.0":"七国市集与行商", "1.5.0":"王旗与龙骑"}
+          "1.3.9":"状态码双语守护与门禁加固", "1.3.10":"冰火兼容与生成期热修复", "1.4.0":"七国市集与行商", "1.5.0":"王旗与龙骑", "1.5.1":"初入王国"}
 RULE = re.compile(r"^([ \t]*program\.[\w./-]+\.enabled[ \t]*=[ \t]*)([A-Z][A-Z_0-9]*)[ \t]*$")
 
 def digest(data):
@@ -48,16 +49,32 @@ def is_rewired(text):
         return False
     return all(("#ifdef "+flag) in text for flag in BOOL)
 
+BLOCKS = "shaders/block.properties"
+
+def rice_states(data):
+    # Farmer's Delight uses distinct block ids for stalk and panicles.
+    for ref in (b"farmersdelight:rice:half=lower", b"farmersdelight:rice_panicles:half=upper"):
+        item=ref.split(b":half=")[0]
+        found=re.findall(rb"(?<!\S)"+re.escape(item)+rb"(?=[:\s]|$)\S*",data)
+        if found==[item]:
+            continue
+        if found!=[ref]:
+            raise ValueError("Unexpected rice block mapping")
+        data=data.replace(ref,item)
+    return data
+
 def replace_shader(data):
     src, target = io.BytesIO(data), io.BytesIO()
     with zipfile.ZipFile(src) as old, zipfile.ZipFile(target, "w") as new:
         new.comment = old.comment
-        if len(set(old.namelist())) != len(old.namelist()) or PROPS not in old.namelist():
+        if len(set(old.namelist())) != len(old.namelist()) or not {PROPS,BLOCKS}<=set(old.namelist()):
             raise ValueError("Ambiguous shader properties")
         for i in old.infolist():
             b = old.read(i)
-            if i.filename == PROPS:
+            if i.filename == PROPS and not is_rewired(b.decode("utf-8")):
                 b = rewired(b.decode("utf-8")).encode("utf-8")
+            if i.filename == BLOCKS:
+                b = rice_states(b)
             new.writestr(copy.copy(i), b)
     return target.getvalue()
 
@@ -78,11 +95,12 @@ def checked(z):
             raise ValueError("HMCL checksum mismatch: "+name)
     return listed
 
-WORLD = "minecraft/saves/Northwind_Seven_150/"
+WORLD = "minecraft/saves/Northwind_Seven_151/"
+CROWN_WORLD = "minecraft/saves/Northwind_Seven_150/"
 MARKET_WORLD = "minecraft/saves/Northwind_Seven_140/"
 BASE_WORLD = "minecraft/saves/Northwind_Seven_137/"
 LAYOUT = "data/dragonkingdoms_continent/plan.dat"
-TITLE = "龙冠堡 · 王旗与龙骑 " + TARGET
+TITLE = "龙冠堡 · 初入王国 " + TARGET
 OLD_WYVERNS = "minecraft/mods/TriuneWyverns-MC-2.0.0-forge-1.20.1.jar"
 WYVERNS = "minecraft/mods/TriuneWyverns-MC-2.1.0-forge-1.20.1.jar"
 DELIGHT = "minecraft/mods/FarmersDelight-1.20.1-1.3.4.jar"
@@ -99,7 +117,8 @@ def starter(src, world, rel):
     raw = gzip.decompress(src.read(world + rel))
     root = nbt.File.parse(io.BytesIO(raw))
     if rel == "level.dat":
-        expected = "龙冠堡 · 七国市集 1.4.0" if world == MARKET_WORLD else "龙冠堡 · 自由拓境 1.3.7"
+        expected = {CROWN_WORLD:"龙冠堡 · 王旗与龙骑 1.5.0", MARKET_WORLD:"龙冠堡 · 七国市集 1.4.0",
+                    BASE_WORLD:"龙冠堡 · 自由拓境 1.3.7"}[world]
         if root["Data"]["LevelName"] != expected:
             raise ValueError("Unexpected starter title")
         root["Data"]["LevelName"] = nbt.String(TITLE)
@@ -115,7 +134,7 @@ def starter(src, world, rel):
             h,t,x,_,z,_,variant = map(int,rows[i:i+7])
             if (h,t) not in pending:
                 continue
-            if variant != (2 if world == MARKET_WORLD else 1) or not int(root["Districts"]) & (1 << (3*h+t)):
+            if variant != (2 if world in (MARKET_WORLD,CROWN_WORLD) else 1) or not int(root["Districts"]) & (1 << (3*h+t)):
                 raise ValueError("Unexpected starter district")
             for a in range((x-128)//512,(x+128)//512+1):
                 for b in range((z-128)//512,(z+128)//512+1):
@@ -125,7 +144,7 @@ def starter(src, world, rel):
             pending.remove((h,t))
         if pending:
             raise ValueError("Incomplete starter map")
-        if world == MARKET_WORLD:
+        if world in (MARKET_WORLD,CROWN_WORLD):
             return src.read(world + rel)  # Its 14 signed market layouts are already correct.
         root["Sites"] = rows
     else:
@@ -136,7 +155,9 @@ def starter(src, world, rel):
 
 def notes(raw,version):
     # Keep all upstream notices and credits from the verified public package.
-    tail = raw.decode().split("This player-made pack",1)[1].replace(version,TARGET)
+    tail = raw.decode().split("This player-made pack",1)[1]
+    for prefix in ("Dragonhold Kingdoms ","https://github.com/kenny245/Dragonhold-Kingdoms/tree/v"):
+        tail=tail.replace(prefix+version,prefix+TARGET)
     text = f"""龙冠诸国 {TARGET}　{TITLES[TARGET]}
 Dragonhold Kingdoms | Minecraft Java 1.20.1 | Forge 47.4.23
 
@@ -147,8 +168,8 @@ Dragonhold Kingdoms | Minecraft Java 1.20.1 | Forge 47.4.23
 预建王城　选择「{TITLE}」。地图保留王城、原住民和 14 座市集，沿用原有王国，不会重新选国或补发龙蛋。
 新建同种子世界不会带入预建王城。预建地图为生存模式，死亡不掉落默认关闭。
 J 打开总览，图志内按 N 切换疆域，军事页按 H 查看军种，长按 V 下令。
-右击摊主交易，T 转交谈，K 当面交谈。M 世界地图，I 开关光影。
-1.3.x 和 1.4.0 的 1.20.1 玩家请先退出游戏，备份整个世界和原模组，再更换单个龙冠 JAR。
+图志内按 C 找附近商铺。金框标出入口，绿框标出柜台。右击店主交易，T 转交谈，K 当面交谈。M 世界地图，I 开关光影。
+1.3.x 至 1.5.0 的 1.20.1 玩家请先退出游戏，备份整个世界和原模组，再更换单个龙冠 JAR。
 请勿将预建地图覆盖到已有存档。回退时恢复整份备份。
 https://github.com/kenny245/Dragonhold-Kingdoms/releases/tag/v{TARGET}
 
@@ -158,12 +179,12 @@ Create a default Overworld with structures enabled for coronation and a starting
 Open the included castle world for its original kingdom, residents and 14 markets.
 The castle map and existing saves skip coronation and receive no new starter items.
 J opens court. Press N in the atlas, H in Military or hold V for orders.
-K starts a conversation. M opens the map and I toggles shaders.
+C in the atlas finds a nearby counter. K starts a conversation. M opens the map and I toggles shaders.
 Back up the entire world, mods and configuration before upgrading.
 This player-made pack""" + tail
     text = text.replace("v"+TARGET+"-forge-1.20.1/source","v"+TARGET+"/source")
     text = text.replace("三相飞龙方块版 2.0.0","三相飞龙方块版 2.1.0")
-    if version != "1.4.0":
+    if version not in ("1.4.0","1.5.0"):
         text = text.replace("Dragonhold Amber Tide /",
                             "https://github.com/kenny245/Triune-Wyverns/releases/tag/v2.1.0\n"
                             "Farmer's Delight / 农夫乐事 1.3.4 · vectorwing · MIT · LICENSE-FarmersDelight.txt\n"
@@ -177,12 +198,12 @@ This player-made pack""" + tail
 def run(source, jar, out, delight=None, wyverns=None):
     version = SOURCES.get(digest(source.read_bytes()))
     if version is None:
-        raise ValueError("Use a pinned public HMCL download (1.3.7 through 1.4.0), never your installed instance")
-    modern = version == "1.4.0"
-    world = MARKET_WORLD if modern else BASE_WORLD
+        raise ValueError("Use a pinned public HMCL download (1.3.7 through 1.5.0), never your installed instance")
+    modern = version in ("1.4.0","1.5.0")
+    world = CROWN_WORLD if version=="1.5.0" else MARKET_WORLD if modern else BASE_WORLD
     if modern:
         if delight or wyverns:
-            raise ValueError("1.4.0 already contains the signed optional components")
+            raise ValueError("This starter already contains the signed optional components")
         with zipfile.ZipFile(source) as z:
             extras = {name:z.read(name) for name in EXTRA}
     else:
@@ -218,12 +239,10 @@ def run(source, jar, out, delight=None, wyverns=None):
                     info.filename=WORLD+rel
                     if rel in (LAYOUT,"level.dat"):b=starter(src,world,rel)
                 elif n==SHADER:
-                    if version=="1.3.7":
-                        b=replace_shader(b)
-                    else:
-                        with zipfile.ZipFile(io.BytesIO(b)) as shader:
-                            if not is_rewired(shader.read(PROPS).decode("utf-8")):
-                                raise ValueError("Published shader is not in rewired form")
+                    b=replace_shader(b)
+                    with zipfile.ZipFile(io.BytesIO(b)) as shader:
+                        if not is_rewired(shader.read(PROPS).decode("utf-8")):
+                            raise ValueError("Shader flags not in rewired form")
                 elif n=="minecraft/pack.json":
                     previous="1.20.1-Forge-Dragonhold-"+version
                     if json.loads(b)["id"]!=previous or b.count(previous.encode())!=1:raise ValueError("Unknown profile metadata")

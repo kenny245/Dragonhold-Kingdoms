@@ -93,7 +93,7 @@ final class Plots {
         for(int dx:new int[]{-32,31})for(int dz:new int[]{-32,31}){
             int tile=Survey.tile(x+dx,z+dz);
             if(f.ledger.reserved(tile))return PRIVATE;
-            if(f.sim.rejected.contains(tile))return NO_SITE;
+            if(f.sim.rejected.contains(tile))return PARCEL_TAKEN;
         }
         return OK;
     }
