@@ -123,7 +123,8 @@ final class AuthorityChecks {
         if(Files.notExists(level))NbtIo.writeCompressed(new CompoundTag(),level.toFile());
         ok(!NbtIo.readCompressed(level.toFile()).getCompound("Data").getCompound("Player").hasUUID("UUID"),"dedicated level.dat");
         ok(NbtIo.readCompressed(file(p).toFile()).getUUID("UUID").equals(p.getUUID()),"disk actor");
-        f.deposits.saved(p);f.deposits.saved(guest);
+        ok(w.getServer().getPlayerList().getPlayer(p.getUUID())==null,"actors not in online player list");
+        f.deposits.savedOffline(book);f.deposits.savedOffline(book);
         ok(a.count(19)==15&&a.store().available(r,b,19)==15&&f.deposits.outstanding()==0,"both receipts released");
         var privateId=new UUID(15,2);
         var handover=new CompoundTag();handover.putUUID("World",privateId);handover.putLong("Id",37);
@@ -134,23 +135,44 @@ final class AuthorityChecks {
         var probe=new HandoverCheckpoint.Probe(p.getUUID(),37,HandoverCheckpoint.Kind.PLAYER,null);
         ok(HandoverCheckpoint.verify(root,privateId,List.of(probe)).equals(Map.of(p.getUUID(),37L)),"private marker");
         ok(BookIO.savedPlayer(root,p.getUUID(),true)==null,"no fallback to stale authority");
+        var page=new HandoverCheckpoint();var confirmed=new HashMap<UUID,Long>();
+        page.schedule(w,privateId,Map.of(p.getUUID(),37L),confirmed,Set.of(p.getUUID()));
+        long end=System.nanoTime()+5_000_000_000L;
+        while(confirmed.isEmpty()&&System.nanoTime()<end){page.collect(confirmed);Thread.sleep(5);}
+        ok(confirmed.equals(Map.of(p.getUUID(),37L)),"offline private marker");
         var keeper=new UUID(10,7);
         ok(book.admit(keeper,"exchange/0/1",0,1,0,Goods.EXCHANGE),"exchange counter");
         for(int i=0;i<128;i++){
             var status=swap(p,book,c,keeper);
             ok(status==TradeStatus.OK,"exchange failed at "+i+" "+status);
-            if((i+1)%16==0){players.save(p);book.saved(p,c);f.deposits.saved(p);}
+            if((i+1)%16==0){
+                players.save(p);
+                ok(book.pending.isEmpty(),"SaveToFile prunes without a manual checkpoint");
+            }
         }
-        players.save(guest);book.saved(guest,c);
+        players.save(guest);
         ok(book.pending.isEmpty()&&book.marker(p)==128,"eight durable checkpoints");
         ok(swap(p,book,c,keeper)==TradeStatus.OK&&swap(guest,book,c,keeper)==TradeStatus.OK,"no cross-player blockage");
         for(var actor:List.of(p,guest)){
-            players.save(actor);book.saved(actor,c);
-            book.leave(actor.getUUID());actor.load(NbtIo.readCompressed(file(actor).toFile()));
+            book.leave(actor.getUUID()); // Forge may log out before writing playerdata.
+            players.save(actor);actor.load(NbtIo.readCompressed(file(actor).toFile()));
             ok(book.recover(actor,c)==TradeStatus.OK&&new Tray(actor).total()==100,"restart purse");
-            w.removePlayerImmediately(actor,net.minecraft.world.entity.Entity.RemovalReason.DISCARDED);
         }
         ok(book.pending.isEmpty()&&f.deposits.outstanding()==0&&a.count(19)==15,"no duplicate");
+        // A former server process left a full shared tail. The player's
+        // old file cannot release a newer head. Restore only the correct file.
+        for(int i=0;i<TradeBook.TAIL;i++)ok(swap(p,book,c,keeper)==TradeStatus.OK,"offline receipt "+i);
+        var latest=p.saveWithoutId(new CompoundTag());
+        book.leave(p.getUUID());w.removePlayerImmediately(p,net.minecraft.world.entity.Entity.RemovalReason.DISCARDED);
+        ok(book.pending.size()==128&&swap(guest,book,c,keeper)==TradeStatus.CHECKPOINT,"stale file retains the full tail");
+        NbtIo.writeCompressed(latest,file(p).toFile());
+        var time=(net.minecraft.world.level.storage.ServerLevelData)w.getLevelData();
+        time.setGameTime(w.getGameTime()+1);
+        ok(swap(guest,book,c,keeper)==TradeStatus.OK&&book.pending.size()==1,"offline actor releases verified receipts");
+        players.save(guest);
+        ok(book.pending.isEmpty()&&new Tray(guest).total()==100&&new TradeBook(w).pending.isEmpty(),"durable after restart");
+        w.removePlayerImmediately(guest,net.minecraft.world.entity.Entity.RemovalReason.DISCARDED);
+        System.out.println("CHECK offline 128-ticket tail: stale refused, verified head permits next guest, private and depot checkpoints");
         System.out.println("CHECK dedicated sovereign and guest: 130 exchanges, SaveToFile layouts, private marker, 15 iron released, clean reload");
     }
     static void set(Object obj,String name,Object value)throws Exception{

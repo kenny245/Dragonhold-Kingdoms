@@ -82,8 +82,14 @@ final class Commerce {
         bus.addListener(EventPriority.NORMAL,false,PlayerEvent.Clone.class,Commerce::close);
         bus.addListener(EventPriority.NORMAL,false,PlayerEvent.SaveToFile.class,e->{
             if(e.getEntity() instanceof ServerPlayer p&&!BookIO.integratedHost(p)){
-                var f=Watch.border(p.serverLevel());
+                var world=p.getServer().overworld();
+                var f=Watch.border(world);
                 if(f!=null)f.deposits.pin(p);
+                var court=Watch.court(world);
+                if(court!=null&&current!=null&&current.world==world){
+                    current.book.saved(p,court);
+                    if(f!=null)f.deposits.saved(p);
+                }
             }
         });
         bus.addListener(EventPriority.NORMAL,false,LevelEvent.Save.class,e->{
@@ -151,10 +157,12 @@ final class Commerce {
         }
         if(m.saved){
             m.saved=false;
-            for(var other:m.world.players()){
+            var f=court.watch.frontier;
+            for(var other:m.world.getServer().getPlayerList().getPlayers()){
                 m.book.saved(other,court);
-                if(court.watch.frontier!=null)court.watch.frontier.deposits.saved(other);
+                if(f!=null)f.deposits.saved(other);
             }
+            if(f!=null)f.deposits.savedOffline(m.book);
         }
         if(!Court.actual(p)||p.containerMenu!=p.inventoryMenu||p.isSleeping())m.close(id);
         else m.expire(p);

@@ -98,6 +98,8 @@ final class TradeBook {
     private boolean exists;
     private long written;
     private final Set<UUID> checked=new HashSet<>();
+    private int nextReceipt;
+    private long checkedAt=Long.MIN_VALUE;
 
     private static Path archive(ServerLevel world){return BookIO.directory(world).resolve(NAME);}
     static boolean stored(ServerLevel world){return Files.isRegularFile(archive(world),LinkOption.NOFOLLOW_LINKS);}
@@ -218,7 +220,10 @@ final class TradeBook {
         return checkpoint.getOrDefault(player,0L);
     }
     boolean current(ServerPlayer p){
-        return !failed&&!frozen.contains(p.getUUID())&&prepared==null&&head(p.getUUID())==marker(p);
+        return current(p.getUUID(),p.getPersistentData().getCompound(Player.PERSISTED_NBT_TAG));
+    }
+    boolean current(UUID id,CompoundTag saved){
+        return !failed&&!frozen.contains(id)&&prepared==null&&head(id)==marker(saved);
     }
     private boolean paid(Court court,Ticket ticket){
         var f=court.law.peek(ticket.player,ticket.receipt.owner);
@@ -353,15 +358,20 @@ final class TradeBook {
     /** Verify the disk side before pruning. The integrated owner is loaded
      * from level.dat, which can lag behind the separate playerdata file. */
     void saved(ServerPlayer player,Court court){
-        if(failed||prepared!=null||pending.isEmpty())return;
-        var id=player.getUUID();
-        if(!checked.contains(id)||frozen.contains(id)||head(id)==checkpoint.getOrDefault(id,0L))return;
-        Path root=player.getServer().getWorldPath(LevelResource.ROOT);
+        verify(player.getUUID(),player,court);
+    }
+    // A logout can precede SaveToFile. A removed session alone proves
+    // nothing; require the exact head in the file used to restore this UUID.
+    private void verify(UUID id,ServerPlayer player,Court court){
+        if(failed||prepared!=null||pending.isEmpty()||frozen.contains(id)||head(id)==checkpoint.getOrDefault(id,0L))return;
+        var server=court.world.getServer();
+        if(!server.isDedicatedServer()&&(player==null||!checked.contains(id)))return;
+        Path root=server.getWorldPath(LevelResource.ROOT);
         try{
-            var tag=BookIO.savedPlayer(root,id,BookIO.integratedHost(player));
+            var tag=BookIO.savedPlayer(root,id,player!=null&&BookIO.integratedHost(player));
             if(tag==null)return;
             long saved=marker(tag.getCompound("ForgeData").getCompound(Player.PERSISTED_NBT_TAG));
-            if(saved!=head(id)||saved!=marker(player))return;
+            if(saved!=head(id)||player!=null&&saved!=marker(player))return;
             if(pending.stream().anyMatch(t->t.player.equals(id)&&t.relief!=null)){
                 var lawFile=file.resolveSibling(CourtBook.KEY+".dat");
                 if(!Files.isRegularFile(lawFile,LinkOption.NOFOLLOW_LINKS))return;
@@ -374,6 +384,19 @@ final class TradeBook {
             acknowledge(id,saved);
             flush();
         }catch(Exception problem){LOG.warn("Retaining trade receipts until next verified save in {}",file,problem);}
+    }
+    // Recover a full tail left by a previous server process. Rotate among
+    // distinct writers, reading at most one additional character per tick.
+    private void roomFor(ServerPlayer p,Court court){
+        saved(p,court);
+        var server=court.world.getServer();
+        if(pending.size()<TAIL||!server.isDedicatedServer()||checkedAt==court.time())return;
+        checkedAt=court.time();
+        var writers=new LinkedHashSet<UUID>();
+        for(var ticket:pending)if(!ticket.player.equals(p.getUUID()))writers.add(ticket.player);
+        if(writers.isEmpty())return;
+        var id=new ArrayList<>(writers).get(Math.floorMod(nextReceipt++,writers.size()));
+        verify(id,server.getPlayerList().getPlayer(id),court);
     }
     boolean admit(UUID keeper,String post,int site,int stall,int origin,int services){
         if(failed||prepared!=null)return false;
@@ -419,7 +442,8 @@ final class TradeBook {
         if(held(t.shelf,t.receipt.stall)||awaitingHorse(t.player,t.shelf,t.receipt.stall))return FROZEN;
         if(!covered(t))return STOCK;
         if(!TradeArchive.fits(t))return UNSUPPORTED;
-        if(pending.size()>=TAIL)saved(p,court);
+        if(pending.size()>=TAIL)roomFor(p,court);
+        if(failed)return FROZEN;
         if(pending.size()>=TAIL||!checkpoint.containsKey(t.player)&&checkpoint.size()>=ACCOUNTS)return CHECKPOINT;
         checkpoint.putIfAbsent(t.player,0L);
         prepared=t;sequence=t.id();

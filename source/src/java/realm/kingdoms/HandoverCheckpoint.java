@@ -21,7 +21,7 @@ final class HandoverCheckpoint {
     private CompletableFuture<Map<UUID,Long>> pending;
     private int offset;
 
-    void schedule(ServerLevel level,UUID book,Map<UUID,Long> heads,Map<UUID,Long> confirmed){
+    void schedule(ServerLevel level,UUID book,Map<UUID,Long> heads,Map<UUID,Long> confirmed,Set<UUID> players){
         if(pending!=null||heads.isEmpty())return;
         var probes=new ArrayList<Probe>();
         var ids=new ArrayList<>(heads.keySet());
@@ -32,6 +32,8 @@ final class HandoverCheckpoint {
             if(confirmed.getOrDefault(id,0L)>=limit)continue;
             var p=level.getServer().getPlayerList().getPlayer(id);
             if(p!=null)probes.add(new Probe(id,limit,BookIO.integratedHost(p)?Kind.OWNER:Kind.PLAYER,null));
+            else if(players.contains(id)&&level.getServer().isDedicatedServer())
+                probes.add(new Probe(id,limit,Kind.PLAYER,null));
             else if(level.getEntity(id) instanceof Human h&&h.isAlive())
                 probes.add(new Probe(id,limit,h.resident()?Kind.RESIDENT:Kind.POST,h.chunkPosition()));
         }
