@@ -19,7 +19,8 @@ def unpack(starter,desk):
         raise ValueError('Use the release starter verified by SHA256SUMS')
     with zipfile.ZipFile(starter) as z:
         members=pkg.checked(z)
-        if pkg.digest(z.read(pkg.NEW))!='f77c55343ffffbbc646618f8fb35da777df634bc02dd4e2ceec34b20dae35f0a':raise ValueError('Expected the 1.4.0 writer')
+        if f"{members[pkg.NEW]}  {q.JAR}" not in sums or z.read(pkg.NEW)!=(CACHE/q.JAR).read_bytes():
+            raise ValueError('Expected the verified release JAR in the pack and local build')
         for key in members:
             if key==pkg.NEW or not key.startswith(('minecraft/mods/','minecraft/config/','minecraft/shaderpacks/',pkg.WORLD)):
                 continue
@@ -88,7 +89,7 @@ def run(delight,lang,tour=False,hmcl=None,founding=False,ice=False,dominion=Fals
     if founding:args.append('-Ddk.founding=true')
     if ice or hmcl:args.append('-Ddk.ice=true')
     if tour:args.append('-Ddk.tour=true')
-    if world:args.append('-Ddk.starter='+world)
+    if world and not (founding or dominion or siege):args.append('-Ddk.starter='+world)
     replacements=dict(version_name=ID,primary_jar_name=ID+'.jar',natives_directory=native,library_directory=LIB,
                       classpath_separator=';',launcher_name='MarketChecks',launcher_version='1.0',classpath=cp)
     for value in j['arguments']['jvm']:

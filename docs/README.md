@@ -2,7 +2,7 @@
 
 仓库文档按用途分为三类，源码与构建入口位于 [source/](../source/README.md)。
 
-## 1.5.0 开发版 · 王旗与龙骑 · Forge 1.20.1
+## 1.5.0 · 王旗与龙骑 · Forge 1.20.1
 
 - [开局选国、材料风格、政体和资源档位](dev/ACCESSION-1.5.0.md)
 - [国境、动态实控与营建](dev/DOMINION-1.5.0.md)
@@ -16,6 +16,7 @@
 
 ## 发布说明与版本记录 (`docs/releases/`)
 
+- [1.5.0｜王旗与龙骑](releases/RELEASE-1.5.0.md)（Forge 1.20.1）
 - [1.4.0｜七国市集与行商](releases/RELEASE-1.4.0.md)（Forge 1.20.1）
 - [1.3.10｜冰火兼容、射箭防护与世界生成热修复](releases/RELEASE-1.3.10.md)（Forge 1.18.2 最新版）
 - [1.3.9｜状态码双语守护、协议对齐与门禁加固](releases/RELEASE-1.3.9.md)

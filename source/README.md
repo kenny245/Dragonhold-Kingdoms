@@ -1,12 +1,12 @@
-# 龙冠诸国 1.5.0 开发版 · Forge 1.20.1 · 王旗与龙骑
+# 龙冠诸国 1.5.0 正式版 · Forge 1.20.1 · 王旗与龙骑
 
 [开局选国与政体](../docs/dev/ACCESSION-1.5.0.md) · [实控区与建营](../docs/dev/DOMINION-1.5.0.md) · [军制、夺旗与护国龙](../docs/dev/WAR-1.5.0.md)
 
-[地区贸易](../docs/dev/MARKETS-1.4.0.md) · [市集蓝图与调色板](../docs/dev/BOROUGHS-1.4.0.md) · [作息、游商与性能](../docs/dev/MARKET-LIFE-1.4.0.md) · [1.4.0 发行说明](../docs/releases/RELEASE-1.4.0.md) · [上一个正式版 1.3.10](https://github.com/kenny245/Dragonhold-Kingdoms/releases/tag/v1.3.10)
+[1.5.0 发行说明](../docs/releases/RELEASE-1.5.0.md) · [地区贸易](../docs/dev/MARKETS-1.4.0.md) · [市集蓝图与调色板](../docs/dev/BOROUGHS-1.4.0.md) · [作息、游商与性能](../docs/dev/MARKET-LIFE-1.4.0.md) · [1.4.0 发行说明](../docs/releases/RELEASE-1.4.0.md) · [1.18.2 正式版 1.3.10](https://github.com/kenny245/Dragonhold-Kingdoms/releases/tag/v1.3.10)
 
-本版面向 Minecraft 1.20.1、Forge 47.4.23 和 Java 17。请检出 `dev/1.5.0-1201`。新建默认主世界并启用结构生成可选择王国、政体、物资和风格。旧世界沿用原有账本和工地，不自动补发开局奖励。请用独立实例和存档副本验证。农夫乐事和冰火传说均为可选联动，编译无需安装。
+本版面向 Minecraft 1.20.1、Forge 47.4.23 和 Java 17。复建本版请检出 `v1.5.0`。新建默认主世界并启用结构生成可选择王国、政体、物资和风格。旧世界沿用原有账本和工地，不自动补发开局奖励。请用独立实例和存档副本验证。农夫乐事和冰火传说均为可选联动，编译无需安装。
 
-Check out `dev/1.5.0-1201` for this development build. It targets Minecraft 1.20.1, Forge 47.4.23 and Java 17. Create a fresh Overworld with structures enabled to choose a crown. Existing worlds keep their layouts and orders, with no retroactive grants. Use a separate instance and a copy of your save. Both Ice and Fire and Farmer's Delight are optional.
+Check out `v1.5.0` to build this release. It targets Minecraft 1.20.1, Forge 47.4.23 and Java 17. Create a fresh Overworld with structures enabled to choose a crown. Existing worlds keep their layouts and orders, with no retroactive grants. Use a separate instance and a copy of your save. Both Ice and Fire and Farmer's Delight are optional.
 
 ## 在干净环境中构建 / Clean build
 
@@ -29,9 +29,9 @@ python -B build.py
 Get-ChildItem -LiteralPath .build -File -Filter 'DragonholdKingdoms-*.jar' | Get-FileHash -Algorithm SHA256
 ```
 
-构建产物为 `.build/DragonholdKingdoms-1.5.0-forge-1.20.1.jar`。仓库根目录的 SHA256SUMS 对应已发布的 1.4.0。不会自动安装或打开世界。
+构建产物为 `.build/DragonholdKingdoms-1.5.0-forge-1.20.1.jar`。仓库根目录的 SHA256SUMS 对应已发布的 1.5.0。不会自动安装或打开世界。
 
-The output is `.build/DragonholdKingdoms-1.5.0-forge-1.20.1.jar`. The root checksum list covers the 1.4.0 release assets. No installation or game launch takes place during compilation.
+The output is `.build/DragonholdKingdoms-1.5.0-forge-1.20.1.jar`. The root checksum list covers the 1.5.0 release assets. No installation or game launch takes place during compilation.
 
 ## 静态检查 / Static checks
 
@@ -98,6 +98,21 @@ python -B tools/package_upgrade.py
 
 此命令生成同一份迁移压缩包，无需提供世界文件。解压后按照 README 操作。The ZIP is source only. It contains no player world or game files. See [the copy procedure](../docs/guides/P5-13-HISTORY.md) for requirements.
 
-## 1.4.0 整合包复建
+## 1.5.0 整合包复建 / Rebuilding the HMCL pack
 
-[在 1.4.0 标签上操作](https://github.com/kenny245/Dragonhold-Kingdoms/blob/v1.4.0/source/README.md)。
+使用 [1.4.0 公开整合包](https://github.com/kenny245/Dragonhold-Kingdoms/releases/download/v1.4.0/Dragonhold-Kingdoms-1.4.0-MC1.20.1-HMCL.zip) 作为输入。打包工具校验整个 ZIP 和每个文件的 SHA-256，保留公开开局中的 14 座市集和预建王城。无需读取玩家实例。使用参考构建环境，并为打包脚本安装 nbtlib 2.0.4。以下命令在 source 目录运行，输出到独立目录。
+
+Use the official 1.4.0 HMCL ZIP. The tool verifies the pack and its contents before updating the public starter. It retains the castle and the 14 market layouts. Run these commands from source after building the JAR. Packaging also requires nbtlib 2.0.4.
+
+```powershell
+$inputZip = Read-Host 'Official 1.4.0 HMCL ZIP'
+$out = New-Item -ItemType Directory -Path .build/release-150
+python -B tools/package_upgrade.py
+Copy-Item -LiteralPath .build/DragonholdKingdoms-1.5.0-forge-1.20.1.jar, .build/DragonholdKingdoms-1.5.0-world-upgrade.zip, ../SHA256SUMS -Destination $out
+python -B tools/package_hmcl.py $inputZip .build/DragonholdKingdoms-1.5.0-forge-1.20.1.jar $out
+python -B tests/release_files.py $out
+```
+
+可在隔离的 Windows Forge 环境使用 `python -B tests/p5/markets_client.py --hmcl <ZIP>` 检查预建地图，追加 `--founding` 验证同一套模组下的新建世界、选国和重新进入。使用仓库 SHA256SUMS 对应的客户端构建，测试只运行在私有桌面。
+
+For the optional Windows client check, pass the verified 1.5.0 pack to tests/p5/markets_client.py with --hmcl. Add --founding to create a new world with the same components and verify coronation and reload. Use the release JAR matching SHA256SUMS in an isolated instance.
