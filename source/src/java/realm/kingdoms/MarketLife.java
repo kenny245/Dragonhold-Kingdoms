@@ -5,7 +5,12 @@ import java.io.*;
 import java.nio.charset.StandardCharsets;
 import java.util.*;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.PathNavigationRegion;
 import net.minecraft.world.level.block.DoorBlock;
+import net.minecraft.world.level.pathfinder.BlockPathTypes;
+import net.minecraft.world.level.pathfinder.WalkNodeEvaluator;
 import net.minecraft.world.phys.AABB;
 import static realm.kingdoms.Temper.Act.*;
 
@@ -37,6 +42,35 @@ final class MarketLife {
     private final Map<Integer,Square> squares=new HashMap<>();
     record Stall(int slot,BlockPos desk,BlockPos feet,String type){}
     record Square(Site site,int rank,List<Stall> stalls,List<BlockPos> visits,List<BlockPos> inn){}
+    // Vanilla sees a low counter as a step. A trip through it can pin the
+    // vendor outside interaction range. Capture the local plan once per path.
+    static final class Walker extends WalkNodeEvaluator {
+        private Square square;
+        private Stall own;
+        @Override public void prepare(PathNavigationRegion region,Mob mob){
+            super.prepare(region,mob);
+            square=null;own=null;
+            if(!(mob instanceof Human h)||h.person==null||!h.resident()||h.guard())return;
+            var court=Watch.court(h.level());
+            if(court==null||!hours(court.watch)||WarAlarm.closed(court.watch,h.person.site))return;
+            var market=court.watch.markets;
+            square=market.square(h.person.site);
+            if(square!=null)own=market.post(square,h);
+        }
+        @Override public void done(){
+            square=null;own=null;super.done();
+        }
+        @Override public BlockPathTypes getBlockPathType(BlockGetter area,int x,int y,int z,Mob mob){
+            if(square!=null)for(int i=0;i<square.stalls.size();i++){
+                var stall=square.stalls.get(i);
+                if(y<stall.feet.getY()||y>stall.feet.getY()+1)continue;
+                if((column(stall.desk,x,z)||stall!=own&&column(stall.feet,x,z))&&
+                    !area.getBlockState(stall.desk).isAir())return BlockPathTypes.BLOCKED;
+            }
+            return super.getBlockPathType(area,x,y,z,mob);
+        }
+        private static boolean column(BlockPos p,int x,int z){return x==p.getX()&&z==p.getZ();}
+    }
     static boolean outdoor(CityPlan.Point point){return point.id().startsWith("stall_")&&point.district().equals("square");}
     static boolean hours(Watch w){
         int time=Math.floorMod(w.world.getDayTime(),24000);

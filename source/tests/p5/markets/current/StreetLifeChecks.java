@@ -104,6 +104,26 @@ final class StreetLifeChecks {
         }
         return active;
     }
+    // A commuter used to jump across this desk and pin the vendor beyond
+    // the opposite customer's reach. Exercise the crossing even on quiet days.
+    private void crossing(){
+        var stand=plan.shops.stream().filter(s->s.id().equals("stall_stone")).findFirst().orElseThrow();
+        var feet=stand.feet(site);var desk=stand.block(site);var direction=desk.subtract(feet);
+        var front=desk.offset(direction.multiply(2));var behind=feet.subtract(direction.multiply(3));
+        var sellers=booths();
+        var walker=residents.stream().filter(h->!sellers.contains(h)).findFirst().orElseThrow();
+        var prior=walker.position();
+        try{
+            walker.moveTo(front.getX()+.5,front.getY(),front.getZ()+.5,0,0);
+            var path=walker.getNavigation().createPath(behind,0);
+            ok(path!=null&&path.canReach(),"commuter can reach the far side of the booth");
+            for(int n=0;n<path.getNodeCount();n++){
+                var at=path.getNodePos(n);
+                ok(!at.equals(feet)&&!at.equals(desk.above()),"path cuts through a working stall "+at);
+            }
+        }finally{walker.moveTo(prior.x,prior.y,prior.z,walker.getYRot(),walker.getXRot());}
+        System.out.println("CHECK commuter can pass the staffed booth without crossing the counter or displacing its vendor");
+    }
     private void dialogue()throws Exception{
         var p=plan.shops.get(0);var seller=booths().get(0);
         var desk=p.block(site);var feet=p.feet(site);
@@ -248,7 +268,7 @@ final class StreetLifeChecks {
         int service=serving();
         System.out.println("CHECK morning staffed="+service+" paths="+paths);
         ok(service==4,"all four vendors must walk to their own desk");
-        dialogue();
+        crossing();dialogue();
         hero(site.at(0,1,5));
         int noon=run(5150,780);
         int visiting=0;

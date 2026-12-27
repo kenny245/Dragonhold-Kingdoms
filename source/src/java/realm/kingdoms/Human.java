@@ -10,6 +10,8 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.ai.attributes.*;
 import net.minecraft.world.entity.ai.goal.*;
+import net.minecraft.world.entity.ai.navigation.GroundPathNavigation;
+import net.minecraft.world.entity.ai.navigation.PathNavigation;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.animal.AbstractGolem;
 import net.minecraft.world.entity.animal.horse.AbstractHorse;
@@ -19,6 +21,7 @@ import net.minecraft.world.entity.projectile.*;
 import net.minecraft.world.item.*;
 import net.minecraft.world.level.*;
 import net.minecraft.world.level.pathfinder.BlockPathTypes;
+import net.minecraft.world.level.pathfinder.PathFinder;
 import net.minecraft.world.phys.*;
 import net.minecraft.server.level.*;
 import net.minecraft.util.Mth;
@@ -103,7 +106,7 @@ public final class Human extends HumanBase implements Uniform {
         setPathfindingMalus(BlockPathTypes.DANGER_FIRE,-1);
         setPathfindingMalus(BlockPathTypes.DAMAGE_FIRE,-1);
         getNavigation().setCanFloat(true);
-        if(getNavigation() instanceof net.minecraft.world.entity.ai.navigation.GroundPathNavigation ground)
+        if(getNavigation() instanceof GroundPathNavigation ground)
             ground.setCanOpenDoors(true);
     }
     public static AttributeSupplier.Builder stats(){
@@ -128,6 +131,15 @@ public final class Human extends HumanBase implements Uniform {
     @Override protected boolean shouldDropLoot(){return false;}
     @Override public boolean shouldDropExperience(){return false;}
     @Override public boolean shouldBeSaved(){return resident()&&super.shouldBeSaved();}
+    @Override protected PathNavigation createNavigation(Level world){
+        return new GroundPathNavigation(this,world){
+            @Override protected PathFinder createPathFinder(int limit){
+                nodeEvaluator=new MarketLife.Walker();
+                nodeEvaluator.setCanPassDoors(true);
+                return new PathFinder(nodeEvaluator,limit);
+            }
+        };
+    }
     @Override public boolean isPushable(){
         return resident()&&!guard()&&!isSleeping()&&day!=null&&day.visitor==null&&super.isPushable();
     }
