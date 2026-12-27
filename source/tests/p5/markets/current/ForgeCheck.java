@@ -108,6 +108,25 @@ public final class ForgeCheck {
             ok(Arrays.equals(original,Files.readAllBytes(match)),"byte-identical original");
         }
         var addr=Granary.at(f,pos);
+        if(phase.equals("estateAck")){
+            ok(addr!=null&&!f.deposits.blocked()&&r.warehouse.inbox.isEmpty()&&!addr.bay().broken,
+                "replay confirmed parcels before later withdrawals");
+            ok(addr.count(19)==0&&addr.count(1)==8&&r.warehouse.civil(r,1)==80&&r.physical(1)==88,"no treasury leak");
+            f.changed();w.getDataStorage().save();
+            for(int id:new int[]{79,80}){
+                var actor=new net.minecraftforge.common.util.FakePlayer(w,new com.mojang.authlib.GameProfile(
+                    new UUID(140,id),id==79?"LegacyHolder":"Buyer"));
+                actor.load(net.minecraft.nbt.NbtIo.readCompressed(JournalChecks.file(actor).toFile()));
+                w.addNewPlayer(actor);ok(f.deposits.recover(actor),"unblocked after recovery");
+                ok(actor.getInventory().countItem(Items.IRON_INGOT)==(id==79?9:0)&&
+                    actor.getInventory().countItem(Items.BREAD)==(id==80?24:0),"each withdrawal paid once");
+                f.deposits.saved(actor);
+            }
+            var back=Ledger.read(f.ledger.save(new net.minecraft.nbt.CompoundTag())).sim.realms[1];
+            ok(f.deposits.outstanding()==0&&back.warehouse.civil(back,1)==80&&back.physical(1)==88,"durable receipt heads");
+            System.out.println("CHECK confirmed v2 recovery: 9 iron returned, 24 bread withdrawn, 8 still local, 80 civil");
+            return;
+        }
         if(phase.equals("estateV1")){
             ok(addr!=null&&addr.house()==0&&addr.count(1)==32&&r.physical(1)==112&&r.warehouse.civil(r,1)==80,
                "v1 principal replay separates the signed deposit from the treasury");

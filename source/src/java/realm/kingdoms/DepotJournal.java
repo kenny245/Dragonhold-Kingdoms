@@ -71,7 +71,9 @@ final class DepotJournal {
             for(var t:f.sim.towns)verify(t.local.warehouse,pending);
             // The journal is pruned before staged stock becomes available.
             // A cut between the two writes resumes by the confirmed sender id.
-            if(f.ledger.oldDepots==0)release();
+            // A later withdrawal may already have spent the confirmed
+            // goods, even when the frontier still shows them as pending.
+            release();
             int held=0;
             for(var value:slips){
                 var r=(CompoundTag)value;
@@ -155,7 +157,7 @@ final class DepotJournal {
         for(var r:f.sim.realms)if(!r.warehouse.inbox.isEmpty()&&r.warehouse.release(r,confirmed))f.changed();
     }
     void release(){
-        for(var r:f.sim.realms)if(r.warehouse.release(r,confirmed))f.changed();
+        for(var r:f.sim.realms)if(r.warehouse.release(r,confirmed,f.ledger.oldDepots!=0))f.changed();
         for(var t:f.sim.towns)if(t.local.warehouse.release(t.local,confirmed))f.changed();
     }
     private boolean accept(Granary.Address a,CompoundTag r){
@@ -185,7 +187,7 @@ final class DepotJournal {
         }
         // The old journal put signed v1 deposits straight into the national
         // balance. Keep only the net proven units at this address, including
-        // any subsequent withdrawals. V2 already keeps its own inbox.
+        // any subsequent withdrawals. V2 counts on confirmed release.
         if(f.ledger.oldDepots!=0&&kind<=ROCK&&owner instanceof Expanse.Realm&&bay==store.primary()){
             if(!r.contains("Trade")&&delta>0)bay.replay(kind,delta);
             else if(spend>0&&bay.replayed!=null)bay.replay(kind,-spend);

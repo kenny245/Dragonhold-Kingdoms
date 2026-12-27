@@ -97,6 +97,8 @@ def test(delight=None,old=None,prior=None,baseline=None,layouts=False,release=No
                 if tag=='140release':
                     estate=work/'captured';estate.mkdir()
                     launch('estateWrite',estate)
+                    confirmed=work/'confirmed';confirmed.mkdir()
+                    launch('estateWriteAck',confirmed)
             finally:
                 q.JAR=current
             archive=original/'court/data/dragonkingdoms_market.dat'
@@ -110,6 +112,9 @@ def test(delight=None,old=None,prior=None,baseline=None,layouts=False,release=No
             shutil.copyfile(data/'before-last-deposit.dat',data/'dragonkingdoms_frontier.dat')
             launch('estateV1',first)
         if release:
+            data=confirmed/'court/data'
+            shutil.copyfile(data/'pending.dat',data/'dragonkingdoms_frontier.dat')
+            launch('estateAck',confirmed)
             upgraded=work/'inherited';shutil.copytree(estate,upgraded)
             launch('estateUpgrade',upgraded)
             launch('estateReopen',upgraded)

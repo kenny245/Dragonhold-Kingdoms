@@ -26,6 +26,30 @@ final class CampChecks {
         var restored=Ledger.read(previous.ledger.save(new CompoundTag()),watch.chart.sites);
         return watch.frontier=new Frontier(watch,watch.world,restored);
     }
+    private static void sealedPrincipal(Ledger source,long pos,int key,int edition){
+        var old=Ledger.read(source.save(new CompoundTag()));var m=old.sim;
+        var crown=m.realms[0];var depot=crown.warehouse.find(pos);
+        // v29 signed every outpost under the capital. v30 signed the right
+        // site but still let the first field depot take the royal balance.
+        m.edition=edition;depot.site=edition==29?0:key;depot.branch=false;
+        if(edition==30){
+            var secondary=crown.warehouse.add(key,BlockPos.of(pos).east(4).asLong());
+            ok(crown.warehouse.put(crown,secondary,1,7,"signed consignment")==7,"existing second allocation");
+        }
+        ok(m.diplomacy.declare(m,m.diplomacy.preview(m,1))==Diplomacy.Result.OK&&
+            m.militaryTitle(depot.site,0,1),"old title loss");
+        ok(depot.seized&&crown.grain==0&&depot.raw(1)==36,"old implicit balance frozen");
+        var upgraded=Ledger.read(old.save(new CompoundTag()));
+        var restored=Ledger.read(upgraded.save(new CompoundTag())).sim.realms[0];
+        var office=restored.warehouse.find(pos);
+        ok(office.site==key&&office.branch&&office.seized==(edition==30)&&office.raw(1)==0&&
+            restored.grain==36&&restored.held(1)==(edition==30?7:0)&&restored.valid(),"separate old national hold v"+edition+
+                " bin="+office.raw(1)+" grain="+restored.grain+" held="+restored.held(1));
+        if(edition==30){
+            var secondary=restored.warehouse.find(BlockPos.of(pos).east(4).asLong());
+            ok(secondary.seized&&secondary.branch&&secondary.raw(1)==7,"real secondary stock remains sealed");
+        }
+    }
     private static void depot(Frontier f,FakePlayer p)throws Exception{
         int key=Justice.FRONTIER+1;
         var d=new Draft(Kind.GRANARY,X+55,65,Z,0,1,48,0);
@@ -44,8 +68,9 @@ final class CampChecks {
         // Old principal held the entire implicit treasury. A changed shell
         // or removal order cannot erase title evidence for an intact depot.
         f.buildings.book.orders.add(order);f.buildings.book.next=2;
+        for(int edition:new int[]{29,30})sealedPrincipal(f.ledger,at.asLong(),key,edition);
         a.bay().branch=false;a.bay().site=0;f.sim.edition=29;
-        for(var phase:new Phase[]{Phase.OPEN,Phase.REMOVING}){
+        for(var phase:new Phase[]{Phase.OPEN,Phase.REMOVING,Phase.WORKING,Phase.CANCELLED}){
             order.tampered=phase==Phase.OPEN;order.phase=phase;
             var restored=Ledger.read(f.ledger.save(new CompoundTag()));
             var b=restored.sim.realms[0].warehouse.find(at.asLong());
@@ -66,7 +91,7 @@ final class CampChecks {
         ok(Granary.at(f,at)==null&&m.militaryTitle(key,1,0)&&m.militaryTitle(0,0,1),"recover outpost then lose capital");
         a=Granary.at(f,at);
         ok(a!=null&&a.open()&&a.bay().site==key&&a.count(Warehouse.BREAD)==12&&a.owner().grain==36,"twelve at site, 36 in total");
-        System.out.println("CHECK completed outpost warehouse: empty removal, tampered and removing v29 orders, 12 field + 24 home through capture and restart");
+        System.out.println("CHECK outpost warehouse: sealed v29/v30, separate secondary, interrupted inspection, 12 field + 24 home");
     }
     static void run(ServerLevel w)throws Exception{
         var ctor=Watch.class.getDeclaredConstructor(ServerLevel.class);ctor.setAccessible(true);

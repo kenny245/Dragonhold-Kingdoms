@@ -225,7 +225,7 @@ final class CustodyChecks {
         reopen(l);
     }
     private static void sealedOffices(){
-        for(int prior=0;prior<3;prior++){
+        for(int prior=0;prior<4;prior++){
             var l=new Ledger();var m=l.sim;var r=m.realms[1];var stock=r.warehouse;
             var city=stock.add(3,HOME.asLong());var local=stock.add(4,MARKET.asLong());
             ok(stock.put(r,local,BREAD,120,"delivered")==120,"explicit local food");
@@ -238,9 +238,14 @@ final class CustodyChecks {
             for(int k=BREAD;k<=ROCK;k++)city.bins[k]=r.physical(k)-local.bins[k];
             r.secure();
             if(prior==2)m.titleSeals[3]=3; // no proof which bay held the remainder
+            if(prior==3){
+                // A pre-seal court lost its capital and spent ten watches
+                // in exile. Zero seal changes do not prove uninterrupted rule.
+                m.turn=10;r.extinct=11;m.titleSeals[3]=0;
+            }
             ok(r.grain==0&&city.raw(BREAD)==80&&local.raw(BREAD)==120,"old sealed balance");
             var restored=reopen(reopen(l)).sim.realms[1];var bays=restored.warehouse;
-            int known=prior==2?0:120;
+            int known=prior>=2?0:120;
             ok(bays.available(restored,bays.find(MARKET.asLong()),BREAD)==known&&
                 bays.civil(restored,BREAD)==200-known&&restored.physical(BREAD)==200,"legacy attribution "+prior);
         }

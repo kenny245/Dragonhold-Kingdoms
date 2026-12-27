@@ -30,7 +30,7 @@ final class Warehouse {
             else merchandise.put(id,n);
         }
         boolean broken,seized,branch;
-        // Only for v1 receipts being replayed against a pre-handover principal.
+        // Only for proven receipts replayed against a pre-handover principal.
         transient int[] replayed;
         void replay(int kind,int delta){
             if(replayed==null)replayed=new int[ROCK+1];
@@ -77,6 +77,9 @@ final class Warehouse {
         owner.record("#"+id+" @"+bay.at+" "+label(kind)+" "+(units>0?"… +":"↩ ")+units);
     }
     boolean release(Stores owner,Map<UUID,Long> confirmed){
+        return release(owner,confirmed,false);
+    }
+    boolean release(Stores owner,Map<UUID,Long> confirmed,boolean replay){
         boolean changed=false;
         for(var it=inbox.iterator();it.hasNext();){
             var lot=it.next();
@@ -95,6 +98,7 @@ final class Warehouse {
             it.remove();
             if(put(owner,bay,lot.kind,lot.count,"#"+lot.id+" @"+lot.bay)!=lot.count)
                 throw new IllegalStateException("Missing space for confirmed deposit");
+            if(replay&&lot.kind<=ROCK&&bay==primary())bay.replay(lot.kind,lot.count);
             changed=true;
         }
         return changed;
@@ -541,7 +545,11 @@ final class Warehouse {
             // v29 incremented the seat seal just before dissolving the court.
             // A single, terminal loss left no intervening watch for a village
             // behind that seat to assume the national account.
-            if(changes==0||changes==1&&b.site==m.capital(r.id)&&r.extinct>0&&r.extinct==r.capitalLost)stable=true;
+            // A pre-v29 exile has no seal counter, even though it lost
+            // the capital and may have given a village national custody.
+            boolean capital=b.site==m.capital(r.id);
+            boolean terminal=capital&&r.extinct>0&&r.extinct==r.capitalLost;
+            if((changes==0&&(!capital||r.capitalLost==0))||(terminal&&changes<=1))stable=true;
         }
     }
     // Before the handover the principal's base balance was computed from

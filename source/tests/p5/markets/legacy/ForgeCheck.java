@@ -75,7 +75,7 @@ public final class ForgeCheck {
     }
     // Run in the unmodified 1.4.0 release. The player could already use
     // this captured warehouse and has a second parcel awaiting confirmation.
-    static void estate(ServerLevel w,boolean first)throws Exception{
+    static void estate(ServerLevel w,String phase)throws Exception{
         var pos=new BlockPos(9,64,8);w.getChunkAt(pos);
         var data=Ledger.get(w);ok(data!=null,"readable frontier");
         var ctor=Watch.class.getDeclaredConstructor(ServerLevel.class);ctor.setAccessible(true);
@@ -94,7 +94,7 @@ public final class ForgeCheck {
         ok(f.deposits.recover(p),"deposits ready");
         var file=p.getServer().getWorldPath(net.minecraft.world.level.storage.LevelResource.ROOT).resolve("playerdata").resolve(p.getUUID()+".dat");
         Files.createDirectories(file.getParent());
-        if(first){
+        if(phase.equals("estateWriteV1")){
             ok(m.edition==24&&a.count(1)==80,"v1 opening balance");
             var dir=BookIO.directory(w);
             f.changed();w.getDataStorage().save();
@@ -115,6 +115,34 @@ public final class ForgeCheck {
         ok(menu.stillValid(p),"usable old captured store");
         menu.clicked(54,0,ClickType.QUICK_MOVE,p);menu.removed(p);
         ok(a.count(19)==9&&p.getInventory().countItem(Items.IRON_INGOT)==0,"player deposit");
+        if(phase.equals("estateWriteAck")){
+            // Save the staging inbox. Confirm it, then withdraw before the next
+            // frontier save. The first actor takes iron, a second takes bread.
+            p.getInventory().setItem(9,new ItemStack(Items.BREAD,32));
+            menu=new Granary.Menu(2,p.getInventory(),a);
+            menu.clicked(54,0,ClickType.QUICK_MOVE,p);menu.removed(p);
+            net.minecraft.nbt.NbtIo.writeCompressed(p.saveWithoutId(new net.minecraft.nbt.CompoundTag()),file.toFile());
+            f.changed();w.getDataStorage().save();
+            var dir=BookIO.directory(w);
+            Files.copy(dir.resolve(Ledger.KEY+".dat"),dir.resolve("pending.dat"));
+            f.deposits.saved(p);
+            ok(f.deposits.outstanding()==0&&a.count(1)==112&&a.count(19)==9,"confirmed v2 inbox");
+            var q=new net.minecraftforge.common.util.FakePlayer(w,new com.mojang.authlib.GameProfile(new UUID(140,80),"Buyer"));
+            q.moveTo(9.5,64,10.5,0,0);w.addNewPlayer(q);ok(f.deposits.recover(q),"second actor");
+            menu=new Granary.Menu(3,q.getInventory(),a);
+            menu.clicked(9,1,ClickType.PICKUP,q);menu.clicked(54,0,ClickType.PICKUP,q);menu.removed(q);
+            ok(q.getInventory().countItem(Items.BREAD)==24&&a.count(1)==88,"withdraw from the released bread");
+            menu=new Granary.Menu(4,p.getInventory(),a);menu.clicked(17,0,ClickType.PICKUP,p);
+            int slot=-1;
+            for(int i=0;i<54;i++)if(menu.getSlot(i).getItem().is(Items.IRON_INGOT)){slot=i;break;}
+            ok(slot>=0,"on display");
+            menu.clicked(slot,0,ClickType.QUICK_MOVE,p);menu.removed(p);
+            ok(p.getInventory().countItem(Items.IRON_INGOT)==9&&a.count(19)==0&&f.deposits.outstanding()==2,"withdraw own iron");
+            for(var actor:List.of(p,q))net.minecraft.nbt.NbtIo.writeCompressed(actor.saveWithoutId(new net.minecraft.nbt.CompoundTag()),
+                file.resolveSibling(actor.getUUID()+".dat").toFile());
+            System.out.println("CHECK 1.4.0 acknowledged 32 bread and 9 iron, another player took 24 bread, sender took 9 iron");
+            return;
+        }
         net.minecraft.nbt.NbtIo.writeCompressed(p.saveWithoutId(new net.minecraft.nbt.CompoundTag()),file.toFile());
         f.changed();w.getDataStorage().save();
         f.deposits.saved(p);
@@ -140,7 +168,7 @@ public final class ForgeCheck {
         System.out.println("CHECK 1.4.0 captured store before upgrade: 9 iron settled, 5 pending, 80 unassigned, 4 at home, timber 64 withdrawn / 34 left");
     }
     static void test(ServerLevel w,String phase)throws Exception{
-        if(phase.startsWith("estateWrite")){estate(w,phase.equals("estateWriteV1"));return;}
+        if(phase.startsWith("estateWrite")){estate(w,phase);return;}
         ok(phase.startsWith("marketWrite"),"writer");
         var pos=new BlockPos(4,64,4);w.getChunkAt(pos);
         w.setBlock(pos,Blocks.CHISELED_STONE_BRICKS.defaultBlockState(),2);

@@ -372,22 +372,36 @@ final class Ledger extends SavedData {
         // The shell may have been edited or queued for removal. Require
         // a signed address with the depot part still built and a live bay.
         var locations=new HashMap<Long,Integer>();
-        for(var o:construction.orders)if(o.kind==Works.Kind.GRANARY&&
-            (o.phase==Works.Phase.OPEN||o.phase==Works.Phase.REMOVING)&&o.cursor==o.plan().parts.size()){
-            locations.merge(o.plan().facility.asLong(),o.district(sim),(a,b)->-1);
+        var cancelled=new HashMap<Long,Integer>();
+        for(var o:construction.orders)if(o.kind==Works.Kind.GRANARY&&o.cursor==o.plan().parts.size()){
+            // Registration is the final block, just before inspection. An
+            // interrupted inspection can leave a warehouse after cancellation.
+            var records=switch(o.phase){
+                case WORKING,OPEN,REMOVING->locations;
+                case CANCELLED->cancelled;
+                default->null;
+            };
+            if(records!=null)records.merge(o.plan().facility.asLong(),o.district(sim),(a,b)->-1);
         }
         var crown=sim.realms[0];var stock=crown.warehouse;
         var main=stock.primary();
+        // The first principal may already be sealed. Do not demote the
+        // explicit allocations of other closed field depots along with it.
+        var first=stock.bays.stream().filter(b->!b.broken&&!b.branch).findFirst().orElse(null);
+        boolean detached=false;
         for(var b:stock.bays)if(!b.broken){
-            int site=locations.getOrDefault(b.at,-1);
+            int site=locations.getOrDefault(b.at,cancelled.getOrDefault(b.at,-1));
             if(b.site==sim.capital(0)&&site>=Justice.FRONTIER&&sim.town(site-Justice.FRONTIER)!=null)b.site=site;
             if(b.site>=Justice.FRONTIER){
-                if(b==main)b.separate(crown);
-                else b.branch=true;
+                if(b==main||b.seized&&b==first){
+                    b.separate(crown);
+                    detached|=b.seized;
+                }else b.branch=true;
             }
         }
         var next=stock.primary();
         if(next!=null&&next!=main)for(int i=Warehouse.BREAD;i<=Warehouse.ROCK;i++)next.bins[i]=0;
+        if(detached)crown.secure();
         for(int h=1;h<8;h++)sim.realms[h].warehouse.identifyLegacy(sim,sim.realms[h]);
         sim.finishCustody();
         // A live kingdom may spend its stock normally after the migration.
