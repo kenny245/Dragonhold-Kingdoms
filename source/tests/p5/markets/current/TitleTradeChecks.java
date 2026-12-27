@@ -51,9 +51,14 @@ final class TitleTradeChecks {
         var first=all.get(0);var mark=plan.shops.get(0);
         var front=mark.block(place).offset(mark.block(place).subtract(mark.feet(place)));p.moveTo(front.getX()+.5,front.getY(),front.getZ()+.5,0,0);
         var sale=cm.openResident(p,first.blockPosition(),Counters.personal(c,first));ok(sale.view()!=null,"conqueror open "+sale.status());
-        cm.close(p.getUUID());
         checkOwners(book,all,0);
+        var menu=sale.view();
+        var request=new TradeView.Request(menu.session(),menu.token(),0,1);
+        var tray=new Tray(p);long next=book.next(),revision=book.stock.revision();
         ok(m.militaryTitle(4,0,1),"counterattack");c.map.refresh();
+        var expired=cm.act(p,request,Counters.personal(c,first));
+        ok(expired.status()==TradeStatus.EMBARGO&&expired.view()==null&&tray.matches(p)&&
+            book.next()==next&&book.stock.revision()==revision,"pre-capture quote cannot settle");
         for(int i=0;i<20;i++){m.turn++;MarketSupply.step(c,book);}
         checkOwners(book,all,1);ok(copper(book)==total,"no regrant after recapture");
         watch.chart.sites=List.of(home,place);
@@ -83,7 +88,7 @@ final class TitleTradeChecks {
         ok(MarketWorks.improve(f,place,4,6,work)&&!MarketWorks.improve(f,place,4,6,work)&&
             source.wood==timber-1&&source.grain==bread-1&&depot.raw(26)==0&&depot.raw(19)==0,"civil funds paid once");
         System.out.println("CHECK inherited works use restricted grain and wood once and require real wool and iron");
-        System.out.println("CHECK four shop licences, prepaid return, actual desks, unopened tenants, recapture and embargo");
+        System.out.println("CHECK four shop licences, prepaid return, actual desks, unopened tenants, recapture, stale quote and embargo");
     }
     private static void checkOwners(TradeBook book,List<Human> keepers,int owner){
         var town=book.network.towns.get(4);

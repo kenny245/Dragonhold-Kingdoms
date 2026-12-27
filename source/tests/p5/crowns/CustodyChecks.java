@@ -210,11 +210,29 @@ final class CustodyChecks {
             stock.at(r,branch,WOOD)==13,"no second endowment after further changes");
         reopen(l);
     }
+    private static void replayAddresses(Watch watch,ServerLevel w){
+        var ledger=new Ledger();var f=new Frontier(watch,w,ledger);
+        var m=f.sim;var r=m.realms[1];
+        r.warehouse.add(3,HOME.asLong());
+        m.realms[2].warehouse.add(7,MARKET.asLong());
+        // Last pre-seal writer: an inherited palace, and a different
+        // sovereign's district whose formal title has already changed.
+        r.extinct=1;m.titles.put(7,3);
+        ledger.oldDepots=28;
+        ok(Granary.at(f,HOME).house()==0&&Granary.at(f,MARKET).house()==2,"replay the v28 receipt addresses");
+        ledger.oldDepots=29;
+        ok(Granary.at(f,HOME)==null&&Granary.at(f,MARKET)==null,"v29 honours title restrictions");
+        ledger.handover();
+        ok(Granary.at(f,HOME).owner()==r&&Granary.at(f,HOME).house()==0&&
+            Granary.at(f,MARKET)==null&&m.realms[2].warehouse.find(MARKET.asLong()).seized,"return to current authority");
+        System.out.println("CHECK v28 receipts use old offices only during replay, v29 and current enforce titles");
+    }
     static void run(ServerLevel w)throws Exception{
         estate();relief(w);
         orderOfDiscovery();operations();loneBay();outstanding();convoy(false);convoy(true);
         var ctor=Watch.class.getDeclaredConstructor(ServerLevel.class);ctor.setAccessible(true);
         var watch=ctor.newInstance(w);
+        replayAddresses(watch,w);
         var data=new Ledger();
         data.sim.found(new Founding(1,0,0,0,1,1));
         var f=watch.frontier=new Frontier(watch,w,data);

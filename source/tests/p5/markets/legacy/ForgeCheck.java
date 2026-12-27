@@ -115,8 +115,16 @@ public final class ForgeCheck {
         menu.clicked(54,0,ClickType.QUICK_MOVE,p);menu.removed(p);
         net.minecraft.nbt.NbtIo.writeCompressed(p.saveWithoutId(new net.minecraft.nbt.CompoundTag()),file.toFile());
         ok(a.count(19)==14&&r.warehouse.available(r,bay,19)==9&&f.deposits.outstanding()==1,"pending second receipt");
+        // The old principal still included the national balance. A real
+        // withdrawal before the cut must precede its reclassification.
+        ok(a.count(Warehouse.WOOD)==98,"opening timber");
+        menu=new Granary.Menu(3,p.getInventory(),a);
+        menu.clicked(1,0,ClickType.QUICK_MOVE,p);menu.removed(p);
+        ok(p.getInventory().countItem(Items.OAK_LOG)==64&&a.count(Warehouse.WOOD)==34&&
+            f.deposits.outstanding()==2,"original principal withdrawal");
+        net.minecraft.nbt.NbtIo.writeCompressed(p.saveWithoutId(new net.minecraft.nbt.CompoundTag()),file.toFile());
         f.changed();w.getDataStorage().save();
-        System.out.println("CHECK 1.4.0 captured store before upgrade: 9 iron settled, 5 pending, 80 unassigned, 4 at home");
+        System.out.println("CHECK 1.4.0 captured store before upgrade: 9 iron settled, 5 pending, 80 unassigned, 4 at home, timber 64 withdrawn / 34 left");
     }
     static void test(ServerLevel w,String phase)throws Exception{
         if(phase.equals("estateWrite")){estate(w);return;}

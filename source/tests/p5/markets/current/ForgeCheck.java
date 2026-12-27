@@ -116,8 +116,10 @@ public final class ForgeCheck {
         p.load(net.minecraft.nbt.NbtIo.readCompressed(JournalChecks.file(p).toFile()));
         w.addNewPlayer(p);
         ok(f.deposits.recover(p)&&p.getInventory().countItem(Items.IRON_INGOT)==0,"no replay to treasury and backpack");
+        ok(p.getInventory().countItem(Items.OAK_LOG)==64&&addr.count(Warehouse.WOOD)==0&&
+            r.physical(Warehouse.WOOD)==34&&r.warehouse.civil(r,Warehouse.WOOD)==34,"withdraw once before handover");
         if(!reopen){
-            ok(r.warehouse.available(r,addr.bay(),19)==9&&f.deposits.outstanding()==1,"no early release");
+            ok(r.warehouse.available(r,addr.bay(),19)==9&&f.deposits.outstanding()==2,"no early release");
             ok(new PublicDock(r,3,8,false).emergency(1)==1&&r.physical(1)==79,"one civil meal");
         }
         f.changed();w.getDataStorage().save();
@@ -127,7 +129,7 @@ public final class ForgeCheck {
         ok(r.history().stream().filter(text->text.contains("原仓实物")).count()==1,"single handover");
         ok(m.realms[0].physical(1)==80,"no spoils credited to crown");
         f.changed();w.getDataStorage().save();
-        System.out.println("CHECK "+phase+" verified local iron 14, capital iron 4, relief reserve 79, no regrant");
+        System.out.println("CHECK "+phase+" verified local iron 14, capital iron 4, relief reserve 79, timber 64+34, no regrant");
     }
     static void test(ServerLevel w,String phase)throws Exception{
         if(phase.startsWith("estate")){estate(w,phase);return;}

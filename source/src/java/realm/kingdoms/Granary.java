@@ -81,8 +81,11 @@ final class Granary extends Block {
         for(var r:f.sim.realms){
             var b=r.warehouse.find(pos.asLong());
             if(b==null||b.closed())continue;
+            // Edition 28 introduced titles, but receipts still used held()
+            // alone. The title check and physical seals first shipped in 29.
+            if(f.ledger.oldDepots>0&&f.ledger.oldDepots<29)
+                return new Address(f,r,b,f.sim.held(b.site)?0:r.id);
             int ruler=r.stewardId();
-            if(f.ledger.oldDepots>0&&f.ledger.oldDepots<28&&f.sim.held(b.site))ruler=0;
             if(f.sim.ownerOf(b.site)==ruler)return new Address(f,r,b,ruler);
         }
         for(var t:f.sim.towns)if(!t.fallen()){
