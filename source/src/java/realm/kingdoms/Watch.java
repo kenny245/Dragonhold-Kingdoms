@@ -76,6 +76,7 @@ public final class Watch {
     private static final class Traveller {
         int welcome=2,delay=11,serial=0;
         int area=-1,authority=-1,posts=-1;
+        long shopUpdate;
         boolean offered,legacy;
         String condition="";
     }
@@ -346,15 +347,14 @@ public final class Watch {
             // Occupation cannot confer a second garrison on an extinct realm.
             boolean occupied=frontier!=null&&place.house()<8&&frontier.sim.ownerOf(place.key())!=frontier.sim.original(place.house());
             var plan=Blueprint.forSite(place);
-            int i=0;
-            for(var b:plan.beds){
-                if(settleBudget<1)break;
-                int home=i++;
+            for(int ix=0;ix<plan.beds.size()&&settleBudget>0;ix++){
+                int home=plan.city==null?ix:plan.city.homeAt(ix);
+                var b=plan.beds.get(home);
                 if(place.districts()&&!nearby(place.at(b.x(),b.floor()+1,b.z()),84))continue;
                 if(!markets.room(place.key()))break;
                 if(book.house(world,place,b,home))settleBudget--;
             }
-            i=0;
+            int i=0;
             if(place.districts())Counters.duty(this,place);
             if(occupied)continue;
             for(var post:plan.posts){
@@ -399,6 +399,9 @@ public final class Watch {
             boolean known=book.greeted(p);
             if(court.book.welcome.add(p.getUUID())||!known){
                 if(marked)p.displayClientMessage(Component.translatable("dragonkingdoms.market.home_welcome"),false);
+                else if(frontier!=null&&frontier.sim.founding!=null&&frontier.sim.founding.house>0&&Accession.ruler(p))
+                    p.displayClientMessage(Component.translatable("dragonkingdoms.market.local_welcome",
+                        Component.translatable("dragonkingdoms.atlas.place."+frontier.sim.capital(0)),Component.keybind("key.dragonkingdoms.atlas")),false);
                 else if(chart.sites.stream().anyMatch(s->s.house()==Crown.MARKET))
                     p.displayClientMessage(Component.translatable("dragonkingdoms.market.welcome"),false);
                 court.book.setDirty();
@@ -458,6 +461,11 @@ public final class Watch {
                     Component.translatable("dragonkingdoms.siege.governed",town,realm);
                 if(combat)label.append(" · ").append(Component.translatable("dragonkingdoms.siege.fighting",posts));
                 if(!p.isSpectator())p.displayClientMessage(label.withStyle(s->s.withColor(TextColor.fromRgb(c.contrast()))),true);
+            }
+            if(t.area!=area||now>=t.shopUpdate){
+                var guide=ShopGuide.nearby(this,a,p,null);
+                if(guide!=null)guide.send(p);
+                t.shopUpdate=now+40;
             }
             t.condition=notice;
         }

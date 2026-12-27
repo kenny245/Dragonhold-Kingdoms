@@ -15,7 +15,7 @@ import static realm.kingdoms.Works.*;
 public final class BuildingWire {
     private BuildingWire(){}
     private static final SimpleChannel BUS=NetworkRegistry.newSimpleChannel(
-        ResourceLocation.tryParse(Kingdoms.ID+":build"),()->"5","5"::equals,"5"::equals);
+        ResourceLocation.tryParse(Kingdoms.ID+":build"),()->"6","6"::equals,"6"::equals);
     public enum Action { PREVIEW,FILE,LIST,SIGN,PAUSE,RESUME,PRIORITY,CANCEL,REMOVE,ADOPT,POLICY,APPROVE,CLOSE,DISTRICT,AREA,FIND,RETIRE }
     public record Query(long id,long proof,Action action,int order,int site,int value,Draft draft){
         public Query {

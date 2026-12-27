@@ -42,9 +42,13 @@ class Sheet:
         palette = [source.text() for _ in range(source.size())]
         stops = {}
         restricted = set()
+        self.protected = set()
         for _ in range(source.size()):
             role, name, profile, district = [source.text() for _ in range(4)]
             at, feet = source.get('hhh'), source.get('hhh')
+            self.protected.update((at, feet))
+            if role in {'door','gate'}:
+                self.protected.update((feet[0]+dx,feet[1],feet[2]+dz) for dx,dz in STEP.values())
             if source.get('B')[0] and role!='extension':
                 continue
             if role in PUBLIC:
@@ -56,8 +60,11 @@ class Sheet:
         self.restricted = restricted
         for _ in range(source.get('B')[0]):
             source.text()
-            source.read(14)
-        source.read(11*source.get('B')[0])
+            x,y,z,bx,bz,jx,jz = source.get('7h')
+            self.protected.update(((x,y+1,z),(bx,y+1,bz),(jx,y+1,jz)))
+        for _ in range(source.get('B')[0]):
+            _,x,y,z,tx,tz = source.get('B5h')
+            self.protected.update(((x,y+1,z),(tx,y+1,tz)))
         self.walks = []
         for _ in range(source.get('B')[0]):
             source.text()
@@ -317,16 +324,61 @@ def compile_sheet(key, check):
     print(key, len(p.stops), 'public stops', len(nodes), 'walkable positions', len(art), 'png bytes', flush=True)
 
 
+def depot_positions(sheet):
+    # Work in template coordinates so rotations and palette changes cannot
+    # introduce a collision. Keep every candidate inside the old 4-block
+    # ownership check. Never turn a path, door or working place into a depot.
+    graph=Reader((ROADS/(sheet.key+'.dkr')).read_bytes())
+    magic,h,t,v,n,_=graph.get('4sBBBHH')
+    assert (magic,h,t,v)==(b'DKR1',sheet.house,sheet.kind,sheet.variant)
+    roads={graph.get('hhh') for _ in range(n)}
+    omit=sheet.restricted | sheet.protected | roads
+    def available(q):
+        x,y,z=q
+        base=sheet.cells.get((x,y-1,z),'air')
+        return (q not in omit and floor(base) and
+                not block(base).endswith(('_stairs','_slab','_leaves','dirt_path')) and
+                all(sheet.cells.get((x,j,z),'air')=='air' for j in (y,y+1)))
+    for name,(role,_,_,at) in sheet.stops.items():
+        if role!='delivery':
+            continue
+        x,y,z=at
+        spots=[]
+        for i in range(x-3,x+4):
+            for j in range(z-3,z+4):
+                q=(i,y,j)
+                d=(i-x)**2+(j-z)**2
+                if not 4<=d<16 or not available(q):
+                    continue
+                # A carrier can stand on an existing route, or take one
+                # clear step off it in a recessed yard.
+                ways=[]
+                for dx,dz in STEP.values():
+                    side=(i+dx,y,j+dz)
+                    if side in roads:
+                        ways.append(0)
+                    elif available(side) and (i+2*dx,y,j+2*dz) in roads:
+                        ways.append(1)
+                if ways:
+                    spots.append((min(ways),d,q))
+        if not spots:
+            raise ValueError(f'{sheet.key}/{name} needs a safe loading bay')
+        yield sheet.key+'/'+name,[q for _,_,q in sorted(spots)[:4]]
+
+
 def crop_index(check):
     # One signed footprint per 16x16 template tile. These bounds locate
     # potential growing areas only. Live farmland is verified in the world.
     records = {}
+    bays = {}
     names = [p.stem.replace('_','-')+'-L' for p in sorted((DATA/'plans').glob('*.dk'))]
     names.extend((CITIES/'index.txt').read_text(encoding='ascii').splitlines())
     for key in names:
         if not 1 <= int(key.split('-')[0]) <= 7:
             continue
         sheet = Legacy(key) if key.endswith('-L') else Sheet(key)
+        if isinstance(sheet, Sheet):
+            bays.update(depot_positions(sheet))
         tiles = {}
         for (x,y,z),state in sheet.cells.items():
             if block(state) not in {'wheat','potatoes','carrots','beetroots'}:
@@ -336,6 +388,14 @@ def crop_index(check):
             tiles[k] = min(a,x),min(b,z),max(c,x),max(d,z)
         records[key] = [tiles[k] for k in sorted(tiles)]
         del sheet
+    target = DATA/'depot_sites.json'
+    if check:
+        if json.loads(target.read_bytes()) != json.loads(json.dumps(bays)):
+            raise ValueError('Stale depot sites. Run python -B art/streetmaps.py --crop-index')
+    else:
+        target.write_text('{\n'+',\n'.join('  '+json.dumps(k)+': '+json.dumps(v,separators=(',',':'))
+                          for k,v in sorted(bays.items()))+'\n}\n',encoding='ascii',newline='\n')
+    print('Verified side access for',len(bays),'delivery markers')
     target = DATA/'crop_tiles.json'
     raw = ('{\n'+',\n'.join('  '+json.dumps(k)+': '+json.dumps(v,separators=(',',':'))
                             for k,v in sorted(records.items()))+'\n}\n').encode('ascii')
@@ -352,7 +412,7 @@ if __name__ == '__main__':
     args.add_argument('houses', type=int, nargs='*')
     args.add_argument('--check', action='store_true')
     args.add_argument('--legacy-only', action='store_true')
-    args.add_argument('--crop-index',action='store_true',help='Only update the farm index for all shipped plans')
+    args.add_argument('--crop-index',action='store_true',help='Update farm and depot indexes for all shipped plans')
     opts = args.parse_args()
     if opts.crop_index:
         crop_index(opts.check)

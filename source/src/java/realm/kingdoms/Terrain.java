@@ -195,20 +195,25 @@ final class Terrain {
     }
     // Sample a player-selected site now. Never inject it into the background
     // journal: those cells use grid centres and have their own saved cursor.
-    static Survey.Cell local(Masonry site,int x,int z){
+    record Sample(Survey.Cell cell,Works.Check issue){}
+    static Survey.Cell local(Masonry site,int x,int z){return sample(site,x,z).cell;}
+    static Sample sample(Masonry site,int x,int z){
         int[] heights=new int[X.length];
         var source=site.w.getChunkSource();
         var generator=source.getGenerator();int sea=generator.getSeaLevel();
         int low=Integer.MAX_VALUE,high=Integer.MIN_VALUE,wet=0;
         for(int i=0;i<X.length;i++){
-            int h=site.campHeight(x+X[i],z+Z[i]);
-            if(h<sea-2||h>252||h<sea&&++wet>1)return null;
+            var probe=site.campSurface(x+X[i],z+Z[i]);
+            if(!probe.ok())return new Sample(null,probe);
+            int h=probe.pos().getY();
+            if(h<sea-2||h>252||h<sea&&++wet>1)
+                return new Sample(null,new Works.Check(Works.Reason.CAMP_ALTITUDE,probe.pos()));
             low=Math.min(low,h);high=Math.max(high,h);
-            if(high-low>10)return null;
+            if(high-low>10)return new Sample(null,new Works.Check(Works.Reason.CAMP_SLOPE,probe.pos()));
             heights[i]=h;
         }
         Arrays.sort(heights);
-        return survey(generator,source.randomState(),x,z,heights[heights.length/2],high-low,wet,low);
+        return new Sample(survey(generator,source.randomState(),x,z,heights[heights.length/2],high-low,wet,low),null);
     }
     private static Survey.Cell survey(ChunkGenerator g,RandomState state,int x,int z,int y,int slope,int wet,int low){
         int sea=g.getSeaLevel();

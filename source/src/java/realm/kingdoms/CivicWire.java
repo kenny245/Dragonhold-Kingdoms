@@ -18,10 +18,10 @@ import net.minecraftforge.network.simple.SimpleChannel;
 public final class CivicWire {
     private CivicWire(){}
     private static final SimpleChannel BUS=NetworkRegistry.newSimpleChannel(
-        ResourceLocation.tryParse(Kingdoms.ID+":civic"),()->"4","4"::equals,"4"::equals);
+        ResourceLocation.tryParse(Kingdoms.ID+":civic"),()->"5","5"::equals,"5"::equals);
     private static final Map<ServerPlayer,Long> opened=new WeakHashMap<>();
     public static final int SIZE=6;
-    public enum Book { OVERVIEW,PEOPLE,STORES,RECEIPTS }
+    public enum Book { OVERVIEW,PEOPLE,STORES,RECEIPTS,PAYMENTS }
     public record Query(long id,Book book,int site,int group,int index){
         public Query {
             require(id!=0&&site>=-1&&site<=Justice.LAST_SITE&&group>=0&&group<=5&&index>=0&&index<4096);
@@ -37,13 +37,14 @@ public final class CivicWire {
             require(name.length()<=120&&job.length()<=56&&group>=0&&group<=5&&status>=0&&status<=4);
         }
     }
-    public record Flow(int field,int wheat,int mill,int bread,long cash,long due,long moving,int loads,int source,long received){
-        static final Flow EMPTY=new Flow(0,0,0,0,0,0,0,0,-1,0);
+    public record Flow(int field,int wheat,int mill,int bread,long cash,long due,long moving,int loads,int source,long received,
+                       int turn,int budget,boolean verified,long prepaid,long incoming,MilitaryWire.Strength strength){
+        static final Flow EMPTY=new Flow(0,0,0,0,0,0,0,0,-1,0,0,0,false,0,0,MilitaryWire.Strength.EMPTY);
         public Flow {
             require(field>=0&&wheat>=0&&mill>=0&&bread>=0&&cash>=0&&due>=0&&moving>=0&&loads>=0&&
-                source>=-1&&source<=10&&received>=0);
+                source>=-1&&source<=10&&received>=0&&turn>=0&&budget>=0&&prepaid>=0&&incoming>=0);
         }
-        static Flow tally(Frontier f){
+        static Flow tally(Frontier f,ServerPlayer player){
             var r=f.sim.realms[0];var market=Coffer.balance(f.world);
             int field=0,mill=0,wheat=0;
             for(var bay:r.warehouse.bays)if(!bay.broken)wheat+=r.warehouse.at(r,bay,Warehouse.WHEAT);
@@ -51,16 +52,25 @@ public final class CivicWire {
                 if(cargo.step==Harvest.BAKE)mill+=cargo.goods[Warehouse.WHEAT];
                 else field+=cargo.goods[Warehouse.WHEAT];
             }
+            var book=Commerce.existing(f.world);
+            long paid=0,owed=0;
+            boolean valid=book!=null&&!book.failed;
+            if(valid)for(var d:book.network.docks.values())if(d.owner()==0){
+                if(d.units()>0)paid+=d.price();else owed+=d.price();
+            }
             return new Flow(field,wheat,mill,market.bread(),market.cash(),market.due(),market.moving(),
-                market.loads(),market.source(),market.received());
+                market.loads(),market.source(),market.received(),f.sim.turn,r.treasury,valid,paid,owed,f.military.strength(player));
         }
         void write(FriendlyByteBuf b){
             b.writeInt(field).writeInt(wheat).writeInt(mill).writeInt(bread);
             b.writeLong(cash).writeLong(due).writeLong(moving).writeInt(loads).writeByte(source).writeLong(received);
+            b.writeInt(turn).writeInt(budget).writeBoolean(verified).writeLong(prepaid).writeLong(incoming);
+            strength.write(b);
         }
         static Flow read(FriendlyByteBuf b){
             return new Flow(b.readInt(),b.readInt(),b.readInt(),b.readInt(),b.readLong(),b.readLong(),b.readLong(),
-                b.readInt(),b.readByte(),b.readLong());
+                b.readInt(),b.readByte(),b.readLong(),b.readInt(),b.readInt(),b.readBoolean(),b.readLong(),b.readLong(),
+                MilitaryWire.Strength.read(b));
         }
     }
     public record Page(long id,boolean allowed,int total,int active,int blocked,int grain,int wood,int stone,int residents,int young,Flow flow,List<Row> rows){
@@ -142,7 +152,8 @@ public final class CivicWire {
         if(owner){
             // Count confirmed living citizens independently of the currently
             // loaded people list. A visitor or a projected patrol is not a resident.
-            for(var person:c.watch.book.people.at(0)){
+            for(var person:c.watch.book.people.at(f.sim.capital(0))){
+                if(!person.living()||person.source.startsWith("outfarm/"))continue;
                 residents++;
                 if(person.adult>c.time())young++;
             }
@@ -151,7 +162,18 @@ public final class CivicWire {
             }
             var r=f.sim.realms[0];
             grain=r.held(1);wood=r.held(2);stone=r.held(3);
-            if(q.book==Book.RECEIPTS){
+            if(q.book==Book.PAYMENTS){
+                var book=Commerce.existing(f.world);
+                if(book!=null&&!book.failed)for(var d:book.network.docks.values()){
+                    if(d.owner()!=0)continue;
+                    if(total++<begin||rows.size()>=SIZE)continue;
+                    var product=MarketGoods.BY_SLOT.get(d.slot());
+                    var item=product==null?null:Delight.item(product);
+                    String key=item==null||item==net.minecraft.world.item.Items.AIR?"":item.getDescriptionId();
+                    rows.add(new Row("#"+d.id(),shortName(key,56),BlockPos.of(d.bay()),-1,0,0,
+                        d.site(),d.units(),d.price(),d.slot()));
+                }
+            }else if(q.book==Book.RECEIPTS){
                 var history=r.history();total=history.size();
                 for(int i=begin;i<Math.min(total,begin+SIZE);i++)
                     rows.add(new Row(shortName(history.get(total-i-1),120),"",BlockPos.ZERO,-1,0,0,0,0,0,0));
@@ -174,7 +196,7 @@ public final class CivicWire {
                     v.getId(),group(v),state,home==null?-1:home.key(),0,0,0));
             }
         }
-        var flow=owner&&q.book!=Book.PEOPLE?Flow.tally(f):Flow.EMPTY;
+        var flow=owner&&q.book!=Book.PEOPLE?Flow.tally(f,p):Flow.EMPTY;
         return new Page(q.id,owner,total,active,blocked,grain,wood,stone,residents,young,flow,rows);
     }
     static void register(){

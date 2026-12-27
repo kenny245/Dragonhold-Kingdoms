@@ -25,6 +25,14 @@ final class CityPlan {
     private static final Map<Page,Blueprint.Column[]> CACHE=Collections.synchronizedMap(new LinkedHashMap<>(512,.75f,true){
         @Override protected boolean removeEldestEntry(Map.Entry<Page,Blueprint.Column[]> e){return size()>384;}
     });
+    private static final Map<String,int[][]> LOADING=loading();
+    private static Map<String,int[][]> loading(){
+        try(var text=Crown.resource("depot_sites.json")){
+            return new com.google.gson.Gson().fromJson(text,
+                new com.google.gson.reflect.TypeToken<Map<String,int[][]>>(){}.getType());
+        }catch(IOException e){throw new UncheckedIOException(e);}
+    }
+    int[][] depots(Point mark){return LOADING.get(name+"/"+mark.id);}
     private final String name;
     private final Map<Integer,Slice> pieces=new HashMap<>();
     private volatile byte[] archive;
@@ -38,6 +46,8 @@ final class CityPlan {
     // Everyone with a shop is available on day one. Remaining households
     // arrive in three interleaved waves, without closing an existing lease.
     private final byte[] arrivals;
+    private final int[] settlement;
+    int homeAt(int index){return settlement[index];}
     boolean arrived(Site site,int lot,Expanse sim){
         var choice=sim.founding;
         return choice==null||choice.house!=site.house()||site.type()!=Site.CAPITAL||
@@ -113,6 +123,13 @@ final class CityPlan {
             }
             arrivals=new byte[homes.size()];
             for(int i=0,wave=0;i<lots.size();i++)if(!traders.containsValue(i))arrivals[i]=(byte)(wave++%3);
+            // Priority changes only the iteration order; the lease key, its
+            // wave, the settlement budget and the original POI checks stay put.
+            settlement=new int[homes.size()];
+            int next=0;
+            if(site.type()==Site.CAPITAL)
+                for(int i=0;i<homes.size();i++)if(traders.containsValue(i))settlement[next++]=i;
+            for(int i=0;i<homes.size();i++)if(site.type()!=Site.CAPITAL||!traders.containsValue(i))settlement[next++]=i;
             var patrols=new ArrayList<Blueprint.Post>();
             for(int i=in.readUnsignedByte();i>0;i--)
                 patrols.add(new Blueprint.Post(in.readUnsignedByte(),in.readShort(),in.readShort(),in.readShort(),in.readShort(),in.readShort()));

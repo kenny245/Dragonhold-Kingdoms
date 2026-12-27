@@ -53,7 +53,8 @@ public record StatusNote(Code code,int a,int b,int c,int d,String legacy) {
         CARAVAN_TRAVEL, CARAVAN_SELL, CARAVAN_RETURN, CARAVAN_FACTOR, CARAVAN_PORTER, STALL_TRADING, SQUARE_VISIT,
         // Legacy fallback solely for unknown persisted text from pre-1.3.9 saves
         LEGACY_TEXT,
-        MARKET_CONSIGNED, DEPOT_PENDING, DEPOT_MISSING, DEPOT_ESTATE
+        MARKET_CONSIGNED, DEPOT_PENDING, DEPOT_MISSING, DEPOT_ESTATE,
+        FOUND_ACCEPTED,FOUND_PREPARING,FOUND_CHECKING,FOUND_DELAY
     }
 
     /** Personal reputation rank transmitted over the :accord channel. */
@@ -238,6 +239,10 @@ public record StatusNote(Code code,int a,int b,int c,int d,String legacy) {
             case CARAVAN_PORTER->"脚夫";
             case STALL_TRADING->"今天轮到我看摊，傍晚就收市。";
             case SQUARE_VISIT->"我正要去广场和邻居碰面。";
+            case FOUND_ACCEPTED->"开国条款已签署";
+            case FOUND_PREPARING->"正在准备首都和安全落点";
+            case FOUND_CHECKING->"正在核验降生位置和开局物资";
+            case FOUND_DELAY->"首都区块尚未就绪。选择已保存，请重新进入继续。";
             case FOUND_INVALID->"选项与当前世界不符，请重新选择。";
             case FOUND_NO_ROOM->"请为开局物资腾出四个背包空位。";
             case FOUND_SAVE->"建国记录无法写入或核验。请检查世界文件和磁盘后重进。";
@@ -400,6 +405,10 @@ public record StatusNote(Code code,int a,int b,int c,int d,String legacy) {
             case CARAVAN_PORTER->english?"Porter":"脚夫";
             case STALL_TRADING->english?"I am tending the stall until dusk.":"今天轮到我看摊，傍晚就收市。";
             case SQUARE_VISIT->english?"I am meeting the neighbours in the square.":"我正要去广场和邻居碰面。";
+            case FOUND_ACCEPTED->english?"Your charter is sealed":"开国条款已签署";
+            case FOUND_PREPARING->english?"Preparing your capital and checking the landing":"正在准备首都和安全落点";
+            case FOUND_CHECKING->english?"Verifying your arrival and supplies":"正在核验降生位置和开局物资";
+            case FOUND_DELAY->english?"The capital is still loading. Your choice is saved. Rejoin to continue.":"首都区块尚未就绪。选择已保存，请重新进入继续。";
             case FOUND_INVALID->english?"The options have changed. Please choose again.":"选项与当前世界不符，请重新选择。";
             case FOUND_NO_ROOM->english?"Leave four empty inventory slots for starting supplies.":"请为开局物资腾出四个背包空位。";
             case FOUND_SAVE->english?"The founding charter could not be written or verified. Check the world files and disk before rejoining.":"建国记录无法写入或核验。请检查世界文件和磁盘后重进。";

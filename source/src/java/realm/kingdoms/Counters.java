@@ -100,6 +100,55 @@ public final class Counters {
     private static boolean standReady(Watch w,BlockPos pos){
         return Watch.loaded(w.world,pos,0)?Watch.clear(w.world,pos):w.book.shops.known(STAND,pos);
     }
+    // A 1.5.0 city could install its own public depot on the only
+    // standing cell. Accept a free side of that same desk, never any
+    // arbitrary obstruction, unregistered barrel or vanished workplace.
+    static BlockPos servicePoint(Watch w,Site site,CityPlan.Point mark){
+        var stand=mark.feet(site);
+        if(standReady(w,stand))return stand;
+        if(MarketLife.outdoor(mark)||!Watch.loaded(w.world,stand,0)||
+            !w.world.getBlockState(stand).is(Mint.GRANARY.get()))return null;
+        var bay=Granary.at(w.frontier,stand);
+        if(bay==null||bay.bay().site!=site.key())return null;
+        var desk=mark.block(site);
+        for(var d:net.minecraft.core.Direction.Plane.HORIZONTAL){
+            var side=desk.relative(d);
+            if(Watch.loaded(w.world,side,1)&&Watch.clear(w.world,side))return side;
+        }
+        return null;
+    }
+    static ShopGuide.Entry describe(Watch w,Site site,CityPlan plan,CityPlan.Point mark,ServerPlayer viewer){
+        var desk=mark.block(site);
+        var stand=mark.feet(site);
+        int i=plan.trader(mark),id=-1;
+        UUID tenant=w.book.tenant(site,i);
+        var place=w.court.map.sites.get(site.key());
+        var person=tenant==null?null:keeper(w,site.key(),tenant);
+        BlockPos at=null;
+        String name="";
+        if(person!=null&&person.distanceToSqr(viewer)<=112*112){
+            name=person.getDisplayName().getString(96);id=person.getId();at=person.blockPosition();
+        }
+        ShopGuide.State state;
+        if(place==null)state=ShopGuide.State.UNKNOWN;
+        else if(WarAlarm.closed(w,site.key())||w.court.response.sealed(site.key()))state=ShopGuide.State.ALARM;
+        else if(place.house()>0&&place.house()<8&&Watch.foes(w.world,place.house(),Crown.HOME)||
+            w.court.law.grade(viewer.getUUID(),place.house(),site.key(),w.court.time())>=Justice.REFUSE)state=ShopGuide.State.RESTRICTED;
+        else if(!Watch.loaded(w.world,desk,1))state=ShopGuide.State.UNKNOWN;
+        else if(!counterBlock(Blueprint.forSite(site),mark,w.world.getBlockState(desk))||
+            !workplace(w,site,plan.homes.get(i))||servicePoint(w,site,mark)==null)state=ShopGuide.State.BLOCKED;
+        else if(tenant==null)state=ShopGuide.State.VACANT;
+        else if(person==null||at==null)state=ShopGuide.State.UNKNOWN;
+        else if(person.isSleeping())state=ShopGuide.State.RESTING;
+        else if(person.isBaby()||person instanceof Human h&&h.guard()||!MarketLife.trading(w,mark,stand,person))
+            state=ShopGuide.State.OFF_SHIFT;
+        else if(w.court.response.frightened(person,place))state=ShopGuide.State.ALARM;
+        else{
+            stand=servicePoint(w,site,mark);
+            state=desk.distToCenterSqr(person.position())<=25?ShopGuide.State.OPEN:ShopGuide.State.AWAY;
+        }
+        return new ShopGuide.Entry(desk,stand,state,name,id,at);
+    }
     static boolean inTown(Court court,Counter counter){
         var seller=counter.merchant();
         if(seller==null)return false;
@@ -227,9 +276,9 @@ public final class Counters {
             boolean intact=Watch.loaded(w.world,pos,0)?
                 counterBlock(plan,mark,w.world.getBlockState(pos)):w.book.shops.known(DESK,pos);
             if(!intact)return null;
-            var stand=mark.feet(site);
-            var owner=standReady(w,stand)?staff(w,site,plan.city,mark):null;
-            if(!MarketLife.trading(w,mark,stand,owner))owner=null;
+            var stand=servicePoint(w,site,mark);
+            var owner=stand!=null?staff(w,site,plan.city,mark):null;
+            if(owner!=null&&!MarketLife.trading(w,mark,stand,owner))owner=null;
             var guest=plan.city.first("guest");var pad=plan.city.first("paddock");
             int capability=service(mark.profile());
             if(site.type()==0&&w.frontier!=null){

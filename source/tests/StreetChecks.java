@@ -4,6 +4,7 @@ import net.minecraft.SharedConstants;
 import net.minecraft.server.Bootstrap;
 import net.minecraft.core.BlockPos;
 import realm.kingdoms.Site;
+import realm.kingdoms.ShopGuide;
 import realm.kingdoms.StreetGuide;
 import java.io.*;
 import java.util.*;
@@ -145,6 +146,26 @@ public final class StreetChecks {
         check(!AtlasRoutes.matches(lane,from,to,market),"stale market gate");
         convoys++;
     }
+    static void nearest(){
+        // Tide palace and the public market share one district. The public
+        // list starts with the market but the royal workshop is much nearer.
+        for(int turn=0;turn<4;turn++){
+            var city=new Site(5,0,0,63,0,turn,1,true);
+            var map=StreetMap.open(city);
+            var start=city.at(0,10,-117);
+            var closest=map.stops.get(map.nearestCounter(start,null));
+            check(closest.profile().equals("royal"),"closest workshop in four rotations");
+            var market=map.stops.stream().filter(p->p.profile().equals("market")).findFirst().orElseThrow();
+            var prices=new ShopGuide(city.key(),List.of(
+                new ShopGuide.Entry(closest.block(),closest.feet(),ShopGuide.State.RESTING,"keeper",1,closest.feet()),
+                new ShopGuide.Entry(market.block(),market.feet(),ShopGuide.State.OPEN,"fish",2,market.feet())),null);
+            check(map.stops.get(map.nearestCounter(start,prices)).equals(market),"prefer awake over sleeping");
+            check(StreetGuide.entrance(city,market)!=null,"door");
+            var moved=market.feet().east(3);
+            var path=map.new Route(market,moved).from(start);
+            check(path.corners().get(path.corners().size()-1).equals(moved),"live destination");
+        }
+    }
     static void relay(){
         for(int g=1;g<=2;g++)for(int i=1;i<=3;i++){
             for(int east=0;east<4;east++)for(int west=0;west<4;west++)for(int south=0;south<4;south++){
@@ -159,7 +180,7 @@ public final class StreetChecks {
     public static void main(String[] args)throws Exception{
         SharedConstants.tryDetectVersion();
         Bootstrap.bootStrap();
-        projection();legacy();relay();
+        projection();legacy();relay();nearest();
         for(int h=8;h<=10;h++)for(int t=1;t<=2;t++)plans(h+"-"+t+"-L");
         try(var reader=new BufferedReader(new InputStreamReader(Site.class.getResourceAsStream("cities/index.txt")))){
             for(String name;(name=reader.readLine())!=null;)plans(name);

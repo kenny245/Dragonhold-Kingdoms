@@ -36,6 +36,8 @@ final class AtlasRoutes {
     static String status(Site site,Stop point){
         if(!point.kind().equals("shop"))return district(point);
         if(grade(site)>=Justice.REFUSE)return tr("refused");
+        var entry=ShopTrail.entry(site,point);
+        if(entry!=null)return tr(entry.key())+(entry.name().isEmpty()?"":" · "+entry.name());
         var block=point.block();
         return tr("at.counter",block.getX(),block.getY(),block.getZ());
     }

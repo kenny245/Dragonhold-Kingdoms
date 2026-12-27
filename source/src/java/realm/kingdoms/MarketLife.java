@@ -178,14 +178,48 @@ final class MarketLife {
         return stall!=null&&stall.feet.distToCenterSqr(h.position())<=6.25;
     }
     private static boolean window(int t,int[] interval){return t>=interval[0]&&t<interval[1];}
+    // Permanent shops keep alternating work shifts. A public counter is a
+    // destination for its real tenant, never a prerequisite for personal trade.
+    private boolean cityShift(Human h,long now){
+        int key=h.person.site;
+        if(key<3||key>=24||key%3!=0||h.isBaby()||h.guard()||h.person.workplace>0||
+           !h.person.current(h.ticket)||h.day.safeAfter>now||h.day.meeting!=null)return false;
+        int time=Math.floorMod(w.world.getDayTime(),24000);
+        boolean opening=time<1800||time>=5700&&time<7100;
+        if(time>=11500)return false;
+        for(var site:w.chart.sites)if(site.key()==key&&site.districts()){
+            var plan=CityPlan.of(site);
+            for(var point:plan.shops){
+                if(point.phase()!=0)continue;
+                int i=plan.trader(point);
+                if(!h.getUUID().equals(w.book.tenant(site,i)))continue;
+                if(!opening&&(i&1)!=(time<5700?0:1))return false;
+                var desk=point.block(site);
+                if(!w.nearby(desk,88)||!Watch.loaded(w.world,desk,2)||w.court.response.unsafe(desk)||
+                   !Counters.counterBlock(Blueprint.forSite(site),point,w.world.getBlockState(desk)))return false;
+                var target=Counters.servicePoint(w,site,point);
+                if(target==null||!w.streets.free(h,target,now))return false;
+                h.day.set(w,h,WORK,now);
+                if(target.distToCenterSqr(h.position())<=1.45){
+                    h.getNavigation().stop();
+                    w.streets.reserve(h,target,now);
+                    h.getLookControl().setLookAt(desk.getX()+.5,desk.getY()+1,desk.getZ()+.5);
+                }else approach(h,target,now,true);
+                return true;
+            }
+            break;
+        }
+        return false;
+    }
     boolean schedule(Human h,long now){
         var person=h.person;
         if(WarAlarm.closed(w,person.site))return false;
-        var sq=square(person.site);if(sq==null)return false;
         var day=h.day;var body=person.body;
         if(person.sentUntil>now||body.sleepy||body.tired||body.pain>=500||
             day.eating>0||body.hungry&&now>=day.askAfter||w.court.response.sealed(person.site))return false;
         int time=Math.floorMod(w.world.getDayTime(),24000);
+        var sq=square(person.site);
+        if(sq==null)return cityShift(h,now);
         int salt=h.getUUID().hashCode();
         var post=post(sq,h);
         if(post!=null&&hours(w)&&!h.isBaby()&&Streets.floor(w.world,post.feet)&&

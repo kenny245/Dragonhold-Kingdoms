@@ -68,7 +68,7 @@ public final class Almanac extends AtlasCanvas {
         if(counter)map.nextCounter();
         return true;
     }
-    private BlockPos player(){return minecraft.player.blockPosition();}
+    private BlockPos player(){return Minecraft.getInstance().player.blockPosition();}
     private void choose(int h,int type){
         tags.clear();
         house=last=Math.floorMod(h,Crown.ALL.length);
@@ -110,10 +110,7 @@ public final class Almanac extends AtlasCanvas {
         var tracked=tracked(site);
         int first=tracked==null?-1:streets.stops.indexOf(tracked);
         counterCursor=tracked!=null&&tracked.counter()?first:-1;
-        if(first<0)for(int i=0;i<streets.stops.size();i++){
-            var stop=streets.stops.get(i);
-            if(stop.counter()){first=i;break;}
-        }
+        if(first<0)first=streets.nearestCounter(player(),ShopTrail.current());
         select(Math.max(0,first));
         showTour=active(site)!=null&&touring();
         return true;
@@ -175,7 +172,8 @@ public final class Almanac extends AtlasCanvas {
     private void nextCounter(){
         if(!available()){note(lockReason());return;}
         if(streets==null&&!openStreets()){note(tr("missing"));return;}
-        int first=counterCursor+1;
+        int first=counterCursor<0?streets.nearestCounter(player(),ShopTrail.current()):counterCursor+1;
+        if(first<0){note(tr("no.counter"));return;}
         for(int n=0;n<streets.stops.size();n++){
             int i=(n+first)%streets.stops.size();
             var s=streets.stops.get(i);
@@ -559,7 +557,8 @@ public final class Almanac extends AtlasCanvas {
         for(int i=first;i<Math.min(first+ROWS,streets.stops.size());i++){
             int j=i;
             var p=streets.stops.get(i);
-            row(g,74+17*(i-first),16,""+(i-first+1),stop(site,p),bearing(p.feet()),
+            var entry=ShopTrail.entry(site,p);
+            row(g,74+17*(i-first),16,""+(i-first+1),stop(site,p),entry==null?bearing(p.feet()):tr(entry.key()),
                 p.entrance(),i==selected||i==hover,p.equals(tracked(site)),stopDetail(p),()->navigate(j));
         }
         rule(g,196);

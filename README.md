@@ -2,6 +2,8 @@
 
 简体中文 · [English](README.en.md) · [下载 1.5.0](https://github.com/kenny245/Dragonhold-Kingdoms/releases/tag/v1.5.0) · [SHA-256](SHA256SUMS) · [文档索引](docs/README.md) · [反馈问题](https://github.com/kenny245/Dragonhold-Kingdoms/issues) · [MIT + NO CLAUDE · MITNC-1.0](LICENSE)
 
+**开发分支 · 1.5.1「初入王国」**　[登基、商铺指路、财务和军籍口径](docs/dev/FIRST-DAYS-1.5.1.md)。此分支供 Forge 1.20.1 测试，正式下载仍为 1.5.0。
+
 **1.5.0 · Forge 1.20.1**　从原野建立自己的王城，或在七国首都登基。选定政体，装有冰火传说时还能选择一枚龙蛋。在图志中按 **N** 查看国境和实控区，在军事页按 **H** 查看军种。警钟响起时，带队守住市集战旗。
 
 [选国与政体](docs/dev/ACCESSION-1.5.0.md) · [疆域与建营](docs/dev/DOMINION-1.5.0.md) · [军令、龙骑与夺旗](docs/dev/WAR-1.5.0.md) · [更新说明](docs/releases/RELEASE-1.5.0.md)

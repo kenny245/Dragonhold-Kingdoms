@@ -2,6 +2,8 @@
 
 [简体中文](README.md) · English · [Get 1.5.0](https://github.com/kenny245/Dragonhold-Kingdoms/releases/tag/v1.5.0) · [SHA-256](SHA256SUMS) · [Docs](docs/README.md) · [Report an issue](https://github.com/kenny245/Dragonhold-Kingdoms/issues) · [MIT + NO CLAUDE · MITNC-1.0](LICENSE)
 
+**Development · 1.5.1 First Days in the Kingdom** · [Coronation, local shops, public funds and muster rolls](docs/dev/FIRST-DAYS-1.5.1.md). The published download remains 1.5.0.
+
 **1.5.0 · Forge 1.20.1**　Build your own seat in the wilderness or take the throne in a surveyed capital. Choose a government and, with Ice and Fire, a starting egg. Press **N** in the atlas for borders and controlled land, or **H** in Military for the unit guide. When the bells ring, lead your troops to the market standard.
 
 [Coronation and government](docs/dev/ACCESSION-1.5.0.md) · [Territory and camps](docs/dev/DOMINION-1.5.0.md) · [Armed forces and standards](docs/dev/WAR-1.5.0.md) · [Release notes](docs/releases/RELEASE-1.5.0.md)

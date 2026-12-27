@@ -14,7 +14,7 @@ import static realm.kingdoms.Army.*;
  * carry individual orders, reserve figures or position evidence. */
 public final class MilitaryWire {
     static final SimpleChannel BUS=NetworkRegistry.newSimpleChannel(
-        ResourceLocation.tryParse(Kingdoms.ID+":military"),()->"5","5"::equals,"5"::equals);
+        ResourceLocation.tryParse(Kingdoms.ID+":military"),()->"6","6"::equals,"6"::equals);
     public static final int ROWS=8;
     private static final int LIMIT=12288;
     public enum Action { VIEW, CLOSE, FIELD, GROUP, PROMOTE, RALLY, BASE, DRAFT, DISMISS }
@@ -28,9 +28,30 @@ public final class MilitaryWire {
                          int x,int z,Task order,State state,State eligibility,long receipt,int mission,
                          int training,int resolve,boolean rallied,State refusal,int refusalResolve){}
     public record Squad(int total,int available,int nearby,long rally,long base,boolean setRally,boolean setBase){}
-    public record Page(long id,long token,int turn,int page,int pages,int total,int available,int busy,int food,
+    // National strength and the roll of named guards have different scopes.
+    // Every named guard occupies exactly one bucket. Proximity is a filter.
+    public record Strength(int strategic,int total,int available,int holding,int returning,int tasked){
+        static final Strength EMPTY=new Strength(0,0,0,0,0,0);
+        public Strength {
+            require(strategic>=0&&total>=0&&total<=Army.ROSTER&&available>=0&&holding>=0&&returning>=0&&tasked>=0
+                &&(long)available+holding+returning+tasked<=total);
+        }
+        public int busy(){return holding+returning+tasked;}
+        public int unavailable(){return total-available-busy();}
+        void write(FriendlyByteBuf b){
+            b.writeInt(strategic).writeInt(total).writeInt(available).writeInt(holding).writeInt(returning).writeInt(tasked);
+        }
+        static Strength read(FriendlyByteBuf b){
+            return new Strength(b.readInt(),b.readInt(),b.readInt(),b.readInt(),b.readInt(),b.readInt());
+        }
+    }
+    public record Page(long id,long token,int turn,int page,int pages,Strength strength,int food,
                        int focus,boolean draft,List<Member> members,List<Squad> groups,
-                       State result,long number,int requested,int heard,String name){}
+                       State result,long number,int requested,int heard,String name){
+        public int total(){return strength.total();}
+        public int available(){return strength.available();}
+        public int busy(){return strength.busy();}
+    }
     static void register(){
         MarchWire.register(BUS);
         BUS.registerMessage(0,Request.class,MilitaryWire::write,MilitaryWire::read,(q,ctx)->{
@@ -80,8 +101,9 @@ public final class MilitaryWire {
     static void writePage(Page p,FriendlyByteBuf b){
         int start=b.writerIndex();
         require(p.members.size()<=Watch.MAX&&p.groups.size()==GROUPS);
-        b.writeLong(p.id).writeLong(p.token).writeInt(p.turn).writeInt(p.page).writeInt(p.pages)
-            .writeInt(p.total).writeInt(p.available).writeInt(p.busy).writeInt(p.food)
+        b.writeLong(p.id).writeLong(p.token).writeInt(p.turn).writeInt(p.page).writeInt(p.pages);
+        p.strength.write(b);
+        b.writeInt(p.food)
             .writeInt(p.focus).writeBoolean(p.draft).writeByte(p.members.size());
         for(var m:p.members){
             b.writeInt(m.post).writeInt(m.entity);b.writeUtf(m.name,192);
@@ -99,7 +121,8 @@ public final class MilitaryWire {
     static Page readPage(FriendlyByteBuf b){
         require(b.readableBytes()<=LIMIT);
         long id=b.readLong(),token=b.readLong();int turn=b.readInt(),page=wide(b,Army.ROSTER),pages=wide(b,Army.ROSTER);
-        int total=wide(b,Army.ROSTER),available=wide(b,total),busy=wide(b,total),food=b.readInt(),focus=b.readInt();
+        var strength=Strength.read(b);
+        int total=strength.total(),food=b.readInt(),focus=b.readInt();
         boolean draft=flag(b);
         int n=count(b,Watch.MAX);
         var members=new ArrayList<Member>(n);
@@ -119,7 +142,7 @@ public final class MilitaryWire {
         var result=value(b,State.values());
         long number=b.readLong();int requested=wide(b,Army.ROSTER),heard=wide(b,requested);String name=b.readUtf(64);
         require(id!=0&&token!=0&&turn>=0&&page<pages&&food>=0&&b.readableBytes()==0);
-        return new Page(id,token,turn,page,pages,total,available,busy,food,focus,draft,
+        return new Page(id,token,turn,page,pages,strength,food,focus,draft,
             List.copyOf(members),List.copyOf(groups),result,number,requested,heard,name);
     }
 }

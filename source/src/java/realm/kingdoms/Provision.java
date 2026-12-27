@@ -137,12 +137,16 @@ public final class Provision {
         var owner=f.sim.realms[f.sim.original(s.house())];
         if(f.sim.ownerOf(s.key())!=owner.stewardId())return;
         if(s.districts()){
-            for(var p:CityPlan.of(s).points){
+            var plan=CityPlan.of(s);
+            for(var p:plan.points){
                 if(!p.kind().equals("delivery")||p.phase()!=0)continue;
                 var anchor=p.feet(s);
                 if(!Watch.loaded(f.world,anchor,3))continue;
                 if(owner.warehouse.bays.stream().noneMatch(b->b.site==s.key()&&BlockPos.of(b.at).closerThan(anchor,4))){
-                    for(var d:Direction.Plane.HORIZONTAL)if(install(f,owner,s.key(),anchor.relative(d,2)))break;
+                    // Every candidate was checked against streets, stops, entrances
+                    // and future works. Keep an existing bay and all its receipts in place.
+                    for(var spot:plan.depots(p))
+                        if(install(f,owner,s.key(),s.at(spot[0],spot[1],spot[2])))break;
                 }
             }
         }else if(owner.warehouse.bays.stream().noneMatch(b->b.site==s.key())){

@@ -57,7 +57,7 @@ print('PASS market points, caravan roles and codex version in both languages')
 # Crown GUI: dynamic translation keys must agree in names and placeholders.
 locales=[json.loads((ROOT/'src/resources/assets/dragonkingdoms/lang'/(loc+'.json')).read_text(encoding='utf8'))
          for loc in ('zh_cn','en_us')]
-prefixes=tuple('dragonkingdoms.'+p for p in ('founding.','rule.','founded','atlas.motto.','frontier.emigrant','status.','border.','siege.','forces.','aerie.','war_alarm.','army.kind.STANDARD','frontier.news','codex.c1.','codex.c5.'))
+prefixes=tuple('dragonkingdoms.'+p for p in ('founding.','rule.','founded','atlas.motto.','frontier.emigrant','status.','border.','siege.','forces.','aerie.','war_alarm.','army.kind.STANDARD','frontier.news','egg.','atlas.shop.','realm.','talk.','army.','works.reason.','codex.c1.','codex.c5.'))
 keys=[{k for k in loc if k.startswith(prefixes)} for loc in locales]
 for locale in locales:
     for k in ('entity.dragonkingdoms.dragon_knight','entity.dragonkingdoms.guardian_dragon'):
@@ -97,3 +97,11 @@ for page,need in {
     for fragment in need:assert fragment in content,(page,fragment)
 assert 'Dragonhold King (You)' not in (client/'RoyalBook.java').read_text('utf8')
 print('PASS diplomatic offices, sovereign arms, localized mottos and geographic routes')
+
+for filename,enum,stem in [('ShopGuide','State','atlas.shop.'),('Works','Reason','works.reason.')]:
+    found=re.search(r'public enum '+enum+r'\s*\{([\w,\s]+)\}',(src/(filename+'.java')).read_text(encoding='utf8'))
+    assert found and len(found[1].split(','))>=8,enum
+    for name in found[1].split(','):
+        key='dragonkingdoms.'+stem+name.strip().lower()
+        assert key in keys[0],key
+print('PASS all shop and plot result labels')

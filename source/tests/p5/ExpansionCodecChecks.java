@@ -2,6 +2,7 @@ package realm.kingdoms;
 
 import java.util.*;
 import io.netty.buffer.Unpooled;
+import net.minecraft.core.BlockPos;
 import net.minecraft.network.FriendlyByteBuf;
 
 /** Real named Minecraft buffer, no game instance or save. */
@@ -61,7 +62,7 @@ public final class ExpansionCodecChecks {
             var page=new MarchWire.Page(1,2,10,options,ready,ready,null,place,null,320,List.of(place),
                 Collections.nCopies(Army.GROUPS,300),1000,5,4,5,6,7,8,0,List.of(),null,List.of());
             MarchWire.page(page,b);same(page,MarchWire.decode(b),b);
-            var army=new MilitaryWire.Page(1,2,3,319,320,1600,1024,4,200,post,false,List.of(),
+            var army=new MilitaryWire.Page(1,2,3,319,320,new MilitaryWire.Strength(15,1600,1024,2,1,1),200,post,false,List.of(),
                 Collections.nCopies(Army.GROUPS,new MilitaryWire.Squad(400,300,1,0,0,false,false)),
                 Army.State.READY,0,320,1,"");
             MilitaryWire.writePage(army,b);same(army,MilitaryWire.readPage(b),b);
@@ -70,6 +71,29 @@ public final class ExpansionCodecChecks {
             var draft=new Works.Draft(Works.Kind.HOME,1,64,2,0,2,100,0);
             var works=new BuildingWire.Query(1,2,BuildingWire.Action.LIST,0,site,0,draft);
             works.write(b);same(works,BuildingWire.Query.read(b),b);
+            var status=new Accession.Invite(101,true,255,StatusNote.Code.FOUND_PREPARING,new Expanse.Founding(5,2,1,0,1,1));
+            Chronicle.writeInvite(status,b);
+            var decoded=Chronicle.invitation(b);
+            if(decoded.ticket()!=101||decoded.problem()!=status.problem()||!decoded.locked()||
+                !decoded.signed().same(status.signed())||b.isReadable())throw new AssertionError("signing confirmation");
+            b.clear();
+            var at=new BlockPos(23,73,41);
+            var guide=new ShopGuide(15,List.of(new ShopGuide.Entry(at,at.north(),ShopGuide.State.AWAY,
+                "店主",200,at.east(31)),new ShopGuide.Entry(at.west(6),at.west(7),ShopGuide.State.VACANT,"",-1,null)),at);
+            guide.write(b);same(guide,ShopGuide.read(b),b);
+            var strength=new MilitaryWire.Strength(15,5,2,2,1,0);
+            var flow=new CivicWire.Flow(1,2,3,4,1024,25,7,1,0,5,31,42,true,9,5,strength);
+            var accounts=new CivicWire.Page(123,true,0,0,0,1,2,3,9,1,flow,List.of());
+            accounts.write(b);same(accounts,CivicWire.Page.read(b),b);
+            if(strength.unavailable()!=0||strength.busy()!=3)throw new AssertionError("overlapping guards");
+            try{
+                new CivicWire.Page(123,false,0,0,0,0,0,0,0,0,flow,List.of());
+                throw new AssertionError("private budget visible to visitor");
+            }catch(IllegalArgumentException expected){}
+            try{
+                new MilitaryWire.Strength(15,5,2,3,1,0);
+                throw new AssertionError("double counted guards");
+            }catch(IllegalArgumentException expected){}
             var civic=new CivicWire.Query(5,CivicWire.Book.PEOPLE,site,1,0);
             civic.write(b);same(civic,CivicWire.Query.read(b),b);
             var court=new RoyalPages.Query(2,RoyalPages.Section.EVENTS,0,1,-1,0);

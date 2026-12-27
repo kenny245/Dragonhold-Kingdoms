@@ -50,6 +50,10 @@ final class Masonry {
     private static final int[] TURNS={0,1,3,2};
     private static class Check {
         int orientation,index,wet;
+        Works.Check problem;
+        String stop(Works.Reason reason,BlockPos at,String message){
+            problem=new Works.Check(reason,at.immutable());return message;
+        }
         int min=400,max=-100;
     }
     Masonry(Frontier f){front=f;w=f.world;}
@@ -97,29 +101,29 @@ final class Masonry {
         }
         return -1000;
     }
-    private String rejectedGround(BlockPos p,int top,int expected){
+    private String rejectedGround(Check check,BlockPos p,int top,int expected){
         int water=0;
         var q=p.mutable();
         for(int y=top;y>=expected-11;y--){
             var s=w.getBlockState(q.setY(y));
-            if(s.is(WATER)&&++water>3)return "深水";
-            if(!cover(s))return GroundCover.obstruction(s);
+            if(s.is(WATER)&&++water>3)return check.stop(Works.Reason.CAMP_WATER,q,"深水");
+            if(!cover(s))return check.stop(GroundCover.protectedSurface(s)?Works.Reason.PROTECTED:Works.Reason.GROUND,q,GroundCover.obstruction(s));
         }
-        return water>0?"深水":"未探到坚实地基";
+        return water>0?check.stop(Works.Reason.CAMP_WATER,p,"深水"):check.stop(Works.Reason.GROUND,p,"未探到坚实地基");
     }
     // An explicit camp uses live soil, not the tree canopy or a client-supplied y.
     // The complete, sliced foundation inspection still runs before construction.
-    int campHeight(int x,int z){
+    Works.Check campSurface(int x,int z){
         int y=top(x,z);
-        if(y<w.getMinBuildHeight()||y>=w.getMaxBuildHeight())return -1000;
         var cursor=new BlockPos.MutableBlockPos(x,y,z);
         int water=0;
-        for(int h=y;h>=Math.max(w.getMinBuildHeight(),y-48);h--){
+        if(y<w.getMaxBuildHeight())for(int h=y;h>=Math.max(w.getMinBuildHeight(),y-48);h--){
             var state=w.getBlockState(cursor.setY(h));
-            if(state.is(WATER)&&++water>3)return -1000;
-            if(!cover(state))return filler(state)?h:-1000;
+            if(state.is(WATER)&&++water>3)return new Works.Check(Works.Reason.CAMP_WATER,cursor.immutable());
+            if(!cover(state))return new Works.Check(filler(state)?Works.Reason.OK:
+                GroundCover.protectedSurface(state)?Works.Reason.PROTECTED:Works.Reason.GROUND,cursor.immutable());
         }
-        return -1000;
+        return new Works.Check(Works.Reason.GROUND,cursor.immutable());
     }
     // Coarse rejection for an already loaded column. No new terrain tickets.
     static boolean loadedObstruction(ServerLevel world,int x,int z){
@@ -170,21 +174,22 @@ final class Masonry {
             int x=origin.x()+origin.dx(job.x(),job.z()),z=origin.z()+origin.dz(job.x(),job.z());
             var pos=new BlockPos(x,y,z);
             int height=top(x,z);
-            if(!withinReach(pos,height,y))return "高差过大";
+            if(!withinReach(pos,height,y))return check.stop(Works.Reason.CAMP_SLOPE,pos.atY(height),"高差过大");
             int ground=soil(pos,height,y);
-            if(ground<y-10||ground>y+10)return ground!=-1000?"陡坡":rejectedGround(pos,height,y);
+            if(ground<y-10||ground>y+10)return ground!=-1000?check.stop(Works.Reason.CAMP_SLOPE,pos.atY(ground),"陡坡"):rejectedGround(check,pos,height,y);
             check.min=Math.min(check.min,ground);check.max=Math.max(check.max,ground);
             if(w.getBlockState(pos.atY(height)).is(WATER))check.wet++;
-            if(check.wet>plan.surfaces.size()*3/10)return "水面过宽";
+            if(check.wet>plan.surfaces.size()*3/10)return check.stop(Works.Reason.CAMP_WATER,pos,"水面过宽");
         }
-        return check.index==plan.surfaces.size()&&foundation(check,y)-check.min>13?"地基过高":null;
+        return check.index==plan.surfaces.size()&&foundation(check,y)-check.min>13?check.stop(Works.Reason.CAMP_SLOPE,origin.at(0,0,0),"地基过高"):null;
     }
     final class CampSurvey {
         // One request can examine several rough sites. A partially checked
         // plan never qualifies, even when the last probe uses the budget.
         private int remaining=8192;
-        boolean fits(Survey.Cell cell,Works.Draft d){
-            if(remaining<=0)return false;
+        Works.Check inspect(Survey.Cell cell,Works.Draft d){
+            var at=new BlockPos(cell.x(),cell.y(),cell.z());
+            if(remaining<=0)return new Works.Check(Works.Reason.SURVEY_LIMIT,at);
             var test=new Expanse.Town(0,true);
             test.azimuth=d.turn();test.purpose=d.kind().purpose();
             if(front.sim.founding!=null)test.palette(front.sim.founding.palette());
@@ -193,7 +198,8 @@ final class Masonry {
             var check=new Check();
             var failure=inspectGround(check,origin,cell.y(),plan,remaining);
             remaining-=check.index;
-            return failure==null&&check.index==plan.surfaces.size();
+            if(failure!=null)return check.problem;
+            return new Works.Check(check.index==plan.surfaces.size()?Works.Reason.OK:Works.Reason.SURVEY_LIMIT,at);
         }
     }
     private boolean inspect(Expanse.Town t,Charter plan){

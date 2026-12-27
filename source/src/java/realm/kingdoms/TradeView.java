@@ -77,10 +77,21 @@ public record TradeView(long session,long token,boolean opening,int site,String 
     public void talk(){if(!chart())BUS.sendToServer(new Request(session,token,TALK,0));}
     public void close(){if(!chart())BUS.sendToServer(new Request(session,token,CLOSE,0));}
     static final SimpleChannel BUS=NetworkRegistry.newSimpleChannel(
-        ResourceLocation.tryParse(Kingdoms.ID+":trade"),()->"10","10"::equals,"10"::equals);
+        ResourceLocation.tryParse(Kingdoms.ID+":trade"),()->"11","11"::equals,"11"::equals);
     public static volatile TradeView incoming;
     static void register(){
         Coffer.register();
+        BUS.registerMessage(4,ShopGuide.class,ShopGuide::write,ShopGuide::read,(guide,ctx)->{
+            var net=ctx.get();
+            net.enqueueWork(()->{
+                if(!net.getNetworkManager().isConnected())return;
+                // A periodic update must not consume the click that selected a keeper.
+                var old=ShopGuide.incoming;
+                ShopGuide.incoming=old!=null&&old.site()==guide.site()&&old.follow()!=null&&guide.follow()==null?
+                    new ShopGuide(guide.site(),guide.shops(),old.follow()):guide;
+            });
+            net.setPacketHandled(true);
+        },Optional.of(NetworkDirection.PLAY_TO_CLIENT));
         BUS.registerMessage(0,TradeView.class,TradeView::write,TradeView::read,(report,context)->{
             var net=context.get();
             net.enqueueWork(()->{if(net.getNetworkManager().isConnected())incoming=report;});

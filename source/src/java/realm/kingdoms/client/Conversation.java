@@ -22,6 +22,7 @@ public final class Conversation extends PaperScreen {
     private boolean leaving;
     private final LivingEntity person;
     private Regency back;
+    private String tradeReceipt="";
     private final List<Runnable> quick=new ArrayList<>();
     private static String talk(String key,Object... args){return word("talk."+key,args);}
     private Conversation(Page page,LivingEntity person){
@@ -45,7 +46,11 @@ public final class Conversation extends PaperScreen {
         if(mc.screen instanceof Regency desk&&desk.expects(page.entity())){
             var conversation=new Conversation(page,person);conversation.back=desk;
             mc.setScreen(conversation);
-        }else if(ready)mc.setScreen(new Conversation(page,person));else ask(page,Act.CLOSE,0,1);
+        }else if(ready){
+            var conversation=new Conversation(page,person);
+            if(mc.screen instanceof TradeScreen shop)conversation.tradeReceipt=shop.lastReceipt();
+            mc.setScreen(conversation);
+        }else ask(page,Act.CLOSE,0,1);
     }
     boolean shopping(){return waiting==Act.SHOP;}
     private boolean near(){
@@ -106,8 +111,18 @@ public final class Conversation extends PaperScreen {
         String key=page.reply().name().toLowerCase(Locale.ROOT);
         String answer=talk("reply."+key,page.count(),itemName(page.given()),itemName(page.received()));
         if(page.reply()==Reply.GREET&&page.receipt()!=0)answer=talk("thanks",page.receipt());
-        if(page.reply()==Reply.HELP||page.reply()==Reply.RELAY||page.reply()==Reply.WORK||page.reply()==Reply.NEWS||page.reply()==Reply.FAMILY||page.reply()==Reply.GREET){
+        if(page.reply()==Reply.CHAT||page.reply()==Reply.HELP||page.reply()==Reply.RELAY||page.reply()==Reply.WORK||page.reply()==Reply.NEWS||page.reply()==Reply.FAMILY||page.reply()==Reply.GREET){
             if(!page.story().isBlank())answer=page.reply()==Reply.GREET&&page.receipt()!=0?answer+" "+page.story():page.story();
+        }
+        if(page.reply()==Reply.CHAT&&!tradeReceipt.isBlank())answer=tradeReceipt+" "+answer;
+        else if(page.reply()==Reply.CHAT&&page.site()>=0){
+            var district=ShopTrail.current();
+            if(district!=null&&district.site()==page.site()){
+                var nearest=district.shops().stream().filter(ShopGuide.Entry::available)
+                    .filter(e->e.location()!=null&&e.location().distSqr(person.blockPosition())<=24*24)
+                    .min(Comparator.comparingDouble(e->e.location().distSqr(person.blockPosition()))).orElse(null);
+                if(nearest!=null)answer+=" "+(nearest.entity()==person.getId()?talk("my_shop"):talk("local_shop",nearest.name()));
+            }
         }
         if(page.receipt()!=0&&page.reply()!=Reply.GREET)answer+="  ·  "+talk("receipt",page.receipt());
         return answer;
@@ -154,7 +169,16 @@ public final class Conversation extends PaperScreen {
                 if(page.has(CIVIL)&&page.has(ORDERS))option(g,talk("duty"),"›",false,()->{section=3;clearFocus();});
             }
             case 1->{
-                offer(g,Act.CHAT);offer(g,Act.COMFORT);offer(g,Act.PRAISE);offer(g,Act.SCOLD);offer(g,Act.FAMILY);offer(g,Act.HELP);
+                offer(g,Act.CHAT);
+                offer(g,Act.COMFORT);offer(g,Act.PRAISE);offer(g,Act.SCOLD);offer(g,Act.FAMILY);offer(g,Act.HELP);
+                if(ShopTrail.current()!=null&&ShopTrail.current().site()==page.site())
+                    option(g,talk("directions"),"›",false,()->{
+                        var atlas=Gazette.client;
+                        if(atlas!=null){
+                            var here=atlas.find(page.site());
+                            if(here!=null)Almanac.openAt(null,here,true);
+                        }
+                    });
             }
             case 2->{
                 offer(g,Act.GIFT);offer(g,Act.SWAP);

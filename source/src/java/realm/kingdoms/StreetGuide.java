@@ -40,6 +40,15 @@ public final class StreetGuide {
         visible.sort(Comparator.comparingInt(Stop::order).thenComparing(Stop::kind).thenComparing(Stop::id));
         return List.copyOf(visible);
     }
+    public static BlockPos entrance(Site site,Stop counter){
+        if(!site.districts()||!counter.counter())return null;
+        BlockPos best=null;double distance=24*24;
+        for(var p:CityPlan.of(site).points)if(p.kind().equals("door")&&p.district().equals(counter.district())){
+            var at=p.feet(site);double d=at.distSqr(counter.feet());
+            if(d<distance){best=at;distance=d;}
+        }
+        return best;
+    }
     public static List<Stop> gates(Site site){
         if(site.house()==0)return List.of();
         if(site.districts())return stops(site).stream().filter(Stop::entrance).toList();

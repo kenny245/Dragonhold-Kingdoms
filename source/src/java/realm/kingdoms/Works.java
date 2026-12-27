@@ -29,7 +29,8 @@ public final class Works {
     public enum Reason {
         OK,DENIED,STALE,UNSEEN,OUTSIDE,CONTEST,PROTECTED,PRIVATE,GROUND,WATER,SLOPE,ROAD,CROP,ANIMAL,
         DANGER,OCCUPIED,BUDGET,STOCK,DEPOT,LABOUR,ROUTE,DELIVERY,CHANGED,IN_USE,PAUSED,SURVEY,WITHDRAWN,
-        SHORT,SERVICE,EXPIRED,CAPACITY,UPGRADE,SUPPLIES,PEOPLE,WAIT,PREVIOUS,NO_SITE,HELD,IN_TRANSIT
+        SHORT,SERVICE,EXPIRED,CAPACITY,UPGRADE,SUPPLIES,PEOPLE,WAIT,PREVIOUS,NO_SITE,HELD,IN_TRANSIT,
+        CAMP_SLOPE,CAMP_WATER,CAMP_ALTITUDE,SURVEY_LIMIT,NO_SUPPLY_LINE,TOO_CLOSE,RIVAL_SEAT,UNMAPPED,PARCEL_TAKEN
     }
     record Check(Reason reason,BlockPos pos){
         boolean ok(){return reason==OK;}
@@ -190,15 +191,48 @@ public final class Works {
         }
         return o.crew.size();
     }
-    Draft findCamp(Draft d){
+    private static Reason refusal(Survey.Refusal why){
+        return switch(why){
+            case NONE->OK;
+            case EDGE->OUTSIDE;
+            case PROTECTED->PRIVATE;
+            case SLOPE->CAMP_SLOPE;
+            case OVERLAP->PARCEL_TAKEN;
+            case UNSURVEYED->UNMAPPED;
+            case FAR->NO_SUPPLY_LINE;
+            case NEAR->TOO_CLOSE;
+            case RIVAL->RIVAL_SEAT;
+        };
+    }
+    // PlotSearch visits the anchor first. Prefer a specific failure from
+    // surveyed land over an unloaded candidate at the search boundary.
+    static final class Search {
+        Check rejected;
+        int skip(Check problem){
+            if(rejected==null||problem.reason==SURVEY_LIMIT||
+                (rejected.reason==OUTSIDE||rejected.reason==UNSEEN)&&problem.reason!=OUTSIDE&&problem.reason!=UNSEEN)
+                rejected=problem;
+            return Integer.MIN_VALUE;
+        }
+    }
+    Draft findCamp(Draft d){return findCamp(d,new Search());}
+    Draft findCamp(Draft d,Search search){
         if(!d.kind.town()||!f.sim.continent)return null;
         var survey=f.works.new CampSurvey();
         var pick=PlotSearch.camp(d.x,d.z,d.turn,(x,z)->{
-            if(!f.dominion.owns(0,x,z)||plots.campGround(x,z)!=OK)return Integer.MIN_VALUE;
-            var sample=Terrain.local(f.works,x,z);
-            if(sample==null||f.geo.exact(f.sim,x,z,f.ledger::reserved,sample)==null||!survey.fits(sample,d))return Integer.MIN_VALUE;
-            var at=new BlockPos(x,sample.y()+1,z);
-            return f.watch.court.response.unsafe(at)||Watch.nearDragon(world,at,34)?Integer.MIN_VALUE:at.getY();
+            var at=new BlockPos(x,d.y,z);
+            var area=f.dominion.owns(0,x,z)?plots.campGround(x,z):OUTSIDE;
+            if(area!=OK)return search.skip(new Check(area,at));
+            var sample=Terrain.sample(f.works,x,z);
+            if(sample.issue()!=null)return search.skip(sample.issue());
+            var cell=sample.cell();
+            var result=f.geo.inspect(f.sim,x,z,f.ledger::reserved,cell);
+            if(result.site()==null)return search.skip(new Check(refusal(result.failure()),at));
+            var foundation=survey.inspect(cell,d);
+            if(!foundation.ok())return search.skip(foundation);
+            at=at.atY(cell.y()+1);
+            if(f.watch.court.response.unsafe(at)||Watch.nearDragon(world,at,34))return search.skip(new Check(DANGER,at));
+            return at.getY();
         });
         return pick==null?null:new Draft(d.kind,pick.x(),pick.y(),pick.z(),pick.facing(),d.hands,d.budget,0);
     }
@@ -208,8 +242,11 @@ public final class Works {
         if(land!=OK)return new Check(land,at);
         Survey.Cell sample=null;
         if(f.sim.continent&&f.dominion.owns(0,d.x,d.z)){
-            sample=Terrain.local(f.works,d.x,d.z);
-            if(sample==null||!f.works.new CampSurvey().fits(sample,d))return new Check(NO_SITE,at);
+            var probe=Terrain.sample(f.works,d.x,d.z);
+            if(probe.issue()!=null)return probe.issue();
+            sample=probe.cell();
+            var foundation=f.works.new CampSurvey().inspect(sample,d);
+            if(!foundation.ok())return foundation;
             at=at.atY(sample.y()+1);
             if(f.watch.court.response.unsafe(at)||Watch.nearDragon(world,at,34))return new Check(DANGER,at);
             if(sign&&!plots.permittedCamp(player,sample))return new Check(PROTECTED,at);
@@ -217,7 +254,11 @@ public final class Works {
         var status=f.sim.pin(f.geo,f.ledger::reserved,d.x,d.z,d.kind.purpose(),d.turn,sign,sample);
         return new Check(switch(status){
             case READY->OK;case SUPPLIES->SUPPLIES;case PEOPLE->PEOPLE;
-            case WAIT->WAIT;case PREVIOUS->PREVIOUS;case NO_SITE->NO_SITE;default->DENIED;
+            case WAIT->WAIT;case PREVIOUS->PREVIOUS;case NO_SITE->{
+                var rejection=f.geo.inspect(f.sim,d.x,d.z,f.ledger::reserved,sample).failure();
+                yield rejection==Survey.Refusal.NONE?NO_SITE:refusal(rejection);
+            }
+            default->DENIED;
         },at);
     }
     Reason draft(ServerPlayer p,Draft d){

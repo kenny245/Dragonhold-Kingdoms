@@ -12,7 +12,7 @@ import net.minecraftforge.network.simple.SimpleChannel;
  * Requests carry the displayed decision, never an issuer or a balance. */
 public final class Chronicle {
     private static final SimpleChannel BUS=NetworkRegistry.newSimpleChannel(
-            ResourceLocation.tryParse(Kingdoms.ID+":frontier"),()->"22","22"::equals,"22"::equals);
+            ResourceLocation.tryParse(Kingdoms.ID+":frontier"),()->"23","23"::equals,"23"::equals);
     // Mail is connection-scoped. Do not clear it when the atlas unloads in another dimension.
     public static final CourtPost.Inbox mail=new CourtPost.Inbox();
     public static volatile Expanse current;
@@ -118,9 +118,7 @@ public final class Chronicle {
             });
             net.setPacketHandled(true);
         },Optional.of(NetworkDirection.PLAY_TO_CLIENT));
-        BUS.registerMessage(5,Accession.Invite.class,(p,b)->{
-            b.writeLong(p.ticket());b.writeBoolean(p.ice());b.writeByte(p.mask());b.writeEnum(p.problem());
-        },b->new Accession.Invite(b.readLong(),b.readBoolean(),b.readUnsignedByte(),b.readEnum(StatusNote.Code.class)),(p,ctx)->{
+        BUS.registerMessage(5,Accession.Invite.class,Chronicle::writeInvite,Chronicle::invitation,(p,ctx)->{
             var net=ctx.get();
             net.enqueueWork(()->{if(net.getNetworkManager().isConnected())Accession.invitation=p;});
             net.setPacketHandled(true);
@@ -134,7 +132,27 @@ public final class Chronicle {
             if(sender!=null)net.enqueueWork(()->Accession.sign(sender,p));
             net.setPacketHandled(true);
         },Optional.of(NetworkDirection.PLAY_TO_SERVER));
+        BUS.registerMessage(7,Accession.Query.class,(q,b)->b.writeLong(q.ticket()),b->new Accession.Query(b.readLong()),(q,ctx)->{
+            var net=ctx.get();var p=net.getSender();
+            if(p!=null)net.enqueueWork(()->Accession.query(p,q.ticket()));
+            net.setPacketHandled(true);
+        },Optional.of(NetworkDirection.PLAY_TO_SERVER));
     }
+    static void writeInvite(Accession.Invite p,FriendlyByteBuf b){
+        b.writeLong(p.ticket());b.writeBoolean(p.ice());b.writeByte(p.mask());b.writeEnum(p.problem());
+        var c=p.signed();
+        b.writeBoolean(c!=null);
+        if(c!=null)b.writeByte(c.house).writeByte(c.egg).writeByte(c.government).writeByte(c.style).writeByte(c.population).writeByte(c.wealth);
+    }
+    static Accession.Invite invitation(FriendlyByteBuf b){
+        long ticket=b.readLong();boolean ice=b.readBoolean();int mask=b.readUnsignedByte();
+        var status=b.readEnum(StatusNote.Code.class);
+        var c=b.readBoolean()?new Expanse.Founding(b.readUnsignedByte(),b.readUnsignedByte(),b.readUnsignedByte(),
+            b.readUnsignedByte(),b.readUnsignedByte(),b.readUnsignedByte()):null;
+        if(c!=null&&!c.valid())throw new IllegalArgumentException("Invalid signed terms");
+        return new Accession.Invite(ticket,ice,mask,status,c);
+    }
+    static void check(Accession.Query q){BUS.sendToServer(q);}
     static void prompt(ServerPlayer p,Accession.Invite q){BUS.send(PacketDistributor.PLAYER.with(()->p),q);}
     static void elect(Accession.Choice q){BUS.sendToServer(q);}
     private static void writeMail(CourtPost.Batch packet,FriendlyByteBuf buf){

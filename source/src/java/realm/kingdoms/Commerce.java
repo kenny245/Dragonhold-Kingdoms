@@ -207,6 +207,19 @@ final class Commerce {
         if(WarAlarm.closed(Watch.running(p.serverLevel()),counter.site())){
             p.displayClientMessage(WarAlarm.closed(),true);return;
         }
+        var here=Watch.running(p.serverLevel());
+        if(counter.site()>=3&&counter.site()<24&&here!=null){
+            for(var site:here.chart.sites)if(site.key()==counter.site()){
+                var guide=ShopGuide.nearby(here,site,p,pos);
+                var entry=guide==null?null:guide.at(pos);
+                if(entry==null)break;
+                guide.send(p);
+                if(!entry.available()){
+                    p.displayClientMessage(Component.translatable("dragonkingdoms.atlas."+entry.key()),true);return;
+                }
+                break;
+            }
+        }
         if(counter.site()!=0||Watch.court(p.level()).map.residence(seller)==0){
             if(!Counters.inTown(Watch.court(p.level()),counter))
                 p.displayClientMessage(CLOSED.message(),true);
