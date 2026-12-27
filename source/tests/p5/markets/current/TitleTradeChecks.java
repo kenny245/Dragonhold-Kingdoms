@@ -1,0 +1,94 @@
+package realm.kingdoms;
+
+import java.util.*;
+import net.minecraft.server.level.ServerLevel;
+import static realm.kingdoms.ForgeCheck.*;
+
+final class TitleTradeChecks {
+    static void run(ServerLevel w)throws Exception{
+        var ctor=Watch.class.getDeclaredConstructor(ServerLevel.class);ctor.setAccessible(true);
+        var watch=ctor.newInstance(w);set(null,"live",watch);
+        var home=new Site(0,0,0,64,0,0);var place=new Site(1,1,850,64,540,1,2,true);
+        watch.chart.sites=List.of(home,place);
+        var data=new Ledger();var m=data.sim;m.continent=true;m.found(new Expanse.Founding(0,0,0,0,1,1));
+        var f=watch.frontier=new Frontier(watch,w,data);var c=watch.court;c.map.sites.clear();c.map.registerSites();
+        w.setDayTime(3400);StreetLifeChecks.load(w,place.at(0,1,0));
+        BoroughChecks.build(watch,w,place);ok(watch.landmarks.inspect(place).valid(),"intact town");
+        var plan=CityPlan.of(place);
+        var p=JournalChecks.hero(w,919,place.at(0,1,4));
+        var cm=Commerce.market(w);var book=cm.book;var all=new ArrayList<Human>();
+        for(var mark:plan.shops){
+            int ix=plan.trader(mark);ok(watch.book.house(w,place,plan.homes.get(ix),ix),"tenant");
+            var h=(Human)w.getEntity(watch.book.tenant(place,ix));var feet=mark.feet(place);h.moveTo(feet.getX()+.5,feet.getY(),feet.getZ()+.5,0,0);
+            var front=mark.block(place).offset(mark.block(place).subtract(feet));
+            p.moveTo(front.getX()+.5,front.getY(),front.getZ()+.5,0,0);
+            var start=cm.openResident(p,h.blockPosition(),Counters.personal(c,h));ok(start.view()!=null,"open "+start.status());
+            cm.close(p.getUUID());all.add(h);
+        }
+        ok(all.size()==4,"four stands");
+        m.turn++;MarketSupply.step(c,book);
+        var id=all.get(0).getUUID();
+        var stall=book.stock.traders.get(id);var pool=book.stock.grants.get(1);
+        var line=Goods.lines(1).stream().filter(l->l.kind()==Goods.Kind.BUY&&
+            Goods.offered(l,stall.services,4,1)&&pool.count(l.item())>=l.count()).findFirst().orElseThrow();
+        pool.goods.merge(line.item(),stall.count(line.item()),Integer::sum);
+        stall.goods.put(line.item(),0);
+        if(stall.crate!=null)book.stock.guild.arrive(stall,false,true);
+        var price=stall.cash;int units=pool.count(line.item());
+        ok(book.stock.guild.ship(stall,line,1,4,true),"prepaid crate");
+        var parcel=stall.crate;ok(stall.cash==price-parcel.paid(),"escrow");
+        long total=copper(book);
+        ok(m.diplomacy.declare(m,m.diplomacy.preview(m,1))==Diplomacy.Result.OK&&m.militaryTitle(4,1,0),"captured");
+        c.map.refresh();
+        for(int i=0;i<40;i++){
+            m.turn++;MarketSupply.step(c,book);
+            ok(!book.failed&&copper(book)==total,"money and escrow "+i);
+            if(i==0)ok(stall.crate==null&&pool.count(line.item())==units,"prior cargo returned exactly");
+        }
+        checkOwners(book,all,0);
+        var reloaded=new TradeBook(w);
+        ok(!reloaded.failed&&copper(reloaded)==total,"durable settlement");checkOwners(reloaded,all,0);
+        var first=all.get(0);var mark=plan.shops.get(0);
+        var front=mark.block(place).offset(mark.block(place).subtract(mark.feet(place)));p.moveTo(front.getX()+.5,front.getY(),front.getZ()+.5,0,0);
+        var sale=cm.openResident(p,first.blockPosition(),Counters.personal(c,first));ok(sale.view()!=null,"conqueror open "+sale.status());
+        cm.close(p.getUUID());
+        checkOwners(book,all,0);
+        ok(m.militaryTitle(4,0,1),"counterattack");c.map.refresh();
+        for(int i=0;i<20;i++){m.turn++;MarketSupply.step(c,book);}
+        checkOwners(book,all,1);ok(copper(book)==total,"no regrant after recapture");
+        watch.chart.sites=List.of(home,place);
+        var origin=home.at(2,1,1);StreetLifeChecks.load(w,origin);p.moveTo(2.5,65,3.5,0,0);
+        var seller=Human.create(w);seller.moveTo(2.5,65,1.5,0,0);
+        seller.setVillagerData(seller.getVillagerData().setProfession(net.minecraft.world.entity.npc.VillagerProfession.FARMER));
+        ok(watch.book.people.register(seller.getUUID(),"district/audit/grower",0,w.getGameTime())!=null,"home");
+        ok(w.addFreshEntity(seller)&&Life.managed(seller),"home keeper");
+        var prior=Counters.personal(c,seller);var res=cm.openResident(p,seller.blockPosition(),prior);
+        ok(prior.owner()==0&&res.view()!=null,"original address");
+        cm.close(p.getUUID());ok(m.militaryTitle(0,0,1),"home lost");c.map.refresh();
+        var counter=Counters.personal(c,seller);var result=cm.openResident(p,seller.blockPosition(),counter);
+        ok(counter.owner()==1&&counter.origin()==0&&result.status()==TradeStatus.EMBARGO,"new jurisdiction, same catalogue");
+        System.out.println("CHECK four shop licences, prepaid return, actual desks, unopened tenants, recapture and embargo");
+    }
+    private static void checkOwners(TradeBook book,List<Human> keepers,int owner){
+        var town=book.network.towns.get(4);
+        ok(town.owner==owner,"district owner");
+        for(var h:keepers){
+            var shop=book.stock.traders.get(h.getUUID());
+            ok(shop.owner==owner&&shop.origin==1&&shop.site==4,"licence survives turnover");
+        }
+        var counts=book.network.inventory(book.stock,town);
+        int expected=book.stock.shops.get(4).count("bread");
+        for(var h:keepers)expected+=book.stock.traders.get(h.getUUID()).count("bread");
+        ok(counts.getOrDefault("bread",0)==expected,"all loaves included in price");
+    }
+    private static long copper(TradeBook book){
+        long n=0;var stock=book.stock;
+        for(var group:List.of(stock.shops,stock.grants,stock.traders))
+            for(var s:group.values())n+=s.cash+(s.crate==null?0:s.crate.paid());
+        for(long due:stock.duties)n+=due;
+        for(var o:stock.guild.offices)n+=o.cash+o.moving;
+        for(var wagon:book.network.wagons)n+=wagon.cost();
+        for(var dock:book.network.docks.values())n+=dock.price();
+        return n;
+    }
+}

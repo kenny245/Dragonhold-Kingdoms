@@ -14,8 +14,15 @@ final class MarketSupply {
         var person=counter.merchant() instanceof Human h?h.person:null;
         var shop=book.stock.traders.get(counter.merchant().getUUID());
         if(shop.stall!=counter.stall()){shop.stall=counter.stall();book.stock.changed();}
+        if(disputed(book,counter.merchant().getUUID(),shop))return;
+        recall(book.stock,shop,counter.owner());
         book.stock.guild.licence(shop,counter.owner(),counter.services(),
             person==null?null:person.first,person==null?null:person.second);
+    }
+    // The purchaser on a prepaid crate is immutable. Return its price and
+    // cargo to the old parties before changing the licence, even on a direct visit.
+    private static void recall(Stockroom stock,Shop shop,int ruler){
+        if(shop.crate!=null&&shop.crate.buyer()!=ruler)stock.guild.arrive(shop,false,true);
     }
     static boolean work(Watch w,Human h){
         if(h.person==null||h.isBaby()||h.guard()||!h.resident()||!h.person.current(h.ticket))return false;
@@ -29,6 +36,8 @@ final class MarketSupply {
             shop=book.stock.traders.get(id);
         }
         if(shop==null||shop.services==0||w.court.response.sealed(shop.site)||WarAlarm.closed(w,shop.site)||disputed(book,id,shop))return false;
+        var place=w.court.map.sites.get(shop.site);
+        if(place==null||place.house()!=shop.owner)return false;
         if(w.frontier!=null){
             var publicTask=w.frontier.ledger.harvest.carriers.get(id);
             if(publicTask!=null&&(publicTask.amount()!=0||publicTask.step!=Harvest.GATHER||
@@ -138,11 +147,19 @@ final class MarketSupply {
         int[] wagons=new int[11];
         for(int h=0;h<wagons.length;h++)guild.collect(h,taxRoute(c,h));
         for(var entry:stock.traders.entrySet()){
-            var shop=entry.getValue();var crate=shop.crate;
-            if(crate==null)continue;
+            var shop=entry.getValue();
+            if(shop.post.startsWith("caravan/"))continue;
             var town=c.map.sites.get(shop.site);var id=entry.getKey();
+            if(town!=null&&(town.house()!=shop.owner||shop.crate!=null&&town.house()!=shop.crate.buyer())){
+                if(disputed(book,id,shop))continue;
+                recall(stock,shop,town.house());
+                // Neither reopen the post nor pay a second business grant.
+                guild.licence(shop,town.house(),shop.services,null,null);
+            }
+            var crate=shop.crate;
+            if(crate==null)continue;
             var person=c.watch.book.people.get(id);
-            boolean lost=town==null||town.house()!=crate.buyer()||person!=null&&!person.living();
+            boolean lost=town==null||person!=null&&!person.living();
             boolean clear=!lost&&route(c,shop,crate.supplier(),product(shop,crate))&&!disputed(book,id,shop);
             long dock=clear&&!crate.backhaul()&&crate.remaining()==1?landing(c,id,shop):0;
             if(dock!=0)guild.hold(shop,dock);

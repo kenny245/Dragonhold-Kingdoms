@@ -107,6 +107,7 @@ def test(delight=None,old=None,prior=None,baseline=None,layouts=False,release=No
         if layouts:
             if delight:launch('marketDelight')
             return
+        launch('marketTitles')
         launch('marketShifts')
         works(launch,work)
         journals(launch,work)

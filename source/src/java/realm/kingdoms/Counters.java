@@ -144,7 +144,7 @@ public final class Counters {
             if(o!=null&&o.phase==Works.Phase.OPEN&&!o.tampered&&o.district(w.frontier.sim)==key&&o.plan().facility.asLong()==h.person.station
                     &&works.plots.usable(o))role|=o.kind==Works.Kind.SMITH?SMITH:o.kind==Works.Kind.MARKET?FARM:0;
         }
-        int owner=key==0?0:place.house(),origin=owner;
+        int owner=place==null?HomeCounter.ruler(w):place.house(),origin=key==0?0:owner;
         if(key>0&&key<Justice.FRONTIER)for(var site:w.chart.sites)if(site.key()==key){origin=site.house();break;}
         if(key>=Justice.FRONTIER){
             var town=w.frontier==null?null:w.frontier.sim.town(key-Justice.FRONTIER);

@@ -85,6 +85,7 @@ public final class ForgeCheck {
     static void test(ServerLevel w,String phase)throws Exception{
         if(phase.startsWith("marketUpgrade")){upgrade(w,phase);return;}
         if(phase.startsWith("works")){WorksChecks.run(w,phase);return;}
+        if(phase.equals("marketTitles")){TitleTradeChecks.run(w);return;}
         if(phase.equals("marketShifts")){ShiftChecks.run(w);return;}
         if(phase.startsWith("optional")){OptionalClaims.run(w,phase);return;}
         if(phase.startsWith("journal")){JournalChecks.run(w,phase);return;}
