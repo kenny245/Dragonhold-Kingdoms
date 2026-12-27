@@ -67,6 +67,22 @@ final class TitleTradeChecks {
         cm.close(p.getUUID());ok(m.militaryTitle(0,0,1),"home lost");c.map.refresh();
         var counter=Counters.personal(c,seller);var result=cm.openResident(p,seller.blockPosition(),counter);
         ok(counter.owner()==1&&counter.origin()==0&&result.status()==TradeStatus.EMBARGO,"new jurisdiction, same catalogue");
+        // The old treasury is not a personal stack. An approved local job may
+        // use exactly its remaining material bill once, through the normal proof.
+        var source=m.realms[1];var stock=source.warehouse;
+        ok(m.militaryTitle(3,1,0)&&m.dead(1)&&stock.inherited,"permanent inheritance");
+        c.map.refresh();
+        var city=Provision.class.getDeclaredMethod("city",Frontier.class,Site.class);
+        city.setAccessible(true);city.invoke(null,f,place);
+        var depot=stock.bays.stream().filter(b->b.site==4).findFirst().orElseThrow();
+        int timber=source.wood,bread=source.grain;
+        ok(stock.at(source,depot,Warehouse.WOOD)==0&&stock.civil(source,Warehouse.WOOD)==timber,"no treasury loot");
+        var task=plan.upgrades.get(1);var work=List.of(task);
+        ok(!MarketWorks.improve(f,place,4,6,work)&&source.wood==timber&&source.grain==bread,"incomplete bill");
+        stock.put(source,depot,26,10,"wool");stock.put(source,depot,19,1,"iron");
+        ok(MarketWorks.improve(f,place,4,6,work)&&!MarketWorks.improve(f,place,4,6,work)&&
+            source.wood==timber-1&&source.grain==bread-1&&depot.raw(26)==0&&depot.raw(19)==0,"civil funds paid once");
+        System.out.println("CHECK inherited works use restricted grain and wood once and require real wool and iron");
         System.out.println("CHECK four shop licences, prepaid return, actual desks, unopened tenants, recapture and embargo");
     }
     private static void checkOwners(TradeBook book,List<Human> keepers,int owner){

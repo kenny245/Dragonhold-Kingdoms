@@ -127,7 +127,6 @@ public final class Watch {
         // expire warrants against an incomplete map. Leave the books untouched.
         if(expansion!=null&&!chart.reference()&&expansion.terrain==null&&!chart.fresh)
             errors.add("拓境勘测 "+Ledger.KEY+".dat");
-        unavailable=String.join("、",errors);
         chart.recording=needsFrontier&&errors.isEmpty();
         if(errors.isEmpty()){
             if(expansion!=null&&!chart.reference()&&expansion.terrain==null){
@@ -135,6 +134,13 @@ public final class Watch {
                 expansion.setDirty();
             }
             frontier=needsFrontier?new Frontier(this,w,expansion):null;
+            if(frontier!=null&&expansion.oldDepots!=0){
+                errors.add("dragonkingdoms_depot.dat");
+                chart.recording=false;
+            }
+        }
+        unavailable=String.join("、",errors);
+        if(errors.isEmpty()){
             court=new Court(this,justice);
             if(frontier!=null){frontier.govern();if(chart.fresh)expansion.setDirty();}
         }else{

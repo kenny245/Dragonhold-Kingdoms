@@ -91,6 +91,9 @@ def test(delight=None,old=None,prior=None,baseline=None,layouts=False,release=No
             try:
                 q.JAR=jar.resolve()
                 launch('marketWrite'+tag,original)
+                if tag=='140release':
+                    estate=work/'captured';estate.mkdir()
+                    launch('estateWrite',estate)
             finally:
                 q.JAR=current
             archive=original/'court/data/dragonkingdoms_market.dat'
@@ -99,6 +102,14 @@ def test(delight=None,old=None,prior=None,baseline=None,layouts=False,release=No
             shutil.copytree(original,after)
             upgrades.append((tag,after))
         compile_suite('current')
+        if release:
+            upgraded=work/'inherited';shutil.copytree(estate,upgraded)
+            launch('estateUpgrade',upgraded)
+            launch('estateReopen',upgraded)
+            cut=work/'interrupted';shutil.copytree(estate,cut)
+            data=cut/'court/data'
+            shutil.copyfile(data/'before-last-deposit.dat',data/'dragonkingdoms_frontier.dat')
+            launch('estateCut',cut)
         if upgrades_only:
             assert upgrades and not layouts,'Supply at least one historical writer'
             for tag,after in upgrades:launch('marketUpgrade'+tag,after)

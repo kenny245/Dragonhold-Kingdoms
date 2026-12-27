@@ -26,7 +26,7 @@ public final class Provision {
     private static boolean install(Frontier f,Expanse.Stores owner,int site,BlockPos pos){
         var w=f.world;
         var storage=owner.warehouse;
-        if(owner instanceof Expanse.Realm r&&f.sim.ownerOf(site)!=r.id)return false;
+        if(owner instanceof Expanse.Realm r&&f.sim.ownerOf(site)!=r.stewardId())return false;
         if(!Watch.loaded(w,pos,1))return false;
         var current=storage.find(pos.asLong());
         if(current!=null)return !current.closed()&&w.getBlockState(pos).is(Mint.GRANARY.get());
@@ -34,7 +34,7 @@ public final class Provision {
             !w.getEntitiesOfClass(LivingEntity.class,new AABB(pos)).isEmpty())return false;
         if(!w.setBlock(pos,Mint.GRANARY.get().defaultBlockState(),3))return false;
         var bay=storage.add(site,pos.asLong());
-        if(f.sim.founding!=null&&owner instanceof Expanse.Realm&&Expanse.permanent(site)&&site%3!=0){
+        if(!storage.inherited&&f.sim.founding!=null&&owner instanceof Expanse.Realm&&Expanse.permanent(site)&&site%3!=0){
             var main=storage.primary();
             storage.outstation(owner,bay,main!=null&&main!=bay&&f.deposits.held(main.at));
         }
@@ -44,7 +44,11 @@ public final class Provision {
     }
     static boolean register(ServerLevel w,int house,BlockPos pos){
         var f=Watch.border(w);
-        return f!=null&&house>=0&&house<8&&install(f,f.sim.realms[house],f.sim.capital(house),pos);
+        return f!=null&&house>=0&&house<8&&register(w,house,f.sim.capital(house),pos);
+    }
+    static boolean register(ServerLevel w,int house,int site,BlockPos pos){
+        var f=Watch.border(w);
+        return f!=null&&house>=0&&house<8&&install(f,f.sim.realms[house],site,pos);
     }
     static boolean retire(ServerLevel w,int house,BlockPos pos,boolean commit){
         var f=Watch.border(w);
@@ -130,7 +134,7 @@ public final class Provision {
     private static void city(Frontier f,Site s){
         if(s.house()<1||s.house()>7||!f.watch.landmarks.status(s).valid())return;
         var owner=f.sim.realms[f.sim.original(s.house())];
-        if(f.sim.ownerOf(s.key())!=owner.id)return;
+        if(f.sim.ownerOf(s.key())!=owner.stewardId())return;
         if(s.districts()){
             for(var p:CityPlan.of(s).points){
                 if(!p.kind().equals("delivery")||p.phase()!=0)continue;
@@ -332,7 +336,7 @@ public final class Provision {
             if(item!=0&&(needsRoom?owner.warehouse.room(owner,b,item):owner.warehouse.available(owner,b,item))<=0)continue;
             if(!f.world.getBlockState(pos).is(Mint.GRANARY.get())||f.watch.court.response.unsafe(pos))continue;
             var place=f.watch.court.map.sites.get(b.site);
-            if(place==null||owner instanceof Expanse.Realm r&&place.house()!=r.id)continue;
+            if(place==null||owner instanceof Expanse.Realm r&&place.house()!=r.stewardId())continue;
             best=new Granary.Address(f,owner,b,place.house());cost=distance;
         }
         return best;
@@ -342,7 +346,9 @@ public final class Provision {
         if(place==null||place.house()>=8)return null;
         if(site<Justice.FRONTIER){
             int origin=f.sim.original(site/3);
-            return origin==place.house()&&f.sim.ownerOf(site)==origin?f.sim.realms[origin]:null;
+            var r=f.sim.realms[origin];
+            int ruler=r.stewardId();
+            return ruler==place.house()&&f.sim.ownerOf(site)==ruler?r:null;
         }
         var town=f.sim.town(site-Justice.FRONTIER);
         return town==null||town.fallen()?null:town.local;

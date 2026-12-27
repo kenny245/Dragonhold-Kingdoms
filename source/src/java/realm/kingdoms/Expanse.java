@@ -9,7 +9,7 @@ public final class Expanse {
     public static final int OPEN=0,DRAGON=1,OBSTRUCTED=2,PRIVATE=3,ALARM=4,SIEGE=5,CREW=6,TERRAIN=7,UNLOADED=8,INVALID_WORK=9,UNCERTAIN=10;
     public static final String UNCERTAIN_REASON="保护记录不足，暂无法核实";
     public static final int PERIOD=1200, DAY=20, FIRST_EDITION=2,
-        GOVERNMENT_EDITION=20, ARMY_EDITION=21, EDITION=29;
+        GOVERNMENT_EDITION=20, ARMY_EDITION=21, CUSTODY_EDITION=30, EDITION=30;
     public static final String[] RANK={"移民队","营地","农庄","工坊","村镇","关寨","城堡"};
     public static final String[] WORK={"移民抵达","设营","垦田","建工坊","筑民居","修城防","建城堡"};
     public static final String[] SEASONS={"播种季","盛夏","丰收季","霜降季"};
@@ -63,6 +63,10 @@ public final class Expanse {
         return controlsHome(h)&&farm.commissioned()&&ownerOf(farm.district)==h;
     }
     public int ownerOf(int key){
+        if(key>=Justice.FRONTIER){
+            var t=town(key-Justice.FRONTIER);
+            return t==null||t.fallen()?-1:t.occupier;
+        }
         Integer awarded=titles.get(key);
         return awarded!=null?awarded:held(key)?0:original(key/3);
     }
@@ -633,6 +637,7 @@ public final class Expanse {
         public Guardian guardian;
         // Missing on old saves. No change to their existing rules or commitments.
         public Government government;
+        int stewardId(){return warehouse.inherited?0:id;}
         public int standingLimit(int forts){
             return government==Government.MILITARIST?Math.min(54,18+3*forts):Math.min(45,14+3*forts);
         }
@@ -1256,6 +1261,7 @@ public final class Expanse {
         t.lord=0;t.seal++;
         if(t.occupier>=0&&next>=0&&t.occupier!=next)t.everTaken=true;
         t.occupier=next;
+        Warehouse.custody(this);
         Manors.remit(this,t);
         for(var lot:t.loads)if(lot.needsTransfer(next))
             note(next,lot.owner,2,t,t.name+"易主，"+banner(lot.owner)+"的"+lot.goods()+"待移交"+banner(next));
@@ -1309,6 +1315,7 @@ public final class Expanse {
             if(chosen<0)return;
             Realm q=realms[chosen];q.issue(30,26,16,"重建 "+t.name);q.home-=4;
             t.occupier=chosen;t.order=52;t.residents=4;t.grainDebt=0;t.blight=0;t.peace=turn+24;t.scorched=false;
+            Warehouse.custody(this);
             t.paint=-2;t.revival++;recovered++;
             annals[chosen].town(turn,t,Annals.Kind.REBUILT,-1);
             note(chosen,-1,1,t,banner(chosen)+"的移民重建"+t.name);return;
@@ -1417,6 +1424,7 @@ public final class Expanse {
             t.local=new Stores();
         }
         t.stageAtFall=t.stage;t.fallenAt=turn;t.order=0;t.lord=0;t.seal++;t.occupier=-1;t.scorched=true;
+        Warehouse.custody(this);
         t.residents=0;t.paint=-2;deserted++;
     }
     // The continent can sustain a single watch-day of travel and siege
@@ -1737,7 +1745,8 @@ public final class Expanse {
         for(Realm r:realms)r.closeWatch();
         return revivals==null?List.of():revivals;
     }
-    public void validate(){
+    public void validate(){validate(true);}
+    void validate(boolean resolveCustody){
         if(steward==null||!steward.valid(turn))throw new IllegalStateException("Invalid public works mandate");
         if(titleSeals==null||titleSeals.length!=24||Arrays.stream(titleSeals).anyMatch(n->n<0)||
             titles==null||titles.size()>22||titles.entrySet().stream().anyMatch(e->e.getKey()==null||
@@ -1807,6 +1816,7 @@ public final class Expanse {
             Realm r=realms[i];
             if(r==null||!r.valid()||r.fiscal==null||!r.fiscal.valid(turn)||r.outfarm==null||!r.outfarm.valid(original(i),turn)||r.id!=i||r.launches<0||r.launches>towns.size()||r.men<0||r.treasury<0||r.delivery==null||
                 Math.min(r.grain,Math.min(r.wood,r.stone))<0)throw new IllegalStateException("Economy "+i);
+            if(r.warehouse.inherited&&!dead(i))throw new IllegalStateException("Active crown cannot hold a civil estate");
             if(r.guardian!=null){
                 if(i==0||founding==null||founding.egg==0||!r.guardian.valid(turn/DAY))
                     throw new IllegalStateException("Invalid royal egg "+i);
@@ -1845,12 +1855,15 @@ public final class Expanse {
         if(edition<GOVERNMENT_EDITION)diplomacy=Diplomacy.legacy(this);
         diplomacy.validate(this);
         army.validate(this);
+        if(resolveCustody)finishCustody();
+        edition=EDITION;
+    }
+    void finishCustody(){
         for(int h=1;h<8;h++)if(!held(capital(h))&&ownerOf(capital(h))==0){
             // Development ledgers could have an active, seatless third country.
             settleCapital(h);
             Expedition.prune(this);
         }
         Warehouse.custody(this);
-        edition=EDITION;
     }
 }

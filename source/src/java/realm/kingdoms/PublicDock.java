@@ -10,8 +10,12 @@ final class PublicDock implements Cooperative.Dock {
     private final Expanse.Stores store;
     private final Warehouse stock;
     private int remaining;
+    private final Expanse.Stores relief;
     PublicDock(Expanse.Stores store,int site,int residents,boolean sealed){
-        this.site=site;this.store=store;stock=store.warehouse;
+        this(store,site,residents,sealed,null);
+    }
+    PublicDock(Expanse.Stores store,int site,int residents,boolean sealed,Expanse.Stores relief){
+        this.site=site;this.store=store;stock=store.warehouse;this.relief=relief;
         remaining=sealed?0:Math.max(1,residents/20);
     }
     @Override public int deliver(int item,int count){
@@ -28,9 +32,15 @@ final class PublicDock implements Cooperative.Dock {
         return limit<=0?0:take(limit,"实交面包分拨");
     }
     @Override public int emergency(int count){
-        int limit=Math.min(count,Math.min(remaining,store.grain-FLOOR));
+        int limit=Math.min(count,remaining);
         if(limit<=0)return 0;
-        int total=take(limit,"家庭救济");remaining-=total;return total;
+        int total=take(Math.max(0,Math.min(limit,store.grain-FLOOR)),"家庭救济");
+        if(total<limit)total+=stock.administer(store,BREAD,limit-total,"家庭救济");
+        if(total<limit&&relief!=null){
+            int n=Math.min(limit-total,relief.grain-FLOOR);
+            if(n>0&&relief.issue(n,0,0,"家庭救济 #"+site))total+=n;
+        }
+        remaining-=total;return total;
     }
     private int take(int limit,String reason){
         int total=0;

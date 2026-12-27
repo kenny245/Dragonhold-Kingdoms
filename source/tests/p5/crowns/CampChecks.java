@@ -26,6 +26,36 @@ final class CampChecks {
         var restored=Ledger.read(previous.ledger.save(new CompoundTag()),watch.chart.sites);
         return watch.frontier=new Frontier(watch,watch.world,restored);
     }
+    private static void depot(Frontier f,FakePlayer p)throws Exception{
+        int key=Justice.FRONTIER+1;
+        var d=new Draft(Kind.GRANARY,X+55,65,Z,0,1,48,0);
+        var plots=f.buildings.plots;
+        ok(plots.owner(d)==key&&plots.inspect(d,null).ok(),"field permit");
+        var order=new Order(d,key,p.getUUID(),Parley.seal(f.watch.court,key),1);
+        var worker=Human.create(f.world);
+        for(var part:order.plan().parts){
+            ok(plots.place(order,part,worker)==OK,"build "+part);
+            order.cursor++;
+        }
+        order.phase=Phase.OPEN;
+        var at=order.plan().facility;var a=Granary.at(f,at);
+        ok(a!=null&&a.open()&&a.bay().site==key&&a.count(Warehouse.BREAD)==36,"physical district");
+        // Recreate the address used in a v29 register. No other data is changed.
+        f.buildings.book.orders.add(order);f.buildings.book.next=2;
+        a.bay().site=0;f.sim.edition=29;
+        f=reload(f.watch,f);
+        var m=f.sim;
+        a=Granary.at(f,at);
+        ok(a!=null&&a.open()&&a.bay().site==key,"old depot repaired against exact construction proof");
+        ok(m.diplomacy.declare(m,m.diplomacy.preview(m,1))==Diplomacy.Result.OK,"war");
+        ok(m.militaryTitle(key,0,1)&&a.bay().seized&&Granary.at(f,at)==null,"lost town seals its own branch");
+        ok(!m.realms[0].issue(1,0,0,"sealed")&&!Warehouse.routeKingdom(m,id->false),"no access from capital");
+        f=reload(f.watch,f);m=f.sim;
+        ok(Granary.at(f,at)==null&&m.militaryTitle(key,1,0)&&m.militaryTitle(0,0,1),"recover outpost then lose capital");
+        a=Granary.at(f,at);
+        ok(a!=null&&a.open()&&a.bay().site==key&&a.count(Warehouse.BREAD)==36&&a.owner().grain==36,"only original 36");
+        System.out.println("CHECK completed outpost warehouse, old address, capture, restart, recapture and loss of capital");
+    }
     static void run(ServerLevel w)throws Exception{
         var ctor=Watch.class.getDeclaredConstructor(ServerLevel.class);ctor.setAccessible(true);
         var field=Watch.class.getDeclaredField("live");field.setAccessible(true);
@@ -120,6 +150,7 @@ final class CampChecks {
             ok(f.buildings.findCamp(camp(X+64,Z))!=null&&
                 f.buildings.plots.owner(new Draft(Kind.HOME,X+55,65,Z,0,1,48,0))==Justice.FRONTIER+1,"camp extension and town zoning");
             ok(f.sim.realms[0].grain==g-12&&f.sim.realms[0].wood==a-16&&f.sim.realms[0].stone==b-6,"no repeat charge");
+            depot(f,p);
             System.out.println("CHECK free camp: live terrain, 64-square ownership, private land, paid outpost, real construction and restart");
         }finally{
             watch.chart.sites=old;watch.chart.continent=wide;field.set(null,prior);

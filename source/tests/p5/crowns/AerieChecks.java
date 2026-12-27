@@ -173,6 +173,8 @@ final class AerieChecks {
             ok(mount.hurt(w.damageSources().generic(),8),"military dragon can be injured");step(f,1);
             double previous=g.vitality;
             ok(previous>0&&previous<1,"health observed");
+            var publicState=Chronicle.decode(Chronicle.view(f.sim)).realms[H].guardian;
+            ok(publicState.vitality==previous&&publicState.knight==g.knight,"snapshot health is not the default");
             mount.remove(Entity.RemovalReason.UNLOADED_TO_CHUNK);step(f,1);
             ok(!g.lost&&rider.isRemoved()&&parts(w).isEmpty(),"chunk unload is not a casualty");
             step(f,11);

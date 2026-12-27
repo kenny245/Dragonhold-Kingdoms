@@ -25,6 +25,9 @@ final class Ledger extends SavedData {
     Harvest harvest=new Harvest();
     UUID workforce=UUID.randomUUID();
     long transferred;
+    // On disk loads, replay pre-upgrade player receipts against their original
+    // addresses before exposing a new jurisdiction. Never save an interim view.
+    int oldDepots;
     // Signed high-water marks per district. Only a read-back acknowledgement
     // may release the escrow in the separately committed market archive.
     final Map<Integer,Integer> improved=new TreeMap<>();
@@ -58,8 +61,9 @@ final class Ledger extends SavedData {
     Terrain terrain; // Optional generator journal lives outside P3 history.
     static Ledger get(ServerLevel w){
         Ledger result=BookIO.open(w,KEY,tag->{
-            Ledger ledger=read(tag,Site.chart(w).sites);
+            Ledger ledger=read(tag,Site.chart(w).sites,true);
             if(ledger.terrain!=null&&ledger.terrain.seed!=w.getSeed())throw new IllegalStateException("Mismatched terrain seed");
+            if(ledger.oldDepots!=0)BookIO.retain(BookIO.directory(w).resolve(KEY+".dat"),"");
             if(ledger.sim.towns.stream().anyMatch(Expanse.Town::invalidWork)){
                 ledger.original=BookIO.retain(BookIO.directory(w).resolve(KEY+".dat"),tag.getString("CursorOriginal"));
             }
@@ -108,6 +112,10 @@ final class Ledger extends SavedData {
     private static void stock(com.google.gson.JsonObject store,int edition){
         var sheet=BookIO.object(store,"serial","warehouse","receipts","reserved","collection");
         var warehouse=BookIO.object(sheet.get("warehouse"),"bays","mills");
+        if(edition>=Expanse.CUSTODY_EDITION){
+            BookIO.object(warehouse,"inherited");
+            for(var b:warehouse.getAsJsonArray("bays"))BookIO.object(b,"branch","seized");
+        }
         if(edition>=26)for(var lot:BookIO.object(warehouse,"inbox").getAsJsonArray("inbox"))
             BookIO.object(lot,"id","bay","sender","kind","count");
         for(var b:warehouse.getAsJsonArray("bays"))BookIO.object(b,"at","site","bins","broken");
@@ -141,7 +149,8 @@ final class Ledger extends SavedData {
         }
     }
     static Ledger read(CompoundTag n){return read(n,null);}
-    static Ledger read(CompoundTag n,List<Site> sites){
+    static Ledger read(CompoundTag n,List<Site> sites){return read(n,sites,false);}
+    private static Ledger read(CompoundTag n,List<Site> sites,boolean opening){
         var data=new Ledger();
         data.readReceipts(n);
         if(n.contains("MarketWorks")){
@@ -332,7 +341,8 @@ final class Ledger extends SavedData {
             if(roster)BookIO.object(j,"id","lostMask","load","salvaged","vitality");
         }
         data.sim=JSON.fromJson(raw,Expanse.class);
-        data.sim.validate();
+        if(edition<Expanse.CUSTODY_EDITION)data.oldDepots=edition;
+        data.sim.validate(data.oldDepots==0);
         if(sites!=null&&data.sim.continent)checkSites(sites,data.sim,edition);
         for(var t:data.sim.towns){
             if(edition<13&&t.rationAppeal){
@@ -354,7 +364,24 @@ final class Ledger extends SavedData {
             data.terrain=Terrain.read(n.getCompound("Terrain"));
             if(data.sim.continent!=data.terrain.wide())throw new IllegalStateException("Wrong terrain layout");
         }
+        if(!opening)data.handover();
         return data;
+    }
+    void handover(){
+        if(oldDepots==0)return;
+        // Old hand-built depots used the Crown's books even outside its
+        // capital. A signed, completed order proves the physical address.
+        var locations=new HashMap<Long,Integer>();
+        for(var o:construction.orders)if(o.kind==Works.Kind.GRANARY&&o.phase==Works.Phase.OPEN&&!o.tampered){
+            locations.merge(o.plan().facility.asLong(),o.district(sim),(a,b)->-1);
+        }
+        for(var b:sim.realms[0].warehouse.bays){
+            if(b.broken||b.site!=sim.capital(0))continue;
+            int site=locations.getOrDefault(b.at,-1);
+            if(site>=Justice.FRONTIER&&sim.town(site-Justice.FRONTIER)!=null)b.site=site;
+        }
+        sim.finishCustody();
+        oldDepots=0;setDirty();
     }
     // A well-formed list may still have lost a complete route or an entire
     // city's pair of permits. Only the pre-feature editions may start anew.
@@ -381,6 +408,7 @@ final class Ledger extends SavedData {
     /** A baking receipt cannot release merchandise in the independently
      * saved market before the matching debit can be read from disk. */
     @Override public void save(java.io.File file){
+        if(oldDepots!=0)return;
         super.save(file);
         boolean market=!applied.equals(confirmed);
         boolean bakery=harvest.stalls.stream().anyMatch(p->p.id>harvest.durable);

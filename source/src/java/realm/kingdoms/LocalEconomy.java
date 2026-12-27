@@ -22,14 +22,17 @@ final class LocalEconomy {
         if(t!=null&&f.sim.hasFarm(t)){
             farms=t.purpose==1?2:1;mills=1;
             if(t.made>=3){forests=t.purpose==2?2:1;mines=1;}
-        }else if(site>0&&site<24&&dock){
-            // A commissioned royal village provisions its linked capital.
-            var farm=f.sim.realms[f.sim.original(site/3)].outfarm;
-            if(f.sim.controlsFarm(f.sim.original(site/3))&&farm.active!=0){
+        }else if(site>0&&site<24){
+            // Conquest stops the national delivery, not the village's own
+            // commissioned harvest. Do not extend that lease to a foreign city.
+            int origin=f.sim.original(site/3);
+            var farm=f.sim.realms[origin].outfarm;
+            boolean local=farm.district==site&&!f.sim.controlsFarm(origin);
+            if((local||dock&&f.sim.controlsFarm(origin)&&f.sim.ownerOf(site)==origin)&&farm.active!=0){
                 if(farm.working(0)||farm.working(1))farms=site%3==0?3:1;
                 if(farm.working(2))mills=2;
             }
-            if(f.ledger.harvest.fields.cultivated(f,site))farms++;
+            if(dock&&f.ledger.harvest.fields.cultivated(f,site))farms++;
             if(farms>0&&!store.warehouse.mills.isEmpty())mills=Math.max(mills,1);
         }
         for(var o:f.buildings.book.orders)if(o.district(f.sim)==site&&o.phase==Works.Phase.OPEN&&!o.tampered){
@@ -55,12 +58,16 @@ final class LocalEconomy {
         var people=f.watch.book.people;
         for(int site:people.districts()){
             var store=Provision.owner(f,site);
-            boolean occupied=store==null&&Expanse.permanent(site)&&f.sim.ownerOf(site)!=f.sim.original(site/3);
-            if(occupied)store=f.sim.realms[f.sim.original(site/3)];
+            boolean occupied=Expanse.permanent(site)&&f.sim.ownerOf(site)!=f.sim.original(site/3);
+            var relief=occupied?f.sim.realms[f.sim.ownerOf(site)]:null;
+            if(store==null)store=relief;
             if(store==null)continue;
+            if(relief!=null&&(!f.sim.controlsHome(relief.id)||f.deposits.stopped()||
+                MarketSupply.blocked(f.watch.court,f.sim.capital(relief.id))))relief=null;
             var market=people.markets.computeIfAbsent(site,k->new Cooperative());
             var town=site<Justice.FRONTIER?null:f.sim.town(site-Justice.FRONTIER);
-            boolean open=!occupied&&!f.watch.court.response.sealed(site)&&
+            boolean sealed=f.watch.court.response.sealed(site)||f.alarms.active(site);
+            boolean open=!sealed&&
                 (town==null||!f.watch.court.stopped(town)&&f.sim.contest(town.id)==null);
             // A surveyed district already has exactly one production route.
             // The co-op still distributes and pays actual receipts in both modes.
@@ -68,7 +75,7 @@ final class LocalEconomy {
             if(town!=null)town.work.transfer(market,f.sim.turn);
             var residents=people.at(site);
             market.step(people,residents,f.sim.turn,now,open,shifts,capacity(f,site,store,town),new PublicDock(
-                store,site,residents.size(),occupied||f.watch.court.response.sealed(site)));
+                store,site,residents.size(),sealed,relief));
             // FarmShift has already advanced its own absentees. Never charge them twice.
             for(var p:residents)if(p.account.joined&&!p.present&&p.living()&&p.last<now&&p.dutyUntil<=now){
                 int hour=Math.floorMod(f.world.getDayTime(),24000);

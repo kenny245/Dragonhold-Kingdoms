@@ -80,7 +80,10 @@ final class Granary extends Block {
         if(f==null)return null;
         for(var r:f.sim.realms){
             var b=r.warehouse.find(pos.asLong());
-            if(b!=null&&!b.closed()&&f.sim.ownerOf(b.site)==r.id)return new Address(f,r,b,r.id);
+            if(b==null||b.closed())continue;
+            int ruler=r.stewardId();
+            if(f.ledger.oldDepots>0&&f.ledger.oldDepots<28&&f.sim.held(b.site))ruler=0;
+            if(f.sim.ownerOf(b.site)==ruler)return new Address(f,r,b,ruler);
         }
         for(var t:f.sim.towns)if(!t.fallen()){
             var b=t.local.warehouse.find(pos.asLong());
@@ -117,7 +120,10 @@ final class Granary extends Block {
         var viewer=p.getUUID();
         p.displayClientMessage(Component.translatable("dragonkingdoms.depot.stock",a.onHand(BREAD,viewer),a.onHand(WHEAT,viewer),
             a.onHand(WOOD,viewer),a.onHand(ROCK,viewer),a.owner.held(1),a.owner.held(2),a.owner.held(3)),false);
-        if(a.house()==0){
+        if(a.store().inherited){
+            var note=a.store().estateNote(a.owner);
+            p.displayClientMessage(Component.literal(note.render(!p.getLanguage().startsWith("zh"))),false);
+        }else if(a.house()==0){
             int[] net=Warehouse.kingdomTotals(a.f.sim);
             p.displayClientMessage(Component.translatable("dragonkingdoms.depot.network",
                 net[0],net[1],net[2],net[3],net[4]),false);

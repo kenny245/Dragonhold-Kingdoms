@@ -70,6 +70,10 @@ final class Frontier {
         yards=new YardWorks(this);
         buildings=new Works(this);
         deposits=new DepotJournal(this);
+        if(ledger.oldDepots!=0&&!deposits.stopped()){
+            ledger.handover();
+            deposits.release();
+        }
         reserve();
     }
     static Convoys routes(List<Site> sites){

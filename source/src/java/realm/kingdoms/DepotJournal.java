@@ -71,7 +71,7 @@ final class DepotJournal {
             for(var t:f.sim.towns)verify(t.local.warehouse,pending);
             // The journal is pruned before staged stock becomes available.
             // A cut between the two writes resumes by the confirmed sender id.
-            release();
+            if(f.ledger.oldDepots==0)release();
             int held=0;
             for(var value:slips){
                 var r=(CompoundTag)value;
@@ -154,7 +154,7 @@ final class DepotJournal {
         if(failed||confirmed.isEmpty())return;
         for(var r:f.sim.realms)if(!r.warehouse.inbox.isEmpty()&&r.warehouse.release(r,confirmed))f.changed();
     }
-    private void release(){
+    void release(){
         for(var r:f.sim.realms)if(r.warehouse.release(r,confirmed))f.changed();
         for(var t:f.sim.towns)if(t.local.warehouse.release(t.local,confirmed))f.changed();
     }

@@ -265,7 +265,7 @@ final class Plots {
         }
         if(!permitted(part,worker))return PROTECTED;
         if(part.depot()){
-            if(!w.isEmptyBlock(pos)||!Provision.register(w,0,pos))return SERVICE;
+            if(!w.isEmptyBlock(pos)||!Provision.register(w,0,o.district(f.sim),pos))return SERVICE;
         }else if(!w.setBlock(pos,part.state(),Masonry.FLAGS))return CHANGED;
         if(o.kind==Kind.MILL&&pos.equals(o.plan().facility)&&!Provision.mill(w,0,pos)){
             w.setBlock(pos,AIR.defaultBlockState(),Masonry.FLAGS);return SERVICE;

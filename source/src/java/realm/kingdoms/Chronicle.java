@@ -12,7 +12,7 @@ import net.minecraftforge.network.simple.SimpleChannel;
  * Requests carry the displayed decision, never an issuer or a balance. */
 public final class Chronicle {
     private static final SimpleChannel BUS=NetworkRegistry.newSimpleChannel(
-            ResourceLocation.tryParse(Kingdoms.ID+":frontier"),()->"21","21"::equals,"21"::equals);
+            ResourceLocation.tryParse(Kingdoms.ID+":frontier"),()->"22","22"::equals,"22"::equals);
     // Mail is connection-scoped. Do not clear it when the atlas unloads in another dimension.
     public static final CourtPost.Inbox mail=new CourtPost.Inbox();
     public static volatile Expanse current;
@@ -34,6 +34,7 @@ public final class Chronicle {
             if(f.getDeclaringClass()==Expanse.Town.class&&f.getName().equals("work"))return true;
             if(f.getDeclaringClass()==Fiscal.class&&Set.of("history","today","head","healthy","grant").contains(f.getName()))return true;
             if(f.getDeclaringClass()==Expanse.Realm.class&&f.getName().equals("outfarm"))return true;
+            if(f.getDeclaringClass()==Expanse.Guardian.class)return false;
             if(f.getDeclaringClass()==Expanse.Stores.class&&Set.of("receipts","reserved","collection","warehouse","serial").contains(f.getName()))return true;
             if(f.getDeclaringClass()==Diplomacy.class)return !f.getName().equals("pairs");
             if(f.getDeclaringClass()==Diplomacy.Pair.class)

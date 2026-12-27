@@ -136,7 +136,82 @@ final class CustodyChecks {
             live.set(null,prior);w.setBlock(MARKET,old,Masonry.FLAGS);
         }
     }
+    private static void relief(ServerLevel w)throws Exception{
+        var ctor=Watch.class.getDeclaredConstructor(ServerLevel.class);ctor.setAccessible(true);
+        var watch=ctor.newInstance(w);var live=Watch.class.getDeclaredField("live");live.setAccessible(true);var previous=live.get(null);live.set(null,watch);
+        var prior=watch.chart.sites;long time=w.getDayTime();
+        try{
+            var sites=new ArrayList<Site>();var hubs=new ArrayList<Survey.Hub>();
+            for(int h=1;h<=2;h++)for(int k=0;k<2;k++){
+                var s=new Site(h,k,2100*h,64,400*k,0,2,true);
+                sites.add(s);hubs.add(new Survey.Hub(h,s.x(),s.z(),s.envelope(),k));
+            }
+            watch.chart.sites=List.copyOf(sites);
+            var data=new Ledger();var m=data.sim;m.continent=true;m.found(new Expanse.Founding(0,0,1,0,1,1));
+            var f=watch.frontier=new Frontier(watch,w,data);
+            var c=watch.court;c.map.sites.clear();c.map.registerSites();
+            Outfarm.appoint(m,data.workforce,hubs);
+            var people=watch.book.people;
+            for(int h=1;h<=2;h++){
+                var r=m.realms[h];
+                r.warehouse.add(3*h,new BlockPos(2100*h,64,1).asLong());
+                var bay=r.warehouse.add(3*h+1,new BlockPos(2100*h,64,401).asLong());
+                r.warehouse.outstation(r,bay,false);
+                for(int i=0;i<8;i++){
+                    var p=people.register(new UUID(h,100+i),"town/"+h+"/"+i,h*3+1,0);p.account.role=1;
+                    p.body.energy=800;
+                }
+            }
+            m.diplomacy.pair(1,2).relation=Diplomacy.Relation.HOSTILE;
+            long baked=0;
+            for(int turn=1;turn<=500;turn++){
+                m.turn=turn;long now=turn*1200L;w.setDayTime(now);
+                if(turn==101){
+                    baked=people.markets.get(4).produced;
+                    ok(m.militaryTitle(4,1,2),"occupation");c.map.refresh();
+                }
+                LocalEconomy.step(f,now);
+            }
+            ok(people.markets.get(4).produced>baked&&people.at(4).stream().allMatch(h->h.body.energy>0)&&
+                people.at(7).stream().allMatch(h->h.body.energy>0),"occupied and control households fed for 20 days");
+            var sealed=m.realms[1].warehouse.bays.get(1);
+            ok(sealed.seized&&sealed.raw(BREAD)>0&&Provision.owner(f,4)==null,"former sovereign share still sealed");
+            // No farm at a second occupied settlement: the emergency ration must have a donor.
+            var donor=m.realms[2];
+            int have=donor.grain;
+            ok(new PublicDock(donor,5,8,true,donor).emergency(2)==0&&donor.grain==have,"no relief under fire");
+            var dock=new PublicDock(donor,5,8,false,donor);
+            ok(dock.emergency(3)==1&&dock.emergency(3)==0&&donor.grain==have-1,"one ration per watch");
+            donor.issue(donor.grain-PublicDock.FLOOR,0,0,"emergency floor");
+            ok(new PublicDock(donor,5,8,false,donor).emergency(2)==0,"no imaginary bread");
+            System.out.println("CHECK 20 days of occupied household shifts, sealed original stock and bounded real relief");
+        }finally{live.set(null,previous);watch.chart.sites=prior;w.setDayTime(time);}
+    }
+    private static void estate(){
+        var l=new Ledger();var m=l.sim;var r=m.realms[1];var stock=r.warehouse;
+        var capital=stock.add(3,HOME.asLong());var branch=stock.add(4,MARKET.asLong());
+        ok(stock.put(r,branch,WOOD,13,"local")==13&&stock.put(r,capital,19,9,"metals")==9,"opening");
+        ok(r.reserve("build/1",0,4,3)&&r.bind("build/1",capital),"real pledge");
+        int food=r.physical(BREAD),wood=r.physical(WOOD),rock=r.physical(ROCK);
+        ok(m.diplomacy.declare(m,m.diplomacy.preview(m,1))==Diplomacy.Result.OK&&m.captureCapital(1)&&m.dead(1),"terminal title");
+        for(int i=0;i<3;i++){
+            l=reopen(l);r=l.sim.realms[1];stock=r.warehouse;
+            capital=stock.find(HOME.asLong());branch=stock.find(MARKET.asLong());
+            ok(stock.inherited&&stock.primary()==null&&r.physical(BREAD)==food&&r.physical(WOOD)==wood&&
+                r.physical(ROCK)==rock&&r.pendingAt(capital.at),"stable estate");
+            ok(stock.available(r,capital,19)==9&&stock.available(r,branch,WOOD)==13&&stock.available(r,capital,BREAD)==0&&
+                stock.civil(r,WOOD)==wood-17&&stock.civil(r,ROCK)==rock-3,"no pledge or principal becomes loot");
+        }
+        ok(r.collect("build/1","only once")&&!r.collect("build/1","again")&&r.physical(WOOD)==wood-4,"pledge cleared once");
+        int available=stock.civil(r,WOOD);
+        ok(stock.administer(r,WOOD,999,"public work")==available&&stock.administer(r,WOOD,1,"replay")==0&&
+            r.physical(WOOD)==13&&stock.at(r,branch,WOOD)==13,"no cross-branch expense");
+        ok(l.sim.transfer(4,0,2)&&branch.seized&&l.sim.transfer(4,2,0)&&!branch.seized&&
+            stock.at(r,branch,WOOD)==13,"no second endowment after further changes");
+        reopen(l);
+    }
     static void run(ServerLevel w)throws Exception{
+        estate();relief(w);
         orderOfDiscovery();operations();loneBay();outstanding();convoy(false);convoy(true);
         var ctor=Watch.class.getDeclaredConstructor(ServerLevel.class);ctor.setAccessible(true);
         var watch=ctor.newInstance(w);

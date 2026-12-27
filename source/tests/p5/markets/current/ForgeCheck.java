@@ -82,7 +82,44 @@ public final class ForgeCheck {
         ok(new TradeBook(w).stock.quote(0,2,baker,0,line,20,false,0).bin().left()==0,"exhausted shelf reopened");
         System.out.println("CHECK "+phase+" -> current, building, stock, purse, exhausted quotas and coffer across two periods");
     }
+    static void estate(ServerLevel w,String phase)throws Exception{
+        var pos=new BlockPos(9,64,8);w.getChunkAt(pos);
+        var directory=BookIO.directory(w);var file=directory.resolve(Ledger.KEY+".dat");
+        var original=Files.readAllBytes(file);
+        var ctor=Watch.class.getDeclaredConstructor(ServerLevel.class);ctor.setAccessible(true);
+        var watch=ctor.newInstance(w);set(null,"live",watch);
+        if(watch.frontier==null)watch.frontier=new Frontier(watch,w);
+        var f=watch.frontier;var m=f.sim;var r=m.realms[1];
+        boolean reopen=phase.equals("estateReopen");
+        ok(m.edition==30&&m.founding==null&&!Accession.waiting(w)&&m.dead(1)&&r.warehouse.inherited,"permanent handover");
+        if(!reopen)try(var snapshots=Files.list(directory.resolve("dragonkingdoms-recovery"))){
+            var match=snapshots.filter(path->path.toString().endsWith(".dat.original")).findFirst().orElseThrow();
+            ok(Arrays.equals(original,Files.readAllBytes(match)),"byte-identical original");
+        }
+        var addr=Granary.at(f,pos);
+        ok(addr!=null&&addr.open()&&addr.house()==0&&addr.owner()==r&&addr.count(19)==14&&
+            Granary.at(f,pos.east(5)).count(19)==4&&!f.deposits.blocked(),"source stock and surviving branch");
+        ok(addr.count(1)==0&&r.physical(1)==(reopen?79:80)&&r.warehouse.civil(r,1)==r.physical(1),
+            "national remainder is not loot");
+        var p=new net.minecraftforge.common.util.FakePlayer(w,new com.mojang.authlib.GameProfile(new UUID(140,79),"LegacyHolder"));
+        p.load(net.minecraft.nbt.NbtIo.readCompressed(JournalChecks.file(p).toFile()));
+        w.addNewPlayer(p);
+        ok(f.deposits.recover(p)&&p.getInventory().countItem(Items.IRON_INGOT)==0,"no replay to treasury and backpack");
+        if(!reopen){
+            ok(r.warehouse.available(r,addr.bay(),19)==9&&f.deposits.outstanding()==1,"no early release");
+            ok(new PublicDock(r,3,8,false).emergency(1)==1&&r.physical(1)==79,"one civil meal");
+        }
+        f.changed();w.getDataStorage().save();
+        f.deposits.saved(p);f.deposits.saved(p);
+        ok(f.deposits.outstanding()==0&&addr.count(19)==14&&r.warehouse.available(r,addr.bay(),19)==14,
+            "both sides saved, released once");
+        ok(r.history().stream().filter(text->text.contains("原仓实物")).count()==1,"single handover");
+        ok(m.realms[0].physical(1)==80,"no spoils credited to crown");
+        f.changed();w.getDataStorage().save();
+        System.out.println("CHECK "+phase+" verified local iron 14, capital iron 4, relief reserve 79, no regrant");
+    }
     static void test(ServerLevel w,String phase)throws Exception{
+        if(phase.startsWith("estate")){estate(w,phase);return;}
         if(phase.startsWith("marketUpgrade")){upgrade(w,phase);return;}
         if(phase.startsWith("works")){WorksChecks.run(w,phase);return;}
         if(phase.equals("marketTitles")){TitleTradeChecks.run(w);return;}

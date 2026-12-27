@@ -93,6 +93,9 @@ final class Warehouse {
     final Set<Long> mills=new LinkedHashSet<>();
     final Set<Long> endowed=new LinkedHashSet<>();
     int opening=-1;
+    // A dissolved crown retains its original accounts, warehouse addresses
+    // and receipt IDs. Its stores become local depots, never a second treasury.
+    boolean inherited;
     /** One named serving station may receive one share of the existing
      * balance. An intact unloaded or retired address never gets it again. */
     int allot(Stores owner,Bay bay,int share){
@@ -111,7 +114,7 @@ final class Warehouse {
     }
     Bay add(int site,long pos){
         if(bays.size()>=96||find(pos)!=null)return null;
-        var bay=new Bay(site,pos);bays.add(bay);return bay;
+        var bay=new Bay(site,pos);bay.branch=inherited;bays.add(bay);return bay;
     }
     // A visit to a village must not relocate a whole nation's treasury.
     // Keep the unassigned balance at the capital even before its first
@@ -499,6 +502,29 @@ final class Warehouse {
         }
         return new int[]{bread,wheat,wood,stone,nodes.size()-1};
     }
+    // Before the handover the principal's base balance was computed from
+    // the national ledger. Do not turn that implicit remainder into loot.
+    // Explicit branch allocations, physical merchandise and pending parcels
+    // stay at their exact address. A bound pledge remains there too.
+    private void inherit(Expanse.Realm r){
+        var main=primary();
+        for(var b:bays)if(!b.broken){
+            if(b==main||b.seized&&!b.branch){
+                for(int k=BREAD;k<=ROCK;k++)b.bins[k]=r.bound(b.at,k);
+            }
+            b.branch=true;
+        }
+        inherited=true;
+    }
+    int civil(Stores owner,int item){
+        if(!inherited||item<BREAD||item>ROCK)return 0;
+        return Math.max(0,Math.min(unassigned(owner,item),owner.amount(item)));
+    }
+    int administer(Stores owner,int item,int need,String reason){
+        int n=Math.min(need,civil(owner,item));
+        if(n<=0)return 0;
+        owner.spend(item,n,reason);return n;
+    }
     /** A fixed granary stays attached to its original books when the banner
      * changes. Close both ends of the address. The primary bay normally holds
      * the implicit remainder, so make its physical share explicit before
@@ -506,10 +532,13 @@ final class Warehouse {
     static void custody(Expanse sim){
         for(var owner:sim.realms){
             var stock=owner.warehouse;
+            boolean handover=sim.dead(owner.id)&&!stock.inherited;
+            if(handover)stock.inherit(owner);
+            boolean changed=handover;
             var primary=stock.primary();
-            boolean changed=false;
+            int holder=owner.stewardId();
             for(var b:stock.bays){
-                boolean seized=!b.broken&&Expanse.permanent(b.site)&&sim.ownerOf(b.site)!=owner.id;
+                boolean seized=!b.broken&&(Expanse.permanent(b.site)||b.site>=Justice.FRONTIER)&&sim.ownerOf(b.site)!=holder;
                 if(seized==b.seized)continue;
                 if(!changed&&primary!=null){
                     for(int i=BREAD;i<=ROCK;i++)primary.bins[i]=stock.at(owner,primary,i);
@@ -520,7 +549,11 @@ final class Warehouse {
             var next=stock.primary();
             if(next!=null)for(int i=BREAD;i<=ROCK;i++)next.bins[i]=0;
             owner.secure();
+            if(handover)owner.record(stock.estateNote(owner).server());
         }
+    }
+    StatusNote estateNote(Stores owner){
+        return StatusNote.of(StatusNote.Code.DEPOT_ESTATE,civil(owner,BREAD),civil(owner,WOOD),civil(owner,ROCK));
     }
     // Only outstanding orders already tied to this address are covered
     // by their own reservation. The rest cannot back a fresh public expense.
@@ -548,6 +581,7 @@ final class Warehouse {
         for(var bay:bays){
             if(bay==null||!occupied.add(bay.at)||bay.site<0||bay.site>Justice.LAST_SITE||bay.bins==null||
                 bay.bins.length!=GOODS||bay.bins[0]!=0||bay.bins[4]!=0)return false;
+            if(inherited&&!bay.broken&&!bay.branch)return false;
             if(bay.merchandise==null||bay.broken&&(bay.seized||!bay.merchandise.isEmpty()))return false;
             for(var e:bay.merchandise.entrySet())if(e.getKey()<GOODS||e.getKey()>=SLOTS||
                 e.getValue()<1||e.getValue()>capacity(e.getKey()))return false;
