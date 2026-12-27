@@ -196,14 +196,24 @@ final class AuthorityChecks {
             NbtIo.writeCompressed(latest,file(guest).toFile());
             var clock=(net.minecraft.world.level.storage.ServerLevelData)w.getLevelData();clock.setGameTime(w.getGameTime()+1);
             ok(swap(host,book,c,keeper)==TradeStatus.OK&&book.pending.size()==1,"host unblocked by guest file");
-            players.save(host);book.saved(host,c);
-            ok(book.pending.size()==1,"host playerdata is not authoritative");
+            for(int i=1;i<TradeBook.TAIL;i++)ok(swap(host,book,c,keeper)==TradeStatus.OK,"host receipt "+i);
+            players.save(host);
+            // A host returning in another dimension has not entered the
+            // overworld market. Neither a connection nor playerdata proves durability.
+            book.leave(host.getUUID());book.saved(host,c);
+            ok(book.pending.size()==TradeBook.TAIL,"host playerdata is not authoritative");
             var level=server.getWorldPath(LevelResource.ROOT).resolve("level.dat").toFile();
             var n=NbtIo.readCompressed(level);var data=n.getCompound("Data");
             data.put("Player",host.saveWithoutId(new CompoundTag()));n.put("Data",data);NbtIo.writeCompressed(n,level);
             book.saved(host,c);
             ok(book.pending.isEmpty(),"only host level.dat confirms a host transaction");
-            System.out.println("CHECK LAN guest SaveToFile, offline 128 receipts, host level.dat only");
+            var buyer=hero(w,202);
+            try{
+                buyer.getInventory().setItem(10,new ItemStack(Mint.coin(Wallet.SILVER),1));
+                ok(swap(buyer,book,c,keeper)==TradeStatus.OK,"host need not revisit the market to release the queue");
+                players.save(buyer);ok(book.pending.isEmpty(),"LAN checkout after verified host save");
+            }finally{w.removePlayerImmediately(buyer,net.minecraft.world.entity.Entity.RemovalReason.DISCARDED);}
+            System.out.println("CHECK LAN guest SaveToFile, offline 128 receipts, unchecked host 128 receipts via level.dat only");
         }finally{
             server.setSingleplayerProfile(prior);
             if(!guest.isRemoved())w.removePlayerImmediately(guest,net.minecraft.world.entity.Entity.RemovalReason.DISCARDED);

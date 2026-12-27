@@ -133,7 +133,9 @@ public final class ForgeCheck {
             var actor=new net.minecraftforge.common.util.FakePlayer(w,new com.mojang.authlib.GameProfile(new UUID(140,79),"LegacyHolder"));
             actor.load(net.minecraft.nbt.NbtIo.readCompressed(JournalChecks.file(actor).toFile()));
             w.addNewPlayer(actor);
-            ok(f.deposits.recover(actor)&&actor.getInventory().countItem(Items.BREAD)==0,"no v1 duplicate on recovery");
+            ok(f.deposits.recover(actor)&&actor.getInventory().countItem(Items.BREAD)==0&&
+                actor.getInventory().countItem(Items.OAK_LOG)==64&&actor.getInventory().countItem(Items.COBBLESTONE)==45&&
+                r.physical(2)==34&&r.physical(3)==0,"v1 base goods recovered once");
             f.changed();w.getDataStorage().save();f.deposits.saved(actor);
             ok(f.deposits.outstanding()==0&&!f.deposits.blocked(),"v1 settled");
             var restored=Ledger.read(f.ledger.save(new net.minecraft.nbt.CompoundTag())).sim.realms[1];

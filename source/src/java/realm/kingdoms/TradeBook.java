@@ -366,7 +366,9 @@ final class TradeBook {
         if(failed||prepared!=null||pending.isEmpty()||frozen.contains(id)||head(id)==checkpoint.getOrDefault(id,0L))return;
         var server=court.world.getServer();
         boolean host=player!=null&&BookIO.integratedHost(player);
-        if(player==null&&!BookIO.separateFile(server,id)||host&&!checked.contains(id))return;
+        // An online host may have resumed in another dimension without
+        // reopening this market. Verify the live and level.dat heads below.
+        if(player==null&&!BookIO.separateFile(server,id))return;
         Path root=server.getWorldPath(LevelResource.ROOT);
         try{
             var tag=BookIO.savedPlayer(root,id,host);

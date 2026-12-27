@@ -103,8 +103,15 @@ public final class ForgeCheck {
             var move=new Granary.Menu(1,p.getInventory(),a);
             move.clicked(54,0,ClickType.QUICK_MOVE,p);move.removed(p);
             ok(p.getInventory().countItem(Items.BREAD)==0&&a.count(1)==112,"v1 deposit");
+            move=new Granary.Menu(2,p.getInventory(),a);
+            move.clicked(9,1,ClickType.PICKUP,p);move.clicked(54,0,ClickType.PICKUP,p);
+            ok(p.getInventory().countItem(Items.BREAD)==24&&a.count(1)==88,"v1 food withdrawal");
+            move.clicked(54,0,ClickType.QUICK_MOVE,p);
+            move.clicked(1,0,ClickType.QUICK_MOVE,p);move.clicked(2,0,ClickType.QUICK_MOVE,p);move.removed(p);
+            ok(a.count(1)==112&&a.count(2)==34&&a.count(3)==0&&p.getInventory().countItem(Items.OAK_LOG)==64&&
+                p.getInventory().countItem(Items.COBBLESTONE)==45,"v1 timber and rock withdrawals");
             net.minecraft.nbt.NbtIo.writeCompressed(p.saveWithoutId(new net.minecraft.nbt.CompoundTag()),file.toFile());
-            System.out.println("CHECK 1.3.10 signed deposit of 32 into an 80-loaf principal");
+            System.out.println("CHECK 1.3.10 signed 32 into 80, withdrew and returned 24 bread, withdrew 64 timber and 45 stone");
             return;
         }
         var secure=control.warehouse.add(0,pos.east(5).asLong());
