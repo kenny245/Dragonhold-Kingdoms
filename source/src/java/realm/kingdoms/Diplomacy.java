@@ -27,13 +27,13 @@ public final class Diplomacy {
     }
     public enum Reason {
         NONE("尚无交涉"), PENDING("等待答复"), TIMEOUT("提案已过期"), CROWN("签署人更替，须重议"),
-        ACCEPTED("橙旗同意"), REFUSED("橙旗谢绝"), EXPIRED("条约期满"), BREACH("主动中断通商，双方禁运"),
+        ACCEPTED("本国同意"), REFUSED("本国谢绝"), EXPIRED("条约期满"), BREACH("主动中断通商，双方禁运"),
         CLAIM("旧领由邻国接管，引发争端"), FOOD("粮源告急"), NEAR("两地相近，商旅可通"),
         RELIABLE("此前如期履约"), MERCHANT("君主看重商利"), PEACE("同意和平终止"),
         FATIGUE("久战求和"), MERCY("君主体恤民生"), REST("双方休整"),
         DISTRUST("前约失信，暂不愿再签"), DISTANT("路远，暂难维持商路"),
         BESIEGED("边地有战事，先保库藏"), RESOLVE("争端尚新，暂不愿罢战"),
-        REGICIDE("君主遇害，兴兵问罪"), DECLARED("橙旗正式宣战"), FRONTIER("边境竞争再起");
+        REGICIDE("君主遇害，兴兵问罪"), DECLARED("本国正式宣战"), FRONTIER("边境竞争再起");
         public final String text;
         Reason(String text){this.text=text;}
         boolean refusal(){return this==REFUSED||this==DISTRUST||this==DISTANT||this==BESIEGED||this==RESOLVE;}
@@ -180,7 +180,7 @@ public final class Diplomacy {
             case DECLINE->answer(m,p,Reason.REFUSED);
             case EMBARGO->{
                 p.credit=-2;
-                change(m,p,Relation.HOSTILE,Reason.BREACH,Annals.Kind.BREACH,"橙旗违约禁运");
+                change(m,p,Relation.HOSTILE,Reason.BREACH,Annals.Kind.BREACH,m.banner(0)+"违约禁运");
             }
             default->propose(m,0,order.other,order.action,Reason.NONE);
         }

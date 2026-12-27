@@ -381,7 +381,38 @@ public final class MarketVisit {
             Accession.choose(ticket,1,0,3,0,2,2);
             next(61);
         }else if(phase==61&&ticks>240&&MC.screen==null){
-            shot("00-d-capital");server(MarketVisit::checkCrown);next(62);
+            shot("00-d-capital");server(MarketVisit::checkCrown);
+            realm.kingdoms.client.FrontierBook.reset();
+            MC.setScreen(new realm.kingdoms.client.FrontierBook());
+            key(52);key(86);next(66);
+        }else if(phase==66&&ticks>20){
+            ok(MC.screen instanceof realm.kingdoms.client.RoyalBook,"royal house");
+            var screen=MC.screen.getClass();
+            var field=screen.getDeclaredField("page");field.setAccessible(true);
+            if(field.get(MC.screen)==null)return true;
+            shot("00-e-throne");
+            var method=screen.getDeclaredMethod("mark",int.class);method.setAccessible(true);
+            realm.kingdoms.client.Compass.target=-1;
+            method.invoke(MC.screen,0);
+            ok(realm.kingdoms.client.Compass.target==9,"Goldgrain palace waypoint");
+            method.invoke(MC.screen,0);
+            MC.setScreen(new realm.kingdoms.client.Standing(null,0));next(67);
+        }else if(phase==67&&ticks>12){
+            ok(Reputation.currentBook!=null,"living court");
+            shot("00-f-standing");
+            MC.setScreen(new realm.kingdoms.client.FrontierBook());key(89);next(68);
+        }else if(phase==68&&ticks>12){
+            var screen=MC.screen.getClass();
+            var houses=screen.getDeclaredField("houses");houses.setAccessible(true);
+            var row=screen.getDeclaredField("row");row.setAccessible(true);
+            ok(((List<?>)houses.get(MC.screen)).get(row.getInt(MC.screen)).equals(3),"selected geographic works");
+            shot("00-g-yards");
+            realm.kingdoms.client.Council.openFor(0,Chronicle.current.realms[0].peers.members.get(0).identity());next(69);
+        }else if(phase==69&&ticks>14){
+            ok(MC.screen!=null&&MC.screen.getClass().getSimpleName().equals("NobleDrawer"),"court audience");
+            shot("00-h-motto");
+            info("Goldgrain waypoint=9, city works=3, standing and noble audience");
+            MC.setScreen(null);next(62);
         }else if(phase==62&&ticks>10){
             MC.level.disconnect();MC.clearLevel();again=true;
             MC.setScreen(new TitleScreen());next(63);

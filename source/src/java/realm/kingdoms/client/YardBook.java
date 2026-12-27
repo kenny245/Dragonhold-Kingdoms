@@ -20,7 +20,7 @@ final class YardBook extends AtlasCanvas {
         super("yard.title");
         parent=source;
         houses=Chronicle.current.outworks.plans.stream().map(y->y.house).distinct().sorted().toList();
-        row=Math.max(0,houses.indexOf(FrontierBook.realm));
+        row=Math.max(0,houses.indexOf(banner(FrontierBook.realm)));
     }
     @Override public void tick(){
         if(minecraft.level==null||minecraft.level.dimension()!=Level.OVERWORLD||Chronicle.current==null||Gazette.client==null)

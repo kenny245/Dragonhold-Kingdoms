@@ -266,7 +266,7 @@ public final class Regency extends PaperScreen {
         line(g,tr("due",flow.due()),21,115,262,INK);
         line(g,tr("moving",flow.moving()),21,133,262,INK);
         line(g,tr("loads",flow.loads()),21,151,262,INK);
-        if(flow.source()>=0)line(g,tr("received",AtlasNames.nation(flow.source()),flow.received()),21,169,262,SOFT);
+        if(flow.source()>=0)line(g,tr("received",AtlasNames.realm(flow.source()),flow.received()),21,169,262,SOFT);
         var m=Chronicle.current;
         if(m!=null&&Chronicle.owner){
             var r=m.realms[0];var f=r.fiscal;

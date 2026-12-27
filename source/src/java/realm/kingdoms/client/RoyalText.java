@@ -19,7 +19,7 @@ final class RoyalText {
     static String dynasty(int h,int id){return id==0?unknown():words(badge(h)+"第 "+id+" 朝",badge(h)+" dynasty "+id);}
     static String watch(int n){return words("第 "+n+" 轮","Watch "+n);}
     static String unknown(){return words("早年未有记载","Earlier history unknown");}
-    static String player(){return words("龙冠国王（你）","Dragonhold King (You)");}
+    static String player(){return realm(0)+words("君主（你）"," ruler (you)");}
     static String section(Section s){
         return switch(s){
             case THRONE->words("王座","Throne");
@@ -65,8 +65,8 @@ final class RoyalText {
                 "Ceasefire for "+Diplomacy.TRUCE+" watches. Basic shops reopen at "+TRUCE_DUTY+"% duty.");
             case DECLINE->words("婉拒这份提案，双方 "+COOLDOWN+" 轮内暂不再提此事。",
                 "Decline the offer. Neither side can propose it again for "+COOLDOWN+" watches.");
-            case EMBARGO->words("立刻撕毁通商约并交恶！两国商店禁运、守卫可能爆发冲突（禁运本身不会授权边镇反攻）。",
-                "Tear up the pact immediately! Trade stops and guards may clash (an embargo alone does not allow counterattacks).");
+            case EMBARGO->words("立即撕毁商约，停止双方贸易。禁运本身不会授权交战。",
+                "End the pact and suspend trade. An embargo alone does not authorize combat.");
             case ACCEPT->throw new IllegalArgumentException("Display the specific terms");
         };
     }
@@ -77,8 +77,8 @@ final class RoyalText {
             case PENDING->"Awaiting reply";
             case TIMEOUT->"Offer expired";
             case CROWN->"Signatory changed. Submit a new offer.";
-            case ACCEPTED->"Dragonhold agreed";
-            case REFUSED->"Dragonhold declined";
+            case ACCEPTED->realm(0)+" agreed";
+            case REFUSED->realm(0)+" declined";
             case EXPIRED->"Agreement expired";
             case BREACH->"Pact broken under an embargo";
             case DECLARED->realm(0)+" formally declared war";
@@ -102,7 +102,7 @@ final class RoyalText {
     static String result(Result r){
         return switch(r){
             case OK->words("国书已发出！","Sealed and sent!");
-            case READ_ONLY->words("只有龙冠国王本人能盖章签约","Only Dragonhold's king may sign this.");
+            case READ_ONLY->words("只有本国君主能盖章签约","Only your sovereign can sign this treaty.");
             case OUTSIDE->words("只有八大王国之间可以签订国书","Only the eight kingdoms sign treaties.");
             case STALE->words("局势刚刚变化，请重新确认条款","Things just changed — please review again.");
             case VACANCY->words("对方正在摄政过渡期，暂时签不了新约","Cannot sign while under a regency.");

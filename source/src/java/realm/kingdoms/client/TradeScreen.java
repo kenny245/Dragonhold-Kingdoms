@@ -292,7 +292,7 @@ public final class TradeScreen extends Screen {
     }
     private void header(GuiGraphics g){
         boolean chart=report.chart();
-        if(chart)icon(g,item("dragonkingdoms:route_chart"),17,17);else seal(g,report.owner(),15,11,23,29);
+        if(chart)icon(g,item("dragonkingdoms:route_chart"),17,17);else seal(g,AtlasNames.banner(report.owner()),15,11,23,29);
         String title=chart?I18n.get("item.dragonkingdoms.route_chart"):town()+"  ·  "+report.keeper();
         text(g,title,45,13,222,GOLD);
         int trade=Integer.highestOneBit(report.services()&~Goods.FACILITIES);

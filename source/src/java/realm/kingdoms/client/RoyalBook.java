@@ -126,7 +126,7 @@ public final class RoyalBook extends Screen {
     private void mark(int site){
         boolean city=site==0;
         var t=Chronicle.current.town(site);
-        int point=city?house*3:128+site;
+        int point=city?Chronicle.current.capital(house):128+site;
         if(city?Gazette.client==null||Gazette.client.find(point)==null:
             t==null||t.fallen()||t.awaitingSite()||t.stage<1){
             flash(words("当前没有可用的地点","This destination is unavailable."));return;
@@ -161,13 +161,13 @@ public final class RoyalBook extends Screen {
         if(click!=null)hits.add(new Hit(x,y,w,16,click));
     }
     private void header(GuiGraphics g){
-        line(g,words("王朝与外交 · ","Court · ")+realm(house),15,21,136,OakTheme.crestInk(house));
+        line(g,words("王朝与外交 · ","Court · ")+realm(house),15,21,136,OakTheme.crestInk(AtlasNames.banner(house)));
         for(int i=0;i<8;i++){
             int h=i,x=154+i*26;
             boolean hot=in(mx,my,x,12,24,25);
             OakTheme.card(g,x,12,24,25,h==house?OakTheme.VELLUM_SEL:hot?OakTheme.VELLUM_HOVER:OakTheme.VELLUM_CARD,
                 h==house?OakTheme.COPPER_DARK:hot?OakTheme.COPPER:OakTheme.BORDER_WARM);
-            art(g,FLAGS[h],x+4,14,16,20,32,40);
+            art(g,FLAGS[AtlasNames.banner(h)],x+4,14,16,20,32,40);
             if(hot)tip=realm(h);
             hits.add(new Hit(x,12,24,25,()->select(h,section)));
         }
@@ -187,8 +187,8 @@ public final class RoyalBook extends Screen {
         OakTheme.card(g,14,67,219,168,OakTheme.VELLUM_CARD,OakTheme.BORDER_WARM);
         OakTheme.card(g,239,67,234,168,OakTheme.VELLUM_CARD,OakTheme.BORDER_WARM);
         OakTheme.card(g,23,77,32,39,OakTheme.VELLUM_RECESS,OakTheme.BORDER_DARK);
-        art(g,FLAGS[house],25,79,28,35,32,40);
-        line(g,dynasty(house,t.dynasty()),61,81,161,OakTheme.crestInk(house));
+        art(g,FLAGS[AtlasNames.banner(house)],25,79,28,35,32,40);
+        line(g,dynasty(house,t.dynasty()),61,81,161,OakTheme.crestInk(AtlasNames.banner(house)));
         if(Chronicle.current.dead(house)){
             line(g,words("王国覆灭","Kingdom dissolved"),61,101,161,OakTheme.INK);
             line(g,watch(Chronicle.current.realms[house].extinct-1),24,123,198,OakTheme.INK_GOLD);
@@ -208,12 +208,12 @@ public final class RoyalBook extends Screen {
             words("即位于 ","Crowned ")+watch(t.start())),24,213,198,OakTheme.INK_MUTE);
         String seat=regency?words("摄政还剩 "+Math.max(0,t.until()-page.turn())+" 轮（期间暂停签约）",
             "Regency · "+Math.max(0,t.until()-page.turn())+" watches left"):
-            words("签约人：","Signatory: ")+(house==0?words("龙冠国王（你）","Dragonhold King (You)"):holder);
+            words("签约人：","Signatory: ")+holder;
         line(g,seat,251,80,210,OakTheme.INK_GOLD);
         String heir=t.heir().isEmpty()?words("尚未指定","Undesignated"):t.heir();
         line(g,words("继承人：","Heir: ")+heir,251,99,210,OakTheme.INK);
         String fact;
-        if(house==0)fact=words("龙冠王位永归你所有，战死重生也不会易主。","Your crown is yours forever, even after death.");
+        if(house==0)fact=words("王位永归你所有，战死重生也不会易主。","Your crown is yours forever, even after death.");
         else if(regency)fact=words("第 "+t.until()+" 轮重选新君。","Next election at watch "+t.until()+".");
         else if(!t.heir().isEmpty())fact=words("优先由指定继承人继位。当前忠诚 "+t.loyalty()+"（低于 30 或抗命则作废）。",
             "Designated heir takes priority. Loyalty "+t.loyalty()+" (void if below 30 or defiant).");
@@ -269,7 +269,7 @@ public final class RoyalBook extends Screen {
         line(g,realm(house)+" × "+realm(partner)+"   "+state,177,76,286,OakTheme.INK_GOLD);
         paragraph(g,effect(link.relation()),177,92,286,24,link.relation()==Relation.HOSTILE?OakTheme.INK_CRIMSON:OakTheme.INK);
         String who=!page.owner()?result(Result.READ_ONLY):orange?
-            words("可由龙冠王印直接签署","Signed under your Dragonhold seal"):words("只读（他国之间的外交）","Read only (foreign diplomacy)");
+            words("可用本国王印直接签署","Sign with your royal seal"):words("只读（他国之间的外交）","Read only (foreign diplomacy)");
         if(t.letter()!=null){
             var letter=t.letter();
             line(g,realm(letter.from())+" · "+action(letter.term())+words(" · 截止 "," · Reply by ")+
@@ -339,7 +339,7 @@ public final class RoyalBook extends Screen {
         for(int i=0;i<n;i++){
             int y=89+i*24;
             boolean hot=in(mx,my,14,y,459,22);
-            OakTheme.row(g,14,y,459,22,row==i,hot,i%2==1,OakTheme.crestInk(house));
+            OakTheme.row(g,14,y,459,22,row==i,hot,i%2==1,OakTheme.crestInk(AtlasNames.banner(house)));
             String first,detail;int site;
             if(section==Section.REIGNS){
                 var r=h.rulers().get(i);

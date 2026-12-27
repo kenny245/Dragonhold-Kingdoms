@@ -225,7 +225,7 @@ final class Frontier {
         }
         send(p);
     }
-    static final String NO_LAND="橙旗"+Launch.NO_SITE.label+"。旧地不补建，原有聚落照常运作。可另建默认世界。";
+    static final String NO_LAND="本国"+Launch.NO_SITE.label+"。旧地不补建，原有聚落照常运作。可另建默认世界。";
     boolean exhausted(){
         return !geo.scouting&&sim.realms[0].launches==0&&geo.seek(sim,0,0,ledger::reserved)==null;
     }

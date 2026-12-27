@@ -39,7 +39,8 @@ final class Labour {
                    !Watch.loaded(w,from,10)||!Watch.loaded(w,to,8)||Watch.nearDragon(w,from,18))continue;
                 var u=Human.create(w);if(u==null)return;
                 u.hire(0,Human.PORTER,0,from);u.work(to,"携带行李离乡",false);
-                u.setCustomName(net.minecraft.network.chat.Component.literal("离乡的橙旗居民"));
+                u.setCustomName(net.minecraft.network.chat.Component.translatable("dragonkingdoms.frontier.emigrant",
+                    net.minecraft.network.chat.Component.translatable("dragonkingdoms.atlas.realm."+f.sim.original(0))));
                 if(w.addFreshEntity(u))gang.put(-1,u);
                 return;
             }

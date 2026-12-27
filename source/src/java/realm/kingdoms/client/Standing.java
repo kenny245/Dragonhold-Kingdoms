@@ -46,7 +46,7 @@ public final class Standing extends Screen {
     private void seal(GuiGraphics g,int index,int x,int y,int w,int h){
         RenderSystem.enableBlend();RenderSystem.defaultBlendFunc();RenderSystem.setShaderColor(1,1,1,1);
         RenderSystem.setShader(GameRenderer::getPositionTexShader);
-        g.blit(SEALS[index],x,y,w,h,0,0,32,40,32,40);RenderSystem.disableBlend();
+        g.blit(SEALS[AtlasNames.banner(index)],x,y,w,h,0,0,32,40,32,40);RenderSystem.disableBlend();
     }
     private static int color(Reputation.Row r){return r.revolt()||r.debt()>0||r.score()<0?RED:r.score()>=10||r.rankCode()==StatusNote.Rank.SOVEREIGN?TEAL:OakTheme.INK_SOFT;}
     private static String rank(Reputation.Row r){return StatusNote.rank(r.rankCode(),RoyalText.english());}

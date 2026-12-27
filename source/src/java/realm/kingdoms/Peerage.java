@@ -216,7 +216,7 @@ public final class Peerage {
         }
     }
     public String sovereign(int house){
-        if(house==Crown.HOME)return "龙冠国王";
+        if(house==Crown.HOME)return "本国君主";
         if(ruler!=0)return find(ruler).name();
         return line.regent==0?"王室摄政":find(line.regent).name()+"摄政";
     }

@@ -57,7 +57,7 @@ print('PASS market points, caravan roles and codex version in both languages')
 # Crown GUI: dynamic translation keys must agree in names and placeholders.
 locales=[json.loads((ROOT/'src/resources/assets/dragonkingdoms/lang'/(loc+'.json')).read_text(encoding='utf8'))
          for loc in ('zh_cn','en_us')]
-prefixes=tuple('dragonkingdoms.'+p for p in ('founding.','rule.','founded','status.','border.','siege.','forces.','aerie.','war_alarm.','army.kind.STANDARD','frontier.news','codex.c1.','codex.c5.'))
+prefixes=tuple('dragonkingdoms.'+p for p in ('founding.','rule.','founded','atlas.motto.','frontier.emigrant','status.','border.','siege.','forces.','aerie.','war_alarm.','army.kind.STANDARD','frontier.news','codex.c1.','codex.c5.'))
 keys=[{k for k in loc if k.startswith(prefixes)} for loc in locales]
 for locale in locales:
     for k in ('entity.dragonkingdoms.dragon_knight','entity.dragonkingdoms.guardian_dragon'):
@@ -78,3 +78,22 @@ for code in codes:
     if code.startswith(('FOUND_','CONTROL_','ALARM_','BANNER_','RIDER_')):
         assert 'dragonkingdoms.status.'+code.lower() in keys[0],code
 print('PASS rule names and bilingual crown messages:',len(keys[0]))
+
+crowns=json.loads((ROOT/'src/resources/realm/kingdoms/crowns.json').read_text(encoding='utf8'))
+for i in range(8):
+    key=f'dragonkingdoms.atlas.motto.{i}'
+    assert locales[0][key]==crowns[i]['motto'] and locales[1][key].strip(),key
+# A holder is logical, but a trade source and a surveyed yard are already
+# physical. Flipping both a route and its crest sends the map to the wrong seat.
+for page,need in {
+    'RoyalBook':['Chronicle.current.capital(house)','FLAGS[AtlasNames.banner(h)]','FLAGS[AtlasNames.banner(house)]'],
+    'NobleDrawer':['"motto."+AtlasNames.banner(house)','FLAGS[AtlasNames.banner(house)]'],
+    'Standing':['SEALS[AtlasNames.banner(index)]'],
+    'TradeScreen':['seal(g,AtlasNames.banner(report.owner())','AtlasNames.capital(r.house())'],
+    'Regency':['AtlasNames.realm(flow.source())'],
+    'YardBook':['houses.indexOf(banner(FrontierBook.realm))'],
+}.items():
+    content=(client/(page+'.java')).read_text(encoding='utf8')
+    for fragment in need:assert fragment in content,(page,fragment)
+assert 'Dragonhold King (You)' not in (client/'RoyalBook.java').read_text('utf8')
+print('PASS diplomatic offices, sovereign arms, localized mottos and geographic routes')

@@ -1045,7 +1045,7 @@ public final class Expanse {
         if(charter==on||on&&!accepts())return;
         charter=on;
         if(on&&realms[0].launches==0)realms[0].next=turn;
-        note(0,-1,0,null,on?"橙冠获准派遣开拓队":"橙冠暂停新派遣，旧镇照常运作");
+        note(0,-1,0,null,banner(0)+(on?"获准派遣开拓队":"暂停新派遣，旧镇照常运作"));
     }
     /** A charter controls departures, never the existence of a settlement. */
     public boolean active(int house){

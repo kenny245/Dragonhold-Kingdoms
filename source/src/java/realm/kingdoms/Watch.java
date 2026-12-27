@@ -498,7 +498,7 @@ public final class Watch {
             w.frontier.send(p);
         }
         w.frontier.announce(w.frontier.exhausted()?Frontier.NO_LAND:
-            "已接入。七国自动拓境，橙旗需由主人在图志 → Tab 签发。原有建筑和旧地保留。");
+            "已接入。七国自动拓境，本国需由君主在图志 → Tab 签发。原有建筑和旧地保留。");
         if(!ledger.occupied.isEmpty())w.frontier.announce("已避开旧区块及无法核实的区域，共 "+ledger.occupied.cardinality()+
             " 个地块。仅在图内新地选址。若全图已探索，可另建世界。");
     }
