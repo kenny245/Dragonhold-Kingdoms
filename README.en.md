@@ -1,12 +1,12 @@
-# Dragonhold Kingdoms · Markets of the Seven Kingdoms
+# Dragonhold Kingdoms · Crowns and Dragon Knights
 
-[简体中文](README.md) · English · [Get 1.4.0](https://github.com/kenny245/Dragonhold-Kingdoms/releases/tag/v1.4.0) · [SHA-256](https://github.com/kenny245/Dragonhold-Kingdoms/blob/v1.4.0/SHA256SUMS) · [Docs](docs/README.md) · [Report an issue](https://github.com/kenny245/Dragonhold-Kingdoms/issues) · [MIT + NO CLAUDE · MITNC-1.0](LICENSE)
+[简体中文](README.md) · English · [Get 1.5.0](https://github.com/kenny245/Dragonhold-Kingdoms/releases/tag/v1.5.0) · [SHA-256](https://github.com/kenny245/Dragonhold-Kingdoms/blob/v1.5.0/SHA256SUMS) · [Docs](docs/README.md) · [Report an issue](https://github.com/kenny245/Dragonhold-Kingdoms/issues) · [MIT + NO CLAUDE · MITNC-1.0](LICENSE)
 
-**1.4.0 · Forge 1.20.1**　Meet the vendors by the well, follow a caravan and see what the next town needs. The pack includes Farmer's Delight, Dragonhold castle and 14 new market districts.
+**1.5.0 · Forge 1.20.1**　Build your own seat in the wilderness or take the throne in a surveyed capital. Choose a government and, with Ice and Fire, a starting egg. Press **N** in the atlas for borders and controlled land, or **H** in Military for the unit guide. When the bells ring, lead your troops to the market standard.
 
-This branch maintains 1.3.10 for 1.18.2. For 1.4.0 development, see [forge-1.20.1](https://github.com/kenny245/Dragonhold-Kingdoms/tree/forge-1.20.1) · [1.3.10 SHA-256](SHA256SUMS)
+[Coronation and government](https://github.com/kenny245/Dragonhold-Kingdoms/blob/v1.5.0/docs/dev/ACCESSION-1.5.0.md) · [Territory and camps](https://github.com/kenny245/Dragonhold-Kingdoms/blob/v1.5.0/docs/dev/DOMINION-1.5.0.md) · [Armed forces and standards](https://github.com/kenny245/Dragonhold-Kingdoms/blob/v1.5.0/docs/dev/WAR-1.5.0.md) · [Release notes](https://github.com/kenny245/Dragonhold-Kingdoms/blob/v1.5.0/docs/releases/RELEASE-1.5.0.md)
 
-[Trade](https://github.com/kenny245/Dragonhold-Kingdoms/blob/v1.4.0/docs/dev/MARKETS-1.4.0.md) · [Market squares](https://github.com/kenny245/Dragonhold-Kingdoms/blob/v1.4.0/docs/dev/BOROUGHS-1.4.0.md) · [Caravans and routines](https://github.com/kenny245/Dragonhold-Kingdoms/blob/v1.4.0/docs/dev/MARKET-LIFE-1.4.0.md) · [Release notes](https://github.com/kenny245/Dragonhold-Kingdoms/blob/v1.4.0/docs/releases/RELEASE-1.4.0.md)
+This branch maintains 1.3.10 for 1.18.2. For 1.5.0 see [forge-1.20.1](https://github.com/kenny245/Dragonhold-Kingdoms/tree/forge-1.20.1) · [1.3.10 SHA-256](SHA256SUMS)
 
 **Where does the smith go after you sell him iron?**
 
@@ -22,16 +22,19 @@ Read your current controls in the [Dragonhold Codex](images/codex-132-en.png). P
 
 | Minecraft Java | Forge tested | Mod | Source |
 | --- | --- | --- | --- |
-| 1.20.1 | 47.4.23 | [Get JAR · 1.4.0](https://github.com/kenny245/Dragonhold-Kingdoms/releases/download/v1.4.0/DragonholdKingdoms-1.4.0-forge-1.20.1.jar) | [v1.4.0](https://github.com/kenny245/Dragonhold-Kingdoms/tree/v1.4.0/source) |
+| 1.20.1 | 47.4.23 | [Get JAR · 1.5.0](https://github.com/kenny245/Dragonhold-Kingdoms/releases/download/v1.5.0/DragonholdKingdoms-1.5.0-forge-1.20.1.jar) | [v1.5.0](https://github.com/kenny245/Dragonhold-Kingdoms/tree/v1.5.0/source) |
 | 1.18.2 | 40.3.12 | [Get JAR · 1.3.10](https://github.com/kenny245/Dragonhold-Kingdoms/releases/download/v1.3.10/DragonholdKingdoms-1.3.10-forge-1.18.2.jar) | [v1.3.10](https://github.com/kenny245/Dragonhold-Kingdoms/tree/v1.3.10/source) |
 
-**[Full HMCL pack · 1.4.0](https://github.com/kenny245/Dragonhold-Kingdoms/releases/download/v1.4.0/Dragonhold-Kingdoms-1.4.0-MC1.20.1-HMCL.zip)**　Import as a new instance. Allocate 6 GiB and select **龙冠堡 · 七国市集 1.4.0** in Singleplayer. The pack includes Farmer's Delight 1.3.4, Triune Wyverns MC 2.1.0 and Amber Tide. Press **I** to toggle shaders.
+**[Full HMCL pack · 1.5.0](https://github.com/kenny245/Dragonhold-Kingdoms/releases/download/v1.5.0/Dragonhold-Kingdoms-1.5.0-MC1.20.1-HMCL.zip)**　Import as a new instance. Use Java 17 and allocate 6 GiB. Includes Ice and Fire, Farmer’s Delight 1.3.4, Triune Wyverns MC 2.1.0 and Amber Tide shaders.
 
-**Standalone installation**　Use Java 17 and put the matching JAR in the instance’s `mods` folder. Farmer's Delight is optional for 1.4.0. A fresh default Overworld with structures enabled includes the new markets. Try seed `-5377699103830758403`. The custom castle and its original residents require the included map.
+- **Choose a realm and an egg**　Create a default Overworld with structures enabled. Try seed `-5377699103830758403`.
+- **Start in Dragonhold**　Open **龙冠堡 · 王旗与龙骑 1.5.0** for the castle, original residents and 14 markets. This map keeps its original kingdom, skips coronation and grants no new egg.
 
-**Upgrading a 1.3.x world**　Stop the game or server. Back up the entire world, configuration and mods. Replace the JAR on both sides, keeping the same Minecraft version. Converted worlds need no further migration. Existing layouts and work orders stay in place. Keep all ledger and `.page` files. To roll back, restore the full backup.
+**Standalone installation**　Use Java 17 and put the matching JAR in the instance’s `mods` folder. Ice and Fire and Farmer’s Delight are both optional for 1.5.0.
 
-**Older worlds**　Run the [legacy converter](https://github.com/kenny245/Dragonhold-Kingdoms/releases/download/v1.4.0/DragonholdKingdoms-1.4.0-world-upgrade.zip) on a closed copy. It only converts documented residents and preserves the Minecraft version. [Migration and rollback](docs/guides/P5-13-HISTORY.md)
+**Existing 1.20.1 worlds on 1.3.x or 1.4.0**　Stop the game or server, back up the entire world, configuration and mods, then replace the old JAR on both sides. Existing worlds skip coronation and require no reset. Keep player data, ledgers and all `.page` files together. Restore the full backup to roll back.
+
+**Older worlds**　Run the [legacy converter](https://github.com/kenny245/Dragonhold-Kingdoms/releases/download/v1.5.0/DragonholdKingdoms-1.5.0-world-upgrade.zip) on a closed copy. It only converts documented residents and preserves the Minecraft version. [Migration and rollback](docs/guides/P5-13-HISTORY.md)
 
 ## Follow a harvest
 
@@ -57,7 +60,7 @@ Guards defend civilians, remember witnessed losses and help the wounded retreat.
 
 **Scope** · Designed primarily for single-player. Remote farming covers verified, reachable, irrigated open-air wheat, carrots, potatoes and beetroot on the same level. Timber and stone depend on labor, reserves and deliveries. Delegation may temporarily load a single work site and nearby chunks. Demolition still requires a visit. Long journeys use finite freight capacity and cargo records. Network, dimension and third-party mod combinations have limited coverage.
 
-[First day](docs/guides/P5-PLAY.md#english-quick-start) · [Commerce](docs/guides/P5-COMMERCE.md) · [Remote farms](docs/guides/P5-RETURN.md) · [Army](docs/guides/P5-ARMY.md) · [Build](source/README.md) · [Release checks](https://github.com/kenny245/Dragonhold-Kingdoms/blob/v1.4.0/docs/releases/RELEASE-1.4.0.md)
+[First day](docs/guides/P5-PLAY.md#english-quick-start) · [Commerce](docs/guides/P5-COMMERCE.md) · [Remote farms](docs/guides/P5-RETURN.md) · [Army](docs/guides/P5-ARMY.md) · [Build](source/README.md) · [Release checks](https://github.com/kenny245/Dragonhold-Kingdoms/blob/v1.5.0/docs/releases/RELEASE-1.5.0.md)
 
 ## More to explore
 
@@ -135,7 +138,7 @@ A visit to a fief and a second request for more time. The isolated client tests 
 
 **The mod source, tests, original textures, building plans, terrain inputs and generators are available under the [MITNC-1.0 license](LICENSE).** [Build from source](source/README.md) · [Checkpoint and test records](docs/releases/CHECKPOINTS.md)
 
-Use 1.4.0 for 1.20.1 or 1.3.10 for 1.18.2. Earlier source tags remain available for reference. Minecraft, Forge and third-party works retain their own licenses.
+Use 1.5.0 for 1.20.1 or 1.3.10 for 1.18.2. Earlier source tags remain available for reference. Minecraft, Forge and third-party works retain their own licenses.
 
 Issues and pull requests are welcome. Include the version, steps from a known starting state, expected result and actual result. Please leave out account information, private configuration and personal worlds.
 
