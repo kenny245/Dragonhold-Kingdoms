@@ -52,7 +52,8 @@ final class MarketSupply {
         // consignment under the original contract before reporting another sale.
         for(var visit:book.network.visits.values()){
             var trip=visit.trip;
-            if(visit.returning||book.network.towns.get(trip.to).owner==trip.buyer)continue;
+            var destination=map.sites.get(trip.to);
+            if(visit.returning||trip.health>0&&destination!=null&&destination.house()==trip.buyer)continue;
             var id=book.network.towns.get(trip.from).merchant;
             if(!disputed(book,id,stock.traders.get(id)))book.network.close(stock,visit,book.clock);
         }

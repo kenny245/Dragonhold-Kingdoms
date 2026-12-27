@@ -141,7 +141,6 @@ final class RegionalMarkets {
                 !permitted(c,source,destination)||!Delight.active(w.product()))&&
                 !MarketSupply.disputed(b,source.merchant,stock.traders.get(source.merchant))){
                 net.close(stock,v,turn);
-                if(w.health==0)source.merchant=null;
             }
             if(v.returning&&turn>=v.home)net.returnHome(stock,v);
         }

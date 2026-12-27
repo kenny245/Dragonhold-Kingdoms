@@ -94,8 +94,41 @@ final class TitleTradeChecks {
         stock.put(source,depot,26,10,"wool");stock.put(source,depot,19,1,"iron");
         ok(MarketWorks.improve(f,place,4,6,work)&&!MarketWorks.improve(f,place,4,6,work)&&
             source.wood==timber-1&&source.grain==bread-1&&depot.raw(26)==0&&depot.raw(19)==0,"civil funds paid once");
+        missingHost(c,book,true);missingHost(c,book,false);
         System.out.println("CHECK inherited works use restricted grain and wood once and require real wool and iron");
         System.out.println("CHECK four shop licences before clock advance, prepaid return, actual desks, unopened tenants, recapture, stale quote and embargo");
+    }
+    private static void missingHost(Court court,TradeBook book,boolean dead){
+        var sim=court.watch.frontier.sim;
+        var field=new Expanse.Town(5,true);field.id=sim.towns.size()+1;
+        field.stage=field.made=4;field.surveyed=true;field.x=1500+256*field.id;field.z=500;field.name="Test post";
+        sim.towns.add(field);court.map.refresh();
+        var net=book.network;var stock=book.stock;
+        var a=net.admit(stock,dead?21:22,7,7,1600,400,MarketGoods.Industry.MINING,10);
+        var b=net.admit(stock,Justice.FRONTIER+field.id,5,5,field.x,field.z,MarketGoods.Industry.FISHERY_RIVER,10);
+        var item=MarketGoods.BY_ITEM.get("gold_ingot");var seller=stock.shops.get(a.site);var buyer=stock.shops.get(b.site);
+        seller.goods.put(item.item(),20);int total=buyer.count(item.item())+20;
+        long coins=copper(book);
+        var route=new TradeNetwork.Route(a,b,item,1,5,0,1,a.distance(b));
+        var trip=net.depart(stock,route,book.clock);ok(trip!=null,"dispatch to a frontier town");
+        book.clock=trip.due;ok(net.advance(stock,trip,book.clock,true),"arrival");
+        net.present(stock,trip,book.clock);
+        var visit=net.visits.get(a.site);var original=a.merchant;
+        ok(visit!=null&&!visit.returning&&original!=null,"arrived");
+        // State left by Caravans.casualty when a sale was still disputed.
+        if(dead)trip.health=0;
+        field.occupier=dead?4:-1;
+        ok(court.map.refresh()&&visit.returning&&(!dead||a.merchant==null),"visitor stranded after title change dead="+dead);
+        ok(copper(book)==coins&&seller.count(item.item())+buyer.count(item.item())==total,"one return of stock and money");
+        var copy=new TradeBook(court.world);
+        ok(!copy.failed&&copy.network.visits.get(a.site).returning&&
+            (!dead||copy.network.towns.get(a.site).merchant==null),"pending return survives restart");
+        book.clock=visit.home;net.returnHome(stock,visit);
+        if(dead){
+            var repeat=net.depart(stock,route,book.clock);
+            ok(repeat!=null&&a.merchant!=null&&!original.equals(a.merchant),"replace the dead factor");
+        }
+        System.out.println("CHECK title closure, dead factor="+dead+" abandoned="+!dead+", stock and coins retained");
     }
     private static void checkOwners(TradeBook book,List<Human> keepers,int owner){
         var town=book.network.towns.get(4);

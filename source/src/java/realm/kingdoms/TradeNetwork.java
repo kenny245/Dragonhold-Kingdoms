@@ -96,11 +96,17 @@ final class TradeNetwork {
         var buyer=stock.shops.get(w.to);
         shop.goods.forEach((item,n)->buyer.goods.merge(item,n,Math::addExact));
         shop.goods.clear();buyer.cash=Math.addExact(buyer.cash,shop.cash);shop.cash=0;
+        // Death can precede the resolution of a disputed sale. Keep the
+        // original keeper through settlement, then free its recruitment slot.
+        if(w.health==0)town.merchant=null;
         v.until=turn;v.home=turn+(w.due-w.start);
         v.returning=true;stock.changed();
     }
     void returnHome(Stockroom stock,Visit v){
-        if(v.returning&&visits.remove(v.trip.from,v))stock.changed();
+        if(!v.returning||!visits.remove(v.trip.from,v))return;
+        // Earlier saves can already be on their way home with a dead factor.
+        if(v.trip.health==0)towns.get(v.trip.from).merchant=null;
+        stock.changed();
     }
     void wreck(Stockroom stock,Wagon w){
         if(!wagons.remove(w))return;
