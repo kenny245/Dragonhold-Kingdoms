@@ -26,7 +26,7 @@ public final class ForgeCheck {
             var batch=List.of(new GameTestBatch("regression",List.of(new TestFunction("regression","markets","empty",1200,0L,true,h->h.succeed())),null,null));
             var server=GameTestServer.create(Thread.currentThread(),access,packs,batch,new BlockPos(0,6,0));
             ok(server.initServer(),"GameTestServer init");
-            if("crownAuthority".equals(System.getProperty("check.phase")))AuthorityChecks.run(server.overworld());
+            if("crownAuthority".equals(System.getProperty("check.phase")))AuthorityChecks.run(server.overworld(),access.createPlayerStorage());
             else test(server.overworld(),Boolean.getBoolean("check.ice"));
             server.stopServer();
             System.out.println("CHECK FINISHED");

@@ -106,9 +106,17 @@ def test(delight=None,old=None,prior=None,baseline=None,layouts=False,release=No
             upgraded=work/'inherited';shutil.copytree(estate,upgraded)
             launch('estateUpgrade',upgraded)
             launch('estateReopen',upgraded)
-            cut=work/'interrupted';shutil.copytree(estate,cut)
+            # A partial backup must remain recoverable even after an attempted autosave.
+            journal='dragonkingdoms_depot.dat'
+            cut=work/'interrupted'
+            shutil.copytree(estate,cut,ignore=shutil.ignore_patterns(journal))
             data=cut/'court/data'
-            shutil.copyfile(data/'before-last-deposit.dat',data/'dragonkingdoms_frontier.dat')
+            frontier=data/'dragonkingdoms_frontier.dat'
+            shutil.copyfile(data/'before-last-deposit.dat',frontier)
+            before=digest(frontier)
+            launch('estateMissing',cut)
+            assert digest(frontier)==before and not (data/journal).exists()
+            shutil.copyfile(estate/'court/data'/journal,data/journal)
             launch('estateCut',cut)
         if upgrades_only:
             assert upgrades and not layouts,'Supply at least one historical writer'

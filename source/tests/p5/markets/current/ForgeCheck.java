@@ -88,6 +88,17 @@ public final class ForgeCheck {
         var original=Files.readAllBytes(file);
         var ctor=Watch.class.getDeclaredConstructor(ServerLevel.class);ctor.setAccessible(true);
         var watch=ctor.newInstance(w);set(null,"live",watch);
+        if(phase.equals("estateMissing")){
+            var data=Ledger.get(w);
+            if(watch.opening==Opening.ACTIVE){
+                ok(watch.frontier==null&&watch.court==null&&watch.unavailable.contains("dragonkingdoms_depot.dat"),"pause incomplete backup");
+            }else ok(new Frontier(watch,w,data).deposits.stopped(),"test world refuses a missing journal");
+            ok(data.oldDepots==26&&!data.sim.realms[1].warehouse.inherited,"defer title changes");
+            data.setDirty();w.getDataStorage().save();
+            ok(Arrays.equals(original,Files.readAllBytes(file)),"autosave preserves original");
+            System.out.println("CHECK estateMissing paused before handover, old ledger byte-identical after autosave");
+            return;
+        }
         if(watch.frontier==null)watch.frontier=new Frontier(watch,w);
         var f=watch.frontier;var m=f.sim;var r=m.realms[1];
         boolean reopen=phase.equals("estateReopen");

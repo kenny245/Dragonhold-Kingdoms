@@ -9,18 +9,19 @@ import net.minecraft.world.inventory.ClickType;
 import net.minecraft.world.item.*;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.storage.LevelResource;
+import net.minecraft.world.level.storage.PlayerDataStorage;
 import net.minecraftforge.common.util.FakePlayer;
 import static realm.kingdoms.ForgeCheck.ok;
 
 /** Only the headless GameTestServer changes roles. Production data and receipt paths are real. */
 final class AuthorityChecks {
-    static void run(ServerLevel w)throws Exception{
+    static void run(ServerLevel w,PlayerDataStorage players)throws Exception{
         var host=new FakePlayer(w,new com.mojang.authlib.GameProfile(new UUID(45,781),"CourtGuest"));
         ok(BookIO.integratedHost(host)&&Court.owner(host),"integrated fixture");
         try{
             jurisdiction(w,host);
             System.setProperty("check.dedicated","true");
-            dedicated(w);
+            dedicated(w,players);
         }finally{
             System.clearProperty("check.dedicated");
             Accession.clear();
@@ -80,7 +81,7 @@ final class AuthorityChecks {
             w.getServer().setDifficulty(difficulty,true);rule.set(before,w.getServer());
         }
     }
-    private static void dedicated(ServerLevel w)throws Exception{
+    private static void dedicated(ServerLevel w,PlayerDataStorage players)throws Exception{
         var ctor=Watch.class.getDeclaredConstructor(ServerLevel.class);ctor.setAccessible(true);
         var watch=ctor.newInstance(w);set(null,"live",watch);set(watch,"marked",true);
         if(watch.frontier==null)set(watch,"frontier",new Frontier(watch,w));
@@ -105,7 +106,16 @@ final class AuthorityChecks {
             menu.clicked(54,0,ClickType.QUICK_MOVE,x);menu.removed(x);
             ok(x.getInventory().countItem(Items.IRON_INGOT)==0,"not deposited");
             x.getInventory().setItem(10,new ItemStack(Mint.coin(Wallet.SILVER),1));
-            save(x);
+            // Save an in-progress, balanced inventory rearrangement through the
+            // real Forge player writer. SaveToFile must pin both players' layouts.
+            x.getInventory().setItem(12,new ItemStack(Items.PUMPKIN,5));
+            var before=DepotJournal.snapshot(x,ItemStack.EMPTY);
+            x.getInventory().setItem(11,x.getInventory().removeItemNoUpdate(12));
+            f.deposits.moved(x,before,ItemStack.EMPTY);
+            ok(f.deposits.link(x).getList("Moves",Tag.TAG_INT_ARRAY).size()==1,"pending layout");
+            players.save(x);
+            var layouts=f.deposits.link(x).getList("Moves",Tag.TAG_INT_ARRAY);
+            ok(layouts.size()==2&&Arrays.equals(layouts.getIntArray(1),DepotJournal.snapshot(x,ItemStack.EMPTY)),"saved layout");
         }
         f.changed();w.getDataStorage().save();
         var root=w.getServer().getWorldPath(LevelResource.ROOT);
@@ -129,19 +139,19 @@ final class AuthorityChecks {
         for(int i=0;i<128;i++){
             var status=swap(p,book,c,keeper);
             ok(status==TradeStatus.OK,"exchange failed at "+i+" "+status);
-            if((i+1)%16==0){save(p);book.saved(p,c);f.deposits.saved(p);}
+            if((i+1)%16==0){players.save(p);book.saved(p,c);f.deposits.saved(p);}
         }
-        save(guest);book.saved(guest,c);
+        players.save(guest);book.saved(guest,c);
         ok(book.pending.isEmpty()&&book.marker(p)==128,"eight durable checkpoints");
         ok(swap(p,book,c,keeper)==TradeStatus.OK&&swap(guest,book,c,keeper)==TradeStatus.OK,"no cross-player blockage");
         for(var actor:List.of(p,guest)){
-            save(actor);book.saved(actor,c);
+            players.save(actor);book.saved(actor,c);
             book.leave(actor.getUUID());actor.load(NbtIo.readCompressed(file(actor).toFile()));
             ok(book.recover(actor,c)==TradeStatus.OK&&new Tray(actor).total()==100,"restart purse");
             w.removePlayerImmediately(actor,net.minecraft.world.entity.Entity.RemovalReason.DISCARDED);
         }
         ok(book.pending.isEmpty()&&f.deposits.outstanding()==0&&a.count(19)==15,"no duplicate");
-        System.out.println("CHECK dedicated sovereign and guest: 130 exchanges, private marker, 15 iron released, clean reload");
+        System.out.println("CHECK dedicated sovereign and guest: 130 exchanges, SaveToFile layouts, private marker, 15 iron released, clean reload");
     }
     static void set(Object obj,String name,Object value)throws Exception{
         var f=Watch.class.getDeclaredField(name);f.setAccessible(true);f.set(obj,value);
@@ -151,10 +161,6 @@ final class AuthorityChecks {
         p.moveTo(4.5,64,6.5,0,0);w.addNewPlayer(p);return p;
     }
     static Path file(ServerPlayer p){return p.getServer().getWorldPath(LevelResource.ROOT).resolve("playerdata").resolve(p.getUUID()+".dat");}
-    static void save(ServerPlayer p)throws Exception{
-        Files.createDirectories(file(p).getParent());
-        NbtIo.writeCompressed(p.saveWithoutId(new CompoundTag()),file(p).toFile());
-    }
     static TradeStatus swap(ServerPlayer p,TradeBook book,Court c,UUID keeper){
         var line=Goods.get(0,p.getInventory().countItem(Mint.coin(Wallet.SILVER))==1?"split_silver":"mint_silver");
         var offer=book.stock.quote(0,1,keeper,0,line,0,false,0);
