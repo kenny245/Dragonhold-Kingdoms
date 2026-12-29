@@ -41,9 +41,9 @@ The output is `.build/DragonholdKingdoms-1.6.0-forge-1.20.1.jar`. The root check
 
 After changing fixed settlement fields, regenerate `crop_tiles.json` with `python -B art/streetmaps.py --crop-index`. The city checks compare it with the packed plans. Production still requires live crops and farmland or a valid saved survey.
 
-普通回归不需要个人存档或旧版 JAR。拓境账本 32、司法账本 2、商业账本 9。拓境志协议 24，大陆图志协议 8，商铺通道 11、声望通道 7、王廷通道 4、对话通道 4、营建通道 8、民政通道 6、军务通道 6，私人交接账本写入第 2 版并兼容读取第 1 版。
+普通回归不需要个人存档或旧版 JAR。拓境账本 32、司法账本 2、商业账本 9。拓境志协议 24，大陆图志协议 8，商铺通道 12、声望通道 7、王廷通道 4、对话通道 4、营建通道 8、民政通道 6、军务通道 6，私人交接账本写入第 3 版并兼容读取第 1、2 版。
 
-The regular suite needs no old binaries or player saves. 1.6.0 uses frontier ledger 32, justice ledger 2, commercial ledger 9, frontier protocol 24, map protocol 8, shop protocol 11, accord protocol 7, royal protocol 4, parley protocol 4, build protocol 8, civic protocol 6 and military protocol 6. The handover journal reads editions 1 and 2 and writes edition 2. Match the client and server builds.
+The regular suite needs no old binaries or player saves. 1.6.0 uses frontier ledger 32, justice ledger 2, commercial ledger 9, frontier protocol 24, map protocol 8, shop protocol 12, accord protocol 7, royal protocol 4, parley protocol 4, build protocol 8, civic protocol 6 and military protocol 6. The handover journal reads editions 1, 2 and 3 and writes edition 3. Match the client and server builds.
 
 ```powershell
 python -B tests/links.py

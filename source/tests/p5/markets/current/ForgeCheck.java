@@ -268,6 +268,9 @@ public final class ForgeCheck {
         ok(counter!=null,"licensed keeper");
         var market=Commerce.market(w);
         player.getInventory().setItem(10,new ItemStack(Mint.coin(Wallet.SILVER),5));
+        var rev=market.book.stock.revision();
+        ok(Counters.stock(watch,player,counter)==ShopGuide.Stock.UNKNOWN&&market.book.stock.revision()==rev&&
+            !market.book.stock.traders.containsKey(seller.getUUID())&&market.session(player)==null,"read cannot admit a seller");
         var result=market.openResident(player,seller.blockPosition(),counter);
         ok(result.view()!=null,"open shop "+result.status());
         var view=result.view();
@@ -288,6 +291,7 @@ public final class ForgeCheck {
             keeper.cash==purse+row.unit()-row.tax()-offer.unit(),"sale settled "+sale.status());
         ok(!new TradeBook(w).failed,"reopen live bid and receipt");
         System.out.println("CHECK keeper buy/sell, inventory, tax, replay token and archive");
+        GuideChecks.run(watch,market,player,counter,fd);
         BoroughChecks.verify(watch,w,fd);
         MarketSeason.run(watch);
     }

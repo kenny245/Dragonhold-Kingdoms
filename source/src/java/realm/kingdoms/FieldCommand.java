@@ -471,7 +471,7 @@ final class FieldCommand {
         return g.resolve(person.traits().courage,person.traits().duty,f.watch.court.loyalty(),
             trust(person,issuer),b.shock,b.stress,b.pain,f.sim.realms[0].government);
     }
-    private static State body(Human r){
+    static State body(Human r){
         if(!Life.managed(r)||r.isBaby()||r.isSleeping()||!Army.fit(r.duty(),r.getHealth())||r.person.body.pain>=500)return WOUNDED;
         var b=r.person.body;
         if(b.tired||b.stamina<=180)return TIRED;

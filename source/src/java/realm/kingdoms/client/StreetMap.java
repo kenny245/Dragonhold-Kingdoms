@@ -114,7 +114,8 @@ final class StreetMap {
         return chosen;
     }
     // One walk from the player's nearest vertex, not one search per shop.
-    int nearestCounter(BlockPos p,ShopGuide guide){
+    int nearestCounter(BlockPos p,ShopGuide guide){return nearestCounter(p,guide,null);}
+    int nearestCounter(BlockPos p,ShopGuide guide,ShopGuide.Category category){
         int[] distance=new int[feet.length],queue=new int[feet.length];
         Arrays.fill(distance,-1);
         queue[0]=closest(p);distance[queue[0]]=0;
@@ -131,7 +132,9 @@ final class StreetMap {
             int steps=distance[vertex(stop.feet())];
             if(steps<0)continue;
             var shop=guide==null||guide.site()!=site.key()?null:guide.at(stop.block());
-            int tier=shop==null||shop.state()==ShopGuide.State.UNKNOWN?1:shop.available()?0:2;
+            if(category!=null&&(shop==null||!shop.available()||!shop.stock().offers(category)))continue;
+            int tier=shop==null||shop.state()==ShopGuide.State.UNKNOWN?2:!shop.available()?4:
+                switch(shop.stock().state()){case IN_STOCK->0;case UNCONFIRMED->1;case OUT_OF_STOCK->3;};
             int value=steps+tier*feet.length;
             if(value<score){chosen=i;score=value;}
         }

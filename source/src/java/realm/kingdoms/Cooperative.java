@@ -159,6 +159,7 @@ final class Cooperative {
         if(!p.body.meal(people.next()))return false;
         a.pantry--;return true;
     }
+    static boolean diner(Person p,long now){return p.living()&&!p.source.startsWith("outfarm/")&&p.dutyUntil<=now;}
     // One twentieth of a day's roster per watch. A reload cannot replay wages.
     void step(People people,List<Person> town,long turn,long now,boolean open,Capacity c,Dock dock){
         step(people,town,turn,now,open,open,c,dock);
@@ -170,7 +171,7 @@ final class Cooperative {
         int population=0;
         
         for(var p:town){
-            if(!p.living()||p.source.startsWith("outfarm/")||p.dutyUntil>now)continue;
+            if(!diner(p,now))continue;
             enrol(p.account);population++;
         }
         if(population==0)return;

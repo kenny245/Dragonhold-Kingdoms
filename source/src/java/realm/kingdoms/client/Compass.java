@@ -33,6 +33,7 @@ public final class Compass {
     static void point(BlockPos pos,String name){
         clear();waypoint=pos.immutable();waypointName=name;target=WAYPOINT;
     }
+    static void moveKeeper(BlockPos position){if(target==WAYPOINT)waypoint=position;}
     public static int target=-1;
     static int last=-1;
     static final int GOLD=0xfff4cc79,IVORY=0xfff5e7c8;
@@ -183,6 +184,9 @@ public final class Compass {
             nearKeeper=ShopTrail.close(mc);
             if(ShopTrail.following())return;
         }
+        if(target==WAYPOINT&&ShopTrail.following()&&waypoint!=null){
+            cachedAim=ShopTrail.aim(mc,waypoint);nearKeeper=ShopTrail.close(mc);return;
+        }
         BlockPos goal=goal();
         if(goal==null){
             if(target<128||Chronicle.current!=null)clear();
@@ -296,6 +300,10 @@ public final class Compass {
             if(route.stop.entrance())caption=stop(streets.site,route.stop)+" · "+tr(streets.exits.get(route.stop).key());
             if(ShopTrail.blocked()&&!nearKeeper)detail=tr("trail.blocked");
             if(touring())caption=(leg+1)+"/"+itinerary.size()+"  "+caption;
+        }else if(target==WAYPOINT&&ShopTrail.following()){
+            if(cachedAim!=null)pin=cachedAim;
+            detail=nearKeeper?tr("shop.interact"):ShopTrail.blocked()?tr("trail.blocked"):
+                tr("compass",tr("trail"),direction(pin),tr("blocks",distance(pin)));
         }else caption=tr("compass",caption,direction(pin),tr("blocks",distance(pin)));
         double diff=Mth.wrapDegrees(angle(pin)-mc.player.getYRot());
         GuiGraphics g=event.getGuiGraphics();
@@ -308,7 +316,7 @@ public final class Compass {
         g.fill(x-w+1,baseline,x+w-1,baseline+1,0xffb57b42);
         for(int k=-4;k<=4;k++)g.fill(x+k*13,baseline,x+k*13+1,baseline+(k==0?4:2),IVORY);
         int bearing=(int)(x+Mth.clamp(diff/90,-1,1)*(w-4));
-        if(route==null||!ShopTrail.blocked()||nearKeeper)for(int j=-2;j<=2;j++)g.fill(bearing-2+Math.abs(j),baseline+j,bearing+3-Math.abs(j),baseline+j+1,OakTheme.COPPER_HI);
+        if(!ShopTrail.blocked()||nearKeeper)for(int j=-2;j<=2;j++)g.fill(bearing-2+Math.abs(j),baseline+j,bearing+3-Math.abs(j),baseline+j+1,OakTheme.COPPER_HI);
         g.pose().pushPose();g.pose().translate(x,y,0);g.pose().scale(scale,scale,1);
         g.drawCenteredString(mc.font,caption,0,0,IVORY);
         if(!detail.isEmpty())g.drawCenteredString(mc.font,detail,0,11,GOLD);

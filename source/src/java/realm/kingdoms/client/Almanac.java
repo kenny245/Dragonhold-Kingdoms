@@ -567,7 +567,7 @@ public final class Almanac extends AtlasCanvas {
     }
     private String stopDetail(Stop p){
         return stop(site,p)+"  /  "+district(p)+"   "+bearing(p.feet())+"\n"+coordinates(p.feet())+
-            (p.entrance()?"\n"+exitTip(p):p.counter()?"\n"+AtlasRoutes.status(site,p):"");
+            (p.entrance()?"\n"+exitTip(p):p.counter()?"\n"+AtlasRoutes.status(site,p)+ShopTrail.shelves(site,p):"");
     }
     private void local(GuiGraphics g,int hover){
         int first=page()*ROWS;
@@ -575,7 +575,7 @@ public final class Almanac extends AtlasCanvas {
             int j=i;
             var p=streets.stops.get(i);
             var entry=ShopTrail.entry(site,p);
-            row(g,74+17*(i-first),16,""+(i-first+1),stop(site,p),p.entrance()?tr(streets.exits.get(p).key()):entry==null?bearing(p.feet()):tr(entry.key()),
+            row(g,74+17*(i-first),16,""+(i-first+1),stop(site,p),p.entrance()?tr(streets.exits.get(p).key()):entry==null?bearing(p.feet()):tr(entry.available()?entry.stock().key():entry.key()),
                 p.entrance(),i==selected||i==hover,p.equals(tracked(site)),stopDetail(p),()->navigate(j));
         }
         rule(g,196);

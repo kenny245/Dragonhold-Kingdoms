@@ -39,7 +39,8 @@ final class DepotJournal {
             }
             BookIO.checkEnvelope(file);
             var data=NbtIo.readCompressed(file.toFile());
-            if((data.getInt("Edition")!=1&&data.getInt("Edition")!=2)||!data.hasUUID("World")||!data.getUUID("World").equals(f.ledger.workforce))
+            int edition=data.getInt("Edition");
+            if(edition<1||edition>3||!data.hasUUID("World")||!data.getUUID("World").equals(f.ledger.workforce))
                 throw new IOException("Unknown depot journal");
             serial=data.getLong("Next");
             if(serial<0||serial==Long.MAX_VALUE||serial<f.ledger.transferred)throw new IOException("Lost depot receipt");
@@ -61,6 +62,16 @@ final class DepotJournal {
                 if(r.contains("Trade")&&(!r.contains("Trade",Tag.TAG_LONG)||r.getLong("Trade")<0||
                     r.getLong("Trade")>0&&!r.hasUUID("Market")||!r.contains("Return",Tag.TAG_INT)||
                     r.getInt("Return")<0||r.getInt("Return")>Math.max(0,-delta)))throw new IOException("Bad depot link");
+                if(edition==3){
+                    if(!r.contains("Protected",Tag.TAG_BYTE)||r.getByte("Protected")<0||r.getByte("Protected")>1)
+                        throw new IOException("Missing depot withdrawal policy");
+                    if(r.getBoolean("Protected")&&(!r.contains("Trade")||r.getInt("Return")!=0||r.getInt("House")!=0||
+                       kind!=BREAD||!supplyChange(r.getIntArray("Before"),r.getIntArray("After"),-delta)))
+                        throw new IOException("Invalid travel ration receipt");
+                }else{
+                    if(r.contains("Protected"))throw new IOException("Mislabeled depot journal");
+                    r.putBoolean("Protected",false);
+                }
                 if(!balanced(r.getIntArray("Before"),r.getIntArray("After"),kind,delta))
                     throw new IOException("Unbalanced warehouse change");
                 var actor=r.getUUID("Actor");
@@ -122,7 +133,7 @@ final class DepotJournal {
     }
     private boolean publish(){
         try{
-            var n=new CompoundTag();n.putInt("Edition",2);n.putUUID("World",f.ledger.workforce);
+            var n=new CompoundTag();n.putInt("Edition",3);n.putUUID("World",f.ledger.workforce);
             n.putLong("Next",serial);n.put("Slips",slips);
             var checkpoints=new ListTag();
             confirmed.forEach((uuid,id)->{
@@ -173,13 +184,19 @@ final class DepotJournal {
         if(a.house()!=r.getInt("House")||bay.site!=r.getInt("Site")||
             !r.contains("Trade")&&current+mine!=original||delta>a.room(kind)||spend>current||
             returned>mine||spend>0&&returned!=mine||original< -delta)return false;
-        if(kind<=ROCK&&spend>0){
+        boolean protectedStock=r.getBoolean("Protected");
+        if(protectedStock){
+            // Replay the committed amount, never today's entitlement. Do not
+            // partially withdraw or release a newer pledge on a disputed bay.
+            if(kind!=BREAD||returned!=0||owner!=f.sim.realms[0]||spend<=0||
+                store.available(owner,bay,kind)<spend)return false;
+        }else if(kind<=ROCK&&spend>0){
             int bound=owner.bound(bay.at,kind),before=original-returned;
             if(bound!=r.getInt("Bound")||before!=current&&Math.min(before,current)-spend<bound||
                 (owner.amount(kind)<spend||r.getInt("Free")<spend)&&owner.amount(kind)!=r.getInt("Free"))return false;
         }
         String why="#"+id+" "+a.pos().toShortString()+" · "+r.getString("Name");
-        if(spend>0&&store.take(owner,bay,kind,spend,why,true)!=spend)return false;
+        if(spend>0&&store.take(owner,bay,kind,spend,why,!protectedStock)!=spend)return false;
         if(returned>0)store.stage(owner,bay,actor,id,kind,-returned);
         if(delta>0){
             if(r.contains("Trade"))store.stage(owner,bay,actor,id,kind,delta);
@@ -264,6 +281,12 @@ final class DepotJournal {
             return;
         }
         if(heldBays.putIfAbsent(at,id)!=null)return;
+        if(slip.getBoolean("Protected")){
+            // Physical closure uses force=true and would revoke paid work.
+            // Lock this receipt and address instead, retaining the original bins.
+            LOG.error("Preserving disputed protected receipt #{} at {}",id,BlockPos.of(at));
+            return;
+        }
         var a=Granary.at(f,BlockPos.of(at));
         if(a!=null){
             // Close exactly as on destruction (including dependent reservations),
@@ -283,7 +306,8 @@ final class DepotJournal {
             // An unresolved deposit may still be in the old player file.
             for(var value:slips){
                 var slip=(CompoundTag)value;
-                if(!slip.contains("Trade")&&slip.getLong("Id")>id&&slip.getInt("Delta")>0&&
+                if(slip.getLong("Id")>id&&(slip.getBoolean("Protected")||
+                    !slip.contains("Trade")&&slip.getInt("Delta")>0)&&
                     p.getUUID().equals(slip.getUUID("Actor")))isolate(slip); // v2 parcels are already unavailable
             }
         }
@@ -378,6 +402,7 @@ final class DepotJournal {
                 if(!player.getUUID().equals(r.getUUID("Actor"))||r.getLong("Id")<=id)continue;
                 if(r.getLong("Prior")!=id||r.getLong("Id")>limit||r.contains("Trade")&&
                     (r.getLong("Trade")!=trade||trade>0&&!market.equals(r.getUUID("Market"))))return false;
+                if(r.getBoolean("Protected")&&bread(bag)!=bread(r.getIntArray("Before")))return false;
                 if(!apply(r.getIntArray("Before"),r.getIntArray("After"),r.getList("Moves",Tag.TAG_INT_ARRAY)))return false;
                 id=r.getLong("Id");
             }
@@ -479,8 +504,47 @@ final class DepotJournal {
         }
         return false;
     }
+    private static int bread(int[] cells){
+        int n=0;
+        for(int cell:cells)if(cell/128==BREAD)n+=cell%128;
+        return n;
+    }
+    private static boolean supplyChange(int[] before,int[] after,int quantity){
+        if(quantity<1||quantity>Granary.TRAVEL_TARGET||before[HAND]!=0||after[HAND]!=0||before[36]!=after[36])return false;
+        int have=0,added=0;
+        for(int i=0;i<Wallet.SIZE;i++){
+            int old=before[i],next=after[i];
+            if(old/128==BREAD)have+=old%128;
+            if(old==next)continue;
+            if(old!=0&&old/128!=BREAD||next/128!=BREAD||next%128<=old%128)return false;
+            added+=next%128-old%128;
+        }
+        return added==quantity&&have+added<=Granary.TRAVEL_TARGET;
+    }
+    boolean commitProtectedSupply(Granary.Address a,ServerPlayer p,Granary.Supplies expected){
+        int count=expected.grant();
+        if(count<=0||!(p.containerMenu instanceof Granary.Menu menu)||!menu.getCarried().isEmpty()||
+            !menu.stillValid(p)||!menu.serves(a)||!expected.equals(Granary.supplyPreview(f,p,a)))return false;
+        int[] before=snapshot(p,ItemStack.EMPTY),after=before.clone();
+        int slot=-1;
+        for(int i=0;i<Wallet.SIZE;i++){
+            if(before[i]/128==BREAD){slot=i;break;}
+            if(slot<0&&before[i]==0)slot=i;
+        }
+        if(slot<0)return false;
+        after[slot]=BREAD*128+before[slot]%128+count;
+        if(!supplyChange(before,after,count)||!record(a,p,BREAD,-count,before,after,true))return false;
+        // Nothing on the player side changes until publication and actual debit.
+        restore(p,before,after);
+        return true;
+    }
     boolean commit(Granary.Address a,ServerPlayer p,int kind,int delta,int[] before,int[] after){
+        return record(a,p,kind,delta,before,after,false);
+    }
+    private boolean record(Granary.Address a,ServerPlayer p,int kind,int delta,int[] before,int[] after,boolean protectedStock){
         var book=Commerce.market(f.world).book;
+        if(protectedStock&&(a.store().waiting(a.bay(),kind,p.getUUID())>0||
+            a.store().available(a.owner(),a.bay(),kind)<-delta))return false;
         if(!ready(p)||!available(a)||!balanced(before,after,kind,delta)||delta>a.room(kind)||
             -delta>a.onHand(kind,p.getUUID())||!book.current(p))return false;
         if(serial==0&&!anchor())return false;
@@ -489,7 +553,8 @@ final class DepotJournal {
         long trade=book.marker(p);
         r.putLong("Trade",trade);
         if(trade>0)r.putUUID("Market",book.identity);
-        r.putInt("Return",Math.min(Math.max(0,-delta),a.store().waiting(a.bay(),kind,p.getUUID())));
+        r.putBoolean("Protected",protectedStock);
+        r.putInt("Return",protectedStock?0:Math.min(Math.max(0,-delta),a.store().waiting(a.bay(),kind,p.getUUID())));
         r.putInt("House",a.house());r.putInt("Stock",a.onHand(kind,p.getUUID()));
         r.putInt("Kind",kind);r.putInt("Delta",delta);r.putIntArray("Before",before);r.putIntArray("After",after);
         if(kind<=ROCK){

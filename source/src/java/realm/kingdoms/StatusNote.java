@@ -55,7 +55,8 @@ public record StatusNote(Code code,int a,int b,int c,int d,String legacy) {
         LEGACY_TEXT,
         MARKET_CONSIGNED, DEPOT_PENDING, DEPOT_MISSING, DEPOT_ESTATE,
         FOUND_ACCEPTED,FOUND_PREPARING,FOUND_CHECKING,FOUND_DELAY,FOUND_DISABLED,FOUND_DAMAGED,
-        FARM_RECEIVED,FARM_CHANGED,FARM_WAIT
+        FARM_RECEIVED,FARM_CHANGED,FARM_WAIT,
+        SUPPLY_OFFER,SUPPLY_DONE,SUPPLY_RETURN,SUPPLY_PACKED,SUPPLY_FULL,SUPPLY_RESERVE,SUPPLY_CLOSED,SUPPLY_EMPTY,SUPPLY_CHANGED
     }
 
     /** Personal reputation rank transmitted over the :accord channel. */
@@ -249,6 +250,15 @@ public record StatusNote(Code code,int a,int b,int c,int d,String legacy) {
             case FARM_RECEIVED->"已签收村社运单 #"+a+"，货物已入公仓。";
             case FARM_CHANGED->"货单或收货条件已变，请重新查看公仓。";
             case FARM_WAIT->"运单 #"+a+" 待收 · 粮 "+b+" 木 "+c+" 石 "+d;
+            case SUPPLY_OFFER->"可补 "+a+" 个面包 · 身上已有 "+b+" 个";
+            case SUPPLY_DONE->"已从公仓领取 "+a+" 个面包，随身共 "+b+" 个。";
+            case SUPPLY_RETURN->"先单独取回暂存面包，再领公粮。";
+            case SUPPLY_PACKED->"已带足 6 个普通面包。";
+            case SUPPLY_FULL->"普通背包没有可用空间。";
+            case SUPPLY_RESERVE->"口粮须留给居民或已签工单。";
+            case SUPPLY_CLOSED->"公仓封存、警戒或账目待核，暂停补给。";
+            case SUPPLY_EMPTY->"此仓没有可领的面包。";
+            case SUPPLY_CHANGED->"物资或背包已变化，请重新核对补给。";
             case FOUND_INVALID->"选项与当前世界不符，请重新选择。";
             case FOUND_NO_ROOM->"请为开局物资腾出四个背包空位。";
             case FOUND_SAVE->"建国记录无法写入或核验。请检查世界文件和磁盘后重进。";
@@ -420,6 +430,15 @@ public record StatusNote(Code code,int a,int b,int c,int d,String legacy) {
             case FARM_RECEIVED->english?"Village delivery #"+a+" received into public stores.":"已签收村社运单 #"+a+"，货物已入公仓。";
             case FARM_CHANGED->english?"Delivery or access changed. Check the depot again.":"货单或收货条件已变，请重新查看公仓。";
             case FARM_WAIT->english?"Shipment #"+a+" waiting · "+b+" food, "+c+" timber, "+d+" stone":"运单 #"+a+" 待收 · 粮 "+b+" 木 "+c+" 石 "+d;
+            case SUPPLY_OFFER->english?"Collect "+a+" bread · carrying "+b:"可补 "+a+" 个面包 · 身上已有 "+b+" 个";
+            case SUPPLY_DONE->english?"Took "+a+" bread from the depot. Carrying "+b+".":"已从公仓领取 "+a+" 个面包，随身共 "+b+" 个。";
+            case SUPPLY_RETURN->english?"Collect your pending bread separately first.":"先单独取回暂存面包，再领公粮。";
+            case SUPPLY_PACKED->english?"Already carrying at least 6 plain bread.":"已带足 6 个普通面包。";
+            case SUPPLY_FULL->english?"No space in your main inventory.":"普通背包没有可用空间。";
+            case SUPPLY_RESERVE->english?"Reserved for residents or signed orders.":"口粮须留给居民或已签工单。";
+            case SUPPLY_CLOSED->english?"Supply suspended during a seal, alarm or account review.":"公仓封存、警戒或账目待核，暂停补给。";
+            case SUPPLY_EMPTY->english?"No bread available at this depot.":"此仓没有可领的面包。";
+            case SUPPLY_CHANGED->english?"Supplies or inventory changed. Check the depot again.":"物资或背包已变化，请重新核对补给。";
             case FOUND_INVALID->english?"The options have changed. Please choose again.":"选项与当前世界不符，请重新选择。";
             case FOUND_NO_ROOM->english?"Leave four empty inventory slots for starting supplies.":"请为开局物资腾出四个背包空位。";
             case FOUND_SAVE->english?"The founding charter could not be written or verified. Check the world files and disk before rejoining.":"建国记录无法写入或核验。请检查世界文件和磁盘后重进。";

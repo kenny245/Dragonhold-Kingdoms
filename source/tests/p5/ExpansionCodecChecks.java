@@ -81,6 +81,14 @@ public final class ExpansionCodecChecks {
             var guide=new ShopGuide(15,List.of(new ShopGuide.Entry(at,at.north(),ShopGuide.State.AWAY,
                 "店主",200,at.east(31)),new ShopGuide.Entry(at.west(6),at.west(7),ShopGuide.State.VACANT,"",-1,null)),at);
             guide.write(b);same(guide,ShopGuide.read(b),b);
+            var stock=new ShopGuide.Stock(ShopGuide.StockState.IN_STOCK,5,true);
+            var extended=new ShopGuide(site,List.of(new ShopGuide.Entry(at,at.north(),ShopGuide.State.OPEN,
+                "Keeper",201,at.north(),stock)),at);
+            extended.write(b);same(extended,ShopGuide.read(b),b);
+            try{new ShopGuide.Entry(at,at,ShopGuide.State.RESTRICTED,"",-1,null,stock);
+                throw new AssertionError("restricted stock leaked");}catch(IllegalArgumentException expected){}
+            try{new ShopGuide(Justice.LAST_SITE+1,List.of(),null);throw new AssertionError("unbounded guide");}
+            catch(IllegalArgumentException expected){}
             for(var why:List.of(ShopGuide.State.ALARM,ShopGuide.State.RESTRICTED,ShopGuide.State.RESTING)){
                 try{new ShopGuide.Entry(at,at,why,"hidden",4,at);throw new AssertionError("restricted location sent");}
                 catch(IllegalArgumentException expected){}

@@ -21,6 +21,8 @@ public final class ShopTrail {
     private ShopTrail(){}
     private static ShopGuide current;
     private static int age,remaining,person=-1;
+    private static boolean local;
+    private static ShopGuide.Category requested;
     private static BlockPos desk,door;
     private static final NearRoad walk=new NearRoad();
     static ShopGuide current(){return current;}
@@ -28,7 +30,44 @@ public final class ShopTrail {
         return stop.counter()&&current!=null&&current.site()==site.key()?current.at(stop.block()):null;
     }
     static void reset(){current=ShopGuide.incoming=null;clear();}
-    static void clear(){desk=door=null;walk.clear();remaining=0;person=-1;}
+    static void clear(){desk=door=null;walk.clear();remaining=0;person=-1;local=false;requested=null;}
+    static String shelves(Site site,Stop stop){
+        var entry=entry(site,stop);
+        if(entry==null||!entry.available())return "";
+        var goods=new StringJoiner(" · ");
+        goods.add(tr(entry.stock().key()));
+        for(var c:ShopGuide.Category.values())if(entry.stock().offers(c))goods.add(tr("shop.category."+c.ordinal()));
+        return "\n"+goods;
+    }
+    private static void point(ShopGuide.Entry e){
+        Compass.point(e.location(),tr("shop.follow",e.name()));
+        local=true;desk=e.desk();track(e);
+    }
+    static ShopGuide.Entry nearest(BlockPos from,ShopGuide.Category kind){
+        if(current==null)return null;
+        return current.shops().stream().filter(e->e.available()&&e.stock().offers(kind)&&e.location().distSqr(from)<=128*128)
+            .min(Comparator.comparingDouble(e->e.location().distSqr(from))).orElse(null);
+    }
+    static void find(Minecraft mc,ShopGuide.Category category){
+        var from=mc.player.blockPosition();var nearest=nearest(from,category);
+        if(nearest==null)return;
+        var issue=Gazette.client;var site=issue==null?null:issue.find(current.site());
+        if(site!=null&&site.house()>0&&issue.known(site)){
+            var map=StreetMap.open(site);
+            if(map!=null){
+                int i=map.nearestCounter(from,current,category);
+                boolean added=map.stops.stream().noneMatch(s->s.counter()&&s.block().equals(nearest.desk()));
+                if(i>=0&&!added){
+                    var stop=map.stops.get(i);var seller=current.at(stop.block());
+                    if(seller!=null&&seller.available()&&seller.stock().offers(category)){
+                        Compass.follow(map,List.of(stop));requested=category;
+                        mc.setScreen(null);return;
+                    }
+                }
+            }
+        }
+        point(nearest);requested=category;mc.setScreen(null);
+    }
     static void selected(Site site,Stop stop){
         clear();
         if(!stop.counter())return;
@@ -42,16 +81,23 @@ public final class ShopTrail {
         if(msg!=null){
             current=msg;age=0;
             var s=issue==null?null:issue.find(msg.site());
-            if(msg.follow()!=null&&s!=null&&issue.known(s)){
+            if(msg.follow()!=null){
                 var e=msg.at(msg.follow());
                 if(e!=null&&e.available()){
-                    var map=StreetMap.open(s);
-                    if(map!=null)for(var stop:map.stops)if(stop.block().equals(e.desk())&&stop.counter()){
-                        Compass.follow(map,List.of(stop));track(e);break;
-                    }
+                    var map=s!=null&&s.house()>0&&issue.known(s)?StreetMap.open(s):null;
+                    Stop stop=map==null?null:map.stops.stream().filter(o->o.counter()&&o.block().equals(e.desk())).findFirst().orElse(null);
+                    if(stop!=null){Compass.follow(map,List.of(stop));track(e);}
+                    else point(e);
                 }
             }
         }else if(++age>100)current=null;
+        if(desk!=null&&(local||requested!=null)){
+            var e=current==null?null:current.at(desk);
+            if(e==null||!e.available()||local&&e.entity()!=person||requested!=null&&!e.stock().offers(requested)){
+                Compass.clear();
+                mc.player.displayClientMessage(Component.literal(tr("shop.changed")),true);
+            }else if(local)Compass.moveKeeper(e.location());
+        }
         if((desk!=null&&mc.screen instanceof TradeScreen)||(person>=0&&--remaining<=0))Compass.clear();
     }
     private static void track(ShopGuide.Entry e){
@@ -84,7 +130,7 @@ public final class ShopTrail {
     static String title(Site site,Stop stop){
         var e=entry(site,stop);
         if(e==null)return "";
-        return tr(e.key())+(e.name().isEmpty()?"":" · "+e.name());
+        return tr(e.key())+(e.name().isEmpty()?"":" · "+e.name()+" · "+tr(e.stock().key()));
     }
     static BlockPos desk(){return desk;}
     static BlockPos door(){return following()?null:door;}

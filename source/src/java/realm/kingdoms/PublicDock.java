@@ -27,8 +27,9 @@ final class PublicDock implements Cooperative.Dock {
         }
         return total;
     }
+    static int servings(int people){return Math.max(24,people);}
     @Override public int replenish(int amount,int people){
-        int limit=Math.min(amount,store.grain-Math.max(24,people));
+        int limit=Math.min(amount,store.grain-servings(people));
         return limit<=0?0:take(limit,"实交面包分拨");
     }
     @Override public int emergency(int count){

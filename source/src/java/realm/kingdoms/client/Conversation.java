@@ -118,7 +118,7 @@ public final class Conversation extends PaperScreen {
         else if(page.reply()==Reply.CHAT&&page.site()>=0){
             var district=ShopTrail.current();
             if(district!=null&&district.site()==page.site()){
-                var nearest=district.shops().stream().filter(ShopGuide.Entry::available)
+                var nearest=district.shops().stream().filter(e->e.available()&&e.stock().offers(null))
                     .filter(e->e.location()!=null&&e.location().distSqr(person.blockPosition())<=24*24)
                     .min(Comparator.comparingDouble(e->e.location().distSqr(person.blockPosition()))).orElse(null);
                 if(nearest!=null)answer+=" "+(nearest.entity()==person.getId()?talk("my_shop"):talk("local_shop",nearest.name()));

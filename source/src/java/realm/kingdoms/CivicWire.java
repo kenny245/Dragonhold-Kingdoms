@@ -107,25 +107,30 @@ public final class CivicWire {
     public record Completion(int order,Works.Kind kind,BlockPos where,boolean trading){
         public Completion {require(order>0&&!kind.town());}
     }
+    public record Escort(String name,BlockPos where,int distance,Army.State status){
+        public Escort {require(!name.isBlank()&&name.length()<=64&&distance>=0&&distance<=Army.RANGE);}
+    }
     public record Summary(Treasury accounts,boolean charter,boolean frozen,boolean alarm,int petitions,int wars,
-                          int mode,int goal,int revision,int status,Cart waiting,Cart delivery,BlockPos depot,
-                          List<Works.Kind> suggested,List<Completion> recent){
+                          int mode,int goal,int revision,int status,Cart waiting,Cart delivery,BlockPos depot,StatusNote supply,
+                          List<Works.Kind> suggested,List<Completion> recent,List<Escort> escorts,BlockPos barracks){
         public static final Summary EMPTY=new Summary(Treasury.EMPTY,false,false,false,0,0,0,0,0,0,
-            Cart.EMPTY,Cart.EMPTY,BlockPos.ZERO,List.of(),List.of());
+            Cart.EMPTY,Cart.EMPTY,BlockPos.ZERO,StatusNote.EMPTY,List.of(),List.of(),List.of(),BlockPos.ZERO);
         public Summary {
             require(petitions>=0&&wars>=0&&mode>=0&&mode<=Stewardship.ALWAYS&&goal>=0&&goal<=Stewardship.EXPAND&&
                 revision>=0&&status>=0&&status<=Stewardship.ATTENDANT);
             require(suggested.size()<=3&&suggested.stream().noneMatch(Works.Kind::town)&&recent.size()<=3);
-            suggested=List.copyOf(suggested);recent=List.copyOf(recent);
+            require(escorts.size()<=3);
+            suggested=List.copyOf(suggested);recent=List.copyOf(recent);escorts=List.copyOf(escorts);
         }
-        private static List<Completion> completed(Frontier f){
+        private static List<Completion> completed(Frontier f,ServerPlayer p){
             var recent=new ArrayList<Completion>();
             var orders=f.buildings.book.orders;
             for(int i=orders.size()-1;i>=0&&recent.size()<3;i--){
                 var o=orders.get(i);
                 if(o.phase!=Works.Phase.OPEN||o.tampered||!f.buildings.authority(o)||
                     !f.buildings.plots.usable(o))continue;
-                recent.add(new Completion(o.id,o.kind,o.plan().stand,false));
+                var counter=ShopGuide.project(f.watch,p,o);
+                recent.add(new Completion(o.id,o.kind,o.plan().stand,counter!=null&&counter.available()&&counter.stock().offers(null)));
             }
             return recent;
         }
@@ -142,37 +147,41 @@ public final class CivicWire {
             boolean frozen=f.deposits.stopped()||r.warehouse.inherited;
             var needs=f.manager.needs(0,false).stream().map(Steward::kindFor).distinct().filter(k->
                 f.buildings.book.orders.stream().noneMatch(o->o.site==0&&o.active()&&o.kind==k)).limit(3).toList();
-            var depot=BlockPos.ZERO;double near=Double.MAX_VALUE;
-            for(var b:r.warehouse.bays)if(b.site==capital&&!b.closed()&&b.custody==null&&!f.deposits.held(b.at)){
-                var pos=BlockPos.of(b.at);double d=pos.distToCenterSqr(p.position());
-                if(d<near&&(!Watch.loaded(f.world,pos,0)||f.world.getBlockState(pos).is(Mint.GRANARY.get()))){near=d;depot=pos;}
-            }
+            var supply=Granary.supplyPreview(f,p,null);
             var waiting=farm.awaitingLive(m.turn)&&!frozen&&!f.deposits.held(farm.receivingBay)?
                 new Cart(farm.journey,farm.arrival,farm.foodAboard,farm.woodAboard,farm.rockAboard,BlockPos.of(farm.receivingBay)):Cart.EMPTY;
             var delivered=farm.receipt==0?Cart.EMPTY:new Cart(farm.receipt,farm.receiptTurn,farm.receivedBread,
                 farm.receivedWood,farm.receivedStone,BlockPos.of(farm.receiptBay));
             return new Summary(Treasury.tally(f,p),m.charter,frozen,alarm,urgent,wars,s.mode,s.goal,s.revision,s.status,
-                waiting,delivered,depot,needs,completed(f));
+                waiting,delivered,supply.depot(),supply.note(),needs,completed(f,p),f.military.escorts(p),f.military.barracks(p));
         }
         void write(FriendlyByteBuf b){
             accounts.write(b);b.writeBoolean(charter).writeBoolean(frozen).writeBoolean(alarm);
             b.writeInt(petitions).writeInt(wars).writeByte(mode).writeByte(goal).writeInt(revision).writeByte(status);
-            waiting.write(b);delivery.write(b);b.writeBlockPos(depot).writeByte(suggested.size());
+            waiting.write(b);delivery.write(b);b.writeBlockPos(depot);
+            b.writeEnum(supply.code()).writeInt(supply.a()).writeInt(supply.b()).writeByte(suggested.size());
             for(var kind:suggested)b.writeEnum(kind);
             b.writeByte(recent.size());
             for(var o:recent){b.writeInt(o.order);b.writeEnum(o.kind);b.writeBlockPos(o.where).writeBoolean(o.trading);}
+            b.writeBlockPos(barracks).writeByte(escorts.size());
+            for(var g:escorts){b.writeUtf(g.name,64).writeBlockPos(g.where).writeByte(g.distance);b.writeEnum(g.status);}
         }
         static Summary read(FriendlyByteBuf b){
             var accounts=Treasury.read(b);boolean charter=flag(b),frozen=flag(b),alarm=flag(b);
             int petitions=b.readInt(),wars=b.readInt(),mode=b.readUnsignedByte(),goal=b.readUnsignedByte(),rev=b.readInt(),status=b.readUnsignedByte();
             var waiting=Cart.read(b);var delivery=Cart.read(b);var depot=b.readBlockPos();
+            var supply=StatusNote.of(b.readEnum(StatusNote.Code.class),b.readInt(),b.readInt());
             int size=b.readUnsignedByte();require(size<=3);
             var types=new ArrayList<Works.Kind>();
             for(int i=0;i<size;i++)types.add(b.readEnum(Works.Kind.class));
             size=b.readUnsignedByte();require(size<=3);
             var completed=new ArrayList<Completion>();
             for(int i=0;i<size;i++)completed.add(new Completion(b.readInt(),b.readEnum(Works.Kind.class),b.readBlockPos(),flag(b)));
-            return new Summary(accounts,charter,frozen,alarm,petitions,wars,mode,goal,rev,status,waiting,delivery,depot,types,completed);
+            var barracks=b.readBlockPos();size=b.readUnsignedByte();require(size<=3);
+            var escorts=new ArrayList<Escort>(size);
+            for(int i=0;i<size;i++)escorts.add(new Escort(b.readUtf(64),b.readBlockPos(),b.readUnsignedByte(),b.readEnum(Army.State.class)));
+            return new Summary(accounts,charter,frozen,alarm,petitions,wars,mode,goal,rev,status,waiting,delivery,depot,
+                supply,types,completed,escorts,barracks);
         }
     }
     private static boolean flag(FriendlyByteBuf b){int n=b.readUnsignedByte();require(n<=1);return n!=0;}
@@ -305,7 +314,7 @@ public final class CivicWire {
         var summary=owner&&q.book!=Book.PEOPLE?Summary.tally(f,p):Summary.EMPTY;
         return new Page(q.id,owner,total,active,blocked,grain,wood,stone,residents,young,flow,summary,rows);
     }
-    public enum DepotAct { RECEIVE }
+    public enum DepotAct { RECEIVE, SUPPLY }
     public record DepotRequest(int menu,long token,DepotAct action){
         public DepotRequest{require(menu>=0&&token!=0&&action!=null);}
         void write(FriendlyByteBuf b){b.writeVarInt(menu);b.writeLong(token);b.writeEnum(action);}

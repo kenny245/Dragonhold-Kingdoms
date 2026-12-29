@@ -143,6 +143,8 @@ public final class ForgeCheck {
             DeliveryChecks.run(this);
             StewardChecks.budget();
             StewardChecks.district(this);
+            EscortChecks.run(this);
+            SupplyChecks.run(this);
         }
     }
     int[] receipts(boolean present)throws Exception{

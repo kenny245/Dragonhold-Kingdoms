@@ -432,6 +432,14 @@ public final class Watch {
         if(a==null)return;
         double r=a.house()==0?287:(a.districts()?a.envelope():a.radius())+15;
         int area=a.d2(p.getX(),p.getZ())>r*r?-1:a.key();
+        if(area==-1&&frontier!=null&&(t.area!=area||now>=t.shopUpdate)){
+            var local=court.map.at(p.getBlockX(),p.getBlockZ());
+            if(local!=null&&local.key()>Justice.FRONTIER){
+                var guide=ShopGuide.frontier(this,local.key(),p,null,false);
+                if(guide!=null)guide.send(p);
+            }
+            t.shopUpdate=now+40;
+        }
         if(area!=-1){
             if(a.house()==0&&!marked&&(frontier==null||a.d2(p.getX(),p.getZ())>28*28))return;
             var condition=a.house()==0?null:landmarks.status(a);

@@ -172,7 +172,7 @@ public final class Regency extends PaperScreen {
             paragraph(g,page==null?tr("loading"):why.isBlank()?tr("public"):why,21,80,266,5,SOFT);
             line(g,tr("inspect",Compass.inspect.getTranslatedKeyMessage().getString()),21,166,269,GOOD);
             paragraph(g,tr("hint"),21,184,266,5,SOFT);
-            button(g,318,71,201,tr("nearby"),()->legacy(GLFW.GLFW_KEY_C));
+            button(g,318,71,201,tr("nearby"),()->show(10));
             button(g,318,103,201,tr("ask"),()->select(3));
             button(g,318,135,201,tr("notice"),()->minecraft.setScreen(new Standing(this,0)));
         }
@@ -184,13 +184,34 @@ public final class Regency extends PaperScreen {
         if(privatePage()){
             var strength=page.flow().strength();
             button(g,20,78,270,tr("find_depot"),data.depot().equals(BlockPos.ZERO)?null:()->track(data.depot(),tr("stores")));
-            paragraph(g,tr("depot_tip"),21,105,268,3,SOFT);
-            line(g,tr("nearby"),21,154,263,INK);
-            button(g,21,175,268,tr("counter"),()->legacy(GLFW.GLFW_KEY_C));
+            line(g,data.supply().render(RoyalText.english()),21,105,267,GOOD);
+            paragraph(g,tr("depot_tip"),21,120,268,2,SOFT);
+
             line(g,tr("escorts"),319,53,202,INK);
             line(g,tr("muster",strength.available(),strength.total(),strength.holding(),strength.returning()),319,72,201,SOFT);
+            if(data.escorts().isEmpty())paragraph(g,tr("no_escort",Army.RANGE),319,95,201,3,SOFT);
+            int y=91;
+            for(var escort:data.escorts()){
+                String text=tr("escort",escort.name(),escort.distance(),word("army.state."+escort.status()));
+                boolean available=escort.status()==Army.State.READY;
+                button(g,318,y,202,21,text,available,available?()->track(escort.where(),escort.name()):null);
+                if(hit(318,y,202,21))hint(text);
+                y+=24;
+            }
+            paragraph(g,tr("escort_tip",FieldWheel.binding()),319,166,201,3,SOFT);
+            button(g,318,207,202,20,tr("find_barracks"),false,data.barracks().equals(BlockPos.ZERO)?null:
+                ()->track(data.barracks(),kind(Works.Kind.BARRACKS)));
             button(g,319,234,201,tr("tab.5"),()->select(5));
         }else line(g,page==null?tr("loading"):tr("public"),21,88,267,SOFT);
+        line(g,tr("verified_shops"),21,151,265,INK);
+        for(var category:ShopGuide.Category.values()){
+            var e=ShopTrail.nearest(minecraft.player.blockPosition(),category);
+            int x=21+category.ordinal()*91;
+            String text=AtlasNames.tr("shop.category."+category.ordinal());
+            button(g,x,166,87,24,text,e!=null,e==null?null:()->ShopTrail.find(minecraft,category));
+            if(hit(x,166,87,24))hint(e==null?tr("no_stock"):tr("stock_tip"));
+        }
+        button(g,21,199,269,tr("ask_counter"),()->legacy(GLFW.GLFW_KEY_C));
         button(g,20,234,270,tr("return_home"),()->select(0));
     }
     private void directory(GuiGraphics g){
