@@ -2052,5 +2052,7 @@
   "dragonkingdoms.realm.settlement_tip": "Depot orders settle after confirmed handover. Purchase funds are held. Sale proceeds become available on receipt.",
   "dragonkingdoms.status.found_disabled": "Saving is disabled. Enable world saves to receive your supplies.",
   "dragonkingdoms.status.found_damaged": "The charter is unreadable. Simulation paused. Restore a complete matching backup.",
-  "dragonkingdoms.army.strategic_roll": "Realm strength %s · Turn %s"
+  "dragonkingdoms.army.strategic_roll": "Realm strength %s · Turn %s",
+  "dragonkingdoms.depot.accept": "Shift + right-click this tab to receive into public stores",
+  "dragonkingdoms.depot.receive_help": "Delivery waiting. Shift + right-click the second tab on the right to receive it."
 }

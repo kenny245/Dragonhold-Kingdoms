@@ -358,6 +358,7 @@ final class Frontier {
         }
         royal.step();
         manager.tick(stamp);
+        Provision.service(this,stamp);
         if(stamp%10==0)dispatchMail();
         if((stamp%100)==0)ledger.setDirty();
         if(world.players().isEmpty()){if(sim.steward.running)buildNext(stamp);return;}

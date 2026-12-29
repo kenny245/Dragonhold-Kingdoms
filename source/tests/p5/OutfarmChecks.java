@@ -64,17 +64,37 @@ public final class OutfarmChecks {
         ensure(farm.arrival==due+2&&farm.woodAboard==4,"both roads closed");
         var gson=new Gson();
         realm=gson.fromJson(gson.toJson(realm),Realm.class);farm=realm.outfarm;
-        farm.observed=true;
+        farm.loaded=true;
         for(int i=4;i<=due+3;i++)farm.step(realm,i,n->false);
         ensure(farm.logs==0&&farm.journey==j&&farm.woodAboard==4,"no receipt through a visible door");
-        farm.observed=false;
+        farm.loaded=false;
         farm.step(realm,due+4,n->false);
         farm.step(realm,due+4,n->false);
         ensure(farm.valid(1,due+4)&&farm.logs==4&&farm.journey==j&&farm.arrival==0,"one signed receipt");
         System.out.println("Village road: bypass +1, closure +1, restart, wait at visible receiving door, delivered once PASS");
     }
+    private static void splitDelivery(Survey world){
+        var sim=new Expanse();Outfarm.appoint(sim,WORLD,world.hubs);
+        var r=sim.realms[1];var a=r.outfarm;
+        var bay=r.warehouse.add(3,2026);
+        a.step(r,1,k->false);
+        int trip=a.journey;
+        int wood=r.room(2),rock=r.room(3);
+        ensure(r.accept(2,wood-2,"fixture")==wood-2&&r.accept(3,rock,"fixture")==rock,"store capacity");
+        a.gate(true,false,bay.at);
+        ensure(a.settle(r,1,bay,"early")==0,"early delivery");
+        int turn=a.arrival;
+        ensure(a.settle(r,turn,bay,"worker")==2&&a.woodAboard==2&&a.rockAboard==4,"accept actual units");
+        ensure(a.arrival==turn&&a.settle(r,turn,bay,"again")==0&&a.valid(1,turn),"full warehouse");
+        ensure(r.issue(0,5,5,"make room"),"valid space");
+        a.gate(true,true,bay.at);
+        ensure(a.settle(r,turn,bay,"alarm")==0&&a.settle(r,turn,null,"")==0,"unsafe both ways");
+        a.gate(false,false,0);
+        ensure(a.settle(r,turn,null,"")==6&&a.journey==trip&&a.arrival==0&&a.valid(1,turn),"same tail");
+        System.out.println("Village load: capacity, partial, contested, unload, no second receipt PASS");
+    }
     public static void main(String[] args)throws Exception{
-        var g=mainland();bypass(g);
+        var g=mainland();bypass(g);splitDelivery(g);
         for(int mode=0;mode<3;mode++)sample(g,mode);
     }
 }

@@ -54,7 +54,8 @@ public record StatusNote(Code code,int a,int b,int c,int d,String legacy) {
         // Legacy fallback solely for unknown persisted text from pre-1.3.9 saves
         LEGACY_TEXT,
         MARKET_CONSIGNED, DEPOT_PENDING, DEPOT_MISSING, DEPOT_ESTATE,
-        FOUND_ACCEPTED,FOUND_PREPARING,FOUND_CHECKING,FOUND_DELAY,FOUND_DISABLED,FOUND_DAMAGED
+        FOUND_ACCEPTED,FOUND_PREPARING,FOUND_CHECKING,FOUND_DELAY,FOUND_DISABLED,FOUND_DAMAGED,
+        FARM_RECEIVED,FARM_CHANGED,FARM_WAIT
     }
 
     /** Personal reputation rank transmitted over the :accord channel. */
@@ -245,6 +246,9 @@ public record StatusNote(Code code,int a,int b,int c,int d,String legacy) {
             case FOUND_DELAY->"首都区块尚未就绪。选择已保存，请重新进入继续。";
             case FOUND_DISABLED->"服务器已暂停存档。恢复保存后才能领取开局物资。";
             case FOUND_DAMAGED->"建国记录损坏，王国模拟已暂停。请恢复同一备份中的完整世界。";
+            case FARM_RECEIVED->"已签收村社运单 #"+a+"，货物已入公仓。";
+            case FARM_CHANGED->"货单或收货条件已变，请重新查看公仓。";
+            case FARM_WAIT->"运单 #"+a+" 待收 · 粮 "+b+" 木 "+c+" 石 "+d;
             case FOUND_INVALID->"选项与当前世界不符，请重新选择。";
             case FOUND_NO_ROOM->"请为开局物资腾出四个背包空位。";
             case FOUND_SAVE->"建国记录无法写入或核验。请检查世界文件和磁盘后重进。";
@@ -413,6 +417,9 @@ public record StatusNote(Code code,int a,int b,int c,int d,String legacy) {
             case FOUND_DELAY->english?"The capital is still loading. Your choice is saved. Rejoin to continue.":"首都区块尚未就绪。选择已保存，请重新进入继续。";
             case FOUND_DISABLED->english?"Saving is disabled. Enable world saves to receive your supplies.":"服务器已暂停存档。恢复保存后才能领取开局物资。";
             case FOUND_DAMAGED->english?"The charter is unreadable. Simulation paused. Restore a complete matching backup.":"建国记录损坏，王国模拟已暂停。请恢复同一备份中的完整世界。";
+            case FARM_RECEIVED->english?"Village delivery #"+a+" received into public stores.":"已签收村社运单 #"+a+"，货物已入公仓。";
+            case FARM_CHANGED->english?"Delivery or access changed. Check the depot again.":"货单或收货条件已变，请重新查看公仓。";
+            case FARM_WAIT->english?"Shipment #"+a+" waiting · "+b+" food, "+c+" timber, "+d+" stone":"运单 #"+a+" 待收 · 粮 "+b+" 木 "+c+" 石 "+d;
             case FOUND_INVALID->english?"The options have changed. Please choose again.":"选项与当前世界不符，请重新选择。";
             case FOUND_NO_ROOM->english?"Leave four empty inventory slots for starting supplies.":"请为开局物资腾出四个背包空位。";
             case FOUND_SAVE->english?"The founding charter could not be written or verified. Check the world files and disk before rejoining.":"建国记录无法写入或核验。请检查世界文件和磁盘后重进。";

@@ -175,12 +175,14 @@ final class Life {
         if(h.person==null||!h.person.current(h.ticket)||h.isDeadOrDying())return;
         var c=Watch.court(h.level());
         if(c!=null){
+            Provision.abandon(c.watch.frontier,h);
             if(h.day.meeting!=null)h.day.meeting.cancel(c.time());
             c.watch.streets.release(h);capture(c.watch,h);
         }
         h.person.leave(h.ticket);
     }
     static void died(Watch w,Human h,long now){
+        Provision.abandon(w.frontier,h);
         var person=h.person;
         if(person==null){
             person=identify(w,h);
@@ -259,6 +261,7 @@ final class Life {
     }
     static void face(LivingEntity e,ServerPlayer player){
         if(!(e instanceof Human h)||!managed(h)||h.guard()||h.crew()&&h.freight==0)return;
+        Provision.abandon(Watch.court(e.level()).watch.frontier,h);
         h.day.wake(Watch.court(e.level()).watch,h,h.level().getGameTime());
         h.day.visitor=player.getUUID();h.day.visitUntil=h.level().getGameTime()+1200;
         h.day.next=0;
@@ -270,6 +273,7 @@ final class Life {
         if(h.guard()||h.crew())return false;
         var w=Watch.court(e.level()).watch;
         var who=h.person;
+        Provision.abandon(w.frontier,h);
         if(WarAlarm.closed(w,who.site))return false;
         if(who.assigned!=at.asLong()){
             h.day.stop(w,h);h.day.next=0;
@@ -289,6 +293,7 @@ final class Life {
         w.book.setDirty();
     }
     private static void beginWatch(Watch w,Human h){
+        Provision.abandon(w.frontier,h);
         var place=w.court.map.sites.get(h.person.site);
         if(place==null)return;
         if(h.day.meeting!=null)h.day.meeting.cancel(w.world.getGameTime());

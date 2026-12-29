@@ -56,6 +56,19 @@ public final class Compass {
             FieldWheel.registerKeys(event);
         }
     }
+    @SubscribeEvent public static void depotOrder(ScreenEvent.MouseButtonPressed.Pre event){
+        if(event.getButton()!=GLFW.GLFW_MOUSE_BUTTON_RIGHT||!Screen.hasShiftDown()||
+            !(event.getScreen() instanceof net.minecraft.client.gui.screens.inventory.ContainerScreen screen))return;
+        var slot=screen.getSlotUnderMouse();
+        if(slot==null||slot.index<0||slot.index>=54||slot.index%9!=8||!screen.getMenu().getCarried().isEmpty())return;
+        var tag=slot.getItem().getTag();
+        if(tag==null||!tag.contains("DragonholdAction")||tag.getLong("DragonholdOrder")==0)return;
+        int action=tag.getInt("DragonholdAction");
+        if(action<0||action>=CivicWire.DepotAct.values().length)return;
+        event.setCanceled(true);
+        CivicWire.request(new CivicWire.DepotRequest(screen.getMenu().containerId,
+            tag.getLong("DragonholdOrder"),CivicWire.DepotAct.values()[action]));
+    }
     @SubscribeEvent public static void eggTooltip(net.minecraftforge.event.entity.player.ItemTooltipEvent event){
         var care=EggCare.of(event.getItemStack().getItem());
         if(care!=null)event.getToolTip().add(care.tip().copy().withStyle(net.minecraft.ChatFormatting.AQUA));

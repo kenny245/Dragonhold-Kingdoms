@@ -12,7 +12,7 @@ concurrency:
 jobs:
   verify:
     runs-on: ubuntu-24.04
-    timeout-minutes: 25
+    timeout-minutes: 35
     env:
       DRAGONHOLD_REPLAYS: "1000"
     defaults:
@@ -39,6 +39,7 @@ jobs:
       - run: python3 -B tests/p5/hotfix1310.py --jvm-only
       - run: python3 -B tests/economy.py
       - run: python3 -B tests/p5/crowns.py --ice
+      - run: python3 -B tests/p5/realm.py
       - name: Check out the earlier 1.4.0 save writer
         uses: actions/checkout@v4
         with:

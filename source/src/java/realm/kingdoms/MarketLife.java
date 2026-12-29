@@ -172,6 +172,14 @@ final class MarketLife {
         if(h.person==null||!hours(w)||WarAlarm.closed(w,h.person.site))return false;
         var sq=square(h.person.site);return sq!=null&&post(sq,h)!=null;
     }
+    boolean cityKeeper(Human h){
+        if(h.person.workplace>0)return true;
+        for(var site:w.chart.sites)if(site.key()==h.person.site&&site.districts()&&site.type()==0){
+            var plan=CityPlan.of(site);
+            for(var p:plan.shops)if(p.phase()==0&&h.getUUID().equals(w.book.tenant(site,plan.trader(p))))return true;
+        }
+        return false;
+    }
     boolean selling(Human h){
         if(h.person==null||!hours(w)||WarAlarm.closed(w,h.person.site))return false;
         var sq=square(h.person.site);var stall=sq==null?null:post(sq,h);

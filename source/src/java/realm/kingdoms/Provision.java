@@ -239,7 +239,14 @@ public final class Provision {
         if(entering){
             f.ledger.harvest.fields.arriving(chunk.getPos());
             land.apply(f,chunk);
-        }else land.capture(f,chunk);
+        }else{
+            for(var r:f.sim.realms){
+                var farm=r.outfarm;
+                if(farm.receivingBay!=0&&new net.minecraft.world.level.ChunkPos(BlockPos.of(farm.receivingBay)).equals(chunk.getPos()))
+                    farm.gate(false,false,0);
+            }
+            land.capture(f,chunk);
+        }
     }
     @SubscribeEvent public static void maintain(TickEvent.LevelTickEvent e){
         if(e.phase==TickEvent.Phase.END&&e.level instanceof ServerLevel w)tick(w);
@@ -280,12 +287,123 @@ public final class Provision {
             t.work.present=t.work.unsafe||active||f.workers.carrying(t)||
                 t.surveyed&&t.made>=2&&f.nearWork(t)&&Watch.loaded(f.world,new BlockPos(t.x,t.base,t.z),0);
         }
-        for(var r:f.sim.realms)if(r.outfarm.commissioned()){
-            var bay=r.warehouse.primary();
-            var door=bay==null?new BlockPos(r.outfarm.toX,70,r.outfarm.toZ):BlockPos.of(bay.at);
-            r.outfarm.observed=Watch.loaded(f.world,door,0)||f.watch.court.response.unsafe(door);
+        for(var r:f.sim.realms)if(r.outfarm.commissioned())receiving(f,r);
+    }
+    private static boolean bayOpen(Frontier f,Bay b){
+        var at=BlockPos.of(b.at);
+        return !b.closed()&&!f.deposits.held(b.at)&&Watch.loaded(f.world,at,1)&&
+            f.world.getBlockState(at).is(Mint.GRANARY.get())&&!f.watch.court.response.unsafe(at);
+    }
+    // A loaded bay is not a receipt. Recheck its identity and both ends of
+    // the route before handing the same manifest to an actor or the ledger.
+    private static void receiving(Frontier f,Expanse.Realm r){
+        var farm=r.outfarm;
+        int site=f.sim.capital(r.id);
+        var main=r.warehouse.primary();
+        var door=main==null?new BlockPos(farm.toX,70,farm.toZ):BlockPos.of(main.at);
+        boolean visible=Watch.loaded(f.world,door,0);
+        boolean risk=!f.sim.controlsFarm(r.id)||f.deposits.stopped()||r.warehouse.inherited||
+            WarAlarm.closed(f.watch,site)||WarAlarm.closed(f.watch,farm.district)||
+            f.watch.court.response.sealed(site)||f.watch.court.response.sealed(farm.district)||
+            f.watch.court.response.unsafe(door)||!farm.roadOpen(f.ledger::reserved)||
+            main!=null&&f.deposits.held(main.at)||
+            main==null&&r.warehouse.bays.stream().anyMatch(b->b.site==site)&&
+                r.warehouse.bays.stream().noneMatch(b->b.site==site&&!b.closed()&&!f.deposits.held(b.at));
+        long to=0;
+        if(!risk){
+            if(main!=null&&main.site==site&&bayOpen(f,main))to=main.at;
+            if(to==0)for(var b:r.warehouse.bays){
+                if(b.site!=site||b.closed())continue;
+                if(Watch.loaded(f.world,BlockPos.of(b.at),0))visible=true;
+                if(bayOpen(f,b)){to=b.at;break;}
+            }
+        }
+        farm.gate(visible||to!=0,risk,to);
+    }
+    private static boolean clerk(Frontier f,Human h,int capital,long now){
+        var p=h.person;
+        if(p==null||p.site!=capital||!p.current(h.ticket)||!h.resident()||h.guard()||h.crew()||
+            h.freight!=0||!h.isAlive()||h.isRemoved()||h.level()!=f.world||h.isBaby()||h.isSleeping()||
+            h.getTarget()!=null||h.day.coarse||h.day.inn!=null||h.day.visitor!=null||h.day.meeting!=null||
+            h.day.safeAfter>now||p.sentUntil>now||p.dutyUntil>now||p.body.tired||p.body.sleepy||
+            p.body.hungry||p.body.startled||!Life.fit(h)||f.world.isNight())return false;
+        var load=f.ledger.harvest.carriers.get(h.getUUID());
+        if(load!=null&&(load.amount()!=0||load.plant!=0||load.step!=Harvest.GATHER||load.target!=0))return false;
+        return !f.buildings.occupied(h.getUUID())&&!f.watch.court.response.unsafe(h.blockPosition())&&
+            f.watch.court.map.localResident(h)==capital&&!f.watch.markets.onDuty(h)&&!f.watch.markets.cityKeeper(h);
+    }
+    static void abandon(Frontier f,LivingEntity v){
+        if(f==null)return;
+        for(var r:f.sim.realms)if(v.getUUID().equals(r.outfarm.claimedBy))r.outfarm.releaseClaim();
+    }
+    private static boolean claimed(Frontier f,Expanse.Realm r,long now){
+        var farm=r.outfarm;
+        if(farm.claimedBy==null)return false;
+        if(now>=farm.claimUntil||!farm.awaitingLive(f.sim.turn)||
+            !(f.world.getEntity(farm.claimedBy) instanceof Human h)||!clerk(f,h,f.sim.capital(r.id),now)){
+            farm.releaseClaim();return false;
+        }
+        return true;
+    }
+    static void service(Frontier f,long now){
+        for(var r:f.sim.realms){
+            var farm=r.outfarm;
+            if(!farm.commissioned()||farm.arrival==0)continue;
+            if(farm.claimedBy==null&&now%20!=0)continue;
+            if(farm.claimedBy!=null&&now%10!=0&&now<farm.claimUntil)continue;
+            receiving(f,r);
+            claimed(f,r,now);
         }
     }
+    private static boolean unload(Frontier f,Expanse.Realm r,long target,int trip,String actor){
+        var farm=r.outfarm;
+        receiving(f,r);
+        if(!farm.awaitingLive(f.sim.turn)||farm.receivingBay!=target||farm.journey!=trip)return false;
+        var bay=r.warehouse.find(target);
+        if(bay==null||!bayOpen(f,bay)||farm.settle(r,f.sim.turn,bay,actor)==0)return false;
+        f.changed();return true;
+    }
+    static boolean receiveOutfarm(Frontier f,Human h,long now){
+        int site=h.person.site;
+        if(site<3||site>=24||site%3!=0)return false;
+        var r=f.sim.realms[f.sim.original(site/3)];
+        var farm=r.outfarm;
+        if(!farm.awaitingLive(f.sim.turn)||farm.claimedBy!=null&&!h.getUUID().equals(farm.claimedBy))return false;
+        var pos=BlockPos.of(farm.receivingBay);
+        if(!clerk(f,h,site,now)||pos.distSqr(h.blockPosition())>36*36)return false;
+        if(!farm.claim(h.getUUID(),now))return false;
+        h.day.set(f.watch,h,Temper.Act.WORK,now);
+        if(!arrived(f.world,h,pos)){
+            if(walk(f.world,h,pos))return true;
+            farm.releaseClaim();return false;
+        }
+        boolean delivered=unload(f,r,pos.asLong(),farm.journey,Life.name(h));
+        farm.releaseClaim();
+        if(delivered){
+            h.getNavigation().stop();h.swing(net.minecraft.world.InteractionHand.MAIN_HAND);
+            h.person.memory.note(f.watch.book.people.next(),now,Memories.Kind.COLLECT,null,true);
+            f.watch.book.setDirty();
+        }
+        return delivered;
+    }
+    static boolean royalBay(Granary.Address a,ServerPlayer p){
+        var f=a.f();
+        return a.house()==0&&a.owner()==f.sim.realms[0]&&a.bay().site==f.sim.capital(0)&&
+            f.sim.controlsHome(0)&&!a.store().inherited&&a.authorised(p)&&Court.actual(p)&&!p.isSleeping()&&
+            p.getUUID().equals(f.watch.court.book.ruler)&&!WarAlarm.closed(f.watch,a.bay().site)&&
+            !f.watch.court.response.sealed(a.bay().site)&&bayOpen(f,a.bay())&&a.reachable(p);
+    }
+    static int signable(Granary.Address a,ServerPlayer p){
+        if(!royalBay(a,p))return 0;
+        var f=a.f();var r=f.sim.realms[0];
+        receiving(f,r);
+        var farm=r.outfarm;
+        return farm.awaitingLive(f.sim.turn)&&farm.receivingBay==a.bay().at&&!claimed(f,r,f.world.getGameTime())?farm.journey:0;
+    }
+    static boolean signOutfarm(Granary.Address a,ServerPlayer p,int trip){
+        return trip>0&&signable(a,p)==trip&&unload(a.f(),a.f().sim.realms[0],a.bay().at,trip,p.getScoreboardName());
+    }
+
     static BlockPos depot(ServerLevel w,int house,BlockPos from){
         var f=Watch.border(w);
         if(f==null||house<0||house>=8)return null;

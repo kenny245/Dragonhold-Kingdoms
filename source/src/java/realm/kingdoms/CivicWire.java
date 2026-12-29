@@ -18,7 +18,7 @@ import net.minecraftforge.network.simple.SimpleChannel;
 public final class CivicWire {
     private CivicWire(){}
     private static final SimpleChannel BUS=NetworkRegistry.newSimpleChannel(
-        ResourceLocation.tryParse(Kingdoms.ID+":civic"),()->"5","5"::equals,"5"::equals);
+        ResourceLocation.tryParse(Kingdoms.ID+":civic"),()->"6","6"::equals,"6"::equals);
     private static final Map<ServerPlayer,Long> opened=new WeakHashMap<>();
     public static final int SIZE=6;
     public enum Book { OVERVIEW,PEOPLE,STORES,RECEIPTS,PAYMENTS }
@@ -199,7 +199,25 @@ public final class CivicWire {
         var flow=owner&&q.book!=Book.PEOPLE?Flow.tally(f,p):Flow.EMPTY;
         return new Page(q.id,owner,total,active,blocked,grain,wood,stone,residents,young,flow,rows);
     }
+    public enum DepotAct { RECEIVE }
+    public record DepotRequest(int menu,long token,DepotAct action){
+        public DepotRequest{require(menu>=0&&token!=0&&action!=null);}
+        void write(FriendlyByteBuf b){b.writeVarInt(menu);b.writeLong(token);b.writeEnum(action);}
+        static DepotRequest read(FriendlyByteBuf b){
+            var request=new DepotRequest(b.readVarInt(),b.readLong(),b.readEnum(DepotAct.class));
+            require(!b.isReadable());return request;
+        }
+    }
+    public static void request(DepotRequest request){BUS.sendToServer(request);}
     static void register(){
+        BUS.registerMessage(2,DepotRequest.class,DepotRequest::write,DepotRequest::read,(q,ctx)->{
+            var net=ctx.get();var p=net.getSender();
+            if(p!=null)net.enqueueWork(()->{
+                if(net.getNetworkManager().isConnected()&&p.containerMenu instanceof Granary.Menu menu)
+                    menu.authorize(p,q);
+            });
+            net.setPacketHandled(true);
+        },Optional.of(NetworkDirection.PLAY_TO_SERVER));
         BUS.registerMessage(0,Query.class,Query::write,Query::read,(q,ctx)->{
             var net=ctx.get();var p=net.getSender();
             if(p!=null)net.enqueueWork(()->{

@@ -2052,5 +2052,7 @@
   "dragonkingdoms.realm.settlement_tip": "公仓与商行确认交货后才结算。采购款已从钱箱暂扣，售货款到账后才可取。",
   "dragonkingdoms.status.found_disabled": "服务器已暂停存档。恢复保存后才能领取开局物资。",
   "dragonkingdoms.status.found_damaged": "建国记录损坏，王国模拟已暂停。请恢复同一备份中的完整世界。",
-  "dragonkingdoms.army.strategic_roll": "战略兵员 %s · 第 %s 轮"
+  "dragonkingdoms.army.strategic_roll": "战略兵员 %s · 第 %s 轮",
+  "dragonkingdoms.depot.accept": "Shift + 右击此页签收货，货物进入公仓",
+  "dragonkingdoms.depot.receive_help": "村社货车已到，Shift + 右击右侧第二个页签，签收入公仓。"
 }

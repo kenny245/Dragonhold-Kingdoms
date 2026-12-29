@@ -197,6 +197,8 @@ final class Granary extends Block {
         private final int[][] layout=new int[TABS.length][54];
         private final int[] shown=new int[SLOTS];
         private final ItemStack[] buttons=new ItemStack[TABS.length];
+        private long nonce;
+        private int trip;
         private int page;
         private int product(int slot){return layout[page][slot];}
         private void pages(Inventory inventory){
@@ -223,6 +225,17 @@ final class Granary extends Block {
         Menu(int id,Inventory inventory,Address a){
             super(MenuType.GENERIC_9x6,id);
             address=a;viewer=inventory.player.getUUID();pages(inventory);
+            if(inventory.player instanceof ServerPlayer user&&Provision.royalBay(a,user)){
+                nonce=ParleyWire.token();
+                trip=Provision.signable(a,user);
+                if(trip>0){
+                    var farm=a.f().sim.realms[0].outfarm;
+                    var freight=StatusNote.of(StatusNote.Code.FARM_WAIT,trip,farm.foodAboard,farm.woodAboard,farm.rockAboard);
+                    action(1,CivicWire.DepotAct.RECEIVE,Component.literal(freight.render(!user.getLanguage().startsWith("zh"))),
+                        "dragonkingdoms.depot.accept");
+                    user.displayClientMessage(Component.translatable("dragonkingdoms.depot.receive_help"),false);
+                }
+            }
             for(int n=0;n<54;n++){
                 int slot=n;
                 addSlot(new Slot(shelves,n,8+n%9*18,18+n/9*18){
@@ -240,6 +253,25 @@ final class Granary extends Block {
                 addSlot(new Slot(inventory,9+row*9+x,8+x*18,140+row*18));
             for(int x=0;x<9;x++)addSlot(new Slot(inventory,x,8+x*18,198));
             read();
+        }
+        private void action(int tab,CivicWire.DepotAct act,Component label,String instruction){
+            var stack=buttons[tab];
+            if(stack.isEmpty())return;
+            stack.setHoverName(Component.empty().append(label).withStyle(net.minecraft.ChatFormatting.GREEN));
+            stack.getOrCreateTag().putLong("DragonholdOrder",nonce);
+            stack.getOrCreateTag().putInt("DragonholdAction",act.ordinal());
+            var lore=new net.minecraft.nbt.ListTag();
+            lore.add(net.minecraft.nbt.StringTag.valueOf(Component.Serializer.toJson(Component.translatable(instruction))));
+            stack.getOrCreateTagElement("display").put("Lore",lore);
+        }
+        void authorize(ServerPlayer player,CivicWire.DepotRequest q){
+            if(q.menu()!=containerId||q.token()!=nonce||player.containerMenu!=this||!viewer.equals(player.getUUID())||
+                !stillValid(player)||!getCarried().isEmpty()||!Provision.royalBay(address,player))return;
+            nonce=0; // A captured click cannot acknowledge the next wagon.
+            var result=Provision.signOutfarm(address,player,trip)?
+                StatusNote.of(StatusNote.Code.FARM_RECEIVED,trip):StatusNote.of(StatusNote.Code.FARM_CHANGED);
+            player.displayClientMessage(Component.literal(result.render(!player.getLanguage().startsWith("zh"))),false);
+            pages(player.getInventory());read();broadcastFullState();
         }
         private int total(int kind){
             int n=0;
@@ -268,7 +300,11 @@ final class Granary extends Block {
                 var line=Component.empty().append(new ItemStack(item(k)).getHoverName()).append(" × "+n);
                 overflow.add(net.minecraft.nbt.StringTag.valueOf(Component.Serializer.toJson(line)));
             }
-            if(!overflow.isEmpty())shelves.getItem(page*9+8).getOrCreateTagElement("display").put("Lore",overflow);
+            if(!overflow.isEmpty()){
+                var display=shelves.getItem(page*9+8).getOrCreateTagElement("display");
+                var lines=display.getList("Lore",net.minecraft.nbt.Tag.TAG_STRING);
+                lines.addAll(overflow);display.put("Lore",lines);
+            }
             revision=address.owner.revision();
         }
         @Override public void broadcastChanges(){

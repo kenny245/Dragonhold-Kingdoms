@@ -20,7 +20,24 @@ public final class Outfarm {
     int cut,baked,eaten,received,logs,blocks;
     long regrown;
     boolean detour;
-    transient boolean observed;
+    // Only this manifest owns the cargo. A visible clerk merely owns a
+    // short-lived appointment, never items in an entity inventory.
+    transient boolean loaded,unsafe;
+    transient long receivingBay,claimUntil;
+    transient UUID claimedBy;
+    void releaseClaim(){claimedBy=null;claimUntil=0;}
+    void gate(boolean visible,boolean stop,long bay){
+        if(!visible||stop||receivingBay!=bay)releaseClaim();
+        loaded=visible;unsafe=stop;receivingBay=bay;
+    }
+    boolean awaitingLive(int turn){
+        return loaded&&!unsafe&&receivingBay!=0&&arrival>0&&turn>=arrival&&working(5)&&due==0&&aboard()>0;
+    }
+    boolean claim(UUID who,long now){
+        if(who==null||claimedBy!=null&&!who.equals(claimedBy)&&now<claimUntil)return false;
+        if(claimedBy==null||now>=claimUntil){claimedBy=who;claimUntil=now+200;}
+        return true;
+    }
     public boolean commissioned(){return district>0;}
     public boolean working(int seat){return seat>=0&&seat<crew.length&&(active&(1<<seat))!=0;}
     public String source(int seat){return "outfarm/"+(district/3)+"/"+seat;}
@@ -65,16 +82,24 @@ public final class Outfarm {
             wheat-=3*done;loaves+=done;baked+=done;mill=0;
         }
     }
-    private void receive(Expanse.Realm r,int turn){
-        String reason="第 "+turn+" 轮 · "+Crown.of(district/3).places()[1]+" 运单 "+journey;
-        int n=r.accept(1,foodAboard,reason);
-        foodAboard-=n;received+=n;r.harvest+=n;
-        n=r.accept(2,woodAboard,reason);
-        woodAboard-=n;logs+=n;r.harvest+=n;
-        n=r.accept(3,rockAboard,reason);
-        rockAboard-=n;blocks+=n;r.harvest+=n;
-        if(aboard()==0){arrival=0;detour=false;}
+    private int unload(Expanse.Realm r,Warehouse.Bay bay,int kind,int count,String reason){
+        return bay==null?r.accept(kind,count,reason):r.warehouse.put(r,bay,kind,count,reason);
     }
+    int settle(Expanse.Realm r,int turn,Warehouse.Bay bay,String actor){
+        if(r.outfarm!=this||unsafe||arrival==0||turn<arrival||!working(5)||due>0||
+           (bay==null?loaded:!awaitingLive(turn)||bay.at!=receivingBay||bay.closed()))return 0;
+        String reason="第 "+turn+" 轮 · "+Crown.of(district/3).places()[1]+" 运单 "+journey+
+            (actor.isBlank()?"":" · "+actor);
+        int before=aboard();
+        int n=unload(r,bay,1,foodAboard,reason);foodAboard-=n;received+=n;
+        n=unload(r,bay,2,woodAboard,reason);woodAboard-=n;logs+=n;
+        n=unload(r,bay,3,rockAboard,reason);rockAboard-=n;blocks+=n;
+        int moved=before-aboard();r.harvest+=moved;
+        if(aboard()==0){arrival=0;detour=false;}
+        releaseClaim();
+        return moved;
+    }
+    boolean roadOpen(IntPredicate blocked){return road(blocked)>=0;}
     private int road(IntPredicate blocked){
         int a=(x+toX)/2,b=(z+toZ)/2;
         if(!blocked.test(Survey.tile(a,b)))return 0;
@@ -90,7 +115,7 @@ public final class Outfarm {
         if(turn%Expanse.DAY==0)due=Integer.bitCount(active);
         if(due>0){
             if(loaves>=due){loaves-=due;eaten+=due;}
-            else if(observed||lane<0||!r.issue(due,0,0,"村社工班补给"))return;
+            else if(loaded||unsafe||lane<0||!r.issue(due,0,0,"村社工班补给"))return;
             due=0;
         }
         fields();
@@ -106,19 +131,17 @@ public final class Outfarm {
             stone-=n;rock+=n;
         }
         if(!working(5)||lane<0){
+            releaseClaim();
             if(arrival>=turn)arrival++; // do not travel on a closed road
             return;
         }
         if(arrival!=0){
             if(lane>0&&!detour){arrival++;detour=true;}
-            // Leased plots have no world blocks. Work continues there, but
-            // a visible receiving depot cannot take an invisible delivery.
-            if(observed||turn<arrival)return;
-            receive(r,turn);
+            if(turn<arrival||loaded||unsafe)return;
+            settle(r,turn,null,"");
             if(aboard()==0)return;
-            // Full bays must not hold the only cart forever. Keep every
-            // rejected unit on board on the next trip and load other bays.
-            detour=false;
+            // Do not relabel a partially accepted load. A saturated bay must
+            // not hold back unrelated goods on the cart.
         }
         int travel=1+Survey.dist(x,z,toX,toZ)/480+lane;
         int bread=Math.max(0,loaves-6);
@@ -128,7 +151,9 @@ public final class Outfarm {
         foodAboard+=a;woodAboard+=b;rockAboard+=c;
         if(aboard()==0)return;
         loaves-=a;wood-=b;rock-=c;
-        journey++;arrival=turn+travel;detour=lane>0;
+        // Additional goods joining a partially rejected cart need a real trip.
+        if(arrival==0)journey++;
+        if(a+b+c>0){arrival=turn+travel;detour=lane>0;}
     }
     boolean valid(int house,int now){
         if(!commissioned())return district==-1&&active==0&&arrival==0;
