@@ -151,7 +151,7 @@ public final class CivicWire {
             var needs=f.manager.needs(0,false).stream().map(Steward::kindFor).distinct().filter(k->
                 f.buildings.book.orders.stream().noneMatch(o->o.site==0&&o.active()&&o.kind==k)).limit(3).toList();
             var supply=Granary.supplyPreview(f,p,null);
-            var waiting=farm.awaitingLive(m.turn)&&!frozen&&!f.deposits.held(farm.receivingBay)?
+            var waiting=farm.awaitingLive(r,m.turn)&&!frozen&&!f.deposits.held(farm.receivingBay)?
                 new Cart(farm.journey,farm.arrival,farm.foodAboard,farm.woodAboard,farm.rockAboard,BlockPos.of(farm.receivingBay),farm.district):Cart.EMPTY;
             var last=farm.receipt;
             var delivered=last==null?Cart.EMPTY:new Cart(last.trip(),last.turn(),last.bread(),last.wood(),last.stone(),BlockPos.of(last.bay()),farm.district);

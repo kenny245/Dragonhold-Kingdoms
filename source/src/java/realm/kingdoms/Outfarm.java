@@ -27,15 +27,18 @@ public final class Outfarm {
     // Only this manifest owns the cargo. A visible clerk merely owns a
     // short-lived appointment, never items in an entity inventory.
     transient boolean loaded,unsafe;
-    transient long receivingBay,claimUntil;
+    transient long receivingBay,claimUntil,retryAfter;
     transient UUID claimedBy;
     void releaseClaim(){claimedBy=null;claimUntil=0;}
     void gate(boolean visible,boolean stop,long bay){
-        if(!visible||stop||receivingBay!=bay)releaseClaim();
+        if(!visible||stop||receivingBay!=bay){releaseClaim();retryAfter=0;}
         loaded=visible;unsafe=stop;receivingBay=bay;
     }
-    boolean awaitingLive(int turn){
-        return loaded&&!unsafe&&receivingBay!=0&&arrival>0&&turn>=arrival&&working(5)&&due==0&&aboard()>0;
+    private boolean fits(Expanse.Realm r){
+        return foodAboard>0&&r.room(1)>0||woodAboard>0&&r.room(2)>0||rockAboard>0&&r.room(3)>0;
+    }
+    boolean awaitingLive(Expanse.Realm r,int turn){
+        return loaded&&!unsafe&&receivingBay!=0&&arrival>0&&turn>=arrival&&working(5)&&due==0&&fits(r);
     }
     boolean claim(UUID who,long now){
         if(who==null||claimedBy!=null&&!who.equals(claimedBy)&&now<claimUntil)return false;
@@ -91,7 +94,7 @@ public final class Outfarm {
     }
     int settle(Expanse.Realm r,int turn,Warehouse.Bay bay,String actor){
         if(r.outfarm!=this||unsafe||arrival==0||turn<arrival||!working(5)||due>0||
-           (bay==null?loaded:!awaitingLive(turn)||bay.at!=receivingBay||bay.closed()))return 0;
+           (bay==null?loaded:!awaitingLive(r,turn)||bay.at!=receivingBay||bay.closed()))return 0;
         String reason="第 "+turn+" 轮 · "+Crown.of(district/3).places()[1]+" 运单 "+journey+
             (actor.isBlank()?"":" · "+actor);
         int before=aboard(),a=foodAboard,b=woodAboard,c=rockAboard;
@@ -142,8 +145,11 @@ public final class Outfarm {
         }
         if(arrival!=0){
             if(lane>0&&!detour){arrival++;detour=true;}
-            if(turn<arrival||loaded||unsafe)return;
-            settle(r,turn,null,"");
+            if(turn<arrival||unsafe)return;
+            if(loaded){
+                if(receivingBay==0||fits(r))return; // Only a real clerk may unload here.
+                releaseClaim();
+            }else settle(r,turn,null,"");
             if(aboard()==0)return;
             // Do not relabel a partially accepted load. A saturated bay must
             // not hold back unrelated goods on the cart.
@@ -158,7 +164,7 @@ public final class Outfarm {
         loaves-=a;wood-=b;rock-=c;
         // Additional goods joining a partially rejected cart need a real trip.
         if(arrival==0)journey++;
-        if(a+b+c>0){arrival=turn+travel;detour=lane>0;}
+        if(a+b+c>0){arrival=turn+travel;detour=lane>0;retryAfter=0;}
     }
     boolean valid(int house,int now){
         if(receipt!=null&&(receipt.trip<=0||receipt.trip>journey||receipt.turn<0||receipt.turn>now||

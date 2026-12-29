@@ -240,7 +240,8 @@ public final class Provision {
             f.ledger.harvest.fields.arriving(chunk.getPos());
             land.apply(f,chunk);
         }else{
-            for(var r:f.sim.realms){
+            // Autosaves also capture fields. Only an unload ends a live appointment.
+            if(e instanceof ChunkEvent.Unload)for(var r:f.sim.realms){
                 var farm=r.outfarm;
                 if(farm.receivingBay!=0&&new net.minecraft.world.level.ChunkPos(BlockPos.of(farm.receivingBay)).equals(chunk.getPos()))
                     farm.gate(false,false,0);
@@ -300,6 +301,7 @@ public final class Provision {
         var farm=r.outfarm;
         int site=f.sim.capital(r.id);
         var main=r.warehouse.primary();
+        if(main!=null&&main.site!=site)main=null; // An old village bay is not the capital.
         var door=main==null?new BlockPos(farm.toX,70,farm.toZ):BlockPos.of(main.at);
         // A surveyed city centre is not a depot. Use the same safe reach
         // window as bayOpen and arrived, even at a loaded chunk boundary.
@@ -341,7 +343,7 @@ public final class Provision {
     private static boolean claimed(Frontier f,Expanse.Realm r,long now){
         var farm=r.outfarm;
         if(farm.claimedBy==null)return false;
-        if(now>=farm.claimUntil||!farm.awaitingLive(f.sim.turn)||
+        if(now>=farm.claimUntil||!farm.awaitingLive(r,f.sim.turn)||
             !(f.world.getEntity(farm.claimedBy) instanceof Human h)||!clerk(f,h,f.sim.capital(r.id),now)){
             farm.releaseClaim();return false;
         }
@@ -360,7 +362,7 @@ public final class Provision {
     private static boolean unload(Frontier f,Expanse.Realm r,long target,int trip,String actor){
         var farm=r.outfarm;
         receiving(f,r);
-        if(!farm.awaitingLive(f.sim.turn)||farm.receivingBay!=target||farm.journey!=trip)return false;
+        if(!farm.awaitingLive(r,f.sim.turn)||farm.receivingBay!=target||farm.journey!=trip)return false;
         var bay=r.warehouse.find(target);
         if(bay==null||!bayOpen(f,bay)||farm.settle(r,f.sim.turn,bay,actor)==0)return false;
         f.changed();return true;
@@ -370,13 +372,14 @@ public final class Provision {
         if(site<3||site>=24||site%3!=0)return false;
         var r=f.sim.realms[f.sim.original(site/3)];
         var farm=r.outfarm;
-        if(!farm.awaitingLive(f.sim.turn)||farm.claimedBy!=null&&!h.getUUID().equals(farm.claimedBy))return false;
+        if(now<farm.retryAfter||!farm.awaitingLive(r,f.sim.turn)||farm.claimedBy!=null&&!h.getUUID().equals(farm.claimedBy))return false;
         var pos=BlockPos.of(farm.receivingBay);
         if(!clerk(f,h,site,now)||pos.distSqr(h.blockPosition())>36*36)return false;
         if(!farm.claim(h.getUUID(),now))return false;
         h.day.set(f.watch,h,Temper.Act.WORK,now);
         if(!arrived(f.world,h,pos)){
             if(walk(f.world,h,pos))return true;
+            farm.retryAfter=now+40;
             farm.releaseClaim();return false;
         }
         boolean delivered=unload(f,r,pos.asLong(),farm.journey,Life.name(h));
@@ -400,7 +403,7 @@ public final class Provision {
         var f=a.f();var r=f.sim.realms[0];
         receiving(f,r);
         var farm=r.outfarm;
-        return farm.awaitingLive(f.sim.turn)&&farm.receivingBay==a.bay().at&&!claimed(f,r,f.world.getGameTime())?farm.journey:0;
+        return farm.awaitingLive(r,f.sim.turn)&&farm.receivingBay==a.bay().at&&!claimed(f,r,f.world.getGameTime())?farm.journey:0;
     }
     static boolean signOutfarm(Granary.Address a,ServerPlayer p,int trip){
         return trip>0&&signable(a,p)==trip&&unload(a.f(),a.f().sim.realms[0],a.bay().at,trip,p.getScoreboardName());

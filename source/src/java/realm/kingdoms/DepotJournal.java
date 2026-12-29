@@ -515,7 +515,7 @@ final class DepotJournal {
     }
     private static boolean supplyChange(int[] before,int[] after,int quantity){
         if(quantity<1||quantity>Granary.TRAVEL_TARGET||before[HAND]!=0||after[HAND]!=0||before[36]!=after[36])return false;
-        int have=0,added=0;
+        int have=before[36]/128==BREAD?before[36]%128:0,added=0;
         for(int i=0;i<Wallet.SIZE;i++){
             int old=before[i],next=after[i];
             if(old/128==BREAD)have+=old%128;

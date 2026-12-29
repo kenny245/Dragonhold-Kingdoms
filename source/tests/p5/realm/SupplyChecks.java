@@ -47,7 +47,14 @@ final class SupplyChecks {
         inv.setItem(3,new ItemStack(Items.BREAD,2));
         inv.setItem(40,new ItemStack(Items.BREAD,5));
         inv.setItem(39,new ItemStack(Items.IRON_HELMET));
+        ok(preview(f,p,a)==0,"ordinary bread in the off hand counts toward the travel target");
+        var carried=new ItemStack(Items.BREAD,5);carried.getOrCreateTag().putString("owner","traveller");
+        inv.setItem(40,carried);
         ok(preview(f,p,a)==4,"only existing stack available");
+        stock(r,42);extra.bins[BREAD]=21;
+        ok(r.reserve("march/71",18,0,0)&&r.grain==24&&r.held(BREAD)==18,"unassigned march pledge");
+        ok(preview(f,p,a)==0&&r.release("march/71"),"one pooled pledge counts once across two public bays");
+        stock(r,70);extra.bins[BREAD]=0;
         home.seized=true;ok(preview(f,p,a)==0,"seized");home.seized=false;
         r.warehouse.inherited=true;ok(preview(f,p,a)==0,"estate");r.warehouse.inherited=false;
         f.alarms.sample(t.seat.key(),0,true,t.dock,t.stand,w.getGameTime());
@@ -79,7 +86,7 @@ final class SupplyChecks {
         menu.authorize(p,request);menu.authorize(p,request);
         ok(r.grain==food-4&&inv.getItem(3).getCount()==6&&r.held(BREAD)==12&&
             r.bound(home.at,BREAD)==12&&f.deposits.outstanding()==1&&r.treasury==money,"exact protected withdrawal");
-        ok(inv.getItem(40).getCount()==5&&inv.getItem(39).is(Items.IRON_HELMET)&&inv.getItem(5)==special,
+        ok(inv.getItem(40)==carried&&carried.getCount()==5&&inv.getItem(39).is(Items.IRON_HELMET)&&inv.getItem(5)==special,
             "armour, off hand and tagged bread untouched");
         var otherMenu=new Granary.Menu(23,inv,Granary.at(f,other));p.containerMenu=otherMenu;
         otherMenu.authorize(p,request);ok(token(otherMenu)==0&&r.grain==food-4,"no second withdrawal on moving");

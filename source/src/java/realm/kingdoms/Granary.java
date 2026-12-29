@@ -209,7 +209,8 @@ final class Granary extends Block {
             p.gameMode.getGameModeForPlayer()!=GameType.SURVIVAL||p.isSleeping()||
             stock.inherited||WarAlarm.closed(f.watch,capital)||f.watch.court.response.sealed(capital)||
             !f.deposits.ready(p)||book!=null&&!book.current(p)||at!=null&&!Provision.royalBay(at,p))return closed;
-        int have=0,room=0;
+        var hand=p.getOffhandItem();
+        int have=hand.is(Items.BREAD)&&kind(hand)==BREAD?hand.getCount():0,room=0;
         for(var stack:p.getInventory().items){
             if(stack.isEmpty())room+=Items.BREAD.getMaxStackSize();
             else if(stack.is(Items.BREAD)&&kind(stack)==BREAD){
@@ -237,7 +238,9 @@ final class Granary extends Block {
         if(available==0)return new Supplies(pos,StatusNote.of(StatusNote.Code.SUPPLY_EMPTY));
         int diners=0;long now=f.world.getGameTime();
         for(var person:f.watch.book.people.at(capital))if(Cooperative.diner(person,now))diners++;
-        int spare=Math.min(total-PublicDock.servings(diners),r.fiscal.stressed()?0:r.fiscal.free(m,r,BREAD));
+        // An unbound pledge is protected by the national free balance,
+        // not by any one bay. Cap the sum before reserving residents' meals.
+        int spare=Math.min(Math.min(total,r.grain)-PublicDock.servings(diners),r.fiscal.stressed()?0:r.fiscal.free(m,r,BREAD));
         int grant=Math.min(Math.min(TRAVEL_TARGET-have,room),Math.min(available,spare));
         return new Supplies(pos,grant>0?StatusNote.of(StatusNote.Code.SUPPLY_OFFER,grant,have):
             StatusNote.of(StatusNote.Code.SUPPLY_RESERVE));

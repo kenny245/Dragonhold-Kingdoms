@@ -17,7 +17,7 @@ final class DeliveryChecks {
         for(int i=0;i<6;i++){
             m.turn++;Provision.gates(f);farm.step(r,m.turn,k->false);
         }
-        ok(farm.awaitingLive(m.turn)&&r.harvest==delivered,"visible cart waits without an actor");
+        ok(farm.awaitingLive(r,m.turn)&&r.harvest==delivered,"visible cart waits without an actor");
         int trip=farm.journey;
         var copy=Ledger.read(f.ledger.save(new CompoundTag()));
         var load=copy.sim.realms[0].outfarm;
@@ -44,6 +44,9 @@ final class DeliveryChecks {
         ok(!Provision.signOutfarm(addr,guest,trip),"guest cannot sign");
         long now=t.w.getGameTime();
         ok(farm.claim(h.getUUID(),now)&&!farm.claim(guest.getUUID(),now)&&!Provision.signOutfarm(addr,king,trip),"clerk owns the appointment");
+        var chunk=t.w.getChunkAt(t.dock);
+        Provision.snapshot(new net.minecraftforge.event.level.ChunkDataEvent.Save(chunk,t.w,new CompoundTag()));
+        ok(farm.loaded&&farm.receivingBay==t.dock.asLong()&&h.getUUID().equals(farm.claimedBy),"save preserves the live clerk");
         Provision.service(f,now+201);
         ok(farm.claimedBy==null,"timeout releases");
         farm.claim(h.getUUID(),now);
@@ -82,13 +85,35 @@ final class DeliveryChecks {
         for(int i=0;i<6;i++){m.turn++;Provision.gates(f);farm.step(r,m.turn,k->false);}
         ok(!Provision.signOutfarm(addr,king,trip),"wrong batch");
         long held=farm.receivingBay;
-        farm.claim(h.getUUID(),now);farm.gate(false,false,0);
+        farm.claim(h.getUUID(),now);
+        Provision.suspend(new net.minecraftforge.event.level.ChunkEvent.Unload(chunk));
         ok(farm.claimedBy==null&&farm.arrival>0&&held!=0,"release on unload");
         int tail=farm.woodAboard+farm.rockAboard+farm.foodAboard;
         farm.step(r,++m.turn,k->true);
         ok(r.harvest==received,"both roads blocked");
         farm.step(r,++m.turn,k->false);
         ok(r.harvest==received+tail&&farm.valid(5,m.turn),"resume and settle once");
-        info("visible claims, guest, timeout, alarm, death, cargo, manual, unload, road, replay");
+        // A full timber bin must not send every available clerk to an
+        // impossible job, or stop stone and food from travelling next watch.
+        for(int i=0;i<8&&(farm.arrival==0||farm.arrival>m.turn);i++){
+            Provision.gates(f);farm.step(r,++m.turn,k->false);
+        }
+        int fill=r.room(Warehouse.WOOD);
+        ok(farm.woodAboard>0&&farm.rockAboard>0&&fill>0&&r.accept(Warehouse.WOOD,fill,"full bay")==fill,
+            "mixed load at a full timber bay");
+        int wood=farm.woodAboard,shipment=farm.journey;int arrived=farm.arrival;
+        ok(Provision.signOutfarm(addr,king,shipment)&&farm.woodAboard==wood&&farm.rockAboard==0,
+            "partial unloading leaves the real timber aboard");
+        ok(CivicWire.read(king,q).summary().waiting().number()==0&&
+            !Provision.receiveOutfarm(f,h,now)&&farm.claimedBy==null,"no action or path to a full bay");
+        farm.step(r,++m.turn,k->false);
+        ok(farm.journey==shipment&&farm.arrival>arrived&&farm.arrival>m.turn&&farm.woodAboard==wood&&farm.rockAboard>0&&
+            farm.valid(5,m.turn)&&!Provision.signOutfarm(addr,king,shipment),"new goods travel before unloading");
+        ok(r.issue(0,fill,0,"capacity restored"),"release space");
+        int scheduled=farm.arrival;
+        while(m.turn<scheduled)farm.step(r,++m.turn,k->false);
+        ok(Provision.signOutfarm(addr,king,shipment)&&farm.arrival==0&&farm.receipt.wood()==wood&&
+            !Provision.signOutfarm(addr,king,shipment)&&farm.valid(5,m.turn),"partial cart recovers exactly once");
+        info("visible claims, save vs unload, saturated mixed cart, guest, alarm, death, road and replay");
     }
 }
