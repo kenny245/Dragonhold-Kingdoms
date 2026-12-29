@@ -50,7 +50,7 @@ def fetch(item):
     except Exception as e:print('Not preloaded:',e,flush=True)
 with ThreadPoolExecutor(10) as pool:list(pool.map(fetch,files.items()))
 print('Preparing',b.FORGE,flush=True)
-if not all((b.LIB/n).exists() for n in files):
+if not all(valid(b.LIB/n,digest) for n,digest in files.items()):
     url=forge+'net/minecraftforge/forge/'+b.FORGE+'/forge-'+b.FORGE+'-installer.jar'
     jar=read(url)
     assert hashlib.sha1(jar).hexdigest()==read(url+'.sha1').decode().strip().split()[0]
@@ -60,7 +60,8 @@ if not all((b.LIB/n).exists() for n in files):
             r=subprocess.run(['java','-Djava.awt.headless=true','-jar',str(installer),'--installClient',str(home)],cwd=home,stdout=log,stderr=subprocess.STDOUT)
         if r.returncode==0:break
         print((home/'setup.log').read_text(errors='replace')[-1800:],flush=True)
-        time.sleep(3)
+        if attempt<2:time.sleep(3)
+    else:raise SystemExit(f"Forge installer failed three times, last exit {r.returncode}")
 with ThreadPoolExecutor(10) as pool:list(pool.map(fetch,files.items()))
 for n,digest in files.items():
     if not valid(b.LIB/n,digest):print('DIFF',n,sha((b.LIB/n).read_bytes()) if (b.LIB/n).exists() else 'missing',flush=True)
