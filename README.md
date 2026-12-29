@@ -1,12 +1,12 @@
-# 龙冠诸国 · 治国有道（1.6.0 开发中）
+# 龙冠诸国 · 治国有道（1.6.0）
 
-简体中文 · [English](README.en.md) · [下载 1.5.1](https://github.com/kenny245/Dragonhold-Kingdoms/releases/tag/v1.5.1) · [SHA-256](SHA256SUMS) · [文档索引](docs/README.md) · [反馈问题](https://github.com/kenny245/Dragonhold-Kingdoms/issues) · [MIT + NO CLAUDE · MITNC-1.0](LICENSE)
+简体中文 · [English](README.en.md) · [下载 1.6.0](https://github.com/kenny245/Dragonhold-Kingdoms/releases/tag/v1.6.0) · [SHA-256](SHA256SUMS) · [文档索引](docs/README.md) · [反馈问题](https://github.com/kenny245/Dragonhold-Kingdoms/issues) · [MIT + NO CLAUDE · MITNC-1.0](LICENSE)
 
-本分支面向 Forge 1.20.1。按 **J** 查看眼前的急事、委托民生建设或找补给。附近商店能否供货取决于店主手里的现货和额度。[查看 1.6.0 操作与兼容说明](docs/dev/GOVERNANCE-1.6.0.md)。上方下载与校验值仍对应已发布的 1.5.1。
+**出发前交代一件国事，回来看看结果。** 按 **J** 查看要务和实收，给总管选定要建的设施与每日限额。签发前先看还够不够下一队拓境，出门时可以找有货的店主、领取公仓富余口粮，或向附近可调护卫下令。[治国有道操作指南](docs/dev/GOVERNANCE-1.6.0.md)
 
-**1.5.1 · Forge 1.20.1**　登基后会显示落点准备和物资核验进度。中途断线，重进即可接着办。进城后按 **Shift + J** 打开图志，按 **C** 找商铺。跟着金框进门，绿框标出柜台，走近店主右击交易。
+**第一次进城**　登基后会显示落点准备和物资核验进度。中途断线，重进即可接着办。进城后按 **Shift + J** 打开图志，按 **C** 找商铺。跟着金框进门，绿框标出柜台，走近店主右击交易。
 
-[登基与找店指南](docs/dev/FIRST-DAYS-1.5.1.md) · [选国与政体](docs/dev/ACCESSION-1.5.0.md) · [疆域与建营](docs/dev/DOMINION-1.5.0.md) · [军令、龙骑与夺旗](docs/dev/WAR-1.5.0.md) · [更新说明](docs/releases/RELEASE-1.5.1.md)
+[登基与找店指南](docs/dev/FIRST-DAYS-1.5.1.md) · [选国与政体](docs/dev/ACCESSION-1.5.0.md) · [疆域与建营](docs/dev/DOMINION-1.5.0.md) · [军令、龙骑与夺旗](docs/dev/WAR-1.5.0.md) · [更新说明](docs/releases/RELEASE-1.6.0.md)
 
 **早上收你粗铁的那位工具匠，傍晚会去哪里？**
 
@@ -22,19 +22,19 @@
 
 | Minecraft Java | Forge 验证环境 | 模组文件 | 源码 |
 | --- | --- | --- | --- |
-| 1.20.1 | 47.4.23 | [下载 JAR · 1.5.1](https://github.com/kenny245/Dragonhold-Kingdoms/releases/download/v1.5.1/DragonholdKingdoms-1.5.1-forge-1.20.1.jar) | [v1.5.1](https://github.com/kenny245/Dragonhold-Kingdoms/tree/v1.5.1/source) |
+| 1.20.1 | 47.4.23 | [下载 JAR · 1.6.0](https://github.com/kenny245/Dragonhold-Kingdoms/releases/download/v1.6.0/DragonholdKingdoms-1.6.0-forge-1.20.1.jar) | [v1.6.0](https://github.com/kenny245/Dragonhold-Kingdoms/tree/v1.6.0/source) |
 | 1.18.2 | 40.3.12 | [下载 JAR · 1.3.10](https://github.com/kenny245/Dragonhold-Kingdoms/releases/download/v1.3.10/DragonholdKingdoms-1.3.10-forge-1.18.2.jar) | [v1.3.10](https://github.com/kenny245/Dragonhold-Kingdoms/tree/v1.3.10/source) |
 
-**[完整 HMCL 整合包 · 1.5.1](https://github.com/kenny245/Dragonhold-Kingdoms/releases/download/v1.5.1/Dragonhold-Kingdoms-1.5.1-MC1.20.1-HMCL.zip)**　导入为新实例，推荐 Java 17 和 6 GiB 内存。内含冰火传说、农夫乐事 1.3.4、三相飞龙方块版 2.1.0 和琥珀潮光影。
+**[完整 HMCL 整合包 · 1.6.0](https://github.com/kenny245/Dragonhold-Kingdoms/releases/download/v1.6.0/Dragonhold-Kingdoms-1.6.0-MC1.20.1-HMCL.zip)**　导入为新实例，推荐 Java 17 和 6 GiB 内存。内含冰火传说、农夫乐事 1.3.4、三相飞龙方块版 2.1.0 和琥珀潮光影。
 
 - **想选国和龙蛋**　新建默认主世界，开启生成结构。推荐种子 `-5377699103830758403`。
-- **想住进龙冠堡**　选择「龙冠堡 · 初入王国 1.5.1」。这张预建地图保留王城、居民和 14 座市集，沿用原有王国，跳过选国，不会补发初始龙蛋。
+- **想住进龙冠堡**　选择「龙冠堡 · 治国有道 1.6.0」。这张预建地图保留王城、居民和 14 座市集，沿用原有王国，跳过选国，不会补发初始龙蛋。
 
-**单独安装**　将对应版本的 JAR 放入实例的 `mods` 目录，使用 Java 17。冰火传说与农夫乐事对 1.5.1 都是可选联动。
+**单独安装**　将对应版本的 JAR 放入实例的 `mods` 目录，使用 Java 17。冰火传说与农夫乐事对 1.6.0 都是可选联动。
 
-**继续玩 1.20.1 的 1.3.x、1.4.0 或 1.5.0 世界**　先退出游戏或停服，备份完整世界、配置和模组，再替换对应的龙冠 JAR。客户端和服务端须同步。旧档无需重置或重新选国。保留角色、账本与所有 `.page` 文件，回退时恢复同一时间点的整份备份。
+**继续玩 1.20.1 的 1.3.x、1.4.0 或 1.5.x 世界**　先退出游戏或停服，备份完整世界、配置和模组，再替换对应的龙冠 JAR。客户端和服务端须同步。旧档无需重置或重新选国。保留角色、账本与所有 `.page` 文件，回退时恢复同一时间点的整份备份。
 
-**更早的世界**　先备份，再对已关闭的世界副本使用[迁移工具](https://github.com/kenny245/Dragonhold-Kingdoms/releases/download/v1.5.1/DragonholdKingdoms-1.5.1-world-upgrade.zip)。工具只迁移身份可核实的旧居民，不能转换 Minecraft 版本。[迁移与回退指引](docs/guides/P5-13-HISTORY.md)
+**更早的世界**　先备份，再对已关闭的世界副本使用[迁移工具](https://github.com/kenny245/Dragonhold-Kingdoms/releases/download/v1.6.0/DragonholdKingdoms-1.6.0-world-upgrade.zip)。工具只迁移身份可核实的旧居民，不能转换 Minecraft 版本。[迁移与回退指引](docs/guides/P5-13-HISTORY.md)
 
 ## 从一袋小麦认识这座城
 
@@ -63,7 +63,7 @@
 
 **游玩边界**　主要面向单人游戏。远处公田只推进已核验、能走通的同层湿润耕地，覆盖小麦、胡萝卜、马铃薯和甜菜。林矿按劳力、储量和交付结算。获准的远程营建可临时加载一处工地及邻区。拆除仍需到场。商行按有货源和运力的路线运输，长途段不生成另一份可拾取的货。对战、跨维与其他模组的全部组合尚未穷尽。
 
-[第一天的路线](docs/guides/P5-PLAY.md) · [职业和货目](docs/guides/P5-COMMERCE.md) · [远田与重进](docs/guides/P5-RETURN.md) · [军令与军粮](docs/guides/P5-ARMY.md) · [王位与领主](docs/guides/DYNASTIES.md) · [构建](source/README.md) · [本版验收](docs/releases/RELEASE-1.5.1.md)
+[第一天的路线](docs/guides/P5-PLAY.md) · [职业和货目](docs/guides/P5-COMMERCE.md) · [远田与重进](docs/guides/P5-RETURN.md) · [军令与军粮](docs/guides/P5-ARMY.md) · [王位与领主](docs/guides/DYNASTIES.md) · [构建](source/README.md) · [本版验收](docs/releases/RELEASE-1.6.0.md)
 
 ## 继续探索
 
@@ -141,7 +141,7 @@
 
 **代码、测试、建筑蓝图、原创贴图、勘测输入及生成脚本均已按 [MITNC-1.0 许可](LICENSE) 开放。** [源码与复建步骤](source/README.md) · [检查点与回归记录](docs/releases/CHECKPOINTS.md)
 
-1.20.1 对应 1.5.1，1.18.2 对应 1.3.10。历史标签保留用于源码追溯。Minecraft、Forge 与其他第三方作品仍按各自许可使用。
+1.20.1 对应 1.6.0，1.18.2 对应 1.3.10。历史标签保留用于源码追溯。Minecraft、Forge 与其他第三方作品仍按各自许可使用。
 
 欢迎通过 Issue 或 Pull Request 提交有相同起点的复现步骤，写明预期、实际结果和版本。请勿提交含账号、私密配置或个人世界的文件。
 
