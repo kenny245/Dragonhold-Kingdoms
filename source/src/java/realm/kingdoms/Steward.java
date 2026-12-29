@@ -27,15 +27,71 @@ final class Steward {
     private boolean preferRank=true;
     Steward(Frontier f){this.f=f;}
     private Stewardship state(){return f.sim.steward;}
-    void configure(ServerPlayer p,int expected,int mode,int scope,int mask,int budget){
+    private int reviewed=-1,orderTurn=-1;
+    private final Set<Integer> funded=new HashSet<>();
+    private boolean stopped(){
+        return f.watch.court.response.sealed(f.sim.capital(0))||WarAlarm.closed(f.watch,f.sim.capital(0))||
+            !f.sim.controlsHome(0);
+    }
+    void configure(ServerPlayer p,int expected,int mode,int scope,int mask,int budget,int goal,int rebuild){
         if(!f.allowed(p))return;
         var court=f.watch.court;
         court.recognize(p);f.govern();
-        if(!p.getUUID().equals(court.book.ruler))return;
-        if(state().configure(p.getUUID(),Court.actual(p)&&Parley.orders(court,p),expected,mode,scope,mask,budget)){
-            stop();retry.clear();f.changed();
+        var s=state();
+        if(!p.getUUID().equals(court.book.ruler)||!Court.actual(p)||!Parley.orders(court,p))return;
+        if(rebuild!=0){
+            var o=f.buildings.book.find(rebuild);
+            if(approve(p,expected,o))f.changed();
+        }else if(s.configure(p.getUUID(),true,expected,mode,scope,mask,budget,goal)){
+            stop();retry.clear();reviewed=-1;f.changed();
         }
         f.send(p);
+    }
+    boolean approve(ServerPlayer p,int expected,Order o){
+        var s=state();
+        if(expected!=s.revision||s.revision==Integer.MAX_VALUE||!p.getUUID().equals(s.issuer)||
+           !Court.actual(p)||!Parley.orders(f.watch.court,p)||o==null||!rebuildable(o)||!s.rebuild.add(o.id))return false;
+        s.revision++;nextTry=0;retry.remove(o.site);return true;
+    }
+    boolean rebuildable(Order o){
+        if(!o.closed()||!o.delegated||o.signer==null||!o.signer.equals(state().issuer)||
+            state().rebuild.contains(o.id)||!f.buildings.authority(o))return false;
+        for(var other:f.buildings.book.orders)if(other.site==o.site&&other.kind==o.kind&&
+            (!other.closed()||other.delegated&&other.id>o.id))return false;
+        return true;
+    }
+    private boolean suppressed(Order retired){
+        if(!retired.closed())return true;
+        if(!retired.delegated)return false;
+        for(int id:state().rebuild){
+            var permit=f.buildings.book.find(id);
+            if(permit!=null&&permit.id>=retired.id&&permit.site==retired.site&&permit.kind==retired.kind&&
+                permit.signer.equals(state().issuer)&&f.buildings.authority(permit))return false;
+        }
+        return true;
+    }
+    private void review(){
+        var s=state();
+        if(reviewed==f.sim.turn)return;
+        reviewed=f.sim.turn;
+        int parcel=0;
+        if(s.readyToSave(f.sim)){
+            var target=f.geo.seek(f.sim,0,0,f.ledger::reserved);
+            if(target!=null)parcel=target.cell().key()+1;
+            else if(f.geo.scouting)parcel=LandGrid.PARCELS+1;
+        }
+        if(s.review(f.sim,parcel))f.changed();
+    }
+    private void budgetTurn(){
+        if(f.sim.turn!=orderTurn){orderTurn=f.sim.turn;funded.clear();}
+    }
+    boolean commissioned(int id){budgetTurn();return funded.contains(id);}
+    void commissioned(int id,Kind kind){
+        budgetTurn();funded.add(id);
+        state().rebuild.removeIf(k->{
+            var o=f.buildings.book.find(k);
+            return o!=null&&o.site==id&&o.kind==kind;
+        });
     }
     private boolean home(ServerPlayer p){
         if(!f.world.players().contains(p))return false;
@@ -70,6 +126,10 @@ final class Steward {
     void tick(long now){
         var s=state();
         if(s.mode==OFF){if(chunk!=null)stop();return;}
+        if(stopped()){
+            if(chunk!=null)release();
+            s.reset();s.status=SAFE;return;
+        }
         var p=f.world.getServer().getPlayerList().getPlayer(s.issuer);
         boolean eligible=p!=null&&p.isAlive()&&!p.isRemoved()&&!p.isSpectator()&&!p.isCreative()&&Court.owner(p)&&
             s.issuer.equals(f.watch.court.book.ruler)&&!f.watch.court.rebellion()&&f.sim.accepts();
@@ -77,6 +137,7 @@ final class Steward {
             if(chunk!=null)release();
             s.status=eligible?WAIT:SAFE;return;
         }
+        review();
         if(chunk==null){
             if(now>=nextTry&&now%20==0)select(now);
             return;
@@ -114,8 +175,8 @@ final class Steward {
         var t=f.sim.town(id-Justice.FRONTIER);
         return autonomous(f.sim,t)&&!f.watch.court.stopped(t);
     }
-    boolean handles(int id){
-        return state().running&&state().covers(id==0)&&local(id);
+    boolean handles(int id,Kind kind){
+        return state().running&&state().covers(id==0)&&local(id)&&state().permits(taskFor(kind));
     }
     private boolean signed(Order o){
         if(o.paused||o.tampered||o.parent!=0||o.phase!=Phase.WORKING&&o.phase!=Phase.RESERVED||
@@ -143,9 +204,9 @@ final class Steward {
         if(f.watch.court.response.sealed(f.sim.capital(0))){s.status=SAFE;return;}
         if(book.orders.size()>=256||book.next>1_000_000){s.status=FULL;return;}
         int reason=DONE,count=f.sim.towns.size()+1;
-        for(int i=0;i<count;i++){
+        for(int i=0;i<Math.min(12,count);i++){
             int n=Math.floorMod(next++,count),id=n==0?0:Justice.FRONTIER+n;
-            if(!s.covers(id==0)||!local(id))continue;
+            if(!s.covers(id==0)||!local(id)||commissioned(id))continue;
             if(now<retry.getOrDefault(id,0L)){reason=BLOCKED;continue;}
             var area=book.district(id);
             if(area!=null&&(!area.ruler.equals(s.issuer)||area.seal!=Parley.seal(f.watch.court,id))){reason=SAFE;continue;}
@@ -153,13 +214,17 @@ final class Steward {
             for(var o:book.orders)if(o.site==id){
                 var kind=taskFor(o.kind);
                 // Remember even a cancelled or removed entrusted project.
-                if(kind!=null&&(!o.closed()||o.delegated))present|=1<<kind.ordinal();
-                if(o.delegated&&o.active()&&o.phase!=Phase.LOST)busy=true;
+                if(kind!=null&&suppressed(o))present|=1<<kind.ordinal();
+                if(o.active())busy=true;
             }
             if(busy){reason=BLOCKED;continue;}
-            for(var type:Task.values()){
+            if(area!=null&&area.mask!=0)reason=LIMITED;
+            var choices=area==null&&s.goal!=LEGACY?needs(id):List.of(Task.values());
+            if(area==null&&s.goal!=LEGACY&&(s.permits(Task.MARKET)||s.permits(Task.SMITH))&&
+                !choices.contains(Task.MARKET)&&reason==DONE)reason=ATTENDANT;
+            for(var type:choices){
                 if(!s.permits(type)||(present&(1<<type.ordinal()))!=0)continue;
-                Kind k=Kind.valueOf(type.name());
+                Kind k=kindFor(type);
                 if(area!=null&&((area.mask&(1<<k.ordinal()))==0||area.balance<k.wood+k.stone))continue;
                 int check=s.check(f.sim,type,id==0,k.wood,k.stone);
                 if(check!=WAIT){reason=check;continue;}
@@ -170,9 +235,45 @@ final class Steward {
         }
         s.status=reason;
     }
-    private static Task taskFor(Kind kind){
-        for(var t:Task.values())if(t.name().equals(kind.name()))return t;
-        return null;
+    static Task taskFor(Kind kind){
+        return switch(kind){
+            case CROFT->Task.CROFT;case WOODLOT->Task.WOODLOT;case QUARRY->Task.QUARRY;
+            case GRANARY->Task.GRANARY;case MILL->Task.MILL;case HOME->Task.HOME;
+            case MARKET->Task.MARKET;case SMITH->Task.SMITH;
+            case ROAD,BARRACKS,FARM,FOREST,FORT->null;
+        };
+    }
+    static Kind kindFor(Task task){return Kind.valueOf(task.name());}
+    // An occupation is not a demand. Check the district's real processing
+    // capacity and whether a new shop can actually be staffed.
+    List<Task> needs(int id){
+        var m=f.sim;var r=m.realms[0];
+        int area=id==0?m.capital(0):id;
+        var town=id==0?null:m.town(id-Justice.FRONTIER);
+        var store=Provision.owner(f,area);
+        if(store==null)return List.of();
+        var cap=LocalEconomy.capacity(f,area,store,town);
+        var tasks=new ArrayList<Task>();
+        boolean depot=false;int wheat=0;
+        for(var b:store.warehouse.bays)if(b.site==area&&!b.closed()){
+            depot=true;
+            wheat+=store.warehouse.available(store,b,Warehouse.WHEAT);
+        }
+        if(!depot)tasks.add(Task.GRANARY);
+        if(cap.mills()==0&&wheat>=3)tasks.add(Task.MILL);
+        if(cap.farms()==0||r.grain<r.fiscal.food+12)tasks.add(Task.CROFT);
+        if(r.wood<r.stone||cap.forests()==0)tasks.add(Task.WOODLOT);
+        var economy=f.watch.book.people.markets.get(area);
+        if(economy==null||economy.mineRights<=cap.quarries()||economy.ore>0)tasks.add(Task.QUARRY);
+        if(!tasks.contains(Task.WOODLOT))tasks.add(Task.WOODLOT);
+        boolean free=false,homeless=false;
+        for(var person:f.watch.book.people.at(area))if(person.living()&&!person.source.startsWith("outfarm/")){
+            if(person.home==0)homeless=true;
+            if(person.workplace==0&&person.adult<=f.world.getGameTime()&&person.dutyUntil<=f.world.getGameTime())free=true;
+        }
+        if(homeless)tasks.add(Task.HOME);
+        if(free){tasks.add(Task.MARKET);tasks.add(Task.SMITH);}
+        return tasks;
     }
     private BlockPos location(int id,DistrictPermit area){
         int index=plots.merge(id,1,Integer::sum)-1;
@@ -197,8 +298,9 @@ final class Steward {
         var w=f.buildings;var book=w.book;var s=state();
         if(!local(site)||f.watch.court.response.sealed(f.sim.capital(0))||book.district(site)!=district||book.orders.size()>=256||book.next>1_000_000||
            district!=null&&(district.seal!=Parley.seal(f.watch.court,site)||!w.plots.district(district.x,district.z))){finish(now,SAFE,100);return;}
-        Kind k=Kind.valueOf(task.name());
-        for(var o:book.orders)if(o.site==site&&(o.delegated&&o.active()&&o.phase!=Phase.LOST||o.kind==k&&(!o.closed()||o.delegated))){
+        Kind k=kindFor(task);
+        if(commissioned(site)){finish(now,BUSY,40);return;}
+        for(var o:book.orders)if(o.site==site&&(o.active()||o.kind==k&&suppressed(o))){
             finish(now,BLOCKED,100);return;
         }
         if(district!=null&&((district.mask&(1<<k.ordinal()))==0||district.balance<k.wood+k.stone)){
@@ -231,6 +333,7 @@ final class Steward {
             o.footings=w.plots.footings(o.plan());
             if(!s.fund(f.sim,task,site==0,d.wood(),d.stone(),o.id,x,z)){finish(now,STOCK,100);return;}
             if(district!=null){district.balance-=d.cost();district.mask&=~(1<<k.ordinal());}
+            commissioned(site,k);
             o.delegated=true;o.wood=d.wood();o.stone=d.stone();
             book.next++;book.orders.add(o);w.phase(o,Phase.WORKING);
             f.sim.note(0,-1,1,null,"托管营建 #"+o.id+" "+d.anchor().toShortString());

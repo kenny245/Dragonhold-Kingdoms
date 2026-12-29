@@ -131,16 +131,16 @@ public final class Regency extends PaperScreen {
             paragraph(g,tr("hint"),319,235,203,2,SOFT);
         }
     }
-    private int mandate,when,where,types,cap,sentAt;
+    private int mandate,when,where,types,cap,goal,sentAt;
     private boolean sending,saved;
     private void editSteward(){
         if(Chronicle.current==null||!Chronicle.owner)return;
         var s=Chronicle.current.steward;
-        mandate=s.revision;when=s.mode;where=s.scope;types=s.mask;cap=s.budget;
+        mandate=s.revision;when=s.mode;where=s.scope;types=s.mask;cap=s.budget;goal=s.goal;
         sending=false;saved=false;tab=8;clearFocus();
     }
     private void applySteward(){
-        Chronicle.delegate(mandate,when,where,types,cap);
+        Chronicle.delegate(mandate,when,where,types,cap,goal);
         sending=true;sentAt=ticks;
     }
     private int ticks;
@@ -149,13 +149,13 @@ public final class Regency extends PaperScreen {
         if(m==null||!Chronicle.owner){button(g,21,55,264,tr("steward.back"),()->select(0));return;}
         var s=m.steward;
         if(sending&&s.revision!=mandate){
-            if(when==s.mode&&where==s.scope&&types==s.mask&&cap==s.budget){
+            if(when==s.mode&&where==s.scope&&types==s.mask&&cap==s.budget&&goal==s.goal){
                 mandate=s.revision;saved=true;
             }
             sending=false;
         }
         boolean stale=s.revision!=mandate;
-        boolean changed=when!=s.mode||where!=s.scope||types!=s.mask||cap!=s.budget;
+        boolean changed=when!=s.mode||where!=s.scope||types!=s.mask||cap!=s.budget||goal!=s.goal;
         boolean lock=sending&&!stale&&ticks-sentAt<60;
         line(g,tr("steward"),21,53,267,INK);
         for(int i=0;i<3;i++){
@@ -185,8 +185,9 @@ public final class Regency extends PaperScreen {
         line(g,tr("steward.totals",s.completed,s.started,s.ranks),319,107,201,INK);
         if(s.lastId>0)line(g,tr("steward.last",s.lastId,s.lastX,s.lastZ),319,123,201,SOFT);
         rect(g,319,139,201,1,BRASS);
-        paragraph(g,tr("steward.travel"),319,147,201,3,INK);
-        paragraph(g,tr("steward.rules"),319,186,201,3,SOFT);
+        button(g,319,144,201,18,tr("steward.goal."+goal),false,lock?null:()->goal=(goal+1)%3);
+        paragraph(g,tr(goal==Stewardship.EXPAND&&!m.charter?"steward.unsigned":"steward.goal.tip."+goal),319,167,201,3,INK);
+        paragraph(g,tr("steward.travel"),319,199,201,2,SOFT);
         paragraph(g,tr("steward.reserve"),319,225,201,3,SOFT);
     }
     private void place(){

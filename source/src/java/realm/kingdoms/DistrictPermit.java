@@ -59,13 +59,17 @@ final class DistrictPermit {
         if(!works.plots.district(x,z))return OUTSIDE;
         var town=site==0?null:f.sim.town(site-Justice.FRONTIER);
         if(site!=0&&(town==null||town.occupier!=0||town.fallen()||town.autonomy>mode))return DENIED;
-        for(var o:works.book.orders)if(o.site==site&&o.active()&&!o.paused&&o.why==OK)return WAIT;
+        if(f.manager.commissioned(site))return WAIT;
+        for(var o:works.book.orders)if(o.site==site&&o.active())return WAIT;
         int funds=town!=null&&town.autonomy==1?Math.min(balance,town.allowance):balance;
+        Reason holdReason=BUDGET;
         for(int attempt=0;attempt<TASKS.length;attempt++){
             int index=cursor;cursor=(cursor+1)%(PLOTS.length*TASKS.length);
             var kind=TASKS[index%TASKS.length];
             int bit=1<<kind.ordinal();
             if((mask&bit)==0||kind.wood+kind.stone>funds)continue;
+            if(f.manager.handles(site,kind)){holdReason=WAIT;continue;}
+            if(f.sim.steward.protects(f.sim,0,kind.wood,kind.stone)){holdReason=SAVING;continue;}
             int[] offset=PLOTS[index/TASKS.length];
             var d=new Draft(kind,x+offset[0],y,z+offset[1],turn,1,funds,0);
             if(works.plots.owner(d)!=site)return OUTSIDE;
@@ -80,13 +84,12 @@ final class DistrictPermit {
             }
             return result;
         }
-        return BUDGET;
+        return holdReason;
     }
     static void step(Works works,long now){
         var list=works.book.districts;
         if(list.isEmpty()||now%40!=0)return;
         var permit=list.get(Math.floorMod(now/40,list.size()));
-        if(works.f.manager.handles(permit.site))return;
         if(permit.mask==0)return;
         var result=permit.fund(works,works.f.watch.court.player(permit.ruler));
         if(result!=permit.hold){permit.hold=result;works.f.ledger.setDirty();}

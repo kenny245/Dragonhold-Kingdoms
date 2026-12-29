@@ -2054,5 +2054,20 @@
   "dragonkingdoms.status.found_damaged": "The charter is unreadable. Simulation paused. Restore a complete matching backup.",
   "dragonkingdoms.army.strategic_roll": "Realm strength %s · Turn %s",
   "dragonkingdoms.depot.accept": "Shift + right-click this tab to receive into public stores",
-  "dragonkingdoms.depot.receive_help": "Delivery waiting. Shift + right-click the second tab on the right to receive it."
+  "dragonkingdoms.depot.receive_help": "Delivery waiting. Shift + right-click the second tab on the right to receive it.",
+  "dragonkingdoms.realm.steward.status.10": "Saving for the next expedition",
+  "dragonkingdoms.realm.steward.status.11": "District limit reached",
+  "dragonkingdoms.realm.steward.status.12": "No free shopkeeper",
+  "dragonkingdoms.realm.steward.goal.0": "Original task order",
+  "dragonkingdoms.realm.steward.goal.1": "Prioritise local needs",
+  "dragonkingdoms.realm.steward.goal.2": "Prioritise expansion",
+  "dragonkingdoms.realm.steward.goal.tip.0": "Fill the authorised list in order. Existing grants stand.",
+  "dragonkingdoms.realm.steward.goal.tip.1": "Meet local production and housing needs. Expansion needs its own charter.",
+  "dragonkingdoms.realm.steward.goal.tip.2": "Keep supplies for up to one day. Earlier orders and relief take priority.",
+  "dragonkingdoms.realm.steward.unsigned": "No charter. No supplies held or settlers sent.",
+  "dragonkingdoms.works.reason.saving": "Waiting for expansion supplies",
+  "dragonkingdoms.works.reason.rebuildable": "Cancelled. Auto-rebuild is off.",
+  "dragonkingdoms.works.reason.rebuild_allowed": "Rebuilding authorised",
+  "dragonkingdoms.works.rebuild": "Allow this facility again",
+  "dragonkingdoms.works.rebuild.confirm": "Confirm rebuilding"
 }

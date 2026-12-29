@@ -61,7 +61,7 @@ final class BuildingChecks {
             for(var book:CivicWire.Book.values()){
                 var q=new CivicWire.Query(++number,book,-1,0,0);
                 q.write(wire);
-                s.ok(wire.readableBytes()==14&&CivicWire.Query.read(wire).equals(q),"bounded roll query");
+                s.ok(wire.readableBytes()==16&&CivicWire.Query.read(wire).equals(q),"bounded roll query");
                 var report=CivicWire.read(s.hero,q);
                 s.ok(report!=null&&report.allowed(),"owner in civic report");
                 report.write(wire);
@@ -120,7 +120,7 @@ final class BuildingChecks {
         var q=new BuildingWire.Query(3,0,BuildingWire.Action.SIGN,0,0,0,d);
         var wire=new net.minecraft.network.FriendlyByteBuf(io.netty.buffer.Unpooled.buffer());
         try{
-            q.write(wire);s.ok(wire.readableBytes()==44&&BuildingWire.Query.read(wire).equals(q),"signed draft wire");
+            q.write(wire);s.ok(wire.readableBytes()==47&&BuildingWire.Query.read(wire).equals(q),"signed draft wire");
             var view=b.desk.handle(s.hero,q);
             s.ok(view.proof()!=0&&r.wood==48&&r.held(2)==0,"quote without stock mutation");
             view.write(wire);s.ok(wire.readableBytes()<=128&&BuildingWire.Page.read(wire).equals(view),"bounded building report");
@@ -142,7 +142,7 @@ final class BuildingChecks {
             q.write(wire);wire.writeByte(0);
             try{BuildingWire.Query.read(wire);throw new AssertionError("overlong draft");}catch(IllegalArgumentException expected){}
         }finally{wire.release();}
-        say("BLD-04/UI-08 44-byte draft, no remote grant, stale revision, swapped plan, close, single receipt");
+        say("BLD-04/UI-08 47-byte draft, no remote grant, stale revision, swapped plan, close, single receipt");
     }
     void placement()throws Exception{
         for(var k:Kind.values())if(!k.town())for(int face=0;face<4;face++){

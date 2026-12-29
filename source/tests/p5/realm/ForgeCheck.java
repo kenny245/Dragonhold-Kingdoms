@@ -138,7 +138,11 @@ public final class ForgeCheck {
         newRealm();install();addClerk();
         var onsite=receipts(true);
         ok(Arrays.equals(remote,onsite),"equal deliveries and cargo");
-        if(!live)DeliveryChecks.run(this);
+        if(!live){
+            DeliveryChecks.run(this);
+            StewardChecks.budget();
+            StewardChecks.district(this);
+        }
     }
     int[] receipts(boolean present)throws Exception{
         var m=f.sim;var r=m.realms[0];var a=r.outfarm;

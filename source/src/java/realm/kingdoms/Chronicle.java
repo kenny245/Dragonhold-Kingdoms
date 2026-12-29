@@ -12,7 +12,7 @@ import net.minecraftforge.network.simple.SimpleChannel;
  * Requests carry the displayed decision, never an issuer or a balance. */
 public final class Chronicle {
     private static final SimpleChannel BUS=NetworkRegistry.newSimpleChannel(
-            ResourceLocation.tryParse(Kingdoms.ID+":frontier"),()->"23","23"::equals,"23"::equals);
+            ResourceLocation.tryParse(Kingdoms.ID+":frontier"),()->"24","24"::equals,"24"::equals);
     // Mail is connection-scoped. Do not clear it when the atlas unloads in another dimension.
     public static final CourtPost.Inbox mail=new CourtPost.Inbox();
     public static volatile Expanse current;
@@ -106,11 +106,16 @@ public final class Chronicle {
         },Optional.of(NetworkDirection.PLAY_TO_SERVER));
         BUS.registerMessage(3,Delegation.class,(p,buf)->{
             buf.writeInt(p.revision);buf.writeByte(p.mode);buf.writeByte(p.scope);buf.writeInt(p.mask);buf.writeInt(p.budget);
-        },buf->new Delegation(buf.readInt(),buf.readUnsignedByte(),buf.readUnsignedByte(),buf.readInt(),buf.readInt()),(p,ctx)->{
+            buf.writeByte(p.goal).writeInt(p.rebuild);
+        },buf->{
+            if(buf.readableBytes()!=19)throw new IllegalArgumentException("Invalid mandate");
+            return new Delegation(buf.readInt(),buf.readUnsignedByte(),buf.readUnsignedByte(),buf.readInt(),
+                buf.readInt(),buf.readUnsignedByte(),buf.readInt());
+        },(p,ctx)->{
             var net=ctx.get();var sender=net.getSender();
             if(sender!=null)net.enqueueWork(()->{
                 Frontier f=Watch.border(sender.serverLevel());
-                if(f!=null)f.manager.configure(sender,p.revision,p.mode,p.scope,p.mask,p.budget);
+                if(f!=null&&net.getNetworkManager().isConnected())f.manager.configure(sender,p.revision,p.mode,p.scope,p.mask,p.budget,p.goal,p.rebuild);
             });
             net.setPacketHandled(true);
         },Optional.of(NetworkDirection.PLAY_TO_SERVER));
@@ -210,9 +215,17 @@ public final class Chronicle {
         for(int offset=0;offset<snapshot.data.length;offset+=AtlasFrames.FRAME)
             BUS.send(recipient,Report.frame(snapshot.grant,snapshot.launch,snapshot.data,offset));
     }
-    private record Delegation(int revision,int mode,int scope,int mask,int budget){}
-    public static void delegate(int revision,int mode,int scope,int mask,int budget){
-        if(owner&&current!=null)BUS.sendToServer(new Delegation(revision,mode,scope,mask,budget));
+    private record Delegation(int revision,int mode,int scope,int mask,int budget,int goal,int rebuild){
+        Delegation{
+            if(revision<0||goal<0||goal>Stewardship.EXPAND||rebuild<0||rebuild>1_000_000)
+                throw new IllegalArgumentException("Invalid mandate");
+        }
+    }
+    public static void delegate(int revision,int mode,int scope,int mask,int budget,int goal){
+        if(owner&&current!=null)BUS.sendToServer(new Delegation(revision,mode,scope,mask,budget,goal,0));
+    }
+    public static void rebuild(int revision,int order){
+        if(owner&&current!=null&&order>0)BUS.sendToServer(new Delegation(revision,0,0,0,0,0,order));
     }
     public static void seal(boolean value){if(owner&&current!=null)BUS.sendToServer(new Permit(value));}
     public static void issue(Decree order){if(owner&&current!=null)BUS.sendToServer(order);}

@@ -172,7 +172,7 @@ final class BuildingDesk {
         return page;
     }
     private Page answer(Query q,Order selected,Reason result,BlockPos problem,boolean signed,long token,boolean allowed){
-        var orders=allowed?works.book.orders.stream().filter(o->!o.closed()).toList():List.<Order>of();
+        var orders=allowed?works.book.orders.stream().filter(o->!o.closed()||o.delegated).toList():List.<Order>of();
         int conflict=0;
         if(allowed&&result==OCCUPIED&&!q.draft().kind().town()){
             var other=works.plots.collision(q.draft(),null,q.draft().plan());
@@ -195,6 +195,10 @@ final class BuildingDesk {
         Reason hold=o==null?OK:o.why;
         if(o!=null&&(o.active()||o.phase==Phase.OPEN)&&
             (!o.signer.equals(f.watch.court.book.ruler)||o.seal!=Parley.seal(f.watch.court,o.site)))hold=DENIED;
+        if(allowed&&o!=null&&o.closed()&&o.delegated){
+            if(f.manager.rebuildable(o))hold=REBUILDABLE;
+            else if(f.sim.steward.rebuild.contains(o.id))hold=REBUILD_ALLOWED;
+        }
         var area=allowed?works.book.district(scope(q,o)):null;
         return new Page(q.id(),token,q.action(),result,problem,signed,d,o==null?conflict:o.id,allowed?Math.max(0,scope(q,o)):0,previous,next,
             count,o==null?Phase.DRAFT:o.phase,hold,o!=null&&o.paused,o==null?0:o.priority,o==null?0:o.cursor,

@@ -30,7 +30,7 @@ public final class Works {
         OK,DENIED,STALE,UNSEEN,OUTSIDE,CONTEST,PROTECTED,PRIVATE,GROUND,WATER,SLOPE,ROAD,CROP,ANIMAL,
         DANGER,OCCUPIED,BUDGET,STOCK,DEPOT,LABOUR,ROUTE,DELIVERY,CHANGED,IN_USE,PAUSED,SURVEY,WITHDRAWN,
         SHORT,SERVICE,EXPIRED,CAPACITY,UPGRADE,SUPPLIES,PEOPLE,WAIT,PREVIOUS,NO_SITE,HELD,IN_TRANSIT,
-        CAMP_SLOPE,CAMP_WATER,CAMP_ALTITUDE,SURVEY_LIMIT,NO_SUPPLY_LINE,TOO_CLOSE,RIVAL_SEAT,UNMAPPED,PARCEL_TAKEN
+        CAMP_SLOPE,CAMP_WATER,CAMP_ALTITUDE,SURVEY_LIMIT,NO_SUPPLY_LINE,TOO_CLOSE,RIVAL_SEAT,UNMAPPED,PARCEL_TAKEN,REBUILDABLE,REBUILD_ALLOWED,SAVING
     }
     record Check(Reason reason,BlockPos pos){
         boolean ok(){return reason==OK;}
@@ -305,6 +305,7 @@ public final class Works {
         var depot=Provision.depot(world,0,d.anchor(),o.ticket());
         if(depot==null){realm.release(o.ticket());release(o,false);return DEPOT;}
         o.from=depot.asLong();book.next++;
+        if(local)f.manager.commissioned(site,d.kind());
         if(!local)book.orders.removeIf(old->old.phase==Phase.DRAFT&&old.signer.equals(p.getUUID()));
         book.orders.add(o);phase(o,Phase.RESERVED);
         f.sim.note(0,-1,1,null,"营建令 #"+o.id+"  "+d.anchor().toShortString());

@@ -23,6 +23,7 @@ public final class Planner extends PaperScreen {
     private Page page;
     private Query query;
     private int tab,order,wait,age,cooldown,town,mode=2,mask=28;
+    private int rebuildOrder,rebuildRevision,rebuildTicks;
     private boolean field=true;
     private int zoning=1,projects=3;
     boolean district(){return tab==4;}
@@ -76,6 +77,7 @@ public final class Planner extends PaperScreen {
             minecraft.level.dimension()!=Level.OVERWORLD){minecraft.setScreen(null);return;}
         if(wait>0&&--wait==0)query=null;
         if(cooldown>0&&--cooldown==0)refresh();
+        if(rebuildTicks>0)rebuildTicks--;
         if(++age>=60&&(tab==2||tab==1&&page!=null&&page.result()==Reason.UNSEEN)&&!review()&&wait==0)refresh();
     }
     private boolean review(){return page!=null&&page.proof()!=0&&query!=null&&page.query()==query.id();}
@@ -365,6 +367,18 @@ public final class Planner extends PaperScreen {
         line(g,cost(),315,99,210,SOFT);stock(g,113);
         line(g,tr("cargo",page.timber(),page.rock(),page.priority()+1),315,127,210,SOFT);status(g,143);
         button(g,315,174,101,tr("track"),this::track);button(g,420,174,105,tr("refresh"),this::refresh);
+        if(phase==Phase.CANCELLED||phase==Phase.REMOVED){
+            if(page.hold()==Reason.REBUILDABLE&&Chronicle.owner&&Chronicle.current!=null){
+                int rev=Chronicle.current.steward.revision;
+                boolean confirm=rebuildTicks>0&&rebuildOrder==page.order()&&rebuildRevision==rev;
+                button(g,315,201,210,tr(confirm?"rebuild.confirm":"rebuild"),()->{
+                    if(!confirm){rebuildTicks=100;rebuildRevision=rev;rebuildOrder=page.order();return;}
+                    rebuildTicks=0;Chronicle.rebuild(rev,page.order());
+                    age=50;
+                });
+            }
+            return;
+        }
         if(page.hold()==Reason.DENIED){
             button(g,315,201,210,tr("adopt"),()->request(Action.ADOPT,0));return;
         }

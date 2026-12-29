@@ -2054,5 +2054,20 @@
   "dragonkingdoms.status.found_damaged": "建国记录损坏，王国模拟已暂停。请恢复同一备份中的完整世界。",
   "dragonkingdoms.army.strategic_roll": "战略兵员 %s · 第 %s 轮",
   "dragonkingdoms.depot.accept": "Shift + 右击此页签收货，货物进入公仓",
-  "dragonkingdoms.depot.receive_help": "村社货车已到，Shift + 右击右侧第二个页签，签收入公仓。"
+  "dragonkingdoms.depot.receive_help": "村社货车已到，Shift + 右击右侧第二个页签，签收入公仓。",
+  "dragonkingdoms.realm.steward.status.10": "暂缓开工，给下一队留料",
+  "dragonkingdoms.realm.steward.status.11": "受划区许可或额度限制",
+  "dragonkingdoms.realm.steward.status.12": "缺少合适的接店人",
+  "dragonkingdoms.realm.steward.goal.0": "按原清单顺序",
+  "dragonkingdoms.realm.steward.goal.1": "优先照料民生",
+  "dragonkingdoms.realm.steward.goal.2": "优先留料拓境",
+  "dragonkingdoms.realm.steward.goal.tip.0": "按已授权的清单逐项补齐，保留原有工单与划区。",
+  "dragonkingdoms.realm.steward.goal.tip.1": "先补急需的生产、仓储和住房。派队另需拓境令。",
+  "dragonkingdoms.realm.steward.goal.tip.2": "最多留一日材料。已签工程、应急支出和亲自下令优先。",
+  "dragonkingdoms.realm.steward.unsigned": "未签拓境令。只记意向，不留料、不派队。",
+  "dragonkingdoms.works.reason.saving": "等待拓境留料解除",
+  "dragonkingdoms.works.reason.rebuildable": "已撤销，原址不会自动重建",
+  "dragonkingdoms.works.reason.rebuild_allowed": "已准许总管重新安排",
+  "dragonkingdoms.works.rebuild": "允许本地重建此类设施",
+  "dragonkingdoms.works.rebuild.confirm": "再次确认允许总管重建"
 }
