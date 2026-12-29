@@ -28,6 +28,7 @@ final class Ledger extends SavedData {
     // On disk loads, replay pre-upgrade player receipts against their original
     // addresses before exposing a new jurisdiction. Never save an interim view.
     int oldDepots;
+    private transient int sourceEdition=Expanse.EDITION;
     // Signed high-water marks per district. Only a read-back acknowledgement
     // may release the escrow in the separately committed market archive.
     final Map<Integer,Integer> improved=new TreeMap<>();
@@ -63,7 +64,7 @@ final class Ledger extends SavedData {
         Ledger result=BookIO.open(w,KEY,tag->{
             Ledger ledger=read(tag,Site.chart(w).sites,true);
             if(ledger.terrain!=null&&ledger.terrain.seed!=w.getSeed())throw new IllegalStateException("Mismatched terrain seed");
-            if(ledger.oldDepots!=0)BookIO.retain(BookIO.directory(w).resolve(KEY+".dat"),"");
+            if(ledger.sourceEdition<Expanse.EDITION)BookIO.retain(BookIO.directory(w).resolve(KEY+".dat"),"");
             if(ledger.sim.towns.stream().anyMatch(Expanse.Town::invalidWork)){
                 ledger.original=BookIO.retain(BookIO.directory(w).resolve(KEY+".dat"),tag.getString("CursorOriginal"));
             }
@@ -213,6 +214,19 @@ final class Ledger extends SavedData {
                 "started","completed","ranks","lastId","lastX","lastZ");
         if(edition>=22)for(var r:raw.getAsJsonArray("realms"))
             BookIO.object(r,"capitalLost","exile","extinct","sovereigntyRevision","liberation","fallenPosts");
+        if(edition>=32){
+            var steward=BookIO.object(raw.get("steward"),"goal","holdTurn","holdCooldown",
+                "holdWood","holdStone","holdParcel","rebuild");
+            if(!steward.get("rebuild").isJsonArray()||steward.getAsJsonArray("rebuild").size()>256)
+                throw new IllegalStateException("Invalid rebuild permits");
+            var approvals=new HashSet<Integer>();
+            for(var key:steward.getAsJsonArray("rebuild"))
+                if(!BookIO.integer(key)||!approvals.add(key.getAsInt()))throw new IllegalStateException("Invalid rebuild permit");
+        }else if(raw.has("steward")){
+            // An older writer never grants the expanded permissions.
+            var prior=raw.getAsJsonObject("steward");
+            for(String k:List.of("goal","holdTurn","holdCooldown","holdWood","holdStone","holdParcel","rebuild"))prior.remove(k);
+        }
         if(edition>=Expanse.ARMY_EDITION)military(raw);
         if(edition>=18){
             var projects=BookIO.object(raw.get("outworks"),"plans").getAsJsonArray("plans");
@@ -341,7 +355,10 @@ final class Ledger extends SavedData {
             if(roster)BookIO.object(j,"id","lostMask","load","salvaged","vitality");
         }
         data.sim=JSON.fromJson(raw,Expanse.class);
-        if(edition<Expanse.EDITION)data.oldDepots=edition;
+        data.sourceEdition=edition;
+        // Retaining a previous writer's bytes and transferring depot assets
+        // are independent. Edition 31 already completed physical handover.
+        if(edition<Expanse.HANDOVER_EDITION)data.oldDepots=edition;
         data.sim.validate(data.oldDepots==0);
         if(sites!=null&&data.sim.continent)checkSites(sites,data.sim,edition);
         for(var t:data.sim.towns){
@@ -364,7 +381,11 @@ final class Ledger extends SavedData {
             data.terrain=Terrain.read(n.getCompound("Terrain"));
             if(data.sim.continent!=data.terrain.wide())throw new IllegalStateException("Wrong terrain layout");
         }
-        if(!opening)data.handover();
+        for(int id:data.sim.steward.rebuild){
+            var o=data.construction.find(id);
+            if(o==null||!o.delegated||!o.closed())throw new IllegalStateException("Unknown retired project "+id);
+        }
+        if(!opening&&data.oldDepots!=0)data.handover();
         return data;
     }
     void handover(){

@@ -41,7 +41,7 @@ def works(launch,work):
         launch(phase,trial)
         if phase=='worksPartial':launch('worksPartialBack',trial)
 
-def test(delight=None,old=None,prior=None,baseline=None,layouts=False,release=None,upgrades_only=False):
+def test(delight=None,old=None,prior=None,baseline=None,layouts=False,release=None,upgrades_only=False,v151=None):
     cache=q.CACHE/'markets'
     cache.mkdir(parents=True,exist_ok=True)
     libs=q.setup()
@@ -74,7 +74,15 @@ def test(delight=None,old=None,prior=None,baseline=None,layouts=False,release=No
             with zipfile.ZipFile(q.CACHE/q.JAR) as source,zipfile.ZipFile(mods/'check.jar') as jar:
                 assert all(jar.read(n)==source.read(n) for n in source.namelist())
         upgrades=[]
-        if old or prior or baseline or release:compile_suite('legacy')
+        if old or prior or baseline or release or v151:compile_suite('legacy')
+        if v151:
+            if digest(v151)!='92b0c04472aff1270c9413a743eed1ec768b5126cebad88da06057a5c2ee24b9':
+                raise ValueError('Expected official 1.5.1 writer')
+            trial151=work/'signed151';trial151.mkdir()
+            try:
+                q.JAR=v151.resolve()
+                launch('write151',trial151)
+            finally:q.JAR=current
         for tag,jar,expected in [
             ('139',old,'bbe7b105d7468043cc5c3c15fb1b7ccb66ca6cecba942b4b69f29634f86677a7'),
             ('1310',prior,'cda747d498a1f6a22e3e374a2361a36e5c96331097c629fa0e740d38cc36b0aa'),
@@ -109,6 +117,9 @@ def test(delight=None,old=None,prior=None,baseline=None,layouts=False,release=No
             shutil.copytree(original,after)
             upgrades.append((tag,after))
         compile_suite('current')
+        if v151:
+            launch('read151',trial151)
+            launch('read151again',trial151)
         if prior:
             for name,trial in [('estateV1',first),('estateV1Split',split)]:
                 data=trial/'court/data'
@@ -134,7 +145,7 @@ def test(delight=None,old=None,prior=None,baseline=None,layouts=False,release=No
             shutil.copyfile(estate/'court/data'/journal,data/journal)
             launch('estateCut',cut)
         if upgrades_only:
-            assert upgrades and not layouts,'Supply at least one historical writer'
+            assert (upgrades or v151) and not layouts,'Supply at least one historical writer'
             for tag,after in upgrades:launch('marketUpgrade'+tag,after)
             return
         launch('marketVanilla')
@@ -159,7 +170,8 @@ if __name__=='__main__':
     parser.add_argument('--prior',type=Path)
     parser.add_argument('--baseline',type=Path)
     parser.add_argument('--release',type=Path)
+    parser.add_argument('--v151',type=Path,help='Verify actual edition-31 source and reload')
     parser.add_argument('--upgrades-only',action='store_true',help='Only run the specified historical writers and current reader')
     parser.add_argument('--layouts',action='store_true',help='Only exercise the markets and all architecture palettes')
     args=parser.parse_args()
-    test(args.delight,args.old,args.prior,args.baseline,args.layouts,args.release,args.upgrades_only)
+    test(args.delight,args.old,args.prior,args.baseline,args.layouts,args.release,args.upgrades_only,args.v151)

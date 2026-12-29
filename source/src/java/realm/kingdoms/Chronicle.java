@@ -28,7 +28,10 @@ public final class Chronicle {
             // internal work queue are never displayed.
             if(f.getDeclaringClass()==Outworks.Yard.class)return f.getName().equals("signature");
             if(f.getDeclaringClass()==Convoys.Lane.class&&(f.getName().equals("health")||f.getName().equals("need")))return true;
-            if(f.getDeclaringClass()==Stewardship.class)return f.getName().equals("issuer")||f.getName().equals("absent");
+            if(f.getDeclaringClass()==Stewardship.class)return switch(f.getName()){
+                    case "issuer","absent","rebuild","holdTurn","holdCooldown","holdParcel","holdWood","holdStone"->true;
+                    default->false;
+                };
             if(f.getDeclaringClass()==Expanse.class&&(f.getName().equals("annals")||f.getName().equals("army")))return true;
             if(f.getDeclaringClass()==Expanse.LocalLoad.class&&Set.of("cargo","carrier","replant").contains(f.getName()))return true;
             if(f.getDeclaringClass()==Expanse.Town.class&&f.getName().equals("work"))return true;
@@ -192,7 +195,7 @@ public final class Chronicle {
     }
     private static final Gson PUBLIC=VIEW.newBuilder().addSerializationExclusionStrategy(new ExclusionStrategy(){
         @Override public boolean shouldSkipClass(Class<?> type){return type==Fiscal.class;}
-        @Override public boolean shouldSkipField(FieldAttributes f){return f.getDeclaredClass()==Fiscal.class;}
+        @Override public boolean shouldSkipField(FieldAttributes f){return f.getDeclaredClass()==Fiscal.class||f.getDeclaringClass()==Stewardship.class;}
     }).create();
     static byte[] view(Expanse sim){return VIEW.toJson(sim).getBytes(StandardCharsets.UTF_8);}
     record Snapshot(boolean grant,Expanse.Launch launch,byte[] data){}

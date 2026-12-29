@@ -1,6 +1,8 @@
 package realm.kingdoms;
 
 import java.util.UUID;
+import java.util.Set;
+import java.util.TreeSet;
 
 /** Durable, revocable authority. Only new civilian projects can draw against it.
  * The job register owns the delivered cargo and its cursor, even across a reload. */
@@ -11,6 +13,12 @@ public final class Stewardship {
     // Stable save/wire order independent of Works.Kind and of the localization.
     public enum Task { CROFT, WOODLOT, QUARRY, GRANARY, MILL, HOME, MARKET, SMITH }
     public static final int ALL=(1<<Task.values().length)-1;
+    public static final int LEGACY=0, CIVIL=1, EXPAND=2;
+    public int goal;
+    // A one-watch offset keeps turn zero distinct from no earmark.
+    int holdTurn,holdCooldown,holdWood,holdStone,holdParcel;
+    // A retired delegated order identifies one district and one facility.
+    Set<Integer> rebuild=new TreeSet<>();
     public int mode, scope=BOTH, mask=31, budget=48, revision;
     public int day=-1, used, started, completed, ranks, lastId, lastX, lastZ;
     UUID issuer;
@@ -23,6 +31,12 @@ public final class Stewardship {
                 (budget==24||budget==48||budget==96||budget==144);
     }
     boolean valid(int turn){
+        if(goal<LEGACY||goal>EXPAND||holdTurn<0||holdTurn>(long)turn+1||
+           holdCooldown<0||holdCooldown>(long)turn+Expanse.DAY+1||
+           holdWood<0||holdWood>340||holdStone<0||holdStone>330||
+           holdParcel<0||holdParcel>LandGrid.PARCELS+1||
+           rebuild==null||rebuild.size()>256)return false;
+        for(var id:rebuild)if(id==null||id<1||id>1_000_000)return false;
         return options(mode,scope,mask,budget)&&(mode==OFF)==(issuer==null)&&revision>=0&&
             day>=-1&&day<=dayOf(turn)&&used>=0&&used<=144&&(day>=0||used==0)&&
             started>=0&&completed>=0&&completed<=started&&ranks>=0&&lastId>=0&&lastId<=1_000_000&&

@@ -1,4 +1,4 @@
-# 龙冠诸国 1.5.1「初入王国」 · Forge 1.20.1
+# 龙冠诸国 1.6.0「治国有道」开发版 · Forge 1.20.1
 
 [1.5.1 发行说明](../docs/releases/RELEASE-1.5.1.md) · [改动与实机验收 / First Days in the Kingdom](../docs/dev/FIRST-DAYS-1.5.1.md)
 
@@ -31,9 +31,9 @@ python -B build.py
 Get-ChildItem -LiteralPath .build -File -Filter 'DragonholdKingdoms-*.jar' | Get-FileHash -Algorithm SHA256
 ```
 
-构建产物为 `.build/DragonholdKingdoms-1.5.1-forge-1.20.1.jar`。仓库根目录的 SHA256SUMS 对应已发布的 1.5.1。不会自动安装或打开世界。
+构建产物为 `.build/DragonholdKingdoms-1.6.0-forge-1.20.1.jar`。仓库根目录的 SHA256SUMS 对应已发布的 1.5.1。不会自动安装或打开世界。
 
-The output is `.build/DragonholdKingdoms-1.5.1-forge-1.20.1.jar`. The root checksum list covers the 1.5.1 release assets. No installation or game launch takes place during compilation.
+The output is `.build/DragonholdKingdoms-1.6.0-forge-1.20.1.jar`. The root checksum list covers the 1.5.1 release assets. No installation or game launch takes place during compilation.
 
 ## 静态检查 / Static checks
 
@@ -41,9 +41,9 @@ The output is `.build/DragonholdKingdoms-1.5.1-forge-1.20.1.jar`. The root check
 
 After changing fixed settlement fields, regenerate `crop_tiles.json` with `python -B art/streetmaps.py --crop-index`. The city checks compare it with the packed plans. Production still requires live crops and farmland or a valid saved survey.
 
-普通回归不需要个人存档或旧版 JAR。拓境账本 31、司法账本 2、商业账本 9。拓境志协议 23，大陆图志协议 8，商铺通道 11、声望通道 7、王廷通道 4、对话通道 4、营建通道 7、民政通道 5、军务通道 6，私人交接账本写入第 2 版并兼容读取第 1 版。
+普通回归不需要个人存档或旧版 JAR。拓境账本 32、司法账本 2、商业账本 9。拓境志协议 23，大陆图志协议 8，商铺通道 11、声望通道 7、王廷通道 4、对话通道 4、营建通道 7、民政通道 5、军务通道 6，私人交接账本写入第 2 版并兼容读取第 1 版。
 
-The regular suite needs no old binaries or player saves. 1.5.1 uses frontier ledger 31, justice ledger 2, commercial ledger 9, frontier protocol 23, map protocol 8, shop protocol 11, accord protocol 7, royal protocol 4, parley protocol 4, build protocol 7, civic protocol 5 and military protocol 6. The handover journal reads editions 1 and 2 and writes edition 2. Match the client and server builds.
+The regular suite needs no old binaries or player saves. 1.6.0 uses frontier ledger 32, justice ledger 2, commercial ledger 9, frontier protocol 23, map protocol 8, shop protocol 11, accord protocol 7, royal protocol 4, parley protocol 4, build protocol 7, civic protocol 5 and military protocol 6. The handover journal reads editions 1 and 2 and writes edition 2. Match the client and server builds.
 
 ```powershell
 python -B tests/links.py
@@ -110,9 +110,9 @@ Use Python and nbtlib 2.0.4. The pack builder checks the official ZIP, every mem
 $inputZip = Read-Host 'Official 1.5.0 HMCL ZIP'
 $out = New-Item -ItemType Directory -Path .build/release-151
 python -B tools/package_upgrade.py
-python -B tools/package_hmcl.py $inputZip .build/DragonholdKingdoms-1.5.1-forge-1.20.1.jar $out
+python -B tools/package_hmcl.py $inputZip .build/DragonholdKingdoms-1.6.0-forge-1.20.1.jar $out
 python -B tests/p5/shader_flags.py $inputZip (Join-Path $out 'Dragonhold-Kingdoms-1.5.1-MC1.20.1-HMCL.zip')
-Copy-Item -LiteralPath .build/DragonholdKingdoms-1.5.1-forge-1.20.1.jar, .build/DragonholdKingdoms-1.5.1-world-upgrade.zip, ../SHA256SUMS -Destination $out
+Copy-Item -LiteralPath .build/DragonholdKingdoms-1.6.0-forge-1.20.1.jar, .build/DragonholdKingdoms-1.5.1-world-upgrade.zip, ../SHA256SUMS -Destination $out
 python -B tests/release_files.py $out
 ```
 

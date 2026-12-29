@@ -185,6 +185,7 @@ public final class ForgeCheck {
         System.out.println("CHECK "+phase+" verified local iron 14, capital iron 4, relief reserve 79, timber 64+34, no regrant");
     }
     static void test(ServerLevel w,String phase)throws Exception{
+        if(phase.startsWith("read151")){EditionChecks.verify(w,phase);return;}
         if(phase.startsWith("estate")){estate(w,phase);return;}
         if(phase.startsWith("marketUpgrade")){upgrade(w,phase);return;}
         if(phase.startsWith("works")){WorksChecks.run(w,phase);return;}

@@ -191,6 +191,7 @@ public final class ForgeCheck {
         System.out.println("CHECK 1.4.0 captured store before upgrade: 9 iron settled, 5 pending, 80 unassigned, 4 at home, timber 64 withdrawn / 34 left");
     }
     static void test(ServerLevel w,String phase)throws Exception{
+        if(phase.equals("write151")){OldFrontier.write(w);return;}
         if(phase.startsWith("estateWrite")){estate(w,phase);return;}
         ok(phase.startsWith("marketWrite"),"writer");
         var pos=new BlockPos(4,64,4);w.getChunkAt(pos);
