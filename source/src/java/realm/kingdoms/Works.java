@@ -282,6 +282,15 @@ public final class Works {
         if(d.kind.town())return camp(p,d,false);
         var check=plots.inspect(d,null);
         if(!check.ok())return check;
+        return quoteLocal(d);
+    }
+    // FIND has already inspected this identical draft in the current handler.
+    Check quoteLocal(Draft d){
+        if(d.kind.town()||d.cost()>d.budget)return new Check(BUDGET,d.anchor());
+        int area=plots.owner(d);if(area<0)return new Check(OUTSIDE,d.anchor());
+        if(f.deposits.stopped()||realm.warehouse.inherited)return new Check(HELD,d.anchor());
+        if(area==0)area=f.sim.capital(0);
+        if(WarAlarm.closed(f.watch,area)||f.watch.court.response.sealed(area))return new Check(DANGER,d.anchor());
         if(book.next>1_000_000||book.orders.size()>=256)return new Check(CAPACITY,d.anchor());
         if(realm.wood<d.wood()||realm.stone<d.stone())return new Check(STOCK,d.anchor());
         if(Provision.depot(world,0,d.anchor())==null)return new Check(DEPOT,d.anchor());
@@ -466,7 +475,18 @@ public final class Works {
             if(o.cursor<plan.parts.size()){
                 var part=plan.parts.get(o.cursor);
                 var why=plots.place(o,part,v);
-                if(why!=OK){change(o,why,part.pos());return;}
+                if(why!=OK){
+                    // A worker can be within delivery reach while their hitbox
+                    // clips the next front step. Keep the veto and clear the cell.
+                    if(why==ANIMAL){
+                        var cell=new net.minecraft.world.phys.AABB(part.pos());
+                        for(var member:o.crew)if(worker(member) instanceof Human h&&
+                            h.getBoundingBox().intersects(cell)&&h.person.assigned==plan.stand.asLong()&&
+                            h.getNavigation().isDone()&&!h.isSleeping())
+                            f.watch.streets.walk(f.watch,h,plan.stand,.76,0);
+                    }
+                    change(o,why,part.pos());return;
+                }
                 v.swing(InteractionHand.MAIN_HAND,true);recordPart(o,part);
             }
             if(o.cursor==plan.parts.size()){

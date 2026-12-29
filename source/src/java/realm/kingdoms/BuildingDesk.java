@@ -11,7 +11,7 @@ import static realm.kingdoms.Works.Reason.*;
  * Each successful signed decision consumes exactly one proof, and a
  * replay can only return that decision's receipt. */
 final class BuildingDesk {
-    private record Terms(Query query,long expires,long authority,long stock,int revision,int stage,long token,long footings){}
+    private record Terms(Query query,long expires,long authority,long stock,int revision,int stage,long token,long footings,int site,Fiscal.Impact impact){}
     private static final class Visit {
         Terms terms;Query signed;Page receipt;long tick;int reads;long searchAfter;
     }
@@ -19,6 +19,7 @@ final class BuildingDesk {
     private final Works works;
     private final Frontier f;
     BuildingDesk(Works works){this.works=works;f=works.f;}
+    void leave(UUID actor){visits.keySet().removeIf(p->p.getUUID().equals(actor));}
     private long pads(Draft d){
         if(d.kind().town()||d.parent()!=0||!Watch.loaded(f.world,d.anchor(),9))return 0;
         return works.plots.footings(d.plan());
@@ -89,6 +90,39 @@ final class BuildingDesk {
             default->STALE;
         };
     }
+    private Fiscal.Impact impact(Draft d){
+        var r=works.realm;
+        return d.kind().town()?Fiscal.Impact.EMPTY:r.fiscal.assess(f.sim,r,0,d.wood(),d.stone());
+    }
+    private Terms terms(Query q,int site,int revision,int stage){
+        var c=f.watch.court;
+        boolean build=q.action()==Action.SIGN;
+        var amount=build?impact(q.draft()):Fiscal.Impact.EMPTY;
+        if(build&&!q.draft().kind().town())q=Query.build(q.id(),0,q.draft(),amount.conflict());
+        return new Terms(q,c.time()+600,Parley.seal(c,site),works.realm.revision(),revision,stage,
+            ParleyWire.token(),build?pads(q.draft()):0,site,amount);
+    }
+    private List<Spot> options(Draft d,Works.Search search){
+        var picks=new ArrayList<Spot>(4);
+        var rank=Comparator.comparing((Spot s)->!d.anchor().equals(s.at()))
+            .thenComparingInt(s->-s.access()).thenComparingInt(Spot::pads)
+            .thenComparingDouble(s->s.at().distSqr(d.anchor())).thenComparingInt(Spot::roads)
+            .thenComparing(s->s.turn()!=d.turn());
+        PlotSearch.find(d.x(),d.y(),d.z(),d.turn(),(x,y,z,r)->{
+            var test=new Draft(d.kind(),x,y,z,r,d.hands(),d.budget(),0);
+            var probe=works.plots.inspect(test,null);
+            if(!probe.ok()){search.skip(probe);return false;}
+            var score=works.plots.score(test);
+            // Keep the best rotation at a given footprint, not three copies.
+            for(var old:picks)if(old.at().getX()==x&&old.at().getZ()==z&&rank.compare(old,score)<=0)return false;
+            picks.removeIf(s->s.at().getX()==x&&s.at().getZ()==z);
+            picks.add(score);picks.sort(rank);
+            if(picks.size()>3)picks.remove(3);
+            return picks.size()==3&&picks.stream().allMatch(s->s.access()==3&&s.pads()==0&&s.roads()==0&&
+                s.at().distSqr(d.anchor())<=9&&s.turn()==d.turn());
+        });
+        return picks;
+    }
     Page handle(ServerPlayer p,Query q){
         var c=f.watch.court;
         if(c.player(p.getUUID())!=p||!p.isAlive()||p.level()!=f.world||p.isRemoved())return null;
@@ -103,11 +137,11 @@ final class BuildingDesk {
             visit.terms=null;return answer(q,null,DENIED,q.draft().anchor(),false,0,false);
         }
         if(q.equals(visit.signed))return visit.receipt;
-        var terms=visit.terms;visit.terms=null;
         var o=local(q)||q.action()==Action.LIST?works.book.find(q.order()):null;
         int site=scope(q,o);var at=q.draft().anchor();
         if(q.action()==Action.LIST)return answer(q,o,OK,at,false,0,true);
         if(q.action()==Action.AREA)return answer(q,null,site<0?OUTSIDE:OK,at,false,0,true);
+        var terms=visit.terms;visit.terms=null;
         if(!Parley.orders(c,p)||!Court.actual(p))return answer(q,o,DENIED,at,false,0,true);
         if(q.action()==Action.FIND){
             var d=q.draft();
@@ -117,23 +151,23 @@ final class BuildingDesk {
             visit.searchAfter=c.time()+20;
             Draft chosen;
             var search=new Works.Search();
+            List<Spot> picks=List.of();
             if(d.kind().town())chosen=works.findCamp(d,search);
             else{
-                var pick=PlotSearch.find(d.x(),d.y(),d.z(),d.turn(),(x,y,z,r)->{
-                    var test=new Draft(d.kind(),x,y,z,r,d.hands(),d.budget(),0);
-                    var probe=Watch.loaded(f.world,test.anchor(),9)?works.plots.inspect(test,null):new Check(UNSEEN,test.anchor());
-                    if(!probe.ok())search.skip(probe);
-                    return probe.ok();
-                });
-                chosen=pick==null?null:new Draft(d.kind(),pick.x(),pick.y(),pick.z(),pick.facing(),d.hands(),d.budget(),0);
+                picks=options(d,search);
+                if(picks.isEmpty())return answer(q,null,NO_SITE,at,false,0,true);
+                var pick=picks.get(0);var pos=pick.at();
+                chosen=new Draft(d.kind(),pos.getX(),pos.getY(),pos.getZ(),pick.turn(),d.hands(),d.budget(),0);
             }
             if(chosen==null){
                 var why=search.rejected==null?new Check(NO_SITE,at):search.rejected;
                 return answer(q,null,why.reason(),why.pos(),false,0,true);
             }
             var found=new Query(q.id(),0,Action.FIND,0,0,0,chosen);
-            var check=works.validate(p,chosen);
-            return answer(found,null,check.reason(),check.pos(),false,0,true);
+            var check=chosen.kind().town()?works.validate(p,chosen):works.quoteLocal(chosen);
+            if(check.ok()&&!chosen.kind().town())
+                visit.terms=terms(Query.build(q.id(),0,chosen,false),scope(found,null),0,0);
+            return answer(found,null,check.reason(),check.pos(),false,visit.terms==null?0:visit.terms.token,true,picks);
         }
         var t=policy(q)?f.sim.town(site-Justice.FRONTIER):null;
         // Progress alone cannot make a pause or queue change impossible
@@ -152,15 +186,17 @@ final class BuildingDesk {
         }
         if(q.proof()==0){
             long proof=0;
-            if(reason==OK&&q.action()!=Action.PREVIEW){
-                proof=ParleyWire.token();
-                visit.terms=new Terms(q,c.time()+600,seal,stock,revision,stage,proof,q.action()==Action.SIGN?pads(q.draft()):0);
+            if(reason==OK&&(q.action()!=Action.PREVIEW||!q.draft().kind().town())){
+                var sign=q.action()==Action.PREVIEW?Query.build(q.id(),0,q.draft(),false):q;
+                visit.terms=terms(sign,site,revision,stage);
+                proof=visit.terms.token;
             }
             return answer(q,o,reason,at,false,proof,true);
         }
         if(terms==null||!terms.query.equals(q.signed(0))||terms.token!=q.proof()||terms.expires<=c.time())reason=EXPIRED;
-        else if(terms.authority!=seal||terms.revision!=revision||terms.stage!=stage||
-            reason==OK&&q.action()==Action.SIGN&&terms.footings!=pads(q.draft())||
+        else if(terms.authority!=seal||terms.site!=site||terms.revision!=revision||terms.stage!=stage||
+            q.action()==Action.SIGN&&reason!=DANGER&&reason!=CONTEST&&
+                (reason!=OK||terms.footings!=pads(q.draft())||!terms.impact.equals(impact(q.draft())))||
             (q.action()==Action.SIGN||q.action()==Action.DISTRICT)&&terms.stock!=stock)reason=STALE;
         if(reason==OK){
             reason=submit(p,q,o);
@@ -172,6 +208,9 @@ final class BuildingDesk {
         return page;
     }
     private Page answer(Query q,Order selected,Reason result,BlockPos problem,boolean signed,long token,boolean allowed){
+        return answer(q,selected,result,problem,signed,token,allowed,List.of());
+    }
+    private Page answer(Query q,Order selected,Reason result,BlockPos problem,boolean signed,long token,boolean allowed,List<Spot> picks){
         var orders=allowed?works.book.orders.stream().filter(o->!o.closed()||o.delegated).toList():List.<Order>of();
         int conflict=0;
         if(allowed&&result==OCCUPIED&&!q.draft().kind().town()){
@@ -207,6 +246,7 @@ final class BuildingDesk {
             o!=null&&o.from!=0?BlockPos.of(o.from):depot==null?BlockPos.ZERO:depot,
             area==null?2:area.mode|(area.mask<<2),area==null?0:area.balance,
             area==null?BlockPos.ZERO:area.center(),area==null?OK:area.hold,
-            o!=null?o.footings:allowed&&result==OK&&(q.action()==Action.PREVIEW||q.action()==Action.SIGN||q.action()==Action.FIND)?pads(d):0);
+            o!=null?o.footings:allowed&&result==OK&&(q.action()==Action.PREVIEW||q.action()==Action.SIGN||q.action()==Action.FIND)?pads(d):0,
+            allowed&&!signed&&o==null?impact(d):Fiscal.Impact.EMPTY,picks);
     }
 }

@@ -116,6 +116,11 @@ final class TradeBook {
         LOG.error("Market isolated. Keep original file {} edition {} turn {} transaction {}",
             file,EDITION,clock,sequence,problem);
     }
+    long observedTurn(ServerLevel world){
+        var frontier=Watch.border(world);
+        if(frontier==null)return Math.max(clock,world.getGameTime()/Expanse.PERIOD);
+        return Math.max(clock,(externalClock?0:offset)+frontier.sim.turn);
+    }
     long turn(ServerLevel world){
         var frontier=Watch.border(world);
         if(frontier==null){

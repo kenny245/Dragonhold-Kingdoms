@@ -15,12 +15,15 @@ import static realm.kingdoms.Works.*;
 public final class BuildingWire {
     private BuildingWire(){}
     private static final SimpleChannel BUS=NetworkRegistry.newSimpleChannel(
-        ResourceLocation.tryParse(Kingdoms.ID+":build"),()->"7","7"::equals,"7"::equals);
+        ResourceLocation.tryParse(Kingdoms.ID+":build"),()->"8","8"::equals,"8"::equals);
     public enum Action { PREVIEW,FILE,LIST,SIGN,PAUSE,RESUME,PRIORITY,CANCEL,REMOVE,ADOPT,POLICY,APPROVE,CLOSE,DISTRICT,AREA,FIND,RETIRE }
     public record Query(long id,long proof,Action action,int order,int site,int value,Draft draft){
         public Query {
             require(id!=0&&order>=0&&order<=1_000_000&&site>=0&&site<=Justice.LAST_SITE&&value>=0&&value<=255);
             Objects.requireNonNull(action);Objects.requireNonNull(draft);
+        }
+        public static Query build(long id,long token,Draft draft,boolean acceptImpact){
+            return new Query(id,token,Action.SIGN,0,0,acceptImpact?1:0,draft);
         }
         public Query signed(long token){return new Query(id,token,action,order,site,value,draft);}
         void write(FriendlyByteBuf b){
@@ -33,12 +36,34 @@ public final class BuildingWire {
                 b.readUnsignedByte(),readDraft(b));
         }
     }
+    // Coordinates are a suggestion, never permission to sign an alternative.
+    public record Spot(BlockPos at,int turn,int pads,int access,int roads){
+        public Spot {require(turn>=0&&turn<4&&pads>=0&&pads<=8&&access>=0&&access<=3&&roads>=0&&roads<=63);}
+    }
+    static void writeImpact(FriendlyByteBuf b,Fiscal.Impact assessment){
+        for(var n:List.of(assessment.reserve(),assessment.before(),assessment.after()))
+            b.writeInt(n.grain()).writeInt(n.wood()).writeInt(n.stone());
+        b.writeBoolean(assessment.stressed());
+    }
+    static Fiscal.Need need(FriendlyByteBuf b){return new Fiscal.Need(b.readInt(),b.readInt(),b.readInt());}
+    static Fiscal.Impact readImpact(FriendlyByteBuf b){return new Fiscal.Impact(need(b),need(b),need(b),flag(b));}
+    private static List<Spot> spots(FriendlyByteBuf b){
+        int size=b.readUnsignedByte();require(size<=3);
+        var choices=new ArrayList<Spot>(size);
+        for(int i=0;i<size;i++){
+            var pos=b.readBlockPos();int turn=b.readUnsignedByte(),pads=b.readUnsignedByte(),flags=b.readUnsignedByte();
+            choices.add(new Spot(pos,turn,pads,flags&3,flags>>2));
+        }
+        return choices;
+    }
     public record Page(long query,long proof,Action action,Reason result,BlockPos problem,boolean signed,
                 Draft draft,int order,int site,int previous,int next,int count,Phase phase,Reason hold,boolean paused,
                 int priority,int cursor,int total,int workers,int timber,int rock,int stockFood,int stockWood,int stockStone,
                 int heldWood,int heldStone,int active,int blocked,BlockPos depot,
-                int policy,int funds,BlockPos center,Reason waiting,long footings) {
+                int policy,int funds,BlockPos center,Reason waiting,long footings,Fiscal.Impact impact,List<Spot> choices) {
         public Page {
+            Objects.requireNonNull(impact);choices=List.copyOf(choices);
+            require(choices.size()<=3&&(choices.isEmpty()||action==Action.FIND));
             require(Long.bitCount(footings)<=8);
             require(policy>=0&&policy<=255&&funds>=0&&funds<=1024);
             require(site>=-1&&site<=Justice.LAST_SITE);
@@ -56,17 +81,20 @@ public final class BuildingWire {
             b.writeShort(stockFood).writeShort(stockWood).writeShort(stockStone).writeShort(heldWood).writeShort(heldStone);
             b.writeShort(active).writeShort(blocked);b.writeBlockPos(depot);
             b.writeByte(policy).writeShort(funds);b.writeBlockPos(center);b.writeByte(waiting.ordinal()).writeLong(footings);
+            writeImpact(b,impact);
+            b.writeByte(choices.size());
+            for(var point:choices)b.writeBlockPos(point.at).writeByte(point.turn).writeByte(point.pads).writeByte(point.access|(point.roads<<2));
             if(Inspector.ENABLED)Observation.bytes(b.writerIndex()-start);
         }
         static Page read(FriendlyByteBuf b){
-            require(b.readableBytes()<=128);
+            require(b.readableBytes()<=192);
             var p=new Page(b.readLong(),b.readLong(),readEnum(b,Action.values()),readEnum(b,Reason.values()),
                 b.readBlockPos(),flag(b),readDraft(b),b.readInt(),b.readInt(),b.readInt(),b.readInt(),b.readUnsignedShort(),
                 readEnum(b,Phase.values()),readEnum(b,Reason.values()),flag(b),b.readUnsignedByte(),
                 b.readUnsignedShort(),b.readUnsignedShort(),b.readUnsignedByte(),b.readUnsignedByte(),b.readUnsignedByte(),
                 b.readUnsignedShort(),b.readUnsignedShort(),b.readUnsignedShort(),b.readUnsignedShort(),b.readUnsignedShort(),
                 b.readUnsignedShort(),b.readUnsignedShort(),b.readBlockPos(),
-                b.readUnsignedByte(),b.readUnsignedShort(),b.readBlockPos(),readEnum(b,Reason.values()),b.readLong());
+                b.readUnsignedByte(),b.readUnsignedShort(),b.readBlockPos(),readEnum(b,Reason.values()),b.readLong(),readImpact(b),spots(b));
             require(!b.isReadable());return p;
         }
     }

@@ -498,7 +498,7 @@ final class Frontier {
         dirty=false;
     }
     void send(ServerPlayer p){Chronicle.send(p,this);}
-    void remove(UUID uuid){synced.remove(uuid);royal.remove(uuid);military.remove(uuid);deposits.leave(uuid);}
+    void remove(UUID uuid){synced.remove(uuid);royal.remove(uuid);military.remove(uuid);buildings.desk.leave(uuid);deposits.leave(uuid);}
     boolean obsolete(Human unit){
         return sim.dead(unit.house())||!unit.sortie&&unit.slot>=0&&unit.slot<1000&&
             (!field.detached(unit.slot)&&sim.ownerOf(unit.slot/20)!=unit.house()||capitals.defeated(unit.house(),unit.slot)||

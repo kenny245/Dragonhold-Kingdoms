@@ -18,6 +18,22 @@ final class DeliveryChecks {
         var copy=Ledger.read(f.ledger.save(new CompoundTag()));
         var load=copy.sim.realms[0].outfarm;
         ok(load.journey==trip&&load.woodAboard==farm.woodAboard&&load.claimedBy==null,"durable load, transient claim");
+        var before=Commerce.existing(t.w);int chunks=t.w.getChunkSource().getLoadedChunksCount();
+        long serial=r.revision();int next=f.buildings.book.next;
+        var q=new CivicWire.Query(500,CivicWire.Book.OVERVIEW,-1,0,0);
+        var view=CivicWire.read(king,q);
+        ok(view!=null&&view.allowed()&&view.flow().turn()==m.turn,"one authoritative court turn");
+        var report=view.summary();var cash=report.accounts();
+        ok(report.waiting().number()==trip&&report.waiting().wood()==farm.woodAboard&&report.delivery().number()>0&&
+            report.delivery().number()==load.receipt&&report.delivery().number()!=trip&&
+            report.delivery().stone()==load.receivedStone&&report.delivery().bay().equals(t.dock),"pending vs actual receipt");
+        ok(report.suggested().size()<=3&&report.suggested().stream().noneMatch(Works.Kind::town)&&
+            cash.wood()==r.wood&&cash.stone()==r.stone&&cash.grain()==r.grain&&
+            cash.impact().equals(r.fiscal.assess(m,r,0,0,0))&&view.flow().budget()==r.treasury,"one court balance");
+        ok(CivicWire.read(king,q).equals(view)&&before==Commerce.existing(t.w)&&serial==r.revision()&&
+            next==f.buildings.book.next&&chunks==t.w.getChunkSource().getLoadedChunksCount()&&farm.claimedBy==null,
+            "repeat court view does not touch stock, markets, claims, work or chunks");
+        info("UI-01 one turn, current cart vs prior receipt, read-only accounts");
         var addr=Granary.at(f,t.dock);
         var guest=new net.minecraftforge.common.util.FakePlayer(t.w,new com.mojang.authlib.GameProfile(new UUID(89,76),"Visitor"));
         guest.moveTo(king.getX(),king.getY(),king.getZ(),0,0);

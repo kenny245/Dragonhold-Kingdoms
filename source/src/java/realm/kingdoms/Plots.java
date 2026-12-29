@@ -169,6 +169,16 @@ final class Plots {
         for(var o:works.book.orders)if(o!=self&&o.id!=d.parent()&&o.phase!=Phase.DRAFT&&!o.closed()&&plan.intersects(o.plan()))return o;
         return null;
     }
+    BuildingWire.Spot score(Draft d){
+        var plan=d.plan();
+        int access=0,roads=0;
+        for(int lateral=-1;lateral<=1;lateral++)
+            if(Watch.clear(w,plan.origin.at(lateral,0,d.kind()==Kind.ROAD?5:7)))access++;
+        for(int x=plan.min.getX();x<=plan.max.getX();x++)for(int z=plan.min.getZ();z<=plan.max.getZ();z++){
+            if(road(w.getBlockState(new BlockPos(x,plan.min.getY()-1,z))))roads++;
+        }
+        return new BuildingWire.Spot(d.anchor(),d.turn(),Long.bitCount(footings(plan)),access,roads);
+    }
     Check inspect(Draft d,Order self){
         var at=d.anchor();int site=owner(d);
         if(site<0)return new Check(OUTSIDE,at);

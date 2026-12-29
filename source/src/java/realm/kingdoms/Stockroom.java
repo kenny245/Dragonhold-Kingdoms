@@ -263,6 +263,12 @@ final class Stockroom {
         return Math.min(shelf.bin.left,Math.max(0,limit-(start-shelf.bin.left)));
     }
     Shelf quote(int site,int stall,UUID keeper,int origin,Line line,long turn,boolean shortage,int distance){
+        var shelf=project(site,stall,keeper,origin,line,turn,shortage,distance);
+        if(line.kind()==Kind.ORDER&&shelf.bin()!=bins.get(shelf.key()))store(shelf);
+        return shelf;
+    }
+    // Pure projection for signs and reports. Only a real quotation can publish an order.
+    Shelf project(int site,int stall,UUID keeper,int origin,Line line,long turn,boolean shortage,int distance){
         if(turn<0||turn>=Long.MAX_VALUE/2||stall<0||line!=Goods.get(origin,line.id()))throw new IllegalArgumentException("Quote inputs");
         Key old=legacy(site,stall,line);
         Key key=line.kind()==Kind.ORDER?old:new Key(site,PERSONAL,line.id(),keeper);
@@ -290,7 +296,6 @@ final class Stockroom {
             var fresh=new Shelf(key,new Bin(origin,line.limit(),turn,Math.addExact(turn,term(distance)),shortage));
             // A published order fixes both terms and expiry on observation.
             // Quoting never consumes any of its independent budget.
-            store(fresh);
             return fresh;
         }
         long start=turn-turn%PERIOD;

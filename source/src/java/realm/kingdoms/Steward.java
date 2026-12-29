@@ -246,13 +246,14 @@ final class Steward {
     static Kind kindFor(Task task){return Kind.valueOf(task.name());}
     // An occupation is not a demand. Check the district's real processing
     // capacity and whether a new shop can actually be staffed.
-    List<Task> needs(int id){
+    List<Task> needs(int id){return needs(id,true);}
+    List<Task> needs(int id,boolean survey){
         var m=f.sim;var r=m.realms[0];
         int area=id==0?m.capital(0):id;
         var town=id==0?null:m.town(id-Justice.FRONTIER);
         var store=Provision.owner(f,area);
         if(store==null)return List.of();
-        var cap=LocalEconomy.capacity(f,area,store,town);
+        var cap=LocalEconomy.capacity(f,area,store,town,survey);
         var tasks=new ArrayList<Task>();
         boolean depot=false;int wheat=0;
         for(var b:store.warehouse.bays)if(b.site==area&&!b.closed()){

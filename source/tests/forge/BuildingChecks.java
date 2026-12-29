@@ -66,6 +66,9 @@ final class BuildingChecks {
                 s.ok(report!=null&&report.allowed(),"owner in civic report");
                 report.write(wire);
                 s.ok(wire.readableBytes()<=5120&&CivicWire.Page.read(wire).equals(report),"bounded roll reply");
+                if(book==CivicWire.Book.OVERVIEW)s.ok(report.summary().recent().size()<=3&&
+                    !report.summary().recent().isEmpty()&&report.summary().recent().stream().noneMatch(v->v.trading())&&
+                    report.flow().turn()==x.m.turn&&report.summary().accounts().wood()==r.wood,"verified completions, no imaginary trader");
                 if(book==CivicWire.Book.PEOPLE)s.ok(report.rows().stream().anyMatch(r->r.entity()==worker.getId()),"worker on the roll");
                 if(book==CivicWire.Book.STORES)s.ok(report.rows().stream().anyMatch(r->r.where().equals(depot)),"actual depot on the roll");
                 if(book==CivicWire.Book.RECEIPTS)s.ok(report.total()>0&&report.rows().size()<=CivicWire.SIZE,"actual flow entries");
@@ -75,9 +78,72 @@ final class BuildingChecks {
                 s.c.book.ruler=UUID.randomUUID();
                 var q=new CivicWire.Query(89,CivicWire.Book.STORES,-1,0,0);
                 var page=CivicWire.read(s.hero,q);
-                s.ok(!page.allowed()&&page.rows().isEmpty()&&page.active()==0,"outgoing ruler has no private ledger");
+                s.ok(!page.allowed()&&page.rows().isEmpty()&&page.active()==0&&CivicWire.Flow.EMPTY.equals(page.flow())&&
+                    CivicWire.Summary.EMPTY.equals(page.summary()),"outgoing ruler has no private ledger");
             }finally{s.c.book.ruler=old;}
         }finally{wire.release();}
+    }
+    void preview(){
+        var d=plan(Kind.GRANARY,0,0,0);
+        var query=new BuildingWire.Query(601,0,BuildingWire.Action.PREVIEW,0,0,0,d);
+        var find=new BuildingWire.Query(602,0,BuildingWire.Action.FIND,0,0,0,d);
+        s.tableTime(s.w.getGameTime()+1);
+        int old=b.book.next;
+        var first=b.desk.handle(s.hero,find);
+        s.ok(first.proof()!=0&&d.equals(first.draft())&&first.choices().size()==3,"original and two nearby plots");
+        s.ok(first.choices().stream().map(BuildingWire.Spot::at).distinct().count()==3,"distinct lots");
+        var wire=new net.minecraft.network.FriendlyByteBuf(io.netty.buffer.Unpooled.buffer());
+        try{
+            first.write(wire);s.ok(wire.readableBytes()<=192&&first.equals(BuildingWire.Page.read(wire)),"bounded scored choices");
+        }finally{wire.release();}
+        s.ok(b.desk.handle(s.hero,find).result()==STALE,"twenty-tick search quota");
+        var page=b.desk.handle(s.hero,query);
+        var sign=BuildingWire.Query.build(query.id(),page.proof(),d,false);
+        s.ok(!page.impact().conflict()&&page.proof()!=0,"normal preview creates proof");
+        for(var action:List.of(BuildingWire.Action.LIST,BuildingWire.Action.AREA))
+            s.ok(b.desk.handle(s.hero,new BuildingWire.Query(603,0,action,0,0,0,d)).result()==OK,"preserve quote on "+action);
+        var receipt=b.desk.handle(s.hero,sign);
+        s.ok(receipt.signed()&&receipt.equals(b.desk.handle(s.hero,sign))&&b.book.next==old+1&&r.wood==32&&
+            b.cancel(b.book.find(old))==OK,"one-click preview and replay");
+        s.tableTime(s.w.getGameTime()+1);
+        for(var forged:List.of(plan(d.kind(),1,0,0),plan(d.kind(),0,0,1))){
+            page=b.desk.handle(s.hero,query);
+            s.ok(b.desk.handle(s.hero,BuildingWire.Query.build(query.id(),page.proof(),forged,false)).result()==EXPIRED,
+                "preview binds rotation and coordinates");
+        }
+        page=b.desk.handle(s.hero,query);
+        s.w.setBlock(d.anchor(),Blocks.CHEST.defaultBlockState(),2);
+        s.ok(b.desk.handle(s.hero,BuildingWire.Query.build(query.id(),page.proof(),d,false)).result()==STALE&&
+            s.w.getBlockState(d.anchor()).is(Blocks.CHEST),"a later chest invalidates the quote");
+        s.w.setBlock(d.anchor(),Blocks.AIR.defaultBlockState(),2);
+        page=b.desk.handle(s.hero,query);
+        s.tableTime(s.w.getGameTime()+600);
+        s.ok(b.desk.handle(s.hero,BuildingWire.Query.build(query.id(),page.proof(),d,false)).result()==EXPIRED,"600 tick limit");
+        page=b.desk.handle(s.hero,query);
+        r.peers.line.seal++;
+        s.ok(b.desk.handle(s.hero,BuildingWire.Query.build(query.id(),page.proof(),d,false)).result()==STALE,"new authority");
+        r.peers.line.seal--;
+        page=b.desk.handle(s.hero,query);
+        b.f.remove(s.hero.getUUID());
+        s.ok(b.desk.handle(s.hero,BuildingWire.Query.build(query.id(),page.proof(),d,false)).result()==EXPIRED,
+            "changing dimension or respawning clears quotes");
+        s.tableTime(s.w.getGameTime()+1);
+        page=b.desk.handle(s.hero,query);
+        x.f.alarms.sample(x.m.capital(0),1,true,d.anchor(),d.plan().stand,s.w.getGameTime());
+        s.ok(b.desk.handle(s.hero,BuildingWire.Query.build(query.id(),page.proof(),d,false)).result()==DANGER,
+            "a war alarm overrides a current proof");
+        x.f.alarms.restored(x.m.capital(0));
+        var gap=r.fiscal.assess(x.m,r,0,0,0).before();
+        r.accept(1,gap.grain(),"fixture");r.accept(2,gap.wood(),"fixture");r.accept(3,gap.stone(),"fixture");
+        page=b.desk.handle(s.hero,query);
+        s.ok(page.impact().conflict(),"funding the next party competes with this granary");
+        s.ok(b.desk.handle(s.hero,BuildingWire.Query.build(query.id(),page.proof(),d,false)).result()==EXPIRED,
+            "cannot omit the priority decision");
+        page=b.desk.handle(s.hero,query);
+        receipt=b.desk.handle(s.hero,BuildingWire.Query.build(query.id(),page.proof(),d,true));
+        s.ok(receipt.signed()&&b.cancel(b.book.find(receipt.order()))==OK,"explicit priority");
+        s.ok(r.issue(gap.grain(),gap.wood(),gap.stone(),"restore")&&r.wood==48&&r.stone==32,"balanced after all checks");
+        say("BUILD-01 and BUILD-02 preview proof, read-only polls, alternatives, invalidation, explicit fiscal conflict PASS");
     }
     void districts(){
         s.tableTime(s.w.getGameTime()+2);
@@ -123,7 +189,7 @@ final class BuildingChecks {
             q.write(wire);s.ok(wire.readableBytes()==47&&BuildingWire.Query.read(wire).equals(q),"signed draft wire");
             var view=b.desk.handle(s.hero,q);
             s.ok(view.proof()!=0&&r.wood==48&&r.held(2)==0,"quote without stock mutation");
-            view.write(wire);s.ok(wire.readableBytes()<=128&&BuildingWire.Page.read(wire).equals(view),"bounded building report");
+            view.write(wire);s.ok(wire.readableBytes()<=192&&BuildingWire.Page.read(wire).equals(view),"bounded building report");
             r.issue(0,1,0,"another order");
             s.ok(b.desk.handle(s.hero,q.signed(view.proof())).result()==STALE,"stale stock revision blocked");
             r.accept(2,1,"return");
@@ -192,6 +258,21 @@ final class BuildingChecks {
         s.ok(o.phase==Phase.CANCELLED&&r.wood==38&&r.stone==27,"partial refund "+o.phase+" "+r.balance());
         say("BLD-01/02/03/04 footprint, protected plot, worker and cargo, loaded site, animal, withdrawal 48/32 -> 38/27");
     }
+    void clearOwnApproach(Order o){
+        // A worker can be in the street yet overlap the last stair by 0.2 block.
+        for(int i=0;i<40&&o.cursor<27;i++)run(5);
+        s.ok(o.cursor==27,"reach first step");
+        var stair=o.plan().parts.get(o.cursor).pos();
+        worker.getNavigation().stop();
+        worker.moveTo(stair.getX()+.5,stair.getY(),stair.getZ()+1.1,0,0);
+        run(15);
+        s.ok(o.why==ANIMAL&&o.cursor==27&&s.w.isEmptyBlock(stair),"no placing through a worker");
+        for(int i=0;i<240&&o.cursor==27;i++){
+            long now=s.w.getGameTime()+1;s.tableTime(now);s.w.tickNonPassenger(worker);b.step(now);
+        }
+        say("Step occupancy "+stair+" worker="+worker.position()+" after walking "+o.why+" cursor="+o.cursor);
+        s.ok(o.cursor>27&&s.w.getBlockState(stair).is(Blocks.COBBLESTONE_STAIRS),"worker vacates own stair");
+    }
     void facilities(){
         var kinds=List.of(Kind.GRANARY,Kind.HOME,Kind.MILL,Kind.MARKET,Kind.BARRACKS,Kind.SMITH,Kind.ROAD);
         r.accept(2,150,"fixture timber");r.accept(3,100,"fixture rock");
@@ -203,6 +284,7 @@ final class BuildingChecks {
             arrive(o.plan().stand);run(60);int cursor=o.cursor;
             s.ok(b.pause(o,true)==OK,"pause");run(100);
             s.ok(o.cursor==cursor&&b.pause(o,false)==OK,"paused cursor");
+            if(k==Kind.GRANARY)clearOwnApproach(o);
             run(1500);
             s.ok(o.phase==Phase.OPEN&&Works.facilities(s.w,0,k).size()==1,"commissioned "+k+" "+o.why+" "+o.cursor+" "+BlockPos.of(o.block));
             var facility=o.plan().facility;
@@ -288,6 +370,12 @@ final class BuildingChecks {
             " rest ticks="+actions[Temper.Act.REST.ordinal()]+" duty ticks="+actions[Temper.Act.BUILD.ordinal()]);
         say("Live worker pickup="+picked+" arrival="+reached+" blocked="+blocked+" finish="+finished+
             " work="+o.cursor+" state="+o.phase+"/"+o.why+" position="+worker.blockPosition()+" action="+human.day.action);
+        if(finished<0){
+            var pos=BlockPos.of(o.block);
+            say("Last obstruction "+pos+" stand="+o.plan().stand+" worker="+worker.position()+" cell occupants="+
+                s.w.getEntities((Entity)null,new net.minecraft.world.phys.AABB(pos)).stream()
+                    .map(v->v.getType()+" "+v.position()+" worker="+(v==worker)).toList());
+        }
         s.ok(picked>0&&reached>picked&&blocked==65&&finished>reached,"natural pickup, delivery, obstruction and completion");
         s.ok(actions[Temper.Act.EAT.ordinal()]>0&&human.person.body.energy>energy&&!human.person.body.hungry&&
             worker.getInventory().countItem(net.minecraft.world.item.Items.BREAD)==packed-1,
@@ -377,12 +465,19 @@ final class BuildingChecks {
             " site="+home.site+"/"+tenant.person.site+" available="+Life.fit(tenant)+
             " near="+s.watch.nearby(home.plan().facility,70)+" usable="+b.plots.usable(home)+
             " loaded="+Watch.loaded(s.w,tenant.blockPosition(),40));
+        var route=tenant.getNavigation().createPath(market.plan().origin.at(0,1,0),0);
+        say("Market at "+market.plan().facility+" fit="+b.plots.usable(market)+" tickets="+
+            s.w.getPoiManager().getFreeTickets(market.plan().facility)+" route="+(route!=null&&route.canReach())+
+            " tenant="+tenant.position()+" range="+tenant.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.FOLLOW_RANGE)+
+            " eligible="+tenant.person.site+" vs district "+market.district(x.m));
         for(int i=0;i<b.book.orders.size()*2;i++){
             s.tableTime(s.w.getGameTime()+20);
             Households.place(s.watch);
         }
         s.ok(home.plan().facility.equals(Streets.address(tenant,true)),"new bed is claimed by a real resident");
         s.ok(b.plots.removable(home).reason()==IN_USE,"cannot remove occupied room");
+        say("Workplace #"+tenant.person.workplace+" expected "+market.id+" memory="+Streets.address(tenant,false)+
+            " remaining tickets="+s.w.getPoiManager().getFreeTickets(market.plan().facility));
         s.ok(tenant.person.workplace==market.id&&market.plan().facility.equals(Streets.address(tenant,false)),"workplace assigned");
         var counter=Counters.find(s.hero,market.plan().facility);
         s.ok(counter!=null&&counter.merchant()==tenant,"constructed stall names its keeper");
@@ -390,7 +485,7 @@ final class BuildingChecks {
         say("House and market: actual POI claim, occupied room protected, enrolled seller and counter PASS");
     }
     static void run(Scenario s)throws Exception{
-        var x=new BuildingChecks(s);x.signatures();x.districts();x.placement();x.facilities();x.reports();x.walk();x.threshold();x.newOccupant();
+        var x=new BuildingChecks(s);x.signatures();x.preview();x.districts();x.placement();x.facilities();x.reports();x.walk();x.threshold();x.newOccupant();
         var tag=x.b.f.ledger.save(new CompoundTag());
         var n=Register.read(tag);s.ok(n.orders.size()==x.b.book.orders.size(),"retained orders");
         var raw=tag.getByteArray("Construction");raw[0]=0;tag.putByteArray("Construction",raw);

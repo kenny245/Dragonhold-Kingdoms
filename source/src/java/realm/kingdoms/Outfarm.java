@@ -19,6 +19,10 @@ public final class Outfarm {
     int mill,last,journey,arrival,foodAboard,woodAboard,rockAboard,due;
     int cut,baked,eaten,received,logs,blocks;
     long regrown;
+    // Last real unloading only, never the planned consignment. Older saves
+    // have no receipt and should show no retrospective event.
+    int receipt,receiptTurn,receivedBread,receivedWood,receivedStone;
+    long receiptBay;
     boolean detour;
     // Only this manifest owns the cargo. A visible clerk merely owns a
     // short-lived appointment, never items in an entity inventory.
@@ -90,11 +94,15 @@ public final class Outfarm {
            (bay==null?loaded:!awaitingLive(turn)||bay.at!=receivingBay||bay.closed()))return 0;
         String reason="第 "+turn+" 轮 · "+Crown.of(district/3).places()[1]+" 运单 "+journey+
             (actor.isBlank()?"":" · "+actor);
-        int before=aboard();
+        int before=aboard(),a=foodAboard,b=woodAboard,c=rockAboard;
         int n=unload(r,bay,1,foodAboard,reason);foodAboard-=n;received+=n;
         n=unload(r,bay,2,woodAboard,reason);woodAboard-=n;logs+=n;
         n=unload(r,bay,3,rockAboard,reason);rockAboard-=n;blocks+=n;
         int moved=before-aboard();r.harvest+=moved;
+        if(moved>0){
+            receipt=journey;receiptTurn=turn;receiptBay=bay==null?0:bay.at;
+            receivedBread=a-foodAboard;receivedWood=b-woodAboard;receivedStone=c-rockAboard;
+        }
         if(aboard()==0){arrival=0;detour=false;}
         releaseClaim();
         return moved;
@@ -156,7 +164,10 @@ public final class Outfarm {
         if(a+b+c>0){arrival=turn+travel;detour=lane>0;}
     }
     boolean valid(int house,int now){
-        if(!commissioned())return district==-1&&active==0&&arrival==0;
+        if(receipt<0||receipt>journey||receiptTurn<0||receiptTurn>now||receivedBread<0||receivedBread>received||
+            receivedWood<0||receivedWood>logs||receivedStone<0||receivedStone>blocks||
+            (receipt==0)!=(receivedBread==0&&receivedWood==0&&receivedStone==0))return false;
+        if(!commissioned())return district==-1&&active==0&&arrival==0&&receipt==0;
         if(house<1||house>7||due<0||due>6||district!=house*3+1||crew==null||crew.length!=6||active<0||active>63||
             Arrays.asList(crew).contains(null)||new HashSet<>(Arrays.asList(crew)).size()!=6||
             growth==null||growth.length!=2||planted==null||planted.length!=2||mill<0||mill>1||
