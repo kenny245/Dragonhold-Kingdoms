@@ -1,6 +1,8 @@
-# 龙冠诸国 · 初入王国
+# 龙冠诸国 · 治国有道（1.6.0 开发中）
 
 简体中文 · [English](README.en.md) · [下载 1.5.1](https://github.com/kenny245/Dragonhold-Kingdoms/releases/tag/v1.5.1) · [SHA-256](SHA256SUMS) · [文档索引](docs/README.md) · [反馈问题](https://github.com/kenny245/Dragonhold-Kingdoms/issues) · [MIT + NO CLAUDE · MITNC-1.0](LICENSE)
+
+本分支面向 Forge 1.20.1。按 **J** 查看眼前的急事、委托民生建设或找补给。附近商店能否供货取决于店主手里的现货和额度。[查看 1.6.0 操作与兼容说明](docs/dev/GOVERNANCE-1.6.0.md)。上方下载与校验值仍对应已发布的 1.5.1。
 
 **1.5.1 · Forge 1.20.1**　登基后会显示落点准备和物资核验进度。中途断线，重进即可接着办。进城后按 **Shift + J** 打开图志，按 **C** 找商铺。跟着金框进门，绿框标出柜台，走近店主右击交易。
 

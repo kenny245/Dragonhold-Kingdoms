@@ -121,7 +121,12 @@ public final class Regency extends PaperScreen {
         boolean high=data.frozen()||data.alarm()||impact.stressed();
         line(g,tr("priority"),21,70,265,high?BAD:GOOD);
         button(g,20,82,270,22,title+"  ›",high,action);
-        if(hit(20,82,270,22)&&data.waiting().number()>0&&!data.alarm()&&!data.frozen())hint(tr("unload_tip"));
+        if(hit(20,82,270,22)&&data.waiting().number()>0&&!data.alarm()&&!data.frozen()){
+            var cart=data.waiting();
+            hint(AtlasNames.tr("place."+cart.village())+" · "+cart.bay().toShortString()+"\n"+
+                StatusNote.of(StatusNote.Code.FARM_WAIT,cart.number(),cart.food(),cart.wood(),cart.stone()).render(RoyalText.english())+
+                "\n"+tr("unload_tip"));
+        }
         line(g,tr("physical",data.accounts().grain(),data.accounts().wood(),data.accounts().stone()),21,111,268,INK);
         line(g,gap("shortage",impact.reserve()),21,125,268,impact.reserve().met()?SOFT:BAD);
         line(g,gap("next_gap",impact.before()),21,139,268,impact.before().met()?SOFT:BAD);
@@ -137,7 +142,7 @@ public final class Regency extends PaperScreen {
             var text=tr("shipment",cart.number(),cart.food(),cart.wood(),cart.stone());
             var at=cart.bay().equals(BlockPos.ZERO)?s.depot():cart.bay();
             button(g,20,y,270,21,text,false,()->track(at,tr("stores")));
-            if(hit(20,y,270,21))hint(tr("unloaded",cart.turn(),text));
+            if(hit(20,y,270,21))hint(AtlasNames.tr("place."+cart.village())+" · "+tr("unloaded",cart.turn(),text));
             y+=24;
         }
         for(var o:s.recent()){
@@ -323,6 +328,7 @@ public final class Regency extends PaperScreen {
             boolean can=i==1?s.mode!=Stewardship.OFF&&!stale:i==2?m.charter:true;
             button(g,318,110+(i-1)*24,202,20,tr(halt==i?"halt_confirm":"halt."+i),halt==i,
                 lock||!can?null:()->stop(kind));
+            if(hit(318,110+(i-1)*24,202,20))hint(tr("halt_tip."+i));
         }
         paragraph(g,tr("halt_tip."+halt),318,185,202,4,halt==0?SOFT:BAD);
         button(g,318,237,202,tr("open_charter"),()->legacy(GLFW.GLFW_KEY_TAB));
@@ -372,8 +378,8 @@ public final class Regency extends PaperScreen {
         rect(g,319,139,201,1,BRASS);
         button(g,319,144,201,18,tr("steward.goal."+goal),false,lock?null:()->goal=(goal+1)%3);
         paragraph(g,tr(goal==Stewardship.EXPAND&&!m.charter?"steward.unsigned":"steward.goal.tip."+goal),319,167,201,3,INK);
-        paragraph(g,tr("steward.travel"),319,199,201,2,SOFT);
-        paragraph(g,tr("steward.reserve"),319,225,201,3,SOFT);
+        paragraph(g,tr("steward.travel"),319,201,201,2,SOFT);
+        paragraph(g,tr("steward.reserve"),319,228,201,3,SOFT);
     }
     private void place(){
         var places=new ArrayList<Integer>();places.add(-1);places.add(Chronicle.current==null?0:Chronicle.current.capital(0));
@@ -519,7 +525,7 @@ public final class Regency extends PaperScreen {
         switch(tab){case 0->overview(g);case 8->steward(g);case 9->directory(g);case 10->depart(g);default->records(g);}
         line(g,tr(Chronicle.owner?"owner":"guest"),14,282,144,GOLD);
         int hover=hit(37,9,472,22)?(mx-37)/59:-1;
-        line(g,hover>=0?tr("about."+hover):tr("keys"),164,282,365,PALE);
+        line(g,hover>=0?tr("about."+hover):tr("keys",Compass.key.getTranslatedKeyMessage().getString()),164,282,365,PALE);
     }
     @Override public boolean keyPressed(int k,int scan,int mods){
         if(Compass.key!=null&&Compass.key.matches(k,scan)){minecraft.setScreen(null);return true;}

@@ -163,7 +163,7 @@ public final class ShopTrail {
         return state.getBlock() instanceof DoorBlock d&&(d.isOpen(state)||d.type().canOpenByHand());
     }
     static boolean free(net.minecraft.world.level.BlockGetter level,BlockPos p){
-        if(level instanceof Level live&&!live.hasChunkAt(p))return false;
+        if(level instanceof Level live&&!GateSurvey.loaded(live,p))return false;
         var floor=level.getBlockState(p.below());
         if(!floor.getFluidState().isEmpty()||floor.getBlock() instanceof LeavesBlock||!walkableFloor(floor,level,p.below()))return false;
         for(int y=0;y<2;y++){

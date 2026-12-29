@@ -295,14 +295,14 @@ public final class Compass {
             if(route.stop.counter()&&!touring()){
                 var status=ShopTrail.title(streets.site,route.stop);
                 if(!status.isEmpty())caption=stop(streets.site,route.stop)+" · "+status;
-                if(nearKeeper)detail=tr("shop.interact");
+                if(nearKeeper)detail=tr("shop.interact",inspect.getTranslatedKeyMessage().getString());
             }
             if(route.stop.entrance())caption=stop(streets.site,route.stop)+" · "+tr(streets.exits.get(route.stop).key());
             if(ShopTrail.blocked()&&!nearKeeper)detail=tr("trail.blocked");
             if(touring())caption=(leg+1)+"/"+itinerary.size()+"  "+caption;
         }else if(target==WAYPOINT&&ShopTrail.following()){
             if(cachedAim!=null)pin=cachedAim;
-            detail=nearKeeper?tr("shop.interact"):ShopTrail.blocked()?tr("trail.blocked"):
+            detail=nearKeeper?tr("shop.interact",inspect.getTranslatedKeyMessage().getString()):ShopTrail.blocked()?tr("trail.blocked"):
                 tr("compass",tr("trail"),direction(pin),tr("blocks",distance(pin)));
         }else caption=tr("compass",caption,direction(pin),tr("blocks",distance(pin)));
         double diff=Mth.wrapDegrees(angle(pin)-mc.player.getYRot());

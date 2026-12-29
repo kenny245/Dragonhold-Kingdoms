@@ -999,6 +999,10 @@ public final class Expanse {
         public int at,a,b,where,kind;public String text;
         Line(int at,int a,int b,int k,int point,String msg){this.at=at;this.a=a;this.b=b;kind=k;where=point;text=msg;}
     }
+    public long authoritySeal(int site){
+        var t=site<Justice.FRONTIER?null:town(site-Justice.FRONTIER);
+        return ((long)realms[0].peers.line.seal<<32)|(t==null?0L:Integer.toUnsignedLong(t.seal));
+    }
     public Town town(int id){
         if(id<=0||id>towns.size())return null;
         Town s=towns.get(id-1);return s.id==id?s:null;

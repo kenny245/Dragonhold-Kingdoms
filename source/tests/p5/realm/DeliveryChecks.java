@@ -9,6 +9,10 @@ import static realm.kingdoms.ForgeCheck.*;
 final class DeliveryChecks {
     static void run(ForgeCheck t)throws Exception{
         var f=t.f;var m=f.sim;var king=t.king;var h=t.clerk;var r=m.realms[0];var farm=r.outfarm;
+        var bins=List.copyOf(r.warehouse.bays);r.warehouse.bays.clear();
+        Provision.gates(f);
+        ok(!farm.loaded&&!farm.unsafe&&farm.receivingBay==0,"a loaded survey centre is not a depot");
+        r.warehouse.bays.addAll(bins);Provision.gates(f);
         int delivered=r.harvest;
         for(int i=0;i<6;i++){
             m.turn++;Provision.gates(f);farm.step(r,m.turn,k->false);
@@ -24,9 +28,9 @@ final class DeliveryChecks {
         var view=CivicWire.read(king,q);
         ok(view!=null&&view.allowed()&&view.flow().turn()==m.turn,"one authoritative court turn");
         var report=view.summary();var cash=report.accounts();
-        ok(report.waiting().number()==trip&&report.waiting().wood()==farm.woodAboard&&report.delivery().number()>0&&
-            report.delivery().number()==load.receipt&&report.delivery().number()!=trip&&
-            report.delivery().stone()==load.receivedStone&&report.delivery().bay().equals(t.dock),"pending vs actual receipt");
+        ok(report.waiting().number()==trip&&report.waiting().village()==farm.district&&report.waiting().wood()==farm.woodAboard&&report.delivery().number()>0&&
+            load.receipt!=null&&report.delivery().number()==load.receipt.trip()&&report.delivery().number()!=trip&&
+            report.delivery().stone()==load.receipt.stone()&&report.delivery().bay().equals(t.dock),"pending vs actual receipt");
         ok(report.suggested().size()<=3&&report.suggested().stream().noneMatch(Works.Kind::town)&&
             cash.wood()==r.wood&&cash.stone()==r.stone&&cash.grain()==r.grain&&
             cash.impact().equals(r.fiscal.assess(m,r,0,0,0))&&view.flow().budget()==r.treasury,"one court balance");

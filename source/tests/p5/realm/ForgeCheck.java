@@ -27,10 +27,14 @@ public final class ForgeCheck {
             var access=LevelStorageSource.createDefault(Path.of(System.getProperty("check.sandbox"))).createAccess("court");
             var packs=ServerPacksSource.createPackRepository(access);
             boolean live="crownVillageLive".equals(System.getProperty("check.phase"));
-            var server=live?NoiseWorld.open(access,packs,tests,Long.getLong("check.seed")):
+            var original=Path.of(System.getProperty("check.sandbox"),"historical");
+            boolean starter="crownChart".equals(System.getProperty("check.phase"));
+            long seed=starter?ChartChecks.seed(original):Long.getLong("check.seed");
+            var server=live||starter?NoiseWorld.open(access,packs,tests,seed):
                 GameTestServer.create(Thread.currentThread(),access,packs,tests,new BlockPos(0,6,0));
             ok(server.initServer(),"Forge world");
-            new ForgeCheck(server.overworld(),live).check();
+            if(starter)ChartChecks.check(server.overworld(),original);
+            else new ForgeCheck(server.overworld(),live).check();
             server.stopServer();
             info("FINISHED");System.exit(0);
         }catch(Throwable e){
@@ -133,7 +137,13 @@ public final class ForgeCheck {
         throw new AssertionError("missing approach at "+dock);
     }
     void check()throws Exception{
+        if("crownBuilderRoute".equals(System.getProperty("check.phase"))){
+            JobRoute.run(this,Path.of(System.getProperty("check.sandbox"),"route"));return;
+        }
         newRealm();
+        if("crownSupplyLink".equals(System.getProperty("check.phase"))){
+            install();SupplyLinkChecks.run(this);return;
+        }
         var remote=receipts(false);
         newRealm();install();addClerk();
         var onsite=receipts(true);

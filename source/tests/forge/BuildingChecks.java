@@ -261,6 +261,10 @@ final class BuildingChecks {
     void clearOwnApproach(Order o){
         // A worker can be in the street yet overlap the last stair by 0.2 block.
         for(int i=0;i<40&&o.cursor<27;i++)run(5);
+        if(o.cursor!=27)say("Step setup failed at "+o.cursor+" "+o.phase+"/"+o.why+" "+BlockPos.of(o.block)+
+            " crew="+o.crew.size()+" pos="+worker.position()+" available="+Life.fit(worker)+" active="+
+            s.w.getEntities((Entity)null,new net.minecraft.world.phys.AABB(BlockPos.of(o.block))).stream()
+                .map(v->v.getType()+" "+v.position()).toList());
         s.ok(o.cursor==27,"reach first step");
         var stair=o.plan().parts.get(o.cursor).pos();
         worker.getNavigation().stop();

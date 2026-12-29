@@ -143,6 +143,7 @@ public final class Almanac extends AtlasCanvas {
     }
     private String advice(Stop gate){
         var front=streets.stops.get(0);
+        if(!streets.exits.get(gate).dry())return stop(site,gate)+" · "+tr(streets.exits.get(gate).key());
         return tr(streets.exits.get(front).front()==GateSurvey.State.WATER_FRONT&&
             streets.exits.get(gate).dry()&&!gate.equals(front)?"gate.detour":"return.via",stop(site,gate));
     }

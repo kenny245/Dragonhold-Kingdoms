@@ -36,37 +36,52 @@ final class GateSurvey {
         next=tick+20;
         update(stops,gate->{
             var p=gate.feet();
-            return !level.hasChunkAt(p)?UNKNOWN:!ShopTrail.free(level,p)?
+            return !loaded(level,p)?UNKNOWN:!ShopTrail.free(level,p)?
                 new Reading(State.BLOCKED,null):assess(gate,q->surface(level,q));
         });
     }
     void update(List<Stop> stops,Function<Stop,Reading> read){
         for(var gate:stops)if(gate.entrance())reports.put(gate,read.apply(gate));
     }
+    // ClientLevel.hasChunk returns true even for an empty cache slot in 1.20.1.
+    // getChunkNow reads with load=false on both sides.
+    static boolean loaded(Level level,BlockPos at){
+        return level.hasChunkAt(at)&&level.getChunkSource().getChunkNow(at.getX()>>4,at.getZ()>>4)!=null;
+    }
     static State surface(Level level,BlockPos at){
         if(!level.hasChunkAt(at))return State.UNCONFIRMED;
         var chunk=level.getChunkSource().getChunkNow(at.getX()>>4,at.getZ()>>4);
         if(chunk==null)return State.UNCONFIRMED;
-        int y=chunk.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,at.getX()&15,at.getZ()&15);
-        if(y<level.getMinBuildHeight())return State.UNCONFIRMED;
-        return chunk.getFluidState(at.atY(y)).isEmpty()?State.DRY_CONFIRMED:State.WATER_FRONT;
+        // Only use a heightmap included in the chunk packet. Look beneath
+        // leaves without making the client prime a server-only heightmap.
+        int y=chunk.getHeight(Heightmap.Types.MOTION_BLOCKING,at.getX()&15,at.getZ()&15);
+        int low=Math.max(level.getMinBuildHeight(),y-15);
+        for(;y>=low;y--){
+            var state=chunk.getBlockState(at.atY(y));
+            if(!state.getFluidState().isEmpty())return State.WATER_FRONT;
+            if(state.blocksMotion()&&!(state.getBlock() instanceof net.minecraft.world.level.block.LeavesBlock))
+                return State.DRY_CONFIRMED;
+        }
+        return State.UNCONFIRMED;
     }
     private Reading survey(Axis axis,Function<BlockPos,State> sample,boolean lateral){
         int edge=edges.computeIfAbsent(axis,a->StreetGuide.apron(site,a.start,a.direction));
         if(edge<0||lateral&&edge>128)return UNKNOWN;
         var head=axis.start.relative(axis.direction,edge);
-        boolean wet=false;
+        boolean missing=false;
         for(int range:RANGES){
             int water=0;
             for(int side=-4;side<=4;side+=4){
                 var p=head.relative(axis.direction,range).relative(axis.direction.getClockWise(),side);
                 var state=sample.apply(p);
-                if(state==State.UNCONFIRMED)return UNKNOWN;
+                if(state==State.UNCONFIRMED)missing=true;
                 if(state==State.WATER_FRONT)water++;
             }
-            if(water>=2)wet=true;
+            // Water already in view cannot become dry because a more
+            // distant chunk is missing. Land still requires a full survey.
+            if(water>=2)return new Reading(State.WATER_FRONT,null);
         }
-        return wet?new Reading(State.WATER_FRONT,null):new Reading(State.DRY_CONFIRMED,head.relative(axis.direction,8));
+        return missing?UNKNOWN:new Reading(State.DRY_CONFIRMED,head.relative(axis.direction,8));
     }
     Reading assess(Stop stop,Function<BlockPos,State> sample){
         Direction out=site.rotation().rotate(switch(stop.id()){

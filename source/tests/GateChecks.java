@@ -40,6 +40,18 @@ final class GateChecks {
         lane.blocks.put(first.above(),Blocks.BRICKS);
         check(path.aim(lane,p,goal,7).getZ()==-first.getZ(),"wall invalidates held step");
         lane.blocks.clear();path.clear();
+        // Jadeport workshop, approaching the turn from z=6930. The street
+        // continues west on z=6929. Never project west through the facade.
+        for(int x=1;x<=9;x++)for(int y=0;y<3;y++)lane.blocks.put(p.west(x).above(y),Blocks.SMOOTH_SANDSTONE);
+        var turn=p.north().west(10);
+        check(path.aim(lane,p,turn,8).equals(p.north())&&!path.blocked,"return to the street before turning");
+        var lead=p.north();
+        for(int i=0;i<4;i++){
+            var next=path.aim(lane,lead,turn,9+i);
+            check(next.getZ()==-1&&next.getX()<lead.getX()&&!path.blocked,"follow the workshop facade");
+            lead=next;
+        }
+        lane.blocks.clear();path.clear();
         lane.blocks.put(p.east(4),Blocks.OBSIDIAN);lane.blocks.put(p.east(4).above(),Blocks.OBSIDIAN);
         check(!path.aim(lane,p,p.east(18),8).equals(p)&&!path.blocked,"bypass a blocked fourth tile");
         path.clear();
@@ -47,6 +59,16 @@ final class GateChecks {
         check(path.aim(lane,p,goal,8).equals(p)&&path.blocked,"no bearing through a sealed gate");
         lane.blocks.clear();
         check(path.aim(lane,p,goal,13).equals(goal)&&!path.blocked,"resume on removal");
+        lane.blocks.clear();path.clear();
+        for(int x=0;x<=3;x++)for(int y=0;y<3;y++)lane.blocks.put(new BlockPos(x,y,1),Blocks.BRICKS);
+        var diagonal=path.aim(lane,p,p.offset(8,0,2),20);
+        lane.blocks.clear();path.clear();
+        for(int y=0;y<3;y++)lane.blocks.put(new BlockPos(1,y,0),Blocks.BRICKS);
+        for(int x=2;x<=7;x++)for(int z=-7;z<=7;z++)for(int y=0;y<Math.min(x-1,2);y++)
+            lane.blocks.put(new BlockPos(x,y,z),Blocks.STONE);
+        var hill=path.aim(lane,p,p.offset(9,2,0),21);
+        System.out.println("GEO-01 diagonal "+diagonal+" hill "+hill+" blocked="+path.blocked);
+        check(!path.blocked&&hill.getZ()!=0&&diagonal.equals(p.east(4)),"climbing detour or diagonal through wall");
     }
     static void run(String path)throws Exception{
         walking();
@@ -71,6 +93,9 @@ final class GateChecks {
             int[] n={0};
             var unknown=map.exits.assess(gate,p->++n[0]==9?UNCONFIRMED:DRY_CONFIRMED);
             check(unknown.front()==UNCONFIRMED&&!unknown.dry(),"partially loaded edge");
+            n[0]=0;
+            var bank=map.exits.assess(gate,p->++n[0]<=3?WATER_FRONT:UNCONFIRMED);
+            check(bank.front()==WATER_FRONT&&!bank.dry(),"near water remains observed when the horizon is missing");
         }
         check(maps.size()==5,"shore samples");
         for(var e:maps.entrySet()){

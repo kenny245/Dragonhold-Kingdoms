@@ -33,7 +33,7 @@ final class Steward {
         return f.watch.court.response.sealed(f.sim.capital(0))||WarAlarm.closed(f.watch,f.sim.capital(0))||
             !f.sim.controlsHome(0);
     }
-    void configure(ServerPlayer p,int expected,int mode,int scope,int mask,int budget,int goal,int rebuild){
+    void configure(ServerPlayer p,int expected,int mode,int scope,int mask,int budget,int goal,int rebuild,long seal){
         if(!f.allowed(p))return;
         var court=f.watch.court;
         court.recognize(p);f.govern();
@@ -41,21 +41,30 @@ final class Steward {
         if(!p.getUUID().equals(court.book.ruler)||!Court.actual(p)||!Parley.orders(court,p))return;
         if(rebuild!=0){
             var o=f.buildings.book.find(rebuild);
-            if(approve(p,expected,o))f.changed();
-        }else if(s.configure(p.getUUID(),true,expected,mode,scope,mask,budget,goal)){
+            if(approve(p,expected,o,seal))f.changed();
+        }else if(seal==Parley.seal(court,0)&&s.configure(p.getUUID(),true,expected,mode,scope,mask,budget,goal)){
             stop();retry.clear();reviewed=-1;f.changed();
         }
         f.send(p);
     }
-    boolean approve(ServerPlayer p,int expected,Order o){
+    boolean approve(ServerPlayer p,int expected,Order o,long seal){
         var s=state();
         if(expected!=s.revision||s.revision==Integer.MAX_VALUE||!p.getUUID().equals(s.issuer)||
-           !Court.actual(p)||!Parley.orders(f.watch.court,p)||o==null||!rebuildable(o)||!s.rebuild.add(o.id))return false;
+           !Court.actual(p)||!Parley.orders(f.watch.court,p)||o==null||seal!=Parley.seal(f.watch.court,o.site)||!rebuildable(o))return false;
+        s.rebuild.removeIf(grant->grant.order()==o.id);
+        s.rebuild.add(new Rebuild(o.id,seal));
         s.revision++;nextTry=0;retry.remove(o.site);return true;
     }
+    private boolean currentDistrict(Order o){
+        var c=f.watch.court;
+        return state().issuer!=null&&state().issuer.equals(c.book.ruler)&&f.sim.accepts()&&!c.rebellion()&&
+            !stopped()&&local(o.site)&&o.site==f.buildings.plots.owner(o.draft());
+    }
+    boolean approved(Order o){
+        return currentDistrict(o)&&state().rebuild.contains(new Rebuild(o.id,Parley.seal(f.watch.court,o.site)));
+    }
     boolean rebuildable(Order o){
-        if(!o.closed()||!o.delegated||o.signer==null||!o.signer.equals(state().issuer)||
-            state().rebuild.contains(o.id)||!f.buildings.authority(o))return false;
+        if(!o.closed()||!o.delegated||!currentDistrict(o)||approved(o))return false;
         for(var other:f.buildings.book.orders)if(other.site==o.site&&other.kind==o.kind&&
             (!other.closed()||other.delegated&&other.id>o.id))return false;
         return true;
@@ -63,10 +72,10 @@ final class Steward {
     private boolean suppressed(Order retired){
         if(!retired.closed())return true;
         if(!retired.delegated)return false;
-        for(int id:state().rebuild){
-            var permit=f.buildings.book.find(id);
+        for(var grant:state().rebuild){
+            var permit=f.buildings.book.find(grant.order());
             if(permit!=null&&permit.id>=retired.id&&permit.site==retired.site&&permit.kind==retired.kind&&
-                permit.signer.equals(state().issuer)&&f.buildings.authority(permit))return false;
+                grant.seal()==Parley.seal(f.watch.court,retired.site)&&currentDistrict(permit))return false;
         }
         return true;
     }
@@ -89,7 +98,7 @@ final class Steward {
     void commissioned(int id,Kind kind){
         budgetTurn();funded.add(id);
         state().rebuild.removeIf(k->{
-            var o=f.buildings.book.find(k);
+            var o=f.buildings.book.find(k.order());
             return o!=null&&o.site==id&&o.kind==kind;
         });
     }
@@ -176,7 +185,11 @@ final class Steward {
         return autonomous(f.sim,t)&&!f.watch.court.stopped(t);
     }
     boolean handles(int id,Kind kind){
-        return state().running&&state().covers(id==0)&&local(id)&&state().permits(taskFor(kind));
+        if(!state().running||!state().covers(id==0)||!local(id)||!state().permits(taskFor(kind)))return false;
+        // The steward supplies a missing facility. A new, bounded district
+        // permit can request an additional one when an old one is already open.
+        for(var o:f.buildings.book.orders)if(o.site==id&&o.kind==kind&&o.phase==Phase.OPEN)return false;
+        return true;
     }
     private boolean signed(Order o){
         if(o.paused||o.tampered||o.parent!=0||o.phase!=Phase.WORKING&&o.phase!=Phase.RESERVED||

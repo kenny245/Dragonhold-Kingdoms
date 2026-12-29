@@ -296,6 +296,8 @@ public final class KingdomChecks {
         ok(PlotSearch.overlap(0,6,7,13)&&!PlotSearch.overlap(0,6,8,14)&&
             !PlotSearch.overlap(8,14,0,6),"foundation clearance");
 
+        for(int h=0;h<=10;h++)for(var line:Goods.lines(h))if(line.kind()==Goods.Kind.BUY)
+            ok(line.equals(Goods.retail(h,line.item())),"retail lookup "+h+" "+line.id());
         var set=new HashSet<PlotSearch.Choice>();
         var result=PlotSearch.find(10,71,-32,3,(x,y,z,f)->{
             ok(Math.abs(x-10)<=15&&Math.abs(y-71)<=1&&Math.abs(z+32)<=15,"outside radius");

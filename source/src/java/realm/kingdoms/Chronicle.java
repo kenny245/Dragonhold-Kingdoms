@@ -106,16 +106,16 @@ public final class Chronicle {
         },Optional.of(NetworkDirection.PLAY_TO_SERVER));
         BUS.registerMessage(3,Delegation.class,(p,buf)->{
             buf.writeInt(p.revision);buf.writeByte(p.mode);buf.writeByte(p.scope);buf.writeInt(p.mask);buf.writeInt(p.budget);
-            buf.writeByte(p.goal).writeInt(p.rebuild);
+            buf.writeByte(p.goal).writeInt(p.rebuild).writeLong(p.seal);
         },buf->{
-            if(buf.readableBytes()!=19)throw new IllegalArgumentException("Invalid mandate");
+            if(buf.readableBytes()!=27)throw new IllegalArgumentException("Invalid mandate");
             return new Delegation(buf.readInt(),buf.readUnsignedByte(),buf.readUnsignedByte(),buf.readInt(),
-                buf.readInt(),buf.readUnsignedByte(),buf.readInt());
+                buf.readInt(),buf.readUnsignedByte(),buf.readInt(),buf.readLong());
         },(p,ctx)->{
             var net=ctx.get();var sender=net.getSender();
             if(sender!=null)net.enqueueWork(()->{
                 Frontier f=Watch.border(sender.serverLevel());
-                if(f!=null&&net.getNetworkManager().isConnected())f.manager.configure(sender,p.revision,p.mode,p.scope,p.mask,p.budget,p.goal,p.rebuild);
+                if(f!=null&&net.getNetworkManager().isConnected())f.manager.configure(sender,p.revision,p.mode,p.scope,p.mask,p.budget,p.goal,p.rebuild,p.seal);
             });
             net.setPacketHandled(true);
         },Optional.of(NetworkDirection.PLAY_TO_SERVER));
@@ -215,17 +215,17 @@ public final class Chronicle {
         for(int offset=0;offset<snapshot.data.length;offset+=AtlasFrames.FRAME)
             BUS.send(recipient,Report.frame(snapshot.grant,snapshot.launch,snapshot.data,offset));
     }
-    private record Delegation(int revision,int mode,int scope,int mask,int budget,int goal,int rebuild){
+    private record Delegation(int revision,int mode,int scope,int mask,int budget,int goal,int rebuild,long seal){
         Delegation{
             if(revision<0||goal<0||goal>Stewardship.EXPAND||rebuild<0||rebuild>1_000_000)
                 throw new IllegalArgumentException("Invalid mandate");
         }
     }
     public static void delegate(int revision,int mode,int scope,int mask,int budget,int goal){
-        if(owner&&current!=null)BUS.sendToServer(new Delegation(revision,mode,scope,mask,budget,goal,0));
+        if(owner&&current!=null)BUS.sendToServer(new Delegation(revision,mode,scope,mask,budget,goal,0,current.authoritySeal(0)));
     }
-    public static void rebuild(int revision,int order){
-        if(owner&&current!=null&&order>0)BUS.sendToServer(new Delegation(revision,0,0,0,0,0,order));
+    public static void rebuild(int revision,int order,long authority){
+        if(owner&&current!=null&&order>0)BUS.sendToServer(new Delegation(revision,0,0,0,0,0,order,authority));
     }
     public static void seal(boolean value){if(owner&&current!=null)BUS.sendToServer(new Permit(value));}
     public static void issue(Decree order){if(owner&&current!=null)BUS.sendToServer(order);}

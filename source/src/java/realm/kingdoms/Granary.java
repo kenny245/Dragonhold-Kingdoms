@@ -311,7 +311,8 @@ final class Granary extends Block {
         private void showCart(ServerPlayer user){
             var farm=address.f().sim.realms[0].outfarm;
             var freight=StatusNote.of(StatusNote.Code.FARM_WAIT,trip,farm.foodAboard,farm.woodAboard,farm.rockAboard);
-            action(1,CivicWire.DepotAct.RECEIVE,Component.literal(freight.render(!user.getLanguage().startsWith("zh"))),
+            var from=Component.translatable("dragonkingdoms.atlas.place."+farm.district);
+            action(1,CivicWire.DepotAct.RECEIVE,from.append(" · ").append(freight.render(!user.getLanguage().startsWith("zh"))),
                 "dragonkingdoms.depot.accept");
         }
         private void showSupply(ServerPlayer user){

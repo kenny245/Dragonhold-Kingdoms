@@ -16,6 +16,7 @@ import static realm.kingdoms.Temper.Act.*;
 final class Routine {
     Temper.Act action=WALK, interrupted=WALK;
     BlockPos spot, danger, inn;
+    HaulPath haul;
     int trip, eating;
     long next, began, routeAt, safeAfter, askAfter, visitUntil, sleepAfter;
     UUID visitor;
@@ -58,7 +59,7 @@ final class Routine {
     boolean light(Watch w,Human h,long now){
         if(!h.resident()||h.guard()||h.isPassenger()||h.hurtTime>0||h.isOnFire()||
             h.isInWaterOrBubble()||h.getTarget()!=null||visitor!=null&&now<visitUntil||
-            h.person.dutyUntil>now||now<safeAfter||h.person.body.startled){
+            h.person.dutyUntil>now||h.person.sentUntil>now||now<safeAfter||h.person.body.startled){
             wake(w,h,now);return false;
         }
         if(now>=checkRange){

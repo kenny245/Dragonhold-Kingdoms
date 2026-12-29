@@ -22,7 +22,7 @@ final class NearRoad {
         return b.getFluidState().isEmpty()&&(b.getCollisionShape(world,p).isEmpty()||ShopTrail.door(b));
     }
     private static BlockPos step(BlockGetter world,BlockPos a,BlockPos b){
-        if(world instanceof Level level&&!level.hasChunkAt(b))return null;
+        if(world instanceof Level level&&!GateSurvey.loaded(level,b))return null;
         if(ShopTrail.free(world,b))return b;
         if(ShopTrail.free(world,b.above())&&head(world,a.above(2)))return b.above();
         if(ShopTrail.free(world,b.below())&&head(world,b.above()))return b.below();
@@ -48,25 +48,29 @@ final class NearRoad {
         boolean across=direction.getStepX()!=0;
         int advance=Math.min(4,Math.abs(across?pin.getX()-p.getX():pin.getZ()-p.getZ()));
         int lateral=across?pin.getZ()-p.getZ():pin.getX()-p.getX();
-        var target=gap(p,pin)<=6?pin:p.relative(direction,advance);
+        // A rounded corner can leave us one block off the next street.
+        // Aim back onto that street, not at two points inside its long wall.
+        var street=Math.abs(lateral)<=2?p.offset(across?0:lateral,0,across?lateral:0):p;
+        var target=gap(p,pin)<=6?pin:street.relative(direction,advance);
         var straight=p;
+        // Rounding a corner requires room on the adjacent shoulder, even
+        // when the pin is still well ahead along the main axis.
+        var side=across?(lateral<0?Direction.NORTH:Direction.SOUTH):(lateral<0?Direction.WEST:Direction.EAST);
+        boolean round=lateral!=0;
         for(int i=0;i<advance;i++){
+            if(round&&step(world,straight,straight.relative(side))==null)round=false;
             straight=step(world,straight,straight.relative(direction));
             if(straight==null)break;
         }
-        if(straight!=null&&advance>0){
-            if(lateral==0)return held=pin;
-            // Avoid cutting a diagonal through a crate or the door jamb.
-            if(step(world,p,p.relative(toward(straight,pin)))==null)return held=straight;
-            if(step(world,straight,straight.relative(toward(straight,pin)))!=null)return held=pin;
-        }
-        if(search(world,p,target,direction))return held=detour.peek();
+        if(straight!=null&&advance>0)
+            return held=lateral==0||round&&step(world,straight,straight.relative(side))!=null?pin:straight;
+        if(search(world,p,target,direction,gap(p,pin)<=6))return held=detour.peek();
         // A player can also block the fourth cell itself, not just the approach.
-        if(gap(p,pin)>6&&search(world,p,p.relative(direction,6),direction))return held=detour.peek();
+        if(gap(p,pin)>6&&search(world,p,street.relative(direction,6),direction,false))return held=detour.peek();
         blocked=true;
         return held=feet;
     }
-    private boolean search(BlockGetter world,BlockPos start,BlockPos target,Direction forward){
+    private boolean search(BlockGetter world,BlockPos start,BlockPos target,Direction forward,boolean exact){
         var queue=new ArrayDeque<BlockPos>();
         var back=new HashMap<BlockPos,BlockPos>();
         queue.add(start);back.put(start,start);
@@ -78,7 +82,7 @@ final class NearRoad {
                 if(gap(q,start)>LIMIT||back.containsKey(q))continue;
                 var next=step(world,p,q);
                 if(next==null||back.putIfAbsent(next,p)!=null)continue;
-                if(gap(next,target)==0&&Math.abs(next.getY()-target.getY())<=1){
+                if(gap(next,target)==0&&(!exact||Math.abs(next.getY()-target.getY())<=1)){
                     for(var n=next;!n.equals(start);n=back.get(n))detour.addFirst(n);
                     return true;
                 }

@@ -32,6 +32,7 @@ jobs:
       - run: python3 -B tests/p5/cities.py
       - run: python3 -B art/boroughs.py --geometry
       - run: python3 -B build.py
+      - run: python3 -B tests/links.py
       - run: python3 -B tests/p5/expansion.py
       - run: python3 -B tests/streets.py
       - run: python3 -B tests/p5/people.py
@@ -67,6 +68,7 @@ jobs:
         run: |
           python3 -B tests/quiet.py crownStores
           python3 -B tests/quiet.py reuse crownHarvest
+          python3 -B tests/quiet.py reuse crownWorks
       - name: Independent keepers and paid horse recovery
         run: |
           python3 -B tests/quiet.py reuse crownTradePair

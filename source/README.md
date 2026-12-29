@@ -1,5 +1,7 @@
 # 龙冠诸国 1.6.0「治国有道」开发版 · Forge 1.20.1
 
+[治国有道 · Governing the Realm](../docs/dev/GOVERNANCE-1.6.0.md) · [回归与实机对照](../docs/dev/VERIFY-1.6.0.md)
+
 [1.5.1 发行说明](../docs/releases/RELEASE-1.5.1.md) · [改动与实机验收 / First Days in the Kingdom](../docs/dev/FIRST-DAYS-1.5.1.md)
 
 [开局选国与政体](../docs/dev/ACCESSION-1.5.0.md) · [实控区与建营](../docs/dev/DOMINION-1.5.0.md) · [军制、夺旗与护国龙](../docs/dev/WAR-1.5.0.md)
@@ -8,7 +10,7 @@
 
 本版面向 Minecraft 1.20.1、Forge 47.4.23 和 Java 17。正式版对应 `forge-1.20.1` 上的 `v1.5.1` 标签。新建默认主世界并启用结构生成可选择王国、政体、物资和风格。旧世界沿用原有账本和工地，不自动补发开局奖励。请用独立实例和存档副本验证。农夫乐事和冰火传说均为可选联动，编译无需安装。
 
-Build tag `v1.5.1` on `forge-1.20.1`. It targets Minecraft 1.20.1, Forge 47.4.23 and Java 17. Create a fresh Overworld with structures enabled to choose a crown. Existing worlds keep their layouts and orders, with no retroactive grants. Use a separate instance and a copy of your save. Both Ice and Fire and Farmer's Delight are optional.
+This 1.6.0 development branch starts from tag `v1.5.1` on `forge-1.20.1`. It targets Minecraft 1.20.1, Forge 47.4.23 and Java 17. Create a fresh Overworld with structures enabled to choose a crown. Existing worlds keep their layouts and orders, with no retroactive grants. Use a separate instance and a copy of your save. Both Ice and Fire and Farmer's Delight are optional.
 
 ## 在干净环境中构建 / Clean build
 
@@ -73,6 +75,8 @@ python -B tests/quiet.py compile
 python -B tests/quiet.py reuse full
 python -B tests/quiet.py reuse cityAssets
 python -B tests/quiet.py reuse crownStores
+python -B tests/quiet.py reuse crownWorks
+python -B tests/p5/realm.py
 ```
 
 ## 王旗与龙骑 / Crowns and Dragon Knights
@@ -91,6 +95,10 @@ The `--ice` run checks both profiles. Install only the verified optional JARs in
 在独立 Forge 实例运行 `python -B tests/p5/markets.py`。传入 `--delight` 可验证农夫乐事安装、卸载和重装。`--old` 与 `--prior` 分别使用 1.3.9 和 1.3.10 的正式 JAR 写出旧档并复验升级。`--baseline` 使用从 `1e51025` 构建的早期 1.4.0 JAR 复验商业账本 8 和拓境账本 25。使用 `--release` 另验正式 1.4.0 商业账本 9 与拓境账本 26，包括永久接管、旧仓暂存、重开及中途恢复。图形验证使用 [Windows 私有桌面测试](../docs/dev/MARKET-LIFE-1.4.0.md)。合并门禁见 [check.yml](../.github/workflows/check.yml)。
 
 Run `python -B tests/p5/markets.py` with an isolated Forge setup. Use `--delight` to test Farmer's Delight installation, removal and reinstallation. The `--old` and `--prior` options take the official 1.3.9 and 1.3.10 release JARs as save writers. Use `--baseline` with an earlier 1.4.0 build from `1e51025` to check the v8 market and v25 frontier. Add `--release` with the official 1.4.0 JAR to test the v9 market, v26 frontier, inherited depots and interrupted handovers. The Windows client probe uses a private desktop.
+
+用 `--v151` 指定已发布的 1.5.1 JAR，验证拓境账本 31 升级和二次读盘。单独测试时加 `--upgrades-only`。在正式环境升级前保留整档备份，勿将第 32 版账本带回旧客户端。
+
+Pass `--v151` with the published 1.5.1 JAR to test migration of edition 31 and a second load. Add `--upgrades-only` for a writer-only run. Keep a whole-world backup before upgrading. An edition 32 save is not a downgrade path.
 
 ## 旧世界工具 / World upgrade kit
 

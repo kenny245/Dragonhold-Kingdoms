@@ -30,7 +30,7 @@ public final class Works {
         OK,DENIED,STALE,UNSEEN,OUTSIDE,CONTEST,PROTECTED,PRIVATE,GROUND,WATER,SLOPE,ROAD,CROP,ANIMAL,
         DANGER,OCCUPIED,BUDGET,STOCK,DEPOT,LABOUR,ROUTE,DELIVERY,CHANGED,IN_USE,PAUSED,SURVEY,WITHDRAWN,
         SHORT,SERVICE,EXPIRED,CAPACITY,UPGRADE,SUPPLIES,PEOPLE,WAIT,PREVIOUS,NO_SITE,HELD,IN_TRANSIT,
-        CAMP_SLOPE,CAMP_WATER,CAMP_ALTITUDE,SURVEY_LIMIT,NO_SUPPLY_LINE,TOO_CLOSE,RIVAL_SEAT,UNMAPPED,PARCEL_TAKEN,REBUILDABLE,REBUILD_ALLOWED,SAVING
+        CAMP_SLOPE,CAMP_WATER,CAMP_ALTITUDE,SURVEY_LIMIT,NO_SUPPLY_LINE,TOO_CLOSE,RIVAL_SEAT,UNMAPPED,PARCEL_TAKEN,REBUILDABLE,REBUILD_ALLOWED,SAVING,FETCHING
     }
     record Check(Reason reason,BlockPos pos){
         boolean ok(){return reason==OK;}
@@ -57,6 +57,13 @@ public final class Works {
         Phase phase=Phase.DRAFT;
         Reason why=OK;
         transient Building building;
+        transient BlockPos lastStep;
+        transient long walkingUntil;
+        Reason report(long now){
+            if(why!=ROUTE||now>=walkingUntil||paused)return why;
+            return phase==Phase.RESERVED?FETCHING:IN_TRANSIT;
+        }
+        boolean blocked(long now){return paused||why!=OK&&report(now)==why;}
         Order(){}
         Order(Draft d,int site,UUID actor,long seal,int id){
             this.id=id;this.site=site;signer=actor;this.seal=seal;
@@ -145,6 +152,7 @@ public final class Works {
         return false;
     }
     void change(Order o,Reason why,BlockPos at){
+        if(why!=ROUTE){o.lastStep=null;o.walkingUntil=0;}
         if(o.why!=why||o.block!=at.asLong()){o.why=why;o.block=at.asLong();o.revision++;}
         f.ledger.setDirty();
     }
@@ -405,7 +413,15 @@ public final class Works {
     }
     private boolean arrive(Order o,LivingEntity v,BlockPos destination){
         if(v==null||!available(v)||!Life.assign(v,destination,140)){change(o,LABOUR,destination);return false;}
-        if(!near(v,destination)){change(o,ROUTE,destination);return false;}
+        if(!near(v,destination)){
+            // A 40-tick route check also runs during a healthy journey.
+            // Count measured movement, not an outstanding path request.
+            var pos=v.blockPosition();
+            if(o.lastStep!=null&&(pos.getX()!=o.lastStep.getX()||pos.getZ()!=o.lastStep.getZ()))
+                o.walkingUntil=world.getGameTime()+80;
+            o.lastStep=pos;
+            change(o,ROUTE,destination);return false;
+        }
         return true;
     }
     private void progress(Order o,long tick){

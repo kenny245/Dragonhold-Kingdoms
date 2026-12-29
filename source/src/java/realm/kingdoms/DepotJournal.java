@@ -280,7 +280,9 @@ final class DepotJournal {
             LOG.error("Preserving disputed inbound parcel #{} at {}",id,BlockPos.of(at));
             return;
         }
-        if(heldBays.putIfAbsent(at,id)!=null)return;
+        heldBays.putIfAbsent(at,id);
+        // An earlier protected dispute locks the address without physically
+        // closing it. A separate ordinary debit must still isolate its stock.
         if(slip.getBoolean("Protected")){
             // Physical closure uses force=true and would revoke paid work.
             // Lock this receipt and address instead, retaining the original bins.
@@ -377,7 +379,7 @@ final class DepotJournal {
             for(int i=0;i<to.length;i++)if(from[i]!=to[i]&&(missingItem(from[i])||missingItem(to[i])))return true;
             return false;
         }
-        private boolean apply(int[] old,int[] next,ListTag moves){
+        private boolean apply(int[] old,int[] next,ListTag moves,boolean protectedRation){
             unavailable=missing(old,next);
             for(int j=0;j<moves.size()&&!unavailable;j++){
                 var prior=moves.getIntArray(j);
@@ -386,6 +388,8 @@ final class DepotJournal {
             }
             if(unavailable)return false;
             for(int i=0;i<Wallet.SIZE;i++)bag[i]=code(tray.slot(i));
+            // Earlier market tickets may already have edited the private tray.
+            if(protectedRation&&bread(bag)!=bread(old))return false;
             int[] prior=bag.clone();
             if(!settle(bag,old,next,moves))return false;
             relocated|=!Arrays.equals(prior,bag);
@@ -402,8 +406,8 @@ final class DepotJournal {
                 if(!player.getUUID().equals(r.getUUID("Actor"))||r.getLong("Id")<=id)continue;
                 if(r.getLong("Prior")!=id||r.getLong("Id")>limit||r.contains("Trade")&&
                     (r.getLong("Trade")!=trade||trade>0&&!market.equals(r.getUUID("Market"))))return false;
-                if(r.getBoolean("Protected")&&bread(bag)!=bread(r.getIntArray("Before")))return false;
-                if(!apply(r.getIntArray("Before"),r.getIntArray("After"),r.getList("Moves",Tag.TAG_INT_ARRAY)))return false;
+                if(!apply(r.getIntArray("Before"),r.getIntArray("After"),r.getList("Moves",Tag.TAG_INT_ARRAY),
+                    r.getBoolean("Protected")))return false;
                 id=r.getLong("Id");
             }
             return id==limit;
@@ -426,7 +430,7 @@ final class DepotJournal {
             if(!through(tag.getLong("Depot"),ticket.previous(),market))return false;
             if(tag.contains("Moves")){
                 var end=tag.getIntArray("Before");
-                if(!apply(end,end,tag.getList("Moves",Tag.TAG_INT_ARRAY)))return false;
+                if(!apply(end,end,tag.getList("Moves",Tag.TAG_INT_ARRAY),false))return false;
             }
             return bag[HAND]==0;
         }

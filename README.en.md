@@ -1,6 +1,8 @@
-# Dragonhold Kingdoms · First Days in the Kingdom
+# Dragonhold Kingdoms · Governing the Realm (1.6.0 in development)
 
 [简体中文](README.md) · English · [Get 1.5.1](https://github.com/kenny245/Dragonhold-Kingdoms/releases/tag/v1.5.1) · [SHA-256](SHA256SUMS) · [Docs](docs/README.md) · [Report an issue](https://github.com/kenny245/Dragonhold-Kingdoms/issues) · [MIT + NO CLAUDE · MITNC-1.0](LICENSE)
+
+On this Forge 1.20.1 branch, press **J** to resolve a pressing issue, delegate works or prepare for travel. Shop directions depend on each keeper’s own stock and remaining quota. See the [1.6.0 field guide](docs/dev/GOVERNANCE-1.6.0.md#field-guide). The download and checksums above refer to the published 1.5.1 build.
 
 **1.5.1 · Forge 1.20.1**　Once you sign, the game prepares a safe landing and checks your starting supplies. If you disconnect, rejoin to resume. In town, press **Shift + J**, then **C** to find a shop. Follow the gold door marker to the green counter, then right-click the keeper to trade.
 

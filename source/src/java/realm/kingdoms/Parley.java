@@ -57,9 +57,7 @@ final class Parley {
     }
     static long seal(Court c,int site){
         var f=c.watch.frontier;
-        if(f==null)return -1;
-        var t=site<Justice.FRONTIER?null:f.sim.town(site-Justice.FRONTIER);
-        return ((long)f.sim.realms[0].peers.line.seal<<32)|(t==null?0L:Integer.toUnsignedLong(t.seal));
+        return f==null?-1:f.sim.authoritySeal(site);
     }
     private static boolean commands(Court c,ServerPlayer p,LivingEntity v,Justice.Place at){
         return at!=null&&at.house()==0&&!v.isBaby()&&!(v instanceof Human h&&h.freight!=0)&&orders(c,p);

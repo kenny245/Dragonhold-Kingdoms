@@ -1,8 +1,8 @@
 package realm.kingdoms;
 
 import java.util.UUID;
-import java.util.Set;
-import java.util.TreeSet;
+import java.util.ArrayList;
+import java.util.List;
 
 /** Durable, revocable authority. Only new civilian projects can draw against it.
  * The job register owns the delivered cargo and its cursor, even across a reload. */
@@ -18,7 +18,8 @@ public final class Stewardship {
     // A one-watch offset keeps turn zero distinct from no earmark.
     int holdTurn,holdCooldown,holdWood,holdStone,holdParcel;
     // A retired delegated order identifies one district and one facility.
-    Set<Integer> rebuild=new TreeSet<>();
+    record Rebuild(int order,long seal){}
+    List<Rebuild> rebuild=new ArrayList<>();
     public int mode, scope=BOTH, mask=31, budget=48, revision;
     public int day=-1, used, started, completed, ranks, lastId, lastX, lastZ;
     UUID issuer;
@@ -37,7 +38,7 @@ public final class Stewardship {
            holdParcel<0||holdParcel>LandGrid.PARCELS+1||
            rebuild==null||rebuild.size()>256)return false;
         if(holdTurn>0&&(goal!=EXPAND||holdParcel==0||(long)holdTurn+Expanse.DAY!=holdCooldown))return false;
-        for(var id:rebuild)if(id==null||id<1||id>1_000_000)return false;
+        for(var grant:rebuild)if(grant==null||grant.order<1||grant.order>1_000_000||issuer==null)return false;
         return options(mode,scope,mask,budget)&&(mode==OFF)==(issuer==null)&&revision>=0&&
             day>=-1&&day<=dayOf(turn)&&used>=0&&used<=144&&(day>=0||used==0)&&
             started>=0&&completed>=0&&completed<=started&&ranks>=0&&lastId>=0&&lastId<=1_000_000&&

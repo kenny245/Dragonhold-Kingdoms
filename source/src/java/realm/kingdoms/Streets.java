@@ -122,6 +122,22 @@ final class Streets {
         if(stroll&&(salt&3)!=0)aim=plaza(w,h,salt);
         if(aim==null)aim=origin;
         double distance=Math.sqrt(origin.distSqr(aim));
+        if(!stroll&&distance>23&&h.person!=null&&h.person.sentUntil>now&&h.person.assigned==aim.asLong()){
+            // Give the vanilla navigator the real destination. A straight
+            // 21-block projection from an upstairs room can end in mid-air.
+            // Its bounded search may return a partial, walkable leg.
+            var nav=h.getNavigation();
+            int range=Watch.loaded(w.world,origin,72)?64:32;
+            if(h.day.haul==null||!h.day.haul.destination.equals(aim))h.day.haul=new HaulPath(w.world,origin,aim);
+            var target=h.day.haul.next(origin);
+            var path=nav.createPath(target,reach,range);
+            if(path==null||path.getNodeCount()<2||path.getEndNode()==null){
+                h.day.haul.skip();return false;
+            }
+            var landing=path.getEndNode().asBlockPos();
+            if(!free(h,landing,now)||w.court.response.unsafe(landing)||!nav.moveTo(path,speed))return false;
+            return reserve(h,landing,now);
+        }
         if(distance>23)aim=BlockPos.containing(origin.getX()+(aim.getX()-origin.getX())*21/distance,
             origin.getY(),origin.getZ()+(aim.getZ()-origin.getZ())*21/distance);
         for(int i=0;i<12;i++){

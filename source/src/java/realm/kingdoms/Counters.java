@@ -195,7 +195,7 @@ public final class Counters {
             if(bin.getValue()<=0)continue;
             var product=market==null?null:MarketGoods.BY_ITEM.get(bin.getKey());
             if(product!=null&&!Delight.active(product))continue;
-            var line=Goods.get(shop.origin,product==null?"buy_"+bin.getKey():product.id(true));
+            var line=product==null?Goods.retail(shop.origin,bin.getKey()):Goods.get(shop.origin,product.id(true));
             if(line==null||line.kind()!=Goods.Kind.BUY||bin.getValue()<line.count()||
                 !Goods.offered(line,counter.services()&shop.services,shop.site,shop.origin)||policy.permission(line)!=TradeStatus.OK||
                 line.standing()>0&&line.standing()>standing)continue;

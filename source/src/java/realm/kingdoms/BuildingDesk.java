@@ -219,7 +219,7 @@ final class BuildingDesk {
         }
         int count=orders.size(),active=0,blocked=0,previous=0,next=0;
         for(var o:orders)if(o.active()){
-            active++;if(o.why!=OK||o.paused)blocked++;
+            active++;if(o.blocked(f.world.getGameTime()))blocked++;
         }
         if(selected==null&&count>0&&q.action()==Action.LIST)selected=orders.get(count-1);
         if(count>0){
@@ -231,12 +231,12 @@ final class BuildingDesk {
         var depot=allowed&&!d.kind().town()&&Math.abs((long)d.x())<16_384&&Math.abs((long)d.z())<16_384?
             Provision.depot(f.world,0,d.anchor()):null;
         if(o!=null&&result==OK&&o.why!=OK)problem=BlockPos.of(o.block);
-        Reason hold=o==null?OK:o.why;
+        Reason hold=o==null?OK:o.report(f.world.getGameTime());
         if(o!=null&&(o.active()||o.phase==Phase.OPEN)&&
             (!o.signer.equals(f.watch.court.book.ruler)||o.seal!=Parley.seal(f.watch.court,o.site)))hold=DENIED;
         if(allowed&&o!=null&&o.closed()&&o.delegated){
             if(f.manager.rebuildable(o))hold=REBUILDABLE;
-            else if(f.sim.steward.rebuild.contains(o.id))hold=REBUILD_ALLOWED;
+            else if(f.manager.approved(o))hold=REBUILD_ALLOWED;
         }
         var area=allowed?works.book.district(scope(q,o)):null;
         return new Page(q.id(),token,q.action(),result,problem,signed,d,o==null?conflict:o.id,allowed?Math.max(0,scope(q,o)):0,previous,next,

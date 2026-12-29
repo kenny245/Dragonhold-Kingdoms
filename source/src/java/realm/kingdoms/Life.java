@@ -277,7 +277,7 @@ final class Life {
         if(WarAlarm.closed(w,who.site))return false;
         if(who.assigned!=at.asLong()){
             h.day.stop(w,h);h.day.next=0;
-            who.assigned=at.asLong();
+            h.day.haul=null;who.assigned=at.asLong();
         }
         who.sentUntil=e.level().getGameTime()+ticks;
         w.book.setDirty();
@@ -288,7 +288,7 @@ final class Life {
         var h=(Human)e;
         if(h.person.sentUntil==0)return;
         var w=Watch.court(e.level()).watch;
-        h.person.sentUntil=h.person.assigned=0;
+        h.person.sentUntil=h.person.assigned=0;h.day.haul=null;
         if(h.day.action==Temper.Act.BUILD)h.day.stop(w,h);
         w.book.setDirty();
     }

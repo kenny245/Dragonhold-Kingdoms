@@ -92,10 +92,37 @@ final class StewardChecks {
         o.phase=Phase.CANCELLED;o.wood=o.stone=0;r.accept(2,16,"returned");r.accept(3,8,"returned");
         ok(f.manager.rebuildable(o),"explicit rebuild after retirement");
         int rev=s.revision;
-        ok(!f.manager.approve(t.king,rev-1,o)&&f.manager.approve(t.king,rev,o)&&
-            !f.manager.approve(t.king,rev,o),"rebuild requires a current sovereign revision");
-        ok(!f.manager.rebuildable(o)&&Ledger.read(f.ledger.save(new CompoundTag())).sim.steward.rebuild.contains(o.id),
+        ok(!f.manager.approve(t.king,rev-1,o,o.seal)&&f.manager.approve(t.king,rev,o,o.seal)&&
+            !f.manager.approve(t.king,rev,o,o.seal),"rebuild requires a current sovereign revision");
+        ok(!f.manager.rebuildable(o)&&Ledger.read(f.ledger.save(new CompoundTag())).sim.steward.rebuild.contains(new Rebuild(o.id,o.seal)),
             "one persisted permit");
+        // An old completed granary does not fulfil a newly issued permit on
+        // another lot. Old cancellations, however, still require consent.
+        var previous=o.signer;long seal=o.seal;
+        r.peers.line.seal++;
+        ok(f.manager.rebuildable(o)&&!f.manager.approved(o)&&!f.manager.approve(t.king,s.revision,o,seal),"no stale seal after succession");
+        ok(f.manager.approve(t.king,s.revision,o,f.sim.authoritySeal(o.site))&&f.manager.approved(o)&&o.seal==seal&&o.signer.equals(previous),
+            "new approval preserves the retired seal");
+        r.peers.line.seal--;
+        o.signer=UUID.randomUUID();
+        ok(!f.manager.approved(o)&&f.manager.rebuildable(o)&&f.manager.approve(t.king,s.revision,o,f.sim.authoritySeal(o.site)),
+            "a new sovereign may approve a predecessor's closed order");
+        o.signer=previous;
+        var permit=new Draft(Kind.GRANARY,d.x()+11,d.y(),d.z(),d.turn(),1,24,0);
+        o.phase=Phase.OPEN;o.cursor=o.plan().parts.size();
+        f.sim.turn++;s.tick(KING,true,true);
+        DistrictPermit.issue(b,t.king,permit,1|(1<<(Kind.GRANARY.ordinal()+2)));
+        area=b.book.district(0);
+        ok(!f.manager.handles(0,Kind.GRANARY),"existing building leaves new area to approved district");
+        int order=b.book.next;
+        DistrictPermit.step(b,320);
+        var added=b.book.find(order);
+        ok(added!=null&&!added.delegated&&area.balance==0&&area.mask==0&&r.wood==wood-16,
+            "one extra store in second approved district "+area.hold);
+        ok(b.cancel(added)==Reason.OK&&r.wood==wood,"undo second plot");
+        o.phase=Phase.CANCELLED;o.cursor=0;
+        ok(f.manager.handles(0,Kind.GRANARY)&&!f.manager.approved(o),"no revival of a cancelled order");
+        info("new reign requires fresh consent and a second district grant funds exactly one additional facility");
         int already=b.book.orders.size();
         while(b.book.orders.size()<256){
             var history=new Order(d,0,KING,Parley.seal(t.watch.court,0),b.book.next++);

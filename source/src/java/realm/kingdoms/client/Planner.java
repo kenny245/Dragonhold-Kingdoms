@@ -28,6 +28,7 @@ public final class Planner extends PaperScreen {
     private Query query;
     private int tab,order,wait,age,cooldown,town,mode=2,mask=28;
     private int rebuildOrder,rebuildRevision,rebuildTicks;
+    private long rebuildSeal;
     private boolean field=true;
     private int zoning=1,projects=3;
     boolean district(){return tab==4;}
@@ -391,8 +392,8 @@ public final class Planner extends PaperScreen {
         String mat=page==null?cost():tr("stock_short",material(2),page.stockWood(),material(3),page.stockStone());
         boolean shortMat=page!=null&&(material(2)>page.stockWood()||material(3)>page.stockStone());
         line(g,mat,dx+244,dy+5,134,shortMat?0xffff8a7a:0xfff4e3c2);
-        String geo="Y "+draft.y()+" · "+tr("face."+draft.turn())+"  ("+draft.x()+", "+draft.z()+")";
-        line(g,geo,dx+382,dy+5,124,0xffd7be98);
+        String geo="Y"+draft.y()+" "+tr("face."+draft.turn())+"  "+draft.x()+", "+draft.z();
+        center(g,geo,dx+380,dy+5,126,0xffd7be98);
 
         // Row 2: camera-relative D-pad, Y elevation, rotate, aim-to-ground, walk-around, 2D map toggle
         boolean fixed=draft.parent()!=0;
@@ -463,10 +464,11 @@ public final class Planner extends PaperScreen {
         if(phase==Phase.CANCELLED||phase==Phase.REMOVED){
             if(page.hold()==Reason.REBUILDABLE&&Chronicle.owner&&Chronicle.current!=null){
                 int rev=Chronicle.current.steward.revision;
-                boolean confirm=rebuildTicks>0&&rebuildOrder==page.order()&&rebuildRevision==rev;
+                long seal=Chronicle.current.authoritySeal(page.site());
+                boolean confirm=rebuildTicks>0&&rebuildOrder==page.order()&&rebuildRevision==rev&&rebuildSeal==seal;
                 button(g,315,201,210,tr(confirm?"rebuild.confirm":"rebuild"),()->{
-                    if(!confirm){rebuildTicks=100;rebuildRevision=rev;rebuildOrder=page.order();return;}
-                    rebuildTicks=0;Chronicle.rebuild(rev,page.order());
+                    if(!confirm){rebuildTicks=100;rebuildRevision=rev;rebuildSeal=seal;rebuildOrder=page.order();return;}
+                    rebuildTicks=0;Chronicle.rebuild(rev,page.order(),seal);
                     age=50;
                 });
             }

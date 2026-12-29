@@ -301,7 +301,9 @@ public final class Provision {
         int site=f.sim.capital(r.id);
         var main=r.warehouse.primary();
         var door=main==null?new BlockPos(farm.toX,70,farm.toZ):BlockPos.of(main.at);
-        boolean visible=Watch.loaded(f.world,door,0);
+        // A surveyed city centre is not a depot. Use the same safe reach
+        // window as bayOpen and arrived, even at a loaded chunk boundary.
+        boolean visible=main!=null&&main.site==site&&Watch.loaded(f.world,door,1);
         boolean risk=!f.sim.controlsFarm(r.id)||f.deposits.stopped()||r.warehouse.inherited||
             WarAlarm.closed(f.watch,site)||WarAlarm.closed(f.watch,farm.district)||
             f.watch.court.response.sealed(site)||f.watch.court.response.sealed(farm.district)||
@@ -314,7 +316,7 @@ public final class Provision {
             if(main!=null&&main.site==site&&bayOpen(f,main))to=main.at;
             if(to==0)for(var b:r.warehouse.bays){
                 if(b.site!=site||b.closed())continue;
-                if(Watch.loaded(f.world,BlockPos.of(b.at),0))visible=true;
+                if(Watch.loaded(f.world,BlockPos.of(b.at),1))visible=true;
                 if(bayOpen(f,b)){to=b.at;break;}
             }
         }

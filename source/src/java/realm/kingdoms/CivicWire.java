@@ -96,13 +96,16 @@ public final class CivicWire {
                 b.readLong(),b.readLong(),b.readLong(),BuildingWire.need(b),BuildingWire.need(b),BuildingWire.readImpact(b));
         }
     }
-    public record Cart(int number,int turn,int food,int wood,int stone,BlockPos bay){
-        static final Cart EMPTY=new Cart(0,0,0,0,0,BlockPos.ZERO);
-        public Cart {require(number>=0&&turn>=0&&food>=0&&wood>=0&&stone>=0);}
-        void write(FriendlyByteBuf b){
-            b.writeInt(number).writeInt(turn).writeInt(food).writeInt(wood).writeInt(stone);b.writeBlockPos(bay);
+    public record Cart(int number,int turn,int food,int wood,int stone,BlockPos bay,int village){
+        static final Cart EMPTY=new Cart(0,0,0,0,0,BlockPos.ZERO,-1);
+        public Cart {
+            require(number>=0&&turn>=0&&food>=0&&wood>=0&&stone>=0);
+            require(number==0?village==-1:village>=4&&village<=22&&village%3==1);
         }
-        static Cart read(FriendlyByteBuf b){return new Cart(b.readInt(),b.readInt(),b.readInt(),b.readInt(),b.readInt(),b.readBlockPos());}
+        void write(FriendlyByteBuf b){
+            b.writeInt(number).writeInt(turn).writeInt(food).writeInt(wood).writeInt(stone);b.writeBlockPos(bay).writeByte(village);
+        }
+        static Cart read(FriendlyByteBuf b){return new Cart(b.readInt(),b.readInt(),b.readInt(),b.readInt(),b.readInt(),b.readBlockPos(),b.readByte());}
     }
     public record Completion(int order,Works.Kind kind,BlockPos where,boolean trading){
         public Completion {require(order>0&&!kind.town());}
@@ -149,9 +152,9 @@ public final class CivicWire {
                 f.buildings.book.orders.stream().noneMatch(o->o.site==0&&o.active()&&o.kind==k)).limit(3).toList();
             var supply=Granary.supplyPreview(f,p,null);
             var waiting=farm.awaitingLive(m.turn)&&!frozen&&!f.deposits.held(farm.receivingBay)?
-                new Cart(farm.journey,farm.arrival,farm.foodAboard,farm.woodAboard,farm.rockAboard,BlockPos.of(farm.receivingBay)):Cart.EMPTY;
-            var delivered=farm.receipt==0?Cart.EMPTY:new Cart(farm.receipt,farm.receiptTurn,farm.receivedBread,
-                farm.receivedWood,farm.receivedStone,BlockPos.of(farm.receiptBay));
+                new Cart(farm.journey,farm.arrival,farm.foodAboard,farm.woodAboard,farm.rockAboard,BlockPos.of(farm.receivingBay),farm.district):Cart.EMPTY;
+            var last=farm.receipt;
+            var delivered=last==null?Cart.EMPTY:new Cart(last.trip(),last.turn(),last.bread(),last.wood(),last.stone(),BlockPos.of(last.bay()),farm.district);
             return new Summary(Treasury.tally(f,p),m.charter,frozen,alarm,urgent,wars,s.mode,s.goal,s.revision,s.status,
                 waiting,delivered,supply.depot(),supply.note(),needs,completed(f,p),f.military.escorts(p),f.military.barracks(p));
         }
@@ -272,7 +275,7 @@ public final class CivicWire {
                 if(person.adult>c.time())young++;
             }
             for(var o:f.buildings.book.orders)if(o.active()){
-                active++;if(o.paused||o.why!=Works.Reason.OK)blocked++;
+                active++;if(o.blocked(f.world.getGameTime()))blocked++;
             }
             var r=f.sim.realms[0];
             grain=r.held(1);wood=r.held(2);stone=r.held(3);
