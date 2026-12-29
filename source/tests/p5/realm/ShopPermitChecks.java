@@ -73,8 +73,21 @@ final class ShopPermitChecks {
         var polled=ShopGuide.outlying(t.watch,p,desk);
         ok(polled!=null&&polled.site()==key&&polled.at(desk).available(),"guide persists beyond the legal radius");
         var market=Commerce.market(t.w);
+        var bag=p.getInventory();
+        bag.setItem(7,new net.minecraft.world.item.ItemStack(Mint.coin(Wallet.SILVER),4));
         var offer=market.open(p,desk,counter);
         ok(offer.status()==TradeStatus.OK&&offer.view()!=null,"actual counter access "+offer.status());
+        var view=offer.view();
+        var line=view.rows().stream().filter(l->l.id().equals("ask_bread")).findFirst().orElseThrow();
+        var sku=net.minecraft.world.item.Items.BREAD;int got=bag.countItem(sku);
+        var order=new TradeView.Request(view.session(),view.token(),view.rows().indexOf(line),1);
+        int stock=market.book.stock.count(key,owner.getUUID(),"bread");
+        var result=market.act(p,order,Counters.find(p,desk));
+        int amount=bag.countItem(sku)-got;
+        ok(result.status()==TradeStatus.BOUGHT&&amount>0&&market.book.stock.count(key,owner.getUUID(),"bread")==stock-amount&&
+            new Tray(p).total()==view.wallet()-line.unit(),"one physical purchase at a staffed outlying counter "+result.status());
+        ok(market.act(p,order,Counters.find(p,desk)).status()!=TradeStatus.BOUGHT&&bag.countItem(sku)==got+amount&&
+            new Tray(p).total()==view.wallet()-line.unit(),"the same counter token cannot spend twice");
         market.close(p.getUUID());
         ok(court.map.localResident(owner)<0,"trade does not grant judicial jurisdiction");
         who.station=desk.west().asLong();
@@ -84,6 +97,6 @@ final class ShopPermitChecks {
         var away=ShopGuide.project(t.watch,p,o);
         ok(away==null||!away.available(),"out of town, out of service");
         owner.discard();p.moveTo(pos.x,pos.y,pos.z,0,0);
-        info("frontier market open outside the town radius, no jurisdiction or remote proprietor leak PASS");
+        info("frontier sale and replay outside town, no jurisdiction or remote proprietor leak PASS");
     }
 }

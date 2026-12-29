@@ -213,7 +213,12 @@ final class StewardChecks {
         ok(o.from==bay.at&&o.phase==Phase.RETURNING&&o.crew.contains(hand.getUUID())&&local.wood==0,
             "pickup only at a remote delegated job "+o.why+" cargo "+o.from);
         hand.moveTo(center.getX()+.5,center.getY(),center.getZ()-.5,0,0);
-        b.step(next+40);b.step(next+80);
+        int fill=local.room(Warehouse.WOOD);
+        ok(local.accept(Warehouse.WOOD,fill,"other shipment")==fill,"local wood bay fills on the way");
+        b.step(next+40);
+        ok(o.phase==Phase.RETURNING&&o.why==Reason.SHORT&&o.wood==remainingWood&&o.stone==0&&
+            local.stone==remainingStone&&local.wood==fill&&local.issue(0,fill,0,"consumed while waiting"),"partial physical refund");
+        b.step(next+80);b.step(next+120);
         ok(o.phase==Phase.CANCELLED&&o.crew.isEmpty()&&o.wood+o.stone==0&&local.wood==remainingWood&&
             local.stone==remainingStone&&wood-r.wood==d.wood()&&stone-r.stone==d.stone()&&b.cancel(o)==Reason.STALE,
             "one physical return of unspent materials "+o.why);
