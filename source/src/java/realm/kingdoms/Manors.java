@@ -75,7 +75,9 @@ public final class Manors {
         var r=m.realms[t.occupier];
         for(int job=1;job<=4;job++){
             int moved=Math.min(t.local.amount(job),Math.max(0,r.room(job)));
-            t.local.spend(job,moved,"收归直辖");r.accept(job,moved,"收归直辖 "+t.name);
+            if(moved>0&&!Warehouse.transfer(t.local,r,job,moved)){
+                t.local.spend(job,moved,"收归直辖");r.accept(job,moved,"收归直辖 "+t.name);
+            }
         }
     }
     private static Town district(Expanse m,int h){

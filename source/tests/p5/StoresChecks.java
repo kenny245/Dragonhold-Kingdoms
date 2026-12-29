@@ -15,6 +15,7 @@ public final class StoresChecks {
         assignments();
         succession();
         autoRouting();
+        netReceipts();
         var s=new Expanse.Stores();
         check(s.accept(1,12,"seed")==12&&s.accept(2,20,"seed")==20&&s.accept(3,16,"seed")==16);
         check(s.reserve("east",8,8,1)&&s.reserve("east",8,8,1));
@@ -218,6 +219,46 @@ public final class StoresChecks {
     }
     private static long packPos(int x,int y,int z){
         return ((long)x&0x3ffffffL)<<38|((long)z&0x3ffffffL)<<12|(y&0xfffL);
+    }
+    private static void netReceipts(){
+        var sim=new Expanse();var r=sim.realms[0];
+        r.grain=r.wood=r.stone=180;r.warehouse.add(0,packPos(0,71,0));
+        for(int i=1;i<=14;i++){
+            var t=new Expanse.Town(0,false);
+            t.id=i;t.name="Town "+i;t.stage=t.made=2;t.residents=8;t.surveyed=true;t.x=800*i;
+            t.local.warehouse.add(Justice.FRONTIER+i,packPos(t.x,71,0));sim.towns.add(t);
+        }
+        Warehouse.routeKingdom(sim,p->false);
+        var nodes=Warehouse.kingdomNodes(sim);
+        long[] initial=nodes.stream().mapToLong(Expanse.Stores::revision).toArray();
+        for(int turn=1;turn<=120;turn++){
+            sim.turn=turn;
+            Warehouse.accounting(sim,()->{
+                Warehouse.routeKingdom(sim,p->false);
+                r.fiscal.close(sim.turn);
+                for(var t:sim.towns)Manors.remit(sim,t);
+                check(r.grain==180&&r.wood==180&&r.stone==180);
+                Warehouse.routeKingdom(sim,p->false);
+            });
+            for(int item=1;item<=3;item++){
+                int total=0;
+                for(int i=0;i<nodes.size();i++){
+                    var store=nodes.get(i);
+                    check(store.valid()&&store.revision()==initial[i]);
+                    total+=store.physical(item);
+                }
+                long opening=turn<Expanse.DAY||turn>=6*Expanse.DAY?0:r.amount(item)-180;
+                check(total==180&&r.fiscal.net(item)==opening);
+            }
+        }
+        var town=sim.town(1);int wood=town.local.wood;
+        Warehouse.accounting(sim,()->{
+            check(town.local.issue(0,wood,0,"real construction"));
+            Warehouse.routeKingdom(sim,p->false);
+        });
+        check(r.revision()>initial[0]&&town.local.revision()>initial[1]+1);
+        check(nodes.stream().mapToInt(s->s.physical(Warehouse.WOOD)).sum()==180-wood);
+        System.out.println("14 towns and 120 watches: no duplicate transfer receipts, real work and net moves retained");
     }
     private static void autoRouting(){
         var sim=new Expanse();

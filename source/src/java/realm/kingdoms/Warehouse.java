@@ -408,6 +408,33 @@ final class Warehouse {
             nodes.add(t.local);
         return nodes;
     }
+    // The ordinary watch pools direct-town stores before production and
+    // redistributes them afterwards. Record the net transfer per store, not
+    // both internal legs. Inventory, pledges and fiscal postings stay live.
+    private transient int[] routed;
+    static void accounting(Expanse sim,Runnable watch){
+        var nodes=kingdomNodes(sim);
+        if(nodes.size()<2){watch.run();return;}
+        for(var s:nodes)s.warehouse.routed=new int[ROCK+1];
+        try{watch.run();}
+        finally{
+            for(var s:nodes){
+                var net=s.warehouse.routed;
+                s.warehouse.routed=null;
+                for(int item=BREAD;item<=ROCK;item++)if(net[item]!=0)
+                    s.record((net[item]>0?"自动路由入库 ":"自动路由调出 ")+label(item)+" "+Math.abs(net[item]));
+            }
+        }
+    }
+    static boolean transfer(Stores from,Stores to,int item,int amount){
+        var debit=from.warehouse.routed;
+        var credit=to.warehouse.routed;
+        if(debit==null||credit==null||item<BREAD||item>ROCK||amount<=0||
+            from.amount(item)<amount||to.room(item)<amount)return false;
+        from.receive(item,-amount);to.receive(item,amount);
+        debit[item]-=amount;credit[item]+=amount;
+        return true;
+    }
     private static int healthyBays(Stores s){
         int n=0;
         for(var b:s.warehouse.bays)if(!b.closed())n++;
@@ -474,7 +501,9 @@ final class Warehouse {
                             int spare=cur[i]-target[i];
                             if(spare<=0)continue;
                             int move=Math.min(need,spare);
-                            if(active.get(i).issue(item==BREAD?move:0,item==WOOD?move:0,item==ROCK?move:0,"自动路由调出")){
+                            if(transfer(active.get(i),active.get(j),item,move)){
+                                cur[i]-=move;cur[j]+=move;need-=move;changed=true;
+                            }else if(active.get(i).issue(item==BREAD?move:0,item==WOOD?move:0,item==ROCK?move:0,"自动路由调出")){
                                 int got=active.get(j).accept(item,move,"自动路由入库");
                                 if(got<move)active.get(i).accept(item,move-got,"自动路由退回");
                                 cur[i]-=got;cur[j]+=got;need-=got;
