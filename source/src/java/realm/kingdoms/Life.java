@@ -91,9 +91,21 @@ final class Life {
         w.book.setDirty();
         return true;
     }
+    private static boolean lastHolder(Watch w,Human h){
+        var who=h.person;
+        return !who.present&&who.epoch==h.ticket&&who.living()&&w.book.people.get(h.getUUID())==who;
+    }
+    private static boolean attached(Watch w,Human h){
+        var who=h.person;
+        if(who==null)return join(w,h);
+        if(who.current(h.ticket))return true;
+        // Tracking may resume before this body is serialized and recreated.
+        // Only the last lease holder can check back in. join also requires the
+        // world to expose this exact entity for the registered UUID.
+        return lastHolder(w,h)&&join(w,h);
+    }
     static boolean tick(Watch w,Human h){
-        if(h.person==null&&!join(w,h))return false;
-        if(!h.person.current(h.ticket))return false;
+        if(!attached(w,h))return false;
         long now=w.world.getGameTime();
         var who=h.person;
         if(h.day.light(w,h,now))return false;
@@ -188,6 +200,10 @@ final class Life {
             person=identify(w,h);
             if(person==null||person.present)return;
             h.person=person;h.ticket=person.arrive();
+        }else if(lastHolder(w,h)&&w.world.getEntity(h.getUUID())==h){
+            // A confirmed death may precede the first AI tick after re-entry.
+            // Retire the existing inventory without restoring an old loadout.
+            h.ticket=person.arrive();
         }
         if(!w.book.people.death(person,h.ticket,now))return;
         w.streets.release(h);
@@ -198,7 +214,7 @@ final class Life {
     static boolean managed(LivingEntity e){
         if(!(e instanceof Human h)||!h.isAlive()||h.isRemoved())return false;
         var c=Watch.court(h.level());
-        return c!=null&&(h.person==null?join(c.watch,h):h.person.current(h.ticket));
+        return c!=null&&attached(c.watch,h);
     }
     /** A holder changes, a leased shop does not. Never infer a right to
      * a predecessor's goods from a name or an unverified position tag. */
@@ -273,8 +289,8 @@ final class Life {
         if(h.guard()||h.crew())return false;
         var w=Watch.court(e.level()).watch;
         var who=h.person;
-        Provision.abandon(w.frontier,h);
         if(WarAlarm.closed(w,who.site))return false;
+        if(who.sentUntil<=e.level().getGameTime()||who.assigned!=at.asLong())Provision.abandon(w.frontier,h);
         if(who.assigned!=at.asLong()){
             h.day.stop(w,h);h.day.next=0;
             h.day.haul=null;who.assigned=at.asLong();

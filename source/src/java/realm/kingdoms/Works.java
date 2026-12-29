@@ -173,7 +173,7 @@ public final class Works {
     }
     List<LivingEntity> candidates(Draft d){
         var point=d.anchor();
-        var people=new ArrayList<>(world.getEntitiesOfClass(LivingEntity.class,new AABB(point).inflate(110,36,110),
+        var people=new ArrayList<LivingEntity>(world.getEntitiesOfClass(Human.class,new AABB(point).inflate(110,36,110),
             v->available(v)&&!occupied(v.getUUID())));
         people.sort(Comparator.comparingDouble((LivingEntity v)->point.distToCenterSqr(v.position())).thenComparing(Entity::getUUID));
         return people;
@@ -515,6 +515,8 @@ public final class Works {
                     // clips the next front step. Keep the veto and clear the cell.
                     if(why==ANIMAL){
                         var cell=new net.minecraft.world.phys.AABB(part.pos());
+                        if(part.pos().getY()==o.y&&(o.footings&plan.bit(part.pos()))!=0)
+                            cell=cell.expandTowards(0,-1,0);
                         for(var member:o.crew)if(worker(member) instanceof Human h&&
                             h.getBoundingBox().intersects(cell)&&h.person.assigned==plan.stand.asLong()&&
                             h.getNavigation().isDone()&&!h.isSleeping())

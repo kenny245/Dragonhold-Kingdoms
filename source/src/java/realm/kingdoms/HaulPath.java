@@ -13,12 +13,13 @@ final class HaulPath {
     private static final int MAX_CHUNKS=96;
     final BlockPos destination;
     private final Deque<BlockPos> route=new ArrayDeque<>();
-    private static boolean dry(ServerLevel w,int x,int z){
+    private static int dryY(ServerLevel w,int x,int z){
         var chunk=w.getChunkSource().getChunkNow(x>>4,z>>4);
-        if(chunk==null)return false;
+        if(chunk==null)return Integer.MIN_VALUE;
         int y=chunk.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,x&15,z&15);
-        return y>=w.getMinBuildHeight()&&chunk.getFluidState(new BlockPos(x,y,z)).isEmpty();
+        return y>=w.getMinBuildHeight()&&chunk.getFluidState(new BlockPos(x,y,z)).isEmpty()?y+1:Integer.MIN_VALUE;
     }
+    private static boolean dry(ServerLevel w,int x,int z){return dryY(w,x,z)!=Integer.MIN_VALUE;}
     private int distance(int x,int z){
         int dx=Math.abs((destination.getX()>>4)-x),dz=Math.abs((destination.getZ()>>4)-z);
         return 10*Math.max(dx,dz)+4*Math.min(dx,dz);
@@ -26,7 +27,7 @@ final class HaulPath {
     HaulPath(ServerLevel w,BlockPos start,BlockPos end){
         destination=end;
         int dx=end.getX()-start.getX(),dz=end.getZ()-start.getZ();
-        int n=Math.min(32,Math.max(Math.abs(dx),Math.abs(dz))/6);
+        int n=Math.max(3,Math.min(32,Math.max(Math.abs(dx),Math.abs(dz))/6));
         int missing=0;
         for(int i=1;i<n;i++)if(!dry(w,start.getX()+dx*i/n,start.getZ()+dz*i/n)&&++missing>=2)break;
         if(missing<2)return;
@@ -39,8 +40,11 @@ final class HaulPath {
             var here=frontier.remove();
             if(best.get(ChunkPos.asLong(here.x,here.z))<here.cost)continue;
             if(distance(here.x,here.z)==0){
-                for(var at=here.prior;at!=null&&at.prior!=null;at=at.prior)
-                    route.addFirst(new BlockPos(at.x*16+8,end.getY(),at.z*16+8));
+                for(var at=here.prior;at!=null&&at.prior!=null;at=at.prior){
+                    int cx=at.x*16+8,cz=at.z*16+8;
+                    int y=dryY(w,cx,cz);
+                    if(y!=Integer.MIN_VALUE)route.addFirst(new BlockPos(cx,y,cz));
+                }
                 return;
             }
             for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++){

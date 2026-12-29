@@ -10,6 +10,8 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.npc.*;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.PathNavigationRegion;
+import net.minecraft.world.level.pathfinder.PathFinder;
 import net.minecraft.world.level.block.*;
 import net.minecraft.world.level.block.state.properties.BedPart;
 import net.minecraft.world.phys.AABB;
@@ -141,8 +143,7 @@ final class Households {
         // The same order recurs once each full pass. Rotate on that pass
         // so a blocked first applicant cannot starve the next one.
         var worker=applicants.get(Math.floorMod(scan/orders.size(),applicants.size()));
-        var path=worker.getNavigation().createPath(o.plan().origin.at(0,1,0),0);
-        if(path==null||!path.canReach())return;
+        if(!reachable(w.world,worker,o.plan().origin.at(0,1,0)))return;
         var manager=w.world.getPoiManager();
         java.util.function.Predicate<net.minecraft.core.Holder<PoiType>> type=home?poi->poi.is(PoiTypes.HOME):profession.heldJobSite();
         if(manager.take(type,(poi,point)->at.equals(point),at,1).isEmpty())return;
@@ -150,6 +151,19 @@ final class Households {
         if(home)worker.person.home=0;
         else{worker.person.station=at.asLong();worker.person.workplace=o.id;}
         w.book.setDirty();
+    }
+    // A navigation preview changes the mob's cached target and can reuse
+    // an active route to an unrelated building. Use the same walk rules in
+    // the already verified 40-block neighbourhood, with room for detours.
+    private static boolean reachable(ServerLevel world,Human worker,BlockPos goal){
+        if(!worker.onGround()&&!worker.isInWater())return false;
+        var pos=worker.blockPosition();
+        var region=new PathNavigationRegion(world,pos.offset(-40,-40,-40),pos.offset(40,40,40));
+        var walk=new MarketLife.Walker();var rules=worker.getNavigation().getNodeEvaluator();
+        walk.setCanOpenDoors(rules.canOpenDoors());walk.setCanPassDoors(rules.canPassDoors());
+        walk.setCanFloat(rules.canFloat());
+        var path=new PathFinder(walk,512).findPath(region,worker,Set.of(goal),64,0,1);
+        return path!=null&&path.canReach();
     }
     // A demolished bed or counter must not reserve a household forever.
     // Preserve an unseen claim until the old site can actually be checked.

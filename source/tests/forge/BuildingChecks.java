@@ -258,6 +258,27 @@ final class BuildingChecks {
         s.ok(o.phase==Phase.CANCELLED&&r.wood==38&&r.stone==27,"partial refund "+o.phase+" "+r.balance());
         say("BLD-01/02/03/04 footprint, protected plot, worker and cargo, loaded site, animal, withdrawal 48/32 -> 38/27");
     }
+    // Re-enter the same tracked chunk before the entity is saved and
+    // reconstructed. The real worker keeps the original identity and cargo.
+    void resumeCrew(Order o)throws Exception{
+        var field=Arrays.stream(net.minecraft.server.level.ServerLevel.class.getDeclaredFields()).filter(a->
+            a.getType()==net.minecraft.world.level.entity.PersistentEntitySectionManager.class).findFirst().orElseThrow();
+        field.setAccessible(true);
+        var sections=(net.minecraft.world.level.entity.PersistentEntitySectionManager<?>)field.get(s.w);
+        var chunk=worker.chunkPosition();var record=worker.person;
+        var id=worker.getUUID();long ticket=worker.ticket;
+        int work=o.cursor,wood=o.wood,stone=o.stone,stock=r.wood;
+        s.ok(o.crew.isEmpty()&&Life.managed(worker),"paused worker released");
+        sections.updateChunkStatus(chunk,net.minecraft.world.level.entity.Visibility.HIDDEN);
+        run(200);
+        s.ok(s.w.getEntity(id)==null&&!Life.managed(worker)&&o.cursor==work&&o.wood==wood&&o.stone==stone&&
+            r.wood==stock&&o.why==LABOUR,"no phantom worker, refund or build while hidden");
+        sections.updateChunkStatus(chunk,net.minecraft.world.level.entity.Visibility.TICKING);
+        s.ok(s.w.getEntity(id)==worker&&Life.managed(worker)&&worker.person==record&&worker.ticket==ticket+1&&
+            record.current(worker.ticket)&&!record.current(ticket),"same visible worker resumes exactly one census lease");
+        s.ok(Life.managed(worker)&&worker.ticket==ticket+1&&o.wood==wood&&o.stone==stone&&r.wood==stock,
+            "repeat lookup never reissues cargo");
+    }
     void clearOwnApproach(Order o){
         // A worker can be in the street yet overlap the last stair by 0.2 block.
         for(int i=0;i<40&&o.cursor<27;i++)run(5);
@@ -277,7 +298,7 @@ final class BuildingChecks {
         say("Step occupancy "+stair+" worker="+worker.position()+" after walking "+o.why+" cursor="+o.cursor);
         s.ok(o.cursor>27&&s.w.getBlockState(stair).is(Blocks.COBBLESTONE_STAIRS),"worker vacates own stair");
     }
-    void facilities(){
+    void facilities()throws Exception{
         var kinds=List.of(Kind.GRANARY,Kind.HOME,Kind.MILL,Kind.MARKET,Kind.BARRACKS,Kind.SMITH,Kind.ROAD);
         r.accept(2,150,"fixture timber");r.accept(3,100,"fixture rock");
         int i=0;
@@ -288,7 +309,7 @@ final class BuildingChecks {
             arrive(o.plan().stand);run(60);int cursor=o.cursor;
             s.ok(b.pause(o,true)==OK,"pause");run(100);
             s.ok(o.cursor==cursor&&b.pause(o,false)==OK,"paused cursor");
-            if(k==Kind.GRANARY)clearOwnApproach(o);
+            if(k==Kind.GRANARY){resumeCrew(o);clearOwnApproach(o);}
             run(1500);
             s.ok(o.phase==Phase.OPEN&&Works.facilities(s.w,0,k).size()==1,"commissioned "+k+" "+o.why+" "+o.cursor+" "+BlockPos.of(o.block));
             var facility=o.plan().facility;
@@ -449,7 +470,7 @@ final class BuildingChecks {
         return new MilitaryWire.Request(p.id(),p.token(),MilitaryWire.Action.DRAFT,false,0,h.getId(),-1,0,0,
             s.hero.blockPosition(),0,Army.WATCH_RADIUS);
     }
-    void newOccupant(){
+    void newOccupant()throws Exception{
         var home=b.book.orders.stream().filter(o->o.phase==Phase.OPEN&&o.kind==Kind.HOME).findFirst().orElseThrow();
         var market=b.book.orders.stream().filter(o->o.phase==Phase.OPEN&&o.kind==Kind.MARKET).findFirst().orElseThrow();
         var at=home.plan().stand;
@@ -462,22 +483,37 @@ final class BuildingChecks {
         for(int i=0;i<5;i++){
             s.tableTime(s.w.getGameTime()+1);s.w.tickNonPassenger(tenant);
         }
-        var destination=home.plan().origin.at(0,1,0);
-        var path=tenant.getNavigation().createPath(destination,0);
-        say("Household bed="+home.plan().facility+" tickets="+s.w.getPoiManager().getFreeTickets(home.plan().facility)+
-            " from="+tenant.blockPosition()+" route="+(path==null?"missing":path.canReach())+
-            " site="+home.site+"/"+tenant.person.site+" available="+Life.fit(tenant)+
-            " near="+s.watch.nearby(home.plan().facility,70)+" usable="+b.plots.usable(home)+
-            " loaded="+Watch.loaded(s.w,tenant.blockPosition(),40));
-        var route=tenant.getNavigation().createPath(market.plan().origin.at(0,1,0),0);
-        say("Market at "+market.plan().facility+" fit="+b.plots.usable(market)+" tickets="+
-            s.w.getPoiManager().getFreeTickets(market.plan().facility)+" route="+(route!=null&&route.canReach())+
-            " tenant="+tenant.position()+" range="+tenant.getAttributeValue(net.minecraft.world.entity.ai.attributes.Attributes.FOLLOW_RANGE)+
-            " eligible="+tenant.person.site+" vs district "+market.district(x.m));
-        for(int i=0;i<b.book.orders.size()*2;i++){
-            s.tableTime(s.w.getGameTime()+20);
-            Households.place(s.watch);
+        var nav=tenant.getNavigation();
+        var unrelated=home.plan().origin.at(0,1,0);
+        nav.stop();
+        var path=nav.createPath(unrelated,0);
+        s.ok(path!=null&&path.canReach()&&nav.moveTo(path,.7),"an active route to a different building");
+        var current=nav.getPath();
+        int chunks=s.w.getChunkSource().getLoadedChunksCount();
+        // The finished shop and POI remain intact, but a new wall blocks
+        // the entire approach. The old path must not serve as proof of entry.
+        var wall=new ArrayList<BlockPos>();
+        for(int i=-7;i<=7;i++)for(int j=-7;j<=7;j++)if(Math.max(Math.abs(i),Math.abs(j))==7)
+            for(int y=0;y<=4;y++){
+                var pos=market.plan().origin.at(i,y,j);
+                s.ok(s.w.isEmptyBlock(pos),"clear test perimeter "+pos);
+                s.w.setBlock(pos,Blocks.OBSIDIAN.defaultBlockState(),2);wall.add(pos);
+            }
+        s.ok(b.plots.usable(market),"the street alone is blocked");
+        for(int pass=0;pass<2;pass++){
+            for(int i=0;i<b.book.orders.size()*2;i++){
+                s.tableTime(s.w.getGameTime()+20);
+                Households.place(s.watch);
+            }
+            if(pass==0){
+                s.ok(tenant.person.workplace==0&&Streets.address(tenant,false)==null&&
+                    s.w.getPoiManager().getFreeTickets(market.plan().facility)==1,
+                    "an unrelated path must never licence an unreachable shop");
+                for(var pos:wall)s.w.setBlock(pos,Blocks.AIR.defaultBlockState(),2);
+            }
+            s.ok(nav.getPath()==current&&unrelated.equals(nav.getTargetPos()),"checks preserve the live navigation target");
         }
+        s.ok(s.w.getChunkSource().getLoadedChunksCount()<=chunks,"no terrain loaded to allocate a workplace");
         s.ok(home.plan().facility.equals(Streets.address(tenant,true)),"new bed is claimed by a real resident");
         s.ok(b.plots.removable(home).reason()==IN_USE,"cannot remove occupied room");
         say("Workplace #"+tenant.person.workplace+" expected "+market.id+" memory="+Streets.address(tenant,false)+
@@ -486,7 +522,52 @@ final class BuildingChecks {
         var counter=Counters.find(s.hero,market.plan().facility);
         s.ok(counter!=null&&counter.merchant()==tenant,"constructed stall names its keeper");
         s.ok((Counters.personal(s.c,tenant).services()&Goods.FARM)!=0,"public service follows keeper");
-        say("House and market: actual POI claim, occupied room protected, enrolled seller and counter PASS");
+        s.ok(s.w.getPoiManager().getFreeTickets(market.plan().facility)==0,"single workplace title");
+        var heading=s.hero.position();
+        s.hero.moveTo(X+54.5,Y,Z+15.5,0,0);
+        var nearby=ShopGuide.nearby(s.watch,s.watch.chart.sites.get(0),s.hero,null,false);
+        s.ok(nearby!=null&&nearby.at(market.plan().facility)!=null&&nearby.at(market.plan().facility).available(),
+            "wilderness seat serves signed projects beyond the 28-block banner");
+        var update=Watch.class.getDeclaredMethod("notify",net.minecraft.server.level.ServerPlayer.class,long.class);
+        update.setAccessible(true);
+        long time=s.w.getGameTime();
+        update.invoke(s.watch,s.hero,time);
+        var visitors=Watch.class.getDeclaredField("players");visitors.setAccessible(true);
+        var visitor=((Map<?,?>)visitors.get(s.watch)).get(s.hero.getUUID());
+        var refresh=visitor.getClass().getDeclaredField("shopUpdate");refresh.setAccessible(true);
+        s.ok(refresh.getLong(visitor)==time+40,"wilderness seat continues stock refresh outside the welcome banner");
+        s.hero.moveTo(heading.x,heading.y,heading.z,0,0);
+        var retired=tenant.person;
+        Life.depart(tenant);
+        long successor=retired.arrive();
+        s.ok(successor>tenant.ticket&&!Life.managed(tenant)&&retired.leave(successor)&&!Life.managed(tenant),
+            "obsolete entity cannot recover a newer or subsequently released lease");
+        say("House and market: active unrelated path, blocked/reopened street, single POI, unchanged navigation and zero chunk growth PASS");
+    }
+    void waypoints(){
+        var start=new BlockPos((X>>4)*16-24,Y,Z/16*16+8);
+        var end=start.east(64);
+        int before=s.w.getChunkSource().getLoadedChunksCount();
+        // A dry ridge above the water separates two lower endpoints.
+        for(int x=0;x<=64;x+=8)for(int z=-32;z<=32;z+=8)
+            s.w.setBlock(start.offset(x,30,z),Blocks.STONE.defaultBlockState(),2);
+        for(int x=10;x<=27;x++)s.w.setBlock(start.offset(x,31,0),Blocks.WATER.defaultBlockState(),2);
+        var point=new HaulPath(s.w,start,end).next(start);
+        s.ok(!point.equals(end)&&point.getY()==Y+31&&s.w.getBlockState(point.below()).is(Blocks.STONE)&&
+            s.w.getChunkSource().getLoadedChunksCount()<=before,"loaded dry waypoint uses local ground "+point);
+    }
+    void earlyDeath(){
+        var h=worker;
+        s.ok(Life.managed(h),"resident before loss of tracking");
+        var record=h.person;
+        Life.depart(h);
+        s.ok(!record.present&&s.w.getEntity(h.getUUID())==h,"visible again, before its first AI tick");
+        s.act(h,1000);
+        s.ok(!record.living()&&!record.present&&!Life.managed(h),"confirmed death before the first AI tick retires one lease");
+        long ticket=record.epoch;
+        Life.died(s.watch,h,s.w.getGameTime()+1);
+        s.ok(record.epoch==ticket,"death replay does not allocate another lease");
+        say("Visibility handoff, early death, obsolete lease and elevated dry waypoints PASS");
     }
     static void run(Scenario s)throws Exception{
         var x=new BuildingChecks(s);x.signatures();x.preview();x.districts();x.placement();x.facilities();x.reports();x.walk();x.threshold();x.newOccupant();
@@ -494,6 +575,7 @@ final class BuildingChecks {
         var n=Register.read(tag);s.ok(n.orders.size()==x.b.book.orders.size(),"retained orders");
         var raw=tag.getByteArray("Construction");raw[0]=0;tag.putByteArray("Construction",raw);
         try{Register.read(tag);throw new AssertionError("damaged projects accepted");}catch(RuntimeException expected){}
+        x.waypoints();x.earlyDeath();
         say("P5 crownWorks PASS checks="+s.checks);
     }
 }

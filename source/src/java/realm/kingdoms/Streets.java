@@ -140,6 +140,7 @@ final class Streets {
         }
         if(distance>23)aim=BlockPos.containing(origin.getX()+(aim.getX()-origin.getX())*21/distance,
             origin.getY(),origin.getZ()+(aim.getZ()-origin.getZ())*21/distance);
+        BlockPos failed=null;
         for(int i=0;i<12;i++){
             double angle=(salt%113+i*2.4);
             int r=stroll?i%7+4:Math.min(reach,(i+3)/4);
@@ -153,12 +154,20 @@ final class Streets {
             var occupied=seats.get(point);
             if(occupied!=null&&occupied.until>now&&!occupied.id.equals(h.getUUID()))continue;
             if(stroll&&(origin.distSqr(point)<9||MarketLife.door(w,point)||w.markets.stallAt(h,point)))continue;
+            if(failed!=null){
+                if(failed.equals(point))continue;
+                if(!permit(now))return false;
+            }
             if(!stroll&&reach==0){
                 // A one-block approximation can leave a stallholder outside
                 // survival reach across the counter. Walk to the marked cell.
                 var path=h.getNavigation().createPath(point,0);
                 if(path==null||!path.canReach()||!h.getNavigation().moveTo(path,speed))return false;
-            }else if(!h.getNavigation().moveTo(point.getX()+.5,point.getY(),point.getZ()+.5,speed))return false;
+            }else if(!h.getNavigation().moveTo(point.getX()+.5,point.getY(),point.getZ()+.5,speed)){
+                // One distinct fallback, charged to the same per-tick budget.
+                if(failed!=null)return false;
+                failed=point;continue;
+            }
             return reserve(h,point,now);
         }
         return false;
