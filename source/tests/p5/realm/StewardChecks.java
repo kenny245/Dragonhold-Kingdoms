@@ -107,6 +107,9 @@ final class StewardChecks {
         o.signer=UUID.randomUUID();
         ok(!f.manager.approved(o)&&f.manager.rebuildable(o)&&f.manager.approve(t.king,s.revision,o,f.sim.authoritySeal(o.site)),
             "a new sovereign may approve a predecessor's closed order");
+        var renewed=Ledger.read(f.ledger.save(new CompoundTag()));
+        ok(renewed.sim.steward.rebuild.contains(new Rebuild(o.id,f.sim.authoritySeal(0)))&&
+            renewed.construction.find(o.id).signer.equals(o.signer),"a fresh permit keeps the previous signer's record");
         o.signer=previous;
         var permit=new Draft(Kind.GRANARY,d.x()+11,d.y(),d.z(),d.turn(),1,24,0);
         o.phase=Phase.OPEN;o.cursor=o.plan().parts.size();

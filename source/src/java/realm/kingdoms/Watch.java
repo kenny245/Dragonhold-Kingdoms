@@ -136,7 +136,7 @@ public final class Watch {
                 expansion.setDirty();
             }
             frontier=needsFrontier?new Frontier(this,w,expansion):null;
-            if(frontier!=null&&expansion.oldDepots!=0){
+            if(frontier!=null&&(expansion.oldDepots!=0||frontier.deposits.stopped())){
                 errors.add("dragonkingdoms_depot.dat");
                 chart.recording=false;
             }

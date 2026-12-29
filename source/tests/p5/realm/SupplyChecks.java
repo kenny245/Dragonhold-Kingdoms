@@ -138,6 +138,18 @@ final class SupplyChecks {
         ok(event.isCanceled()&&frozen.physical(BREAD)==physical&&frozen.warehouse.destroy(frozen,locked)[BREAD]==0&&
             !locked.broken&&frozen.pendingAt(home.at),"no disputed drops or forced revocation");
         var checkpoint=conflict.ledger.save(new CompoundTag());
+        for(var fault:List.of("tag","duplicate","counter","missing","format")){
+            var bad=checkpoint.copy();long id=bad.getLongArray("DepotHolds")[0];
+            switch(fault){
+                case "tag"->bad.putIntArray("DepotHolds",new int[]{1});
+                case "duplicate"->bad.putLongArray("DepotHolds",new long[]{id,id});
+                case "counter"->bad.remove("Transferred");
+                case "missing"->bad.remove("DepotHolds");
+                case "format"->bad.remove("SupplyFormat");
+            }
+            try{Ledger.read(bad);throw new AssertionError("invalid disputed checkpoint accepted "+fault);}
+            catch(IllegalStateException expected){}
+        }
         var reopened=t.watch.frontier=new Frontier(t.watch,w,Ledger.read(checkpoint));
         var retained=reopened.sim.realms[0];
         Warehouse.custody(reopened.sim);

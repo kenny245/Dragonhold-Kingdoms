@@ -16,6 +16,7 @@ public final class StoresChecks {
         succession();
         autoRouting();
         netReceipts();
+        exactWithdrawal();
         var s=new Expanse.Stores();
         check(s.accept(1,12,"seed")==12&&s.accept(2,20,"seed")==20&&s.accept(3,16,"seed")==16);
         check(s.reserve("east",8,8,1)&&s.reserve("east",8,8,1));
@@ -219,6 +220,27 @@ public final class StoresChecks {
     }
     private static long packPos(int x,int y,int z){
         return ((long)x&0x3ffffffL)<<38|((long)z&0x3ffffffL)<<12|(y&0xfffL);
+    }
+    private static void exactWithdrawal(){
+        // The journal checks spend <= physical count before a forced
+        // withdrawal. Cancel only enough eligible pledges to take it in full.
+        int samples=0;
+        for(int kind=1;kind<=3;kind++)for(int bound=0;bound<=40;bound+=5)
+            for(int loose=0;loose<=40-bound;loose+=5)for(int spend:new int[]{1,20,30,40}){
+                var owner=new Expanse.Stores();var stock=owner.warehouse;
+                var here=stock.add(0,73);var other=stock.add(0,75);
+                check(stock.put(owner,here,kind,40,"opening")==40&&stock.put(owner,other,kind,5,"remote")==5);
+                for(String ticket:new String[]{"remote","bound","loose"}){
+                    int n=ticket.equals("remote")?5:ticket.equals("bound")?bound:loose;
+                    if(n==0)continue;
+                    check(owner.reserve(ticket,kind==1?n:0,kind==2?n:0,kind==3?n:0));
+                    if(!ticket.equals("loose"))check(owner.bind(ticket,ticket.equals("bound")?here:other));
+                }
+                check(stock.take(owner,here,kind,spend,"public debit",true)==spend&&stock.at(owner,here,kind)==40-spend);
+                check(stock.at(owner,other,kind)==5&&owner.bound(other.at,kind)==5&&owner.valid());
+                samples++;
+            }
+        System.out.println("Exact debit and untouched remote pledges PASS "+samples);
     }
     private static void netReceipts(){
         var sim=new Expanse();var r=sim.realms[0];

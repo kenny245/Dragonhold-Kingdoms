@@ -39,29 +39,51 @@ final class DepotJournal {
             }
             BookIO.checkEnvelope(file);
             var data=NbtIo.readCompressed(file.toFile());
+            BookIO.require(data,Tag.TAG_INT,"Edition");
+            BookIO.require(data,Tag.TAG_LONG,"Next");
             int edition=data.getInt("Edition");
             if(edition<1||edition>3||!data.hasUUID("World")||!data.getUUID("World").equals(f.ledger.workforce))
                 throw new IOException("Unknown depot journal");
             serial=data.getLong("Next");
             if(serial<0||serial==Long.MAX_VALUE||serial<f.ledger.transferred)throw new IOException("Lost depot receipt");
+            var acknowledgements=new HashSet<Long>();
             for(var value:BookIO.list(data,"Confirmed",Tag.TAG_COMPOUND)){
                 var c=(CompoundTag)value;
+                BookIO.require(c,Tag.TAG_LONG,"Id");
                 var uuid=c.getUUID("Player");long id=c.getLong("Id");
-                if(id<=0||id>f.ledger.transferred||confirmed.put(uuid,id)!=null)throw new IOException("Bad depot acknowledgement");
+                if(id<=0||id>f.ledger.transferred||!acknowledgements.add(id)||confirmed.put(uuid,id)!=null)throw new IOException("Bad depot acknowledgement");
                 heads.put(uuid,id);
             }
-            long previous=0;
+            long previous=0,cursor=f.ledger.transferred;
             var pending=new HashMap<Long,CompoundTag>();
             for(var value:BookIO.list(data,"Slips",Tag.TAG_COMPOUND)){
                 var r=(CompoundTag)value;
+                BookIO.require(r,Tag.TAG_LONG,"Id","Prior","Bay");
+                BookIO.require(r,Tag.TAG_INT,"Kind","Delta","Site","House","Stock");
+                BookIO.require(r,Tag.TAG_INT_ARRAY,"Before","After");
                 long id=r.getLong("Id");
+                if(acknowledgements.contains(id))throw new IOException("Duplicate depot acknowledgement");
+                if(id>f.ledger.transferred){
+                    if(id!=cursor+1)throw new IOException("Gap in outstanding depot receipts");
+                    cursor=id;
+                }
                 int kind=r.getInt("Kind"),delta=r.getInt("Delta");
+                if(kind<=ROCK)BookIO.require(r,Tag.TAG_INT,"Bound","Free");
                 if(id<=previous||id>serial||!Granary.known(kind)||delta==0||Math.abs((long)delta)>capacity(kind)
                     ||!r.hasUUID("Actor")||r.getIntArray("Before").length!=HAND+1||r.getIntArray("After").length!=HAND+1)
                     throw new IOException("Invalid depot receipt");
-                if(r.contains("Trade")&&(!r.contains("Trade",Tag.TAG_LONG)||r.getLong("Trade")<0||
+                // Earlier journals may carry forward a genuine v1 slip.
+                // Mark its provenance when upgrading so a truncated v3 link
+                // cannot silently take the old direct-deposit path.
+                if(!r.contains("Trade")){
+                    if(r.contains("Return")||r.contains("Market")||edition==3&&
+                        (!r.contains("Legacy",Tag.TAG_BYTE)||r.getByte("Legacy")!=1))
+                        throw new IOException("Incomplete depot trade link");
+                    r.putBoolean("Legacy",true);
+                }else if(edition==1||r.contains("Legacy")||!r.contains("Trade",Tag.TAG_LONG)||r.getLong("Trade")<0||
                     r.getLong("Trade")>0&&!r.hasUUID("Market")||!r.contains("Return",Tag.TAG_INT)||
-                    r.getInt("Return")<0||r.getInt("Return")>Math.max(0,-delta)))throw new IOException("Bad depot link");
+                    r.getInt("Return")<0||r.getInt("Return")>Math.max(0,-delta)||
+                    r.getLong("Trade")==0&&r.contains("Market"))throw new IOException("Bad depot link");
                 if(edition==3){
                     if(!r.contains("Protected",Tag.TAG_BYTE)||r.getByte("Protected")<0||r.getByte("Protected")>1)
                         throw new IOException("Missing depot withdrawal policy");
@@ -78,6 +100,10 @@ final class DepotJournal {
                 if(heads.getOrDefault(actor,0L)!=r.getLong("Prior"))throw new IOException("Missing depot link");
                 heads.put(actor,id);slips.add(r);pending.put(id,r);previous=id;
             }
+            // Verify the complete suffix before releasing even one confirmed
+            // donation or debiting an outstanding player withdrawal.
+            if(cursor!=serial||serial!=0&&!heads.containsValue(serial)||!pending.keySet().containsAll(f.ledger.depotHolds))
+                throw new IOException("Missing depot receipt or hold");
             for(var r:f.sim.realms)verify(r.warehouse,pending);
             for(var t:f.sim.towns)verify(t.local.warehouse,pending);
             // The journal is pruned before staged stock becomes available.
@@ -93,9 +119,9 @@ final class DepotJournal {
                 if(id<=f.ledger.transferred){
                     if(!f.ledger.depotHolds.contains(id))continue;
                 }else{
-                    if(id!=f.ledger.transferred+1)throw new IOException("Missing warehouse change");
                     var a=Granary.at(f,BlockPos.of(bay));
-                    if(a!=null&&!heldBays.containsKey(bay)&&!disputed.contains(who)&&accept(a,r))continue;
+                    boolean privateReturn=r.getInt("Return")>0&&r.getInt("Return")==-r.getInt("Delta");
+                    if(a!=null&&(!heldBays.containsKey(bay)||privateReturn)&&!disputed.contains(who)&&accept(a,r))continue;
                     f.ledger.transferred=id;
                 }
                 isolate(r);held++;
@@ -103,7 +129,10 @@ final class DepotJournal {
             if(held!=f.ledger.depotHolds.size())throw new IOException("Unresolved receipt missing");
             protectDisputes();
             if(f.ledger.transferred!=serial)throw new IOException("Missing warehouse change");
-        }catch(Exception bad){stop(bad);}
+        }catch(Exception bad){
+            f.ledger.journalUnavailable=true;
+            stop(bad);
+        }
     }
     private void stop(Exception bad){
         failed=true;
@@ -173,6 +202,7 @@ final class DepotJournal {
     void resume(){
         if(failed||confirmed.isEmpty())return;
         for(var r:f.sim.realms)if(!r.warehouse.inbox.isEmpty()&&r.warehouse.release(r,confirmed))f.changed();
+        for(var t:f.sim.towns)if(!t.local.warehouse.inbox.isEmpty()&&t.local.warehouse.release(t.local,confirmed))f.changed();
     }
     void release(){
         for(var r:f.sim.realms)if(r.warehouse.release(r,confirmed,f.ledger.oldDepots!=0))f.changed();

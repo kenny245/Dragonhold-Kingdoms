@@ -28,6 +28,7 @@ final class Ledger extends SavedData {
     // On disk loads, replay pre-upgrade player receipts against their original
     // addresses before exposing a new jurisdiction. Never save an interim view.
     int oldDepots;
+    transient boolean journalUnavailable;
     private transient int sourceEdition=Expanse.EDITION;
     // Signed high-water marks per district. Only a read-back acknowledgement
     // may release the escrow in the separately committed market archive.
@@ -173,12 +174,12 @@ final class Ledger extends SavedData {
             if(n.getInt("SupplyFormat")!=1||!n.hasUUID("Workforce")||!n.contains("Production",Tag.TAG_BYTE_ARRAY))
                 throw new IllegalStateException("Missing or unknown production records");
         }
-        if(n.contains("Transferred")){
+        if(n.contains("DepotHolds"))BookIO.require(n,Tag.TAG_LONG_ARRAY,"DepotHolds");
+        if(n.contains("Transferred")||n.contains("DepotHolds")){
             BookIO.require(n,Tag.TAG_LONG,"Transferred");
             data.transferred=n.getLong("Transferred");
             for(var id:n.getLongArray("DepotHolds")){
-                if(id<=0||id>data.transferred)throw new IllegalStateException("Invalid held receipt");
-                data.depotHolds.add(id);
+                if(id<=0||id>data.transferred||!data.depotHolds.add(id))throw new IllegalStateException("Invalid held receipt");
             }
             if(data.transferred<0)throw new IllegalStateException("Invalid warehouse receipt number");
         }
@@ -206,6 +207,7 @@ final class Ledger extends SavedData {
         // The two older releases predate precise edits and per-member rosters.
         // A partial *new* record cannot safely use their migration defaults.
         int edition=raw.get("edition").getAsInt();
+        if(edition>=31)BookIO.require(n,Tag.TAG_INT,"SupplyFormat");
         if(edition>=24)for(var r:raw.getAsJsonArray("realms")){
             var realm=BookIO.object(r,"fiscal");
             BookIO.object(realm.get("fiscal"),"state","since","healthy","days","head","history","today",
@@ -374,6 +376,9 @@ final class Ledger extends SavedData {
         // are independent. Edition 31 already completed physical handover.
         if(edition<Expanse.HANDOVER_EDITION)data.oldDepots=edition;
         data.sim.validate(data.oldDepots==0);
+        for(var r:data.sim.realms)for(var bay:r.warehouse.bays)
+            if(bay.disputed!=null&&(r.id!=0||!data.depotHolds.contains(bay.disputed)))
+                throw new IllegalStateException("Missing protected depot receipt");
         if(sites!=null&&data.sim.continent)checkSites(sites,data.sim,edition);
         for(var t:data.sim.towns){
             if(edition<13&&t.rationAppeal){
@@ -416,7 +421,7 @@ final class Ledger extends SavedData {
                 case CANCELLED->cancelled;
                 default->null;
             };
-            if(records!=null)records.merge(o.plan().facility.asLong(),o.district(sim),(a,b)->-1);
+            if(records!=null)records.merge(o.plan().facility.asLong(),o.district(sim),(a,b)->a.equals(b)?a:-1);
         }
         var crown=sim.realms[0];var stock=crown.warehouse;
         var main=stock.primary();
@@ -469,7 +474,7 @@ final class Ledger extends SavedData {
     /** A baking receipt cannot release merchandise in the independently
      * saved market before the matching debit can be read from disk. */
     @Override public void save(java.io.File file){
-        if(oldDepots!=0)return;
+        if(oldDepots!=0||journalUnavailable)return;
         super.save(file);
         boolean market=!applied.equals(confirmed);
         boolean bakery=harvest.stalls.stream().anyMatch(p->p.id>harvest.durable);
@@ -492,6 +497,7 @@ final class Ledger extends SavedData {
         }
     }
     @Override public CompoundTag save(CompoundTag n){
+        if(oldDepots!=0)throw new IllegalStateException("Depot handover is incomplete");
         String history;
         if(rawCursors.isEmpty())history=JSON.toJson(sim);
         else{
