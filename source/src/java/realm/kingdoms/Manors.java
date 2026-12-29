@@ -31,8 +31,11 @@ public final class Manors {
         if(nominee==0)return StatusNote.EMPTY;
         if(t.lord==0&&t.surveyed&&t.made<2)return StatusNote.of(StatusNote.Code.MANOR_BUILD_FARM_FIRST);
         if(!m.candidate(house,nominee))return StatusNote.of(StatusNote.Code.MANOR_CANDIDATE_WITHOUT_FIEF);
-        if(t.lord==0)for(int job=1;job<=3;job++)
-            if(m.realms[house].amount(job)<endowment(t,job))return StatusNote.of(StatusNote.Code.MANOR_INSUFFICIENT_STARTUP);
+        if(t.lord==0)for(int job=1;job<=3;job++){
+            int units=endowment(t,job);
+            if(m.realms[house].amount(job)<units)return StatusNote.of(StatusNote.Code.MANOR_INSUFFICIENT_STARTUP);
+            if(t.local.room(job)<units)return StatusNote.of(StatusNote.Code.MANOR_NO_SPACE);
+        }
         return StatusNote.EMPTY;
     }
     public static String refusal(Expanse m,int house,Town t,int nominee){

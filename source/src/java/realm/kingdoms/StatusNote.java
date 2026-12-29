@@ -56,7 +56,7 @@ public record StatusNote(Code code,int a,int b,int c,int d,String legacy) {
         MARKET_CONSIGNED, DEPOT_PENDING, DEPOT_MISSING, DEPOT_ESTATE,
         FOUND_ACCEPTED,FOUND_PREPARING,FOUND_CHECKING,FOUND_DELAY,FOUND_DISABLED,FOUND_DAMAGED,
         FARM_RECEIVED,FARM_CHANGED,FARM_WAIT,
-        SUPPLY_OFFER,SUPPLY_DONE,SUPPLY_RETURN,SUPPLY_PACKED,SUPPLY_FULL,SUPPLY_RESERVE,SUPPLY_CLOSED,SUPPLY_EMPTY,SUPPLY_CHANGED
+        SUPPLY_OFFER,SUPPLY_DONE,SUPPLY_RETURN,SUPPLY_PACKED,SUPPLY_FULL,SUPPLY_RESERVE,SUPPLY_CLOSED,SUPPLY_EMPTY,SUPPLY_CHANGED,MANOR_NO_SPACE
     }
 
     /** Personal reputation rank transmitted over the :accord channel. */
@@ -138,6 +138,7 @@ public record StatusNote(Code code,int a,int b,int c,int d,String legacy) {
             case MANOR_BUILD_FARM_FIRST->"先建成灌溉田庄，营地暂由王库供养";
             case MANOR_CANDIDATE_WITHOUT_FIEF->"须选本国无封地的候选人";
             case MANOR_INSUFFICIENT_STARTUP->"王库不足以承担首次拨款";
+            case MANOR_NO_SPACE->"封地仓容不足，无法接收首次拨款";
             case MANOR_TERMS_ENDOW->"拨粮 "+a+" 木 "+b+" 石 "+c+"，此后地方自理";
             case MANOR_TERMS_REVERT->"余资归王库，溢出暂存本地";
             case MANOR_TERMS_KEEP_LOCAL->"沿用地方库存，不再拨款";
@@ -315,6 +316,7 @@ public record StatusNote(Code code,int a,int b,int c,int d,String legacy) {
             case MANOR_ALREADY_GOVERNING->english?"Already governing here":"已经在管这座城了";
             case MANOR_BUILD_FARM_FIRST->english?"Build the irrigated farm first; Crown supplies camps":"得先建成灌溉田庄，营地暂由王库供养";
             case MANOR_CANDIDATE_WITHOUT_FIEF->english?"Choose a candidate without a fief":"请选一位还没分封领地的将领";
+            case MANOR_NO_SPACE->english?"Make room in the fief's stores before granting it.":"封地仓容不足，先腾出地方再分封。";
             case MANOR_INSUFFICIENT_STARTUP->english?"Not enough stores for startup grant":"国库物资不够给新领主发启动资金";
             case MANOR_TERMS_ENDOW->english?"Grant "+a+" grain, "+b+" wood, "+c+" stone; self-funded after":"首次拨付粮 "+a+"、木 "+b+"、石 "+c+"，此后地方自理";
             case MANOR_TERMS_REVERT->english?"Surplus returns to Crown; extra stays local":"收回后余粮归国库，装不下的留在城里";

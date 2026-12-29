@@ -13,6 +13,14 @@ final class PeerageChecks {
         t.frozen=false;t.progress=39;t.soil=9;t.water=7;t.waiting=2;
         r.grain=150;r.wood=r.stone=145;
         ok(!Manors.appoint(m,0,t,8)&&!Manors.appoint(m,2,t,r.peers.ruler),"country and throne protected");
+        var full=copy(m);var waiting=full.town(1);
+        var bay=waiting.local.warehouse.add(Justice.FRONTIER+waiting.id,65L);
+        var sender=new java.util.UUID(0,91);
+        for(int batch=1;batch<=5;batch++)waiting.local.warehouse.stage(waiting.local,bay,sender,batch,Warehouse.BREAD,64);
+        waiting.local.warehouse.stage(waiting.local,bay,sender,6,Warehouse.BREAD,24);
+        String prior=FrontierChecks.G.toJson(full);
+        ok(!Manors.appoint(full,2,waiting,first.id)&&prior.equals(FrontierChecks.G.toJson(full)),
+            "a private delivery occupies space but cannot finance the grant or erase crown stores");
         ok(Manors.appoint(m,2,t,first.id)&&!Manors.appoint(m,2,t,first.id),"once only");
         ok(r.grain==120&&r.wood==105&&r.stone==126&&t.local.grain==30&&t.waiting==0&&Petition.current(m,t)==Petition.NONE,"endowment clears stale royal wait");
         t.local.stone=60;
