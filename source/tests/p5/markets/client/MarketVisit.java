@@ -73,7 +73,7 @@ public final class MarketVisit {
             // Compress only the pre-war harvest in this fixture. Bread and
             // timber must be produced and delivered before the village falls.
             var r=f.sim.realms[1];var farm=r.outfarm;
-            ok(f.sim.controlsFarm(1)&&!farm.observed,"unseen prewar village and capital");
+            ok(f.sim.controlsFarm(1)&&!farm.loaded,"unseen prewar village and capital");
             int before=r.grain,delivered=farm.received;
             for(int ticks=0;ticks<110&&r.grain<164;ticks++)farm.step(r,++f.sim.turn,f.ledger::reserved);
             ok(r.grain>=164&&r.grain-before<=farm.received-delivered&&farm.valid(1,f.sim.turn),"documented prewar harvest");

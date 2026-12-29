@@ -208,11 +208,14 @@ final class Commerce {
             p.displayClientMessage(WarAlarm.closed(),true);return;
         }
         var here=Watch.running(p.serverLevel());
-        if(counter.site()>=3&&counter.site()<24&&here!=null){
-            for(var site:here.chart.sites)if(site.key()==counter.site()){
-                var guide=ShopGuide.nearby(here,site,p,pos,true);
-                var entry=guide==null?null:guide.at(pos);
-                if(entry==null)break;
+        if(here!=null){
+            ShopGuide guide=null;
+            if(counter.site()>Justice.FRONTIER)guide=ShopGuide.frontier(here,counter.site(),p,pos,true);
+            else for(var site:here.chart.sites)if(site.key()==counter.site()){
+                guide=ShopGuide.nearby(here,site,p,pos,true);break;
+            }
+            var entry=guide==null?null:guide.at(pos);
+            if(entry!=null){
                 guide.send(p);
                 if(!entry.available()){
                     p.displayClientMessage(Component.translatable("dragonkingdoms.atlas."+entry.key()),true);return;
@@ -224,8 +227,14 @@ final class Commerce {
                 return;
             }
         }
-        if(counter.site()!=0||Watch.court(p.level()).map.residence(seller)==0){
-            if(!Counters.inTown(Watch.court(p.level()),counter))
+        if(here==null||seller==null||seller.isInvisibleTo(p)||seller.isSleeping()||
+            here.court.response.sealed(counter.site())||counter.owner()>0&&counter.owner()<8&&
+            Watch.foes(p.serverLevel(),counter.owner(),0)||
+            here.court.law.grade(p.getUUID(),counter.owner(),counter.site(),here.court.time())>=Justice.REFUSE){
+            p.displayClientMessage(CLOSED.message(),true);return;
+        }
+        if(counter.site()!=0||here.court.map.residence(seller)==0){
+            if(!Counters.inTown(Watch.court(p.level()),counter,pos))
                 p.displayClientMessage(CLOSED.message(),true);
             else p.displayClientMessage(Component.translatable("dragonkingdoms.market.keeper",
                 seller.getDisplayName(),seller.getBlockX(),seller.getBlockY(),seller.getBlockZ()),true);

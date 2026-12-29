@@ -95,6 +95,7 @@ final class Harvest {
         return false;
     }
     void died(Frontier f,LivingEntity v){
+        Provision.abandon(f,v);
         if(land.hands.remove(v.getUUID())!=null)f.ledger.setDirty();
         var load=carriers.remove(v.getUUID());
         if(load==null)return;

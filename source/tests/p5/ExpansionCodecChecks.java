@@ -81,6 +81,14 @@ public final class ExpansionCodecChecks {
             var guide=new ShopGuide(15,List.of(new ShopGuide.Entry(at,at.north(),ShopGuide.State.AWAY,
                 "店主",200,at.east(31)),new ShopGuide.Entry(at.west(6),at.west(7),ShopGuide.State.VACANT,"",-1,null)),at);
             guide.write(b);same(guide,ShopGuide.read(b),b);
+            var stock=new ShopGuide.Stock(ShopGuide.StockState.IN_STOCK,5,true);
+            var extended=new ShopGuide(site,List.of(new ShopGuide.Entry(at,at.north(),ShopGuide.State.OPEN,
+                "Keeper",201,at.north(),stock)),at);
+            extended.write(b);same(extended,ShopGuide.read(b),b);
+            try{new ShopGuide.Entry(at,at,ShopGuide.State.RESTRICTED,"",-1,null,stock);
+                throw new AssertionError("restricted stock leaked");}catch(IllegalArgumentException expected){}
+            try{new ShopGuide(Justice.LAST_SITE+1,List.of(),null);throw new AssertionError("unbounded guide");}
+            catch(IllegalArgumentException expected){}
             for(var why:List.of(ShopGuide.State.ALARM,ShopGuide.State.RESTRICTED,ShopGuide.State.RESTING)){
                 try{new ShopGuide.Entry(at,at,why,"hidden",4,at);throw new AssertionError("restricted location sent");}
                 catch(IllegalArgumentException expected){}
@@ -91,17 +99,17 @@ public final class ExpansionCodecChecks {
             Accession.invitation=null;
             var camp=new BuildingWire.Page(66,0,BuildingWire.Action.PREVIEW,Works.Reason.SUPPLIES,at,false,
                 new Works.Draft(Works.Kind.FARM,23,73,41,0,1,48,0),0,0,0,0,0,Works.Phase.DRAFT,Works.Reason.OK,
-                false,0,0,0,0,0,0,44,31,12,0,0,0,0,at,0,0,at,Works.Reason.OK,0);
+                false,0,0,0,0,0,0,44,31,12,0,0,0,0,at,0,0,at,Works.Reason.OK,0,Fiscal.Impact.EMPTY,List.of());
             camp.write(b);same(camp,BuildingWire.Page.read(b),b);
             var strength=new MilitaryWire.Strength(15,5,2,2,1,0);
             var flow=new CivicWire.Flow(1,2,3,4,1024,25,7,1,0,5,31,42,true,9,5,strength);
             var payments=List.of(new CivicWire.Row("#7","block.minecraft.sand",at,-1,0,0,15,8,9,48),
                 new CivicWire.Row("#9","item.minecraft.bread",at.east(9),-1,0,0,16,-3,5,1));
-            var accounts=new CivicWire.Page(123,true,2,0,0,1,2,3,9,1,flow,payments);
+            var accounts=new CivicWire.Page(123,true,2,0,0,1,2,3,9,1,flow,CivicWire.Summary.EMPTY,payments);
             accounts.write(b);same(accounts,CivicWire.Page.read(b),b);
             if(strength.unavailable()!=0||strength.busy()!=3)throw new AssertionError("overlapping guards");
             try{
-                new CivicWire.Page(123,false,0,0,0,0,0,0,0,0,flow,List.of());
+                new CivicWire.Page(123,false,0,0,0,0,0,0,0,0,flow,CivicWire.Summary.EMPTY,List.of());
                 throw new AssertionError("private budget visible to visitor");
             }catch(IllegalArgumentException expected){}
             try{

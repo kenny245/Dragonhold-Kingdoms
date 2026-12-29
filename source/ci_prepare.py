@@ -50,7 +50,7 @@ def fetch(item):
     except Exception as e:print('Not preloaded:',e,flush=True)
 with ThreadPoolExecutor(10) as pool:list(pool.map(fetch,files.items()))
 print('Preparing',b.FORGE,flush=True)
-if not all((b.LIB/n).exists() for n in files):
+if not all(valid(b.LIB/n,digest) for n,digest in files.items()):
     url=forge+'net/minecraftforge/forge/'+b.FORGE+'/forge-'+b.FORGE+'-installer.jar'
     jar=read(url)
     assert hashlib.sha1(jar).hexdigest()==read(url+'.sha1').decode().strip().split()[0]
@@ -60,7 +60,8 @@ if not all((b.LIB/n).exists() for n in files):
             r=subprocess.run(['java','-Djava.awt.headless=true','-jar',str(installer),'--installClient',str(home)],cwd=home,stdout=log,stderr=subprocess.STDOUT)
         if r.returncode==0:break
         print((home/'setup.log').read_text(errors='replace')[-1800:],flush=True)
-        time.sleep(3)
+        if attempt<2:time.sleep(3)
+    else:raise SystemExit(f"Forge installer failed three times, last exit {r.returncode}")
 with ThreadPoolExecutor(10) as pool:list(pool.map(fetch,files.items()))
 for n,digest in files.items():
     if not valid(b.LIB/n,digest):print('DIFF',n,sha((b.LIB/n).read_bytes()) if (b.LIB/n).exists() else 'missing',flush=True)
@@ -84,7 +85,8 @@ if '--market-fixtures' in sys.argv:
     base='https://github.com/kenny245/Dragonhold-Kingdoms/releases/download/'
     for version,digest in [('1.3.9','bbe7b105d7468043cc5c3c15fb1b7ccb66ca6cecba942b4b69f29634f86677a7'),
                            ('1.3.10','cda747d498a1f6a22e3e374a2361a36e5c96331097c629fa0e740d38cc36b0aa'),
-                           ('1.4.0','f77c55343ffffbbc646618f8fb35da777df634bc02dd4e2ceec34b20dae35f0a')]:
+                           ('1.4.0','f77c55343ffffbbc646618f8fb35da777df634bc02dd4e2ceec34b20dae35f0a'),
+                           ('1.5.1','92b0c04472aff1270c9413a743eed1ec768b5126cebad88da06057a5c2ee24b9')]:
         name=f'DragonholdKingdoms-{version}-forge-1.20.1.jar'
         checked(fixtures/name,[f'{base}v{version}/{name}'],digest)
     name='FarmersDelight-1.20.1-1.3.4.jar'

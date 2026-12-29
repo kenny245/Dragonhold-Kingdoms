@@ -1,14 +1,16 @@
-# 龙冠诸国 1.5.1「初入王国」 · Forge 1.20.1
+# 龙冠诸国 1.6.0「治国有道」 · Forge 1.20.1
 
-[1.5.1 发行说明](../docs/releases/RELEASE-1.5.1.md) · [改动与实机验收 / First Days in the Kingdom](../docs/dev/FIRST-DAYS-1.5.1.md)
+[治国有道 · Governing the Realm](../docs/dev/GOVERNANCE-1.6.0.md) · [回归与实机对照](../docs/dev/VERIFY-1.6.0.md)
+
+[1.6.0 发行说明](../docs/releases/RELEASE-1.6.0.md) · [改动与实机验收 / First Days in the Kingdom](../docs/dev/FIRST-DAYS-1.5.1.md)
 
 [开局选国与政体](../docs/dev/ACCESSION-1.5.0.md) · [实控区与建营](../docs/dev/DOMINION-1.5.0.md) · [军制、夺旗与护国龙](../docs/dev/WAR-1.5.0.md)
 
 [1.5.0 发行说明](../docs/releases/RELEASE-1.5.0.md) · [地区贸易](../docs/dev/MARKETS-1.4.0.md) · [市集蓝图与调色板](../docs/dev/BOROUGHS-1.4.0.md) · [作息、游商与性能](../docs/dev/MARKET-LIFE-1.4.0.md) · [1.4.0 发行说明](../docs/releases/RELEASE-1.4.0.md) · [1.18.2 正式版 1.3.10](https://github.com/kenny245/Dragonhold-Kingdoms/releases/tag/v1.3.10)
 
-本版面向 Minecraft 1.20.1、Forge 47.4.23 和 Java 17。正式版对应 `forge-1.20.1` 上的 `v1.5.1` 标签。新建默认主世界并启用结构生成可选择王国、政体、物资和风格。旧世界沿用原有账本和工地，不自动补发开局奖励。请用独立实例和存档副本验证。农夫乐事和冰火传说均为可选联动，编译无需安装。
+本版面向 Minecraft 1.20.1、Forge 47.4.23 和 Java 17。正式版对应 `forge-1.20.1` 上的 `v1.6.0` 标签。新建默认主世界并启用结构生成可选择王国、政体、物资和风格。旧世界沿用原有账本和工地，不自动补发开局奖励。请用独立实例和存档副本验证。农夫乐事和冰火传说均为可选联动，编译无需安装。
 
-Build tag `v1.5.1` on `forge-1.20.1`. It targets Minecraft 1.20.1, Forge 47.4.23 and Java 17. Create a fresh Overworld with structures enabled to choose a crown. Existing worlds keep their layouts and orders, with no retroactive grants. Use a separate instance and a copy of your save. Both Ice and Fire and Farmer's Delight are optional.
+The 1.6.0 release is tagged `v1.6.0` on `forge-1.20.1`. It targets Minecraft 1.20.1, Forge 47.4.23 and Java 17. Create a fresh Overworld with structures enabled to choose a crown. Existing worlds keep their layouts and orders, with no retroactive grants. Use a separate instance and a copy of your save. Both Ice and Fire and Farmer's Delight are optional.
 
 ## 在干净环境中构建 / Clean build
 
@@ -31,9 +33,9 @@ python -B build.py
 Get-ChildItem -LiteralPath .build -File -Filter 'DragonholdKingdoms-*.jar' | Get-FileHash -Algorithm SHA256
 ```
 
-构建产物为 `.build/DragonholdKingdoms-1.5.1-forge-1.20.1.jar`。仓库根目录的 SHA256SUMS 对应已发布的 1.5.1。不会自动安装或打开世界。
+构建产物为 `.build/DragonholdKingdoms-1.6.0-forge-1.20.1.jar`。仓库根目录的 SHA256SUMS 对应已发布的 1.6.0。不会自动安装或打开世界。
 
-The output is `.build/DragonholdKingdoms-1.5.1-forge-1.20.1.jar`. The root checksum list covers the 1.5.1 release assets. No installation or game launch takes place during compilation.
+The output is `.build/DragonholdKingdoms-1.6.0-forge-1.20.1.jar`. The root checksum list covers the 1.6.0 release assets. No installation or game launch takes place during compilation.
 
 ## 静态检查 / Static checks
 
@@ -41,9 +43,9 @@ The output is `.build/DragonholdKingdoms-1.5.1-forge-1.20.1.jar`. The root check
 
 After changing fixed settlement fields, regenerate `crop_tiles.json` with `python -B art/streetmaps.py --crop-index`. The city checks compare it with the packed plans. Production still requires live crops and farmland or a valid saved survey.
 
-普通回归不需要个人存档或旧版 JAR。拓境账本 31、司法账本 2、商业账本 9。拓境志协议 23，大陆图志协议 8，商铺通道 11、声望通道 7、王廷通道 4、对话通道 4、营建通道 7、民政通道 5、军务通道 6，私人交接账本写入第 2 版并兼容读取第 1 版。
+普通回归不需要个人存档或旧版 JAR。拓境账本 32、司法账本 2、商业账本 9。拓境志协议 24，大陆图志协议 8，商铺通道 12、声望通道 7、王廷通道 4、对话通道 4、营建通道 8、民政通道 6、军务通道 6，私人交接账本写入第 3 版并兼容读取第 1、2 版。
 
-The regular suite needs no old binaries or player saves. 1.5.1 uses frontier ledger 31, justice ledger 2, commercial ledger 9, frontier protocol 23, map protocol 8, shop protocol 11, accord protocol 7, royal protocol 4, parley protocol 4, build protocol 7, civic protocol 5 and military protocol 6. The handover journal reads editions 1 and 2 and writes edition 2. Match the client and server builds.
+The regular suite needs no old binaries or player saves. 1.6.0 uses frontier ledger 32, justice ledger 2, commercial ledger 9, frontier protocol 24, map protocol 8, shop protocol 12, accord protocol 7, royal protocol 4, parley protocol 4, build protocol 8, civic protocol 6 and military protocol 6. The handover journal reads editions 1, 2 and 3 and writes edition 3. Match the client and server builds.
 
 ```powershell
 python -B tests/links.py
@@ -73,6 +75,8 @@ python -B tests/quiet.py compile
 python -B tests/quiet.py reuse full
 python -B tests/quiet.py reuse cityAssets
 python -B tests/quiet.py reuse crownStores
+python -B tests/quiet.py reuse crownWorks
+python -B tests/p5/realm.py
 ```
 
 ## 王旗与龙骑 / Crowns and Dragon Knights
@@ -92,6 +96,10 @@ The `--ice` run checks both profiles. Install only the verified optional JARs in
 
 Run `python -B tests/p5/markets.py` with an isolated Forge setup. Use `--delight` to test Farmer's Delight installation, removal and reinstallation. The `--old` and `--prior` options take the official 1.3.9 and 1.3.10 release JARs as save writers. Use `--baseline` with an earlier 1.4.0 build from `1e51025` to check the v8 market and v25 frontier. Add `--release` with the official 1.4.0 JAR to test the v9 market, v26 frontier, inherited depots and interrupted handovers. The Windows client probe uses a private desktop.
 
+用 `--v151` 指定已发布的 1.5.1 JAR，验证拓境账本 31 升级和二次读盘。单独测试时加 `--upgrades-only`。在正式环境升级前保留整档备份，勿将第 32 版账本带回旧客户端。
+
+Pass `--v151` with the published 1.5.1 JAR to test migration of edition 31 and a second load. Add `--upgrades-only` for a writer-only run. Keep a whole-world backup before upgrading. An edition 32 save is not a downgrade path.
+
 ## 旧世界工具 / World upgrade kit
 
 ```powershell
@@ -100,19 +108,19 @@ python -B tools/package_upgrade.py
 
 此命令生成同一份迁移压缩包，无需提供世界文件。解压后按照 README 操作。The ZIP is source only. It contains no player world or game files. See [the copy procedure](../docs/guides/P5-13-HISTORY.md) for requirements.
 
-## 1.5.1 整合包复建 / Rebuild the HMCL pack
+## 1.6.0 整合包复建 / Rebuild the HMCL pack
 
-从 [1.5.0 公开整合包](https://github.com/kenny245/Dragonhold-Kingdoms/releases/download/v1.5.0/Dragonhold-Kingdoms-1.5.0-MC1.20.1-HMCL.zip) 复建，使用 Python 和 nbtlib 2.0.4。工具校验整个 ZIP 和内层清单，保留 14 座市集、预建王城和其他模组。在独立目录中复建后，对照仓库根目录的 SHA256SUMS 校验三份附件。
+从 [1.5.1 公开整合包](https://github.com/kenny245/Dragonhold-Kingdoms/releases/download/v1.5.1/Dragonhold-Kingdoms-1.5.1-MC1.20.1-HMCL.zip) 复建，使用 Python 和 nbtlib 2.0.4。工具校验整个 ZIP 和内层清单，保留 14 座市集、预建王城和其他模组。在独立目录中复建后，对照仓库根目录的 SHA256SUMS 校验三份附件。
 
 Use Python and nbtlib 2.0.4. The pack builder checks the official ZIP, every member and the optional dependencies. This workflow uses the public starter only. Verify all three archives against SHA256SUMS at the repository root.
 
 ```powershell
-$inputZip = Read-Host 'Official 1.5.0 HMCL ZIP'
-$out = New-Item -ItemType Directory -Path .build/release-151
+$inputZip = Read-Host 'Official 1.5.1 HMCL ZIP'
+$out = New-Item -ItemType Directory -Path .build/release-160
 python -B tools/package_upgrade.py
-python -B tools/package_hmcl.py $inputZip .build/DragonholdKingdoms-1.5.1-forge-1.20.1.jar $out
-python -B tests/p5/shader_flags.py $inputZip (Join-Path $out 'Dragonhold-Kingdoms-1.5.1-MC1.20.1-HMCL.zip')
-Copy-Item -LiteralPath .build/DragonholdKingdoms-1.5.1-forge-1.20.1.jar, .build/DragonholdKingdoms-1.5.1-world-upgrade.zip, ../SHA256SUMS -Destination $out
+python -B tools/package_hmcl.py $inputZip .build/DragonholdKingdoms-1.6.0-forge-1.20.1.jar $out
+python -B tests/p5/shader_flags.py $inputZip (Join-Path $out 'Dragonhold-Kingdoms-1.6.0-MC1.20.1-HMCL.zip')
+Copy-Item -LiteralPath .build/DragonholdKingdoms-1.6.0-forge-1.20.1.jar, .build/DragonholdKingdoms-1.6.0-world-upgrade.zip, ../SHA256SUMS -Destination $out
 python -B tests/release_files.py $out
 ```
 

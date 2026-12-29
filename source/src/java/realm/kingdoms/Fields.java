@@ -214,7 +214,7 @@ final class Fields {
         for(var place:f.watch.chart.sites)if(place.key()==site){occupied(f,place);break;}
         return count!=beds.size()&&hasCrops(f,site);
     }
-    private boolean hasCrops(Frontier f,int site){
+    boolean hasCrops(Frontier f,int site){
         // A blueprint is not evidence that a plot still exists. Check only
         // resident chunks or the saved survey of an unloaded district.
         for(long key:fieldChunks.getOrDefault(site,Set.of())){

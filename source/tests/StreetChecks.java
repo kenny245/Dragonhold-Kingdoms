@@ -167,6 +167,14 @@ public final class StreetChecks {
                 new ShopGuide.Entry(closest.block(),closest.feet(),ShopGuide.State.RESTING,"",-1,null),
                 new ShopGuide.Entry(market.block(),market.feet(),ShopGuide.State.OPEN,"fish",2,market.feet())),null);
             check(map.stops.get(map.nearestCounter(start,prices)).equals(market),"prefer awake over sleeping");
+            var verified=new ShopGuide(city.key(),List.of(
+                new ShopGuide.Entry(closest.block(),closest.feet(),ShopGuide.State.OPEN,"Smith",1,closest.feet(),
+                    new ShopGuide.Stock(ShopGuide.StockState.OUT_OF_STOCK,0,true)),
+                new ShopGuide.Entry(market.block(),market.feet(),ShopGuide.State.AWAY,"Keeper",2,market.feet(),
+                    new ShopGuide.Stock(ShopGuide.StockState.IN_STOCK,ShopGuide.Category.FOOD.bit(),false))),null);
+            check(map.stops.get(map.nearestCounter(start,verified)).equals(market)&&
+                map.stops.get(map.nearestCounter(start,verified,ShopGuide.Category.FOOD)).equals(market)&&
+                map.nearestCounter(start,verified,ShopGuide.Category.TOOLS)==-1,"route to stock, never to freight");
             check(StreetGuide.entrance(city,market)!=null,"door");
             var moved=market.feet().east(3);
             var path=map.new Route(market,moved).from(start);
@@ -187,7 +195,7 @@ public final class StreetChecks {
     public static void main(String[] args)throws Exception{
         SharedConstants.tryDetectVersion();
         Bootstrap.bootStrap();
-        projection();legacy();relay();nearest();
+        projection();legacy();relay();nearest();GateChecks.run(args[0]);
         for(int h=8;h<=10;h++)for(int t=1;t<=2;t++)plans(h+"-"+t+"-L");
         try(var reader=new BufferedReader(new InputStreamReader(Site.class.getResourceAsStream("cities/index.txt")))){
             for(String name;(name=reader.readLine())!=null;)plans(name);

@@ -1,8 +1,9 @@
-"""Migrate the published HMCL starter (1.3.7–1.5.0), never an installed game or user save."""
+"""Migrate the published HMCL starter (1.3.7–1.5.1), never an installed game or user save."""
 import argparse, collections, copy, gzip, hashlib, io, json, os, re, tempfile, zipfile
 from pathlib import Path
 
 SOURCES = {
+    "0c6b046c9d9ebd7b91d0d06782d92f6b199add95571b7c363172afe41c405539": "1.5.1",
     "4dca31f4e2aaf87f0d58b09efba33f885d75b5989c670e07b50fa920f0b6f8de": "1.5.0",
     "b661ad47e47c2e34fa6fc53b2764a11b25823a8718bab60d9a267fbfcb1a0408": "1.4.0",
     "2fffa50a83ac1326b92910d7be018d0991a90901d634cfd2efffb1d9be4f3996": "1.3.10",
@@ -11,7 +12,7 @@ SOURCES = {
     "44ec4500df66f1386e7e08590e6b3c1b5c933ef2a50a235bd08db61bfe4194fe": "1.3.9",
 }
 SOURCE = "7afee7541b85825af8006684f5af9924cf27c3176808e51857c60152bc229440"
-TARGET = "1.5.1"
+TARGET = "1.6.0"
 SHADER = "minecraft/shaderpacks/Dragonhold_AmberTide_1.20.1.zip"
 PROPS = "shaders/shaders.properties"
 MANIFEST = "SHA256SUMS.txt"
@@ -20,7 +21,7 @@ OUTPUT = "Dragonhold-Kingdoms-" + TARGET + "-MC1.20.1-HMCL.zip"
 BOOL = {"SHADOW":2,"SH_SKYLIGHT":1,"TAAU":3,"BLOOM":42,
         "DOF":3,"MOTION_BLUR":3,"FXAA":3,"COLORED_LIGHTS":7}
 TITLES = {"1.3.7":"自由拓境与王国财政", "1.3.8":"长局民生与边境勘址修复",
-          "1.3.9":"状态码双语守护与门禁加固", "1.3.10":"冰火兼容与生成期热修复", "1.4.0":"七国市集与行商", "1.5.0":"王旗与龙骑", "1.5.1":"初入王国"}
+          "1.3.9":"状态码双语守护与门禁加固", "1.3.10":"冰火兼容与生成期热修复", "1.4.0":"七国市集与行商", "1.5.0":"王旗与龙骑", "1.5.1":"初入王国", "1.6.0":"治国有道"}
 RULE = re.compile(r"^([ \t]*program\.[\w./-]+\.enabled[ \t]*=[ \t]*)([A-Z][A-Z_0-9]*)[ \t]*$")
 
 def digest(data):
@@ -95,12 +96,14 @@ def checked(z):
             raise ValueError("HMCL checksum mismatch: "+name)
     return listed
 
-WORLD = "minecraft/saves/Northwind_Seven_151/"
+WORLD = "minecraft/saves/Northwind_Seven_160/"
+FIRST_WORLD = "minecraft/saves/Northwind_Seven_151/"
 CROWN_WORLD = "minecraft/saves/Northwind_Seven_150/"
 MARKET_WORLD = "minecraft/saves/Northwind_Seven_140/"
 BASE_WORLD = "minecraft/saves/Northwind_Seven_137/"
 LAYOUT = "data/dragonkingdoms_continent/plan.dat"
-TITLE = "龙冠堡 · 初入王国 " + TARGET
+MARKET_STARTERS = {"1.4.0":MARKET_WORLD, "1.5.0":CROWN_WORLD, "1.5.1":FIRST_WORLD}
+TITLE = "龙冠堡 · " + TITLES[TARGET] + " " + TARGET
 OLD_WYVERNS = "minecraft/mods/TriuneWyverns-MC-2.0.0-forge-1.20.1.jar"
 WYVERNS = "minecraft/mods/TriuneWyverns-MC-2.1.0-forge-1.20.1.jar"
 DELIGHT = "minecraft/mods/FarmersDelight-1.20.1-1.3.4.jar"
@@ -117,7 +120,7 @@ def starter(src, world, rel):
     raw = gzip.decompress(src.read(world + rel))
     root = nbt.File.parse(io.BytesIO(raw))
     if rel == "level.dat":
-        expected = {CROWN_WORLD:"龙冠堡 · 王旗与龙骑 1.5.0", MARKET_WORLD:"龙冠堡 · 七国市集 1.4.0",
+        expected = {FIRST_WORLD:"龙冠堡 · 初入王国 1.5.1", CROWN_WORLD:"龙冠堡 · 王旗与龙骑 1.5.0", MARKET_WORLD:"龙冠堡 · 七国市集 1.4.0",
                     BASE_WORLD:"龙冠堡 · 自由拓境 1.3.7"}[world]
         if root["Data"]["LevelName"] != expected:
             raise ValueError("Unexpected starter title")
@@ -134,7 +137,7 @@ def starter(src, world, rel):
             h,t,x,_,z,_,variant = map(int,rows[i:i+7])
             if (h,t) not in pending:
                 continue
-            if variant != (2 if world in (MARKET_WORLD,CROWN_WORLD) else 1) or not int(root["Districts"]) & (1 << (3*h+t)):
+            if variant != (2 if world in MARKET_STARTERS.values() else 1) or not int(root["Districts"]) & (1 << (3*h+t)):
                 raise ValueError("Unexpected starter district")
             for a in range((x-128)//512,(x+128)//512+1):
                 for b in range((z-128)//512,(z+128)//512+1):
@@ -144,7 +147,7 @@ def starter(src, world, rel):
             pending.remove((h,t))
         if pending:
             raise ValueError("Incomplete starter map")
-        if world in (MARKET_WORLD,CROWN_WORLD):
+        if world in MARKET_STARTERS.values():
             return src.read(world + rel)  # Its 14 signed market layouts are already correct.
         root["Sites"] = rows
     else:
@@ -167,9 +170,10 @@ Dragonhold Kingdoms | Minecraft Java 1.20.1 | Forge 47.4.23
 开局选国　单人游戏中创建新的默认主世界，开启生成结构。选择国度、政体与龙蛋后登基。
 预建王城　选择「{TITLE}」。地图保留王城、原住民和 14 座市集，沿用原有王国，不会重新选国或补发龙蛋。
 新建同种子世界不会带入预建王城。预建地图为生存模式，死亡不掉落默认关闭。
-J 打开总览，图志内按 N 切换疆域，军事页按 H 查看军种，长按 V 下令。
+按 J 看要务和实收，在「交代国事」中签发托管。签工程前可查看本次用料对下一支开拓队的影响。
+按 Shift + J 打开图志，图志内按 N 切换疆域，军事页按 H 查看军种，长按 V 下令。
 图志内按 C 找附近商铺。金框标出入口，绿框标出柜台。右击店主交易，T 转交谈，K 当面交谈。M 世界地图，I 开关光影。
-1.3.x 至 1.5.0 的 1.20.1 玩家请先退出游戏，备份整个世界和原模组，再更换单个龙冠 JAR。
+升级 1.20.1 旧档请先退出游戏或停服，备份整个世界、原模组和配置，再同步更换两端的龙冠 JAR。
 请勿将预建地图覆盖到已有存档。回退时恢复整份备份。
 https://github.com/kenny245/Dragonhold-Kingdoms/releases/tag/v{TARGET}
 
@@ -178,13 +182,15 @@ Import the ZIP as a new HMCL instance. Use Java 17 and allocate 6 GiB.
 Create a default Overworld with structures enabled for coronation and a starting egg.
 Open the included castle world for its original kingdom, residents and 14 markets.
 The castle map and existing saves skip coronation and receive no new starter items.
-J opens court. Press N in the atlas, H in Military or hold V for orders.
+Press J to review deliveries, delegate public works and check how a project affects your next expedition.
+Shift + J opens the atlas. Press N in the atlas, H in Military or hold V for orders.
 C in the atlas finds a nearby counter. K starts a conversation. M opens the map and I toggles shaders.
-Back up the entire world, mods and configuration before upgrading.
+Back up the entire world, mods and configuration before upgrading. Update both sides together.
+To roll back, restore the complete backup. Do not open a new ledger in an older version.
 This player-made pack""" + tail
     text = text.replace("v"+TARGET+"-forge-1.20.1/source","v"+TARGET+"/source")
     text = text.replace("三相飞龙方块版 2.0.0","三相飞龙方块版 2.1.0")
-    if version not in ("1.4.0","1.5.0"):
+    if version not in MARKET_STARTERS:
         text = text.replace("Dragonhold Amber Tide /",
                             "https://github.com/kenny245/Triune-Wyverns/releases/tag/v2.1.0\n"
                             "Farmer's Delight / 农夫乐事 1.3.4 · vectorwing · MIT · LICENSE-FarmersDelight.txt\n"
@@ -198,9 +204,9 @@ This player-made pack""" + tail
 def run(source, jar, out, delight=None, wyverns=None):
     version = SOURCES.get(digest(source.read_bytes()))
     if version is None:
-        raise ValueError("Use a pinned public HMCL download (1.3.7 through 1.5.0), never your installed instance")
-    modern = version in ("1.4.0","1.5.0")
-    world = CROWN_WORLD if version=="1.5.0" else MARKET_WORLD if modern else BASE_WORLD
+        raise ValueError("Use a pinned public HMCL download (1.3.7 through 1.5.1), never your installed instance")
+    modern = version in MARKET_STARTERS
+    world = MARKET_STARTERS.get(version, BASE_WORLD)
     if modern:
         if delight or wyverns:
             raise ValueError("This starter already contains the signed optional components")
@@ -253,7 +259,7 @@ def run(source, jar, out, delight=None, wyverns=None):
                     doc.update(name="龙冠诸国 · "+TITLES[TARGET],version=TARGET,
                                description="Minecraft 1.20.1 · Forge 47.4.23 · Java 17 · 6 GiB\n"
                                "导入新实例。新建默认世界可选国、政体与龙蛋。预建「"+TITLE+"」沿用原有王国，保留 14 座市集。\n"
-                               "J 政务 · N 疆域 · K 交谈 · 长按 V 军令 · M 地图 · I 光影\n"
+                               "J 总览与托管 · Shift + J 图志 · C 找商铺（图志内） · K 交谈 · 长按 V 军令\n"
                                "地图模组作者 Xaero96，组件来源与许可见 Dragonhold/README.txt。")
                     b=(json.dumps(doc,ensure_ascii=False,indent=2)+"\n").encode()
                 elif n=="minecraft/Dragonhold/README.txt":

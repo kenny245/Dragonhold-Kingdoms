@@ -288,14 +288,16 @@ final class Frontier {
     // harness. Freeze the choice before any material producer is run.
     void economyWatch(long stamp){
         Provision.gates(this);
-        Provision.route(this);
-        int cleared=sim.army.cleared.size();
-        sim.advance(geo,ledger::reserved,watch.wildEnabled());
-        capitals.report();
-        if(sim.army.cleared.size()>cleared)watch.campReport();
-        ledger.harvest.land.step(this);
-        LocalEconomy.step(this,stamp);
-        Provision.route(this);
+        Warehouse.accounting(sim,()->{
+            Provision.route(this);
+            int cleared=sim.army.cleared.size();
+            sim.advance(geo,ledger::reserved,watch.wildEnabled());
+            capitals.report();
+            if(sim.army.cleared.size()>cleared)watch.campReport();
+            ledger.harvest.land.step(this);
+            LocalEconomy.step(this,stamp);
+            Provision.route(this);
+        });
     }
     public void step(){
         aerie.tick();
@@ -347,7 +349,7 @@ final class Frontier {
             reserve();
             if(sim.towns.size()!=count){
                 var start=sim.towns.get(sim.towns.size()-1);
-                if(count==0)bulletin("first");
+                if(count==0)bulletin("first",Component.keybind("key.dragonkingdoms.atlas"));
                 else if(start.builder==0)bulletin("march",start.name);
             }
             if(last<1&&sim.claimed>0)bulletin("raised");
@@ -358,6 +360,7 @@ final class Frontier {
         }
         royal.step();
         manager.tick(stamp);
+        Provision.service(this,stamp);
         if(stamp%10==0)dispatchMail();
         if((stamp%100)==0)ledger.setDirty();
         if(world.players().isEmpty()){if(sim.steward.running)buildNext(stamp);return;}
@@ -497,7 +500,7 @@ final class Frontier {
         dirty=false;
     }
     void send(ServerPlayer p){Chronicle.send(p,this);}
-    void remove(UUID uuid){synced.remove(uuid);royal.remove(uuid);military.remove(uuid);deposits.leave(uuid);}
+    void remove(UUID uuid){synced.remove(uuid);royal.remove(uuid);military.remove(uuid);buildings.desk.leave(uuid);deposits.leave(uuid);}
     boolean obsolete(Human unit){
         return sim.dead(unit.house())||!unit.sortie&&unit.slot>=0&&unit.slot<1000&&
             (!field.detached(unit.slot)&&sim.ownerOf(unit.slot/20)!=unit.house()||capitals.defeated(unit.house(),unit.slot)||

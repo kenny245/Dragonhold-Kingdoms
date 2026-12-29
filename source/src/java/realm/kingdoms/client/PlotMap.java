@@ -58,7 +58,7 @@ final class PlotMap {
      * server pathfinding heightmaps are not a reliable client data source. */
     private static int surface(int x,int z){
         var mc=Minecraft.getInstance();var world=mc.level;
-        if(world==null||!world.hasChunkAt(new BlockPos(x,0,z)))return MISSING;
+        if(world==null||!GateSurvey.loaded(world,new BlockPos(x,0,z)))return MISSING;
         int y=world.getHeight(Heightmap.Types.WORLD_SURFACE,x,z)-1;
         // A custom generator may have sent a partial or empty heightmap.
         // Only examine the loaded column around the viewer in this case.

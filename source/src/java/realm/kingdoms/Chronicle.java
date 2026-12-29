@@ -12,7 +12,7 @@ import net.minecraftforge.network.simple.SimpleChannel;
  * Requests carry the displayed decision, never an issuer or a balance. */
 public final class Chronicle {
     private static final SimpleChannel BUS=NetworkRegistry.newSimpleChannel(
-            ResourceLocation.tryParse(Kingdoms.ID+":frontier"),()->"23","23"::equals,"23"::equals);
+            ResourceLocation.tryParse(Kingdoms.ID+":frontier"),()->"24","24"::equals,"24"::equals);
     // Mail is connection-scoped. Do not clear it when the atlas unloads in another dimension.
     public static final CourtPost.Inbox mail=new CourtPost.Inbox();
     public static volatile Expanse current;
@@ -28,7 +28,10 @@ public final class Chronicle {
             // internal work queue are never displayed.
             if(f.getDeclaringClass()==Outworks.Yard.class)return f.getName().equals("signature");
             if(f.getDeclaringClass()==Convoys.Lane.class&&(f.getName().equals("health")||f.getName().equals("need")))return true;
-            if(f.getDeclaringClass()==Stewardship.class)return f.getName().equals("issuer")||f.getName().equals("absent");
+            if(f.getDeclaringClass()==Stewardship.class)return switch(f.getName()){
+                    case "issuer","absent","rebuild","holdTurn","holdCooldown","holdParcel","holdWood","holdStone"->true;
+                    default->false;
+                };
             if(f.getDeclaringClass()==Expanse.class&&(f.getName().equals("annals")||f.getName().equals("army")))return true;
             if(f.getDeclaringClass()==Expanse.LocalLoad.class&&Set.of("cargo","carrier","replant").contains(f.getName()))return true;
             if(f.getDeclaringClass()==Expanse.Town.class&&f.getName().equals("work"))return true;
@@ -103,11 +106,16 @@ public final class Chronicle {
         },Optional.of(NetworkDirection.PLAY_TO_SERVER));
         BUS.registerMessage(3,Delegation.class,(p,buf)->{
             buf.writeInt(p.revision);buf.writeByte(p.mode);buf.writeByte(p.scope);buf.writeInt(p.mask);buf.writeInt(p.budget);
-        },buf->new Delegation(buf.readInt(),buf.readUnsignedByte(),buf.readUnsignedByte(),buf.readInt(),buf.readInt()),(p,ctx)->{
+            buf.writeByte(p.goal).writeInt(p.rebuild).writeLong(p.seal);
+        },buf->{
+            if(buf.readableBytes()!=27)throw new IllegalArgumentException("Invalid mandate");
+            return new Delegation(buf.readInt(),buf.readUnsignedByte(),buf.readUnsignedByte(),buf.readInt(),
+                buf.readInt(),buf.readUnsignedByte(),buf.readInt(),buf.readLong());
+        },(p,ctx)->{
             var net=ctx.get();var sender=net.getSender();
             if(sender!=null)net.enqueueWork(()->{
                 Frontier f=Watch.border(sender.serverLevel());
-                if(f!=null)f.manager.configure(sender,p.revision,p.mode,p.scope,p.mask,p.budget);
+                if(f!=null&&net.getNetworkManager().isConnected())f.manager.configure(sender,p.revision,p.mode,p.scope,p.mask,p.budget,p.goal,p.rebuild,p.seal);
             });
             net.setPacketHandled(true);
         },Optional.of(NetworkDirection.PLAY_TO_SERVER));
@@ -192,7 +200,7 @@ public final class Chronicle {
     }
     private static final Gson PUBLIC=VIEW.newBuilder().addSerializationExclusionStrategy(new ExclusionStrategy(){
         @Override public boolean shouldSkipClass(Class<?> type){return type==Fiscal.class;}
-        @Override public boolean shouldSkipField(FieldAttributes f){return f.getDeclaredClass()==Fiscal.class;}
+        @Override public boolean shouldSkipField(FieldAttributes f){return f.getDeclaredClass()==Fiscal.class||f.getDeclaringClass()==Stewardship.class;}
     }).create();
     static byte[] view(Expanse sim){return VIEW.toJson(sim).getBytes(StandardCharsets.UTF_8);}
     record Snapshot(boolean grant,Expanse.Launch launch,byte[] data){}
@@ -207,9 +215,17 @@ public final class Chronicle {
         for(int offset=0;offset<snapshot.data.length;offset+=AtlasFrames.FRAME)
             BUS.send(recipient,Report.frame(snapshot.grant,snapshot.launch,snapshot.data,offset));
     }
-    private record Delegation(int revision,int mode,int scope,int mask,int budget){}
-    public static void delegate(int revision,int mode,int scope,int mask,int budget){
-        if(owner&&current!=null)BUS.sendToServer(new Delegation(revision,mode,scope,mask,budget));
+    private record Delegation(int revision,int mode,int scope,int mask,int budget,int goal,int rebuild,long seal){
+        Delegation{
+            if(revision<0||goal<0||goal>Stewardship.EXPAND||rebuild<0||rebuild>1_000_000)
+                throw new IllegalArgumentException("Invalid mandate");
+        }
+    }
+    public static void delegate(int revision,int mode,int scope,int mask,int budget,int goal){
+        if(owner&&current!=null)BUS.sendToServer(new Delegation(revision,mode,scope,mask,budget,goal,0,current.authoritySeal(0)));
+    }
+    public static void rebuild(int revision,int order,long authority){
+        if(owner&&current!=null&&order>0)BUS.sendToServer(new Delegation(revision,0,0,0,0,0,order,authority));
     }
     public static void seal(boolean value){if(owner&&current!=null)BUS.sendToServer(new Permit(value));}
     public static void issue(Decree order){if(owner&&current!=null)BUS.sendToServer(order);}

@@ -79,10 +79,35 @@ public final class Fiscal {
     public int free(Expanse m,Realm r,int job){
         return Math.max(0,r.amount(job)-floor(job)-pending(m,r,job,null));
     }
+    public record Need(int grain,int wood,int stone){
+        public static final Need ZERO=new Need(0,0,0);
+        public Need{
+            if(grain<0||wood<0||stone<0)throw new IllegalArgumentException("Negative shortfall");
+        }
+        public boolean met(){return grain==0&&wood==0&&stone==0;}
+    }
+    public record Impact(Need reserve,Need before,Need after,boolean stressed){
+        public static final Impact EMPTY=new Impact(Need.ZERO,Need.ZERO,Need.ZERO,false);
+        public boolean canStartBefore(){return !stressed&&before.met();}
+        public boolean canStartAfter(){return !stressed&&after.met();}
+        public boolean conflict(){return canStartBefore()&&!canStartAfter();}
+    }
+    private int margin(Expanse m,Realm r,int item){
+        // The balance has already excluded bound materials. Prepaid ranks are
+        // excluded by pending(). Do not subtract either obligation twice.
+        return r.amount(item)-floor(item)-pending(m,r,item,null)-
+            r.costAt(1,item)-Expanse.price(2,item)-Expanse.price(3,item);
+    }
+    public Impact assess(Expanse m,Realm r,int grain,int wood,int stone){
+        int a=margin(m,r,1),b=margin(m,r,2),c=margin(m,r,3);
+        var reserve=new Need(Math.max(0,food-r.grain),Math.max(0,timber-r.wood),Math.max(0,rock-r.stone));
+        return new Impact(reserve,new Need(Math.max(0,-a),Math.max(0,-b),Math.max(0,-c)),
+            new Need(Math.max(0,grain-a),Math.max(0,wood-b),Math.max(0,stone-c)),stressed());
+    }
     public boolean canStart(Expanse m,Realm r){
         if(stressed())return false;
         for(int job=1;job<=3;job++)
-            if(free(m,r,job)<r.costAt(1,job)+Expanse.price(2,job)+Expanse.price(3,job))return false;
+            if(margin(m,r,job)<0)return false;
         return true;
     }
     boolean optional(Expanse m,Realm r,int grain,int wood,int stone){

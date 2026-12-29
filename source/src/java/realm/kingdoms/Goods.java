@@ -96,6 +96,13 @@ public final class Goods {
         CURRENT=List.copyOf(current);
     }
     static Collection<Line> lines(int origin){return CURRENT.get(origin);}
+    static Line retail(int origin,String item){
+        var regular=get(origin,"buy_"+item);
+        if(regular!=null)return regular;
+        // Regional samples, masterworks, charts and bindings have their own IDs.
+        for(var line:lines(origin))if(line.kind==Kind.BUY&&line.item.equals(item))return line;
+        return null;
+    }
     static Collection<Line> lines(int origin,Predicate<String> stillOpen){
         var result=new ArrayList<Line>();
         for(var line:lines(origin)){

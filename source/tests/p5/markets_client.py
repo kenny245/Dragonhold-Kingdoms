@@ -36,8 +36,11 @@ def first_pack(starter,desk,snapshot):
     import uuid
     sys.path.insert(0,str(ROOT/'tools'))
     import package_hmcl as pkg
-    if hashlib.sha256(starter.read_bytes()).hexdigest()!='4dca31f4e2aaf87f0d58b09efba33f885d75b5989c670e07b50fa920f0b6f8de':
-        raise ValueError('Expected the public 1.5.0 HMCL starter')
+    old = '4dca31f4e2aaf87f0d58b09efba33f885d75b5989c670e07b50fa920f0b6f8de'
+    with starter.open('rb') as stream:
+        digest = hashlib.file_digest(stream,'sha256').hexdigest()
+    if digest not in (old,'0c6b046c9d9ebd7b91d0d06782d92f6b199add95571b7c363172afe41c405539'):
+        raise ValueError('Expected the public 1.5.0 or 1.5.1 HMCL starter')
     with zipfile.ZipFile(starter) as pack:
         for key in pack.namelist():
             if not key.startswith(('minecraft/mods/','minecraft/config/','minecraft/shaderpacks/')) or key.endswith('/'):
@@ -47,7 +50,7 @@ def first_pack(starter,desk,snapshot):
             if not out.resolve().is_relative_to(desk) or out.exists():raise ValueError('Ambiguous entry')
             out.parent.mkdir(exist_ok=True,parents=True)
             data=pack.read(key)
-            out.write_bytes(pkg.replace_shader(data) if key==pkg.SHADER else data)
+            out.write_bytes(pkg.replace_shader(data) if digest==old and key==pkg.SHADER else data)
     if not snapshot:return '00000000000040008000000000000151'
     import nbtlib
     snapshot=snapshot.resolve(strict=True)
@@ -64,7 +67,11 @@ def first_pack(starter,desk,snapshot):
     return uuid.UUID(bytes=b''.join(int(n).to_bytes(4,'big',signed=True) for n in raw)).hex
 
 def run(delight,lang,tour=False,hmcl=None,founding=False,ice=False,dominion=False,siege=False,
-        first=None,seed=None,snapshot=None,radius=32,interrupt=False,place_egg=False):
+        first=None,seed=None,snapshot=None,radius=32,interrupt=False,place_egg=False,
+        reference=None,measure=False,seat=5,tour_court=False,diagnose=False,steady=False,walk_to=None,remap_keys=False):
+    original = reference or CACHE/q.JAR
+    if reference and hashlib.sha256(reference.read_bytes()).hexdigest()!='92b0c04472aff1270c9413a743eed1ec768b5126cebad88da06057a5c2ee24b9':
+        raise ValueError('Expected the official 1.5.1 reference JAR')
     home=CACHE/'market-visits';home.mkdir(parents=True,exist_ok=True)
     desk=Path(tempfile.mkdtemp(prefix='pack-' if hmcl else 'delight-' if delight else 'plain-',dir=home)).resolve()
     assert desk.parent==home.resolve()
@@ -81,14 +88,14 @@ def run(delight,lang,tour=False,hmcl=None,founding=False,ice=False,dominion=Fals
         q.compile_to([source],d/'classes',[dev,*q.setup()])
         q.pack(d/'classes',d/'visit-dev.jar')
         q.remap(d/'visit-dev.jar',d/'visit.jar','named','srg',CACHE/'forge.jar',CACHE/'official.jar',dev)
-        jar=mods/q.JAR
-        shutil.copyfile(CACHE/q.JAR,jar)
+        jar=mods/original.name
+        shutil.copyfile(original,jar)
         with zipfile.ZipFile(jar,'a') as z,zipfile.ZipFile(d/'visit.jar') as probe:
             for name in probe.namelist():
                 assert name.startswith('realm/kingdoms/client/FirstVisit' if first else 'realm/kingdoms/MarketVisit') and name not in z.namelist()
                 q.put(z,name,probe.read(name))
-        with zipfile.ZipFile(jar) as z,zipfile.ZipFile(CACHE/q.JAR) as original:
-            assert all(z.read(n)==original.read(n) for n in original.namelist())
+        with zipfile.ZipFile(jar) as z,zipfile.ZipFile(original) as source_jar:
+            assert all(z.read(n)==source_jar.read(n) for n in source_jar.namelist())
     offline='00000000000040008000000000000140'
     if first:
         offline=first_pack(first,desk,snapshot)
@@ -125,6 +132,17 @@ def run(delight,lang,tour=False,hmcl=None,founding=False,ice=False,dominion=Fals
     if first:
         args.remove('-XX:ActiveProcessorCount=3')
         args.extend(['-Ddk.seed='+str(seed or 0),'-Ddk.radius='+str(radius)])
+        args.append('-Ddk.seat='+str(seat))
+        if reference:args.append('-Ddk.reference=true')
+        if measure:args.append('-Ddk.measure=true')
+        if steady:args.append('-Ddk.steady=true')
+        if remap_keys:args.append('-Ddk.keys=true')
+        if diagnose:args.extend(['-Ddk.timings=true','-Xlog:gc,safepoint:file=events.log:uptimemillis,tags'])
+        if tour_court:args.append('-Ddk.court=true')
+        if walk_to:
+            import re
+            assert re.fullmatch(r'-?\d+,-?\d+,-?\d+(;-?\d+,-?\d+,-?\d+){1,63}',walk_to)
+            args.append('-Ddk.walkTo='+walk_to)
         if snapshot:args.append('-Ddk.copy=true')
         if interrupt:args.append('-Ddk.interrupt=true')
         if place_egg:args.append('-Ddk.placeEgg=true')
@@ -159,7 +177,7 @@ def run(delight,lang,tour=False,hmcl=None,founding=False,ice=False,dominion=Fals
     os.environ.pop('JAVA_TOOL_OPTIONS',None)
     java=q.J17.with_name('javaw.exe')
     assert java.is_file()
-    print('Candidate SHA-256',hashlib.sha256((CACHE/q.JAR).read_bytes()).hexdigest(),flush=True)
+    print('Reference SHA-256' if reference else 'Candidate SHA-256',hashlib.sha256(original.read_bytes()).hexdigest(),flush=True)
     code=isolated(java,['@client.args'],desk,timeout_ms=1200000 if tour else 720000)
     log=(desk/'client.log').read_text('utf8',errors='replace').splitlines()
     print('Exit',code,desk,flush=True)
@@ -180,13 +198,31 @@ if __name__=='__main__':
     parser.add_argument('--dominion',action='store_true',help='Survey, sign and construct a camp in a new 1.5 world')
     parser.add_argument('--founding',action='store_true',help='Choose Goldgrain, check a replay and reload the new charter')
     parser.add_argument('--ice',action='store_true',help='Include the isolated installation’s Ice and Fire and Citadel')
-    mode.add_argument('--first-pack',type=Path,help='New ruler/first trade, with dependencies from the 1.5.0 pack')
+    mode.add_argument('--first-pack',type=Path,help='New ruler/first trade, with dependencies from a pinned 1.5.0 or 1.5.1 pack')
     parser.add_argument('--seed',type=int,help='New survival map seed')
     parser.add_argument('--snapshot',type=Path,help='Read-only input. Copy a closed test world to a unique private directory')
     parser.add_argument('--radius',type=int,choices=range(2,33),default=32)
     parser.add_argument('--interrupt',action='store_true',help='Exit after signature, before receipt, and resume')
     parser.add_argument('--place-egg',action='store_true',help='After checking the reload, place a fresh ice egg and verify the owner tip')
+    parser.add_argument('--reference',type=Path,help='Run the same probe against the official 1.5.1 JAR')
+    parser.add_argument('--measure',action='store_true',help='Record server tick samples for arrival, walking and a stationary court visit')
+    parser.add_argument('--seat',type=int,choices=range(8),default=5,help='Country index, zero for the wilderness')
+    parser.add_argument('--tour-court',action='store_true',help='Visit the court, civil works and delegation screens')
+    parser.add_argument('--diagnose',action='store_true',help='Write JVM collection and safepoint timings beside tick samples')
+    parser.add_argument('--steady',action='store_true',help='Wait for 200 unchanged loaded-chunk counts before the measured stationary visit')
+    parser.add_argument('--walk-to',help='New test world only. Walk a surveyed route x,y,z;x,y,z and point at the last lot')
+    parser.add_argument('--remap-keys',action='store_true',help='Exercise the HUD and court after rebinding the three configurable keys in the private instance')
     args=parser.parse_args()
+    if args.remap_keys and (not args.tour_court or args.reference or args.snapshot):
+        parser.error('Rebinding requires a new candidate world and a court tour')
+    if args.walk_to and (args.seed is None or args.reference or args.measure or args.tour_court or args.snapshot):
+        parser.error('--walk-to requires a separate new world without other tours')
+    if args.steady and not args.measure:parser.error('--steady requires --measure')
+    if args.diagnose and not args.measure:parser.error('--diagnose requires --measure')
+    if (args.reference or args.measure or args.seat!=5 or args.tour_court) and not args.first_pack:
+        parser.error('Court and comparison runs require the pinned pack')
+    if args.reference and args.tour_court:
+        parser.error('Only the new court has these controls')
     if (args.interrupt or args.place_egg) and not (args.first_pack and args.seed is not None):
         parser.error('Interruption and egg placement require a new world')
     if args.first_pack:
@@ -194,4 +230,4 @@ if __name__=='__main__':
             parser.error('--first-pack needs either --seed or --snapshot, without other test modes')
     elif args.snapshot or args.seed is not None:
         parser.error('Use --first-pack with --seed or --snapshot')
-    run(args.delight,args.lang,args.tour,args.hmcl,args.founding,args.ice,args.dominion,args.siege,args.first_pack,args.seed,args.snapshot,args.radius,args.interrupt,args.place_egg)
+    run(args.delight,args.lang,args.tour,args.hmcl,args.founding,args.ice,args.dominion,args.siege,args.first_pack,args.seed,args.snapshot,args.radius,args.interrupt,args.place_egg,args.reference,args.measure,args.seat,args.tour_court,args.diagnose,args.steady,args.walk_to,args.remap_keys)

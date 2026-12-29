@@ -4,6 +4,9 @@ import static realm.kingdoms.Warehouse.*;
 
 final class LocalEconomy {
     static Cooperative.Capacity capacity(Frontier f,int site,Expanse.Stores store,Expanse.Town t){
+        return capacity(f,site,store,t,true);
+    }
+    static Cooperative.Capacity capacity(Frontier f,int site,Expanse.Stores store,Expanse.Town t,boolean survey){
         int farms=0,mills=0,forests=0,mines=0;
         boolean dock=false,localMill=false;
         int origin=site>=0&&site<24?f.sim.original(site/3):-1;
@@ -37,7 +40,8 @@ final class LocalEconomy {
                 if(farm.working(0)||farm.working(1))farms=site%3==0?3:1;
                 if(farm.working(2))mills=2;
             }
-            if((dock||occupied)&&f.ledger.harvest.fields.cultivated(f,site))farms++;
+            var fields=f.ledger.harvest.fields;
+            if((dock||occupied)&&(survey?fields.cultivated(f,site):fields.hasCrops(f,site)))farms++;
             if(farms>0&&(occupied?localMill:!facilities.mills.isEmpty()))mills=Math.max(mills,1);
         }
         for(var o:f.buildings.book.orders)if(o.district(f.sim)==site&&o.phase==Works.Phase.OPEN&&!o.tampered){

@@ -105,6 +105,7 @@ public final class Almanac extends AtlasCanvas {
         streets=active(site);
         if(streets==null)streets=StreetMap.open(site);
         if(streets==null)return false;
+        observeGates();
         view=AtlasView.district(site);
         plate=art(streets.texture);
         var tracked=tracked(site);
@@ -131,6 +132,21 @@ public final class Almanac extends AtlasCanvas {
         return tr("visit");
     }
     private void note(String message){notice=message;remaining=font!=null&&font.width(message)>PW-6?120:65;}
+    private void observeGates(){
+        var mc=Minecraft.getInstance();
+        if(streets!=null&&mc.level!=null&&mc.player!=null)streets.exits.refresh(mc.level,mc.player.tickCount,streets.stops);
+    }
+    private String exitTip(Stop gate){
+        var reading=streets.exits.get(gate);
+        var shore=reading.shore();
+        return tr(reading.key())+(shore==null?"":" · "+tr("gate.land",shore.getX(),shore.getZ()));
+    }
+    private String advice(Stop gate){
+        var front=streets.stops.get(0);
+        if(!streets.exits.get(gate).dry())return stop(site,gate)+" · "+tr(streets.exits.get(gate).key());
+        return tr(streets.exits.get(front).front()==GateSurvey.State.WATER_FRONT&&
+            streets.exits.get(gate).dry()&&!gate.equals(front)?"gate.detour":"return.via",stop(site,gate));
+    }
     @Override public void tick(){
         if(remaining>0)remaining--;
         var latest=Gazette.client;
@@ -144,6 +160,7 @@ public final class Almanac extends AtlasCanvas {
             site=issue.find(house*3+(old==null?0:old.type()));
             if(streets!=null&&(!Objects.equals(site,old)||!available()))mainland();
         }
+        observeGates();
         if(showTour&&touring()&&active(site)==streets){
             var next=tracked(site);
             if(next!=null&&!preview.stop.equals(next)){
@@ -186,7 +203,7 @@ public final class Almanac extends AtlasCanvas {
         if(streets==null)return;
         var gate=returnGate(streets,player());
         select(streets.stops.indexOf(gate));
-        follow(streets,List.of(gate));turn();
+        follow(streets,List.of(gate));note(advice(gate)+" · "+exitTip(gate));turn();
     }
     private void circuit(){
         if(streets==null)return;
@@ -467,7 +484,8 @@ public final class Almanac extends AtlasCanvas {
             area(PANEL,38,184,32,tr("lore."+house),null);
         }else{
             var gate=returnGate(streets,player());
-            text(g,tr(entered(site)?"entry":"return.via",stop(site,gate)),305,59,149,OakTheme.INK_SOFT);
+            text(g,advice(gate),305,59,149,OakTheme.INK_SOFT);
+            area(305,56,151,12,advice(gate)+"\n"+exitTip(gate),null);
             right(g,(page()+1)+" / "+pages(),RIGHT-2,59,40,OakTheme.INK_MUTE);
         }
     }
@@ -550,7 +568,7 @@ public final class Almanac extends AtlasCanvas {
     }
     private String stopDetail(Stop p){
         return stop(site,p)+"  /  "+district(p)+"   "+bearing(p.feet())+"\n"+coordinates(p.feet())+
-            (p.kind().equals("shop")?"\n"+AtlasRoutes.status(site,p):"");
+            (p.entrance()?"\n"+exitTip(p):p.counter()?"\n"+AtlasRoutes.status(site,p)+ShopTrail.shelves(site,p):"");
     }
     private void local(GuiGraphics g,int hover){
         int first=page()*ROWS;
@@ -558,7 +576,7 @@ public final class Almanac extends AtlasCanvas {
             int j=i;
             var p=streets.stops.get(i);
             var entry=ShopTrail.entry(site,p);
-            row(g,74+17*(i-first),16,""+(i-first+1),stop(site,p),entry==null?bearing(p.feet()):tr(entry.key()),
+            row(g,74+17*(i-first),16,""+(i-first+1),stop(site,p),p.entrance()?tr(streets.exits.get(p).key()):entry==null?bearing(p.feet()):tr(entry.available()?entry.stock().key():entry.key()),
                 p.entrance(),i==selected||i==hover,p.equals(tracked(site)),stopDetail(p),()->navigate(j));
         }
         rule(g,196);

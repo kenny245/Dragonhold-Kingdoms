@@ -15,6 +15,9 @@ public final class StoresChecks {
         assignments();
         succession();
         autoRouting();
+        netReceipts();
+        exactWithdrawal();
+        lockedMovement();
         var s=new Expanse.Stores();
         check(s.accept(1,12,"seed")==12&&s.accept(2,20,"seed")==20&&s.accept(3,16,"seed")==16);
         check(s.reserve("east",8,8,1)&&s.reserve("east",8,8,1));
@@ -218,6 +221,88 @@ public final class StoresChecks {
     }
     private static long packPos(int x,int y,int z){
         return ((long)x&0x3ffffffL)<<38|((long)z&0x3ffffffL)<<12|(y&0xfffL);
+    }
+    private static void lockedMovement(){
+        var m=new Expanse();var r=m.realms[0];r.grain=180;r.wood=r.stone=0;
+        var main=r.warehouse.add(0,71L);var second=r.warehouse.add(0,72L);
+        second.bins[Warehouse.BREAD]=60;
+        check(r.reserve("locked",30,0,0)&&r.bind("locked",main));
+        r.warehouse.protect(r,main,1);
+        check(r.grain==60&&r.valid()&&main.raw(Warehouse.BREAD)==120);
+        var t=new Expanse.Town(0,false);
+        t.id=1;t.stage=t.made=2;t.residents=8;t.surveyed=true;t.x=750;m.towns.add(t);
+        t.local.warehouse.add(Justice.FRONTIER+1,packPos(t.x,70,0));
+        Warehouse.accounting(m,()->{
+            check(Warehouse.routeKingdom(m,pos->pos==main.at));
+            check(r.grain==40&&t.local.grain==20&&r.valid()&&main.raw(Warehouse.BREAD)==120);
+            Manors.remit(m,t);
+            check(r.grain==60&&t.local.grain==0&&!r.issue(61,0,0,"overdraft"));
+            Warehouse.routeKingdom(m,pos->pos==main.at);
+        });
+        check(r.valid()&&r.grain==40&&main.raw(Warehouse.BREAD)==120&&r.bound(main.at,Warehouse.BREAD)==30&&
+            r.physical(Warehouse.BREAD)+t.local.physical(Warehouse.BREAD)==180);
+        System.out.println("Frozen primary + open branch: exact transfer, escrow and paid order remain separate PASS");
+    }
+    private static void exactWithdrawal(){
+        // The journal checks spend <= physical count before a forced
+        // withdrawal. Cancel only enough eligible pledges to take it in full.
+        int samples=0;
+        for(int kind=1;kind<=3;kind++)for(int bound=0;bound<=40;bound+=5)
+            for(int loose=0;loose<=40-bound;loose+=5)for(int spend:new int[]{1,20,30,40}){
+                var owner=new Expanse.Stores();var stock=owner.warehouse;
+                var here=stock.add(0,73);var other=stock.add(0,75);
+                check(stock.put(owner,here,kind,40,"opening")==40&&stock.put(owner,other,kind,5,"remote")==5);
+                for(String ticket:new String[]{"remote","bound","loose"}){
+                    int n=ticket.equals("remote")?5:ticket.equals("bound")?bound:loose;
+                    if(n==0)continue;
+                    check(owner.reserve(ticket,kind==1?n:0,kind==2?n:0,kind==3?n:0));
+                    if(!ticket.equals("loose"))check(owner.bind(ticket,ticket.equals("bound")?here:other));
+                }
+                check(stock.take(owner,here,kind,spend,"public debit",true)==spend&&stock.at(owner,here,kind)==40-spend);
+                check(stock.at(owner,other,kind)==5&&owner.bound(other.at,kind)==5&&owner.valid());
+                samples++;
+            }
+        System.out.println("Exact debit and untouched remote pledges PASS "+samples);
+    }
+    private static void netReceipts(){
+        var sim=new Expanse();var r=sim.realms[0];
+        r.grain=r.wood=r.stone=180;r.warehouse.add(0,packPos(0,71,0));
+        for(int i=1;i<=14;i++){
+            var t=new Expanse.Town(0,false);
+            t.id=i;t.name="Town "+i;t.stage=t.made=2;t.residents=8;t.surveyed=true;t.x=800*i;
+            t.local.warehouse.add(Justice.FRONTIER+i,packPos(t.x,71,0));sim.towns.add(t);
+        }
+        Warehouse.routeKingdom(sim,p->false);
+        var nodes=Warehouse.kingdomNodes(sim);
+        long[] initial=nodes.stream().mapToLong(Expanse.Stores::revision).toArray();
+        for(int turn=1;turn<=120;turn++){
+            sim.turn=turn;
+            Warehouse.accounting(sim,()->{
+                Warehouse.routeKingdom(sim,p->false);
+                r.fiscal.close(sim.turn);
+                for(var t:sim.towns)Manors.remit(sim,t);
+                check(r.grain==180&&r.wood==180&&r.stone==180);
+                Warehouse.routeKingdom(sim,p->false);
+            });
+            for(int item=1;item<=3;item++){
+                int total=0;
+                for(int i=0;i<nodes.size();i++){
+                    var store=nodes.get(i);
+                    check(store.valid()&&store.revision()==initial[i]);
+                    total+=store.physical(item);
+                }
+                long opening=turn<Expanse.DAY||turn>=6*Expanse.DAY?0:r.amount(item)-180;
+                check(total==180&&r.fiscal.net(item)==opening);
+            }
+        }
+        var town=sim.town(1);int wood=town.local.wood;
+        Warehouse.accounting(sim,()->{
+            check(town.local.issue(0,wood,0,"real construction"));
+            Warehouse.routeKingdom(sim,p->false);
+        });
+        check(r.revision()>initial[0]&&town.local.revision()>initial[1]+1);
+        check(nodes.stream().mapToInt(s->s.physical(Warehouse.WOOD)).sum()==180-wood);
+        System.out.println("14 towns and 120 watches: no duplicate transfer receipts, real work and net moves retained");
     }
     private static void autoRouting(){
         var sim=new Expanse();

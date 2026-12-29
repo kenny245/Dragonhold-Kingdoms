@@ -122,8 +122,25 @@ final class Streets {
         if(stroll&&(salt&3)!=0)aim=plaza(w,h,salt);
         if(aim==null)aim=origin;
         double distance=Math.sqrt(origin.distSqr(aim));
+        if(!stroll&&distance>23&&h.person!=null&&h.person.sentUntil>now&&h.person.assigned==aim.asLong()){
+            // Give the vanilla navigator the real destination. A straight
+            // 21-block projection from an upstairs room can end in mid-air.
+            // Its bounded search may return a partial, walkable leg.
+            var nav=h.getNavigation();
+            int range=Watch.loaded(w.world,origin,72)?64:32;
+            if(h.day.haul==null||!h.day.haul.destination.equals(aim))h.day.haul=new HaulPath(w.world,origin,aim);
+            var target=h.day.haul.next(origin);
+            var path=nav.createPath(target,reach,range);
+            if(path==null||path.getNodeCount()<2||path.getEndNode()==null){
+                h.day.haul.skip();return false;
+            }
+            var landing=path.getEndNode().asBlockPos();
+            if(!free(h,landing,now)||w.court.response.unsafe(landing)||!nav.moveTo(path,speed))return false;
+            return reserve(h,landing,now);
+        }
         if(distance>23)aim=BlockPos.containing(origin.getX()+(aim.getX()-origin.getX())*21/distance,
             origin.getY(),origin.getZ()+(aim.getZ()-origin.getZ())*21/distance);
+        BlockPos failed=null;
         for(int i=0;i<12;i++){
             double angle=(salt%113+i*2.4);
             int r=stroll?i%7+4:Math.min(reach,(i+3)/4);
@@ -137,12 +154,20 @@ final class Streets {
             var occupied=seats.get(point);
             if(occupied!=null&&occupied.until>now&&!occupied.id.equals(h.getUUID()))continue;
             if(stroll&&(origin.distSqr(point)<9||MarketLife.door(w,point)||w.markets.stallAt(h,point)))continue;
+            if(failed!=null){
+                if(failed.equals(point))continue;
+                if(!permit(now))return false;
+            }
             if(!stroll&&reach==0){
                 // A one-block approximation can leave a stallholder outside
                 // survival reach across the counter. Walk to the marked cell.
                 var path=h.getNavigation().createPath(point,0);
                 if(path==null||!path.canReach()||!h.getNavigation().moveTo(path,speed))return false;
-            }else if(!h.getNavigation().moveTo(point.getX()+.5,point.getY(),point.getZ()+.5,speed))return false;
+            }else if(!h.getNavigation().moveTo(point.getX()+.5,point.getY(),point.getZ()+.5,speed)){
+                // One distinct fallback, charged to the same per-tick budget.
+                if(failed!=null)return false;
+                failed=point;continue;
+            }
             return reserve(h,point,now);
         }
         return false;

@@ -30,7 +30,7 @@ public final class Works {
         OK,DENIED,STALE,UNSEEN,OUTSIDE,CONTEST,PROTECTED,PRIVATE,GROUND,WATER,SLOPE,ROAD,CROP,ANIMAL,
         DANGER,OCCUPIED,BUDGET,STOCK,DEPOT,LABOUR,ROUTE,DELIVERY,CHANGED,IN_USE,PAUSED,SURVEY,WITHDRAWN,
         SHORT,SERVICE,EXPIRED,CAPACITY,UPGRADE,SUPPLIES,PEOPLE,WAIT,PREVIOUS,NO_SITE,HELD,IN_TRANSIT,
-        CAMP_SLOPE,CAMP_WATER,CAMP_ALTITUDE,SURVEY_LIMIT,NO_SUPPLY_LINE,TOO_CLOSE,RIVAL_SEAT,UNMAPPED,PARCEL_TAKEN
+        CAMP_SLOPE,CAMP_WATER,CAMP_ALTITUDE,SURVEY_LIMIT,NO_SUPPLY_LINE,TOO_CLOSE,RIVAL_SEAT,UNMAPPED,PARCEL_TAKEN,REBUILDABLE,REBUILD_ALLOWED,SAVING,FETCHING
     }
     record Check(Reason reason,BlockPos pos){
         boolean ok(){return reason==OK;}
@@ -57,6 +57,13 @@ public final class Works {
         Phase phase=Phase.DRAFT;
         Reason why=OK;
         transient Building building;
+        transient BlockPos lastStep;
+        transient long walkingUntil;
+        Reason report(long now){
+            if(why!=ROUTE||now>=walkingUntil||paused)return why;
+            return phase==Phase.RESERVED?FETCHING:IN_TRANSIT;
+        }
+        boolean blocked(long now){return paused||why!=OK&&report(now)==why;}
         Order(){}
         Order(Draft d,int site,UUID actor,long seal,int id){
             this.id=id;this.site=site;signer=actor;this.seal=seal;
@@ -145,6 +152,7 @@ public final class Works {
         return false;
     }
     void change(Order o,Reason why,BlockPos at){
+        if(why!=ROUTE){o.lastStep=null;o.walkingUntil=0;}
         if(o.why!=why||o.block!=at.asLong()){o.why=why;o.block=at.asLong();o.revision++;}
         f.ledger.setDirty();
     }
@@ -165,7 +173,7 @@ public final class Works {
     }
     List<LivingEntity> candidates(Draft d){
         var point=d.anchor();
-        var people=new ArrayList<>(world.getEntitiesOfClass(LivingEntity.class,new AABB(point).inflate(110,36,110),
+        var people=new ArrayList<LivingEntity>(world.getEntitiesOfClass(Human.class,new AABB(point).inflate(110,36,110),
             v->available(v)&&!occupied(v.getUUID())));
         people.sort(Comparator.comparingDouble((LivingEntity v)->point.distToCenterSqr(v.position())).thenComparing(Entity::getUUID));
         return people;
@@ -282,6 +290,15 @@ public final class Works {
         if(d.kind.town())return camp(p,d,false);
         var check=plots.inspect(d,null);
         if(!check.ok())return check;
+        return quoteLocal(d);
+    }
+    // FIND has already inspected this identical draft in the current handler.
+    Check quoteLocal(Draft d){
+        if(d.kind.town()||d.cost()>d.budget)return new Check(BUDGET,d.anchor());
+        int area=plots.owner(d);if(area<0)return new Check(OUTSIDE,d.anchor());
+        if(f.deposits.stopped()||realm.warehouse.inherited)return new Check(HELD,d.anchor());
+        if(area==0)area=f.sim.capital(0);
+        if(WarAlarm.closed(f.watch,area)||f.watch.court.response.sealed(area))return new Check(DANGER,d.anchor());
         if(book.next>1_000_000||book.orders.size()>=256)return new Check(CAPACITY,d.anchor());
         if(realm.wood<d.wood()||realm.stone<d.stone())return new Check(STOCK,d.anchor());
         if(Provision.depot(world,0,d.anchor())==null)return new Check(DEPOT,d.anchor());
@@ -305,6 +322,7 @@ public final class Works {
         var depot=Provision.depot(world,0,d.anchor(),o.ticket());
         if(depot==null){realm.release(o.ticket());release(o,false);return DEPOT;}
         o.from=depot.asLong();book.next++;
+        if(local)f.manager.commissioned(site,d.kind());
         if(!local)book.orders.removeIf(old->old.phase==Phase.DRAFT&&old.signer.equals(p.getUUID()));
         book.orders.add(o);phase(o,Phase.RESERVED);
         f.sim.note(0,-1,1,null,"营建令 #"+o.id+"  "+d.anchor().toShortString());
@@ -386,7 +404,11 @@ public final class Works {
             if(!Watch.loaded(world,site,9)){change(o,UNSEEN,site);continue;}
             if(tick%20==0)world.sendParticles(ParticleTypes.WAX_ON,site.getX()+.5,site.getY()+1,site.getZ()+.5,4,.5,.5,.5,0);
             available--;o.at=tick;
-            if(f.watch.court.response.unsafe(site)||Watch.nearDragon(world,site,16)){change(o,DANGER,site);continue;}
+            int district=o.district(f.sim);
+            if(f.watch.court.response.unsafe(site)||Watch.nearDragon(world,site,16)||
+                o.delegated&&(WarAlarm.closed(f.watch,district)||f.watch.court.response.sealed(district))){
+                change(o,DANGER,site);continue;
+            }
             progress(o,tick);
         }
     }
@@ -395,8 +417,59 @@ public final class Works {
     }
     private boolean arrive(Order o,LivingEntity v,BlockPos destination){
         if(v==null||!available(v)||!Life.assign(v,destination,140)){change(o,LABOUR,destination);return false;}
-        if(!near(v,destination)){change(o,ROUTE,destination);return false;}
+        if(!near(v,destination)){
+            // A 40-tick route check also runs during a healthy journey.
+            // Count measured movement, not an outstanding path request.
+            var pos=v.blockPosition();
+            if(o.lastStep!=null&&(pos.getX()!=o.lastStep.getX()||pos.getZ()!=o.lastStep.getZ()))
+                o.walkingUntil=world.getGameTime()+80;
+            o.lastStep=pos;
+            change(o,ROUTE,destination);return false;
+        }
         return true;
+    }
+    private void returned(Order o,BlockPos at){
+        if(o.wood+o.stone>0){change(o,SHORT,at);return;}
+        release(o,false);phase(o,Phase.CANCELLED);
+    }
+    private boolean blockedDoor(long at){
+        var pos=BlockPos.of(at);
+        return !Watch.loaded(world,pos,2)||plots.gate(pos)==null;
+    }
+    private void refund(Order o,LivingEntity worker){
+        var site=o.draft().anchor();
+        if(f.deposits.stopped()){change(o,HELD,site);return;}
+        var t=o.delegated&&o.site>Justice.FRONTIER?f.sim.town(o.site-Justice.FRONTIER):null;
+        var local=t!=null&&t.occupier==0&&t.lord==0&&!t.fallen()&&!f.watch.court.stopped(t)?t.local:null;
+        if(o.from==0&&!arrive(o,worker,o.plan().stand))return;
+        // A carried batch belongs to its carrier. A lost, locked or
+        // inaccessible receiving bay can change the address, never the batch.
+        var old=BlockPos.of(o.from);
+        var a=o.from==0?null:Granary.at(f,old);
+        if(a==null||a.house()!=0||a.owner()!=realm&&(a.owner()!=local||a.bay().site!=o.site)||
+            f.deposits.held(o.from)||!a.open()||blockedDoor(o.from)||f.watch.court.response.unsafe(old)){
+            a=Provision.closest(f,realm,site,0,false,this::blockedDoor);
+            if(a==null&&local!=null)a=Provision.closest(f,local,site,0,false,this::blockedDoor);
+            if(a==null){
+                if(local!=null&&local.warehouse.bays.isEmpty()&&o.from==0){
+                    // Before the town's first depot, accept only a physical
+                    // handover at the signed worksite into its founding stores.
+                    o.wood-=local.accept(2,o.wood,o.ticket()+" 退料");
+                    o.stone-=local.accept(3,o.stone,o.ticket()+" 退料");
+                    returned(o,o.plan().stand);return;
+                }
+                var why=o.from==0?DEPOT:f.deposits.held(o.from)?HELD:!Watch.loaded(world,old,2)?UNSEEN:DEPOT;
+                change(o,why,o.from==0?site:old);return;
+            }
+            if(a.house()!=0||a.owner()!=realm&&a.bay().site!=o.site){change(o,DENIED,site);return;}
+            o.from=a.bay().at;f.changed();
+        }
+        var at=a.pos();
+        if(!arrive(o,worker,at))return;
+        if(!(worker instanceof Mob mob)||!Provision.arrived(world,mob,at)){change(o,ROUTE,at);return;}
+        o.wood-=a.store().put(a.owner(),a.bay(),2,o.wood,o.ticket()+" 退料");
+        o.stone-=a.store().put(a.owner(),a.bay(),3,o.stone,o.ticket()+" 退料");
+        returned(o,at);
     }
     private void progress(Order o,long tick){
         var d=o.draft();var plan=o.plan();var site=d.anchor();
@@ -407,31 +480,7 @@ public final class Works {
         if(o.crew.isEmpty()){change(o,LABOUR,site);return;}
         var first=worker(o.crew.get(0));
         if(o.phase==Phase.RETURNING){
-            var destination=realm.warehouse.find(o.from);
-            if(destination!=null&&destination.seized){
-                // Keep the very same carrier and refund cargo. Redirect only
-                // the return address; the old worksite need not be visited again.
-                var alternate=Provision.depot(world,0,site);
-                if(alternate==null){change(o,DEPOT,site);return;}
-                o.from=alternate.asLong();f.changed();
-            }
-            if(o.from==0){
-                if(!arrive(o,first,plan.stand))return;
-                var nearest=Provision.depot(world,0,site);o.from=nearest==null?0:nearest.asLong();
-                if(o.from==0){change(o,DEPOT,site);return;}
-            }
-            var at=BlockPos.of(o.from);
-            if(!Watch.loaded(world,at,2)){change(o,UNSEEN,at);return;}
-            var gate=plots.gate(at);
-            if(gate==null){change(o,DEPOT,at);return;}
-            if(!arrive(o,first,at))return;
-            if(!(first instanceof Mob mob)||!Provision.arrived(world,mob,at)){change(o,ROUTE,at);return;}
-            var bay=realm.warehouse.find(o.from);
-            if(bay==null||bay.closed()||!world.getBlockState(at).is(Mint.GRANARY.get())){change(o,DEPOT,at);return;}
-            o.wood-=realm.warehouse.put(realm,bay,2,o.wood,o.ticket()+" 退料");
-            o.stone-=realm.warehouse.put(realm,bay,3,o.stone,o.ticket()+" 退料");
-            if(o.wood+o.stone>0){change(o,SHORT,at);return;}
-            release(o,false);phase(o,Phase.CANCELLED);return;
+            refund(o,first);return;
         }
         if(o.phase==Phase.RESERVED){
             var check=plots.inspect(d,o);
@@ -465,7 +514,20 @@ public final class Works {
             if(o.cursor<plan.parts.size()){
                 var part=plan.parts.get(o.cursor);
                 var why=plots.place(o,part,v);
-                if(why!=OK){change(o,why,part.pos());return;}
+                if(why!=OK){
+                    // A worker can be within delivery reach while their hitbox
+                    // clips the next front step. Keep the veto and clear the cell.
+                    if(why==ANIMAL){
+                        var cell=new net.minecraft.world.phys.AABB(part.pos());
+                        if(part.pos().getY()==o.y&&(o.footings&plan.bit(part.pos()))!=0)
+                            cell=cell.expandTowards(0,-1,0);
+                        for(var member:o.crew)if(worker(member) instanceof Human h&&
+                            h.getBoundingBox().intersects(cell)&&h.person.assigned==plan.stand.asLong()&&
+                            h.getNavigation().isDone()&&!h.isSleeping())
+                            f.watch.streets.walk(f.watch,h,plan.stand,.76,0);
+                    }
+                    change(o,why,part.pos());return;
+                }
                 v.swing(InteractionHand.MAIN_HAND,true);recordPart(o,part);
             }
             if(o.cursor==plan.parts.size()){

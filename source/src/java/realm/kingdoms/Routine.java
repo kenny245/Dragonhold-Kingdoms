@@ -16,11 +16,12 @@ import static realm.kingdoms.Temper.Act.*;
 final class Routine {
     Temper.Act action=WALK, interrupted=WALK;
     BlockPos spot, danger, inn;
+    HaulPath haul;
     int trip, eating;
     long next, began, routeAt, safeAfter, askAfter, visitUntil, sleepAfter;
     UUID visitor;
     Meeting meeting;
-    long greetAt,restUntil,familyAfter,companyCheck;
+    long greetAt,restUntil,familyAfter,companyCheck,receiveAfter;
     boolean companyNear;
     // Resident-only distance hysteresis. Physics, combat, the actual entity
     // and the census epoch stay live. No NoAI flag ever enters entity NBT.
@@ -58,7 +59,7 @@ final class Routine {
     boolean light(Watch w,Human h,long now){
         if(!h.resident()||h.guard()||h.isPassenger()||h.hurtTime>0||h.isOnFire()||
             h.isInWaterOrBubble()||h.getTarget()!=null||visitor!=null&&now<visitUntil||
-            h.person.dutyUntil>now||now<safeAfter||h.person.body.startled){
+            h.person.dutyUntil>now||h.person.sentUntil>now||now<safeAfter||h.person.body.startled){
             wake(w,h,now);return false;
         }
         if(now>=checkRange){
@@ -115,10 +116,11 @@ final class Routine {
     void set(Watch w,Human h,Temper.Act nextAction,long now){
         if(action==nextAction)return;
         if(nextAction==TALK)interrupted=action;
-        if(action==WORK)Harvest.putDown(h);
+        if(action==WORK){Harvest.putDown(h);Provision.abandon(w.frontier,h);}
         stop(w,h);began=now;action=nextAction;
     }
     void alarm(Human h,BlockPos from,long until){
+        if(h.level() instanceof net.minecraft.server.level.ServerLevel w)Provision.abandon(Watch.border(w),h);
         danger=from;safeAfter=Math.max(safeAfter,until);
         next=0;visitor=null;eating=0;
         if(h.isSleeping())h.stopSleeping();
@@ -298,6 +300,7 @@ final class Routine {
                 job.step==Harvest.TAKE||job.step==Harvest.SOW||job.plant!=0);
             if(delivering)shift=true;
         }
+        if(!delivering&&!night&&w.frontier!=null&&Provision.receiveOutfarm(w.frontier,h,now))return;
         if(!delivering&&!night&&w.markets.schedule(h,now))return;
         if(!shift&&!night&&!b.sleepy&&Meeting.invite(w,h,now))return;
         var selected=choose(h,now,shift,night);

@@ -22,11 +22,16 @@ final class BuildingChecks {
     final Scenario s;
     final FrontierWorld x;
     final Human worker;
+    final net.minecraft.world.level.entity.PersistentEntitySectionManager<?> sections;
     final BlockPos depot=new BlockPos(X-12,Y,Z-9);
     Works b;
     Expanse.Realm r;
     BuildingChecks(Scenario s)throws Exception{
         this.s=s;x=new FrontierWorld(s);x.prepare(X,Z,4);x.base();x.terrain();
+        var field=Arrays.stream(net.minecraft.server.level.ServerLevel.class.getDeclaredFields()).filter(a->
+            a.getType()==net.minecraft.world.level.entity.PersistentEntitySectionManager.class).findFirst().orElseThrow();
+        field.setAccessible(true);
+        sections=(net.minecraft.world.level.entity.PersistentEntitySectionManager<?>)field.get(s.w);
         x.m.towns.clear();setup();
         worker=ParleyChecks.resident(s,1,1,9);arrive(depot.north());
         s.ok(Provision.register(s.w,0,depot),"public depot");
@@ -61,11 +66,14 @@ final class BuildingChecks {
             for(var book:CivicWire.Book.values()){
                 var q=new CivicWire.Query(++number,book,-1,0,0);
                 q.write(wire);
-                s.ok(wire.readableBytes()==14&&CivicWire.Query.read(wire).equals(q),"bounded roll query");
+                s.ok(wire.readableBytes()==16&&CivicWire.Query.read(wire).equals(q),"bounded roll query");
                 var report=CivicWire.read(s.hero,q);
                 s.ok(report!=null&&report.allowed(),"owner in civic report");
                 report.write(wire);
                 s.ok(wire.readableBytes()<=5120&&CivicWire.Page.read(wire).equals(report),"bounded roll reply");
+                if(book==CivicWire.Book.OVERVIEW)s.ok(report.summary().recent().size()<=3&&
+                    !report.summary().recent().isEmpty()&&report.summary().recent().stream().noneMatch(v->v.trading())&&
+                    report.flow().turn()==x.m.turn&&report.summary().accounts().wood()==r.wood,"verified completions, no imaginary trader");
                 if(book==CivicWire.Book.PEOPLE)s.ok(report.rows().stream().anyMatch(r->r.entity()==worker.getId()),"worker on the roll");
                 if(book==CivicWire.Book.STORES)s.ok(report.rows().stream().anyMatch(r->r.where().equals(depot)),"actual depot on the roll");
                 if(book==CivicWire.Book.RECEIPTS)s.ok(report.total()>0&&report.rows().size()<=CivicWire.SIZE,"actual flow entries");
@@ -75,9 +83,72 @@ final class BuildingChecks {
                 s.c.book.ruler=UUID.randomUUID();
                 var q=new CivicWire.Query(89,CivicWire.Book.STORES,-1,0,0);
                 var page=CivicWire.read(s.hero,q);
-                s.ok(!page.allowed()&&page.rows().isEmpty()&&page.active()==0,"outgoing ruler has no private ledger");
+                s.ok(!page.allowed()&&page.rows().isEmpty()&&page.active()==0&&CivicWire.Flow.EMPTY.equals(page.flow())&&
+                    CivicWire.Summary.EMPTY.equals(page.summary()),"outgoing ruler has no private ledger");
             }finally{s.c.book.ruler=old;}
         }finally{wire.release();}
+    }
+    void preview(){
+        var d=plan(Kind.GRANARY,0,0,0);
+        var query=new BuildingWire.Query(601,0,BuildingWire.Action.PREVIEW,0,0,0,d);
+        var find=new BuildingWire.Query(602,0,BuildingWire.Action.FIND,0,0,0,d);
+        s.tableTime(s.w.getGameTime()+1);
+        int old=b.book.next;
+        var first=b.desk.handle(s.hero,find);
+        s.ok(first.proof()!=0&&d.equals(first.draft())&&first.choices().size()==3,"original and two nearby plots");
+        s.ok(first.choices().stream().map(BuildingWire.Spot::at).distinct().count()==3,"distinct lots");
+        var wire=new net.minecraft.network.FriendlyByteBuf(io.netty.buffer.Unpooled.buffer());
+        try{
+            first.write(wire);s.ok(wire.readableBytes()<=192&&first.equals(BuildingWire.Page.read(wire)),"bounded scored choices");
+        }finally{wire.release();}
+        s.ok(b.desk.handle(s.hero,find).result()==STALE,"twenty-tick search quota");
+        var page=b.desk.handle(s.hero,query);
+        var sign=BuildingWire.Query.build(query.id(),page.proof(),d,false);
+        s.ok(!page.impact().conflict()&&page.proof()!=0,"normal preview creates proof");
+        for(var action:List.of(BuildingWire.Action.LIST,BuildingWire.Action.AREA))
+            s.ok(b.desk.handle(s.hero,new BuildingWire.Query(603,0,action,0,0,0,d)).result()==OK,"preserve quote on "+action);
+        var receipt=b.desk.handle(s.hero,sign);
+        s.ok(receipt.signed()&&receipt.equals(b.desk.handle(s.hero,sign))&&b.book.next==old+1&&r.wood==32&&
+            b.cancel(b.book.find(old))==OK,"one-click preview and replay");
+        s.tableTime(s.w.getGameTime()+1);
+        for(var forged:List.of(plan(d.kind(),1,0,0),plan(d.kind(),0,0,1))){
+            page=b.desk.handle(s.hero,query);
+            s.ok(b.desk.handle(s.hero,BuildingWire.Query.build(query.id(),page.proof(),forged,false)).result()==EXPIRED,
+                "preview binds rotation and coordinates");
+        }
+        page=b.desk.handle(s.hero,query);
+        s.w.setBlock(d.anchor(),Blocks.CHEST.defaultBlockState(),2);
+        s.ok(b.desk.handle(s.hero,BuildingWire.Query.build(query.id(),page.proof(),d,false)).result()==STALE&&
+            s.w.getBlockState(d.anchor()).is(Blocks.CHEST),"a later chest invalidates the quote");
+        s.w.setBlock(d.anchor(),Blocks.AIR.defaultBlockState(),2);
+        page=b.desk.handle(s.hero,query);
+        s.tableTime(s.w.getGameTime()+600);
+        s.ok(b.desk.handle(s.hero,BuildingWire.Query.build(query.id(),page.proof(),d,false)).result()==EXPIRED,"600 tick limit");
+        page=b.desk.handle(s.hero,query);
+        r.peers.line.seal++;
+        s.ok(b.desk.handle(s.hero,BuildingWire.Query.build(query.id(),page.proof(),d,false)).result()==STALE,"new authority");
+        r.peers.line.seal--;
+        page=b.desk.handle(s.hero,query);
+        b.f.remove(s.hero.getUUID());
+        s.ok(b.desk.handle(s.hero,BuildingWire.Query.build(query.id(),page.proof(),d,false)).result()==EXPIRED,
+            "changing dimension or respawning clears quotes");
+        s.tableTime(s.w.getGameTime()+1);
+        page=b.desk.handle(s.hero,query);
+        x.f.alarms.sample(x.m.capital(0),1,true,d.anchor(),d.plan().stand,s.w.getGameTime());
+        s.ok(b.desk.handle(s.hero,BuildingWire.Query.build(query.id(),page.proof(),d,false)).result()==DANGER,
+            "a war alarm overrides a current proof");
+        x.f.alarms.restored(x.m.capital(0));
+        var gap=r.fiscal.assess(x.m,r,0,0,0).before();
+        r.accept(1,gap.grain(),"fixture");r.accept(2,gap.wood(),"fixture");r.accept(3,gap.stone(),"fixture");
+        page=b.desk.handle(s.hero,query);
+        s.ok(page.impact().conflict(),"funding the next party competes with this granary");
+        s.ok(b.desk.handle(s.hero,BuildingWire.Query.build(query.id(),page.proof(),d,false)).result()==EXPIRED,
+            "cannot omit the priority decision");
+        page=b.desk.handle(s.hero,query);
+        receipt=b.desk.handle(s.hero,BuildingWire.Query.build(query.id(),page.proof(),d,true));
+        s.ok(receipt.signed()&&b.cancel(b.book.find(receipt.order()))==OK,"explicit priority");
+        s.ok(r.issue(gap.grain(),gap.wood(),gap.stone(),"restore")&&r.wood==48&&r.stone==32,"balanced after all checks");
+        say("BUILD-01 and BUILD-02 preview proof, read-only polls, alternatives, invalidation, explicit fiscal conflict PASS");
     }
     void districts(){
         s.tableTime(s.w.getGameTime()+2);
@@ -120,10 +191,10 @@ final class BuildingChecks {
         var q=new BuildingWire.Query(3,0,BuildingWire.Action.SIGN,0,0,0,d);
         var wire=new net.minecraft.network.FriendlyByteBuf(io.netty.buffer.Unpooled.buffer());
         try{
-            q.write(wire);s.ok(wire.readableBytes()==44&&BuildingWire.Query.read(wire).equals(q),"signed draft wire");
+            q.write(wire);s.ok(wire.readableBytes()==47&&BuildingWire.Query.read(wire).equals(q),"signed draft wire");
             var view=b.desk.handle(s.hero,q);
             s.ok(view.proof()!=0&&r.wood==48&&r.held(2)==0,"quote without stock mutation");
-            view.write(wire);s.ok(wire.readableBytes()<=128&&BuildingWire.Page.read(wire).equals(view),"bounded building report");
+            view.write(wire);s.ok(wire.readableBytes()<=192&&BuildingWire.Page.read(wire).equals(view),"bounded building report");
             r.issue(0,1,0,"another order");
             s.ok(b.desk.handle(s.hero,q.signed(view.proof())).result()==STALE,"stale stock revision blocked");
             r.accept(2,1,"return");
@@ -142,7 +213,7 @@ final class BuildingChecks {
             q.write(wire);wire.writeByte(0);
             try{BuildingWire.Query.read(wire);throw new AssertionError("overlong draft");}catch(IllegalArgumentException expected){}
         }finally{wire.release();}
-        say("BLD-04/UI-08 44-byte draft, no remote grant, stale revision, swapped plan, close, single receipt");
+        say("BLD-04/UI-08 47-byte draft, no remote grant, stale revision, swapped plan, close, single receipt");
     }
     void placement()throws Exception{
         for(var k:Kind.values())if(!k.town())for(int face=0;face<4;face++){
@@ -192,6 +263,62 @@ final class BuildingChecks {
         s.ok(o.phase==Phase.CANCELLED&&r.wood==38&&r.stone==27,"partial refund "+o.phase+" "+r.balance());
         say("BLD-01/02/03/04 footprint, protected plot, worker and cargo, loaded site, animal, withdrawal 48/32 -> 38/27");
     }
+    // Re-enter the same tracked chunk before the entity is saved and
+    // reconstructed. The real worker keeps the original identity and cargo.
+    void resumeCrew(Order o){
+        var chunk=worker.chunkPosition();var record=worker.person;
+        var id=worker.getUUID();long ticket=worker.ticket;
+        int work=o.cursor,wood=o.wood,stone=o.stone,stock=r.wood;
+        s.ok(o.crew.isEmpty()&&Life.managed(worker),"paused worker released");
+        sections.updateChunkStatus(chunk,net.minecraft.world.level.entity.Visibility.HIDDEN);
+        run(200);
+        s.ok(s.w.getEntity(id)==null&&!Life.managed(worker)&&o.cursor==work&&o.wood==wood&&o.stone==stone&&
+            r.wood==stock&&o.why==LABOUR,"no phantom worker, refund or build while hidden");
+        sections.updateChunkStatus(chunk,net.minecraft.world.level.entity.Visibility.TICKING);
+        s.ok(s.w.getEntity(id)==worker&&Life.managed(worker)&&worker.person==record&&worker.ticket==ticket+1&&
+            record.current(worker.ticket)&&!record.current(ticket),"same visible worker resumes exactly one census lease");
+        s.ok(Life.managed(worker)&&worker.ticket==ticket+1&&o.wood==wood&&o.stone==stone&&r.wood==stock,
+            "repeat lookup never reissues cargo");
+    }
+    void clearOwnApproach(Order o){
+        // A worker can be in the street yet overlap the last stair by 0.2 block.
+        for(int i=0;i<40&&o.cursor<27;i++)run(5);
+        if(o.cursor!=27)say("Step setup failed at "+o.cursor+" "+o.phase+"/"+o.why+" "+BlockPos.of(o.block)+
+            " crew="+o.crew.size()+" pos="+worker.position()+" available="+Life.fit(worker)+" active="+
+            s.w.getEntities((Entity)null,new net.minecraft.world.phys.AABB(BlockPos.of(o.block))).stream()
+                .map(v->v.getType()+" "+v.position()).toList());
+        s.ok(o.cursor==27,"reach first step");
+        var stair=o.plan().parts.get(o.cursor).pos();
+        worker.getNavigation().stop();
+        worker.moveTo(stair.getX()+.5,stair.getY(),stair.getZ()+1.1,0,0);
+        run(15);
+        s.ok(o.why==ANIMAL&&o.cursor==27&&s.w.isEmptyBlock(stair),"no placing through a worker");
+        for(int i=0;i<240&&o.cursor==27;i++){
+            long now=s.w.getGameTime()+1;s.tableTime(now);s.w.tickNonPassenger(worker);b.step(now);
+        }
+        say("Step occupancy "+stair+" worker="+worker.position()+" after walking "+o.why+" cursor="+o.cursor);
+        s.ok(o.cursor>27&&s.w.getBlockState(stair).is(Blocks.COBBLESTONE_STAIRS),"worker vacates own stair");
+    }
+    void controlledArrival(Order o){
+        var at=o.plan().stand;
+        var dest=new net.minecraft.world.level.ChunkPos(at);
+        s.ok(Watch.loaded(s.w,at,1),"loaded fixture terrain");
+        // GameTest's synchronous order clock does not tick the world's
+        // entity loader. Set tracking explicitly, as in the real shore replay.
+        if(o.kind==Kind.BARRACKS){
+            int timber=o.wood,stone=o.stone;
+            var carrier=worker.getUUID();
+            sections.updateChunkStatus(dest,net.minecraft.world.level.entity.Visibility.HIDDEN);
+            arrive(at);run(60);
+            s.ok(Watch.loaded(s.w,at,1)&&s.w.getEntity(carrier)==null&&o.phase==Phase.LOADED&&
+                o.cursor==0&&o.why==LABOUR&&o.crew.equals(List.of(carrier))&&o.wood==timber&&o.stone==stone,
+                "hidden carrier keeps the whole consignment");
+        }
+        sections.updateChunkStatus(dest,net.minecraft.world.level.entity.Visibility.TICKING);
+        if(o.kind!=Kind.BARRACKS)arrive(at);
+        s.ok(s.w.getEntity(worker.getUUID())==worker&&sections.canPositionTick(at),
+            "tracked physical worker at "+at);
+    }
     void facilities(){
         var kinds=List.of(Kind.GRANARY,Kind.HOME,Kind.MILL,Kind.MARKET,Kind.BARRACKS,Kind.SMITH,Kind.ROAD);
         r.accept(2,150,"fixture timber");r.accept(3,100,"fixture rock");
@@ -200,11 +327,14 @@ final class BuildingChecks {
             var d=plan(k,-20+13*(i%4),i<4?16:-19,i%4);i++;
             arrive(depot.north());var o=sign(d);run(10);
             s.ok(o.phase==Phase.LOADED,"physical withdrawal "+k+" "+o.why);
-            arrive(o.plan().stand);run(60);int cursor=o.cursor;
+            controlledArrival(o);run(60);int cursor=o.cursor;
             s.ok(b.pause(o,true)==OK,"pause");run(100);
             s.ok(o.cursor==cursor&&b.pause(o,false)==OK,"paused cursor");
+            if(k==Kind.GRANARY){resumeCrew(o);clearOwnApproach(o);}
             run(1500);
-            s.ok(o.phase==Phase.OPEN&&Works.facilities(s.w,0,k).size()==1,"commissioned "+k+" "+o.why+" "+o.cursor+" "+BlockPos.of(o.block));
+            s.ok(o.phase==Phase.OPEN&&Works.facilities(s.w,0,k).size()==1,"commissioned "+k+" "+o.phase+"/"+o.why+" "+
+                o.cursor+" "+BlockPos.of(o.block)+" visible="+(s.w.getEntity(worker.getUUID())==worker)+
+                " tracked="+sections.canPositionTick(worker.blockPosition())+" crew="+o.crew.size());
             var facility=o.plan().facility;
             if(k==Kind.GRANARY){
                 var slot=Granary.at(x.f,facility);
@@ -288,6 +418,12 @@ final class BuildingChecks {
             " rest ticks="+actions[Temper.Act.REST.ordinal()]+" duty ticks="+actions[Temper.Act.BUILD.ordinal()]);
         say("Live worker pickup="+picked+" arrival="+reached+" blocked="+blocked+" finish="+finished+
             " work="+o.cursor+" state="+o.phase+"/"+o.why+" position="+worker.blockPosition()+" action="+human.day.action);
+        if(finished<0){
+            var pos=BlockPos.of(o.block);
+            say("Last obstruction "+pos+" stand="+o.plan().stand+" worker="+worker.position()+" cell occupants="+
+                s.w.getEntities((Entity)null,new net.minecraft.world.phys.AABB(pos)).stream()
+                    .map(v->v.getType()+" "+v.position()+" worker="+(v==worker)).toList());
+        }
         s.ok(picked>0&&reached>picked&&blocked==65&&finished>reached,"natural pickup, delivery, obstruction and completion");
         s.ok(actions[Temper.Act.EAT.ordinal()]>0&&human.person.body.energy>energy&&!human.person.body.hungry&&
             worker.getInventory().countItem(net.minecraft.world.item.Items.BREAD)==packed-1,
@@ -357,10 +493,11 @@ final class BuildingChecks {
         return new MilitaryWire.Request(p.id(),p.token(),MilitaryWire.Action.DRAFT,false,0,h.getId(),-1,0,0,
             s.hero.blockPosition(),0,Army.WATCH_RADIUS);
     }
-    void newOccupant(){
+    void newOccupant()throws Exception{
         var home=b.book.orders.stream().filter(o->o.phase==Phase.OPEN&&o.kind==Kind.HOME).findFirst().orElseThrow();
         var market=b.book.orders.stream().filter(o->o.phase==Phase.OPEN&&o.kind==Kind.MARKET).findFirst().orElseThrow();
         var at=home.plan().stand;
+        sections.updateChunkStatus(new net.minecraft.world.level.ChunkPos(at),net.minecraft.world.level.entity.Visibility.TICKING);
         var tenant=Human.create(s.w);
         tenant.moveTo(at.getX()+.5,at.getY(),at.getZ()+.5,0,0);
         tenant.setVillagerData(tenant.getVillagerData().setProfession(net.minecraft.world.entity.npc.VillagerProfession.FARMER));
@@ -370,31 +507,99 @@ final class BuildingChecks {
         for(int i=0;i<5;i++){
             s.tableTime(s.w.getGameTime()+1);s.w.tickNonPassenger(tenant);
         }
-        var destination=home.plan().origin.at(0,1,0);
-        var path=tenant.getNavigation().createPath(destination,0);
-        say("Household bed="+home.plan().facility+" tickets="+s.w.getPoiManager().getFreeTickets(home.plan().facility)+
-            " from="+tenant.blockPosition()+" route="+(path==null?"missing":path.canReach())+
-            " site="+home.site+"/"+tenant.person.site+" available="+Life.fit(tenant)+
-            " near="+s.watch.nearby(home.plan().facility,70)+" usable="+b.plots.usable(home)+
-            " loaded="+Watch.loaded(s.w,tenant.blockPosition(),40));
-        for(int i=0;i<b.book.orders.size()*2;i++){
-            s.tableTime(s.w.getGameTime()+20);
-            Households.place(s.watch);
+        var nav=tenant.getNavigation();
+        var unrelated=home.plan().origin.at(0,1,0);
+        nav.stop();
+        var path=nav.createPath(unrelated,0);
+        s.ok(path!=null&&path.canReach()&&nav.moveTo(path,.7),"an active route to a different building");
+        var current=nav.getPath();
+        int chunks=s.w.getChunkSource().getLoadedChunksCount();
+        // The finished shop and POI remain intact, but a new wall blocks
+        // the entire approach. The old path must not serve as proof of entry.
+        var wall=new ArrayList<BlockPos>();
+        for(int i=-7;i<=7;i++)for(int j=-7;j<=7;j++)if(Math.max(Math.abs(i),Math.abs(j))==7)
+            for(int y=0;y<=4;y++){
+                var pos=market.plan().origin.at(i,y,j);
+                s.ok(s.w.isEmptyBlock(pos),"clear test perimeter "+pos);
+                s.w.setBlock(pos,Blocks.OBSIDIAN.defaultBlockState(),2);wall.add(pos);
+            }
+        s.ok(b.plots.usable(market),"the street alone is blocked");
+        for(int pass=0;pass<2;pass++){
+            for(int i=0;i<b.book.orders.size()*2;i++){
+                s.tableTime(s.w.getGameTime()+20);
+                Households.place(s.watch);
+            }
+            if(pass==0){
+                s.ok(tenant.person.workplace==0&&Streets.address(tenant,false)==null&&
+                    s.w.getPoiManager().getFreeTickets(market.plan().facility)==1,
+                    "an unrelated path must never licence an unreachable shop");
+                for(var pos:wall)s.w.setBlock(pos,Blocks.AIR.defaultBlockState(),2);
+            }
+            s.ok(nav.getPath()==current&&unrelated.equals(nav.getTargetPos()),"checks preserve the live navigation target");
         }
+        s.ok(s.w.getChunkSource().getLoadedChunksCount()<=chunks,"no terrain loaded to allocate a workplace");
         s.ok(home.plan().facility.equals(Streets.address(tenant,true)),"new bed is claimed by a real resident");
         s.ok(b.plots.removable(home).reason()==IN_USE,"cannot remove occupied room");
+        say("Workplace #"+tenant.person.workplace+" expected "+market.id+" memory="+Streets.address(tenant,false)+
+            " remaining tickets="+s.w.getPoiManager().getFreeTickets(market.plan().facility));
         s.ok(tenant.person.workplace==market.id&&market.plan().facility.equals(Streets.address(tenant,false)),"workplace assigned");
         var counter=Counters.find(s.hero,market.plan().facility);
         s.ok(counter!=null&&counter.merchant()==tenant,"constructed stall names its keeper");
         s.ok((Counters.personal(s.c,tenant).services()&Goods.FARM)!=0,"public service follows keeper");
-        say("House and market: actual POI claim, occupied room protected, enrolled seller and counter PASS");
+        s.ok(s.w.getPoiManager().getFreeTickets(market.plan().facility)==0,"single workplace title");
+        var heading=s.hero.position();
+        s.hero.moveTo(X+54.5,Y,Z+15.5,0,0);
+        var nearby=ShopGuide.nearby(s.watch,s.watch.chart.sites.get(0),s.hero,null,false);
+        s.ok(nearby!=null&&nearby.at(market.plan().facility)!=null&&nearby.at(market.plan().facility).available(),
+            "wilderness seat serves signed projects beyond the 28-block banner");
+        var update=Watch.class.getDeclaredMethod("notify",net.minecraft.server.level.ServerPlayer.class,long.class);
+        update.setAccessible(true);
+        long time=s.w.getGameTime();
+        update.invoke(s.watch,s.hero,time);
+        var visitors=Watch.class.getDeclaredField("players");visitors.setAccessible(true);
+        var visitor=((Map<?,?>)visitors.get(s.watch)).get(s.hero.getUUID());
+        var refresh=visitor.getClass().getDeclaredField("shopUpdate");refresh.setAccessible(true);
+        s.ok(refresh.getLong(visitor)==time+40,"wilderness seat continues stock refresh outside the welcome banner");
+        s.hero.moveTo(heading.x,heading.y,heading.z,0,0);
+        var retired=tenant.person;
+        Life.depart(tenant);
+        long successor=retired.arrive();
+        s.ok(successor>tenant.ticket&&!Life.managed(tenant)&&retired.leave(successor)&&!Life.managed(tenant),
+            "obsolete entity cannot recover a newer or subsequently released lease");
+        say("House and market: active unrelated path, blocked/reopened street, single POI, unchanged navigation and zero chunk growth PASS");
+    }
+    void waypoints(){
+        var start=new BlockPos((X>>4)*16-24,Y,Z/16*16+8);
+        var end=start.east(64);
+        int before=s.w.getChunkSource().getLoadedChunksCount();
+        // A dry ridge above the water separates two lower endpoints.
+        for(int x=0;x<=64;x+=8)for(int z=-32;z<=32;z+=8)
+            s.w.setBlock(start.offset(x,30,z),Blocks.STONE.defaultBlockState(),2);
+        for(int x=10;x<=27;x++)s.w.setBlock(start.offset(x,31,0),Blocks.WATER.defaultBlockState(),2);
+        var point=new HaulPath(s.w,start,end).next(start);
+        s.ok(!point.equals(end)&&point.getY()==Y+31&&s.w.getBlockState(point.below()).is(Blocks.STONE)&&
+            s.w.getChunkSource().getLoadedChunksCount()<=before,"loaded dry waypoint uses local ground "+point);
+    }
+    void earlyDeath(){
+        var h=worker;
+        s.ok(Life.managed(h),"resident before loss of tracking");
+        var record=h.person;
+        Life.depart(h);
+        s.ok(!record.present&&s.w.getEntity(h.getUUID())==h,"visible again, before its first AI tick");
+        s.act(h,1000);
+        s.ok(!record.living()&&!record.present&&!Life.managed(h),"confirmed death before the first AI tick retires one lease");
+        long ticket=record.epoch;
+        Life.died(s.watch,h,s.w.getGameTime()+1);
+        s.ok(record.epoch==ticket,"death replay does not allocate another lease");
+        say("Visibility handoff, early death, obsolete lease and elevated dry waypoints PASS");
     }
     static void run(Scenario s)throws Exception{
-        var x=new BuildingChecks(s);x.signatures();x.districts();x.placement();x.facilities();x.reports();x.walk();x.threshold();x.newOccupant();
+        var x=new BuildingChecks(s);x.signatures();x.preview();x.districts();x.placement();x.facilities();x.reports();x.walk();x.threshold();x.newOccupant();
         var tag=x.b.f.ledger.save(new CompoundTag());
         var n=Register.read(tag);s.ok(n.orders.size()==x.b.book.orders.size(),"retained orders");
         var raw=tag.getByteArray("Construction");raw[0]=0;tag.putByteArray("Construction",raw);
         try{Register.read(tag);throw new AssertionError("damaged projects accepted");}catch(RuntimeException expected){}
+        x.waypoints();x.earlyDeath();
         say("P5 crownWorks PASS checks="+s.checks);
     }
 }

@@ -7,7 +7,7 @@ LIB=Path(os.environ.get("MC_HOME",ROOT.parent/'.minecraft')).resolve()/'librarie
 MC=LIB.parent
 ID=os.environ.get('DK_INSTANCE','1.20.1-Forge-Dragonhold')
 INST=MC/'versions'/ID
-VERSION='1.5.1'
+VERSION='1.6.0'
 JAR='DragonholdKingdoms-'+VERSION+'-forge-1.20.1.jar'
 JDK=Path(os.environ['JAVA_HOME'])/'bin' if os.environ.get('JAVA_HOME') else Path()
 MCP='1.20.1-20230612.114412'
@@ -181,6 +181,22 @@ def validate(jar):
             raise ValueError('Unexpected class')
         if not {'realm/kingdoms/Kingdoms.class','META-INF/mods.toml','dragonkingdoms.mixins.json','dragonkingdoms.compat.mixins.json','pack.mcmeta'}<=files:
             raise ValueError('Incomplete mod')
+        import re
+        slots=re.compile(r'%%|%(?:([0-9]+)[$])?[-+#0,]*[0-9]*(?:[.][0-9]+)?([sdf])')
+        def signature(text):
+            order=0
+            result=[]
+            for slot in slots.finditer(text):
+                index,kind=slot.groups()
+                if not kind:continue  # escaped percent
+                if index is None:order+=1
+                result.append((order if index is None else int(index),kind))
+            return sorted(result)
+        def messages(lang):
+            strings=json.loads(z.read(f'assets/dragonkingdoms/lang/{lang}.json'))
+            return {key:signature(text) for key,text in strings.items()}
+        if messages('zh_cn')!=messages('en_us'):
+            raise ValueError('Inconsistent language keys or message arguments')
         reader=lambda n:z.read('realm/kingdoms/'+n).decode('utf8')
         entries=json.loads(reader('crowns.json'))
         sites=[list(map(int,l.split())) for l in reader('northwind.tsv').splitlines() if l.strip() and not l.startswith('#')]
@@ -223,7 +239,7 @@ def validate(jar):
                 raise ValueError('Missing town occupants '+str(i))
         print('Verified',districts(z,files),'city, village and keep bundles')
         fixtures={x.stem for x in (ROOT/'tests'/'forge').glob('*.java')}|{'TestTarget','ForgeCheck','Scenario','FrontierWorld','BeforeFrontier','ColdFrontier'}
-        for group in ('legacy','visits','desktop','p5/crowns','p5/markets/client','p5/markets/current'):
+        for group in ('legacy','visits','desktop','p5/crowns','p5/markets/client','p5/markets/current','p5/realm'):
             fixtures.update(x.stem for x in (ROOT/'tests'/group).glob('*.java'))
         if any(n.startswith('realm/kingdoms/tests/') or n.rsplit('/',1)[-1].split('$')[0].split('.')[0] in fixtures for n in files if n.endswith('.class')):
             raise ValueError('Test entry in mod')
@@ -249,7 +265,8 @@ def validate(jar):
         for c in ('Accession','Dominion','Aerie','WarAlarm','WarMounts','BattleFlag','BannerSiege',
                   'client/FoundingScreen','client/BorderLayer','client/WarRoom','client/SandTable',
                   'Court','Justice','CourtBook','Reputation','Response','GuardOrder','Quote','Market','Territory',
-                  'mixin/CourtPrice','mixin/LocalGossip','mixin/TradeCheck','Mandate','client/Standing','BookIO','Chronicle','Charter','Expanse','Watch','Ledger','Masonry','Causeway','People','Labour','Frontier','Muster','Claims','ResidentIndex','Census','Landmarks','Human','client/FrontierBook'):
+                  'mixin/CourtPrice','mixin/LocalGossip','mixin/TradeCheck','Mandate','client/Standing','BookIO','Chronicle','Charter','Expanse','Watch','Ledger','Masonry','Causeway','People','Labour','Frontier','Muster','Claims','ResidentIndex','Census','Landmarks','Human','client/FrontierBook',
+                  'Steward','Stewardship','ShopGuide','DepotJournal','HaulPath','CivicWire','client/GateSurvey','client/NearRoad','client/Regency'):
             if f'realm/kingdoms/{c}.class' not in files:raise ValueError('Missing '+c)
         if 'assets/dragonkingdoms/textures/gui/marches.png' not in files:raise ValueError('Missing regional chart')
     print('Verified 11 flags, 24 original sites, 814 terrain tiles, 8 progressive towns, 84 identities and 348 outfits')

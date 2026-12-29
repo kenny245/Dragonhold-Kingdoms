@@ -2,6 +2,11 @@
 
 仓库文档按用途分为三类，源码与构建入口位于 [source/](../source/README.md)。
 
+## 1.6.0 · 治国有道 · Forge 1.20.1
+
+- [总览、托管、营建、找店与存档边界](dev/GOVERNANCE-1.6.0.md)
+- [验证方法与已知限制](dev/VERIFY-1.6.0.md)
+
 ## 1.5.1 · 初入王国 · Forge 1.20.1
 
 - [开局交割、商铺引导、账目、军籍与实机验收](dev/FIRST-DAYS-1.5.1.md)
@@ -20,6 +25,7 @@
 
 ## 发布说明与版本记录 (`docs/releases/`)
 
+- [1.6.0｜治国有道](releases/RELEASE-1.6.0.md)（Forge 1.20.1）
 - [1.5.1｜初入王国](releases/RELEASE-1.5.1.md)（Forge 1.20.1）
 - [1.5.0｜王旗与龙骑](releases/RELEASE-1.5.0.md)（Forge 1.20.1）
 - [1.4.0｜七国市集与行商](releases/RELEASE-1.4.0.md)（Forge 1.20.1）

@@ -114,6 +114,48 @@ final class MilitaryDesk {
     static boolean available(Army army,Guard g,State eligibility){
         return eligibility==READY&&!g.detached()&&!army.pending.containsKey(g.person);
     }
+    /** Directions, not a draft. Only the command wheel can issue an order. */
+    List<CivicWire.Escort> escorts(ServerPlayer p){
+        if(!f.allowed(p)||!p.getUUID().equals(f.watch.court.book.ruler)||!Court.actual(p)||!Parley.orders(f.watch.court,p))return List.of();
+        var result=new ArrayList<CivicWire.Escort>();
+        for(var g:army.roll.values()){
+            var h=f.field.live(g);
+            if(h==null||!h.guard()||h.resident()||h.crew()||h.house()!=0||h.sortie||h.slot!=g.post||
+                h.freight!=0||h.person==null||!h.person.current(h.ticket)||h.isInvisibleTo(p)||
+                h.distanceToSqr(p)>RANGE*RANGE||!Court.sees(p,h,RANGE))continue;
+            var here=f.field.eligibility(p,g,true,false);
+            if(here==CHANGED||here==OUTSIDE||here==REMOTE)continue;
+            var ready=f.field.eligibility(p,g,false,false);
+            State status=escortStatus(g,ready,here,FieldCommand.body(h),WarAlarm.defending(h));
+            String name=g.name.isBlank()?Life.name(h):g.name;
+            if(name==null||name.isBlank())continue;
+            if(name.length()>64)name=name.substring(0,Character.isHighSurrogate(name.charAt(63))?63:64);
+            result.add(new CivicWire.Escort(name,h.blockPosition(),(int)Math.ceil(Math.sqrt(h.distanceToSqr(p))),status));
+        }
+        return result.stream().sorted(Comparator.comparing((CivicWire.Escort e)->e.status()!=READY)
+            .thenComparingInt(CivicWire.Escort::distance).thenComparing(CivicWire.Escort::name)).limit(3).toList();
+    }
+    private State escortStatus(Guard g,State ready,State here,State body,boolean defending){
+        if(defending)return RESERVE;
+        var mission=army.mission(g.mission);
+        if(g.state==RETURNING||g.order!=null&&g.order.task==Task.RELEASE||
+            mission!=null&&mission.stage==Expedition.Stage.HOMEBOUND)return RETURNING;
+        if(body!=READY)return body;
+        if(g.state==BLOCKED)return BLOCKED;
+        if(g.order!=null&&g.order.task==Task.HOLD||mission!=null&&mission.stage==Expedition.Stage.STATION)return RESERVE;
+        if(ready!=READY)return ready;
+        if(here!=READY)return here;
+        return available(army,g,ready)?READY:BUSY;
+    }
+    BlockPos barracks(ServerPlayer p){
+        var best=BlockPos.ZERO;double limit=Double.MAX_VALUE;
+        for(var o:f.buildings.book.orders)if(o.kind==Works.Kind.BARRACKS&&o.phase==Works.Phase.OPEN&&
+            f.buildings.authority(o)&&f.buildings.plots.usable(o)){
+            var at=o.plan().stand;double d=at.distToCenterSqr(p.position());
+            if(d<limit){best=at;limit=d;}
+        }
+        return best;
+    }
     Strength strength(ServerPlayer actor){
         int free=0,holding=0,returning=0,other=0;
         for(var g:army.roll.values()){

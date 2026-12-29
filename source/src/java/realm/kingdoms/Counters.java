@@ -1,6 +1,9 @@
 package realm.kingdoms;
 
 import java.util.UUID;
+import net.minecraft.world.item.*;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraftforge.registries.ForgeRegistries;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.*;
@@ -136,7 +139,7 @@ public final class Counters {
         else if(WarAlarm.closed(w,site.key())||w.court.response.sealed(site.key()))state=ShopGuide.State.ALARM;
         else if(place.house()>0&&place.house()<8&&Watch.foes(w.world,place.house(),Crown.HOME)||
             w.court.law.grade(viewer.getUUID(),place.house(),site.key(),w.court.time())>=Justice.REFUSE)state=ShopGuide.State.RESTRICTED;
-        else if(!Watch.loaded(w.world,desk,1)&&!requested)state=ShopGuide.State.UNKNOWN;
+        else if(!Watch.loaded(w.world,desk,1))state=ShopGuide.State.UNKNOWN;
         else if(!intact(w,site,mark)||!workplace(w,site,plan.homes.get(i))||safe==null)state=ShopGuide.State.BLOCKED;
         else if(tenant==null)state=ShopGuide.State.VACANT;
         else if(person==null||person.isInvisibleTo(viewer)||!w.court.map.inSettlement(site.key(),person)||
@@ -147,19 +150,108 @@ public final class Counters {
         else if(w.court.response.frightened(person,place))state=ShopGuide.State.ALARM;
         else{
             state=desk.distToCenterSqr(person.position())<=25?ShopGuide.State.OPEN:ShopGuide.State.AWAY;
-            return new ShopGuide.Entry(desk,stand,state,person.getDisplayName().getString(96),person.getId(),person.blockPosition());
+            int services=services(w,site,plan,mark,person);
+            var counter=new Counter(site.key(),stall(mark),site.house(),place.house(),services,person,null,null,site.variant());
+            return trading(w,viewer,counter,desk,stand,state);
         }
         return new ShopGuide.Entry(desk,stand,state,"",-1,null);
+    }
+    private static int services(Watch w,Site site,CityPlan plan,CityPlan.Point mark,LivingEntity owner){
+        int capability=service(mark.profile());
+        if(site.type()==0&&w.frontier!=null){
+            var permits=w.frontier.sim.outworks;
+            if(capability==FARM&&permits.finished(site.house(),1))capability|=WORKSHOP;
+            if(capability==INN&&permits.finished(site.house(),2))capability|=EXCHANGE|BOOKS;
+        }
+        return capability|occupation(owner,plan.homes.get(plan.trader(mark)));
+    }
+    private static int category(Item item,MarketGoods.Product product){
+        if(item.isEdible())return ShopGuide.Category.FOOD.bit();
+        if(item instanceof TieredItem||item instanceof FishingRodItem||item instanceof ShearsItem||item instanceof BowItem)
+            return ShopGuide.Category.TOOLS.bit();
+        if(item instanceof BlockItem&&(product==null||product.group()==MarketGoods.Group.MASONRY||
+            product.group()==MarketGoods.Group.TIMBER||product.slot()==Warehouse.WOOD||product.slot()==Warehouse.ROCK))
+            return ShopGuide.Category.MATERIALS.bit();
+        return 0;
+    }
+    // A published counter is not a licence to open a till. Only pre-existing
+    // personal stock and an unspent retail lot can support a recommendation.
+    static ShopGuide.Stock stock(Watch w,ServerPlayer viewer,Counter counter){
+        var book=Commerce.existing(w.world);
+        if(book==null||book.failed||!book.current(viewer)||counter==null||counter.merchant()==null||
+            MarketSupply.blocked(w.court,counter.site()))return ShopGuide.Stock.UNKNOWN;
+        var id=counter.merchant().getUUID();
+        var shop=book.stock.traders.get(id);
+        if(shop==null||shop.site!=counter.site()||shop.owner!=counter.owner()||shop.origin!=counter.origin()||
+            !MarketSupply.licensed(w.court,id,shop)||MarketSupply.disputed(book,id,shop))return ShopGuide.Stock.UNKNOWN;
+        var market=w.frontier==null?null:book.network.towns.get(shop.site);
+        // Independent markets use the ordinary retail catalogue and never enrol in a crown's network.
+        if(market==null?w.frontier!=null&&shop.owner<8&&shop.origin<8:
+            market.owner!=shop.owner||market.origin!=shop.origin)return ShopGuide.Stock.UNKNOWN;
+        var policy=policy(viewer,shop.owner);
+        var file=w.court.law.peek(viewer.getUUID(),shop.owner);
+        int standing=file==null?0:file.standing(w.court.time());
+        long turn=book.observedTurn(w.world);
+        int categories=0;boolean stocked=false;
+        for(var bin:shop.goods.entrySet()){
+            if(bin.getValue()<=0)continue;
+            var product=market==null?null:MarketGoods.BY_ITEM.get(bin.getKey());
+            if(product!=null&&!Delight.active(product))continue;
+            var line=product==null?Goods.retail(shop.origin,bin.getKey()):Goods.get(shop.origin,product.id(true));
+            if(line==null||line.kind()!=Goods.Kind.BUY||bin.getValue()<line.count()||
+                !Goods.offered(line,counter.services()&shop.services,shop.site,shop.origin)||policy.permission(line)!=TradeStatus.OK||
+                line.standing()>0&&line.standing()>standing)continue;
+            var item=product==null?ForgeRegistries.ITEMS.getValue(ResourceLocation.tryParse(line.item())):Delight.item(product);
+            if(item==null||item==Items.AIR)continue;
+            var shelf=book.stock.project(shop.site,counter.stall(),id,shop.origin,line,turn,false,0);
+            if(book.held(shelf,counter.stall())||shelf.bin().left()<1||product!=null&&
+                book.stock.allowance(shelf,counter.stall(),market.allowance(product,false),turn)<1)continue;
+            stocked=true;categories|=category(item,product);
+            if(categories==7)break;
+        }
+        var cargo=shop.crate;
+        boolean incoming=cargo!=null&&cargo.buyer()==shop.owner&&!cargo.backhaul()&&cargo.units()>0&&cargo.remaining()>0&&
+            cargo.waiting()==0&&(!MarketGoods.BY_ITEM.containsKey(cargo.item())||Delight.active(MarketGoods.BY_ITEM.get(cargo.item())));
+        return new ShopGuide.Stock(stocked?ShopGuide.StockState.IN_STOCK:ShopGuide.StockState.OUT_OF_STOCK,categories,incoming);
+    }
+    private static ShopGuide.Entry trading(Watch w,ServerPlayer viewer,Counter c,BlockPos desk,BlockPos stand,ShopGuide.State state){
+        var person=c.merchant();
+        return new ShopGuide.Entry(desk,stand,state,person.getDisplayName().getString(96),person.getId(),
+            person.blockPosition(),stock(w,viewer,c));
+    }
+    static ShopGuide.Entry describeLocal(Watch w,ServerPlayer viewer,int district,BlockPos desk,BlockPos stand,Counter c){
+        var place=w.court.map.sites.get(district);
+        var h=c==null?null:c.merchant();
+        ShopGuide.State status;
+        if(place==null||!Watch.loaded(w.world,desk,1))status=ShopGuide.State.UNKNOWN;
+        else if(MarketSupply.blocked(w.court,district))status=ShopGuide.State.ALARM;
+        else if(place.house()>0&&place.house()<8&&Watch.foes(w.world,place.house(),0)||
+            w.court.law.grade(viewer.getUUID(),place.house(),district,w.court.time())>=Justice.REFUSE)status=ShopGuide.State.RESTRICTED;
+        else if(c==null||!Watch.loaded(w.world,stand,1)||!Watch.clear(w.world,stand))status=ShopGuide.State.BLOCKED;
+        else if(h==null)status=ShopGuide.State.VACANT;
+        else if(!h.isAlive()||h.isInvisibleTo(viewer)||h.distanceToSqr(viewer)>112*112||
+            !Watch.loaded(w.world,h.blockPosition(),0)||!inTown(w.court,c,desk))status=ShopGuide.State.UNKNOWN;
+        else if(h.isSleeping())status=ShopGuide.State.RESTING;
+        else if(h.isBaby()||h instanceof Human human&&(human.guard()||human.person==null||
+            human.person.sentUntil>w.court.time()||human.person.dutyUntil>w.court.time()))status=ShopGuide.State.OFF_SHIFT;
+        else if(w.court.response.frightened(h,place))status=ShopGuide.State.ALARM;
+        else return trading(w,viewer,c,desk,stand,desk.distToCenterSqr(h.position())<=25?ShopGuide.State.OPEN:ShopGuide.State.AWAY);
+        return new ShopGuide.Entry(desk,stand,status,"",-1,null);
     }
     private static boolean intact(Watch w,Site site,CityPlan.Point mark){
         var at=mark.block(site);
         return Watch.loaded(w.world,at,0)?counterBlock(Blueprint.forSite(site),mark,w.world.getBlockState(at)):
             w.book.shops.known(DESK,at);
     }
-    static boolean inTown(Court court,Counter counter){
+    static boolean inTown(Court court,Counter counter,BlockPos desk){
         var seller=counter.merchant();
         if(seller==null)return false;
-        if(counter.site()!=0)return court.map.inSettlement(counter.site(),seller);
+        // A signed workshop can lie outside the town's 42-block legal
+        // district. Only its own registered keeper gets this narrow exception.
+        if(counter.site()!=0)return court.map.inSettlement(counter.site(),seller)||
+            seller instanceof Human h&&h.person!=null&&h.person.current(h.ticket)&&
+            h.person.site==counter.site()&&h.person.workplace>0&&h.person.station==desk.asLong()&&
+            desk.distToCenterSqr(h.position())<=12*12;
         // A posted chart also works at an unbuilt seat with no legal jurisdiction.
         for(var seat:court.watch.chart.sites)if(seat.key()==0)return HomeCounter.inside(seat,seller.blockPosition());
         return false;
@@ -217,24 +309,32 @@ public final class Counters {
         if(court==null)return null;
         return findResident(court.watch,pos);
     }
+    // The caller already knows the completed order. Re-scanning all
+    // projects for every shop makes the public guide quadratic in orders.
+    static Counter project(Watch watch,Works.Order o){
+        var works=watch.frontier.buildings;
+        if(o.phase!=Works.Phase.OPEN||o.tampered||o.kind!=Works.Kind.MARKET&&o.kind!=Works.Kind.SMITH||
+            !works.plots.usable(o))return null;
+        var m=watch.frontier.sim;
+        int district=o.district(m);
+        var place=watch.court.map.sites.get(district);
+        if(place==null||place.house()!=0||works.plots.owner(o.draft())!=o.site)return null;
+        var town=m.town(district-Justice.FRONTIER);
+        int origin=town==null?district/3:m.original(town.builder);
+        long station=o.plan().facility.asLong();
+        for(var who:watch.book.people.at(district))if(who.workplace==o.id&&who.station==station&&
+                watch.world.getEntity(who.id) instanceof Human h&&h.resident()&&!h.guard()&&h.isAlive()&&
+                h.person==who&&who.current(h.ticket)){
+            int duty=o.kind==Works.Kind.SMITH?SMITH:FARM;
+            return new Counter(district,0,origin,place.house(),duty|Scriptorium.trade(h.getVillagerData().getProfession()),h,null,null,0);
+        }
+        return null;
+    }
     static Counter findResident(Watch watch,BlockPos pos){
         if(watch.frontier!=null){
-            var works=watch.frontier.buildings;
-            for(var o:works.book.orders)if(o.phase==Works.Phase.OPEN&&!o.tampered&&
-                    (o.kind==Works.Kind.MARKET||o.kind==Works.Kind.SMITH)&&o.plan().facility.equals(pos)&&works.plots.usable(o)){
-                var m=watch.frontier.sim;
-                int district=o.district(m);
-                var place=watch.court.map.sites.get(district);
-                if(place==null||place.house()!=0||works.plots.owner(o.draft())!=o.site)return null;
-                var town=m.town(district-Justice.FRONTIER);
-                int origin=town==null?district/3:m.original(town.builder);
-                for(var who:watch.book.people.at(district))if(who.workplace==o.id&&
-                        watch.world.getEntity(who.id) instanceof Human h&&h.resident()&&!h.guard()&&h.isAlive()){
-                    int duty=o.kind==Works.Kind.SMITH?SMITH:FARM;
-                    return new Counter(district,0,origin,place.house(),duty|Scriptorium.trade(h.getVillagerData().getProfession()),h,null,null,0);
-                }
-                return null;
-            }
+            for(var o:watch.frontier.buildings.book.orders)if(o.phase==Works.Phase.OPEN&&!o.tampered&&
+                (o.kind==Works.Kind.MARKET||o.kind==Works.Kind.SMITH)&&o.plan().facility.equals(pos))
+                return project(watch,o);
         }
         var site=watch.chart.atChunk(pos.getX()>>4,pos.getZ()>>4);
         if(site!=null)return fixed(watch,site,pos);
@@ -249,7 +349,7 @@ public final class Counters {
     private static int occupation(LivingEntity seller,Blueprint.Bed home){
         return seller==null?Goods.profession(home.job()):Scriptorium.trade(Scriptorium.profile(seller).getProfession());
     }
-    private static Counter fixed(Watch w,Site site,BlockPos pos){
+    static Counter fixed(Watch w,Site site,BlockPos pos){
         var district=w.court.map.sites.get(site.key());
         int ruler=district==null?site.house():district.house();
         var plan=Blueprint.forSite(site);
@@ -285,13 +385,7 @@ public final class Counters {
             var owner=stand!=null?staff(w,site,plan.city,mark):null;
             if(owner!=null&&!MarketLife.trading(w,mark,stand,owner))owner=null;
             var guest=plan.city.first("guest");var pad=plan.city.first("paddock");
-            int capability=service(mark.profile());
-            if(site.type()==0&&w.frontier!=null){
-                var permits=w.frontier.sim.outworks;
-                if(capability==FARM&&permits.finished(site.house(),1))capability|=WORKSHOP;
-                if(capability==INN&&permits.finished(site.house(),2))capability|=EXCHANGE|BOOKS;
-            }
-            capability|=occupation(owner,plan.city.homes.get(plan.city.trader(mark)));
+            int capability=services(w,site,plan.city,mark,owner);
             return new Counter(site.key(),stall(mark),site.house(),ruler,capability,owner,
                 guest==null?null:guest.block(site),pad==null?null:pad.feet(site),site.variant());
         }

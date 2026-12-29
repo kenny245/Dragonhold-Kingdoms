@@ -12,6 +12,7 @@ import realm.kingdoms.StreetGuide.Stop;
  * bearing is in use. Points and vertices use the same Site transform. */
 final class StreetMap {
     final Site site;
+    final GateSurvey exits;
     final List<Stop> stops;
     final String texture;
     final BlockPos inlet,basin;
@@ -36,7 +37,7 @@ final class StreetMap {
     }
 
     StreetMap(Site site,List<Stop> stops,String name,DataInputStream in)throws IOException{
-        this.site=site;
+        this.site=site;exits=new GateSurvey(site);
         this.stops=stops;
         inlet=dock("inlet");
         basin=dock("basin");
@@ -86,6 +87,23 @@ final class StreetMap {
         for(var s:stops)if(s.entrance()&&gap(s.feet(),player)<gap(gate.feet(),player))gate=s;
         return gate;
     }
+    Stop bestLandGate(BlockPos player,Stop fallback){
+        Stop best=fallback;
+        for(var gate:stops)if(gate.entrance()){
+            int order=rank(gate)-rank(best);
+            if(order<0||order==0&&!best.equals(fallback)&&gap(gate.feet(),player)<gap(best.feet(),player))best=gate;
+        }
+        return best;
+    }
+    private int rank(Stop gate){
+        var e=exits.get(gate);
+        return switch(e.front()){
+            case DRY_CONFIRMED->0;
+            case WATER_FRONT->e.dry()?1:3;
+            case UNCONFIRMED->2;
+            case BLOCKED->4;
+        };
+    }
     private int closest(BlockPos p){
         double best=Double.MAX_VALUE;
         int chosen=0;
@@ -96,7 +114,8 @@ final class StreetMap {
         return chosen;
     }
     // One walk from the player's nearest vertex, not one search per shop.
-    int nearestCounter(BlockPos p,ShopGuide guide){
+    int nearestCounter(BlockPos p,ShopGuide guide){return nearestCounter(p,guide,null);}
+    int nearestCounter(BlockPos p,ShopGuide guide,ShopGuide.Category category){
         int[] distance=new int[feet.length],queue=new int[feet.length];
         Arrays.fill(distance,-1);
         queue[0]=closest(p);distance[queue[0]]=0;
@@ -113,7 +132,9 @@ final class StreetMap {
             int steps=distance[vertex(stop.feet())];
             if(steps<0)continue;
             var shop=guide==null||guide.site()!=site.key()?null:guide.at(stop.block());
-            int tier=shop==null||shop.state()==ShopGuide.State.UNKNOWN?1:shop.available()?0:2;
+            if(category!=null&&(shop==null||!shop.available()||!shop.stock().offers(category)))continue;
+            int tier=shop==null||shop.state()==ShopGuide.State.UNKNOWN?2:!shop.available()?4:
+                switch(shop.stock().state()){case IN_STOCK->0;case UNCONFIRMED->1;case OUT_OF_STOCK->3;};
             int value=steps+tier*feet.length;
             if(value<score){chosen=i;score=value;}
         }

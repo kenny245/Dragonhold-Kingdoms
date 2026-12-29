@@ -30,6 +30,7 @@ final class Warehouse {
             else merchandise.put(id,n);
         }
         boolean broken,seized,branch;
+        Long disputed; // Absent from healthy bays. Receipt id. A change of flag cannot resolve a player-side dispute.
         // Only for proven receipts replayed against a pre-handover principal.
         transient int[] replayed;
         void replay(int kind,int delta){
@@ -40,7 +41,8 @@ final class Warehouse {
             for(int k=BREAD;k<=ROCK;k++)bins[k]=owner.bound(at,k)+(replayed==null?0:replayed[k]);
             replayed=null;branch=true;
         }
-        boolean closed(){return broken||seized;}
+        boolean locked(){return seized||disputed!=null;}
+        boolean closed(){return broken||locked();}
         // Frozen units are evidence on a closed bay. They never re-enter live bins.
         int[] custody;
         Bay(){}
@@ -87,7 +89,7 @@ final class Warehouse {
             var bay=find(lot.bay);
             // A destroyed depot cannot spawn an unverified stack. Preserve the
             // receipt until the surviving network has room for the shipment.
-            if(bay.seized)continue;
+            if(bay.locked())continue;
             if(bay.closed()){
                 bay=null;
                 for(var candidate:bays)if(!candidate.closed()&&(lot.kind<=ROCK||room(owner,candidate,lot.kind)>=lot.count)){
@@ -218,11 +220,21 @@ final class Warehouse {
         int excess=main==null?-unassigned(owner,item):owner.bound(main.at,item)-at(owner,main,item);
         for(int i=bays.size()-1;i>=0&&excess>0;i--){
             var b=bays.get(i);
-            if(b.seized)continue;
+            if(b.locked())continue;
             int free=Math.max(0,b.bins[item]-owner.bound(b.at,item));
             int n=Math.min(free,excess);
             b.bins[item]-=n;excess-=n;
         }
+    }
+    // Preserve the exact address and its bound orders. The national
+    // balance must no longer be able to spend this bay's unbound remainder.
+    void protect(Stores owner,Bay b,long receipt){
+        if(b.broken||b.disputed!=null)return;
+        if(b==primary())for(int i=BREAD;i<=ROCK;i++)b.bins[i]=at(owner,b,i);
+        b.disputed=receipt;
+        var replacement=primary();
+        if(replacement!=null)for(int i=BREAD;i<=ROCK;i++)replacement.bins[i]=0;
+        owner.secure();
     }
     void isolate(Stores owner,Bay b,long receipt){
         if(b.closed())return;
@@ -396,6 +408,33 @@ final class Warehouse {
             nodes.add(t.local);
         return nodes;
     }
+    // The ordinary watch pools direct-town stores before production and
+    // redistributes them afterwards. Record the net transfer per store, not
+    // both internal legs. Inventory, pledges and fiscal postings stay live.
+    private transient int[] routed;
+    static void accounting(Expanse sim,Runnable watch){
+        var nodes=kingdomNodes(sim);
+        if(nodes.size()<2){watch.run();return;}
+        for(var s:nodes)s.warehouse.routed=new int[ROCK+1];
+        try{watch.run();}
+        finally{
+            for(var s:nodes){
+                var net=s.warehouse.routed;
+                s.warehouse.routed=null;
+                for(int item=BREAD;item<=ROCK;item++)if(net[item]!=0)
+                    s.record((net[item]>0?"自动路由入库 ":"自动路由调出 ")+label(item)+" "+Math.abs(net[item]));
+            }
+        }
+    }
+    static boolean transfer(Stores from,Stores to,int item,int amount){
+        var debit=from.warehouse.routed;
+        var credit=to.warehouse.routed;
+        if(debit==null||credit==null||item<BREAD||item>ROCK||amount<=0||
+            from.amount(item)<amount||to.room(item)<amount)return false;
+        from.receive(item,-amount);to.receive(item,amount);
+        debit[item]-=amount;credit[item]+=amount;
+        return true;
+    }
     private static int healthyBays(Stores s){
         int n=0;
         for(var b:s.warehouse.bays)if(!b.closed())n++;
@@ -462,7 +501,9 @@ final class Warehouse {
                             int spare=cur[i]-target[i];
                             if(spare<=0)continue;
                             int move=Math.min(need,spare);
-                            if(active.get(i).issue(item==BREAD?move:0,item==WOOD?move:0,item==ROCK?move:0,"自动路由调出")){
+                            if(transfer(active.get(i),active.get(j),item,move)){
+                                cur[i]-=move;cur[j]+=move;need-=move;changed=true;
+                            }else if(active.get(i).issue(item==BREAD?move:0,item==WOOD?move:0,item==ROCK?move:0,"自动路由调出")){
                                 int got=active.get(j).accept(item,move,"自动路由入库");
                                 if(got<move)active.get(i).accept(item,move-got,"自动路由退回");
                                 cur[i]-=got;cur[j]+=got;need-=got;
@@ -602,10 +643,10 @@ final class Warehouse {
     }
     // Only outstanding orders already tied to this address are covered
     // by their own reservation. The rest cannot back a fresh public expense.
-    boolean occupied(){for(var b:bays)if(b.seized)return true;return false;}
+    boolean occupied(){for(var b:bays)if(b.locked())return true;return false;}
     int[] exposure(Stores owner){
         int[] locked=new int[3];
-        for(var b:bays)if(b.seized)for(int i=BREAD;i<=ROCK;i++)
+        for(var b:bays)if(b.locked())for(int i=BREAD;i<=ROCK;i++)
             locked[i-1]+=Math.max(0,b.bins[i]-owner.bound(b.at,i));
         return locked;
     }
@@ -614,7 +655,7 @@ final class Warehouse {
     boolean reachable(Stores owner,int[] needs){
         for(int i=BREAD;i<=ROCK;i++)if(needs[i-1]>0){
             int left=owner.physical(i);
-            for(var b:bays)if(!b.broken)left-=b.seized?b.bins[i]:owner.bound(b.at,i);
+            for(var b:bays)if(!b.broken)left-=b.locked()?b.bins[i]:owner.bound(b.at,i);
             if(left<needs[i-1])return false;
         }
         return true;
@@ -627,7 +668,7 @@ final class Warehouse {
             if(bay==null||!occupied.add(bay.at)||bay.site<0||bay.site>Justice.LAST_SITE||bay.bins==null||
                 bay.bins.length!=GOODS||bay.bins[0]!=0||bay.bins[4]!=0)return false;
             if(inherited&&!bay.broken&&!bay.branch)return false;
-            if(bay.merchandise==null||bay.broken&&(bay.seized||!bay.merchandise.isEmpty()))return false;
+            if(bay.disputed!=null&&bay.disputed<=0||bay.merchandise==null||bay.broken&&(bay.locked()||!bay.merchandise.isEmpty()))return false;
             for(var e:bay.merchandise.entrySet())if(e.getKey()<GOODS||e.getKey()>=SLOTS||
                 e.getValue()<1||e.getValue()>capacity(e.getKey()))return false;
             var locked=bay.custody;

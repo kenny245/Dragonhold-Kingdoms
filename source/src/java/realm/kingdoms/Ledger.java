@@ -28,6 +28,8 @@ final class Ledger extends SavedData {
     // On disk loads, replay pre-upgrade player receipts against their original
     // addresses before exposing a new jurisdiction. Never save an interim view.
     int oldDepots;
+    transient boolean journalUnavailable;
+    private transient int sourceEdition=Expanse.EDITION;
     // Signed high-water marks per district. Only a read-back acknowledgement
     // may release the escrow in the separately committed market archive.
     final Map<Integer,Integer> improved=new TreeMap<>();
@@ -63,7 +65,7 @@ final class Ledger extends SavedData {
         Ledger result=BookIO.open(w,KEY,tag->{
             Ledger ledger=read(tag,Site.chart(w).sites,true);
             if(ledger.terrain!=null&&ledger.terrain.seed!=w.getSeed())throw new IllegalStateException("Mismatched terrain seed");
-            if(ledger.oldDepots!=0)BookIO.retain(BookIO.directory(w).resolve(KEY+".dat"),"");
+            if(ledger.sourceEdition<Expanse.EDITION)BookIO.retain(BookIO.directory(w).resolve(KEY+".dat"),"");
             if(ledger.sim.towns.stream().anyMatch(Expanse.Town::invalidWork)){
                 ledger.original=BookIO.retain(BookIO.directory(w).resolve(KEY+".dat"),tag.getString("CursorOriginal"));
             }
@@ -172,12 +174,12 @@ final class Ledger extends SavedData {
             if(n.getInt("SupplyFormat")!=1||!n.hasUUID("Workforce")||!n.contains("Production",Tag.TAG_BYTE_ARRAY))
                 throw new IllegalStateException("Missing or unknown production records");
         }
-        if(n.contains("Transferred")){
+        if(n.contains("DepotHolds"))BookIO.require(n,Tag.TAG_LONG_ARRAY,"DepotHolds");
+        if(n.contains("Transferred")||n.contains("DepotHolds")){
             BookIO.require(n,Tag.TAG_LONG,"Transferred");
             data.transferred=n.getLong("Transferred");
             for(var id:n.getLongArray("DepotHolds")){
-                if(id<=0||id>data.transferred)throw new IllegalStateException("Invalid held receipt");
-                data.depotHolds.add(id);
+                if(id<=0||id>data.transferred||!data.depotHolds.add(id))throw new IllegalStateException("Invalid held receipt");
             }
             if(data.transferred<0)throw new IllegalStateException("Invalid warehouse receipt number");
         }
@@ -196,14 +198,16 @@ final class Ledger extends SavedData {
             var realm=BookIO.object(r,"id","grain","wood","stone","men","home","launches","treasury");
             if(n.contains("SupplyFormat")){
                 stock(realm,raw.get("edition").getAsInt());
-                BookIO.object(realm.get("outfarm"),"crew","active","district","x","z","toX","toZ","growth","planted",
+                var farm=BookIO.object(realm.get("outfarm"),"crew","active","district","x","z","toX","toZ","growth","planted",
                     "seeds","wheat","loaves","wood","rock","trees","stone","initialTrees","initialStone","mill","last",
                     "journey","arrival","foodAboard","woodAboard","rockAboard","due","cut","baked","eaten","received","logs","blocks");
+                if(farm.has("receipt"))BookIO.object(farm.get("receipt"),"trip","turn","bread","wood","stone","bay");
             }
         }
         // The two older releases predate precise edits and per-member rosters.
         // A partial *new* record cannot safely use their migration defaults.
         int edition=raw.get("edition").getAsInt();
+        if(edition>=31)BookIO.require(n,Tag.TAG_INT,"SupplyFormat");
         if(edition>=24)for(var r:raw.getAsJsonArray("realms")){
             var realm=BookIO.object(r,"fiscal");
             BookIO.object(realm.get("fiscal"),"state","since","healthy","days","head","history","today",
@@ -213,6 +217,32 @@ final class Ledger extends SavedData {
                 "started","completed","ranks","lastId","lastX","lastZ");
         if(edition>=22)for(var r:raw.getAsJsonArray("realms"))
             BookIO.object(r,"capitalLost","exile","extinct","sovereigntyRevision","liberation","fallenPosts");
+        if(n.contains("Construction"))data.construction=Works.Register.read(n);
+        if(edition>=32){
+            var steward=BookIO.object(raw.get("steward"),"goal","holdTurn","holdCooldown",
+                "holdWood","holdStone","holdParcel","rebuild");
+            if(!steward.get("rebuild").isJsonArray()||steward.getAsJsonArray("rebuild").size()>256)
+                throw new IllegalStateException("Invalid rebuild permits");
+            var approvals=new HashSet<Integer>();
+            var list=steward.getAsJsonArray("rebuild");
+            for(int i=0;i<list.size();i++){
+                if(BookIO.integer(list.get(i))){
+                    // Earlier development snapshots bound the approval to
+                    // the original order. Never promote it to a newer seal.
+                    var o=data.construction.find(list.get(i).getAsInt());
+                    if(o==null||!steward.has("issuer")||!o.signer.toString().equals(steward.get("issuer").getAsString()))
+                        throw new IllegalStateException("Unowned rebuild permit");
+                    list.set(i,JSON.toJsonTree(new Stewardship.Rebuild(o.id,o.seal)));
+                }
+                var grant=BookIO.object(list.get(i),"order","seal");
+                var key=grant.get("order");
+                if(!BookIO.integer(key)||!approvals.add(key.getAsInt()))throw new IllegalStateException("Invalid rebuild permit");
+            }
+        }else if(raw.has("steward")){
+            // An older writer never grants the expanded permissions.
+            var prior=raw.getAsJsonObject("steward");
+            for(String k:List.of("goal","holdTurn","holdCooldown","holdWood","holdStone","holdParcel","rebuild"))prior.remove(k);
+        }
         if(edition>=Expanse.ARMY_EDITION)military(raw);
         if(edition>=18){
             var projects=BookIO.object(raw.get("outworks"),"plans").getAsJsonArray("plans");
@@ -341,10 +371,18 @@ final class Ledger extends SavedData {
             if(roster)BookIO.object(j,"id","lostMask","load","salvaged","vitality");
         }
         data.sim=JSON.fromJson(raw,Expanse.class);
-        if(edition<Expanse.EDITION)data.oldDepots=edition;
+        data.sourceEdition=edition;
+        // Retaining a previous writer's bytes and transferring depot assets
+        // are independent. Edition 31 already completed physical handover.
+        if(edition<Expanse.HANDOVER_EDITION)data.oldDepots=edition;
         data.sim.validate(data.oldDepots==0);
+        for(var r:data.sim.realms)for(var bay:r.warehouse.bays)
+            if(bay.disputed!=null&&(r.id!=0||!data.depotHolds.contains(bay.disputed)))
+                throw new IllegalStateException("Missing protected depot receipt");
         if(sites!=null&&data.sim.continent)checkSites(sites,data.sim,edition);
         for(var t:data.sim.towns){
+            for(var bay:t.local.warehouse.bays)if(bay.disputed!=null)
+                throw new IllegalStateException("Protected royal stock cannot belong to a town");
             if(edition<13&&t.rationAppeal){
                 // Forcing a levy reset the review date. A subsequent ruling
                 // set it again, even if its cooling-off period has since passed.
@@ -358,13 +396,17 @@ final class Ledger extends SavedData {
         data.occupied.or(BitSet.valueOf(n.getLongArray("Private")));
         if(data.wild.length()>512*512||data.occupied.length()>128*128)throw new IllegalStateException("Invalid land bitmap");
         data.claims.read(n,edition>=5);
-        if(n.contains("Construction"))data.construction=Works.Register.read(n);
         if(n.contains("Terrain")||data.sim.continent){
             BookIO.require(n,Tag.TAG_COMPOUND,"Terrain");
             data.terrain=Terrain.read(n.getCompound("Terrain"));
             if(data.sim.continent!=data.terrain.wide())throw new IllegalStateException("Wrong terrain layout");
         }
-        if(!opening)data.handover();
+        for(var grant:data.sim.steward.rebuild){
+            int id=grant.order();
+            var o=data.construction.find(id);
+            if(o==null||!o.delegated||!o.closed())throw new IllegalStateException("Unknown retired project "+id);
+        }
+        if(!opening&&data.oldDepots!=0)data.handover();
         return data;
     }
     void handover(){
@@ -381,7 +423,7 @@ final class Ledger extends SavedData {
                 case CANCELLED->cancelled;
                 default->null;
             };
-            if(records!=null)records.merge(o.plan().facility.asLong(),o.district(sim),(a,b)->-1);
+            if(records!=null)records.merge(o.plan().facility.asLong(),o.district(sim),(a,b)->a.equals(b)?a:-1);
         }
         var crown=sim.realms[0];var stock=crown.warehouse;
         var main=stock.primary();
@@ -434,7 +476,7 @@ final class Ledger extends SavedData {
     /** A baking receipt cannot release merchandise in the independently
      * saved market before the matching debit can be read from disk. */
     @Override public void save(java.io.File file){
-        if(oldDepots!=0)return;
+        if(oldDepots!=0||journalUnavailable)return;
         super.save(file);
         boolean market=!applied.equals(confirmed);
         boolean bakery=harvest.stalls.stream().anyMatch(p->p.id>harvest.durable);
@@ -457,6 +499,7 @@ final class Ledger extends SavedData {
         }
     }
     @Override public CompoundTag save(CompoundTag n){
+        if(oldDepots!=0)throw new IllegalStateException("Depot handover is incomplete");
         String history;
         if(rawCursors.isEmpty())history=JSON.toJson(sim);
         else{

@@ -17,11 +17,13 @@ public final class Coffer {
     private static final int LIMIT=23_040_000;
     record Balance(long cash,long due,long moving,int loads,int source,long received,int bread){}
     static Balance balance(ServerLevel world){
+        return balance(world,Commerce.market(world).book);
+    }
+    static Balance balance(ServerLevel world,TradeBook book){
         var court=Watch.court(world);
-        var book=Commerce.market(world).book;
-        if(court==null||book.failed)return new Balance(0,0,0,0,-1,0,0);
+        if(court==null||book==null||book.failed)return new Balance(0,0,0,0,-1,0,0);
         var stock=book.stock;var office=stock.guild.offices[0];
-        long turn=book.turn(world);int loads=0,bread=0;
+        long turn=book.observedTurn(world);int loads=0,bread=0;
         for(var entry:stock.traders.entrySet()){
             var shop=entry.getValue();
             if(shop.owner!=0||shop.site<0)continue;
@@ -33,7 +35,7 @@ public final class Coffer {
             var region=court.watch.frontier==null?null:book.network.towns.get(shop.site);
             var line=Goods.get(shop.origin,region==null?"buy_bread":"ask_bread");
             if(!Goods.offered(line,shop.services,shop.site,shop.origin))continue;
-            var q=stock.quote(shop.site,shop.stall,entry.getKey(),shop.origin,line,turn,false,0);
+            var q=stock.project(shop.site,shop.stall,entry.getKey(),shop.origin,line,turn,false,0);
             int left=region==null?q.bin().left():stock.allowance(q,shop.stall,
                 MarketGoods.product(line).lots(region.industry,region.origin,false),turn);
             if(!book.held(q,shop.stall))bread+=line.count()*stock.sellable(q.key(),line,left,0);

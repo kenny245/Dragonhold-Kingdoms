@@ -57,7 +57,7 @@ print('PASS market points, caravan roles and codex version in both languages')
 # Crown GUI: dynamic translation keys must agree in names and placeholders.
 locales=[json.loads((ROOT/'src/resources/assets/dragonkingdoms/lang'/(loc+'.json')).read_text(encoding='utf8'))
          for loc in ('zh_cn','en_us')]
-prefixes=tuple('dragonkingdoms.'+p for p in ('founding.','rule.','founded','atlas.motto.','frontier.emigrant','status.','border.','siege.','forces.','aerie.','war_alarm.','army.kind.STANDARD','frontier.news','egg.','atlas.shop.','realm.','talk.','army.','works.reason.','works.camp.','mail.','market.local_welcome','codex.c3.','codex.c1.','codex.c5.'))
+prefixes=tuple('dragonkingdoms.'+p for p in ('founding.','rule.','founded','atlas.motto.','frontier.emigrant','status.','border.','siege.','forces.','aerie.','war_alarm.','army.kind.STANDARD','frontier.news','egg.','atlas.shop.','realm.','talk.','army.','works.','atlas.gate.','depot.','codex.c2.','mail.','market.local_welcome','codex.c3.','codex.c1.','codex.c5.'))
 keys=[{k for k in loc if k.startswith(prefixes)} for loc in locales]
 for locale in locales:
     for k in ('entity.dragonkingdoms.dragon_knight','entity.dragonkingdoms.guardian_dragon'):
@@ -115,6 +115,27 @@ assert 'words("strategic_roll",roll.strategic(),page.turn())' in (client/'WarRoo
 # Dynamic keys and translatable arguments also need the right slot count.
 for key,argc in {'market.local_welcome':2,'mail.reserve_gap':3,'army.obstruction':6,'army.roll':4,
                  'army.strategy':2,'army.strategic_roll':2,'works.camp.short':3,'realm.muster':4,
-                 'realm.accounts':2,'realm.physical':3,'egg.duration':1,'talk.local_shop':1}.items():
+                 'realm.accounts':2,'realm.physical':3,'realm.next_gap':3,'realm.shipment':4,
+                 'works.short_party':3,'works.spot':5,'realm.escort':3,'realm.escort_tip':1,
+                 'atlas.gate.land':2,'atlas.gate.detour':1,'depot.food_status':1,'atlas.shop.interact':1,'realm.keys':1,'egg.duration':1,'talk.local_shop':1}.items():
     for locale in locales:
         assert len(slots(locale['dragonkingdoms.'+key]))==argc,key
+
+for loc in locales:
+    for city,town in [('croft','farm'),('woodlot','forest')]:
+        assert loc['dragonkingdoms.works.kind.'+city] != loc['dragonkingdoms.works.kind.'+town]
+    for group in ('atlas.shop.category','realm.preset','realm.preset_tip','realm.halt_tip','realm.steward.goal'):
+        for n in range(4 if group=='realm.halt_tip' else 3):
+            assert loc['dragonkingdoms.'+group+'.'+str(n)].strip()
+    for key in ('stock','unverified','transit','empty','changed'):
+        assert loc['dragonkingdoms.atlas.shop.'+key].strip()
+for key in keys[0]:
+    # Positional formats must refer to the same set of arguments in both locales.
+    for loc in locales:
+        indexed=[int(i) for i in re.findall(r'%([0-9]+)[$][sd]',loc[key])]
+        if indexed:
+            assert min(indexed)==1 and set(indexed)==set(range(1,max(indexed)+1)),key
+assert 'FieldWheel.binding()' in (client/'Regency.java').read_text('utf8')
+assert 'tr("keys",Compass.key.getTranslatedKeyMessage()' in (client/'Regency.java').read_text('utf8')
+assert 'tr("shop.interact",inspect.getTranslatedKeyMessage()' in (client/'Compass.java').read_text('utf8')
+print('PASS travel, delegation, plot scoring, command binding and town vs facility names')

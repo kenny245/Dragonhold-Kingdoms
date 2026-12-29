@@ -27,6 +27,7 @@ import static realm.kingdoms.client.WarRoom.words;
 @Mod.EventBusSubscriber(value=Dist.CLIENT,modid=Kingdoms.ID)
 public final class FieldWheel extends Screen {
     private static KeyMapping key,toggle;
+    static String binding(){return key.getTranslatedKeyMessage().getString();}
     private static int held,groups=1,post=-1,radius=WATCH_RADIUS;
     private static long session;
     private static int age;

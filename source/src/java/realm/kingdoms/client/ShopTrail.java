@@ -21,13 +21,53 @@ public final class ShopTrail {
     private ShopTrail(){}
     private static ShopGuide current;
     private static int age,remaining,person=-1;
-    private static BlockPos desk,door,side,held;
+    private static boolean local;
+    private static ShopGuide.Category requested;
+    private static BlockPos desk,door;
+    private static final NearRoad walk=new NearRoad();
     static ShopGuide current(){return current;}
     static ShopGuide.Entry entry(Site site,Stop stop){
         return stop.counter()&&current!=null&&current.site()==site.key()?current.at(stop.block()):null;
     }
     static void reset(){current=ShopGuide.incoming=null;clear();}
-    static void clear(){desk=door=side=held=null;remaining=0;person=-1;}
+    static void clear(){desk=door=null;walk.clear();remaining=0;person=-1;local=false;requested=null;}
+    static String shelves(Site site,Stop stop){
+        var entry=entry(site,stop);
+        if(entry==null||!entry.available())return "";
+        var goods=new StringJoiner(" · ");
+        goods.add(tr(entry.stock().key()));
+        for(var c:ShopGuide.Category.values())if(entry.stock().offers(c))goods.add(tr("shop.category."+c.ordinal()));
+        return "\n"+goods;
+    }
+    private static void point(ShopGuide.Entry e){
+        Compass.point(e.location(),tr("shop.follow",e.name()));
+        local=true;desk=e.desk();track(e);
+    }
+    static ShopGuide.Entry nearest(BlockPos from,ShopGuide.Category kind){
+        if(current==null)return null;
+        return current.shops().stream().filter(e->e.available()&&e.stock().offers(kind)&&e.location().distSqr(from)<=128*128)
+            .min(Comparator.comparingDouble(e->e.location().distSqr(from))).orElse(null);
+    }
+    static void find(Minecraft mc,ShopGuide.Category category){
+        var from=mc.player.blockPosition();var nearest=nearest(from,category);
+        if(nearest==null){mc.player.displayClientMessage(Component.literal(tr("shop.changed")),true);return;}
+        var issue=Gazette.client;var site=issue==null?null:issue.find(current.site());
+        if(site!=null&&site.house()>0&&issue.known(site)){
+            var map=StreetMap.open(site);
+            if(map!=null){
+                int i=map.nearestCounter(from,current,category);
+                boolean added=map.stops.stream().noneMatch(s->s.counter()&&s.block().equals(nearest.desk()));
+                if(i>=0&&!added){
+                    var stop=map.stops.get(i);var seller=current.at(stop.block());
+                    if(seller!=null&&seller.available()&&seller.stock().offers(category)){
+                        Compass.follow(map,List.of(stop));requested=category;
+                        mc.setScreen(null);return;
+                    }
+                }
+            }
+        }
+        point(nearest);requested=category;mc.setScreen(null);
+    }
     static void selected(Site site,Stop stop){
         clear();
         if(!stop.counter())return;
@@ -41,20 +81,27 @@ public final class ShopTrail {
         if(msg!=null){
             current=msg;age=0;
             var s=issue==null?null:issue.find(msg.site());
-            if(msg.follow()!=null&&s!=null&&issue.known(s)){
+            if(msg.follow()!=null){
                 var e=msg.at(msg.follow());
                 if(e!=null&&e.available()){
-                    var map=StreetMap.open(s);
-                    if(map!=null)for(var stop:map.stops)if(stop.block().equals(e.desk())&&stop.counter()){
-                        Compass.follow(map,List.of(stop));track(e);break;
-                    }
+                    var map=s!=null&&s.house()>0&&issue.known(s)?StreetMap.open(s):null;
+                    Stop stop=map==null?null:map.stops.stream().filter(o->o.counter()&&o.block().equals(e.desk())).findFirst().orElse(null);
+                    if(stop!=null){Compass.follow(map,List.of(stop));track(e);}
+                    else point(e);
                 }
             }
         }else if(++age>100)current=null;
+        if(desk!=null&&(local||requested!=null)){
+            var e=current==null?null:current.at(desk);
+            if(e==null||!e.available()||local&&e.entity()!=person||requested!=null&&!e.stock().offers(requested)){
+                Compass.clear();
+                mc.player.displayClientMessage(Component.literal(tr("shop.changed")),true);
+            }else if(local)Compass.moveKeeper(e.location());
+        }
         if((desk!=null&&mc.screen instanceof TradeScreen)||(person>=0&&--remaining<=0))Compass.clear();
     }
     private static void track(ShopGuide.Entry e){
-        remaining=1200;person=e.entity();side=held=null;
+        remaining=1200;person=e.entity();walk.clear();
     }
     static boolean following(){return person>=0;}
     static boolean arrive(Site site,Stop stop){
@@ -83,7 +130,7 @@ public final class ShopTrail {
     static String title(Site site,Stop stop){
         var e=entry(site,stop);
         if(e==null)return "";
-        return tr(e.key())+(e.name().isEmpty()?"":" · "+e.name());
+        return tr(e.key())+(e.name().isEmpty()?"":" · "+e.name()+" · "+tr(e.stock().key()));
     }
     static BlockPos desk(){return desk;}
     static BlockPos door(){return following()?null:door;}
@@ -115,51 +162,24 @@ public final class ShopTrail {
     static boolean door(BlockState state){
         return state.getBlock() instanceof DoorBlock d&&(d.isOpen(state)||d.type().canOpenByHand());
     }
-    private static boolean free(Level level,BlockPos p){
-        if(!level.hasChunkAt(p))return false;
+    static boolean free(net.minecraft.world.level.BlockGetter level,BlockPos p){
+        if(level instanceof Level live&&!GateSurvey.loaded(live,p))return false;
         var floor=level.getBlockState(p.below());
-        if(!walkableFloor(floor,level,p.below()))return false;
+        if(!floor.getFluidState().isEmpty()||floor.getBlock() instanceof LeavesBlock||!walkableFloor(floor,level,p.below()))return false;
         for(int y=0;y<2;y++){
             var q=p.above(y);var b=level.getBlockState(q);
             if(!b.getFluidState().isEmpty()||!b.getCollisionShape(level,q).isEmpty()&&!door(b))return false;
         }
         return true;
     }
-    // The map predates live depots. At a level obstruction, guide the walker
-    // along a free shoulder and past it before returning to the street.
+    static boolean blocked(){return walk.blocked;}
     static BlockPos aim(Minecraft mc,BlockPos pin){
-        if(desk==null)return pin;
-        var p=mc.player.blockPosition();
         if(following()){
             var h=mc.level.getEntity(person);
-            if(h!=null&&mc.player.distanceToSqr(h)<=12*12&&mc.player.hasLineOfSight(h))return h.blockPosition();
-        }
-        if(side!=null){
-            if(p.equals(side)){side=held;held=null;}
-            if(side!=null&&p.distSqr(side)<=25&&free(mc.level,side))return side;
-            side=held=null;
-        }
-        if(p.getY()!=pin.getY())return pin;
-        int dx=pin.getX()-p.getX(),dz=pin.getZ()-p.getZ();
-        if(p.distSqr(pin)<4)return pin;
-        boolean across=Math.abs(dx)>=Math.abs(dz);
-        var dir=Direction.fromDelta(across?Integer.signum(dx):0,0,across?0:Integer.signum(dz));
-        var obstacle=p.relative(dir);
-        if(free(mc.level,obstacle)){
-            // Rounding the last corner from one block off the street can
-            // cut diagonally through an old crate. Stay on the open side.
-            if(Math.abs(across?dz:dx)==1&&!free(mc.level,p.offset(Integer.signum(dx),0,Integer.signum(dz)))
-                    &&free(mc.level,p.relative(dir,2))){
-                side=p.relative(dir,2);return side;
-            }
-            return pin;
-        }
-        for(var turn:List.of(dir.getClockWise(),dir.getCounterClockWise())){
-            var first=p.relative(turn);
-            if(free(mc.level,first)&&free(mc.level,first.relative(dir))&&free(mc.level,first.relative(dir,2))){
-                side=first;held=first.relative(dir,2);return side;
+            if(h!=null&&mc.player.distanceToSqr(h)<=12*12&&mc.player.hasLineOfSight(h)){
+                walk.clear();return h.blockPosition();
             }
         }
-        return pin;
+        return walk.aim(mc.level,mc.player.blockPosition(),pin,mc.player.tickCount);
     }
 }

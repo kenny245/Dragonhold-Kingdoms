@@ -168,7 +168,7 @@ final class Granary extends Block {
     @Override public void onRemove(BlockState old,Level world,BlockPos pos,BlockState now,boolean moving){
         if(world instanceof ServerLevel w&&!now.is(this)){
             var a=at(Watch.border(w),pos);
-            if(a!=null){
+            if(a!=null&&!a.f.deposits.held(a.bay.at)){
                 int[] cargo=a.store().destroy(a.owner,a.bay);
                 for(int i=1;i<cargo.length;i++)if(cargo[i]>0){
                     var stack=new ItemStack(item(i));
@@ -188,6 +188,63 @@ final class Granary extends Block {
      * Commit its net item movement only, then re-read the authoritative bins.
      * A quote or another player's open chest never owns an independent balance.
      */
+    static final int TRAVEL_TARGET=6;
+    record Supplies(BlockPos depot,StatusNote note){
+        static final Supplies EMPTY=new Supplies(BlockPos.ZERO,StatusNote.EMPTY);
+        int grant(){return note.code()==StatusNote.Code.SUPPLY_OFFER?note.a():0;}
+    }
+    private static boolean stocked(Frontier f,Bay b,int capital){
+        if(b.site!=capital||b.closed()||b.custody!=null||f.deposits.held(b.at))return false;
+        var at=BlockPos.of(b.at);
+        return !f.watch.court.response.unsafe(at)&&(!Watch.loaded(f.world,at,0)||
+            f.world.getBlockState(at).is(Mint.GRANARY.get()));
+    }
+    // Survey a single named bay or pick the nearest with a real surplus for J.
+    // Remote readings only guide travel. Issuance checks the open menu in person.
+    static Supplies supplyPreview(Frontier f,ServerPlayer p,Address at){
+        var m=f.sim;var r=m.realms[0];var stock=r.warehouse;int capital=m.capital(0);
+        var closed=new Supplies(BlockPos.ZERO,StatusNote.of(StatusNote.Code.SUPPLY_CLOSED));
+        var book=Commerce.existing(f.world);
+        if(!f.allowed(p)||!p.getUUID().equals(f.watch.court.book.ruler)||!m.controlsHome(0)||
+            p.gameMode.getGameModeForPlayer()!=GameType.SURVIVAL||p.isSleeping()||
+            stock.inherited||WarAlarm.closed(f.watch,capital)||f.watch.court.response.sealed(capital)||
+            !f.deposits.ready(p)||book!=null&&!book.current(p)||at!=null&&!Provision.royalBay(at,p))return closed;
+        var hand=p.getOffhandItem();
+        int have=hand.is(Items.BREAD)&&kind(hand)==BREAD?hand.getCount():0,room=0;
+        for(var stack:p.getInventory().items){
+            if(stack.isEmpty())room+=Items.BREAD.getMaxStackSize();
+            else if(stack.is(Items.BREAD)&&kind(stack)==BREAD){
+                have+=stack.getCount();room+=Math.max(0,stack.getMaxStackSize()-stack.getCount());
+            }
+        }
+        int total=0,available=0;double best=Double.MAX_VALUE;
+        Bay target=null;boolean canCollect=false;
+        for(var b:stock.bays)if(stocked(f,b,capital)){
+            int n=stock.available(r,b,BREAD);
+            total+=n;
+            if(at!=null&&at.bay()!=b)continue;
+            var pos=BlockPos.of(b.at);
+            double score=pos.distToCenterSqr(p.position());
+            boolean eligible=n>0&&stock.waiting(b,BREAD,p.getUUID())==0;
+            if(eligible&&!canCollect||eligible==canCollect&&score<best){
+                target=b;best=score;available=n;canCollect=eligible;
+            }
+        }
+        if(target==null)return closed;
+        var pos=BlockPos.of(target.at);
+        if(stock.waiting(target,BREAD,p.getUUID())>0)return new Supplies(pos,StatusNote.of(StatusNote.Code.SUPPLY_RETURN));
+        if(have>=TRAVEL_TARGET)return new Supplies(pos,StatusNote.of(StatusNote.Code.SUPPLY_PACKED));
+        if(room==0)return new Supplies(pos,StatusNote.of(StatusNote.Code.SUPPLY_FULL));
+        if(available==0)return new Supplies(pos,StatusNote.of(StatusNote.Code.SUPPLY_EMPTY));
+        int diners=0;long now=f.world.getGameTime();
+        for(var person:f.watch.book.people.at(capital))if(Cooperative.diner(person,now))diners++;
+        // An unbound pledge is protected by the national free balance,
+        // not by any one bay. Cap the sum before reserving residents' meals.
+        int spare=Math.min(Math.min(total,r.grain)-PublicDock.servings(diners),r.fiscal.stressed()?0:r.fiscal.free(m,r,BREAD));
+        int grant=Math.min(Math.min(TRAVEL_TARGET-have,room),Math.min(available,spare));
+        return new Supplies(pos,grant>0?StatusNote.of(StatusNote.Code.SUPPLY_OFFER,grant,have):
+            StatusNote.of(StatusNote.Code.SUPPLY_RESERVE));
+    }
     static final class Menu extends AbstractContainerMenu {
         private final Address address;
         private final java.util.UUID viewer;
@@ -197,6 +254,10 @@ final class Granary extends Block {
         private final int[][] layout=new int[TABS.length][54];
         private final int[] shown=new int[SLOTS];
         private final ItemStack[] buttons=new ItemStack[TABS.length];
+        private long nonce,supplyNonce;
+        private Supplies offer=Supplies.EMPTY;
+        boolean serves(Address at){return at==address;}
+        private int trip;
         private int page;
         private int product(int slot){return layout[page][slot];}
         private void pages(Inventory inventory){
@@ -223,6 +284,15 @@ final class Granary extends Block {
         Menu(int id,Inventory inventory,Address a){
             super(MenuType.GENERIC_9x6,id);
             address=a;viewer=inventory.player.getUUID();pages(inventory);
+            if(inventory.player instanceof ServerPlayer user&&Provision.royalBay(a,user)){
+                showSupply(user);
+                nonce=ParleyWire.token();
+                trip=Provision.signable(a,user);
+                if(trip>0){
+                    showCart(user);
+                    user.displayClientMessage(Component.translatable("dragonkingdoms.depot.receive_help"),false);
+                }
+            }
             for(int n=0;n<54;n++){
                 int slot=n;
                 addSlot(new Slot(shelves,n,8+n%9*18,18+n/9*18){
@@ -240,6 +310,55 @@ final class Granary extends Block {
                 addSlot(new Slot(inventory,9+row*9+x,8+x*18,140+row*18));
             for(int x=0;x<9;x++)addSlot(new Slot(inventory,x,8+x*18,198));
             read();
+        }
+        private void showCart(ServerPlayer user){
+            var farm=address.f().sim.realms[0].outfarm;
+            var freight=StatusNote.of(StatusNote.Code.FARM_WAIT,trip,farm.foodAboard,farm.woodAboard,farm.rockAboard);
+            var from=Component.translatable("dragonkingdoms.atlas.place."+farm.district);
+            action(1,CivicWire.DepotAct.RECEIVE,from.append(" · ").append(freight.render(!user.getLanguage().startsWith("zh"))),
+                "dragonkingdoms.depot.accept");
+        }
+        private void showSupply(ServerPlayer user){
+            offer=supplyPreview(address.f(),user,address);
+            supplyNonce=offer.grant()>0?ParleyWire.token():0;
+            var label=Component.literal(offer.note().render(!user.getLanguage().startsWith("zh")));
+            if(supplyNonce!=0)action(0,CivicWire.DepotAct.SUPPLY,label,"dragonkingdoms.depot.supply");
+            else buttons[0].setHoverName(Component.translatable("dragonkingdoms.depot.food_status",label));
+        }
+        private void action(int tab,CivicWire.DepotAct act,Component label,String instruction){
+            var stack=buttons[tab];
+            if(stack.isEmpty())return;
+            stack.setHoverName(Component.empty().append(label).withStyle(net.minecraft.ChatFormatting.GREEN));
+            stack.getOrCreateTag().putLong("DragonholdOrder",act==CivicWire.DepotAct.SUPPLY?supplyNonce:nonce);
+            stack.getOrCreateTag().putInt("DragonholdAction",act.ordinal());
+            var lore=new net.minecraft.nbt.ListTag();
+            lore.add(net.minecraft.nbt.StringTag.valueOf(Component.Serializer.toJson(Component.translatable(instruction))));
+            stack.getOrCreateTagElement("display").put("Lore",lore);
+        }
+        void authorize(ServerPlayer player,CivicWire.DepotRequest q){
+            boolean supply=q.action()==CivicWire.DepotAct.SUPPLY;
+            if(q.menu()!=containerId||q.token()==0||q.token()!=(supply?supplyNonce:nonce)||
+                player.containerMenu!=this||!viewer.equals(player.getUUID())||!stillValid(player)||
+                !getCarried().isEmpty()||!Provision.royalBay(address,player))return;
+            resetQuickCraft();
+            StatusNote result;
+            if(supply){
+                supplyNonce=0;
+                result=address.f().deposits.commitProtectedSupply(address,player,offer)?
+                    StatusNote.of(StatusNote.Code.SUPPLY_DONE,offer.grant(),offer.note().b()+offer.grant()):
+                    StatusNote.of(StatusNote.Code.SUPPLY_CHANGED);
+            }else{
+                nonce=0;
+                result=Provision.signOutfarm(address,player,trip)?
+                    StatusNote.of(StatusNote.Code.FARM_RECEIVED,trip):StatusNote.of(StatusNote.Code.FARM_CHANGED);
+            }
+            player.displayClientMessage(Component.literal(result.render(!player.getLanguage().startsWith("zh"))),false);
+            pages(player.getInventory());
+            if(Provision.royalBay(address,player)){
+                showSupply(player);
+                if(nonce!=0&&trip>0&&Provision.signable(address,player)==trip)showCart(player);
+            }
+            read();broadcastFullState();
         }
         private int total(int kind){
             int n=0;
@@ -268,7 +387,11 @@ final class Granary extends Block {
                 var line=Component.empty().append(new ItemStack(item(k)).getHoverName()).append(" × "+n);
                 overflow.add(net.minecraft.nbt.StringTag.valueOf(Component.Serializer.toJson(line)));
             }
-            if(!overflow.isEmpty())shelves.getItem(page*9+8).getOrCreateTagElement("display").put("Lore",overflow);
+            if(!overflow.isEmpty()){
+                var display=shelves.getItem(page*9+8).getOrCreateTagElement("display");
+                var lines=display.getList("Lore",net.minecraft.nbt.Tag.TAG_STRING);
+                lines.addAll(overflow);display.put("Lore",lines);
+            }
             revision=address.owner.revision();
         }
         @Override public void broadcastChanges(){

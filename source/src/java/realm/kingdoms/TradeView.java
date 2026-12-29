@@ -77,7 +77,7 @@ public record TradeView(long session,long token,boolean opening,int site,String 
     public void talk(){if(!chart())BUS.sendToServer(new Request(session,token,TALK,0));}
     public void close(){if(!chart())BUS.sendToServer(new Request(session,token,CLOSE,0));}
     static final SimpleChannel BUS=NetworkRegistry.newSimpleChannel(
-        ResourceLocation.tryParse(Kingdoms.ID+":trade"),()->"11","11"::equals,"11"::equals);
+        ResourceLocation.tryParse(Kingdoms.ID+":trade"),()->"12","12"::equals,"12"::equals);
     public static volatile TradeView incoming;
     static void register(){
         Coffer.register();
