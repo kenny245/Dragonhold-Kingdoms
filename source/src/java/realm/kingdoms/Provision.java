@@ -185,9 +185,10 @@ public final class Provision {
     private static boolean sealed(ServerLevel w,BlockPos at){
         var f=Watch.border(w);
         if(f==null)return false;
+        if(f.deposits.held(at.asLong()))return true;
         for(var r:f.sim.realms){
             var b=r.warehouse.find(at.asLong());
-            if(b!=null&&b.seized)return true;
+            if(b!=null&&b.locked())return true;
         }
         return false;
     }
@@ -200,7 +201,11 @@ public final class Provision {
     @SubscribeEvent public static void protect(net.minecraftforge.event.level.ExplosionEvent.Detonate e){
         if(!(e.getLevel() instanceof ServerLevel w)||e.getAffectedBlocks().isEmpty())return;
         var f=Watch.border(w);
-        if(f!=null)for(var r:f.sim.realms)for(var b:r.warehouse.bays)if(b.seized){
+        if(f!=null&&f.deposits.stopped()){
+            e.getAffectedBlocks().removeIf(p->Watch.loaded(w,p,0)&&w.getBlockState(p).is(Mint.GRANARY.get()));
+            return;
+        }
+        if(f!=null)for(var r:f.sim.realms)for(var b:r.warehouse.bays)if(b.locked()||f.deposits.held(b.at)){
             var at=BlockPos.of(b.at);
             if(e.getAffectedBlocks().contains(at)&&Watch.loaded(w,at,0)&&w.getBlockState(at).is(Mint.GRANARY.get()))
                 e.getAffectedBlocks().remove(at);
@@ -422,7 +427,7 @@ public final class Provision {
         Bay nearest=null;
         for(var bay:owner.warehouse.bays){
             var pos=BlockPos.of(bay.at);
-            if(!Watch.loaded(w,pos,1)||!w.getBlockState(pos).is(Mint.GRANARY.get())||
+            if(f.deposits.held(bay.at)||!Watch.loaded(w,pos,1)||!w.getBlockState(pos).is(Mint.GRANARY.get())||
                     !owner.canCollect(ticket,bay)||f.watch.court.response.unsafe(pos))continue;
             if(nearest==null||pos.distSqr(from)<BlockPos.of(nearest.at).distSqr(from))nearest=bay;
         }
@@ -448,7 +453,7 @@ public final class Provision {
         Granary.Address best=null;
         double cost=Double.MAX_VALUE;
         for(var b:owner.warehouse.bays){
-            if(b.closed()||avoid.test(b.at))continue;
+            if(b.closed()||f.deposits.held(b.at)||avoid.test(b.at))continue;
             var pos=BlockPos.of(b.at);
             // Branch stores in the signed mine and timber stands are for
             // that work area. A blocked farmhouse is no reason to send a

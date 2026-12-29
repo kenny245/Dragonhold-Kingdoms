@@ -168,7 +168,7 @@ final class Granary extends Block {
     @Override public void onRemove(BlockState old,Level world,BlockPos pos,BlockState now,boolean moving){
         if(world instanceof ServerLevel w&&!now.is(this)){
             var a=at(Watch.border(w),pos);
-            if(a!=null){
+            if(a!=null&&!a.f.deposits.held(a.bay.at)){
                 int[] cargo=a.store().destroy(a.owner,a.bay);
                 for(int i=1;i<cargo.length;i++)if(cargo[i]>0){
                     var stack=new ItemStack(item(i));

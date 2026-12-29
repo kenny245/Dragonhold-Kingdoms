@@ -128,6 +128,23 @@ final class SupplyChecks {
         var conflict=t.watch.frontier=new Frontier(t.watch,w,Ledger.read(old.copy()));
         ok(!conflict.deposits.recover(p)&&conflict.deposits.held(home.at)&&inv.getItem(3).is(Items.DIAMOND)&&
             conflict.sim.realms[0].bound(home.at,BREAD)==12&&conflict.deposits.outstanding()==1,"drift preserves evidence");
+        var frozen=conflict.sim.realms[0];var locked=frozen.warehouse.find(home.at);
+        int physical=frozen.physical(BREAD);
+        ok(locked.closed()&&!locked.broken&&frozen.valid()&&locked.raw(BREAD)==physical&&
+            Granary.at(conflict,t.dock)==null&&!frozen.issue(1,0,0,"unrelated issue")&&
+            !frozen.collect(TICKET,"blocked")&&frozen.bound(home.at,BREAD)==12,"no indirect spend of disputed physical stock");
+        var event=new net.minecraftforge.event.level.BlockEvent.BreakEvent(w,t.dock,w.getBlockState(t.dock),p);
+        Provision.protect(event);
+        ok(event.isCanceled()&&frozen.physical(BREAD)==physical&&frozen.warehouse.destroy(frozen,locked)[BREAD]==0&&
+            !locked.broken&&frozen.pendingAt(home.at),"no disputed drops or forced revocation");
+        var checkpoint=conflict.ledger.save(new CompoundTag());
+        var reopened=t.watch.frontier=new Frontier(t.watch,w,Ledger.read(checkpoint));
+        var retained=reopened.sim.realms[0];
+        Warehouse.custody(reopened.sim);
+        ok(!reopened.deposits.stopped()&&reopened.deposits.held(home.at)&&retained.warehouse.find(home.at).closed()&&
+            retained.physical(BREAD)==physical&&retained.bound(home.at,BREAD)==12&&retained.valid(),
+            "disputed address survives normal custody refresh and restart");
+        info("protected receipt seals physical stock, never releases the prior order");
         receipt.remove("Protected");
         NbtIo.writeCompressed(journal,file.toFile());
         ok(new Frontier(t.watch,w,Ledger.read(old.copy())).deposits.stopped(),"v3 without withdrawal policy fails closed");

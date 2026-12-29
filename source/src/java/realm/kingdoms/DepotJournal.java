@@ -101,6 +101,7 @@ final class DepotJournal {
                 isolate(r);held++;
             }
             if(held!=f.ledger.depotHolds.size())throw new IOException("Unresolved receipt missing");
+            protectDisputes();
             if(f.ledger.transferred!=serial)throw new IOException("Missing warehouse change");
         }catch(Exception bad){stop(bad);}
     }
@@ -152,6 +153,12 @@ final class DepotJournal {
         }catch(Exception bad){stop(bad);return false;}
     }
     private void verify(Warehouse store,Map<Long,CompoundTag> pending)throws IOException{
+        for(var b:store.bays)if(b.disputed!=0){
+            var r=pending.get(b.disputed);
+            if(r==null||!r.getBoolean("Protected")||r.getLong("Bay")!=b.at||r.getInt("Site")!=b.site||
+                !f.ledger.depotHolds.contains(b.disputed)||store!=f.sim.realms[0].warehouse)
+                throw new IOException("Unmatched protected stock");
+        }
         for(var lot:store.inbox){
             if(lot.id()>f.ledger.transferred||!Granary.known(lot.kind()))throw new IOException("Invalid staged stock");
             if(lot.id()<=confirmed.getOrDefault(lot.sender(),0L))continue;
@@ -281,11 +288,10 @@ final class DepotJournal {
             return;
         }
         heldBays.putIfAbsent(at,id);
-        // An earlier protected dispute locks the address without physically
-        // closing it. A separate ordinary debit must still isolate its stock.
+        // Settle the whole prefix before switching the primary. A later
+        // ordinary withdrawal may need full isolation at this same address.
         if(slip.getBoolean("Protected")){
-            // Physical closure uses force=true and would revoke paid work.
-            // Lock this receipt and address instead, retaining the original bins.
+            // Never destroy a bay or force-cancel orders for a protected debit.
             LOG.error("Preserving disputed protected receipt #{} at {}",id,BlockPos.of(at));
             return;
         }
@@ -297,6 +303,20 @@ final class DepotJournal {
             f.ledger.setDirty();
         }
         LOG.error("Preserving disputed depot receipt #{} at {}",id,BlockPos.of(at));
+    }
+    private void protectDisputes(){
+        if(heldBays.isEmpty())return;
+        var r=f.sim.realms[0];
+        for(var value:slips){
+            var slip=(CompoundTag)value;
+            long id=slip.getLong("Id");
+            if(!slip.getBoolean("Protected")||!f.ledger.depotHolds.contains(id))continue;
+            var b=r.warehouse.find(slip.getLong("Bay"));
+            if(b!=null&&!b.broken&&b.disputed==0&&b.site==slip.getInt("Site")){
+                r.warehouse.protect(r,b,id);
+                f.ledger.setDirty();
+            }
+        }
     }
     long heldReceipt(BlockPos at){return heldBays.getOrDefault(at.asLong(),0L);}
     boolean stopped(){return failed;}
@@ -312,6 +332,7 @@ final class DepotJournal {
                     !slip.contains("Trade")&&slip.getInt("Delta")>0)&&
                     p.getUUID().equals(slip.getUUID("Actor")))isolate(slip); // v2 parcels are already unavailable
             }
+            protectDisputes();
         }
     }
     boolean available(Granary.Address a){return !a.bay().closed()&&heldReceipt(a.pos())==0;}
