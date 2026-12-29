@@ -171,14 +171,17 @@ public final class Conversation extends PaperScreen {
             case 1->{
                 offer(g,Act.CHAT);
                 offer(g,Act.COMFORT);offer(g,Act.PRAISE);offer(g,Act.SCOLD);offer(g,Act.FAMILY);offer(g,Act.HELP);
-                if(ShopTrail.current()!=null&&ShopTrail.current().site()==page.site())
-                    option(g,talk("directions"),"›",false,()->{
-                        var atlas=Gazette.client;
-                        if(atlas!=null){
-                            var here=atlas.find(page.site());
-                            if(here!=null)Almanac.openAt(null,here,true);
-                        }
-                    });
+                var guide=ShopTrail.current();
+                if(guide!=null&&guide.site()==page.site()){
+                    var atlas=Gazette.client;
+                    var here=atlas==null?null:atlas.find(page.site());
+                    boolean mapped=here!=null&&here.house()!=0&&atlas.known(here);
+                    if(mapped||ShopTrail.nearest(minecraft.player.blockPosition(),null)!=null)
+                        option(g,talk("directions"),"›",false,()->{
+                            if(mapped&&Almanac.openAt(null,here,true))return;
+                            ShopTrail.find(minecraft,null);
+                        });
+                }
             }
             case 2->{
                 offer(g,Act.GIFT);offer(g,Act.SWAP);

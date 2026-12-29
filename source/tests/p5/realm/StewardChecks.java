@@ -218,6 +218,9 @@ final class StewardChecks {
             local.stone==remainingStone&&wood-r.wood==d.wood()&&stone-r.stone==d.stone()&&b.cancel(o)==Reason.STALE,
             "one physical return of unspent materials "+o.why);
         info("outlying job, local alarm, one stone footing, one worker and one real refund PASS");
+        ShopPermitChecks.outlyingShop(t,key,work.south(16));
         m.towns.clear();t.watch.court.map.refresh();
+        ShopPermitChecks.independentShops(t);
     }
+
 }

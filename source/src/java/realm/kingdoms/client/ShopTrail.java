@@ -50,7 +50,7 @@ public final class ShopTrail {
     }
     static void find(Minecraft mc,ShopGuide.Category category){
         var from=mc.player.blockPosition();var nearest=nearest(from,category);
-        if(nearest==null)return;
+        if(nearest==null){mc.player.displayClientMessage(Component.literal(tr("shop.changed")),true);return;}
         var issue=Gazette.client;var site=issue==null?null:issue.find(current.site());
         if(site!=null&&site.house()>0&&issue.known(site)){
             var map=StreetMap.open(site);

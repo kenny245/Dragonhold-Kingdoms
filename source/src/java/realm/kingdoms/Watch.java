@@ -203,6 +203,7 @@ public final class Watch {
             if(server.getTickCount()%20==0)live.dispatch();
             return;
         }
+        if(server.getTickCount()%4==0)CivicWire.flush();
         if(!live.chart.sites.isEmpty())live.court.step();
         if(live.frontier!=null)live.frontier.step();
         if(server.getTickCount()%20==0)live.dispatch();
@@ -432,16 +433,14 @@ public final class Watch {
         if(a==null)return;
         double r=a.house()==0?287:(a.districts()?a.envelope():a.radius())+15;
         int area=a.d2(p.getX(),p.getZ())>r*r?-1:a.key();
-        if(area==-1&&frontier!=null&&(t.area!=area||now>=t.shopUpdate)){
-            var local=court.map.at(p.getBlockX(),p.getBlockZ());
-            if(local!=null&&local.key()>Justice.FRONTIER){
-                var guide=ShopGuide.frontier(this,local.key(),p,null,false);
-                if(guide!=null)guide.send(p);
-            }
-            t.shopUpdate=now+40;
+        // The wilderness seat has no discovery banner beyond its meeting
+        // point. Its signed shops still need the normal public refresh.
+        if(a.house()==0&&!marked&&(frontier==null||a.d2(p.getX(),p.getZ())>28*28))area=-1;
+        if(area==-1&&frontier!=null){
+            var seat=a.house()==0&&HomeCounter.inside(a,p.blockPosition())?a:null;
+            refreshShops(t,p,seat,now,t.area!=-1);
         }
         if(area!=-1){
-            if(a.house()==0&&!marked&&(frontier==null||a.d2(p.getX(),p.getZ())>28*28))return;
             var condition=a.house()==0?null:landmarks.status(a);
             if(condition!=null&&!condition.valid()){
                 boolean known=(book.visited()&(1L<<a.key()))!=0;
@@ -475,19 +474,19 @@ public final class Watch {
                 if(combat)label.append(" · ").append(Component.translatable("dragonkingdoms.siege.fighting",posts));
                 if(!p.isSpectator())p.displayClientMessage(label.withStyle(s->s.withColor(TextColor.fromRgb(c.contrast()))),true);
             }
-            if(t.area!=area||now>=t.shopUpdate){
-                if(now>=t.trackingUntil||t.area!=area)t.tracking=null;
-                var guide=ShopGuide.nearby(this,a,p,t.tracking,false);
-                if(guide!=null){
-                    var target=guide.at(t.tracking);
-                    if(target==null||!target.available())t.tracking=null;
-                    guide.send(p);
-                }
-                t.shopUpdate=now+40;
-            }
+            refreshShops(t,p,a,now,t.area!=area);
             t.condition=notice;
         }
         t.area=area;
+    }
+    private void refreshShops(Traveller t,ServerPlayer p,Site fixed,long now,boolean entered){
+        if(!entered&&now<t.shopUpdate)return;
+        if(now>=t.trackingUntil)t.tracking=null;
+        var guide=fixed==null?ShopGuide.outlying(this,p,t.tracking):ShopGuide.nearby(this,fixed,p,t.tracking,false);
+        var target=guide==null?null:guide.at(t.tracking);
+        if(target==null||!target.available())t.tracking=null;
+        if(guide!=null)guide.send(p);
+        t.shopUpdate=now+40;
     }
     void migrationHint(ServerPlayer p){
         var t=players.get(p.getUUID());

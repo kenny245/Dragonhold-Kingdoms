@@ -78,7 +78,7 @@ final class CounterMarket {
         if(!reachable(p,pos,c,direct)||direct&&!p.hasLineOfSight(seller))return DISTANCE;
         if(direct&&!c.equals(Counters.personal(court,seller)))return CHANGED;
         if(seller.level()!=world||seller.isRemoved()||!seller.isAlive()||
-            (!direct&&!Counters.inTown(court,c))||
+            (!direct&&!Counters.inTown(court,c,pos))||
             world.getEntity(seller.getUUID())!=seller)return CLOSED;
         if(seller.isSleeping())return RESTING;
         if(seller.isBaby())return ADULT;

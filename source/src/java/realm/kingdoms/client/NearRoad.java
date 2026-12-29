@@ -42,7 +42,7 @@ final class NearRoad {
             if(gap(p,next)==1&&next.equals(step(world,p,next.atY(p.getY()))))return next;
             clear();
         }
-        if(p.equals(origin)&&pin.equals(previous)&&tick<retry)return held;
+        if(p.equals(origin)&&pin.equals(previous)&&tick<retry&&retry-tick<=5)return held;
         origin=p;previous=pin;retry=tick+5;blocked=false;
         var direction=toward(p,pin);
         boolean across=direction.getStepX()!=0;

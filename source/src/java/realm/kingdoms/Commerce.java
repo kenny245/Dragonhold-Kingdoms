@@ -234,7 +234,7 @@ final class Commerce {
             p.displayClientMessage(CLOSED.message(),true);return;
         }
         if(counter.site()!=0||here.court.map.residence(seller)==0){
-            if(!Counters.inTown(Watch.court(p.level()),counter))
+            if(!Counters.inTown(Watch.court(p.level()),counter,pos))
                 p.displayClientMessage(CLOSED.message(),true);
             else p.displayClientMessage(Component.translatable("dragonkingdoms.market.keeper",
                 seller.getDisplayName(),seller.getBlockX(),seller.getBlockY(),seller.getBlockZ()),true);

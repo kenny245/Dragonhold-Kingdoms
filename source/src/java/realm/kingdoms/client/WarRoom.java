@@ -23,7 +23,9 @@ public final class WarRoom extends AtlasCanvas {
     private int post=-1,group=1,focus=-1;
     private boolean waiting,confirm;
     private boolean fieldGuide;
-    private static String forces(String suffix,Object... args){return PaperScreen.word("forces."+suffix,args);}
+    private static String forces(String suffix,Object... args){
+        return suffix.equals("orders")?PaperScreen.word("forces.orders",FieldWheel.binding()):PaperScreen.word("forces."+suffix,args);
+    }
     static String arm(int post,int role,int entity){
         if(Chronicle.current==null||Chronicle.current.founding==null)return words("role."+role);
         var level=Minecraft.getInstance().level;

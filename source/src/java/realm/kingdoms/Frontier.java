@@ -347,7 +347,7 @@ final class Frontier {
             reserve();
             if(sim.towns.size()!=count){
                 var start=sim.towns.get(sim.towns.size()-1);
-                if(count==0)bulletin("first");
+                if(count==0)bulletin("first",Component.keybind("key.dragonkingdoms.atlas"));
                 else if(start.builder==0)bulletin("march",start.name);
             }
             if(last<1&&sim.claimed>0)bulletin("raised");

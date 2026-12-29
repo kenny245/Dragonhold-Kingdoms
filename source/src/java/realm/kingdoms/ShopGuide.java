@@ -54,22 +54,48 @@ public record ShopGuide(int site,List<Entry> shops,BlockPos follow) {
         return null;
     }
     static ShopGuide nearby(Watch w,Site site,ServerPlayer viewer,BlockPos requested,boolean click){
-        if(viewer.isSpectator()||viewer.level()!=w.world||
+        if(viewer.isSpectator()||viewer.level()!=w.world)return null;
+        if(site.house()==0?!HomeCounter.inside(site,viewer.blockPosition()):
             site.d2(viewer.getX(),viewer.getZ())>Math.pow(site.envelope()+15,2))return null;
         var entries=new ArrayList<Entry>();
         if(site.districts()&&site.house()>0&&site.house()<=7){
             var plan=CityPlan.of(site);
             for(var shop:plan.shops)if(shop.phase()==0)
                 entries.add(Counters.describe(w,site,plan,shop,viewer,shop.block(site).equals(requested)));
+        }else if(site.house()==Crown.CHAPEL||site.house()==Crown.MARKET){
+            for(var stop:StreetGuide.stops(site)){
+                if(entries.size()>=32)break;
+                var desk=stop.block();
+                if(!stop.counter()||!Watch.loaded(w.world,desk,2))continue;
+                var counter=Counters.fixed(w,site,desk);
+                if(counter==null)continue;
+                BlockPos stand=stop.feet();
+                for(var direction:net.minecraft.core.Direction.Plane.HORIZONTAL)
+                    if(Watch.clear(w.world,desk.relative(direction))){stand=desk.relative(direction);break;}
+                entries.add(Counters.describeLocal(w,viewer,site.key(),desk,stand,counter));
+            }
         }
         return includeProjects(w,site.key(),viewer,requested,click,entries);
+    }
+    // A legal jurisdiction is narrower than the district where works can
+    // be signed. Resolve the public guide separately, once per refresh.
+    static ShopGuide outlying(Watch w,ServerPlayer viewer,BlockPos requested){
+        if(w.frontier==null||viewer.isSpectator()||viewer.level()!=w.world)return null;
+        double best=Double.POSITIVE_INFINITY;int site=-1;
+        for(var t:w.frontier.sim.towns){
+            double dx=t.x-viewer.getX(),dz=t.z-viewer.getZ();
+            if(Math.abs(dx)>112||Math.abs(dz)>112||t.made<1||!t.surveyed||t.fallen())continue;
+            double distance=dx*dx+dz*dz;
+            if(distance<best){best=distance;site=Justice.FRONTIER+t.id;}
+        }
+        return site<0?null:frontier(w,site,viewer,requested,false);
     }
     static ShopGuide frontier(Watch w,int key,ServerPlayer viewer,BlockPos requested,boolean click){
         if(w.frontier==null||key<=Justice.FRONTIER||viewer.isSpectator()||viewer.level()!=w.world)return null;
         var t=w.frontier.sim.town(key-Justice.FRONTIER);
-        if(t==null||!t.surveyed||t.made<2||t.fallen()||Math.abs(t.x-viewer.getX())>112||Math.abs(t.z-viewer.getZ())>112)return null;
+        if(t==null||!t.surveyed||t.made<1||t.fallen()||Math.abs(t.x-viewer.getX())>112||Math.abs(t.z-viewer.getZ())>112)return null;
         var site=Charter.base(t);var plan=Charter.plan(t);var entries=new ArrayList<Entry>();
-        for(var shop:plan.shops)if(shop.point().phase()<=t.made){
+        for(var shop:plan.shops)if(t.made>=2&&shop.point().phase()<=t.made){
             var desk=shop.point().block(site);
             if(!Watch.loaded(w.world,desk,1))continue;
             var counter=Counters.findResident(w,desk);
@@ -82,9 +108,7 @@ public record ShopGuide(int site,List<Entry> shops,BlockPos follow) {
             o.phase!=Works.Phase.OPEN||o.tampered)return null;
         var desk=o.plan().facility;
         if(!Watch.loaded(w.world,desk,1)||desk.distToCenterSqr(viewer.position())>112*112)return null;
-        var counter=Counters.findResident(w,desk);
-        if(counter!=null&&counter.merchant() instanceof Human h&&
-            (h.person==null||h.person.workplace!=o.id||h.person.station!=desk.asLong()))return null;
+        var counter=Counters.project(w,o);
         return Counters.describeLocal(w,viewer,o.district(w.frontier.sim),desk,o.plan().stand,counter);
     }
     private static ShopGuide includeProjects(Watch w,int key,ServerPlayer viewer,BlockPos requested,boolean click,List<Entry> entries){

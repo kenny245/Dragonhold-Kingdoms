@@ -19,7 +19,19 @@ public final class CivicWire {
     private CivicWire(){}
     private static final SimpleChannel BUS=NetworkRegistry.newSimpleChannel(
         ResourceLocation.tryParse(Kingdoms.ID+":civic"),()->"6","6"::equals,"6"::equals);
-    private static final Map<ServerPlayer,Long> opened=new WeakHashMap<>();
+    private static final Map<ServerPlayer,Query> pending=new WeakHashMap<>();
+    // Coalesce fast tab/page changes. Always answer the latest page rather
+    // than leaving the client waiting for its next 100-tick retry.
+    static void flush(){
+        if(pending.isEmpty())return;
+        for(var it=pending.entrySet().iterator();it.hasNext();){
+            var entry=it.next();
+            var p=entry.getKey();var q=entry.getValue();it.remove();
+            if(p==null||p.isRemoved()||p.hasDisconnected())continue;
+            var answer=read(p,q);
+            if(answer!=null)BUS.send(PacketDistributor.PLAYER.with(()->p),answer);
+        }
+    }
     public static final int SIZE=6;
     public enum Book { OVERVIEW,PEOPLE,STORES,RECEIPTS,PAYMENTS }
     public record Query(long id,Book book,int site,int group,int index){
@@ -249,7 +261,8 @@ public final class CivicWire {
             new AABB(centre.x()-308,c.world.getMinBuildHeight(),centre.z()-308,
                 centre.x()+308,c.world.getMaxBuildHeight(),centre.z()+308);
         var list=c.world.getEntitiesOfClass(LivingEntity.class,area,v->{
-            if(!v.isAlive()||!Life.managed(v)||q.group!=0&&group(v)!=q.group)return false;
+            if(!(v instanceof Human h)||!h.isAlive()||h.person==null||!h.person.current(h.ticket)||
+                q.group!=0&&group(v)!=q.group)return false;
             var home=c.map.home(v);
             if(q.site>=0&&(home==null||home.key()!=q.site))return false;
             if(owner&&home!=null&&home.house()==0)return true;
@@ -340,9 +353,7 @@ public final class CivicWire {
             var net=ctx.get();var p=net.getSender();
             if(p!=null)net.enqueueWork(()->{
                 if(!net.getNetworkManager().isConnected())return;
-                long now=p.level().getGameTime();if(Objects.equals(opened.put(p,now),now))return;
-                var answer=read(p,q);
-                if(answer!=null)BUS.send(PacketDistributor.PLAYER.with(()->p),answer);
+                pending.put(p,q);
             });
             net.setPacketHandled(true);
         },Optional.of(NetworkDirection.PLAY_TO_SERVER));

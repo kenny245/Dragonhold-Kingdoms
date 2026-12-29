@@ -57,7 +57,10 @@ final class GateChecks {
         path.clear();
         for(int z=-16;z<=16;z++)for(int y=0;y<=2;y++)lane.blocks.put(new BlockPos(1,y,z),Blocks.BRICKS);
         check(path.aim(lane,p,goal,8).equals(p)&&path.blocked,"no bearing through a sealed gate");
+        var reborn=new NearRoad();
+        check(reborn.aim(lane,p,goal,12000).equals(p)&&reborn.blocked,"blocked before respawn");
         lane.blocks.clear();
+        check(reborn.aim(lane,p,goal,1).equals(goal)&&!reborn.blocked,"a new player clock cannot freeze the old route");
         check(path.aim(lane,p,goal,13).equals(goal)&&!path.blocked,"resume on removal");
         lane.blocks.clear();path.clear();
         for(int x=0;x<=3;x++)for(int y=0;y<3;y++)lane.blocks.put(new BlockPos(x,y,1),Blocks.BRICKS);
