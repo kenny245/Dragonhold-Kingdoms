@@ -30,7 +30,7 @@ final class Warehouse {
             else merchandise.put(id,n);
         }
         boolean broken,seized,branch;
-        long disputed; // Receipt id. A change of flag cannot resolve a player-side dispute.
+        Long disputed; // Absent from healthy bays. Receipt id. A change of flag cannot resolve a player-side dispute.
         // Only for proven receipts replayed against a pre-handover principal.
         transient int[] replayed;
         void replay(int kind,int delta){
@@ -41,7 +41,7 @@ final class Warehouse {
             for(int k=BREAD;k<=ROCK;k++)bins[k]=owner.bound(at,k)+(replayed==null?0:replayed[k]);
             replayed=null;branch=true;
         }
-        boolean locked(){return seized||disputed!=0;}
+        boolean locked(){return seized||disputed!=null;}
         boolean closed(){return broken||locked();}
         // Frozen units are evidence on a closed bay. They never re-enter live bins.
         int[] custody;
@@ -229,7 +229,7 @@ final class Warehouse {
     // Preserve the exact address and its bound orders. The national
     // balance must no longer be able to spend this bay's unbound remainder.
     void protect(Stores owner,Bay b,long receipt){
-        if(b.broken||b.disputed!=0)return;
+        if(b.broken||b.disputed!=null)return;
         if(b==primary())for(int i=BREAD;i<=ROCK;i++)b.bins[i]=at(owner,b,i);
         b.disputed=receipt;
         var replacement=primary();
@@ -639,7 +639,7 @@ final class Warehouse {
             if(bay==null||!occupied.add(bay.at)||bay.site<0||bay.site>Justice.LAST_SITE||bay.bins==null||
                 bay.bins.length!=GOODS||bay.bins[0]!=0||bay.bins[4]!=0)return false;
             if(inherited&&!bay.broken&&!bay.branch)return false;
-            if(bay.disputed<0||bay.merchandise==null||bay.broken&&(bay.locked()||!bay.merchandise.isEmpty()))return false;
+            if(bay.disputed!=null&&bay.disputed<=0||bay.merchandise==null||bay.broken&&(bay.locked()||!bay.merchandise.isEmpty()))return false;
             for(var e:bay.merchandise.entrySet())if(e.getKey()<GOODS||e.getKey()>=SLOTS||
                 e.getValue()<1||e.getValue()>capacity(e.getKey()))return false;
             var locked=bay.custody;

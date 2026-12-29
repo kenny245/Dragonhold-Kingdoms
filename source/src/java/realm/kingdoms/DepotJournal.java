@@ -153,7 +153,7 @@ final class DepotJournal {
         }catch(Exception bad){stop(bad);return false;}
     }
     private void verify(Warehouse store,Map<Long,CompoundTag> pending)throws IOException{
-        for(var b:store.bays)if(b.disputed!=0){
+        for(var b:store.bays)if(b.disputed!=null){
             var r=pending.get(b.disputed);
             if(r==null||!r.getBoolean("Protected")||r.getLong("Bay")!=b.at||r.getInt("Site")!=b.site||
                 !f.ledger.depotHolds.contains(b.disputed)||store!=f.sim.realms[0].warehouse)
@@ -312,7 +312,7 @@ final class DepotJournal {
             long id=slip.getLong("Id");
             if(!slip.getBoolean("Protected")||!f.ledger.depotHolds.contains(id))continue;
             var b=r.warehouse.find(slip.getLong("Bay"));
-            if(b!=null&&!b.broken&&b.disputed==0&&b.site==slip.getInt("Site")){
+            if(b!=null&&!b.broken&&b.disputed==null&&b.site==slip.getInt("Site")){
                 r.warehouse.protect(r,b,id);
                 f.ledger.setDirty();
             }
