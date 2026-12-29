@@ -12,6 +12,7 @@ import realm.kingdoms.StreetGuide.Stop;
  * bearing is in use. Points and vertices use the same Site transform. */
 final class StreetMap {
     final Site site;
+    final GateSurvey exits;
     final List<Stop> stops;
     final String texture;
     final BlockPos inlet,basin;
@@ -36,7 +37,7 @@ final class StreetMap {
     }
 
     StreetMap(Site site,List<Stop> stops,String name,DataInputStream in)throws IOException{
-        this.site=site;
+        this.site=site;exits=new GateSurvey(site);
         this.stops=stops;
         inlet=dock("inlet");
         basin=dock("basin");
@@ -85,6 +86,23 @@ final class StreetMap {
         Stop gate=stops.get(0);
         for(var s:stops)if(s.entrance()&&gap(s.feet(),player)<gap(gate.feet(),player))gate=s;
         return gate;
+    }
+    Stop bestLandGate(BlockPos player,Stop fallback){
+        Stop best=fallback;
+        for(var gate:stops)if(gate.entrance()){
+            int order=rank(gate)-rank(best);
+            if(order<0||order==0&&!best.equals(fallback)&&gap(gate.feet(),player)<gap(best.feet(),player))best=gate;
+        }
+        return best;
+    }
+    private int rank(Stop gate){
+        var e=exits.get(gate);
+        return switch(e.front()){
+            case DRY_CONFIRMED->0;
+            case WATER_FRONT->e.dry()?1:3;
+            case UNCONFIRMED->2;
+            case BLOCKED->4;
+        };
     }
     private int closest(BlockPos p){
         double best=Double.MAX_VALUE;

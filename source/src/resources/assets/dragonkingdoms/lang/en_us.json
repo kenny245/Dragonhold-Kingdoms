@@ -1741,7 +1741,7 @@
   "dragonkingdoms.atlas.help.tip": "Map controls and legend",
   "dragonkingdoms.atlas.close": "%s Close",
   "dragonkingdoms.atlas.gate.back": "Gate B",
-  "dragonkingdoms.atlas.gate.back.tip": "Leads back to the gate you entered through, or the nearest gate.",
+  "dragonkingdoms.atlas.gate.back.tip": "Prefer a surveyed land exit. Select any gate to go by water. Only loaded terrain is surveyed.",
   "dragonkingdoms.atlas.loop": "Tour L",
   "dragonkingdoms.atlas.loop.stop": "End L",
   "dragonkingdoms.atlas.loop.tip": "Walk from the main gate to the market, inn, court and guild, then back. Original sites visit their workstations.",
@@ -2069,5 +2069,13 @@
   "dragonkingdoms.works.reason.rebuildable": "Cancelled. Auto-rebuild is off.",
   "dragonkingdoms.works.reason.rebuild_allowed": "Rebuilding authorised",
   "dragonkingdoms.works.rebuild": "Allow this facility again",
-  "dragonkingdoms.works.rebuild.confirm": "Confirm rebuilding"
+  "dragonkingdoms.works.rebuild.confirm": "Confirm rebuilding",
+  "dragonkingdoms.atlas.gate.wet": "Water ahead",
+  "dragonkingdoms.atlas.gate.bank": "Shore nearby",
+  "dragonkingdoms.atlas.gate.dry": "Land ahead",
+  "dragonkingdoms.atlas.gate.unknown": "Unsurveyed",
+  "dragonkingdoms.atlas.gate.blocked": "Blocked",
+  "dragonkingdoms.atlas.gate.land": "Land near X %s Z %s. Watch for obstacles.",
+  "dragonkingdoms.atlas.gate.detour": "Water ahead. Try %s",
+  "dragonkingdoms.atlas.trail.blocked": "Path obstructed. Take a detour or choose another gate."
 }

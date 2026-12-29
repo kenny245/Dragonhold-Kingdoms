@@ -21,13 +21,14 @@ public final class ShopTrail {
     private ShopTrail(){}
     private static ShopGuide current;
     private static int age,remaining,person=-1;
-    private static BlockPos desk,door,side,held;
+    private static BlockPos desk,door;
+    private static final NearRoad walk=new NearRoad();
     static ShopGuide current(){return current;}
     static ShopGuide.Entry entry(Site site,Stop stop){
         return stop.counter()&&current!=null&&current.site()==site.key()?current.at(stop.block()):null;
     }
     static void reset(){current=ShopGuide.incoming=null;clear();}
-    static void clear(){desk=door=side=held=null;remaining=0;person=-1;}
+    static void clear(){desk=door=null;walk.clear();remaining=0;person=-1;}
     static void selected(Site site,Stop stop){
         clear();
         if(!stop.counter())return;
@@ -54,7 +55,7 @@ public final class ShopTrail {
         if((desk!=null&&mc.screen instanceof TradeScreen)||(person>=0&&--remaining<=0))Compass.clear();
     }
     private static void track(ShopGuide.Entry e){
-        remaining=1200;person=e.entity();side=held=null;
+        remaining=1200;person=e.entity();walk.clear();
     }
     static boolean following(){return person>=0;}
     static boolean arrive(Site site,Stop stop){
@@ -115,51 +116,24 @@ public final class ShopTrail {
     static boolean door(BlockState state){
         return state.getBlock() instanceof DoorBlock d&&(d.isOpen(state)||d.type().canOpenByHand());
     }
-    private static boolean free(Level level,BlockPos p){
-        if(!level.hasChunkAt(p))return false;
+    static boolean free(net.minecraft.world.level.BlockGetter level,BlockPos p){
+        if(level instanceof Level live&&!live.hasChunkAt(p))return false;
         var floor=level.getBlockState(p.below());
-        if(!walkableFloor(floor,level,p.below()))return false;
+        if(!floor.getFluidState().isEmpty()||floor.getBlock() instanceof LeavesBlock||!walkableFloor(floor,level,p.below()))return false;
         for(int y=0;y<2;y++){
             var q=p.above(y);var b=level.getBlockState(q);
             if(!b.getFluidState().isEmpty()||!b.getCollisionShape(level,q).isEmpty()&&!door(b))return false;
         }
         return true;
     }
-    // The map predates live depots. At a level obstruction, guide the walker
-    // along a free shoulder and past it before returning to the street.
+    static boolean blocked(){return walk.blocked;}
     static BlockPos aim(Minecraft mc,BlockPos pin){
-        if(desk==null)return pin;
-        var p=mc.player.blockPosition();
         if(following()){
             var h=mc.level.getEntity(person);
-            if(h!=null&&mc.player.distanceToSqr(h)<=12*12&&mc.player.hasLineOfSight(h))return h.blockPosition();
-        }
-        if(side!=null){
-            if(p.equals(side)){side=held;held=null;}
-            if(side!=null&&p.distSqr(side)<=25&&free(mc.level,side))return side;
-            side=held=null;
-        }
-        if(p.getY()!=pin.getY())return pin;
-        int dx=pin.getX()-p.getX(),dz=pin.getZ()-p.getZ();
-        if(p.distSqr(pin)<4)return pin;
-        boolean across=Math.abs(dx)>=Math.abs(dz);
-        var dir=Direction.fromDelta(across?Integer.signum(dx):0,0,across?0:Integer.signum(dz));
-        var obstacle=p.relative(dir);
-        if(free(mc.level,obstacle)){
-            // Rounding the last corner from one block off the street can
-            // cut diagonally through an old crate. Stay on the open side.
-            if(Math.abs(across?dz:dx)==1&&!free(mc.level,p.offset(Integer.signum(dx),0,Integer.signum(dz)))
-                    &&free(mc.level,p.relative(dir,2))){
-                side=p.relative(dir,2);return side;
-            }
-            return pin;
-        }
-        for(var turn:List.of(dir.getClockWise(),dir.getCounterClockWise())){
-            var first=p.relative(turn);
-            if(free(mc.level,first)&&free(mc.level,first.relative(dir))&&free(mc.level,first.relative(dir,2))){
-                side=first;held=first.relative(dir,2);return side;
+            if(h!=null&&mc.player.distanceToSqr(h)<=12*12&&mc.player.hasLineOfSight(h)){
+                walk.clear();return h.blockPosition();
             }
         }
-        return pin;
+        return walk.aim(mc.level,mc.player.blockPosition(),pin,mc.player.tickCount);
     }
 }

@@ -105,10 +105,10 @@ public final class Compass {
         }
     }
     static Stop returnGate(StreetMap map,BlockPos p){
-        if(map.site.equals(local)&&entered!=null)return entered;
-        return StreetMap.nearby(map.site,p)?map.gate(p):map.stops.get(0);
+        var fallback=map.site.equals(local)&&entered!=null?entered:
+            StreetMap.nearby(map.site,p)?map.gate(p):map.stops.get(0);
+        return map.bestLandGate(p,fallback);
     }
-    static boolean entered(Site site){return site.equals(local)&&entered!=null;}
     static StreetMap active(Site s){return streets!=null&&streets.site.equals(s)?streets:null;}
     static Stop tracked(Site s){return active(s)!=null?route.stop:null;}
     static boolean touring(){return itinerary.size()>1;}
@@ -178,6 +178,7 @@ public final class Compass {
             // ticks. High refresh rates should not do additional world work.
             var trace=route.from(mc.player.blockPosition());
             joining=trace.approach();
+            if(route.stop.entrance())streets.exits.refresh(mc.level,mc.player.tickCount,streets.stops);
             cachedAim=ShopTrail.aim(mc,trace.aim());
             nearKeeper=ShopTrail.close(mc);
             if(ShopTrail.following())return;
@@ -193,6 +194,7 @@ public final class Compass {
         double vertical=Math.abs(mc.player.getY()-goal.getY());
         Site site=issue.find(target);
         boolean district=site!=null&&site.districts();
+        if(route!=null&&ShopTrail.blocked()&&!nearKeeper)return;
         boolean reached=target==WAYPOINT?horizontal<3&&vertical<4:route==null?horizontal<13&&vertical<(district?5:28):horizontal<=1.65&&vertical<=1.25;
         if(!reached)return;
         String message=tr("received",destination());
@@ -291,6 +293,8 @@ public final class Compass {
                 if(!status.isEmpty())caption=stop(streets.site,route.stop)+" · "+status;
                 if(nearKeeper)detail=tr("shop.interact");
             }
+            if(route.stop.entrance())caption=stop(streets.site,route.stop)+" · "+tr(streets.exits.get(route.stop).key());
+            if(ShopTrail.blocked()&&!nearKeeper)detail=tr("trail.blocked");
             if(touring())caption=(leg+1)+"/"+itinerary.size()+"  "+caption;
         }else caption=tr("compass",caption,direction(pin),tr("blocks",distance(pin)));
         double diff=Mth.wrapDegrees(angle(pin)-mc.player.getYRot());
@@ -304,7 +308,7 @@ public final class Compass {
         g.fill(x-w+1,baseline,x+w-1,baseline+1,0xffb57b42);
         for(int k=-4;k<=4;k++)g.fill(x+k*13,baseline,x+k*13+1,baseline+(k==0?4:2),IVORY);
         int bearing=(int)(x+Mth.clamp(diff/90,-1,1)*(w-4));
-        for(int j=-2;j<=2;j++)g.fill(bearing-2+Math.abs(j),baseline+j,bearing+3-Math.abs(j),baseline+j+1,OakTheme.COPPER_HI);
+        if(route==null||!ShopTrail.blocked()||nearKeeper)for(int j=-2;j<=2;j++)g.fill(bearing-2+Math.abs(j),baseline+j,bearing+3-Math.abs(j),baseline+j+1,OakTheme.COPPER_HI);
         g.pose().pushPose();g.pose().translate(x,y,0);g.pose().scale(scale,scale,1);
         g.drawCenteredString(mc.font,caption,0,0,IVORY);
         if(!detail.isEmpty())g.drawCenteredString(mc.font,detail,0,11,GOLD);

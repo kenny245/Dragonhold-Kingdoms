@@ -139,6 +139,7 @@ public final class ForgeCheck {
         var onsite=receipts(true);
         ok(Arrays.equals(remote,onsite),"equal deliveries and cargo");
         if(!live){
+            realm.kingdoms.client.ShoreChecks.run(w,dock);
             DeliveryChecks.run(this);
             StewardChecks.budget();
             StewardChecks.district(this);

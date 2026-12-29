@@ -1741,7 +1741,7 @@
   "dragonkingdoms.atlas.help.tip": "查看键鼠操作和图例说明",
   "dragonkingdoms.atlas.close": "%s 收起",
   "dragonkingdoms.atlas.gate.back": "回城门 B",
-  "dragonkingdoms.atlas.gate.back.tip": "带你走回进城时的那道门，记不清的话就选最近城门。",
+  "dragonkingdoms.atlas.gate.back.tip": "优先指向已查看的陆路出口。要去水门，可直接选门名。只查看已加载的地形。",
   "dragonkingdoms.atlas.loop": "巡游 L",
   "dragonkingdoms.atlas.loop.stop": "停游 L",
   "dragonkingdoms.atlas.loop.tip": "从正门出发，按顺序经过市集、旅馆、王廷和商会，沿街返回。小型聚落只经过已有站点，旧城依次走访职业方块。",
@@ -2069,5 +2069,13 @@
   "dragonkingdoms.works.reason.rebuildable": "已撤销，原址不会自动重建",
   "dragonkingdoms.works.reason.rebuild_allowed": "已准许总管重新安排",
   "dragonkingdoms.works.rebuild": "允许本地重建此类设施",
-  "dragonkingdoms.works.rebuild.confirm": "再次确认允许总管重建"
+  "dragonkingdoms.works.rebuild.confirm": "再次确认允许总管重建",
+  "dragonkingdoms.atlas.gate.wet": "门外临水",
+  "dragonkingdoms.atlas.gate.bank": "侧面有陆地",
+  "dragonkingdoms.atlas.gate.dry": "门外陆路",
+  "dragonkingdoms.atlas.gate.unknown": "陆路待核",
+  "dragonkingdoms.atlas.gate.blocked": "门口受阻",
+  "dragonkingdoms.atlas.gate.land": "陆地约在 X %s Z %s，沿途留意障碍",
+  "dragonkingdoms.atlas.gate.detour": "主门临水，建议走%s",
+  "dragonkingdoms.atlas.trail.blocked": "前方受阻，暂未找到近路。请绕行或另选城门"
 }

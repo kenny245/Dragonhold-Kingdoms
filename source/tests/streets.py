@@ -31,6 +31,6 @@ out = QA/'streets'
 out.mkdir(exist_ok=True,parents=True)
 libs = setup()
 cp = list(dict.fromkeys([CACHE/'main-dev.jar', data, CACHE/'official.jar', *libs, INST/(ID+'.jar')]))
-compile_to([ROOT/'tests/StreetChecks.java'],out,cp)
+compile_to([ROOT/'tests/StreetChecks.java', ROOT/'tests/GateChecks.java'],out,cp)
 run([J17,'-Dfile.encoding=UTF-8','-Djava.awt.headless=true','-XX:ActiveProcessorCount=2','-Xmx440M',
-     '-cp',os.pathsep.join(map(str,[out,*cp])),'realm.kingdoms.client.StreetChecks'],cwd=out)
+     '-cp',os.pathsep.join(map(str,[out,*cp])),'realm.kingdoms.client.StreetChecks',ROOT/'tests/p5/gate-surfaces.csv'],cwd=out)

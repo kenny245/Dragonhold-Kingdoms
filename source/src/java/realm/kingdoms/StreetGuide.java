@@ -49,6 +49,18 @@ public final class StreetGuide {
         }
         return best;
     }
+    // A gate can stand well inside a projecting quay or an approach road.
+    // Look from the outer edge in, decoding just the last intersected tile.
+    public static int apron(Site site,BlockPos start,net.minecraft.core.Direction out){
+        var plan=Blueprint.forSite(site);
+        int a=start.getX()-site.x(),b=start.getZ()-site.z();
+        int x=site.dx(a,-b),z=-site.dz(a,-b);
+        int u=site.dx(out.getStepX(),-out.getStepZ()),v=-site.dz(out.getStepX(),-out.getStepZ());
+        for(int t=radius(site)-u*x-v*z;t>=0;t--)for(int w=-4;w<=4;w+=4){
+            if(plan.column(x+t*u-w*v,z+t*v+w*u)!=null)return t;
+        }
+        return -1;
+    }
     public static List<Stop> gates(Site site){
         if(site.house()==0)return List.of();
         if(site.districts())return stops(site).stream().filter(Stop::entrance).toList();
