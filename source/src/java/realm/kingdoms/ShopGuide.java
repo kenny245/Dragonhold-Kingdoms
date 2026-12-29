@@ -70,8 +70,10 @@ public record ShopGuide(int site,List<Entry> shops,BlockPos follow) {
                 var counter=Counters.fixed(w,site,desk);
                 if(counter==null)continue;
                 BlockPos stand=stop.feet();
-                for(var direction:net.minecraft.core.Direction.Plane.HORIZONTAL)
-                    if(Watch.clear(w.world,desk.relative(direction))){stand=desk.relative(direction);break;}
+                if(!Watch.loaded(w.world,stand,1)||!Watch.clear(w.world,stand)){
+                    for(var direction:net.minecraft.core.Direction.Plane.HORIZONTAL)
+                        if(Watch.clear(w.world,desk.relative(direction))){stand=desk.relative(direction);break;}
+                }
                 entries.add(Counters.describeLocal(w,viewer,site.key(),desk,stand,counter));
             }
         }

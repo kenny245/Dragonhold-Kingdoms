@@ -201,11 +201,10 @@ public final class Provision {
     @SubscribeEvent public static void protect(net.minecraftforge.event.level.ExplosionEvent.Detonate e){
         if(!(e.getLevel() instanceof ServerLevel w)||e.getAffectedBlocks().isEmpty())return;
         var f=Watch.border(w);
-        if(f!=null&&f.deposits.stopped()){
-            e.getAffectedBlocks().removeIf(p->Watch.loaded(w,p,0)&&w.getBlockState(p).is(Mint.GRANARY.get()));
-            return;
-        }
-        if(f!=null)for(var r:f.sim.realms)for(var b:r.warehouse.bays)if(b.locked()||f.deposits.held(b.at)){
+        if(f==null)return;
+        e.getAffectedBlocks().removeIf(pos->f.deposits.held(pos.asLong())&&
+            Watch.loaded(w,pos,0)&&w.getBlockState(pos).is(Mint.GRANARY.get()));
+        for(var r:f.sim.realms)for(var b:r.warehouse.bays)if(b.seized){
             var at=BlockPos.of(b.at);
             if(e.getAffectedBlocks().contains(at)&&Watch.loaded(w,at,0)&&w.getBlockState(at).is(Mint.GRANARY.get()))
                 e.getAffectedBlocks().remove(at);
@@ -306,7 +305,11 @@ public final class Provision {
         var farm=r.outfarm;
         int site=f.sim.capital(r.id);
         var main=r.warehouse.primary();
-        if(main!=null&&main.site!=site)main=null; // An old village bay is not the capital.
+        if(main==null||main.site!=site){
+            // An old ledger may have listed a village bay first.
+            main=null;
+            for(var b:r.warehouse.bays)if(b.site==site&&!b.closed()&&!f.deposits.held(b.at)){main=b;break;}
+        }
         var door=main==null?new BlockPos(farm.toX,70,farm.toZ):BlockPos.of(main.at);
         // A surveyed city centre is not a depot. Use the same safe reach
         // window as bayOpen and arrived, even at a loaded chunk boundary.
@@ -377,14 +380,16 @@ public final class Provision {
         if(site<3||site>=24||site%3!=0)return false;
         var r=f.sim.realms[f.sim.original(site/3)];
         var farm=r.outfarm;
-        if(now<farm.retryAfter||!farm.awaitingLive(r,f.sim.turn)||farm.claimedBy!=null&&!h.getUUID().equals(farm.claimedBy))return false;
+        if(now<h.day.receiveAfter||now<farm.retryAfter||!farm.awaitingLive(r,f.sim.turn)||farm.claimedBy!=null&&!h.getUUID().equals(farm.claimedBy))return false;
         var pos=BlockPos.of(farm.receivingBay);
         if(!clerk(f,h,site,now)||pos.distSqr(h.blockPosition())>36*36)return false;
         if(!farm.claim(h.getUUID(),now))return false;
         h.day.set(f.watch,h,Temper.Act.WORK,now);
         if(!arrived(f.world,h,pos)){
             if(walk(f.world,h,pos))return true;
-            farm.retryAfter=now+40;
+            // Back off the blocked walker longer than the shared path
+            // budget so a second clerk can approach from the other side.
+            farm.retryAfter=now+20;h.day.receiveAfter=now+100;
             farm.releaseClaim();return false;
         }
         boolean delivered=unload(f,r,pos.asLong(),farm.journey,Life.name(h));

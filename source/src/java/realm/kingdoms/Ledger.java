@@ -381,6 +381,8 @@ final class Ledger extends SavedData {
                 throw new IllegalStateException("Missing protected depot receipt");
         if(sites!=null&&data.sim.continent)checkSites(sites,data.sim,edition);
         for(var t:data.sim.towns){
+            for(var bay:t.local.warehouse.bays)if(bay.disputed!=null)
+                throw new IllegalStateException("Protected royal stock cannot belong to a town");
             if(edition<13&&t.rationAppeal){
                 // Forcing a levy reset the review date. A subsequent ruling
                 // set it again, even if its cooling-off period has since passed.

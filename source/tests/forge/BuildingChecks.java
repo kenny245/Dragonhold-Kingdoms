@@ -22,11 +22,16 @@ final class BuildingChecks {
     final Scenario s;
     final FrontierWorld x;
     final Human worker;
+    final net.minecraft.world.level.entity.PersistentEntitySectionManager<?> sections;
     final BlockPos depot=new BlockPos(X-12,Y,Z-9);
     Works b;
     Expanse.Realm r;
     BuildingChecks(Scenario s)throws Exception{
         this.s=s;x=new FrontierWorld(s);x.prepare(X,Z,4);x.base();x.terrain();
+        var field=Arrays.stream(net.minecraft.server.level.ServerLevel.class.getDeclaredFields()).filter(a->
+            a.getType()==net.minecraft.world.level.entity.PersistentEntitySectionManager.class).findFirst().orElseThrow();
+        field.setAccessible(true);
+        sections=(net.minecraft.world.level.entity.PersistentEntitySectionManager<?>)field.get(s.w);
         x.m.towns.clear();setup();
         worker=ParleyChecks.resident(s,1,1,9);arrive(depot.north());
         s.ok(Provision.register(s.w,0,depot),"public depot");
@@ -260,11 +265,7 @@ final class BuildingChecks {
     }
     // Re-enter the same tracked chunk before the entity is saved and
     // reconstructed. The real worker keeps the original identity and cargo.
-    void resumeCrew(Order o)throws Exception{
-        var field=Arrays.stream(net.minecraft.server.level.ServerLevel.class.getDeclaredFields()).filter(a->
-            a.getType()==net.minecraft.world.level.entity.PersistentEntitySectionManager.class).findFirst().orElseThrow();
-        field.setAccessible(true);
-        var sections=(net.minecraft.world.level.entity.PersistentEntitySectionManager<?>)field.get(s.w);
+    void resumeCrew(Order o){
         var chunk=worker.chunkPosition();var record=worker.person;
         var id=worker.getUUID();long ticket=worker.ticket;
         int work=o.cursor,wood=o.wood,stone=o.stone,stock=r.wood;
@@ -298,7 +299,27 @@ final class BuildingChecks {
         say("Step occupancy "+stair+" worker="+worker.position()+" after walking "+o.why+" cursor="+o.cursor);
         s.ok(o.cursor>27&&s.w.getBlockState(stair).is(Blocks.COBBLESTONE_STAIRS),"worker vacates own stair");
     }
-    void facilities()throws Exception{
+    void controlledArrival(Order o){
+        var at=o.plan().stand;
+        var dest=new net.minecraft.world.level.ChunkPos(at);
+        s.ok(Watch.loaded(s.w,at,1),"loaded fixture terrain");
+        // GameTest's synchronous order clock does not tick the world's
+        // entity loader. Set tracking explicitly, as in the real shore replay.
+        if(o.kind==Kind.BARRACKS){
+            int timber=o.wood,stone=o.stone;
+            var carrier=worker.getUUID();
+            sections.updateChunkStatus(dest,net.minecraft.world.level.entity.Visibility.HIDDEN);
+            arrive(at);run(60);
+            s.ok(Watch.loaded(s.w,at,1)&&s.w.getEntity(carrier)==null&&o.phase==Phase.LOADED&&
+                o.cursor==0&&o.why==LABOUR&&o.crew.equals(List.of(carrier))&&o.wood==timber&&o.stone==stone,
+                "hidden carrier keeps the whole consignment");
+        }
+        sections.updateChunkStatus(dest,net.minecraft.world.level.entity.Visibility.TICKING);
+        if(o.kind!=Kind.BARRACKS)arrive(at);
+        s.ok(s.w.getEntity(worker.getUUID())==worker&&sections.canPositionTick(at),
+            "tracked physical worker at "+at);
+    }
+    void facilities(){
         var kinds=List.of(Kind.GRANARY,Kind.HOME,Kind.MILL,Kind.MARKET,Kind.BARRACKS,Kind.SMITH,Kind.ROAD);
         r.accept(2,150,"fixture timber");r.accept(3,100,"fixture rock");
         int i=0;
@@ -306,12 +327,14 @@ final class BuildingChecks {
             var d=plan(k,-20+13*(i%4),i<4?16:-19,i%4);i++;
             arrive(depot.north());var o=sign(d);run(10);
             s.ok(o.phase==Phase.LOADED,"physical withdrawal "+k+" "+o.why);
-            arrive(o.plan().stand);run(60);int cursor=o.cursor;
+            controlledArrival(o);run(60);int cursor=o.cursor;
             s.ok(b.pause(o,true)==OK,"pause");run(100);
             s.ok(o.cursor==cursor&&b.pause(o,false)==OK,"paused cursor");
             if(k==Kind.GRANARY){resumeCrew(o);clearOwnApproach(o);}
             run(1500);
-            s.ok(o.phase==Phase.OPEN&&Works.facilities(s.w,0,k).size()==1,"commissioned "+k+" "+o.why+" "+o.cursor+" "+BlockPos.of(o.block));
+            s.ok(o.phase==Phase.OPEN&&Works.facilities(s.w,0,k).size()==1,"commissioned "+k+" "+o.phase+"/"+o.why+" "+
+                o.cursor+" "+BlockPos.of(o.block)+" visible="+(s.w.getEntity(worker.getUUID())==worker)+
+                " tracked="+sections.canPositionTick(worker.blockPosition())+" crew="+o.crew.size());
             var facility=o.plan().facility;
             if(k==Kind.GRANARY){
                 var slot=Granary.at(x.f,facility);
@@ -474,6 +497,7 @@ final class BuildingChecks {
         var home=b.book.orders.stream().filter(o->o.phase==Phase.OPEN&&o.kind==Kind.HOME).findFirst().orElseThrow();
         var market=b.book.orders.stream().filter(o->o.phase==Phase.OPEN&&o.kind==Kind.MARKET).findFirst().orElseThrow();
         var at=home.plan().stand;
+        sections.updateChunkStatus(new net.minecraft.world.level.ChunkPos(at),net.minecraft.world.level.entity.Visibility.TICKING);
         var tenant=Human.create(s.w);
         tenant.moveTo(at.getX()+.5,at.getY(),at.getZ()+.5,0,0);
         tenant.setVillagerData(tenant.getVillagerData().setProfession(net.minecraft.world.entity.npc.VillagerProfession.FARMER));

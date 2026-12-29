@@ -12,7 +12,11 @@ final class DeliveryChecks {
         var bins=List.copyOf(r.warehouse.bays);r.warehouse.bays.clear();
         Provision.gates(f);
         ok(!farm.loaded&&!farm.unsafe&&farm.receivingBay==0,"a loaded survey centre is not a depot");
-        r.warehouse.bays.addAll(bins);Provision.gates(f);
+        r.warehouse.bays.addAll(bins);
+        var village=new Warehouse.Bay(farm.district,t.dock.east(24).asLong());
+        r.warehouse.bays.add(0,village);Provision.gates(f);
+        ok(farm.receivingBay==t.dock.asLong()&&farm.loaded&&!farm.unsafe,"a village-first ledger still receives at the capital");
+        r.warehouse.bays.remove(village);Provision.gates(f);
         int delivered=r.harvest;
         for(int i=0;i<6;i++){
             m.turn++;Provision.gates(f);farm.step(r,m.turn,k->false);

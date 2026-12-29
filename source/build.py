@@ -182,9 +182,19 @@ def validate(jar):
         if not {'realm/kingdoms/Kingdoms.class','META-INF/mods.toml','dragonkingdoms.mixins.json','dragonkingdoms.compat.mixins.json','pack.mcmeta'}<=files:
             raise ValueError('Incomplete mod')
         import re
+        slots=re.compile(r'%%|%(?:([0-9]+)[$])?[-+#0,]*[0-9]*(?:[.][0-9]+)?([sdf])')
+        def signature(text):
+            order=0
+            result=[]
+            for slot in slots.finditer(text):
+                index,kind=slot.groups()
+                if not kind:continue  # escaped percent
+                if index is None:order+=1
+                result.append((order if index is None else int(index),kind))
+            return sorted(result)
         def messages(lang):
             strings=json.loads(z.read(f'assets/dragonkingdoms/lang/{lang}.json'))
-            return {key:sorted(re.findall(r'%(?:[0-9]+[$])?[sd]',text)) for key,text in strings.items()}
+            return {key:signature(text) for key,text in strings.items()}
         if messages('zh_cn')!=messages('en_us'):
             raise ValueError('Inconsistent language keys or message arguments')
         reader=lambda n:z.read('realm/kingdoms/'+n).decode('utf8')

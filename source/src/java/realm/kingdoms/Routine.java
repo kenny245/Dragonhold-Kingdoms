@@ -21,7 +21,7 @@ final class Routine {
     long next, began, routeAt, safeAfter, askAfter, visitUntil, sleepAfter;
     UUID visitor;
     Meeting meeting;
-    long greetAt,restUntil,familyAfter,companyCheck;
+    long greetAt,restUntil,familyAfter,companyCheck,receiveAfter;
     boolean companyNear;
     // Resident-only distance hysteresis. Physics, combat, the actual entity
     // and the census epoch stay live. No NoAI flag ever enters entity NBT.

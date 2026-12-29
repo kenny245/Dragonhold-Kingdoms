@@ -148,6 +148,8 @@ final class StewardChecks {
         long authority=Parley.seal(court,0);
         f.manager.configure(t.king,prior,ALWAYS,BOTH,ALL,144,CIVIL,0,authority);
         ok(!f.sim.accepts()&&s.revision==prior&&s.mode==ALWAYS,"no expansion of a suspended mandate");
+        f.manager.configure(t.king,prior,OFF,CAPITAL,0,24,CIVIL,o.id,authority);
+        ok(s.revision==prior&&!f.manager.approved(o),"rebuild request still checks the ruler's mandate");
         f.manager.configure(t.king,prior,OFF,BOTH,only,48,CIVIL,0,authority);
         ok(s.mode==OFF&&s.issuer==null&&s.revision==prior+1,"a ruler can withdraw during unrest");
         mandate.loyalty=loyalty;f.govern();
@@ -215,7 +217,34 @@ final class StewardChecks {
         next+=40;b.step(next);
         ok(o.from==bay.at&&o.phase==Phase.RETURNING&&o.crew.contains(hand.getUUID())&&local.wood==0,
             "pickup only at a remote delegated job "+o.why+" cargo "+o.from);
-        hand.moveTo(center.getX()+.5,center.getY(),center.getZ()-.5,0,0);
+        // The original receiver is demolished after the worker has taken
+        // custody. Do not reissue cargo or send it to the former address.
+        t.w.setBlock(center,Blocks.AIR.defaultBlockState(),2);
+        var alternate=center.south(5);t.tickEntities(alternate.north());
+        t.w.setBlock(alternate,Mint.GRANARY.get().defaultBlockState(),2);
+        var replacement=local.warehouse.add(key,alternate.asLong());
+        ok(bay.broken&&replacement!=null,"lost receiver and real replacement");
+        next+=40;b.step(next);
+        ok(o.from==replacement.at&&o.crew.get(0).equals(hand.getUUID())&&o.wood==remainingWood&&
+            o.stone==remainingStone&&local.wood+local.stone==0,"return redirected in flight "+o.why);
+        // A new fief seal never authorizes itself. After explicit adoption
+        // the original royal store can receive the same carried surplus.
+        var royal=center.east(4);
+        ok(Provision.register(t.w,0,key,royal),"a registered royal branch near the fief");
+        for(int title:new int[]{1,0}){
+            town.lord=title;town.seal++;
+            next+=40;b.step(next);
+            ok(o.why==Reason.DENIED&&o.wood==remainingWood&&o.stone==remainingStone,"no return under stale authority");
+            var query=new BuildingWire.Query(900+title,0,BuildingWire.Action.ADOPT,o.id,key,0,o.draft());
+            var terms=b.desk.handle(t.king,query);
+            ok(terms!=null&&terms.proof()!=0&&b.desk.handle(t.king,query.signed(terms.proof())).signed(),
+                "explicit adoption under the current seal");
+            if(title==0)t.w.setBlock(royal,Blocks.AIR.defaultBlockState(),2);
+            next+=40;b.step(next);
+            ok(o.from==(title==0?replacement.at:royal.asLong())&&o.crew.get(0).equals(hand.getUUID())&&
+                o.wood==remainingWood&&o.stone==remainingStone,"authorized address only, same goods and carrier "+o.why);
+        }
+        hand.moveTo(alternate.getX()+.5,alternate.getY(),alternate.getZ()-.5,0,0);
         int fill=local.room(Warehouse.WOOD);
         ok(local.accept(Warehouse.WOOD,fill,"other shipment")==fill,"local wood bay fills on the way");
         b.step(next+40);

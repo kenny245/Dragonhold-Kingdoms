@@ -17,6 +17,8 @@ final class ShopPermitChecks {
             for(int i=0;i<column.heights.length;i++)if(column.heights[i]==bed.floor()+1)
                 t.w.setBlock(desk,plan.palette[column.states[i]],2);
             t.w.setBlock(desk.north().below(),Blocks.STONE.defaultBlockState(),2);
+            var approach=site.at(bed.x(),bed.floor()+1,bed.z());
+            t.w.setBlock(approach.below(),Blocks.STONE.defaultBlockState(),2);
             w.court.map.sites.put(site.key(),new Justice.Place(site.key(),h,site.x(),site.z(),"Independent"));
             w.court.map.radii.put(site.key(),site.radius());
             var keeper=Human.create(t.w);
@@ -39,7 +41,7 @@ final class ShopPermitChecks {
             long revision=book.stock.revision();
             var guide=ShopGuide.nearby(w,site,p,desk,false);
             var entry=guide==null?null:guide.at(desk);
-            ok(entry!=null&&entry.stock().offers(ShopGuide.Category.FOOD)&&book.stock.revision()==revision&&
+            ok(entry!=null&&entry.stand().equals(approach)&&entry.stock().offers(ShopGuide.Category.FOOD)&&book.stock.revision()==revision&&
                 !book.network.towns.containsKey(site.key()),"independent shop without forced market enrolment "+h+" "+entry);
             keeper.discard();
         }

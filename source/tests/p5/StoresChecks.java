@@ -17,6 +17,7 @@ public final class StoresChecks {
         autoRouting();
         netReceipts();
         exactWithdrawal();
+        lockedMovement();
         var s=new Expanse.Stores();
         check(s.accept(1,12,"seed")==12&&s.accept(2,20,"seed")==20&&s.accept(3,16,"seed")==16);
         check(s.reserve("east",8,8,1)&&s.reserve("east",8,8,1));
@@ -220,6 +221,27 @@ public final class StoresChecks {
     }
     private static long packPos(int x,int y,int z){
         return ((long)x&0x3ffffffL)<<38|((long)z&0x3ffffffL)<<12|(y&0xfffL);
+    }
+    private static void lockedMovement(){
+        var m=new Expanse();var r=m.realms[0];r.grain=180;r.wood=r.stone=0;
+        var main=r.warehouse.add(0,71L);var second=r.warehouse.add(0,72L);
+        second.bins[Warehouse.BREAD]=60;
+        check(r.reserve("locked",30,0,0)&&r.bind("locked",main));
+        r.warehouse.protect(r,main,1);
+        check(r.grain==60&&r.valid()&&main.raw(Warehouse.BREAD)==120);
+        var t=new Expanse.Town(0,false);
+        t.id=1;t.stage=t.made=2;t.residents=8;t.surveyed=true;t.x=750;m.towns.add(t);
+        t.local.warehouse.add(Justice.FRONTIER+1,packPos(t.x,70,0));
+        Warehouse.accounting(m,()->{
+            check(Warehouse.routeKingdom(m,pos->pos==main.at));
+            check(r.grain==40&&t.local.grain==20&&r.valid()&&main.raw(Warehouse.BREAD)==120);
+            Manors.remit(m,t);
+            check(r.grain==60&&t.local.grain==0&&!r.issue(61,0,0,"overdraft"));
+            Warehouse.routeKingdom(m,pos->pos==main.at);
+        });
+        check(r.valid()&&r.grain==40&&main.raw(Warehouse.BREAD)==120&&r.bound(main.at,Warehouse.BREAD)==30&&
+            r.physical(Warehouse.BREAD)+t.local.physical(Warehouse.BREAD)==180);
+        System.out.println("Frozen primary + open branch: exact transfer, escrow and paid order remain separate PASS");
     }
     private static void exactWithdrawal(){
         // The journal checks spend <= physical count before a forced

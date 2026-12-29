@@ -432,6 +432,45 @@ public final class Works {
         if(o.wood+o.stone>0){change(o,SHORT,at);return;}
         release(o,false);phase(o,Phase.CANCELLED);
     }
+    private boolean blockedDoor(long at){
+        var pos=BlockPos.of(at);
+        return !Watch.loaded(world,pos,2)||plots.gate(pos)==null;
+    }
+    private void refund(Order o,LivingEntity worker){
+        var site=o.draft().anchor();
+        if(f.deposits.stopped()){change(o,HELD,site);return;}
+        var t=o.delegated&&o.site>Justice.FRONTIER?f.sim.town(o.site-Justice.FRONTIER):null;
+        var local=t!=null&&t.occupier==0&&t.lord==0&&!t.fallen()&&!f.watch.court.stopped(t)?t.local:null;
+        if(o.from==0&&!arrive(o,worker,o.plan().stand))return;
+        // A carried batch belongs to its carrier. A lost, locked or
+        // inaccessible receiving bay can change the address, never the batch.
+        var old=BlockPos.of(o.from);
+        var a=o.from==0?null:Granary.at(f,old);
+        if(a==null||a.house()!=0||a.owner()!=realm&&(a.owner()!=local||a.bay().site!=o.site)||
+            f.deposits.held(o.from)||!a.open()||blockedDoor(o.from)||f.watch.court.response.unsafe(old)){
+            a=Provision.closest(f,realm,site,0,false,this::blockedDoor);
+            if(a==null&&local!=null)a=Provision.closest(f,local,site,0,false,this::blockedDoor);
+            if(a==null){
+                if(local!=null&&local.warehouse.bays.isEmpty()&&o.from==0){
+                    // Before the town's first depot, accept only a physical
+                    // handover at the signed worksite into its founding stores.
+                    o.wood-=local.accept(2,o.wood,o.ticket()+" 退料");
+                    o.stone-=local.accept(3,o.stone,o.ticket()+" 退料");
+                    returned(o,o.plan().stand);return;
+                }
+                var why=o.from==0?DEPOT:f.deposits.held(o.from)?HELD:!Watch.loaded(world,old,2)?UNSEEN:DEPOT;
+                change(o,why,o.from==0?site:old);return;
+            }
+            if(a.house()!=0||a.owner()!=realm&&a.bay().site!=o.site){change(o,DENIED,site);return;}
+            o.from=a.bay().at;f.changed();
+        }
+        var at=a.pos();
+        if(!arrive(o,worker,at))return;
+        if(!(worker instanceof Mob mob)||!Provision.arrived(world,mob,at)){change(o,ROUTE,at);return;}
+        o.wood-=a.store().put(a.owner(),a.bay(),2,o.wood,o.ticket()+" 退料");
+        o.stone-=a.store().put(a.owner(),a.bay(),3,o.stone,o.ticket()+" 退料");
+        returned(o,at);
+    }
     private void progress(Order o,long tick){
         var d=o.draft();var plan=o.plan();var site=d.anchor();
         boolean carrying=o.phase==Phase.LOADED||o.phase==Phase.RETURNING&&o.from!=0;
@@ -441,42 +480,7 @@ public final class Works {
         if(o.crew.isEmpty()){change(o,LABOUR,site);return;}
         var first=worker(o.crew.get(0));
         if(o.phase==Phase.RETURNING){
-            var t=o.delegated&&o.site>Justice.FRONTIER?f.sim.town(o.site-Justice.FRONTIER):null;
-            var local=t!=null&&t.occupier==0&&t.lord==0&&!t.fallen()?t.local:null;
-            if(f.deposits.stopped()||t!=null&&(local==null||f.watch.court.stopped(t))){
-                change(o,HELD,site);return;
-            }
-            var destination=realm.warehouse.find(o.from);
-            if(o.from==0||destination!=null&&destination.seized){
-                // A carried return keeps its carrier even if the destination changes hands.
-                if(o.from==0&&!arrive(o,first,plan.stand))return;
-                var nearest=Provision.depot(world,0,site);
-                if(nearest==null&&local!=null){
-                    var address=Provision.closest(f,local,site,0,false,0);
-                    if(address!=null)nearest=address.pos();
-                    else if(o.from==0&&local.warehouse.bays.isEmpty()){
-                        // Before a town's first store exists the worker hands the
-                        // site's unused stock to that town's own founding reserve.
-                        o.wood-=local.accept(2,o.wood,o.ticket()+" 退料");
-                        o.stone-=local.accept(3,o.stone,o.ticket()+" 退料");
-                        returned(o,plan.stand);return;
-                    }
-                }
-                if(nearest==null){change(o,DEPOT,site);return;}
-                o.from=nearest.asLong();f.changed();
-            }
-            var at=BlockPos.of(o.from);
-            if(!Watch.loaded(world,at,2)){change(o,UNSEEN,at);return;}
-            if(f.deposits.held(o.from)){change(o,HELD,at);return;}
-            if(plots.gate(at)==null){change(o,DEPOT,at);return;}
-            if(!arrive(o,first,at))return;
-            if(!(first instanceof Mob mob)||!Provision.arrived(world,mob,at)){change(o,ROUTE,at);return;}
-            var address=Granary.at(f,at);
-            if(address==null||!address.open()||address.house()!=0||address.owner()!=realm&&
-                (address.owner()!=local||address.bay().site!=o.site)){change(o,DEPOT,at);return;}
-            o.wood-=address.store().put(address.owner(),address.bay(),2,o.wood,o.ticket()+" 退料");
-            o.stone-=address.store().put(address.owner(),address.bay(),3,o.stone,o.ticket()+" 退料");
-            returned(o,at);return;
+            refund(o,first);return;
         }
         if(o.phase==Phase.RESERVED){
             var check=plots.inspect(d,o);

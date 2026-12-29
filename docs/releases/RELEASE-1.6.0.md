@@ -9,7 +9,7 @@
 ## 先试这三件事
 
 1. **交代国事**　可选自己管理、离城后照料民生或常驻总管。给总管设置目标、地区、设施和每日用料上限。托管与拓境令可以分别暂停，君主在民心低落时也能撤回授权。已撤销的托管工程需要另行批准才能重建。
-2. **建一座设施**　从准星指向的地块开始勘验，比较朝向和备选位置。签单前能看到这次用料会让下一支开拓队还差多少资源。工人负责领料和施工，撤单时只退未用的材料。
+2. **建一座设施**　从准星指向的地块开始勘验，比较朝向和备选位置。签单前能看到这次用料会让下一支开拓队还差多少资源。工人负责领料和施工，撤单时只退未用的材料。目的仓受损时工人会找可用的替代仓。分封或易主导致授权失效时，须由现任君主接管。
 3. **出门补给**　从总览查找有货的食物、建材和工具店，或查看附近可调的护卫。到王都公仓按住 **Shift** 右击面包，用余粮补至最多六个普通面包。副手里的普通面包也计数。居民口粮、已签工单和私人暂存优先。
 
 按 **Shift + J** 打开图志，在街道图按 **C** 找店、按 **B** 看陆路出口。城门建议只看已加载的地形。沿海城市仍可能建在岛上，水门和未知路段可以手动选择。
@@ -36,7 +36,7 @@
 **Minecraft Java 1.20.1 · Forge 47.4.23 · Java 17.** Get the [standalone mod](https://github.com/kenny245/Dragonhold-Kingdoms/releases/download/v1.6.0/DragonholdKingdoms-1.6.0-forge-1.20.1.jar) or import the [HMCL pack](https://github.com/kenny245/Dragonhold-Kingdoms/releases/download/v1.6.0/Dragonhold-Kingdoms-1.6.0-MC1.20.1-HMCL.zip) into a new instance with 6 GiB of memory.
 
 - Press **J** to choose duties for your steward, set daily spending limits and review completed work and actual deliveries. You can revoke authority during unrest. Expansion requires its own charter.
-- Survey from the crosshair and compare sites. Check what your next expedition would lack before signing. When you cancel a project, workers can return the unused materials.
+- Survey from the crosshair and compare sites. Check what your next expedition would lack before signing. When you cancel a project, workers can return the unused materials and redirect a load if the receiving depot is lost. A change of authority requires the new ruler to take over the order.
 - Find merchants with stock, locate available guards or visit the capital depot. **Shift + right-click** the bread tab to top up to six plain loaves, including bread in the off hand. Resident meals and existing commitments come first.
 - **Shift + J** opens the atlas. Use **C** on a street map for counters and **B** for nearby land exits. The survey uses loaded terrain and leaves the original city layout intact. Coastal capitals may still be on islands.
 - A worker who returns to tracking can resume the same job. Residents verify a real route to a new workplace without disturbing their current route. A blocked counter stays vacant until access returns.
