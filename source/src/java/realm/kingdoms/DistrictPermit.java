@@ -62,13 +62,14 @@ final class DistrictPermit {
         if(f.manager.commissioned(site))return WAIT;
         for(var o:works.book.orders)if(o.site==site&&o.active())return WAIT;
         int funds=town!=null&&town.autonomy==1?Math.min(balance,town.allowance):balance;
+        f.manager.review();
         Reason holdReason=BUDGET;
         for(int attempt=0;attempt<TASKS.length;attempt++){
             int index=cursor;cursor=(cursor+1)%(PLOTS.length*TASKS.length);
             var kind=TASKS[index%TASKS.length];
             int bit=1<<kind.ordinal();
             if((mask&bit)==0||kind.wood+kind.stone>funds)continue;
-            if(f.manager.handles(site,kind)){holdReason=WAIT;continue;}
+            if(f.manager.handles(site,kind)){holdReason=f.manager.districtHold(site,kind);continue;}
             if(f.sim.steward.protects(f.sim,0,kind.wood,kind.stone)){holdReason=SAVING;continue;}
             int[] offset=PLOTS[index/TASKS.length];
             var d=new Draft(kind,x+offset[0],y,z+offset[1],turn,1,funds,0);

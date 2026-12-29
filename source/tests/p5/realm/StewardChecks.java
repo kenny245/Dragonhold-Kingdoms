@@ -135,5 +135,89 @@ final class StewardChecks {
         ok(!s.tick(UUID.randomUUID(),true,false)&&!s.running,"wrong sovereign");
         ok(!s.tick(KING,false,false)&&!s.running,"rebellion or revoked authority");
         info("district barracks survived steward, covered granary paid once, stopped lease, full register and explicit rebuild");
+
+        var court=t.watch.court;
+        var open=Justice.class.getDeclaredMethod("open",UUID.class,int.class);
+        open.setAccessible(true);
+        var mandate=(Justice.File)open.invoke(court.law,KING,0);
+        int loyalty=mandate.loyalty;mandate.loyalty=12;
+        int prior=s.revision;
+        long authority=Parley.seal(court,0);
+        f.manager.configure(t.king,prior,ALWAYS,BOTH,ALL,144,CIVIL,0,authority);
+        ok(!f.sim.accepts()&&s.revision==prior&&s.mode==ALWAYS,"no expansion of a suspended mandate");
+        f.manager.configure(t.king,prior,OFF,BOTH,only,48,CIVIL,0,authority);
+        ok(s.mode==OFF&&s.issuer==null&&s.revision==prior+1,"a ruler can withdraw during unrest");
+        mandate.loyalty=loyalty;f.govern();
+        ok(!s.tick(KING,true,false),"no silent reactivation after unrest");
+
+        f.sim.turn++;
+        ok(s.configure(KING,true,s.revision,ALWAYS,BOTH,ALL,24,CIVIL)&&s.tick(KING,true,false),"strict mandate");
+        var mill=new Draft(Kind.MILL,d.x()+11,d.y(),d.z(),d.turn(),1,48,0);
+        DistrictPermit.issue(b,t.king,mill,1|(1<<(Kind.MILL.ordinal()+2)));
+        var low=b.book.district(0);
+        int priorSpend=s.spentToday(f.sim.turn);
+        DistrictPermit.step(b,440);
+        ok(low.hold==Reason.BUDGET&&low.balance==48&&s.spentToday(f.sim.turn)==priorSpend,
+            "incompatible budgets are explicit "+low.hold+" balance="+low.balance+" previous="+priorSpend);
+        low.mask=1<<Kind.GRANARY.ordinal();
+        DistrictPermit.step(b,480);
+        ok(low.hold==Reason.REBUILDABLE&&low.balance==48,"old cancellation still needs separate approval");
+        ok(s.configure(KING,true,s.revision,ALWAYS,BOTH,ALL,48,CIVIL)&&s.tick(KING,true,false),"full mandate");
+        var edge=LandGrid.tile(16383,16383);
+        s.holdParcel=edge+1;
+        ok(LandGrid.valid(edge)&&s.valid(f.sim.turn),"rightmost survey cell survives save");
+        s.holdParcel=0;
+        info("unrest withdrawal, shared limits, reapproval and survey boundary PASS");
+        returnAtTown(t);
+    }
+    private static void returnAtTown(ForgeCheck t)throws Exception{
+        var f=t.f;var b=f.buildings;var m=f.sim;var r=m.realms[0];var s=m.steward;
+        m.turn+=Expanse.DAY;
+        var center=t.dock.south(380);int key=Justice.FRONTIER+1;
+        var town=new Expanse.Town(0,true);
+        town.id=1;town.name="South";town.x=center.getX();town.z=center.getZ();
+        town.y=center.getY()-1;town.base=town.y;town.stage=town.made=2;town.residents=7;town.surveyed=true;
+        m.towns.add(town);t.watch.court.map.refresh();
+        var work=center.east(54);
+        t.warm(center.east(27),48);
+        for(int x=-2;x<61;x++)for(int z=-4;z<=8;z++)
+            t.w.setBlock(center.offset(x,-1,z),Blocks.GRASS_BLOCK.defaultBlockState(),2);
+        var d=new Draft(Kind.HOME,work.getX(),work.getY(),work.getZ(),0,1,48,0);
+        ok(b.plots.owner(d)==key&&Provision.depot(t.w,0,work)==null,"direct settlement beyond capital supply range");
+        t.w.setBlock(center,Mint.GRANARY.get().defaultBlockState(),2);
+        var local=town.local;var bay=local.warehouse.add(key,center.asLong());
+        ok(Granary.at(f,center).owner()==local&&f.manager.handles(key,Kind.HOME),"town warehouse and authority");
+        f.alarms.sample(key,0,true,center,center.east(),t.w.getGameTime());
+        ok(!f.manager.handles(key,Kind.HOME),"a local alarm blocks new autonomous work");
+        f.alarms.restored(key);
+        var o=new Order(d,key,KING,Parley.seal(t.watch.court,key),b.book.next++);
+        int wood=r.wood,stone=r.stone;
+        ok(s.fund(m,Task.HOME,false,d.wood(),d.stone(),o.id,d.x(),d.z()),"signed materials");
+        o.delegated=true;o.wood=d.wood();o.stone=d.stone();
+        b.book.orders.add(o);b.phase(o,Phase.WORKING);
+        var part=o.plan().parts.get(0);
+        ok(b.plots.place(o,part,t.king)==Reason.OK,"one real foundation block");
+        b.recordPart(o,part);
+        int remainingWood=o.wood,remainingStone=o.stone;
+        ok(b.cancel(o)==Reason.OK&&o.phase==Phase.RETURNING&&o.from==0,"on-site return first");
+        var hand=t.clerk;var stand=o.plan().stand;
+        t.tickEntities(stand);t.tickEntities(center.north());
+        hand.moveTo(stand.getX()+.5,stand.getY(),stand.getZ()+.5,0,0);
+        ok(Life.managed(hand),"named carrier");
+        long next=(t.w.getGameTime()/40+2)*40;
+        f.alarms.sample(key,0,true,center,center.east(),t.w.getGameTime());
+        b.step(next);
+        ok(o.why==Reason.DANGER&&o.from==0&&o.wood==remainingWood&&local.wood==0,"no work during alarm");
+        f.alarms.restored(key);
+        next+=40;b.step(next);
+        ok(o.from==bay.at&&o.phase==Phase.RETURNING&&o.crew.contains(hand.getUUID())&&local.wood==0,
+            "pickup only at a remote delegated job "+o.why+" cargo "+o.from);
+        hand.moveTo(center.getX()+.5,center.getY(),center.getZ()-.5,0,0);
+        b.step(next+40);b.step(next+80);
+        ok(o.phase==Phase.CANCELLED&&o.crew.isEmpty()&&o.wood+o.stone==0&&local.wood==remainingWood&&
+            local.stone==remainingStone&&wood-r.wood==d.wood()&&stone-r.stone==d.stone()&&b.cancel(o)==Reason.STALE,
+            "one physical return of unspent materials "+o.why);
+        info("outlying job, local alarm, one stone footing, one worker and one real refund PASS");
+        m.towns.clear();t.watch.court.map.refresh();
     }
 }

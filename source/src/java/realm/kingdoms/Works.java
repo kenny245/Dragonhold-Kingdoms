@@ -404,7 +404,11 @@ public final class Works {
             if(!Watch.loaded(world,site,9)){change(o,UNSEEN,site);continue;}
             if(tick%20==0)world.sendParticles(ParticleTypes.WAX_ON,site.getX()+.5,site.getY()+1,site.getZ()+.5,4,.5,.5,.5,0);
             available--;o.at=tick;
-            if(f.watch.court.response.unsafe(site)||Watch.nearDragon(world,site,16)){change(o,DANGER,site);continue;}
+            int district=o.district(f.sim);
+            if(f.watch.court.response.unsafe(site)||Watch.nearDragon(world,site,16)||
+                o.delegated&&(WarAlarm.closed(f.watch,district)||f.watch.court.response.sealed(district))){
+                change(o,DANGER,site);continue;
+            }
             progress(o,tick);
         }
     }
@@ -424,6 +428,10 @@ public final class Works {
         }
         return true;
     }
+    private void returned(Order o,BlockPos at){
+        if(o.wood+o.stone>0){change(o,SHORT,at);return;}
+        release(o,false);phase(o,Phase.CANCELLED);
+    }
     private void progress(Order o,long tick){
         var d=o.draft();var plan=o.plan();var site=d.anchor();
         boolean carrying=o.phase==Phase.LOADED||o.phase==Phase.RETURNING&&o.from!=0;
@@ -433,31 +441,42 @@ public final class Works {
         if(o.crew.isEmpty()){change(o,LABOUR,site);return;}
         var first=worker(o.crew.get(0));
         if(o.phase==Phase.RETURNING){
-            var destination=realm.warehouse.find(o.from);
-            if(destination!=null&&destination.seized){
-                // Keep the very same carrier and refund cargo. Redirect only
-                // the return address; the old worksite need not be visited again.
-                var alternate=Provision.depot(world,0,site);
-                if(alternate==null){change(o,DEPOT,site);return;}
-                o.from=alternate.asLong();f.changed();
+            var t=o.delegated&&o.site>Justice.FRONTIER?f.sim.town(o.site-Justice.FRONTIER):null;
+            var local=t!=null&&t.occupier==0&&t.lord==0&&!t.fallen()?t.local:null;
+            if(f.deposits.stopped()||t!=null&&(local==null||f.watch.court.stopped(t))){
+                change(o,HELD,site);return;
             }
-            if(o.from==0){
-                if(!arrive(o,first,plan.stand))return;
-                var nearest=Provision.depot(world,0,site);o.from=nearest==null?0:nearest.asLong();
-                if(o.from==0){change(o,DEPOT,site);return;}
+            var destination=realm.warehouse.find(o.from);
+            if(o.from==0||destination!=null&&destination.seized){
+                // A carried return keeps its carrier even if the destination changes hands.
+                if(o.from==0&&!arrive(o,first,plan.stand))return;
+                var nearest=Provision.depot(world,0,site);
+                if(nearest==null&&local!=null){
+                    var address=Provision.closest(f,local,site,0,false,0);
+                    if(address!=null)nearest=address.pos();
+                    else if(o.from==0&&local.warehouse.bays.isEmpty()){
+                        // Before a town's first store exists the worker hands the
+                        // site's unused stock to that town's own founding reserve.
+                        o.wood-=local.accept(2,o.wood,o.ticket()+" 退料");
+                        o.stone-=local.accept(3,o.stone,o.ticket()+" 退料");
+                        returned(o,plan.stand);return;
+                    }
+                }
+                if(nearest==null){change(o,DEPOT,site);return;}
+                o.from=nearest.asLong();f.changed();
             }
             var at=BlockPos.of(o.from);
             if(!Watch.loaded(world,at,2)){change(o,UNSEEN,at);return;}
-            var gate=plots.gate(at);
-            if(gate==null){change(o,DEPOT,at);return;}
+            if(f.deposits.held(o.from)){change(o,HELD,at);return;}
+            if(plots.gate(at)==null){change(o,DEPOT,at);return;}
             if(!arrive(o,first,at))return;
             if(!(first instanceof Mob mob)||!Provision.arrived(world,mob,at)){change(o,ROUTE,at);return;}
-            var bay=realm.warehouse.find(o.from);
-            if(bay==null||bay.closed()||!world.getBlockState(at).is(Mint.GRANARY.get())){change(o,DEPOT,at);return;}
-            o.wood-=realm.warehouse.put(realm,bay,2,o.wood,o.ticket()+" 退料");
-            o.stone-=realm.warehouse.put(realm,bay,3,o.stone,o.ticket()+" 退料");
-            if(o.wood+o.stone>0){change(o,SHORT,at);return;}
-            release(o,false);phase(o,Phase.CANCELLED);return;
+            var address=Granary.at(f,at);
+            if(address==null||!address.open()||address.house()!=0||address.owner()!=realm&&
+                (address.owner()!=local||address.bay().site!=o.site)){change(o,DEPOT,at);return;}
+            o.wood-=address.store().put(address.owner(),address.bay(),2,o.wood,o.ticket()+" 退料");
+            o.stone-=address.store().put(address.owner(),address.bay(),3,o.stone,o.ticket()+" 退料");
+            returned(o,at);return;
         }
         if(o.phase==Phase.RESERVED){
             var check=plots.inspect(d,o);

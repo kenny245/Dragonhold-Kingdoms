@@ -109,12 +109,15 @@ public final class ForgeCheck {
         king.moveTo(stand.getX()+.5,stand.getY(),stand.getZ()+.5,0,0);
         info("seed "+w.getSeed()+" city "+seat+" bays="+warehouse.bays.size()+" receiving="+dock);
     }
-    void addClerk()throws Exception{
+    void tickEntities(BlockPos pos)throws Exception{
         var manager=Arrays.stream(ServerLevel.class.getDeclaredFields()).filter(a->
             a.getType()==net.minecraft.world.level.entity.PersistentEntitySectionManager.class).findFirst().orElseThrow();
         manager.setAccessible(true);
         ((net.minecraft.world.level.entity.PersistentEntitySectionManager<?>)manager.get(w)).updateChunkStatus(
-            new ChunkPos(stand),net.minecraft.world.level.entity.Visibility.TICKING);
+            new ChunkPos(pos),net.minecraft.world.level.entity.Visibility.TICKING);
+    }
+    void addClerk()throws Exception{
+        tickEntities(stand);
         clerk=Human.create(w);clerk.moveTo(stand.getX()+.5,stand.getY(),stand.getZ()+.5,0,0);
         ok(w.addFreshEntity(clerk),"local worker");
         var person=watch.book.people.register(clerk.getUUID(),"test/clerk",seat.key(),w.getGameTime());

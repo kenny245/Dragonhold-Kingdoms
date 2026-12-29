@@ -16,6 +16,7 @@ public final class Stewardship {
     public static final int LEGACY=0, CIVIL=1, EXPAND=2;
     public int goal;
     // A one-watch offset keeps turn zero distinct from no earmark.
+    static final int SURVEYING=LandGrid.TILES+LandGrid.PARCELS+1;
     int holdTurn,holdCooldown,holdWood,holdStone,holdParcel;
     // A retired delegated order identifies one district and one facility.
     record Rebuild(int order,long seal){}
@@ -35,7 +36,7 @@ public final class Stewardship {
         if(goal<LEGACY||goal>EXPAND||holdTurn<0||holdTurn>(long)turn+1||
            holdCooldown<0||holdCooldown>(long)turn+Expanse.DAY+1||
            holdWood<0||holdWood>340||holdStone<0||holdStone>330||
-           holdParcel<0||holdParcel>LandGrid.PARCELS+1||
+           holdParcel<0||holdParcel>SURVEYING||
            rebuild==null||rebuild.size()>256)return false;
         if(holdTurn>0&&(goal!=EXPAND||holdParcel==0||(long)holdTurn+Expanse.DAY!=holdCooldown))return false;
         for(var grant:rebuild)if(grant==null||grant.order<1||grant.order>1_000_000||issuer==null)return false;

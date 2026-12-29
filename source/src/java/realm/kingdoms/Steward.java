@@ -28,21 +28,27 @@ final class Steward {
     Steward(Frontier f){this.f=f;}
     private Stewardship state(){return f.sim.steward;}
     private int reviewed=-1,orderTurn=-1;
+    private boolean reviewedReady;
     private final Set<Integer> funded=new HashSet<>();
     private boolean stopped(){
-        return f.watch.court.response.sealed(f.sim.capital(0))||WarAlarm.closed(f.watch,f.sim.capital(0))||
+        return f.deposits.stopped()||f.sim.realms[0].warehouse.inherited||unsafe(f.sim.capital(0))||
             !f.sim.controlsHome(0);
+    }
+    private boolean unsafe(int district){
+        return WarAlarm.closed(f.watch,district)||f.watch.court.response.sealed(district);
     }
     void configure(ServerPlayer p,int expected,int mode,int scope,int mask,int budget,int goal,int rebuild,long seal){
         if(!f.allowed(p))return;
         var court=f.watch.court;
         court.recognize(p);f.govern();
         var s=state();
-        if(!p.getUUID().equals(court.book.ruler)||!Court.actual(p)||!Parley.orders(court,p))return;
+        if(!p.getUUID().equals(court.book.ruler))return;
+        // Revocation remains available to the reigning issuer during unrest.
+        boolean eligible=Court.actual(p)&&Parley.orders(court,p);
         if(rebuild!=0){
             var o=f.buildings.book.find(rebuild);
             if(approve(p,expected,o,seal))f.changed();
-        }else if(seal==Parley.seal(court,0)&&s.configure(p.getUUID(),true,expected,mode,scope,mask,budget,goal)){
+        }else if(seal==Parley.seal(court,0)&&s.configure(p.getUUID(),eligible,expected,mode,scope,mask,budget,goal)){
             stop();retry.clear();reviewed=-1;f.changed();
         }
         f.send(p);
@@ -79,15 +85,17 @@ final class Steward {
         }
         return true;
     }
-    private void review(){
+    void review(){
         var s=state();
-        if(reviewed==f.sim.turn)return;
-        reviewed=f.sim.turn;
+        if(!s.running)return;
+        boolean ready=s.readyToSave(f.sim);
+        if(reviewed==f.sim.turn&&reviewedReady==ready)return;
+        reviewed=f.sim.turn;reviewedReady=ready;
         int parcel=0;
-        if(s.readyToSave(f.sim)){
+        if(ready){
             var target=f.geo.seek(f.sim,0,0,f.ledger::reserved);
             if(target!=null)parcel=target.cell().key()+1;
-            else if(f.geo.scouting)parcel=LandGrid.PARCELS+1;
+            else if(f.geo.scouting)parcel=SURVEYING;
         }
         if(s.review(f.sim,parcel))f.changed();
     }
@@ -146,7 +154,7 @@ final class Steward {
             if(chunk!=null)release();
             s.status=eligible?WAIT:SAFE;return;
         }
-        review();
+        if(reviewed!=f.sim.turn)review();
         if(chunk==null){
             if(now>=nextTry&&now%20==0)select(now);
             return;
@@ -156,7 +164,7 @@ final class Steward {
             if(t!=null&&t.made>previousRank&&t.occupier==0&&t.lord==0){
                 s.ranks+=t.made-previousRank;f.changed();finish(now,DONE,0);return;
             }
-            if(!paidRank(f.sim,t)||t.x!=center.getX()||t.z!=center.getZ()||f.watch.court.stopped(t)){
+            if(!paidRank(f.sim,t)||unsafe(site)||t.x!=center.getX()||t.z!=center.getZ()||f.watch.court.stopped(t)){
                 finish(now,SAFE,600);return;
             }
         }
@@ -171,7 +179,7 @@ final class Steward {
         if(!state().covers(false))return false;
         for(var t:f.sim.towns){
             int id=Justice.FRONTIER+t.id;
-            if(now<retry.getOrDefault(id,0L)||!paidRank(f.sim,t)||f.watch.court.stopped(t))continue;
+            if(now<retry.getOrDefault(id,0L)||!paidRank(f.sim,t)||unsafe(id)||f.watch.court.stopped(t))continue;
             var at=new BlockPos(t.x,t.y,t.z);
             if(f.near(at,81)||!f.world.getWorldBorder().isWithinBounds(at))continue;
             site=id;rank=t.id;previousRank=t.made;lease(at,3,now);
@@ -182,7 +190,7 @@ final class Steward {
     private boolean local(int id){
         if(id==0)return seat()!=null;
         var t=f.sim.town(id-Justice.FRONTIER);
-        return autonomous(f.sim,t)&&!f.watch.court.stopped(t);
+        return autonomous(f.sim,t)&&!unsafe(id)&&!f.watch.court.stopped(t);
     }
     boolean handles(int id,Kind kind){
         if(!state().running||!state().covers(id==0)||!local(id)||!state().permits(taskFor(kind)))return false;
@@ -191,6 +199,12 @@ final class Steward {
         for(var o:f.buildings.book.orders)if(o.site==id&&o.kind==kind&&o.phase==Phase.OPEN)return false;
         return true;
     }
+    Reason districtHold(int id,Kind kind){
+        if(kind.wood+kind.stone>state().budget)return Reason.BUDGET;
+        for(var o:f.buildings.book.orders)if(o.site==id&&o.kind==kind&&o.closed()&&suppressed(o))
+            return Reason.REBUILDABLE;
+        return Reason.WAIT;
+    }
     private boolean signed(Order o){
         if(o.paused||o.tampered||o.parent!=0||o.phase!=Phase.WORKING&&o.phase!=Phase.RESERVED||
            !state().covers(o.site==0)||!state().permits(taskFor(o.kind))||
@@ -198,11 +212,12 @@ final class Steward {
         if(o.site!=0){
             var t=f.sim.town(o.site-Justice.FRONTIER);
             if(t==null||t.lord!=0||t.occupier!=0||t.fallen()||t.invalidWork()||f.sim.contest(t.id)!=null||
-               f.watch.court.stopped(t))return false;
+               unsafe(o.site)||f.watch.court.stopped(t))return false;
         }
         return o.delegated||!f.near(o.draft().anchor(),81);
     }
     private void select(long now){
+        review();
         var s=state();var book=f.buildings.book;
         if(preferRank&&chooseRank(now))return;
         preferRank=true;
@@ -227,14 +242,15 @@ final class Steward {
             for(var o:book.orders)if(o.site==id){
                 var kind=taskFor(o.kind);
                 // Remember even a cancelled or removed entrusted project.
-                if(kind!=null&&suppressed(o))present|=1<<kind.ordinal();
+                if(kind!=null&&(area==null||o.phase!=Phase.DRAFT)&&suppressed(o))present|=1<<kind.ordinal();
                 if(o.active())busy=true;
             }
             if(busy){reason=BLOCKED;continue;}
             if(area!=null&&area.mask!=0)reason=LIMITED;
             var choices=area==null&&s.goal!=LEGACY?needs(id):List.of(Task.values());
-            if(area==null&&s.goal!=LEGACY&&(s.permits(Task.MARKET)||s.permits(Task.SMITH))&&
-                !choices.contains(Task.MARKET)&&reason==DONE)reason=ATTENDANT;
+            boolean shopMissing=s.permits(Task.MARKET)&&(present&(1<<Task.MARKET.ordinal()))==0||
+                s.permits(Task.SMITH)&&(present&(1<<Task.SMITH.ordinal()))==0;
+            if(area==null&&s.goal!=LEGACY&&shopMissing&&!choices.contains(Task.MARKET)&&reason==DONE)reason=ATTENDANT;
             for(var type:choices){
                 if(!s.permits(type)||(present&(1<<type.ordinal()))!=0)continue;
                 Kind k=kindFor(type);
@@ -314,12 +330,13 @@ final class Steward {
            district!=null&&(district.seal!=Parley.seal(f.watch.court,site)||!w.plots.district(district.x,district.z))){finish(now,SAFE,100);return;}
         Kind k=kindFor(task);
         if(commissioned(site)){finish(now,BUSY,40);return;}
-        for(var o:book.orders)if(o.site==site&&(o.active()||o.kind==k&&suppressed(o))){
+        for(var o:book.orders)if(o.site==site&&(o.active()||o.kind==k&&(district==null||o.phase!=Phase.DRAFT)&&suppressed(o))){
             finish(now,BLOCKED,100);return;
         }
         if(district!=null&&((district.mask&(1<<k.ordinal()))==0||district.balance<k.wood+k.stone)){
             finish(now,FUNDS,100);return;
         }
+        review();
         int reason=s.check(f.sim,task,site==0,k.wood,k.stone);
         if(reason!=WAIT){finish(now,reason,0);return;}
         // Two read-only probes per slice. Do not sign on top of house roofs.
@@ -365,7 +382,7 @@ final class Steward {
             if(!check.ok()){w.change(o,check.reason(),check.pos());finish(now,BLOCKED,600);return;}
             if(!w.plots.permitted(plan.parts.get(0),p)){w.change(o,Reason.PROTECTED,at);finish(now,SAFE,600);return;}
             var d=o.draft();
-            if(f.watch.court.response.sealed(f.sim.capital(0))||f.watch.court.response.unsafe(BlockPos.of(o.from))||
+            if(f.deposits.held(o.from)||f.watch.court.response.sealed(f.sim.capital(0))||f.watch.court.response.unsafe(BlockPos.of(o.from))||
                !w.realm.collectBuilding(o.ticket(),o.from,d.wood(),d.stone())){
                 w.change(o,Reason.HELD,at);finish(now,SAFE,600);return;
             }
