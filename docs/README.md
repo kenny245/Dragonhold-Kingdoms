@@ -4,6 +4,7 @@
 
 ## 发布说明与版本记录 (`docs/releases/`)
 
+- [1.6.0｜治国有道](https://github.com/kenny245/Dragonhold-Kingdoms/blob/v1.6.0/docs/releases/RELEASE-1.6.0.md)（Forge 1.20.1） · [技术文档](https://github.com/kenny245/Dragonhold-Kingdoms/blob/v1.6.0/docs/README.md)
 - [1.5.1｜初入王国](https://github.com/kenny245/Dragonhold-Kingdoms/blob/v1.5.1/docs/releases/RELEASE-1.5.1.md)（Forge 1.20.1） · [技术文档](https://github.com/kenny245/Dragonhold-Kingdoms/blob/v1.5.1/docs/README.md)
 - [1.5.0｜王旗与龙骑](https://github.com/kenny245/Dragonhold-Kingdoms/blob/v1.5.0/docs/releases/RELEASE-1.5.0.md)（Forge 1.20.1） · [技术文档](https://github.com/kenny245/Dragonhold-Kingdoms/blob/v1.5.0/docs/README.md)
 - [1.4.0｜七国市集与行商](https://github.com/kenny245/Dragonhold-Kingdoms/blob/v1.4.0/docs/releases/RELEASE-1.4.0.md)（Forge 1.20.1） · [技术文档](https://github.com/kenny245/Dragonhold-Kingdoms/blob/v1.4.0/docs/README.md)
