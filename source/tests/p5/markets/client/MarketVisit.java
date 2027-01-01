@@ -133,6 +133,8 @@ public final class MarketVisit {
     private static void besiegePalace(ServerPlayer p){
         var f=Watch.border(p.serverLevel());var m=f.sim;
         ok(m.diplomacy.declared(1)&&m.ownerOf(3)==1&&m.ownerOf(4)==0,"the capital was not captured with its village");
+        // The observing sovereign must not become a fourth combat target.
+        p.setGameMode(GameType.CREATIVE);
         p.setInvulnerable(true);
         standard=f.sieges.at(3);
         go(p,standard.offset(0,19,28),180,8,true);
@@ -145,7 +147,18 @@ public final class MarketVisit {
         body=new DoubleSummaryStatistics(),jaw=new DoubleSummaryStatistics();
     private static String model;
     private static boolean breath,effect,shown;
-    private static int activeFrames;
+    private static int activeFrames,streetSamples,streetLocks;
+    private static void sampleTarget(ServerPlayer p){
+        var f=Watch.border(p.serverLevel());
+        try{
+            var flights=(Object[])field(f.aerie,Aerie.class,"flights");
+            var pair=flights[1];ok(pair!=null,"active capital flight");
+            var open=f.watch.active.get(attacking+2);
+            ok(open!=null&&open.isAlive()&&f.world.canSeeSky(open.blockPosition()),"open street target");
+            if(field(pair,pair.getClass(),"target")==open)streetSamples++;
+            if(field(pair,pair.getClass(),"aiming")==open)streetLocks++;
+        }catch(ReflectiveOperationException error){throw new AssertionError(error);}
+    }
     private static double joint(Object mesh,String bone,String field)throws ReflectiveOperationException{
         var part=mesh.getClass().getMethod("getCube",String.class).invoke(mesh,bone);
         return part.getClass().getField(field).getFloat(part);
@@ -192,7 +205,9 @@ public final class MarketVisit {
         var offset=(net.minecraft.world.phys.Vec3)field(drake,base,"dragonhold$offset");
         var point=(net.minecraft.world.phys.Vec3)base.getMethod("getHeadPosition").invoke(drake);
         info("mouth offset="+offset+" native origin="+point);
-        ok(offset!=null&&offset.lengthSqr()>1&&point.distanceToSqr(drake.position().add(offset))<.0001,
+        var forward=net.minecraft.world.phys.Vec3.directionFromRotation(0,drake.getYRot());
+        ok(offset!=null&&offset.lengthSqr()>1&&offset.lengthSqr()<144&&offset.dot(forward)>0&&
+            point.distanceToSqr(drake.position().add(offset))<.0001,
             "the native client effect follows the articulated head");
     }
     private static double span(DoubleSummaryStatistics values){return values.getMax()-values.getMin();}
@@ -216,14 +231,16 @@ public final class MarketVisit {
         ok(guardian.ready()&&before-r.grain==2*(Expanse.Guardian.READY-Math.max(age,Expanse.Guardian.HATCH))
             &&logs-r.wood==Math.max(0,Expanse.Guardian.HATCH-age),"paid growth in the live ledger");
         standard=f.sieges.at(3);
-        int slot=180;
+        attacking=180;
+        intruder(f,attacking,standard);
+        f.changed();info("royal egg matured after 36 paid days, capital standard="+standard);
+    }
+    private static void intruder(Frontier f,int slot,BlockPos at){
         var origin=f.watch.chart.sites.stream().filter(v->v.key()==9).findFirst().orElseThrow();
         var duty=Blueprint.forSite(origin).posts.get(0).role();
-        ok(f.watch.spawn(0,duty,slot,standard,standard,false,u->{
+        ok(f.watch.spawn(0,duty,slot,at,at,false,u->{
             u.setNoAi(true);u.setInvulnerable(true);
         }),"hostile guard at the palace");
-        attacking=slot;
-        f.changed();info("royal egg matured after 36 paid days, capital standard="+standard);
     }
     private static void locateDragon(ServerPlayer p){
         var f=Watch.border(p.serverLevel());
@@ -327,22 +344,34 @@ public final class MarketVisit {
                 var street=standard.offset(city.dx(0,22),0,city.dz(0,22));
                 ok(!f.world.canSeeSky(enemy.blockPosition())&&f.world.canSeeSky(street)&&
                     Watch.clear(f.world,street),"covered hall and open street");
-                enemy.moveTo(street.getX()+.5,street.getY(),street.getZ()+.5,0,0);
+                var other=List.of(standard.east(2),standard.west(2),standard.north(2),standard.south(2)).stream()
+                    .filter(at->Watch.clear(f.world,at)&&!f.world.canSeeSky(at)).findFirst().orElseThrow();
+                intruder(f,attacking+1,other);
+                intruder(f,attacking+2,street);
+                info("two covered invaders="+standard+"/"+other+" exposed="+street);
                 go(p,street.offset(city.dx(32,0),24,city.dz(32,0)),90+city.turn()*90,13,true);
             });next(110);
         }else if(phase==110){
+            if(ticks<320&&ticks%5==0)server(MarketVisit::sampleTarget);
             if(!shown&&breath&&effect&&stream()&&++activeFrames>=7){
                 shot("25-breath");checkMouth();shown=true;
             }
-            if(ticks<180)return true;
+            if(ticks<320)return true;
             info("model="+model+" frames="+wing.getCount()+" wing="+span(wing)+" body="+span(body)+
                 " jaw="+span(jaw)+" breath="+breath+" effect="+effect+" stream="+shown);
             ok(wing.getCount()>10&&span(wing)>.05&&span(body)>.05&&span(jaw)>.05,"actual wing, body and jaw movement");
             ok(shown,"native breath and particles or lightning on the open street");
+            info("two covered soldiers retained, exposed target sampled="+streetSamples+" locked="+streetLocks);
+            ok(streetSamples>0&&streetLocks>0,"the exposed soldier was actually targeted");
             ok(MC.level.getEntity(knight).getVehicle()==MC.level.getEntity(dragon),"same saddle after the attack");
             server(p->{
                 var f=Watch.border(p.serverLevel());
-                var enemy=f.watch.active.remove(attacking);ok(enemy!=null,"surviving field unit");enemy.discard();
+                for(int i=0;i<3;i++){
+                    var enemy=f.watch.active.remove(attacking+i);
+                    ok(enemy!=null&&enemy.isAlive()&&f.world.canSeeSky(enemy.blockPosition())==(i==2),
+                        "both covered invaders and the exposed soldier retained");
+                    enemy.discard();
+                }
                 f.alarms.restored(3);
             });next(107);
         }else if(phase==107&&ticks>55){

@@ -27,6 +27,7 @@ public final class ForgeCheck {
             var server=GameTestServer.create(Thread.currentThread(),access,packs,batch,new BlockPos(0,6,0));
             ok(server.initServer(),"GameTestServer init");
             if("crownAuthority".equals(System.getProperty("check.phase")))AuthorityChecks.run(server.overworld(),access.createPlayerStorage());
+            else if("crownRider".equals(System.getProperty("check.phase")))AerieChecks.run(server.overworld(),true);
             else test(server.overworld(),Boolean.getBoolean("check.ice"));
             server.stopServer();
             System.out.println("CHECK FINISHED");

@@ -34,6 +34,10 @@ def run_forge_checks(with_ice=False):
                 if forbidden in log_text:
                     raise AssertionError(f'Found forbidden log pattern {forbidden!r} in {scene / "Check.log"}')
             print(f'PASS Forge headless log audit (ice={ice}): zero Critical problem / loaded too early / NaN rotation')
+        if with_ice:
+            # Separate from the exact production mixin manifest above.
+            # This run needs GameTestServer to recognize one integrated owner.
+            quiet.launch(True, 'crownRider')
 
 if __name__ == '__main__':
     p = argparse.ArgumentParser(description=__doc__)

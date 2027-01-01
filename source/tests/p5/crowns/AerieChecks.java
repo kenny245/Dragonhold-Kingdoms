@@ -22,12 +22,13 @@ import static realm.kingdoms.ForgeCheck.ok;
 final class AerieChecks {
     private static final BlockPos SEAT=new BlockPos(980,65,295);
     private static final int H=1,ENEMY=2;
-    private static void arena(ServerLevel w)throws Exception{
+    private static void arena(ServerLevel w,boolean extended)throws Exception{
         var field=Arrays.stream(ServerLevel.class.getDeclaredFields()).filter(f->f.getType()==PersistentEntitySectionManager.class)
             .findFirst().orElseThrow();field.setAccessible(true);
         var manager=(PersistentEntitySectionManager<?>)field.get(w);
         var base=new ChunkPos(SEAT);
-        for(int x=-2;x<=2;x++)for(int z=-2;z<=2;z++){
+        int radius=extended?5:2;
+        for(int x=-radius;x<=(extended?7:2);x++)for(int z=-radius;z<=radius;z++){
             var chunk=new ChunkPos(base.x+x,base.z+z);
             w.getChunk(chunk.x,chunk.z);
             manager.updateChunkStatus(chunk,Visibility.TICKING);
@@ -104,6 +105,7 @@ final class AerieChecks {
                 if(tick==125)treaty.relation=Diplomacy.Relation.TRUCE;
                 var last=mount.position();float hp=guard.getHealth();
                 w.tickNonPassenger(guard);step(f,1);
+                if(tick==125)ok(mount.isRemoved()&&rider.isRemoved(),"no stale target after a truce between searches");
                 if(tick<125){
                     ok(rider.getVehicle()==mount&&mount.isNoAi()&&mount.getTarget()==null&&
                         last.distanceToSqr(mount.position())<=.521*.521,"one controlled flight step and native saddle");
@@ -129,9 +131,10 @@ final class AerieChecks {
     }
     private static void cover(Frontier f){
         var w=f.world;
-        var inside=Human.create(w);var outside=Human.create(w);
+        var inside=Human.create(w);var other=Human.create(w);var outside=Human.create(w);
         var street=SEAT.west(6);
         inside.muster(ENEMY,Human.GUARD,125,SEAT,SEAT,true);
+        other.muster(ENEMY,Human.GUARD,127,SEAT.east(),SEAT.east(),true);
         outside.muster(ENEMY,Human.GUARD,126,street,street,true);
         var wall=Blocks.OAK_PLANKS.defaultBlockState();
         var roof=BlockPos.betweenClosed(SEAT.offset(-3,3,-3),SEAT.offset(3,3,3));
@@ -139,22 +142,114 @@ final class AerieChecks {
             ok(w.isEmptyBlock(pos),"clear before adding cover");
             w.setBlock(pos,wall,Masonry.FLAGS);
         }
-        for(var guard:List.of(inside,outside)){
-            guard.setNoAi(true);ok(w.addFreshEntity(guard),"two attackers");
-            f.watch.active.put(guard.slot,guard);
+        var guards=List.of(inside,other,outside);
+        try{
+            for(var guard:guards){
+                guard.setNoAi(true);ok(w.addFreshEntity(guard),"three attackers");
+                f.watch.active.put(guard.slot,guard);
+            }
+            alert(f,true);step(f,150);
+            ok(inside.getHealth()==inside.getMaxHealth()&&other.getHealth()==other.getMaxHealth()&&
+                outside.getHealth()<outside.getMaxHealth(),"two covered soldiers cannot mask an exposed one");
+            for(var pos:roof)ok(w.getBlockState(pos)==wall,"roof survived the engagement");
+            other.discard();f.watch.active.remove(other.slot);
+            outside.setHealth(outside.getMaxHealth());outside.invulnerableTime=0;
+            step(f,100);
+            ok(inside.getHealth()==inside.getMaxHealth()&&outside.getHealth()<outside.getMaxHealth(),"one covered soldier");
+            outside.discard();f.watch.active.remove(outside.slot);
+            step(f,60);
+            ok(inside.getHealth()==inside.getMaxHealth(),"never hit through the last roof");
+            for(var pos:roof)w.setBlock(pos,Blocks.AIR.defaultBlockState(),Masonry.FLAGS);
+            step(f,100);
+            ok(inside.getHealth()<inside.getMaxHealth(),"retarget when cover is gone");
+        }finally{
+            alert(f,false);step(f,11);
+            for(var pos:roof)w.setBlock(pos,Blocks.AIR.defaultBlockState(),Masonry.FLAGS);
+            for(var guard:guards){guard.discard();f.watch.active.remove(guard.slot);}
         }
-        alert(f,true);step(f,100);
-        ok(inside.getHealth()==inside.getMaxHealth()&&outside.getHealth()<outside.getMaxHealth(),
-            "cover shields only the nearer guard: "+inside.getHealth()+"/"+outside.getHealth());
-        for(var pos:roof){
-            ok(w.getBlockState(pos)==wall,"roof survived the engagement");
-            w.setBlock(pos,Blocks.AIR.defaultBlockState(),Masonry.FLAGS);
-        }
+        System.out.println("CHECK mixed exposure with two, one and no sheltered attackers");
+    }
+    private static Object field(Object on,String name)throws ReflectiveOperationException{
+        var member=on.getClass().getDeclaredField(name);member.setAccessible(true);return member.get(on);
+    }
+    private static Human invader(Frontier f,int slot,BlockPos at){
+        var guard=Human.create(f.world);guard.muster(ENEMY,Human.GUARD,slot,at,at,true);
+        guard.setNoAi(true);ok(f.world.addFreshEntity(guard),"attacker");f.watch.active.put(slot,guard);
+        return guard;
+    }
+    private static Object deploy(Frontier f)throws Exception{
+        var slots=(Object[])field(f.aerie,"flights");
+        alert(f,true);
+        for(int i=0;i<=10&&slots[H]==null;i++)step(f,1);
+        ok(slots[H]!=null,"one active flight");
+        return slots[H];
+    }
+    private static void dismiss(Frontier f,Human... guards){
         alert(f,false);step(f,11);
-        for(var guard:List.of(inside,outside)){
-            guard.discard();f.watch.active.remove(guard.slot);
+        for(var guard:guards)if(guard!=null){guard.discard();f.watch.active.remove(guard.slot);}
+    }
+    private static void ruler(Frontier f,FakePlayer witness)throws Exception{
+        var treaty=f.sim.diplomacy.pair(0,H);
+        var prior=treaty.relation;int revision=treaty.revision,declared=treaty.declaration;
+        treaty.relation=Diplomacy.Relation.HOSTILE;treaty.revision=treaty.declaration=1;
+        var inside=invader(f,125,SEAT);Human later=null;
+        var roof=BlockPos.betweenClosed(SEAT.offset(-3,3,-3),SEAT.offset(3,3,3));
+        witness.moveTo(SEAT.getX()-5.5,SEAT.getY(),SEAT.getZ()+.5,0,0);
+        try{
+            ok(f.allowed(witness)&&Court.actual(witness)&&f.sim.combatants(H,0),"admitted hostile ruler");
+            for(var p:roof)f.world.setBlock(p,Blocks.OAK_PLANKS.defaultBlockState(),Masonry.FLAGS);
+            var flight=deploy(f);
+            for(int i=0;i<120&&field(flight,"aiming")!=witness;i++)step(f,1);
+            ok(field(flight,"aiming")==witness,"a soldier under cover cannot shield a ruler");
+            later=invader(f,126,SEAT.east(9));
+            step(f,11);
+            ok(field(flight,"aiming")==witness,"new arrivals cannot reset an authorized wind-up");
+            System.out.println("CHECK sovereign selected despite cover, lock retained during roster refresh");
+        }finally{
+            dismiss(f,inside,later);
+            for(var p:roof)f.world.setBlock(p,Blocks.AIR.defaultBlockState(),Masonry.FLAGS);
+            treaty.relation=prior;treaty.revision=revision;treaty.declaration=declared;
         }
-        System.out.println("CHECK roof protected the nearer guard; a second exposed attacker was engaged");
+    }
+    private static void manoeuvres(Frontier f)throws Exception{
+        var w=f.world;
+        var near=invader(f,125,SEAT);var far=invader(f,126,SEAT.east(62));
+        int chunks=w.getChunkSource().getLoadedChunksCount();
+        var flight=deploy(f);var mount=(TamableAnimal)field(flight,"mount");var rider=mount.getControllingPassenger();
+        near.discard();f.watch.active.remove(near.slot);
+        for(int tick=0;tick<200&&far.getHealth()==far.getMaxHealth();tick++){
+            var before=mount.position();step(f,1);
+            ok(!mount.isRemoved()&&mount.getControllingPassenger()==rider&&
+                mount.position().distanceToSqr(before)<=.521*.521,"continuous flight to a distant field unit");
+        }
+        ok(far.getHealth()<far.getMaxHealth()&&w.getChunkSource().getLoadedChunksCount()==chunks,
+            "same pair closes the gap on loaded terrain");
+        dismiss(f,far);
+        var turn=invader(f,125,SEAT);
+        flight=deploy(f);mount=(TamableAnimal)field(flight,"mount");
+        step(f,5);
+        double yaw=Math.toRadians(mount.getYRot());
+        turn.moveTo(mount.getX()+34*Math.sin(yaw),SEAT.getY(),mount.getZ()-34*Math.cos(yaw),0,0);
+        step(f,1);
+        var mouth=(net.minecraft.world.phys.Vec3)mount.getClass().getMethod("getHeadPosition").invoke(mount);
+        ok(mount.distanceTo(turn)<40&&mouth.distanceTo(turn.getEyePosition())>40&&
+            Watch.loaded(w,BlockPos.containing(mouth.lerp(turn.getEyePosition(),.5)),22)&&mount.hasLineOfSight(turn),
+            "exposed but out of mouth range");
+        ok(((Map<?,?>)field(flight,"screened")).isEmpty()&&(long)field(flight,"nextRun")<=w.getGameTime(),
+            "distance is not cover or a spent attack");
+        dismiss(f,turn);
+        var runner=invader(f,125,SEAT);
+        flight=deploy(f);mount=(TamableAnimal)field(flight,"mount");
+        var origin=runner.position();var across=mount.position().subtract(origin).multiply(1,0,1).normalize();
+        for(int i=1;i<=22;i++){
+            var at=origin.add(across.scale(i*.6));runner.moveTo(at.x,at.y,at.z,0,0);step(f,1);
+        }
+        ok(field(flight,"aiming")==null&&(long)field(flight,"nextRun")<=w.getGameTime()&&
+            runner.getHealth()==runner.getMaxHealth(),"crossing directly beneath the mount interrupts, no hit or full cooldown");
+        step(f,50);
+        ok(runner.getHealth()<runner.getMaxHealth(),"realign and complete the next attack");
+        dismiss(f,runner);
+        System.out.println("CHECK range, interrupted run, continuous distant intercept and loaded chunks");
     }
     private static void pitchedBattle(Frontier f){
         var w=f.world;
@@ -225,7 +320,9 @@ final class AerieChecks {
         var prior=live.get(null);var watch=ctor.newInstance(w);var old=watch.chart.sites;
         boolean continent=watch.chart.continent;long clock=w.getGameTime();
         var difficulty=w.getDifficulty();boolean spawning=w.getGameRules().getBoolean(GameRules.RULE_DOMOBSPAWNING);
-        var witness=new FakePlayer(w,new GameProfile(new UUID(150,654),"AerieTester"));
+        boolean host="crownRider".equals(System.getProperty("check.phase"));
+        var witness=new FakePlayer(w,host?new GameProfile(new UUID(45,781),"CourtGuest"):
+            new GameProfile(new UUID(150,654),"AerieTester"));
         try{
             var plain=new Expanse();plain.found(new Founding(0,0,0,1,1,1));
             ok(Arrays.stream(plain.realms).allMatch(r->r.guardian==null),"no royal clutch without founding eggs");
@@ -253,11 +350,14 @@ final class AerieChecks {
             f.sim.turn+=DAY;f.aerie.tick();
             ok(r.grain==food-2*(Guardian.READY-Guardian.HATCH)&&g.lastDay==f.sim.turn/DAY,
                 "no costs when fully trained and unwounded");
-            arena(w);
+            arena(w,host);
             w.getServer().setDifficulty(net.minecraft.world.Difficulty.NORMAL,true);
             w.getGameRules().getRule(GameRules.RULE_DOMOBSPAWNING).set(true,w.getServer());
             ok(watch.wildEnabled(),"wartime fixture");
             witness.moveTo(SEAT.getX()+5,65,SEAT.getZ()+3,0,0);w.addNewPlayer(witness);
+            if(host){
+                ruler(f,witness);manoeuvres(f);return;
+            }
             elements(f);
             cover(f);
             var guard=Human.create(w);guard.muster(ENEMY,Human.GUARD,125,SEAT,SEAT,true);

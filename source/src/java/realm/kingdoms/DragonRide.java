@@ -55,8 +55,10 @@ final class DragonRide {
         String element=kind==1?"Fire":kind==2?"Ice":"Lightning";
         exhale=ForgeRegistries.SOUND_EVENTS.getValue(ResourceLocation.tryParse(
             "iceandfire:"+element.toLowerCase(java.util.Locale.ROOT)+"dragon_breath"));
-        damage=(DamageSource)Class.forName(ICE+"misc.IafDamageRegistry")
+        var hit=Class.forName(ICE+"misc.IafDamageRegistry")
             .getMethod("causeDragon"+element+"Damage",Entity.class).invoke(null,dragon);
+        if(!(hit instanceof DamageSource source))throw new ReflectiveOperationException("IAF damage source");
+        damage=source;
     }
 
     void pose(boolean hover,float tilt)throws ReflectiveOperationException{
@@ -65,7 +67,10 @@ final class DragonRide {
         pitch.invoke(dragon,tilt);
     }
 
-    Vec3 mouth()throws ReflectiveOperationException{return (Vec3)head.invoke(dragon);}
+    Vec3 mouth()throws ReflectiveOperationException{
+        if(head.invoke(dragon) instanceof Vec3 point&&Double.isFinite(point.lengthSqr()))return point;
+        throw new ReflectiveOperationException("IAF head position");
+    }
 
     void begin()throws ReflectiveOperationException{
         // Citadel broadcasts the animation at frame zero. IAF may replace

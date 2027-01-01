@@ -1,6 +1,7 @@
 package realm.kingdoms;
 
 import java.nio.charset.StandardCharsets;
+import java.util.LinkedHashMap;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
 import net.minecraft.util.Mth;
@@ -56,7 +57,7 @@ public final class Aerie {
         void dragonhold$mouth(Vec3 offset);
     }
     public static boolean ridden(TamableAnimal mount){
-        return mount.getFirstPassenger() instanceof Human rider&&rider.guard()&&
+        return mount.isAlive()&&!mount.isDeadOrDying()&&mount.getFirstPassenger() instanceof Human rider&&rider.isAlive()&&rider.guard()&&
             rider.getUUID().equals(mount.getOwnerUUID());
     }
     boolean current(LivingEntity body){
@@ -140,7 +141,7 @@ public final class Aerie {
             if(pair!=null&&(!pair.intact()||!Watch.loaded(w,pair.mount.blockPosition(),16))){
                 withdraw(h);continue;
             }
-            if(search){
+            if(search||pair!=null&&!valid(h,pair.target)){
                 var enemy=reinforce(h);
                 if(enemy==null){withdraw(h);continue;}
                 if(pair==null)flights[h]=pair=launch(h,g,enemy,now);
@@ -148,7 +149,7 @@ public final class Aerie {
             }
             if(pair!=null)try{
                 pair.engage(h,now);
-            }catch(ReflectiveOperationException|LinkageError incompatible){
+            }catch(ReflectiveOperationException|ClassCastException|LinkageError incompatible){
                 com.mojang.logging.LogUtils.getLogger().warn("Incompatible dragon controls. Aeries suspended.",incompatible);
                 guarded=false;withdraw(h);
             }
@@ -163,14 +164,13 @@ public final class Aerie {
     }
     private LivingEntity reinforce(int h){
         var m=f.sim;int key=m.capital(h);
+        var threats=new Threats(h);
         if(m.ownerOf(key)==h&&f.alarms.active(key)){
             for(var site:f.watch.chart.sites)if(site.key()==key){
                 // A large district plan can place the palace and the market
                 // two hundred blocks apart. Check the place actually threatened.
-                var enemy=find(h,-1,f.sieges.at(key));
-                if(enemy==null)enemy=find(h,-1,Capitals.court(site));
-                if(enemy==null)enemy=find(h,-1,site.at(0,1,0));
-                if(enemy!=null)return enemy;
+                if(threats.at(-1,f.sieges.at(key))||threats.at(-1,Capitals.court(site))||
+                    threats.at(-1,site.at(0,1,0)))return threats.first;
             }
         }
         for(var b:m.wars){
@@ -178,39 +178,64 @@ public final class Aerie {
                 b.remaining(0)==0||b.remaining(1)==0||!m.combatants(b.attacker,b.defender))continue;
             var t=m.town(b.destination);
             if(t==null||t.occupier!=b.defender||t.made<1||t.fallen())continue;
-            var enemy=find(h,h==b.attacker?b.defender:b.attacker,Charter.base(t).at(0,1,0));
-            if(enemy!=null)return enemy;
+            if(threats.at(h==b.attacker?b.defender:b.attacker,Charter.base(t).at(0,1,0)))return threats.first;
         }
-        return null;
+        return threats.first!=null?threats.first:threats.fallback;
     }
     private int banner(LivingEntity unit){
         if(unit instanceof Human guard&&guard.guard())return guard.house();
         return unit instanceof ServerPlayer p&&Court.actual(p)&&f.allowed(p)?0:-1;
     }
-    private LivingEntity find(int house,int opponent,BlockPos center){
-        if(center==null||!Watch.loaded(w,center,0)||!f.watch.nearby(center,128))return null;
-        // The military roll is bounded even at a crowded market. Do not scan
-        // the whole entity volume or mistake a nearby civilian for an army.
-        double best=84*84;
-        var pair=flights[house];
-        LivingEntity target=null,sheltered=null;
-        for(var unit:f.watch.active.values()){
-            if(!unit.isAlive()||!unit.isAddedToWorld()||unit.level()!=w||!unit.guard())continue;
-            int other=unit.house();
-            if(opponent>=0&&opponent!=other||!f.sim.combatants(house,other))continue;
-            double d=center.distToCenterSqr(unit.position());
-            boolean locked=pair!=null&&pair.aiming==unit;
-            if(d>=84*84||!locked&&d>=best||!f.watch.nearby(unit.blockPosition(),96))continue;
-            // A closer marcher must not reset a valid wind-up every ten
-            // ticks. A soldier under cover cannot shield a second column.
-            if(locked)return unit;
-            if(pair!=null&&pair.screened==unit){sheltered=unit;continue;}
-            target=unit;best=d;
+    private boolean valid(int house,LivingEntity target){
+        return target.isAlive()&&target.level()==w&&w.getEntity(target.getId())==target&&
+            (!(target instanceof Human unit)||f.watch.active.get(unit.slot)==unit)&&f.sim.combatants(house,banner(target));
+    }
+    private record Cover(BlockPos position,long until){}
+    // Search the bounded military roll, retaining the existing priority of
+    // the capital and its guards. A legal wind-up also survives a new arrival.
+    private final class Threats {
+        final int house;
+        final Flight flight;
+        final LivingEntity locked;
+        final long now=w.getGameTime();
+        LivingEntity first,fallback;
+        long earliest=Long.MAX_VALUE;
+        Threats(int house){
+            this.house=house;flight=flights[house];
+            locked=flight!=null&&flight.aiming!=null&&valid(house,flight.aiming)?flight.aiming:null;
         }
-        if(target==null&&sheltered!=null)return sheltered;
-        if(target==null&&opponent<=0&&f.sim.combatants(house,0))
-            for(var p:w.players())if(banner(p)==0&&center.distToCenterSqr(p.position())<best)return p;
-        return target;
+        boolean at(int opponent,BlockPos center){
+            if(center==null||!Watch.loaded(w,center,0)||!f.watch.nearby(center,128))return false;
+            if(locked!=null&&(opponent<0||opponent==banner(locked))&&center.distToCenterSqr(locked.position())<84*84&&
+                f.watch.nearby(locked.blockPosition(),96)){
+                first=locked;return true;
+            }
+            if(first!=null)return false;
+            double best=84*84;
+            for(var unit:f.watch.active.values()){
+                if(!unit.isAlive()||!unit.isAddedToWorld()||unit.level()!=w||!unit.guard())continue;
+                int other=unit.house();
+                if(opponent>=0&&opponent!=other||!f.sim.combatants(house,other))continue;
+                double d=center.distToCenterSqr(unit.position());
+                if(d>=best||!f.watch.nearby(unit.blockPosition(),96)||w.getEntity(unit.getId())!=unit||defer(unit))continue;
+                first=unit;best=d;
+            }
+            if(first==null&&opponent<=0&&f.sim.combatants(house,0)){
+                for(var p:w.players())if(banner(p)==0&&center.distToCenterSqr(p.position())<best&&!defer(p)){
+                    first=p;break;
+                }
+            }
+            return first!=null&&locked==null;
+        }
+        // If everyone is under cover, keep flying and recheck the oldest
+        // obstruction. Only the selected target incurs a sight ray.
+        private boolean defer(LivingEntity unit){
+            if(flight==null)return false;
+            var cover=flight.screened.get(unit.getUUID());
+            if(cover==null||cover.until<=now||cover.position.distSqr(unit.blockPosition())>9)return false;
+            if(cover.until<earliest){earliest=cover.until;fallback=unit;}
+            return true;
+        }
     }
     private UUID identity(int house,String role){
         return UUID.nameUUIDFromBytes((f.ledger.workforce+"/aerie/"+house+"/"+role).getBytes(StandardCharsets.UTF_8));
@@ -248,9 +273,9 @@ public final class Aerie {
         DragonRide ride;
         try{
             ride=new DragonRide(mount,g.kind);
-        }catch(ReflectiveOperationException|LinkageError incompatible){
+        }catch(ReflectiveOperationException|ClassCastException|LinkageError incompatible){
             com.mojang.logging.LogUtils.getLogger().warn("Incompatible dragon mount. Aeries suspended.",incompatible);
-            mount.discard();guarded=false;return null;
+            rider.discard();mount.discard();guarded=false;return null;
         }
         mount.refreshDimensions();
         mount.setHealth((float)(mount.getMaxHealth()*g.vitality));
@@ -264,10 +289,13 @@ public final class Aerie {
     }
 
     private final class Flight {
+        private static final int HIT_FRAME=24,STRIKE_INTERVAL=50;
         final TamableAnimal mount;
         final Human rider;
         final DragonRide ride;
-        LivingEntity target,aiming,screened;
+        LivingEntity target,aiming;
+        // Keep UUIDs, never references to previously screened entities.
+        final LinkedHashMap<UUID,Cover> screened=new LinkedHashMap<>();
         long nextRun,started,probe;
         float heading,tilt,gaze;
         Vec3 velocity=Vec3.ZERO;
@@ -302,7 +330,7 @@ public final class Aerie {
             var delta=target.position().subtract(mount.position());
             double distance=delta.horizontalDistance();
             float look=bearing();
-            boolean approach=aiming!=null||now>=nextRun;
+            boolean approach=aiming!=null||now+7>=nextRun;
             float bank=approach?0:(float)Mth.clamp((25-distance)*9,0,140);
             heading=Mth.approachDegrees(heading,look+(house%2==0?bank:-bank),10);
             double speed=approach?Mth.clamp((distance-11)*.075,0,.45):.48;
@@ -314,7 +342,9 @@ public final class Aerie {
                 roof=Math.max(clearance(mount.blockPosition()),clearance(BlockPos.containing(ahead)));
             }
             double altitude=Math.max(roof,target.getY()+(approach?12:18));
-            if(altitude+10>=w.getMaxBuildHeight()||delta.lengthSqr()>64*64)return false;
+            // A valid enemy can be at the other end of the same city.
+            // Cross the loaded corridor with the same mount and rider.
+            if(altitude+10>=w.getMaxBuildHeight())return false;
             double climb=Mth.clamp((altitude-mount.getY())*.18,-.34,.42);
             velocity=velocity.lerp(forward.scale(speed).add(0,climb,0),.28);
             if(mount.getY()+.1<roof)velocity=new Vec3(0,Math.min(.52,roof-mount.getY()),0);
@@ -341,34 +371,43 @@ public final class Aerie {
         private void cease()throws ReflectiveOperationException{
             if(aiming!=null){ride.end();aiming=null;}
         }
-        private boolean clear(Vec3 mouth,Vec3 to){
-            return mouth.distanceToSqr(to)<=40*40&&Watch.loaded(w,BlockPos.containing(mouth.lerp(to,.5)),22)&&
-                w.clip(new ClipContext(mouth,to,ClipContext.Block.COLLIDER,ClipContext.Fluid.NONE,mount)).getType()==HitResult.Type.MISS;
+        private void obstructed(long now)throws ReflectiveOperationException{
+            var id=target.getUUID();
+            screened.remove(id);
+            if(screened.size()>=Watch.MAX+1)screened.remove(screened.keySet().iterator().next());
+            // Allow time for a full rotation. If everyone is under cover,
+            // Threats immediately makes the oldest one eligible again.
+            screened.put(id,new Cover(target.blockPosition(),now+20L*(Watch.MAX+1)));
+            cease();nextRun=Math.max(nextRun,now+18);
         }
         void engage(int house,long now)throws ReflectiveOperationException{
-            if(!target.isAlive()||target.level()!=w||w.getEntity(target.getId())!=target||!f.sim.combatants(house,banner(target))){
-                cease();return;
-            }
+            if(!valid(house,target)){cease();return;}
             if(aiming!=target||now-started>=32)cease();
             if(!fly(house,now)){withdraw(house);return;}
             if(aiming==null&&now<nextRun)return;
             if(mount.distanceToSqr(target)>40*40){cease();return;}
             Vec3 mouth=ride.mouth(),to=target.getEyePosition();
-            if(!clear(mouth,to)){
-                // Keep circling for another angle instead of hovering over a
-                // roof forever. Losing sight cannot shorten the attack period.
-                screened=target;cease();nextRun=Math.max(nextRun,now+18);return;
+            if(mouth.distanceToSqr(to)>40*40||!Watch.loaded(w,BlockPos.containing(mouth.lerp(to,.5)),22)){
+                cease();return;
             }
+            if(w.clip(new ClipContext(mouth,to,ClipContext.Block.COLLIDER,ClipContext.Fluid.NONE,mount)).getType()!=HitResult.Type.MISS){
+                obstructed(now);return;
+            }
+            float angle=Math.abs(Mth.wrapDegrees(heading-bearing()));
             if(aiming==null){
-                screened=null;aiming=target;started=now;nextRun=now+50;
+                if(angle>55)return;
+                screened.remove(target.getUUID());aiming=target;started=now;
                 ride.begin();
             }
             int age=(int)(now-started);
             if(age<16)return;
-            if(Math.abs(Mth.wrapDegrees(heading-bearing()))>35){cease();return;}
+            if(angle>35){cease();return;}
             if(age==16&&ride.exhale!=null)w.playSound(null,BlockPos.containing(mouth),ride.exhale,SoundSource.HOSTILE,1,1);
             ride.stream(to,age);
-            if(age==24){
+            if(age==HIT_FRAME&&now>=nextRun){
+                // A cancelled wind-up does not spend the whole cooldown.
+                // 26 ticks plus the next 24-tick wind-up keep strikes 50 ticks apart.
+                nextRun=now+STRIKE_INTERVAL-HIT_FRAME;
                 rider.swing(InteractionHand.MAIN_HAND,true);
                 target.hurt(ride.damage,6);
             }

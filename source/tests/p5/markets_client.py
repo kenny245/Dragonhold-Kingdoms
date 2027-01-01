@@ -30,16 +30,18 @@ def unpack(starter,desk):
             dest.write_bytes(z.read(key))
     return Path(pkg.WORLD).name
 
-def first_pack(starter,desk,snapshot):
+def dependencies(starter,desk,royal=False):
     # A pinned release provides the other mods. Never extract worlds, profiles
     # or the old kingdom JAR into a candidate test.
-    import uuid
     sys.path.insert(0,str(ROOT/'tools'))
     import package_hmcl as pkg
     old = '4dca31f4e2aaf87f0d58b09efba33f885d75b5989c670e07b50fa920f0b6f8de'
     with starter.open('rb') as stream:
         digest = hashlib.file_digest(stream,'sha256').hexdigest()
-    if digest not in (old,'0c6b046c9d9ebd7b91d0d06782d92f6b199add95571b7c363172afe41c405539'):
+    if royal:
+        if digest!='ba6efe5e6070547f3e22968f5435636c5f92099511741e0c42a1e26f612b5a24':
+            raise ValueError('Expected the public 1.6.0 HMCL pack')
+    elif digest not in (old,'0c6b046c9d9ebd7b91d0d06782d92f6b199add95571b7c363172afe41c405539'):
         raise ValueError('Expected the public 1.5.0 or 1.5.1 HMCL starter')
     with zipfile.ZipFile(starter) as pack:
         for key in pack.namelist():
@@ -51,6 +53,10 @@ def first_pack(starter,desk,snapshot):
             out.parent.mkdir(exist_ok=True,parents=True)
             data=pack.read(key)
             out.write_bytes(pkg.replace_shader(data) if digest==old and key==pkg.SHADER else data)
+
+def first_pack(starter,desk,snapshot):
+    import uuid
+    dependencies(starter,desk)
     if not snapshot:return '00000000000040008000000000000151'
     import nbtlib
     snapshot=snapshot.resolve(strict=True)
@@ -69,7 +75,7 @@ def first_pack(starter,desk,snapshot):
 def run(delight,lang,tour=False,hmcl=None,founding=False,ice=False,dominion=False,siege=False,
         first=None,seed=None,snapshot=None,radius=32,interrupt=False,place_egg=False,
         reference=None,measure=False,seat=5,tour_court=False,diagnose=False,steady=False,walk_to=None,remap_keys=False,
-        wyverns=None,guardian=None):
+        wyverns=None,guardian=None,siege_pack=None):
     original = reference or CACHE/q.JAR
     if reference:
         expected=('dbfd685b2d33aa84034e3bd851ef5c404580d32d6599750a7d6da4fcf574e08e' if siege else
@@ -104,7 +110,9 @@ def run(delight,lang,tour=False,hmcl=None,founding=False,ice=False,dominion=Fals
     if first:
         offline=first_pack(first,desk,snapshot)
         ice=True
-    if ice and not hmcl and not first:
+    if siege_pack:
+        dependencies(siege_pack,desk,royal=True)
+    elif ice and not hmcl and not first:
         for prefix in ('iceandfire-','citadel-'):
             source,=(INST/'mods').glob(prefix+'*.jar')
             shutil.copyfile(source,mods/source.name)
@@ -130,8 +138,8 @@ def run(delight,lang,tour=False,hmcl=None,founding=False,ice=False,dominion=Fals
                 for name in z.namelist():
                     if name.endswith('.dll'):(native/Path(name).name).write_bytes(z.read(name))
     cp=os.pathsep.join(str(p) for p in dict.fromkeys(jars+[INST/(ID+'.jar')]))
-    args=['-Ddk.sandbox='+desk.as_posix(),'-Ddk.delight='+str(bool(delight or hmcl or first)).lower(),
-          '-Xms320M','-Xmx5G' if hmcl or first else '-Xmx3100M','-XX:ActiveProcessorCount=3','-Dfile.encoding=UTF-8',
+    args=['-Ddk.sandbox='+desk.as_posix(),'-Ddk.delight='+str(bool(delight or hmcl or first or siege_pack)).lower(),
+          '-Xms320M','-Xmx5G' if hmcl or first or siege_pack else '-Xmx3100M','-XX:ActiveProcessorCount=3','-Dfile.encoding=UTF-8',
           '-Dfml.earlyprogresswindow=false','-Dforge.logging.console.level=warn','-Dforge.disableVersionCheck=true',
           '-Dhttps.proxyHost=127.0.0.1','-Dhttps.proxyPort=9','-Dhttp.proxyHost=127.0.0.1','-Dhttp.proxyPort=9',
           '-Dsun.net.client.defaultConnectTimeout=1500','-Dsun.net.client.defaultReadTimeout=1500',
@@ -200,6 +208,7 @@ if __name__=='__main__':
     mode=parser.add_mutually_exclusive_group()
     mode.add_argument('--delight',type=Path)
     mode.add_argument('--hmcl',type=Path,help='Run the signed-off HMCL starter with pack mods, config and shaders')
+    mode.add_argument('--siege-pack',type=Path,help='Test a candidate with the pinned 1.6.0 mods, config and shaders in a fresh siege')
     parser.add_argument('--lang',choices=['zh_cn','en_us'],default='zh_cn')
     parser.add_argument('--tour',action='store_true',help='Visit all fourteen new villages and outposts in a fresh world')
     parser.add_argument('--siege',action='store_true',help='Assemble two armies in a real market, hold a standard and reload')
@@ -223,6 +232,10 @@ if __name__=='__main__':
     parser.add_argument('--walk-to',help='New test world only. Walk a surveyed route x,y,z;x,y,z and point at the last lot')
     parser.add_argument('--remap-keys',action='store_true',help='Exercise the HUD and court after rebinding the three configurable keys in the private instance')
     args=parser.parse_args()
+    if args.siege_pack:
+        if args.wyverns or args.founding or args.dominion or args.tour:
+            parser.error('The siege pack supplies its own renderer and scenario')
+        args.siege=args.ice=True
     royal=args.siege and args.ice and not (args.first_pack or args.hmcl or args.founding or args.dominion or args.tour)
     if (args.wyverns or args.guardian) and not royal:
         parser.error('Guardian options require --siege --ice without a pack or other scenario')
@@ -243,4 +256,4 @@ if __name__=='__main__':
             parser.error('--first-pack needs either --seed or --snapshot, without other test modes')
     elif args.snapshot or args.seed is not None:
         parser.error('Use --first-pack with --seed or --snapshot')
-    run(args.delight,args.lang,args.tour,args.hmcl,args.founding,args.ice,args.dominion,args.siege,args.first_pack,args.seed,args.snapshot,args.radius,args.interrupt,args.place_egg,args.reference,args.measure,args.seat,args.tour_court,args.diagnose,args.steady,args.walk_to,args.remap_keys,args.wyverns,args.guardian)
+    run(args.delight,args.lang,args.tour,args.hmcl,args.founding,args.ice,args.dominion,args.siege,args.first_pack,args.seed,args.snapshot,args.radius,args.interrupt,args.place_egg,args.reference,args.measure,args.seat,args.tour_court,args.diagnose,args.steady,args.walk_to,args.remap_keys,args.wyverns,args.guardian,args.siege_pack)
