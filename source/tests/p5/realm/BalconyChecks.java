@@ -100,18 +100,16 @@ final class BalconyChecks {
         var streets=t.watch.streets;var visitor=Human.create(t.w);
         var door=new BlockPos(3616,64,6502);
         var water=List.of(start.offset(9,-7,-12),start.offset(14,-7,-18));
-        var permit=Streets.class.getDeclaredMethod("permit",long.class);permit.setAccessible(true);
+        for(var p:water)ok(t.w.isEmptyBlock(p),"water sample");
         try{
-            for(var p:water){
-                ok(t.w.isEmptyBlock(p),"water sample");t.w.setBlock(p,Blocks.WATER.defaultBlockState(),2);
-            }
+            for(var p:water)t.w.setBlock(p,Blocks.WATER.defaultBlockState(),2);
             for(boolean busy:new boolean[]{true,false}){
                 reset(t,h,start);
                 long now=t.w.getGameTime()+1;var data=(ServerLevelData)t.w.getLevelData();data.setGameTime(now);
                 var waypoint=new HaulPath(t.w,start,depot).next(start);
                 ok(!waypoint.equals(depot)&&Life.assign(h,depot,140),"crossing and real assignment");
                 if(busy)ok(streets.reserve(visitor,door,now),"door in use");
-                else for(int i=1;i<MarketLife.RULES.pathBudget();i++)ok((boolean)permit.invoke(streets,now),"reserve budget");
+                else for(int i=1;i<MarketLife.RULES.pathBudget();i++)ok(streets.permit(now),"reserve budget");
                 ok(!streets.haul(t.watch,h,depot,.76,false)&&h.day.haul.next(start).equals(waypoint),
                     "temporary failure must retain the crossing");
                 streets.release(visitor);data.setGameTime(now+60);
@@ -135,6 +133,7 @@ final class BalconyChecks {
         var base=door.subtract(marker.feet(city));
         t.watch.chart.sites=List.of(new Site(5,0,base.getX(),base.getY(),base.getZ(),1,1,true));
         var blocks=new HashSet<BlockPos>();
+        var placed=new ArrayList<BlockPos>();
         try{
             for(int i=0;i<=15;i++)blocks.add(top.east(i).below());
             for(int i=0;i<=8;i++)blocks.add(door.north(2).west(i).below());
@@ -142,12 +141,12 @@ final class BalconyChecks {
             for(int i=-8;i<=76;i++)blocks.add(door.east(i).below());
             for(var p:blocks){
                 ok(w.isEmptyBlock(p),"new test corridor");
-                w.setBlock(p,Blocks.STONE.defaultBlockState(),2);
+                ok(w.setBlock(p,Blocks.STONE.defaultBlockState(),2),"place test floor");placed.add(p);
             }
             for(int i=0;i<6;i++){
                 var stair=door.north(i+2).above(i);
                 ok(w.isEmptyBlock(stair),"open stair");
-                w.setBlock(stair,Blocks.STONE_STAIRS.defaultBlockState(),2);blocks.add(stair);
+                ok(w.setBlock(stair,Blocks.STONE_STAIRS.defaultBlockState(),2),"place test step");placed.add(stair);
             }
             reset(t,h,top);var nav=h.getNavigation();
             var back=nav.createPath(goal,1,32);var down=nav.createPath(door,0,32);
@@ -175,7 +174,7 @@ final class BalconyChecks {
             ok(w.getChunkSource().getLoadedChunksCount()==initial,"no extra terrain for the second leg");
         }finally{
             reset(t,h,rail);t.watch.chart.sites=old;
-            for(var p:blocks)w.setBlock(p,Blocks.AIR.defaultBlockState(),2);
+            for(var p:placed)w.setBlock(p,Blocks.AIR.defaultBlockState(),2);
         }
     }
     private static void boundary(ForgeCheck t,Human h,BlockPos rail)throws Exception{
@@ -195,12 +194,32 @@ final class BalconyChecks {
             var first=nav.createPath(depot.west(2),0,24);
             var second=nav.createPath(depot.north(2),0,24);
             ok(first!=null&&!first.canReach()&&second!=null&&second.canReach(),"nearest island vs connected approach");
-            var route=Provision.approach(w,h,depot);
+            var route=Provision.approach(w,h,depot,t.watch.streets);
             info("boundary: selected="+(route==null?null:route.getTarget())+" reachable="+(route!=null&&route.canReach()));
             ok(route!=null&&route.canReach()&&route.getTarget().equals(depot.north(2)),"choose the reachable depot stand");
             int calls=t.watch.streets.paths;
             ok(!t.watch.streets.walk(t.watch,h,start.north(),.76,0)&&t.watch.streets.paths==calls,
                 "reject an unloaded street search before spending a request");
+            var voidPoint=depot.above(8);
+            ok(Provision.approach(w,h,voidPoint,t.watch.streets)==null&&t.watch.streets.paths==calls,
+                "no path budget spent on an empty candidate set");
+            // Vanilla may finish inside the right cell but just outside the
+            // handover radius. The adjacent gate behind the shelf is cut off.
+            var gate=depot.south().below();
+            ok(w.isEmptyBlock(gate),"isolated counter");
+            w.setBlock(gate,Blocks.STONE.defaultBlockState(),2);plots.add(gate);
+            var stand=depot.north(2);
+            reset(t,h,stand);
+            h.moveTo(stand.getX()+.94,stand.getY(),stand.getZ()+.06,0,0);h.setOnGround(true);
+            ok(t.f.buildings.plots.gate(depot)!=null&&Granary.visible(w,h,depot)&&
+                !Provision.arrived(w,h,depot)&&Life.assign(h,depot,400),"visible stand outside physical reach");
+            var data=(ServerLevelData)w.getLevelData();
+            for(int i=0;i<240&&!Provision.arrived(w,h,depot);i++){
+                long now=w.getGameTime()+1;data.setGameTime(now);t.clock.setInt(w.getServer(),(int)now);
+                w.tickNonPassenger(h);
+            }
+            info("final fraction of depot approach="+h.position()+" reached="+Provision.arrived(w,h,depot));
+            ok(Provision.arrived(w,h,depot)&&h.blockPosition().equals(stand),"step into final handover range");
             ok(w.getChunkSource().getLoadedChunksCount()==chunks,"no terrain pull on a short multi-stand search");
         }finally{
             reset(t,h,rail);w.setBlock(depot,Blocks.AIR.defaultBlockState(),2);

@@ -263,6 +263,16 @@ final class BuildingChecks {
                 b.cancel(o)==STALE,"one final refund");
             s.ok(r.issue(0,r.wood-wood,r.stone-stone,"remove fixture stock")&&r.held(2)+r.held(3)==0,
                 "starting ledger restored");
+            o.phase=Phase.LOST;
+            try{
+                for(var action:List.of(BuildingWire.Action.PAUSE,BuildingWire.Action.RESUME)){
+                    o.paused=action==BuildingWire.Action.RESUME;
+                    var query=new BuildingWire.Query(950+action.ordinal(),0,action,o.id,o.site,0,o.draft());
+                    var preview=b.desk.handle(s.hero,query);
+                    s.ok(preview.result()==STALE&&preview.proof()==0&&b.pause(o,!o.paused)==STALE,
+                        "a lost batch offers no pause or resume receipt");
+                }
+            }finally{o.phase=Phase.CANCELLED;o.paused=false;}
             say("Two-worker lease, paused return and capacity-limited refund PASS");
         }finally{cow.discard();helper.discard();}
     }
@@ -312,6 +322,27 @@ final class BuildingChecks {
         s.ok(worker.getNavigation().getPath()==mealPath&&!worker.getNavigation().isDone(),"renewal leaves meal route intact");
         worker.getNavigation().stop();worker.day.eating=3;arrive(depot.north(3));run(40);
         s.ok(worker.day.eating==3&&o.wood==16&&o.stone==8,"renewal does not interrupt a bite or move cargo");
+        var bed=depot.north(5);var foot=bed.south();
+        s.ok(s.w.isEmptyBlock(bed)&&s.w.isEmptyBlock(foot),"empty fixture bed space");
+        var pillow=Blocks.ORANGE_BED.defaultBlockState();
+        var health=worker.getHealth();
+        try{
+            s.w.setBlock(foot,pillow,Masonry.FLAGS);
+            s.w.setBlock(bed,pillow.setValue(net.minecraft.world.level.block.BedBlock.PART,
+                net.minecraft.world.level.block.state.properties.BedPart.HEAD),Masonry.FLAGS);
+            worker.day.set(s.watch,worker,Temper.Act.SLEEP,s.w.getGameTime());
+            worker.startSleeping(bed);run(240);
+            s.ok(worker.isSleeping()&&!Life.fit(worker)&&worker.person.sentUntil>s.w.getGameTime(),
+                "sleep keeps custody beyond the dispatch interval");
+            worker.stopSleeping();worker.setHealth(worker.getMaxHealth()*.4f);run(240);
+            s.ok(!Life.fit(worker)&&worker.person.sentUntil>s.w.getGameTime()&&o.crew.equals(List.of(carrier))&&
+                o.wood==16&&o.stone==8,"recovering carrier retains the batch without working");
+        }finally{
+            if(worker.isSleeping())worker.stopSleeping();
+            worker.setHealth(health);
+            s.w.setBlock(bed,Blocks.AIR.defaultBlockState(),Masonry.FLAGS);
+            s.w.setBlock(foot,Blocks.AIR.defaultBlockState(),Masonry.FLAGS);
+        }
         worker.day.set(s.watch,worker,Temper.Act.BUILD,s.w.getGameTime());
         s.ok(b.pause(o,false)==OK,"resume dispatch");
         arrive(o.plan().stand);run(45);
@@ -704,7 +735,8 @@ final class BuildingChecks {
         s.watch.chart.sites=List.of(lot);
         var landing=door.above(6).north(5);var start=landing.east(6);var depot=door.east(56);
         var before=new HashMap<BlockPos,net.minecraft.world.level.block.state.BlockState>();
-        for(var p:List.of(door,door.below(),landing.below(),landing.south().below(),landing.south(2).below(2)))
+        for(var p:List.of(door,door.below(),landing.below(),landing.south().below(),landing.south(2).below(2),
+            start.below(),start.south().below(),start.south(2).below(2)))
             before.put(p,s.w.getBlockState(p));
         try{
             var stone=Blocks.STONE.defaultBlockState();
@@ -727,6 +759,13 @@ final class BuildingChecks {
             s.w.setBlock(door,Blocks.AIR.defaultBlockState(),2);
             s.tableTime(s.w.getGameTime()+160);
             s.ok(door.equals(blocked.descent(s.watch,start,64)),"the same trip recovers after a door reopens");
+            var distant=door.above(6).south(20);
+            var far=new HaulPath(s.w,distant,depot);
+            s.ok(landing.equals(far.descent(s.watch,distant,32))&&distant.distSqr(landing)>24*24,"long approach to a landing");
+            far.triedExit(true);
+            s.w.setBlock(start.below(),stone,2);
+            s.w.setBlock(start.south().below(),stair,2);s.w.setBlock(start.south(2).below(2),stair,2);
+            s.ok(door.equals(far.descent(s.watch,landing,32)),"keep the lower door across a 25-block first leg");
         }finally{
             before.forEach((p,state)->s.w.setBlock(p,state,2));
             s.watch.chart.sites=old;
@@ -774,6 +813,23 @@ final class BuildingChecks {
             s.ok(alternate.pendingExit&&door.equals(alternate.descent(s.watch,reached,32)),"take the second leg first");
             alternate.triedExit(false);
             s.ok(c.equals(alternate.descent(s.watch,reached,32)),"another house still gets its own stair survey");
+            // The same untried platform can fall inside both survey windows.
+            var shared=door.above(6).east(11).south(3);
+            for(int n=0;n<=2;n++){
+                var p=n==0?shared.below():shared.south(n).below(n);
+                before.put(p,s.w.getBlockState(p));
+                s.w.setBlock(p,n==0?Blocks.STONE.defaultBlockState():Blocks.OAK_STAIRS.defaultBlockState(),2);
+            }
+            var survey=new HaulPath(s.w,start,start.east(60));
+            s.ok(reached.equals(survey.descent(s.watch,start,32)),"same near landing in both surveys");
+            survey.triedExit(false);
+            s.ok(shared.equals(survey.descent(s.watch,start,32)),"the first door also proposed the shared landing");
+            var overlap=new HaulPath(s.w,start,start.east(60));
+            s.ok(reached.equals(overlap.descent(s.watch,start,32)),"first landing by the near door");
+            overlap.triedExit(true);
+            s.ok(door.equals(overlap.descent(s.watch,reached,32)),"attempt the lower door first");
+            overlap.triedExit(false);
+            s.ok(shared.equals(overlap.descent(s.watch,reached,32)),"untried landing remains available to the next door");
         }finally{
             before.forEach((p,state)->s.w.setBlock(p,state,2));
             s.watch.chart.sites=prior;
@@ -788,6 +844,7 @@ final class BuildingChecks {
         var top=door.above(6).north(7);var start=top.east(6);var target=start.east(80);
         var probe=Human.create(s.w);
         var placed=new ArrayList<BlockPos>();
+        int changed=0;
         s.watch.chart.sites=List.of(new Site(5,0,delta.getX(),delta.getY(),delta.getZ(),1,1,true));
         try{
             placed.add(door.below());
@@ -797,10 +854,22 @@ final class BuildingChecks {
                 var p=placed.get(i);
                 s.ok(s.w.isEmptyBlock(p),"clear elevated test road");
                 var block=i>0&&i<=6?Blocks.OAK_STAIRS:Blocks.STONE;
-                s.w.setBlock(p,block.defaultBlockState(),2);
+                s.ok(s.w.setBlock(p,block.defaultBlockState(),2),"place elevated test block");changed++;
             }
             probe.moveTo(start.getX()+.5,start.getY(),start.getZ()+.5,0,0);probe.setOnGround(true);
             var nav=probe.getNavigation();
+            s.tableTime(s.w.getGameTime()+1);
+            int calls=s.watch.streets.paths;
+            s.ok(!s.watch.streets.walk(s.watch,probe,start.above(8),.76,0)&&s.watch.streets.paths==calls,
+                "reject an unsupported street point without spending a search");
+            probe.day.routeAt=0;
+            long now=s.w.getGameTime();
+            for(int i=0;i<MarketLife.RULES.pathBudget();i++)s.ok(s.watch.streets.permit(now),"full budget available");
+            int denied=s.watch.streets.denied;
+            s.ok(!s.watch.streets.walk(s.watch,probe,start.east(3),.76,0)&&
+                !s.watch.streets.haul(s.watch,probe,start.east(3),.76,true)&&probe.day.routeAt==0&&
+                s.watch.streets.denied==denied+2,"budget contention delays both searches without a long cooldown");
+            s.tableTime(now+1);
             int range=Watch.loaded(s.w,start,72)?64:32;
             s.ok(Watch.loaded(s.w,start,40),"loaded test street");
             var down=nav.createPath(door,0,range);
@@ -815,7 +884,7 @@ final class BuildingChecks {
                 "a useful upper leg must not detour via the lower street");
         }finally{
             probe.discard();s.watch.chart.sites=previous;
-            for(var p:placed)s.w.setBlock(p,Blocks.AIR.defaultBlockState(),2);
+            for(int i=0;i<changed;i++)s.w.setBlock(placed.get(i),Blocks.AIR.defaultBlockState(),2);
         }
     }
     void earlyDeath(){

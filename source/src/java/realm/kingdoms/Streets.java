@@ -85,12 +85,16 @@ final class Streets {
             }
         }
     }
-    private boolean permit(long now){
+    private boolean available(long now){
         if(now!=tick){
             routes=0;tick=now;
             if(now%80==0||seats.size()>512)seats.values().removeIf(s->s.until<now);
         }
         if(routes>=MarketLife.RULES.pathBudget()){denied++;return false;}
+        return true;
+    }
+    boolean permit(long now){
+        if(!available(now))return false;
         routes++;paths++;
         return true;
     }
@@ -192,10 +196,13 @@ final class Streets {
             }
             trip.pendingExit=false;
         }
-        if(!permit(now))return false;
+        if(depot&&Provision.center(w.world,h,aim))return true;
+        // Skip stand enumeration on a saturated tick. A depot request
+        // is charged only when Provision actually calls the pathfinder.
+        if(!(depot?available(now):permit(now)))return false;
         h.day.routeAt=now+36+Math.floorMod(h.getId(),19);
         var via=depot?aim:trip.next(origin);
-        var path=depot?Provision.approach(w.world,h,aim):h.getNavigation().createPath(via,1,range);
+        var path=depot?Provision.approach(w.world,h,aim,this):h.getNavigation().createPath(via,1,range);
         if(path!=null&&path.canReach())return follow(w,h,path,depot ? .85 : speed,!depot&&via.equals(aim),now);
         var end=path==null||path.getEndNode()==null?null:path.getEndNode().asBlockPos();
         boolean stalled=end==null||end.atY(origin.getY()).equals(origin);
@@ -218,7 +225,7 @@ final class Streets {
      * A failed route returns control to the next decision, never teleports. */
     boolean walk(Watch w,Human h,BlockPos aim,double speed,int reach){
         long now=w.world.getGameTime();
-        if(h.day.coarse||now<h.day.routeAt||!Watch.loaded(w.world,h.blockPosition(),40)||!permit(now))return false;
+        if(h.day.coarse||now<h.day.routeAt||!Watch.loaded(w.world,h.blockPosition(),40)||!available(now))return false;
         h.day.routeAt=now+36+Math.floorMod(h.getId(),19);
         var origin=h.blockPosition();
         int salt=h.getUUID().hashCode()+h.day.trip++*31;
@@ -242,10 +249,8 @@ final class Streets {
             var occupied=seats.get(point);
             if(occupied!=null&&occupied.until>now&&!occupied.id.equals(h.getUUID()))continue;
             if(stroll&&(origin.distSqr(point)<9||MarketLife.door(w,point)||w.markets.stallAt(h,point)))continue;
-            if(failed!=null){
-                if(failed.equals(point))continue;
-                if(!permit(now))return false;
-            }
+            if(point.equals(failed))continue;
+            if(!permit(now))return false;
             if(!stroll&&reach==0){
                 // A one-block approximation can leave a stallholder outside
                 // survival reach across the counter. Walk to the marked cell.

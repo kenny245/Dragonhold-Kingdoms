@@ -290,17 +290,23 @@ final class Life {
         dispatch(carrier,carrier.blockPosition(),ticks,true);
     }
     private static boolean dispatch(LivingEntity e,BlockPos at,int ticks,boolean waiting){
-        if(!fit(e)||ticks<=0)return false;
+        if(ticks<=0)return false;
+        // Custody continues while an existing carrier recovers. Only a
+        // fresh assignment requires someone fit to work.
+        if(waiting ? !managed(e)||e.isBaby() : !fit(e))return false;
         var h=(Human)e;
         if(h.guard()||h.crew())return false;
         var w=Watch.court(e.level()).watch;
         var who=h.person;
-        if(WarAlarm.closed(w,who.site))return false;
+        if(!waiting&&WarAlarm.closed(w,who.site))return false;
         if(who.sentUntil<=e.level().getGameTime()||who.assigned!=at.asLong())Provision.abandon(w.frontier,h);
         if(who.assigned!=at.asLong()){
             // A paused batch keeps its owner without interrupting a meal,
             // sleep or a retreat that took precedence over construction.
-            if(!waiting||h.day.action==Temper.Act.BUILD){
+            if(!waiting||!h.isSleeping()&&switch(h.day.action){
+                case BUILD,WORK,WALK -> true;
+                default -> false;
+            }){
                 h.day.stop(w,h);h.day.next=0;
             }
             h.day.haul=null;who.assigned=at.asLong();

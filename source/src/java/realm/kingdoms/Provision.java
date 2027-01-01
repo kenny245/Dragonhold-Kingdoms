@@ -581,11 +581,25 @@ public final class Provision {
     static boolean walk(ServerLevel w,Mob v,BlockPos target){
         var nav=v.getNavigation();
         if(!nav.isDone()&&nav.getPath()!=null&&nav.getPath().getTarget().distSqr(target)<=7)return true;
-        var path=approach(w,v,target);
+        if(center(w,v,target))return true;
+        var path=approach(w,v,target,null);
         return path!=null&&path.getNodeCount()>1&&nav.moveTo(path,.85);
     }
+    // A path ends at a cell, but the actual delivery uses eye sight and
+    // physical distance. Walk the remaining fraction within that cell.
+    static boolean center(ServerLevel w,Mob v,BlockPos target){
+        var feet=v.blockPosition();
+        var at=Vec3.atBottomCenterOf(feet);
+        if(target.distToCenterSqr(at)>4.30||at.distanceToSqr(v.position())<.01||
+            !Watch.loaded(w,target,3)||!Streets.floor(w,feet)||w.getBlockState(feet.below()).is(Mint.GRANARY.get())||
+            !Granary.visible(w,v,at.add(0,v.getEyeHeight(),0),target))return false;
+        var sweep=v.getBoundingBox().expandTowards(at.subtract(v.position()));
+        if(!w.noCollision(v,sweep)||!w.isUnobstructed(v,net.minecraft.world.phys.shapes.Shapes.create(sweep)))return false;
+        v.getMoveControl().setWantedPosition(at.x,at.y,at.z,.85);
+        return true;
+    }
     // Builders inspect the same visible stands before accepting a partial path.
-    static Path approach(ServerLevel w,Mob v,BlockPos target){
+    static Path approach(ServerLevel w,Mob v,BlockPos target,Streets budget){
         var nav=v.getNavigation();
         int margin=(int)v.getAttributeValue(Attributes.FOLLOW_RANGE)+8;
         if(!Watch.loaded(w,target,2))return null;
@@ -601,7 +615,7 @@ public final class Provision {
         // first air block (often the roof, or the surface above a mine).
         // Search *standing positions* with a line of sight to the work.
         var stands=new LinkedHashSet<BlockPos>();
-        for(int dy:new int[]{0,-1,1,-2})for(int dx=-2;dx<=2;dx++)for(int dz=-2;dz<=2;dz++){
+        for(int dy:new int[]{0,-1,1})for(int dx=-2;dx<=2;dx++)for(int dz=-2;dz<=2;dz++){
             if(dx==0&&dz==0&&dy!=0||dx*dx+dz*dz>5)continue;
             var feet=target.offset(dx,dy,dz);
             var base=w.getBlockState(feet.below());
@@ -611,13 +625,11 @@ public final class Provision {
             if(field&&(!w.getBlockState(feet).getCollisionShape(w,feet).isEmpty()||
                !w.getBlockState(feet.above()).getCollisionShape(w,feet.above()).isEmpty()))continue;
             var stand=Vec3.atBottomCenterOf(feet).add(0,field?-.0625:0,0);
-            // Vanilla can stop short of the next cell while still outside
-            // handover range. Aim another step in, without widening reach.
-            if(stand.distanceToSqr(v.position())<1)continue;
+            if(feet.equals(v.blockPosition()))continue;
             if(target.distToCenterSqr(stand)>4.30||!Granary.visible(w,v,stand.add(0,v.getEyeHeight(),0),target))continue;
             stands.add(feet);
         }
-        if(stands.isEmpty())return null;
+        if(stands.isEmpty()||budget!=null&&!budget.permit(w.getGameTime()))return null;
         if(full)return nav.createPath(stands,0);
         if(nav instanceof Human.StreetNavigation local)return local.approach(stands,range);
         var nearest=stands.stream().min(Comparator.comparingDouble(p->p.distToCenterSqr(v.position()))).orElseThrow();

@@ -98,7 +98,14 @@ final class HaulPath {
             // A rotated queue can also have platforms at the back. Keep
             // untried doors eligible for their own survey until street level.
             if(landings!=null)exits.removeAll(landings);
-            if(!platform)stairSurveys=landings=null;
+            if(platform){
+                // A valid first leg can extend beyond the original door
+                // survey. Continue from its end and forget untried tops:
+                // a neighbouring door may need one of those same stairs.
+                surveyed=next;
+                landings.clear();
+                landings.add(next);
+            }else stairSurveys=landings=null;
         }
         // The landing is the first half of a descent. A direct search
         // from there may still prefer the same dead-end upper gallery.

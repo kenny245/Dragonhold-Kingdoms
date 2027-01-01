@@ -49,8 +49,8 @@ final class BuildingDesk {
             if(q.action()!=Action.ADOPT&&q.action()!=Action.CANCEL&&
                 (!o.signer.equals(f.watch.court.book.ruler)||o.seal!=Parley.seal(f.watch.court,o.site)))return DENIED;
             return switch(q.action()){
-                case PAUSE->o.active()&&!o.paused?OK:STALE;
-                case RESUME->o.active()&&o.paused?OK:STALE;
+                case PAUSE->o.pausable()&&!o.paused?OK:STALE;
+                case RESUME->o.pausable()&&o.paused?OK:STALE;
                 case PRIORITY->o.active()&&q.value()<=2?OK:STALE;
                 case CANCEL->o.phase==Phase.OPEN||o.phase==Phase.REMOVING||o.phase==Phase.RETURNING?STALE:OK;
                 case RETIRE->works.plots.vacant(o);

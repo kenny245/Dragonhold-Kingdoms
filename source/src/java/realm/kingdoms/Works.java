@@ -76,6 +76,7 @@ public final class Works {
         Draft draft(){return new Draft(kind,x,y,z,turn,hands,budget,parent);}
         Building plan(){if(building==null)building=draft().plan();return building;}
         boolean active(){return !closed()&&phase!=Phase.OPEN&&phase!=Phase.DRAFT;}
+        boolean pausable(){return active()&&phase!=Phase.LOST;}
         boolean carrying(){return phase==Phase.LOADED||phase==Phase.RETURNING&&from!=0;}
         boolean closed(){return phase==Phase.CANCELLED||phase==Phase.REMOVED;}
         String ticket(){return "build/"+id;}
@@ -354,7 +355,7 @@ public final class Works {
             Life.standBy(h,140);
     }
     Reason pause(Order o,boolean value){
-        if(!o.active()||o.phase==Phase.LOST)return STALE;
+        if(!o.pausable())return STALE;
         o.paused=value;o.revision++;
         if(value){
             release(o,o.carrying());
