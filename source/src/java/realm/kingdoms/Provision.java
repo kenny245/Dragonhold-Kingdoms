@@ -650,14 +650,17 @@ public final class Provision {
         var feet=standingCell(v);
         if(target.distSqr(feet)>5||Math.abs(feet.getY()-target.getY())>1||!Watch.loaded(w,target,3))return false;
         var at=stand(w,v,target,feet);
-        if(at==null||at.distanceToSqr(v.position())<1.0E-6)return false;
+        return at!=null&&moveWithin(w,v,at,.85);
+    }
+    static boolean moveWithin(ServerLevel w,Mob v,Vec3 at,double speed){
+        if(at.distanceToSqr(v.position())<1.0E-6)return false;
         // A full block may still support the trailing edge over a path.
         // Keep that edge at its current height until it clears the lip.
         var delta=at.subtract(v.position());
         var body=v.getBoundingBox();
         var sweep=body.expandTowards(delta.x,Math.max(0,delta.y),delta.z);
         if(!room(w,v,sweep)||delta.y<0&&!room(w,v,body.move(delta)))return false;
-        v.getMoveControl().setWantedPosition(at.x,at.y,at.z,.85);
+        v.getMoveControl().setWantedPosition(at.x,at.y,at.z,speed);
         return true;
     }
     private static boolean room(ServerLevel w,Mob v,AABB box){

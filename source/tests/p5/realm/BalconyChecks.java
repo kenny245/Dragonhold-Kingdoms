@@ -299,6 +299,36 @@ final class BalconyChecks {
             for(var pos:plots)w.setBlock(pos,Blocks.AIR.defaultBlockState(),2);
         }
     }
+    private static void pocket(ForgeCheck t,Human h,BlockPos rail)throws Exception{
+        var w=t.w;var streets=t.watch.streets;
+        var plan=new Building(Works.Kind.GRANARY,rail.above(100),0,false);
+        var entry=plan.stand.north();
+        var cell=new net.minecraft.world.phys.AABB(entry);
+        var places=List.of(entry.below(),plan.stand.below());
+        for(var p:places)ok(w.isEmptyBlock(p),"empty temporary test shelf");
+        var data=(ServerLevelData)w.getLevelData();
+        var bad=new ArrayList<String>();
+        try{
+            for(var block:List.of(Blocks.STONE,Blocks.DIRT_PATH))for(double offset:new double[]{0,.58,.74}){
+                for(var p:places)w.setBlock(p,block.defaultBlockState(),2);
+                reset(t,h,entry);
+                h.moveTo(entry.getX()+.5,h.getY(),entry.getZ()+.5+offset,0,0);h.setOnGround(true);
+                ok(Life.assign(h,plan.stand,400)&&h.getBoundingBox().intersects(cell),"worker in the only blocked cell");
+                int ticks=0,searches=streets.paths;
+                while(ticks<240&&h.getBoundingBox().intersects(cell)){
+                    long now=w.getGameTime()+1;data.setGameTime(now);t.clock.setInt(w.getServer(),(int)now);
+                    if(ticks%40==0&&h.getNavigation().isDone())streets.clearStep(t.watch,h,plan,cell);
+                    w.tickNonPassenger(h);ticks++;
+                }
+                info("pocket "+block+" from="+offset+" ticks="+ticks+" pos="+h.position()+" tail="+(h.getBoundingBox().minZ-cell.maxZ));
+                if(h.getBoundingBox().intersects(cell)||offset>.5&&streets.paths!=searches)bad.add(block+"/"+offset);
+            }
+            ok(bad.isEmpty(),"clear the footprint with just one level stand: "+bad);
+        }finally{
+            reset(t,h,rail);
+            for(var p:places)w.setBlock(p,Blocks.AIR.defaultBlockState(),2);
+        }
+    }
     static void run(ForgeCheck t,Human h,Works.Draft d,BlockPos start,BlockPos depot)throws Exception{
         var field=Arrays.stream(PathNavigation.class.getDeclaredFields()).filter(x->x.getType()==PathFinder.class)
             .findFirst().orElseThrow();field.setAccessible(true);
@@ -324,6 +354,7 @@ final class BalconyChecks {
             }
             fetch(t,h,d,start,high,counter,false,false);
             contention(t,h,start,depot);
+            pocket(t,h,start);
         }finally{
             reset(t,h,start);field.set(h.getNavigation(),counter.original);
             t.watch.frontier=t.f=original;

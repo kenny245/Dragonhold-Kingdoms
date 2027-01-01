@@ -1130,9 +1130,49 @@ final class BuildingChecks {
             s.ok(door.equals(overlap.descent(s.watch,reached,32)),"attempt the lower door first");
             overlap.triedExit(false);
             s.ok(shared.equals(overlap.descent(s.watch,reached,32)),"untried landing remains available to the next door");
+            // Across a dividing wall, failure to reach one top must not
+            // rule out the other entrance's distinct flight two cells away.
+            var twin=shared.east(2);
+            for(var p:List.of(shared.east(),shared.east().above(),twin.below(),twin.south().below(),twin.south(2).below(2))){
+                before.putIfAbsent(p,s.w.getBlockState(p));
+                s.w.setBlock(p,(p.getZ()==twin.getZ()?Blocks.STONE:Blocks.OAK_STAIRS).defaultBlockState(),2);
+            }
+            var divided=new HaulPath(s.w,start,start.east(60));
+            for(var missed:List.of(reached,shared,door)){
+                s.ok(missed.equals(divided.descent(s.watch,start,32)),"try both near tops before the second entrance");
+                divided.triedExit(false);
+            }
+            var beside=divided.descent(s.watch,start,32);
+            say("Dividing wall expected="+twin+" chosen="+beside);
+            s.ok(twin.equals(beside),"the other entrance keeps the stair across a wall");
         }finally{
             before.forEach((p,state)->s.w.setBlock(p,state,2));
             s.watch.chart.sites=prior;
+        }
+    }
+    void pathDoor(){
+        var at=new BlockPos(X,Y+38,Z);
+        var h=Human.create(s.w);
+        var tiles=new ArrayList<BlockPos>();
+        try{
+            for(int x=-3;x<=3;x++)for(int z=-3;z<=3;z++){
+                var p=at.offset(x,-1,z);
+                s.ok(s.w.isEmptyBlock(p),"clear door test floor");
+                s.w.setBlock(p,Blocks.DIRT_PATH.defaultBlockState(),2);tiles.add(p);
+            }
+            h.moveTo(at.getX()+.5,at.getY()-.0625,at.getZ()+.5,0,0);h.setOnGround(true);
+            s.tableTime(s.w.getGameTime()+1);
+            s.ok(at.equals(Streets.streetCell(s.watch,h)),"the road surface is above the recessed path");
+            s.watch.streets.yieldDoor(s.watch,h,s.w.getGameTime());
+            say("Road doorway at "+h.position()+" chosen="+h.day.spot);
+            s.ok(h.day.spot!=null&&h.day.spot.getY()==at.getY()&&!h.getNavigation().isDone(),
+                "leave a flat path doorway at the walking height");
+            s.w.setBlock(at.below(),Blocks.OAK_FENCE.defaultBlockState(),2);
+            h.moveTo(at.getX()+.5,at.getY()+.5,at.getZ()+.5,0,0);h.setOnGround(true);
+            s.ok(at.equals(Streets.streetCell(s.watch,h)),"a tall rail does not shift the upper stair survey");
+        }finally{
+            s.watch.streets.release(h);h.discard();
+            for(var p:tiles)s.w.setBlock(p,Blocks.AIR.defaultBlockState(),2);
         }
     }
     void pathStep(){
@@ -1247,7 +1287,7 @@ final class BuildingChecks {
         var n=Register.read(tag);s.ok(n.orders.size()==x.b.book.orders.size(),"retained orders");
         var raw=tag.getByteArray("Construction");raw[0]=0;tag.putByteArray("Construction",raw);
         try{Register.read(tag);throw new AssertionError("damaged projects accepted");}catch(RuntimeException expected){}
-        x.waypoints();x.stairHints();x.neighbouringDoors();x.elevatedStreet();x.pathStep();x.earlyDeath();
+        x.waypoints();x.stairHints();x.neighbouringDoors();x.elevatedStreet();x.pathStep();x.pathDoor();x.earlyDeath();
         say("P5 crownWorks PASS checks="+s.checks);
     }
 }

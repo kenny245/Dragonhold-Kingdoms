@@ -9,6 +9,7 @@ import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.pathfinder.Path;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.Shapes;
 
 /** Local destinations for people who are actually present. No chunk tickets.
@@ -43,8 +44,16 @@ final class Streets {
         seats.put(h.day.spot,new Stay(h.getUUID(),now+180));
         return true;
     }
+    // Street surveys follow the occupied storey, even on a rail or slab.
+    // Only a recessed path/field puts the road surface inside the feet cell.
+    static BlockPos streetCell(Watch w,Human h){
+        var feet=h.blockPosition();
+        if(h.getY()==feet.getY()||!Watch.loaded(w.world,feet,0))return feet;
+        var block=w.world.getBlockState(feet);
+        return block.is(Blocks.DIRT_PATH)||block.is(Blocks.FARMLAND)?feet.above():feet;
+    }
     void yieldDoor(Watch w,Human h,long now){
-        var at=h.blockPosition();
+        var at=streetCell(w,h);
         for(int i=0;i<8;i++){
             double angle=(i+Math.floorMod(h.getId(),8))*Math.PI/4;
             var next=at.offset((int)Math.round(Math.cos(angle)*3),0,(int)Math.round(Math.sin(angle)*3));
@@ -58,6 +67,16 @@ final class Streets {
         return !h.day.coarse&&now>=h.day.routeAt&&
             (!(h.getNavigation() instanceof Human.StreetNavigation nav)||nav.ready());
     }
+    private Vec3 workPoint(Watch w,Human h,Building plan,AABB cell,BlockPos at,long now){
+        if(!floor(w.world,at)||!free(h,at,now)||w.court.response.unsafe(at))return null;
+        double y=net.minecraft.world.level.pathfinder.WalkNodeEvaluator.getFloorLevel(w.world,at);
+        var pos=new Vec3(at.getX()+.5,y,at.getZ()+.5);
+        if(plan.stand.distToCenterSqr(pos)>Works.WORK_REACH_SQR)return null;
+        var box=h.getBoundingBox().move(pos.subtract(h.position()));
+        if(box.intersects(cell)||!w.world.noCollision(h,box)||
+            !w.world.isUnobstructed(h,Shapes.create(box.inflate(.2,0,.2))))return null;
+        return pos;
+    }
     // The usual stand can be occupied by a spectator. Walk the builder
     // clear of the next block without changing the job or pushing the visitor.
     void clearStep(Watch w,Human h,Building plan,AABB cell){
@@ -66,6 +85,13 @@ final class Streets {
         var front=plan.origin.rotation().rotate(Direction.SOUTH);
         var nav=h.getNavigation();
         var origin=Provision.standingCell(h);
+        // The worker may already be in the only free cell, with just
+        // the edge of their box overlapping the next construction block.
+        var here=workPoint(w,h,plan,cell,origin,now);
+        if(here!=null&&Provision.moveWithin(w.world,h,here,.76)){
+            nav.stop();reserve(h,origin,now);
+            h.day.stepDirection=0;h.day.routeAt=now+20;return;
+        }
         // One cardinal step, including the one-block dip allowed by the
         // blueprint. Never route through a spectator to reach a free cell.
         var sides=new Direction[]{front,front.getClockWise(),front.getCounterClockWise(),front.getOpposite()};
@@ -74,12 +100,7 @@ final class Streets {
             var next=origin.relative(sides[index]);
             for(int dy:new int[]{0,-1,1}){
                 var at=next.above(dy);
-                if(!floor(w.world,at)||!free(h,at,now)||w.court.response.unsafe(at))continue;
-                double y=net.minecraft.world.level.pathfinder.WalkNodeEvaluator.getFloorLevel(w.world,at);
-                if(plan.stand.distToCenterSqr(at.getX()+.5,y,at.getZ()+.5)>Works.WORK_REACH_SQR)continue;
-                var box=h.getBoundingBox().move(at.getX()+.5-h.getX(),y-h.getY(),at.getZ()+.5-h.getZ());
-                if(box.intersects(cell)||!w.world.noCollision(h,box)||
-                    !w.world.isUnobstructed(h,Shapes.create(box.inflate(.2,0,.2))))continue;
+                if(workPoint(w,h,plan,cell,at,now)==null)continue;
                 // Even with one request left per slice, do not keep
                 // spending it on the first unreachable neighbour.
                 if(!permit(now)){h.day.stepDirection=index;return;}
@@ -140,7 +161,7 @@ final class Streets {
         return at!=null&&at.dimension()==h.level().dimension()?at.pos():null;
     }
     private static BlockPos plaza(Watch w,Human h,int salt){
-        var origin=h.blockPosition();
+        var origin=streetCell(w,h);
         int site=h.person.site;
         if(site==0&&w.marked&&Math.abs(origin.getY()-71)<4){
             for(int i=0;i<SQUARES.length;i++){
@@ -189,7 +210,7 @@ final class Streets {
     boolean haul(Watch w,Human h,BlockPos aim,double speed,boolean depot){
         long now=w.world.getGameTime();
         if(!ready(h,now))return false;
-        var origin=h.blockPosition();
+        var origin=streetCell(w,h);
         // Provision can still reach local stands with a smaller loaded margin.
         boolean local=Watch.loaded(w.world,origin,40);
         if(!local&&!depot)return false;
@@ -236,7 +257,7 @@ final class Streets {
         long now=w.world.getGameTime();
         if(!ready(h,now)||!Watch.loaded(w.world,h.blockPosition(),40)||!available(now))return false;
         h.day.routeAt=now+36+Math.floorMod(h.getId(),19);
-        var origin=h.blockPosition();
+        var origin=streetCell(w,h);
         int salt=h.getUUID().hashCode()+h.day.trip++*31;
         boolean stroll=aim==null;
         if(stroll&&(salt&3)!=0)aim=plaza(w,h,salt);

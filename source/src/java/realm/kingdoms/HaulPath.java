@@ -80,7 +80,9 @@ final class HaulPath {
         tops.sort(Comparator.comparingDouble(feet::distSqr));
         BlockPos first=null;
         for(var top:tops){
-            if(top.distSqr(feet)<=4||landings.keySet().stream().anyMatch(p->p.distSqr(top)<=4))continue;
+            // A failed top can be across a wall from the next door's
+            // staircase. Collapse adjacent tops only within this survey.
+            if(top.distSqr(feet)<=4||landings.containsKey(top)||first!=null&&first.distSqr(top)<=4)continue;
             landings.put(top,door);
             if(first==null)first=top;
             else{exits.addFirst(top);break;}
