@@ -226,6 +226,61 @@ final class BuildingChecks {
         s.ok(result.signed()&&o.phase==Phase.RETURNING&&b.authority(o)&&b.desk.handle(s.hero,signed)==result,
             "one authorized cancellation also permits the return trip");
     }
+    void successionStatus(Order o){
+        int site=o.site;
+        for(var prior:List.of(PAUSED,DENIED)){
+            s.tableTime(s.w.getGameTime()+1);
+            if(prior==PAUSED)s.ok(b.pause(o,true)==OK,"pause before handover");
+            else b.change(o,DENIED,o.draft().anchor());
+            o.seal^=1;
+            var list=new BuildingWire.Query(3100+prior.ordinal(),0,BuildingWire.Action.LIST,o.id,site,0,o.draft());
+            var adopt=new BuildingWire.Query(3200+prior.ordinal(),0,BuildingWire.Action.ADOPT,o.id,site,0,o.draft());
+            try{
+                o.site=3;
+                s.ok(b.desk.handle(s.hero,list).result()==OUTSIDE&&b.desk.handle(s.hero,adopt).proof()==0,
+                    "foreign plot cannot offer a new seal");
+                o.site=site;x.m.govern(72,true);
+                s.ok(b.desk.handle(s.hero,list).result()==DENIED&&b.desk.handle(s.hero,adopt).proof()==0,
+                    "read-only orders during rebellion");
+            }finally{o.site=site;x.m.govern(72,false);}
+            var page=b.desk.handle(s.hero,list);
+            s.ok(page.result()==OK&&page.hold()==DENIED,"eligible owner can replace the former seal");
+            var preview=b.desk.handle(s.hero,adopt);
+            s.ok(preview.proof()!=0&&o.why==prior,"preview must preserve the original hold");
+            var receipt=b.desk.handle(s.hero,adopt.signed(preview.proof()));
+            s.ok(receipt.signed()&&receipt.hold()==OK&&!receipt.paused()&&b.authority(o)&&
+                b.desk.handle(s.hero,list).hold()==OK,"adoption clears only the stale hold immediately");
+        }
+        say("Succession: read-only foreign/rebel orders, immediate PAUSED and DENIED clearance PASS");
+    }
+    void coveredReturn(Order o){
+        var lid=depot.above();
+        var other=depot.east(8);
+        s.ok(s.w.isEmptyBlock(lid)&&s.w.isEmptyBlock(other),"clear depot test cells");
+        s.ok(Provision.register(s.w,0,other),"alternate receiving depot");
+        var bay=r.warehouse.find(other.asLong());
+        try{
+            s.w.setBlock(lid,Blocks.STONE.defaultBlockState(),2);
+            s.ok(!Granary.visible(s.w,worker,depot),"the embedded counter is screened from above");
+            cancelAfterSuccession(o);run(60);
+            say("Covered return "+o.phase+"/"+o.why+" destination="+BlockPos.of(o.from)+" alternate="+other);
+            s.ok(o.phase==Phase.RETURNING&&o.from==other.asLong()&&o.stone==6&&
+                o.crew.equals(List.of(worker.getUUID()))&&b.plots.gate(depot,worker)==null,"redirect the same physical batch");
+            arrive(other.north());run(60);
+            s.ok(o.phase==Phase.CANCELLED&&o.stone==0&&r.warehouse.at(r,bay,3)==6,
+                "refund once at the second depot");
+        }finally{
+            s.w.setBlock(lid,Blocks.AIR.defaultBlockState(),2);
+            int received=r.warehouse.at(r,bay,3);
+            if(received>0){
+                int taken=r.warehouse.take(r,bay,3,received,"move fixture stone",false);
+                s.ok(taken==received&&r.warehouse.put(r,r.warehouse.primary(),3,taken,"restore fixture stone")==taken,
+                    "restore the same stone");
+            }
+            s.ok(Provision.retire(s.w,0,other,true),"retire empty alternate depot");
+            s.w.removeBlock(other,false);
+        }
+    }
     void depotLevels(){
         var old=new HashMap<BlockPos,net.minecraft.world.level.block.state.BlockState>();
         for(var side:net.minecraft.core.Direction.Plane.HORIZONTAL)for(int y=-2;y<=2;y++){
@@ -250,12 +305,14 @@ final class BuildingChecks {
                 run(10);
                 say("Gate on "+surface+" height="+height+" pickup="+o.phase+"/"+o.why);
                 s.ok(o.phase==Phase.LOADED&&o.stone==6&&r.stone==rock-6,"physical collection on "+surface);
-                cancelAfterSuccession(o);run(20);
+                if(surface==Blocks.DIRT_PATH){successionStatus(o);s.tableTime(s.w.getGameTime()+1);}
+                if(height==1)coveredReturn(o);
+                else{cancelAfterSuccession(o);run(20);}
                 s.ok(o.phase==Phase.CANCELLED&&r.wood==timber&&r.stone==rock&&r.held(3)==0,
                     "complete return on "+surface);
             }
             for(var p:old.keySet())s.w.setBlock(p,Blocks.STONE.defaultBlockState(),2);
-            s.ok(b.plots.gate(depot)==null,"no access through a solid wall");
+            s.ok(b.plots.gate(depot,worker)==null,"no access through a solid wall");
         }finally{
             old.forEach((p,state)->s.w.setBlock(p,state,2));
             arrive(depot.north());
@@ -658,7 +715,7 @@ final class BuildingChecks {
     void threshold(){
         // Three blocks from the shelf, two from the gate: the old build
         // approach could stop here without meeting the depot's reach test.
-        var gate=b.plots.gate(depot);
+        var gate=b.plots.gate(depot,worker);
         var offset=gate.subtract(depot);
         arrive(depot.offset(offset.getX()*3,0,offset.getZ()*3));
         s.ok(gate.distToCenterSqr(worker.position())<=5&&!Provision.arrived(s.w,worker,depot),"outside depot reach but close to gate");

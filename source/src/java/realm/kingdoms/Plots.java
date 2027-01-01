@@ -107,12 +107,13 @@ final class Plots {
             }
         return true;
     }
-    BlockPos gate(BlockPos at){
-        // Prefer a level entrance but allow the same one-step changes
-        // as the carrier. The actual handover still checks sight and reach.
+    BlockPos gate(BlockPos at,LivingEntity carrier){
+        // A high entrance looks down through the top of the depot. Even
+        // with clear footing a lid can screen the only possible approach.
         for(int dy:new int[]{0,-1,1})for(var direction:Direction.Plane.HORIZONTAL){
             var stand=at.relative(direction).above(dy);
-            if(Provision.standingPoint(w,stand)!=null)return stand;
+            var feet=Provision.standingPoint(w,stand);
+            if(feet!=null&&(dy!=1||Granary.visible(w,carrier,feet.add(0,carrier.getEyeHeight(),0),at)))return stand;
         }
         return null;
     }

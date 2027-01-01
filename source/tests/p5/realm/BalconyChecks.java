@@ -252,7 +252,7 @@ final class BalconyChecks {
                     h.move(net.minecraft.world.entity.MoverType.SELF,new net.minecraft.world.phys.Vec3(0,-.08,.56));
                     ok(h.getY()==y&&h.onGround()&&h.blockPosition().equals(edge||base==Blocks.STONE?stand:stand.below())
                         &&w.noCollision(h,h.getBoundingBox()),"actual support height and unobstructed start");
-                    ok(t.f.buildings.plots.gate(depot)!=null&&Granary.visible(w,h,depot)&&
+                    ok(t.f.buildings.plots.gate(depot,h)!=null&&Granary.visible(w,h,depot)&&
                         !Provision.arrived(w,h,depot)&&Life.assign(h,depot,400),"visible stand outside physical reach");
                     var label="base="+base+" height="+height+" fullRear="+edge;
                     if(!handover(t,h,depot,stand,meter,label))failures.add(label);

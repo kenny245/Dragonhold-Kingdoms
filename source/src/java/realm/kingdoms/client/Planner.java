@@ -463,6 +463,7 @@ public final class Planner extends PaperScreen {
         line(g,cost(),315,99,210,SOFT);stock(g,113);
         line(g,tr("cargo",page.timber(),page.rock(),page.priority()+1),315,127,210,SOFT);status(g,143);
         button(g,315,174,101,tr("track"),this::track);button(g,420,174,105,tr("refresh"),this::refresh);
+        if(page.result()==Reason.DENIED||page.result()==Reason.OUTSIDE)return;
         if(phase==Phase.CANCELLED||phase==Phase.REMOVED){
             if(page.hold()==Reason.REBUILDABLE&&Chronicle.owner&&Chronicle.current!=null){
                 int rev=Chronicle.current.steward.revision;

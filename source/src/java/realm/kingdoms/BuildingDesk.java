@@ -45,9 +45,8 @@ final class BuildingDesk {
         }
         if(local(q)){
             if(o==null||o.closed()||!o.draft().equals(q.draft()))return STALE;
-            if(o.site!=works.plots.owner(o.draft())&&!o.kind.town())return DENIED;
-            if(q.action()!=Action.ADOPT&&q.action()!=Action.CANCEL&&
-                (!o.signer.equals(f.watch.court.book.ruler)||o.seal!=Parley.seal(f.watch.court,o.site)))return DENIED;
+            if(!works.ownsPlot(o))return DENIED;
+            if(q.action()!=Action.ADOPT&&q.action()!=Action.CANCEL&&!works.stamped(o))return DENIED;
             return switch(q.action()){
                 case PAUSE->o.phase.schedulable()&&!o.paused?OK:STALE;
                 case RESUME->o.phase.schedulable()&&o.paused?OK:STALE;
@@ -55,7 +54,7 @@ final class BuildingDesk {
                 case CANCEL->o.phase.cancellable()?OK:STALE;
                 case RETIRE->works.plots.vacant(o);
                 case REMOVE->o.phase==Phase.OPEN?works.plots.removable(o).reason():STALE;
-                case ADOPT->o.phase.adoptable()?OK:STALE;
+                case ADOPT->o.phase.adoptable()&&!works.stamped(o)?OK:STALE;
                 default->STALE;
             };
         }
@@ -95,7 +94,10 @@ final class BuildingDesk {
             }
             case PRIORITY->{o.priority=q.value();o.revision++;f.changed();yield OK;}
             case ADOPT->{
-                stamp(p,o);o.paused=false;o.revision++;f.changed();yield OK;
+                stamp(p,o);o.paused=false;
+                if(o.why==DENIED||o.why==PAUSED)works.change(o,OK,o.draft().anchor());
+                else o.revision++;
+                f.changed();yield OK;
             }
             default->STALE;
         };
@@ -149,7 +151,7 @@ final class BuildingDesk {
         if(q.equals(visit.signed))return visit.receipt;
         var o=local(q)||q.action()==Action.LIST?works.book.find(q.order()):null;
         int site=scope(q,o);var at=q.draft().anchor();
-        if(q.action()==Action.LIST)return answer(q,o,OK,at,false,0,true);
+        if(q.action()==Action.LIST)return answer(q,o,Parley.orders(c,p)&&Court.actual(p)?OK:DENIED,at,false,0,true);
         if(q.action()==Action.AREA)return answer(q,null,site<0?OUTSIDE:OK,at,false,0,true);
         var terms=visit.terms;visit.terms=null;
         if(!Parley.orders(c,p)||!Court.actual(p))return answer(q,o,DENIED,at,false,0,true);
@@ -242,8 +244,17 @@ final class BuildingDesk {
             Provision.depot(f.world,0,d.anchor()):null;
         if(o!=null&&result==OK&&o.why!=OK)problem=BlockPos.of(o.block);
         Reason hold=o==null?OK:o.report(f.world.getGameTime());
-        if(o!=null&&o.phase.adoptable()&&
-            (!o.signer.equals(f.watch.court.book.ruler)||o.seal!=Parley.seal(f.watch.court,o.site)))hold=DENIED;
+        // A readable order can still be outside the ruler's authority.
+        // Only an actionable list entry with a stale seal offers adoption.
+        if(o!=null&&!o.closed()){
+            boolean succession=o.phase.adoptable()&&!works.stamped(o);
+            if(succession)hold=DENIED;
+            if(q.action()==Action.LIST){
+                if(result==OK&&!works.ownsPlot(o))result=OUTSIDE;
+                else if(result==OK&&hold==DENIED&&!succession)result=DENIED;
+                if(result!=OK)problem=d.anchor();
+            }
+        }
         if(allowed&&o!=null&&o.closed()&&o.delegated){
             if(f.manager.rebuildable(o))hold=REBUILDABLE;
             else if(f.manager.approved(o))hold=REBUILD_ALLOWED;

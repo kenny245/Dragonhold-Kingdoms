@@ -339,9 +339,12 @@ public final class Works {
         f.sim.note(0,-1,1,null,"营建令 #"+o.id+"  "+d.anchor().toShortString());
         return OK;
     }
+    boolean ownsPlot(Order o){return o.kind.town()||o.site==plots.owner(o.draft());}
+    boolean stamped(Order o){
+        return o.signer.equals(f.watch.court.book.ruler)&&o.seal==Parley.seal(f.watch.court,o.site);
+    }
     boolean authority(Order o){
-        return o.signer.equals(f.watch.court.book.ruler)&&f.sim.accepts()&&!f.watch.court.rebellion()&&
-            (o.kind.town()||o.site==plots.owner(o.draft()))&&o.seal==Parley.seal(f.watch.court,o.site);
+        return f.sim.accepts()&&!f.watch.court.rebellion()&&stamped(o)&&ownsPlot(o);
     }
     Reason cancel(Order o){
         if(o==null||!o.phase.cancellable())return STALE;
@@ -456,12 +459,13 @@ public final class Works {
         if(o.wood+o.stone>0){change(o,SHORT,at);return;}
         release(o,false);phase(o,Phase.CANCELLED);
     }
-    private boolean blockedDoor(long at){
+    private boolean blockedDoor(long at,LivingEntity carrier){
         var pos=BlockPos.of(at);
-        return !Watch.loaded(world,pos,2)||plots.gate(pos)==null;
+        return !Watch.loaded(world,pos,2)||plots.gate(pos,carrier)==null;
     }
     private void refund(Order o,LivingEntity worker){
         var site=o.draft().anchor();
+        if(worker==null){change(o,LABOUR,site);return;}
         if(f.deposits.stopped()){change(o,HELD,site);return;}
         var t=o.delegated&&o.site>Justice.FRONTIER?f.sim.town(o.site-Justice.FRONTIER):null;
         var local=t!=null&&t.occupier==0&&t.lord==0&&!t.fallen()&&!f.watch.court.stopped(t)?t.local:null;
@@ -472,9 +476,9 @@ public final class Works {
         var old=BlockPos.of(o.from);
         var a=o.from==0?null:Granary.at(f,old);
         if(a==null||a.house()!=0||a.owner()!=realm&&(a.owner()!=local||a.bay().site!=o.site)||
-            f.deposits.held(o.from)||!a.open()||blockedDoor(o.from)||f.watch.court.response.unsafe(old)){
-            a=Provision.closest(f,realm,site,0,false,this::blockedDoor);
-            if(a==null&&local!=null)a=Provision.closest(f,local,site,0,false,this::blockedDoor);
+            f.deposits.held(o.from)||!a.open()||blockedDoor(o.from,worker)||f.watch.court.response.unsafe(old)){
+            a=Provision.closest(f,realm,site,0,false,pos->blockedDoor(pos,worker));
+            if(a==null&&local!=null)a=Provision.closest(f,local,site,0,false,pos->blockedDoor(pos,worker));
             if(a==null){
                 if(local!=null&&local.warehouse.bays.isEmpty()&&o.from==0){
                     // Before the town's first depot, accept only a physical
@@ -514,12 +518,13 @@ public final class Works {
             refund(o,first);return;
         }
         if(o.phase==Phase.RESERVED){
+            if(first==null){change(o,LABOUR,site);return;}
             var check=plots.inspect(d,o);
             if(!check.ok()){change(o,check.reason,check.pos);return;}
             var at=Provision.depot(world,0,site,o.ticket());
             if(at==null){change(o,DEPOT,site);return;}
             o.from=at.asLong();
-            var gate=plots.gate(at);
+            var gate=plots.gate(at,first);
             if(gate==null){change(o,DEPOT,at);return;}
             if(!arrive(o,first,at))return;
             if(!(first instanceof Mob mob)||!Provision.arrived(world,mob,at)){change(o,ROUTE,at);return;}
