@@ -76,7 +76,8 @@ public final class Works {
         Draft draft(){return new Draft(kind,x,y,z,turn,hands,budget,parent);}
         Building plan(){if(building==null)building=draft().plan();return building;}
         boolean active(){return !closed()&&phase!=Phase.OPEN&&phase!=Phase.DRAFT;}
-        boolean pausable(){return active()&&phase!=Phase.LOST;}
+        boolean schedulable(){return active()&&phase!=Phase.LOST;}
+        boolean adoptable(){return schedulable()||phase==Phase.OPEN;}
         boolean carrying(){return phase==Phase.LOADED||phase==Phase.RETURNING&&from!=0;}
         boolean closed(){return phase==Phase.CANCELLED||phase==Phase.REMOVED;}
         String ticket(){return "build/"+id;}
@@ -348,18 +349,18 @@ public final class Works {
         }else{release(o,false);phase(o,Phase.CANCELLED);}
         return OK;
     }
-    // Keep physical cargo with its holder. The normal short dispatch expires
-    // while a job is paused, so renew it without sending anyone to the depot.
-    private void standBy(Order o){
-        if(o.carrying()&&!o.crew.isEmpty()&&worker(o.crew.get(0)) instanceof Human h)
-            Life.standBy(h,140);
+    // A loaded carrier retains custody even when asleep, injured or waiting
+    // for a site to reload. Leave a healthy, active dispatch alone.
+    private void keepCarrier(Order o){
+        if(!o.carrying()||o.crew.isEmpty()||!(worker(o.crew.get(0)) instanceof Human h))return;
+        if(o.paused||h.person.sentUntil<=world.getGameTime()+40)Life.standBy(h,140);
     }
     Reason pause(Order o,boolean value){
-        if(!o.pausable())return STALE;
+        if(!o.schedulable())return STALE;
         o.paused=value;o.revision++;
         if(value){
             release(o,o.carrying());
-            standBy(o);
+            keepCarrier(o);
         }
         change(o,value?PAUSED:OK,o.draft().anchor());return OK;
     }
@@ -393,7 +394,7 @@ public final class Works {
     void step(long tick){
         DistrictPermit.step(this,tick);
         if(tick%5!=0||book.orders.isEmpty())return;
-        if(tick%40==0)for(var o:book.orders)if(o.paused)standBy(o);
+        if(tick%40==0)for(var o:book.orders)keepCarrier(o);
         if(tick%40==0)for(var o:book.orders)if(o.phase==Phase.DRAFT&&o.why==UNSEEN){
             var d=o.draft();
             if(!Watch.loaded(world,d.anchor(),d.kind.town()?36:9))continue;
@@ -414,7 +415,7 @@ public final class Works {
         for(int priority=ordinary?0:2;priority>=0&&available>0;priority--)for(int i=0;i<size&&available>0;i++){
             var o=book.orders.get((start+i)%size);
             if(f.manager.owns(o))continue;
-            if(!ordinary&&o.priority!=priority||!o.active()||o.paused||o.phase==Phase.LOST)continue;
+            if(!ordinary&&o.priority!=priority||!o.schedulable()||o.paused)continue;
             if(o.why!=OK&&tick-o.at<40)continue;
             if(!authority(o)){change(o,DENIED,o.draft().anchor());continue;}
             var site=o.draft().anchor();

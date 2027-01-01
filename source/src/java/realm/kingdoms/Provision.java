@@ -585,14 +585,32 @@ public final class Provision {
         var path=approach(w,v,target,null);
         return path!=null&&path.getNodeCount()>1&&nav.moveTo(path,.85);
     }
+    // Match the grounded WalkNodeEvaluator start. On paths and farmland
+    // blockPosition() is the supporting block, one cell below that start.
+    private static BlockPos standingCell(Mob v){
+        return BlockPos.containing(v.getX(),v.getY()+.5,v.getZ());
+    }
+    private static Vec3 stand(ServerLevel w,Mob v,BlockPos target,BlockPos feet){
+        var floor=w.getBlockState(feet.below());
+        if(floor.is(Mint.GRANARY.get()))return null;
+        boolean low=floor.is(Blocks.FARMLAND)||floor.is(Blocks.DIRT_PATH);
+        if(low){
+            if(!w.getBlockState(feet).getCollisionShape(w,feet).isEmpty()||
+                !w.getBlockState(feet.above()).getCollisionShape(w,feet.above()).isEmpty())return null;
+        }else if(!Watch.clear(w,feet))return null;
+        var at=Vec3.atBottomCenterOf(feet).add(0,low?-.0625:0,0);
+        // The farthest level approach is two cells away, with the target
+        // centre half a block plus one sixteenth above a path or field.
+        if(target.distToCenterSqr(at)>4+.5625*.5625||!Granary.visible(w,v,at.add(0,v.getEyeHeight(),0),target))return null;
+        return at;
+    }
     // A path ends at a cell, but the actual delivery uses eye sight and
     // physical distance. Walk the remaining fraction within that cell.
     static boolean center(ServerLevel w,Mob v,BlockPos target){
-        var feet=v.blockPosition();
-        var at=Vec3.atBottomCenterOf(feet);
-        if(target.distToCenterSqr(at)>4.30||at.distanceToSqr(v.position())<.01||
-            !Watch.loaded(w,target,3)||!Streets.floor(w,feet)||w.getBlockState(feet.below()).is(Mint.GRANARY.get())||
-            !Granary.visible(w,v,at.add(0,v.getEyeHeight(),0),target))return false;
+        var feet=standingCell(v);
+        if(target.distSqr(feet)>5||Math.abs(feet.getY()-target.getY())>1||!Watch.loaded(w,target,3))return false;
+        var at=stand(w,v,target,feet);
+        if(at==null||at.distanceToSqr(v.position())<1.0E-6)return false;
         var sweep=v.getBoundingBox().expandTowards(at.subtract(v.position()));
         if(!w.noCollision(v,sweep)||!w.isUnobstructed(v,net.minecraft.world.phys.shapes.Shapes.create(sweep)))return false;
         v.getMoveControl().setWantedPosition(at.x,at.y,at.z,.85);
@@ -615,19 +633,11 @@ public final class Provision {
         // first air block (often the roof, or the surface above a mine).
         // Search *standing positions* with a line of sight to the work.
         var stands=new LinkedHashSet<BlockPos>();
+        var current=standingCell(v);
         for(int dy:new int[]{0,-1,1})for(int dx=-2;dx<=2;dx++)for(int dz=-2;dz<=2;dz++){
             if(dx==0&&dz==0&&dy!=0||dx*dx+dz*dz>5)continue;
             var feet=target.offset(dx,dy,dz);
-            var base=w.getBlockState(feet.below());
-            if(base.is(Mint.GRANARY.get()))continue;
-            boolean field=base.is(Blocks.FARMLAND)||base.is(Blocks.DIRT_PATH);
-            if(!field&&!Watch.clear(w,feet))continue;
-            if(field&&(!w.getBlockState(feet).getCollisionShape(w,feet).isEmpty()||
-               !w.getBlockState(feet.above()).getCollisionShape(w,feet.above()).isEmpty()))continue;
-            var stand=Vec3.atBottomCenterOf(feet).add(0,field?-.0625:0,0);
-            if(feet.equals(v.blockPosition()))continue;
-            if(target.distToCenterSqr(stand)>4.30||!Granary.visible(w,v,stand.add(0,v.getEyeHeight(),0),target))continue;
-            stands.add(feet);
+            if(!feet.equals(current)&&stand(w,v,target,feet)!=null)stands.add(feet);
         }
         if(stands.isEmpty()||budget!=null&&!budget.permit(w.getGameTime()))return null;
         if(full)return nav.createPath(stands,0);

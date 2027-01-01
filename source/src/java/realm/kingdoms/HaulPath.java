@@ -17,7 +17,7 @@ final class HaulPath {
     private final Deque<BlockPos> route=new ArrayDeque<>();
     private final Deque<BlockPos> exits=new ArrayDeque<>();
     private List<BlockPos> stairSurveys;
-    private List<BlockPos> landings;
+    private Map<BlockPos,BlockPos> landings;
     private BlockPos surveyed;
     private long rescan;
     private int searchRange;
@@ -29,7 +29,7 @@ final class HaulPath {
         long now=w.world.getGameTime();
         if(surveyed==null||range!=searchRange||Math.abs(surveyed.getY()-feet.getY())>=3||
             surveyed.distSqr(feet)>24*24||exits.isEmpty()&&now>=rescan){
-            exits.clear();stairSurveys=landings=null;
+            exits.clear();stairSurveys=null;landings=null;
             surveyed=feet;searchRange=range;rescan=now+100;
             var site=w.chart.nearest(feet.getX(),feet.getZ());
             if(site==null||!site.districts()||site.d2(feet.getX(),feet.getZ())>2L*site.envelope()*site.envelope())return null;
@@ -43,7 +43,7 @@ final class HaulPath {
             for(int i=0;i<Math.min(3,doors.size());i++)exits.add(doors.get(i));
             if(range==32&&!exits.isEmpty()){
                 stairSurveys=new ArrayList<>(exits);
-                landings=new ArrayList<>(6);
+                landings=new HashMap<>(8);
             }
         }
         while(!exits.isEmpty()){
@@ -78,13 +78,14 @@ final class HaulPath {
             if(top.distSqr(feet)<32*32&&Streets.floor(w,top))tops.add(top);
         }
         tops.sort(Comparator.comparingDouble(feet::distSqr));
-        int before=landings.size();
+        BlockPos first=null;
         for(var top:tops){
-            if(top.distSqr(feet)<=4||landings.stream().anyMatch(p->p.distSqr(top)<=4))continue;
-            landings.add(top);
-            if(landings.size()==before+2)break;
+            if(top.distSqr(feet)<=4||landings.keySet().stream().anyMatch(p->p.distSqr(top)<=4))continue;
+            landings.put(top,door);
+            if(first==null)first=top;
+            else{exits.addFirst(top);break;}
         }
-        for(int i=landings.size()-1;i>=before;i--)exits.addFirst(landings.get(i));
+        if(first!=null)exits.addFirst(first);
     }
     void busyExit(){
         if(exits.size()>1)exits.addLast(exits.removeFirst());
@@ -93,23 +94,27 @@ final class HaulPath {
     }
     void triedExit(boolean reachable){
         var next=exits.poll();
-        boolean platform=landings!=null&&landings.contains(next);
+        var lower=landings==null?null:landings.get(next);
         if(reachable){
             // A rotated queue can also have platforms at the back. Keep
             // untried doors eligible for their own survey until street level.
-            if(landings!=null)exits.removeAll(landings);
-            if(platform){
+            if(landings!=null)exits.removeAll(landings.keySet());
+            if(lower!=null){
                 // A valid first leg can extend beyond the original door
                 // survey. Continue from its end and forget untried tops:
                 // a neighbouring door may need one of those same stairs.
                 surveyed=next;
                 landings.clear();
-                landings.add(next);
-            }else stairSurveys=landings=null;
+                landings.put(next,lower);
+                // A busy landing can rotate behind its door. A direct
+                // attempt from upstairs says nothing about this new leg.
+                exits.remove(lower);
+                exits.addFirst(lower);
+            }else{stairSurveys=null;landings=null;}
         }
         // The landing is the first half of a descent. A direct search
         // from there may still prefer the same dead-end upper gallery.
-        pendingExit=(platform||!reachable)&&!exits.isEmpty();
+        pendingExit=(lower!=null||!reachable)&&!exits.isEmpty();
     }
     private static int dryY(ServerLevel w,int x,int z){
         var chunk=w.getChunkSource().getChunkNow(x>>4,z>>4);

@@ -263,16 +263,23 @@ final class BuildingChecks {
                 b.cancel(o)==STALE,"one final refund");
             s.ok(r.issue(0,r.wood-wood,r.stone-stone,"remove fixture stock")&&r.held(2)+r.held(3)==0,
                 "starting ledger restored");
-            o.phase=Phase.LOST;
+            long oldSeal=o.seal;
+            o.phase=Phase.LOST;o.why=DELIVERY;
             try{
-                for(var action:List.of(BuildingWire.Action.PAUSE,BuildingWire.Action.RESUME)){
+                for(var action:List.of(BuildingWire.Action.PAUSE,BuildingWire.Action.RESUME,
+                        BuildingWire.Action.PRIORITY,BuildingWire.Action.ADOPT)){
                     o.paused=action==BuildingWire.Action.RESUME;
                     var query=new BuildingWire.Query(950+action.ordinal(),0,action,o.id,o.site,0,o.draft());
                     var preview=b.desk.handle(s.hero,query);
                     s.ok(preview.result()==STALE&&preview.proof()==0&&b.pause(o,!o.paused)==STALE,
-                        "a lost batch offers no pause or resume receipt");
+                        "lost batch forbids "+action);
                 }
-            }finally{o.phase=Phase.CANCELLED;o.paused=false;}
+                o.seal^=1;
+                var cancel=new BuildingWire.Query(990,0,BuildingWire.Action.CANCEL,o.id,o.site,0,o.draft());
+                var quote=b.desk.handle(s.hero,cancel);
+                s.ok(quote.hold()==DELIVERY&&quote.proof()!=0&&b.desk.handle(s.hero,cancel.signed(quote.proof())).signed()
+                    &&o.phase==Phase.CANCELLED&&r.wood==wood&&r.stone==stone,"cancel a lost batch after a seal change without refund");
+            }finally{o.seal=oldSeal;o.phase=Phase.CANCELLED;o.paused=false;}
             say("Two-worker lease, paused return and capacity-limited refund PASS");
         }finally{cow.discard();helper.discard();}
     }
@@ -334,7 +341,15 @@ final class BuildingChecks {
             worker.startSleeping(bed);run(240);
             s.ok(worker.isSleeping()&&!Life.fit(worker)&&worker.person.sentUntil>s.w.getGameTime(),
                 "sleep keeps custody beyond the dispatch interval");
-            worker.stopSleeping();worker.setHealth(worker.getMaxHealth()*.4f);run(240);
+            s.ok(b.pause(o,false)==OK,"resume while the original carrier sleeps");
+            run(240);
+            s.ok(worker.isSleeping()&&worker.person.sentUntil>s.w.getGameTime()&&o.why==LABOUR,
+                "active consignment retains a sleeping carrier without waking them");
+            worker.stopSleeping();worker.setHealth(worker.getMaxHealth()*.5f);run(240);
+            s.ok(worker.person.sentUntil>s.w.getGameTime()&&o.crew.equals(List.of(carrier))&&o.phase==Phase.LOADED&&
+                o.wood==16&&o.stone==8&&o.why==LABOUR,"active carrier in recovery cannot take another job");
+            s.ok(b.pause(o,true)==OK,"pause the order during recovery");
+            worker.setHealth(worker.getMaxHealth()*.4f);run(240);
             s.ok(!Life.fit(worker)&&worker.person.sentUntil>s.w.getGameTime()&&o.crew.equals(List.of(carrier))&&
                 o.wood==16&&o.stone==8,"recovering carrier retains the batch without working");
         }finally{
@@ -759,6 +774,15 @@ final class BuildingChecks {
             s.w.setBlock(door,Blocks.AIR.defaultBlockState(),2);
             s.tableTime(s.w.getGameTime()+160);
             s.ok(door.equals(blocked.descent(s.watch,start,64)),"the same trip recovers after a door reopens");
+            var rotated=new HaulPath(s.w,start,depot);
+            s.ok(landing.equals(rotated.descent(s.watch,start,32)),"landing initially selected");
+            rotated.busyExit();
+            s.ok(door.equals(rotated.descent(s.watch,start,32)),"busy landing rotates behind door");
+            rotated.triedExit(false);
+            s.ok(landing.equals(rotated.descent(s.watch,start,32)),"try released landing");
+            rotated.triedExit(true);
+            s.ok(rotated.pendingExit&&door.equals(rotated.descent(s.watch,landing,32)),
+                "lower door is tried from the formerly occupied landing without a rescan");
             var distant=door.above(6).south(20);
             var far=new HaulPath(s.w,distant,depot);
             s.ok(landing.equals(far.descent(s.watch,distant,32))&&distant.distSqr(landing)>24*24,"long approach to a landing");
@@ -785,12 +809,12 @@ final class BuildingChecks {
         s.watch.chart.sites=List.of(site);
         try{
             for(var at:List.of(door,other,a,a.east(),b,c)){
-                before.put(at.below(),s.w.getBlockState(at.below()));
+                before.putIfAbsent(at.below(),s.w.getBlockState(at.below()));
                 s.w.setBlock(at.below(),Blocks.STONE.defaultBlockState(),2);
                 if(at.equals(door)||at.equals(other))continue;
                 for(int n=1;n<=2;n++){
                     var stair=at.south(n).below(n);
-                    before.put(stair,s.w.getBlockState(stair));
+                    before.putIfAbsent(stair,s.w.getBlockState(stair));
                     s.w.setBlock(stair,Blocks.OAK_STAIRS.defaultBlockState(),2);
                 }
             }
@@ -817,7 +841,7 @@ final class BuildingChecks {
             var shared=door.above(6).east(11).south(3);
             for(int n=0;n<=2;n++){
                 var p=n==0?shared.below():shared.south(n).below(n);
-                before.put(p,s.w.getBlockState(p));
+                before.putIfAbsent(p,s.w.getBlockState(p));
                 s.w.setBlock(p,n==0?Blocks.STONE.defaultBlockState():Blocks.OAK_STAIRS.defaultBlockState(),2);
             }
             var survey=new HaulPath(s.w,start,start.east(60));

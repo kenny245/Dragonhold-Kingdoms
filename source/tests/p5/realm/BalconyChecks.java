@@ -112,8 +112,15 @@ final class BalconyChecks {
                 else for(int i=1;i<MarketLife.RULES.pathBudget();i++)ok(streets.permit(now),"reserve budget");
                 ok(!streets.haul(t.watch,h,depot,.76,false)&&h.day.haul.next(start).equals(waypoint),
                     "temporary failure must retain the crossing");
-                streets.release(visitor);data.setGameTime(now+60);
-                ok(streets.haul(t.watch,h,depot,.76,false)&&streets.free(visitor,door,now+60)&&
+                streets.release(visitor);now+=60;data.setGameTime(now);
+                if(!busy){
+                    for(int i=0;i<MarketLife.RULES.pathBudget();i++)ok(streets.permit(now),"saturate next leg");
+                    long retry=h.day.routeAt;
+                    ok(!streets.haul(t.watch,h,depot,.76,false)&&h.day.haul.pendingExit&&h.day.routeAt==retry,
+                        "keep the pending exit without adding a cooldown");
+                    now++;data.setGameTime(now);
+                }
+                ok(streets.haul(t.watch,h,depot,.76,false)&&streets.free(visitor,door,now)&&
                     h.day.haul.next(start).equals(waypoint),"retry exit without reserving the passage or consuming a crossing");
             }
         }finally{
@@ -208,18 +215,60 @@ final class BalconyChecks {
             var gate=depot.south().below();
             ok(w.isEmptyBlock(gate),"isolated counter");
             w.setBlock(gate,Blocks.STONE.defaultBlockState(),2);plots.add(gate);
-            var stand=depot.north(2);
-            reset(t,h,stand);
-            h.moveTo(stand.getX()+.94,stand.getY(),stand.getZ()+.06,0,0);h.setOnGround(true);
-            ok(t.f.buildings.plots.gate(depot)!=null&&Granary.visible(w,h,depot)&&
-                !Provision.arrived(w,h,depot)&&Life.assign(h,depot,400),"visible stand outside physical reach");
             var data=(ServerLevelData)w.getLevelData();
+            var failures=new ArrayList<String>();
+            var platform=depot.north(2);
+            ok(w.isEmptyBlock(platform),"clear for raised counter");
+            plots.add(platform);
+            for(var base:List.of(Blocks.DIRT_PATH,Blocks.FARMLAND,Blocks.STONE))for(int height=0;height<=1;height++){
+                var stand=platform.above(height);
+                if(height==0)w.setBlock(platform,Blocks.AIR.defaultBlockState(),2);
+                w.setBlock(stand.below(),base.defaultBlockState(),2);
+                // The actor's rear edge reaches the adjoining road. Its
+                // surface must be flush, not 1/16 higher inside the feet.
+                if(height==0)w.setBlock(stand.north().below(),base.defaultBlockState(),2);
+                reset(t,h,stand);
+                double y=WalkNodeEvaluator.getFloorLevel(w,stand);
+                h.moveTo(stand.getX()+.94,y,stand.getZ()+.06,0,0);h.setOnGround(true);
+                ok(h.blockPosition().equals(base==Blocks.STONE?stand:stand.below())&&
+                    w.noCollision(h,h.getBoundingBox()),"actual support height and unobstructed start");
+                ok(t.f.buildings.plots.gate(depot)!=null&&Granary.visible(w,h,depot)&&
+                    !Provision.arrived(w,h,depot)&&Life.assign(h,depot,400),"visible stand outside physical reach");
+                int searches=t.watch.streets.paths;
+                for(int i=0;i<240&&!Provision.arrived(w,h,depot);i++){
+                    long now=w.getGameTime()+1;data.setGameTime(now);t.clock.setInt(w.getServer(),(int)now);
+                    w.tickNonPassenger(h);
+                }
+                info("final fraction of depot approach="+h.position()+" reached="+Provision.arrived(w,h,depot)+
+                    " base="+base+" height="+height+" searches="+(t.watch.streets.paths-searches));
+                if(!Provision.arrived(w,h,depot)||!BlockPos.containing(h.getX(),h.getY()+.5,h.getZ()).equals(stand)
+                    ||searches!=t.watch.streets.paths)failures.add(base+" at height "+height);
+            }
+            ok(failures.isEmpty(),"step into final handover range without a self-path: "+failures);
+            // On a path beside a counter, distance may already be adequate
+            // but its contents can hide the depot from just one corner.
+            var diagonal=depot.west().north();
+            for(var pos:List.of(diagonal.below(),depot.west(),depot.west().above())){
+                ok(w.isEmptyBlock(pos),"clear for sight test");plots.add(pos);
+            }
+            w.setBlock(diagonal.below(),Blocks.DIRT_PATH.defaultBlockState(),2);
+            w.setBlock(depot.west(),Blocks.STONE.defaultBlockState(),2);
+            w.setBlock(depot.west().above(),Blocks.CAKE.defaultBlockState(),2);
+            reset(t,h,diagonal);
+            var middle=h.getEyePosition();
+            h.moveTo(diagonal.getX()+.08,h.getY(),diagonal.getZ()+.68,0,0);h.setOnGround(true);
+            ok(depot.distToCenterSqr(h.position())<6.25&&!Provision.arrived(w,h,depot)&&
+                Granary.visible(w,h,middle,depot),"only the edge of the path is screened");
+            var other=Provision.approach(w,h,depot,t.watch.streets);
+            ok(other==null||!other.canReach()||!other.getTarget().equals(diagonal),"never route to the current path cell");
+            calls=t.watch.streets.paths;
+            ok(Life.assign(h,depot,400),"sight test assignment");
             for(int i=0;i<240&&!Provision.arrived(w,h,depot);i++){
                 long now=w.getGameTime()+1;data.setGameTime(now);t.clock.setInt(w.getServer(),(int)now);
                 w.tickNonPassenger(h);
             }
-            info("final fraction of depot approach="+h.position()+" reached="+Provision.arrived(w,h,depot));
-            ok(Provision.arrived(w,h,depot)&&h.blockPosition().equals(stand),"step into final handover range");
+            info("screened path corner="+h.position()+" reached="+Provision.arrived(w,h,depot));
+            ok(Provision.arrived(w,h,depot)&&t.watch.streets.paths==calls,"walk within the cell until the depot is visible");
             ok(w.getChunkSource().getLoadedChunksCount()==chunks,"no terrain pull on a short multi-stand search");
         }finally{
             reset(t,h,rail);w.setBlock(depot,Blocks.AIR.defaultBlockState(),2);

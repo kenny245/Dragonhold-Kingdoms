@@ -189,6 +189,7 @@ final class Streets {
         var trip=h.day.haul;
         int range=local&&Watch.loaded(w.world,origin,72)?64:32;
         if(trip.pendingExit&&local){
+            if(!available(now))return false;
             var exit=trip.descent(w,origin,range);
             if(exit!=null){
                 h.day.routeAt=now+20;
