@@ -137,6 +137,12 @@ public final class Human extends HumanBase implements Uniform {
     static final class StreetNavigation extends GroundPathNavigation {
         StreetNavigation(Human h,Level world){super(h,world);}
         boolean ready(){return canUpdatePath();}
+        @Override public void stop(){
+            super.stop();
+            // Vanilla clears the path but can still recreate it on a later
+            // tick after rapid block changes, even after a job was paused.
+            hasDelayedRecomputation=false;
+        }
         @Override protected PathFinder createPathFinder(int limit){
             nodeEvaluator=new MarketLife.Walker();
             nodeEvaluator.setCanPassDoors(true);

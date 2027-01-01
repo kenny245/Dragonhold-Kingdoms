@@ -532,10 +532,20 @@ final class BuildingChecks {
         b.step(due);
         s.ok(worker.person.sentUntil>due+40&&worker.person.assigned==target.asLong()&&worker.day.haul==route,
             "renew live cargo without resetting the active leg");
-        s.ok(b.pause(o,true)==OK,"pause dispatch");
+        worker.day.set(s.watch,worker,Temper.Act.BUILD,s.w.getGameTime());
+        worker.setOnGround(true);
+        var nav=worker.getNavigation();
+        var leg=nav.createPath(target,0);
+        s.ok(leg!=null&&leg.canReach()&&nav.moveTo(leg,.76),"active route before the pause");
+        // Simulate two rapid block updates. Vanilla defers the second
+        // recalculation until after the order has already been paused.
+        nav.recomputePath();nav.recomputePath();
+        s.ok(!nav.isDone()&&b.pause(o,true)==OK&&nav.isDone(),"pause dispatch");
         for(int i=0;i<320;i++){
             long now=s.w.getGameTime()+1;s.tableTime(now);s.w.tickNonPassenger(worker);b.step(now);
+            s.ok(nav.isDone(),"paused route revived at "+(i+1)+" target="+nav.getTargetPos());
         }
+        say("Pending recomputation cancelled: 320 ticks with no route revival");
         s.ok(o.paused&&o.phase==Phase.LOADED&&o.crew.equals(List.of(carrier))&&o.wood==16&&o.stone==8&&
             worker.person.sentUntil>s.w.getGameTime()&&worker.position().distanceToSqr(stop)<1&&
             worker.getNavigation().isDone(),"pause keeps the carrier and the batch at rest beyond the original lease");
