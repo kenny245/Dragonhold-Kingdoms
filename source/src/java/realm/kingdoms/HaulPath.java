@@ -92,13 +92,17 @@ final class HaulPath {
         pendingExit=false;
     }
     void triedExit(boolean reachable){
-        exits.poll();
+        var next=exits.poll();
+        boolean platform=landings!=null&&landings.contains(next);
         if(reachable){
-            // A rotated queue can also have old platforms at the back.
-            exits.removeIf(p->surveyed.getY()-p.getY()<3);
-            stairSurveys=landings=null;
+            // A rotated queue can also have platforms at the back. Keep
+            // untried doors eligible for their own survey until street level.
+            if(landings!=null)exits.removeAll(landings);
+            if(!platform)stairSurveys=landings=null;
         }
-        pendingExit=!reachable&&!exits.isEmpty();
+        // The landing is the first half of a descent. A direct search
+        // from there may still prefer the same dead-end upper gallery.
+        pendingExit=(platform||!reachable)&&!exits.isEmpty();
     }
     private static int dryY(ServerLevel w,int x,int z){
         var chunk=w.getChunkSource().getChunkNow(x>>4,z>>4);

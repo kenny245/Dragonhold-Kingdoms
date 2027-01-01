@@ -132,13 +132,20 @@ public final class Human extends HumanBase implements Uniform {
     @Override public boolean shouldDropExperience(){return false;}
     @Override public boolean shouldBeSaved(){return resident()&&super.shouldBeSaved();}
     @Override protected PathNavigation createNavigation(Level world){
-        return new GroundPathNavigation(this,world){
-            @Override protected PathFinder createPathFinder(int limit){
-                nodeEvaluator=new MarketLife.Walker();
-                nodeEvaluator.setCanPassDoors(true);
-                return new PathFinder(nodeEvaluator,limit);
-            }
-        };
+        return new StreetNavigation(this,world);
+    }
+    static final class StreetNavigation extends GroundPathNavigation {
+        StreetNavigation(Human h,Level world){super(h,world);}
+        @Override protected PathFinder createPathFinder(int limit){
+            nodeEvaluator=new MarketLife.Walker();
+            nodeEvaluator.setCanPassDoors(true);
+            return new PathFinder(nodeEvaluator,limit);
+        }
+        // Same eight-block navigation margin as vanilla's multi-goal
+        // overload, but bounded by the corridor actually loaded.
+        net.minecraft.world.level.pathfinder.Path approach(Set<BlockPos> stands,int range){
+            return createPath(stands,8,false,0,range);
+        }
     }
     @Override public boolean isPushable(){
         return resident()&&!guard()&&!isSleeping()&&day!=null&&day.visitor==null&&super.isPushable();

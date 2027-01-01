@@ -284,6 +284,12 @@ final class Life {
         h.getNavigation().stop();
     }
     static boolean assign(LivingEntity e,BlockPos at,int ticks){
+        return dispatch(e,at,ticks,false);
+    }
+    static void standBy(Human carrier,int ticks){
+        dispatch(carrier,carrier.blockPosition(),ticks,true);
+    }
+    private static boolean dispatch(LivingEntity e,BlockPos at,int ticks,boolean waiting){
         if(!fit(e)||ticks<=0)return false;
         var h=(Human)e;
         if(h.guard()||h.crew())return false;
@@ -292,7 +298,11 @@ final class Life {
         if(WarAlarm.closed(w,who.site))return false;
         if(who.sentUntil<=e.level().getGameTime()||who.assigned!=at.asLong())Provision.abandon(w.frontier,h);
         if(who.assigned!=at.asLong()){
-            h.day.stop(w,h);h.day.next=0;
+            // A paused batch keeps its owner without interrupting a meal,
+            // sleep or a retreat that took precedence over construction.
+            if(!waiting||h.day.action==Temper.Act.BUILD){
+                h.day.stop(w,h);h.day.next=0;
+            }
             h.day.haul=null;who.assigned=at.asLong();
         }
         who.sentUntil=e.level().getGameTime()+ticks;

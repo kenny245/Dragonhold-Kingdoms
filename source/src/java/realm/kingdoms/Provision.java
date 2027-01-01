@@ -619,6 +619,7 @@ public final class Provision {
         }
         if(stands.isEmpty())return null;
         if(full)return nav.createPath(stands,0);
+        if(nav instanceof Human.StreetNavigation local)return local.approach(stands,range);
         var nearest=stands.stream().min(Comparator.comparingDouble(p->p.distToCenterSqr(v.position()))).orElseThrow();
         return nav.createPath(nearest,0,range);
     }

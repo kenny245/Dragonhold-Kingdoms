@@ -302,6 +302,17 @@ final class BuildingChecks {
         s.ok(o.paused&&o.phase==Phase.LOADED&&o.crew.equals(List.of(carrier))&&o.wood==16&&o.stone==8&&
             worker.person.sentUntil>s.w.getGameTime()&&worker.position().distanceToSqr(stop)<1&&
             worker.getNavigation().isDone(),"pause keeps the carrier and the batch at rest beyond the original lease");
+        // Advance the order clock through a renewal during an unrelated
+        // higher-priority activity. The lease must not reset that activity.
+        worker.day.set(s.watch,worker,Temper.Act.EAT,s.w.getGameTime());
+        arrive(depot.north(2));
+        var mealPath=worker.getNavigation().createPath(depot.north(4),0);
+        s.ok(mealPath!=null&&mealPath.canReach()&&worker.getNavigation().moveTo(mealPath,.76),"walk for food");
+        run(40);
+        s.ok(worker.getNavigation().getPath()==mealPath&&!worker.getNavigation().isDone(),"renewal leaves meal route intact");
+        worker.getNavigation().stop();worker.day.eating=3;arrive(depot.north(3));run(40);
+        s.ok(worker.day.eating==3&&o.wood==16&&o.stone==8,"renewal does not interrupt a bite or move cargo");
+        worker.day.set(s.watch,worker,Temper.Act.BUILD,s.w.getGameTime());
         s.ok(b.pause(o,false)==OK,"resume dispatch");
         arrive(o.plan().stand);run(45);
         s.ok(o.phase==Phase.WORKING,"arrived");
@@ -756,6 +767,13 @@ final class BuildingChecks {
             s.ok(other.equals(trip.descent(s.watch,c,32)),"descend from the second landing");
             trip.triedExit(false);
             s.ok(trip.descent(s.watch,c,32)==null,"no stale rotated landing remains after a successful leg");
+            // Reaching an upper landing does not prove that its lower door is accessible.
+            var alternate=new HaulPath(s.w,start,start.east(60));
+            var reached=alternate.descent(s.watch,start,32);
+            alternate.triedExit(true);
+            s.ok(alternate.pendingExit&&door.equals(alternate.descent(s.watch,reached,32)),"take the second leg first");
+            alternate.triedExit(false);
+            s.ok(c.equals(alternate.descent(s.watch,reached,32)),"another house still gets its own stair survey");
         }finally{
             before.forEach((p,state)->s.w.setBlock(p,state,2));
             s.watch.chart.sites=prior;

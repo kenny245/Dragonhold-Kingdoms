@@ -123,6 +123,90 @@ final class BalconyChecks {
             for(var p:water)t.w.setBlock(p,Blocks.AIR.defaultBlockState(),2);
         }
     }
+    // A dead-end upper gallery points toward the goal. The only way out
+    // starts in the opposite direction and doubles back below the gallery.
+    private static void twoLegs(ForgeCheck t,Human h,BlockPos rail)throws Exception{
+        var w=t.w;var old=t.watch.chart.sites;
+        var door=rail.offset(-7,58,6);var top=door.north(8).above(6);
+        var end=top.east(15);var goal=door.east(76);
+        var city=new Site(5,0,0,0,0,1,1,true);
+        var marker=CityPlan.of(city).points.stream().filter(p->p.kind().equals("door")&&p.phase()==0)
+            .findFirst().orElseThrow();
+        var base=door.subtract(marker.feet(city));
+        t.watch.chart.sites=List.of(new Site(5,0,base.getX(),base.getY(),base.getZ(),1,1,true));
+        var blocks=new HashSet<BlockPos>();
+        try{
+            for(int i=0;i<=15;i++)blocks.add(top.east(i).below());
+            for(int i=0;i<=8;i++)blocks.add(door.north(2).west(i).below());
+            blocks.add(door.north().west(8).below());
+            for(int i=-8;i<=76;i++)blocks.add(door.east(i).below());
+            for(var p:blocks){
+                ok(w.isEmptyBlock(p),"new test corridor");
+                w.setBlock(p,Blocks.STONE.defaultBlockState(),2);
+            }
+            for(int i=0;i<6;i++){
+                var stair=door.north(i+2).above(i);
+                ok(w.isEmptyBlock(stair),"open stair");
+                w.setBlock(stair,Blocks.STONE_STAIRS.defaultBlockState(),2);blocks.add(stair);
+            }
+            reset(t,h,top);var nav=h.getNavigation();
+            var back=nav.createPath(goal,1,32);var down=nav.createPath(door,0,32);
+            reset(t,h,end);var direct=nav.createPath(door,0,32);
+            info("short gallery: main from landing="+back.getEndNode()+" direct door="+direct.canReach()+
+                " landing to door="+down.canReach()+" full search="+Watch.loaded(w,end,72));
+            ok(!direct.canReach()&&down.canReach()&&!back.canReach()&&back.getEndNode().x>top.getX()+4&&
+                !Watch.loaded(w,end,72)&&!Watch.loaded(w,top,72)&&Watch.loaded(w,top,40),"the exit requires two short searches");
+            ok(Life.assign(h,goal,1800),"gallery task");
+            int initial=w.getChunkSource().getLoadedChunksCount(),calls=t.watch.streets.paths;
+            boolean platform=false,street=false;
+            var data=(ServerLevelData)w.getLevelData();
+            for(int tick=0;tick<1300&&door.distToCenterSqr(h.position())>3;tick++){
+                long now=w.getGameTime()+1;data.setGameTime(now);t.clock.setInt(w.getServer(),(int)now);
+                var pos=h.position();w.tickNonPassenger(h);
+                ok(pos.distanceToSqr(h.position())<4,"no jumps between gallery and gate");
+                var leg=nav.getPath();
+                if(leg==null)continue;
+                if(leg.getTarget().equals(top))platform=true;
+                if(platform&&leg.getTarget().equals(door))street=true;
+            }
+            info("short gallery route platform="+platform+" street="+street+" feet="+h.position()+
+                " calls="+(t.watch.streets.paths-calls));
+            ok(platform&&street&&door.distToCenterSqr(h.position())<=3,"follow landing with door, not gallery");
+            ok(w.getChunkSource().getLoadedChunksCount()==initial,"no extra terrain for the second leg");
+        }finally{
+            reset(t,h,rail);t.watch.chart.sites=old;
+            for(var p:blocks)w.setBlock(p,Blocks.AIR.defaultBlockState(),2);
+        }
+    }
+    private static void boundary(ForgeCheck t,Human h,BlockPos rail)throws Exception{
+        var w=t.w;var start=rail.offset(-25,76,0);var depot=start.east(8);
+        var plots=new HashSet<BlockPos>();
+        for(int n=0;n<=3;n++)plots.add(start.north(n).below());
+        for(int n=1;n<=8;n++)plots.add(start.north(3).east(n).below());
+        plots.add(depot.north(2).below());plots.add(depot.west(2).below());plots.add(depot.below());
+        for(var pos:plots)ok(w.isEmptyBlock(pos),"clear for boundary test");
+        ok(w.isEmptyBlock(depot)&&Watch.loaded(w,start,32)&&!Watch.loaded(w,start,40),"short local border");
+        int chunks=w.getChunkSource().getLoadedChunksCount();
+        try{
+            for(var pos:plots)w.setBlock(pos,Blocks.STONE.defaultBlockState(),2);
+            w.setBlock(depot,Mint.GRANARY.get().defaultBlockState(),2);
+            reset(t,h,start);
+            var nav=h.getNavigation();
+            var first=nav.createPath(depot.west(2),0,24);
+            var second=nav.createPath(depot.north(2),0,24);
+            ok(first!=null&&!first.canReach()&&second!=null&&second.canReach(),"nearest island vs connected approach");
+            var route=Provision.approach(w,h,depot);
+            info("boundary: selected="+(route==null?null:route.getTarget())+" reachable="+(route!=null&&route.canReach()));
+            ok(route!=null&&route.canReach()&&route.getTarget().equals(depot.north(2)),"choose the reachable depot stand");
+            int calls=t.watch.streets.paths;
+            ok(!t.watch.streets.walk(t.watch,h,start.north(),.76,0)&&t.watch.streets.paths==calls,
+                "reject an unloaded street search before spending a request");
+            ok(w.getChunkSource().getLoadedChunksCount()==chunks,"no terrain pull on a short multi-stand search");
+        }finally{
+            reset(t,h,rail);w.setBlock(depot,Blocks.AIR.defaultBlockState(),2);
+            for(var pos:plots)w.setBlock(pos,Blocks.AIR.defaultBlockState(),2);
+        }
+    }
     static void run(ForgeCheck t,Human h,Works.Draft d,BlockPos start,BlockPos depot)throws Exception{
         var field=Arrays.stream(PathNavigation.class.getDeclaredFields()).filter(x->x.getType()==PathFinder.class)
             .findFirst().orElseThrow();field.setAccessible(true);
@@ -130,6 +214,8 @@ final class BalconyChecks {
         var original=t.f;
         var pads=new ArrayList<BlockPos>();
         try{
+            boundary(t,h,start);
+            twoLegs(t,h,start);
             fetch(t,h,d,start,depot,counter,true,false);
             fetch(t,h,d,start,depot,counter,false,true);
             fetch(t,h,d,start,new BlockPos(3625,64,6484),counter,false,false);

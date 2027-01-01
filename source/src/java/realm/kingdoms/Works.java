@@ -351,7 +351,7 @@ public final class Works {
     // while a job is paused, so renew it without sending anyone to the depot.
     private void standBy(Order o){
         if(o.carrying()&&!o.crew.isEmpty()&&worker(o.crew.get(0)) instanceof Human h)
-            Life.assign(h,h.blockPosition(),140);
+            Life.standBy(h,140);
     }
     Reason pause(Order o,boolean value){
         if(!o.active()||o.phase==Phase.LOST)return STALE;
