@@ -423,13 +423,18 @@ public final class Provision {
     static BlockPos depot(ServerLevel w,int house,BlockPos from){
         var f=Watch.border(w);
         if(f==null||house<0||house>=8)return null;
-        var a=closest(f,f.sim.realms[house],from,0,false,0);
+        // The preview has no assigned carrier yet. Its caller and a
+        // working adult share the same standing eye height.
+        var viewer=f.watch.court.player(f.watch.court.book.ruler);
+        if(viewer==null)return null;
+        var a=closest(f,f.sim.realms[house],from,0,false,at->gate(w,viewer,BlockPos.of(at))==null);
         return a==null?null:a.pos();
     }
     static BlockPos depot(ServerLevel w,int house,BlockPos from,String ticket,LivingEntity carrier){
         var f=Watch.border(w);
         if(f==null||house<0||house>=8)return null;
         var owner=f.sim.realms[house];
+        if(owner.blocked(ticket)||owner.heldSource(ticket,f.deposits::held))return null;
         Bay nearest=null,fallback=null;
         double best=Double.POSITIVE_INFINITY,second=Double.POSITIVE_INFINITY;
         for(var bay:owner.warehouse.bays){
@@ -443,9 +448,12 @@ public final class Provision {
             if(stocked){nearest=bay;best=distance;}
             else{fallback=bay;second=distance;}
         }
-        if(nearest==null&&fallback!=null&&owner.warehouse.gather(owner,fallback,ticket,f.deposits::held))
+        if(nearest!=null){
+            if(!owner.bind(ticket,nearest))return null;
+        }else{
+            if(fallback==null||!owner.warehouse.gather(owner,fallback,ticket,f.deposits::held))return null;
             nearest=fallback;
-        if(nearest==null||!owner.bind(ticket,nearest))return null;
+        }
         f.ledger.setDirty();
         return BlockPos.of(nearest.at);
     }
@@ -599,7 +607,8 @@ public final class Provision {
         if(at==null)return null;
         // The farthest level approach is two cells away, with the target
         // centre half a block plus one sixteenth above a path or field.
-        if(target.distToCenterSqr(at)>4+.5625*.5625||!Granary.visible(w,v,at.add(0,v.getEyeHeight(),0),target))return null;
+        if(target.distToCenterSqr(at)>4+.5625*.5625||
+            !Granary.visible(w,v,at.add(0,v.getEyeHeight(Pose.STANDING),0),target))return null;
         return at;
     }
     // Depot selection and navigation must agree about all visible stands.
@@ -608,7 +617,7 @@ public final class Provision {
     private static List<BlockPos> approaches(){
         var offsets=new ArrayList<BlockPos>();
         for(int dy:new int[]{0,-1,1})for(int dx=-2;dx<=2;dx++)for(int dz=-2;dz<=2;dz++){
-            if(dx==0&&dz==0&&dy!=0||dx*dx+dz*dz>4)continue;
+            if(dx==0&&dz==0||dx*dx+dz*dz>4)continue;
             offsets.add(new BlockPos(dx,dy,dz));
         }
         offsets.sort(Comparator.comparingDouble(p->p.distSqr(BlockPos.ZERO)));
@@ -659,6 +668,9 @@ public final class Provision {
         // Search *standing positions* with a line of sight to the work.
         var stands=new LinkedHashSet<BlockPos>();
         var current=standingCell(v);
+        // Other jobs (e.g. crops) can occupy the target cell itself.
+        if(!target.equals(current)&&!w.getBlockState(target).is(Mint.GRANARY.get())&&stand(w,v,target,target)!=null)
+            stands.add(target);
         for(var offset:APPROACHES){
             var feet=target.offset(offset);
             if(!feet.equals(current)&&stand(w,v,target,feet)!=null)stands.add(feet);

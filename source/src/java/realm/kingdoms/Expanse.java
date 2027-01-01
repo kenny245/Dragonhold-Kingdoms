@@ -463,13 +463,12 @@ public final class Expanse {
         boolean canCollect(String ticket,Warehouse.Bay bay){
             int[] need=reserved.get(ticket);
             if(need==null||blocked(ticket)||bay==null||bay.closed()||!warehouse.bays.contains(bay))return false;
-            for(int i=1;i<=3;i++){
-                int total=need[i-1];
-                for(var e:collection.entrySet())if(e.getValue()==bay.at&&!e.getKey().equals(ticket))
-                    total+=reserved.get(e.getKey())[i-1];
-                if(total>warehouse.at(this,bay,i))return false;
-            }
+            for(int i=1;i<=3;i++)if(need[i-1]+bound(bay.at,i,ticket)>warehouse.at(this,bay,i))return false;
             return true;
+        }
+        boolean heldSource(String ticket,java.util.function.LongPredicate locked){
+            var source=collection.get(ticket);
+            return source!=null&&locked.test(source);
         }
         boolean bind(String ticket,Warehouse.Bay bay){
             if(!canCollect(ticket,bay))return false;
@@ -506,9 +505,11 @@ public final class Expanse {
             record(reason+" "+ticket+"  粮 -"+batch[0]+" 木 -"+batch[1]+" 石 -"+batch[2]);
             return true;
         }
-        int bound(long bay,int item){
+        int bound(long bay,int item){return bound(bay,item,null);}
+        int bound(long bay,int item,String except){
             int units=0;
-            for(var e:collection.entrySet())if(e.getValue()==bay)units+=reserved.get(e.getKey())[item-1];
+            for(var e:collection.entrySet())if(e.getValue()==bay&&!e.getKey().equals(except))
+                units+=reserved.get(e.getKey())[item-1];
             return units;
         }
         void revoke(long bay,int item,int count,int remaining){

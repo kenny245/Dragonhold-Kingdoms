@@ -15,6 +15,7 @@ public final class StoresChecks {
         assignments();
         succession();
         autoRouting();
+        reroutePledge();
         netReceipts();
         exactWithdrawal();
         lockedMovement();
@@ -303,6 +304,33 @@ public final class StoresChecks {
         check(r.revision()>initial[0]&&town.local.revision()>initial[1]+1);
         check(nodes.stream().mapToInt(s->s.physical(Warehouse.WOOD)).sum()==180-wood);
         System.out.println("14 towns and 120 watches: no duplicate transfer receipts, real work and net moves retained");
+    }
+    private static void reroutePledge(){
+        var s=new Expanse.Stores();
+        var w=s.warehouse;
+        var main=w.add(0,71L);var next=w.add(0,72L);var third=w.add(0,73L);
+        check(w.put(s,main,2,12,"timber")==12&&w.put(s,main,3,10,"stone")==10);
+        check(s.reserve("other",0,2,2)&&s.bind("other",main));
+        check(s.reserve("move",0,10,8)&&s.bind("move",main)&&s.wood==0&&s.stone==0);
+        var gson=new Gson();
+        var start=gson.toJson(s);
+        check(!w.gather(s,next,"move",n->n==main.at)&&start.equals(gson.toJson(s)));
+        check(!w.gather(s,next,"move",n->n==next.at)&&start.equals(gson.toJson(s)));
+        check(w.gather(s,next,"move",n->false)&&s.valid()&&s.canCollect("other",main));
+        check(w.at(s,main,2)==2&&w.at(s,main,3)==2&&w.at(s,next,2)==10&&w.at(s,next,3)==8);
+        check(s.bound(main.at,3)==2&&s.bound(next.at,3)==8&&s.physical(2)==12&&s.physical(3)==10);
+        check(!w.gather(s,next,"move",n->false)&&w.gather(s,third,"move",n->false));
+        check(w.gather(s,main,"move",n->false)&&s.bound(main.at,3)==10&&s.valid());
+        var restored=gson.fromJson(gson.toJson(s),Expanse.Stores.class);
+        check(restored.valid()&&restored.collect("move","delivery")&&!restored.collect("move","duplicate"));
+        check(restored.release("other")&&restored.stone==2&&restored.wood==2&&restored.valid());
+        check(s.release("move")&&s.release("other"));
+        check(w.put(s,third,3,1,"locked stone")==1&&s.reserve("partial",0,12,11));
+        var pending=gson.toJson(s);
+        check(!w.gather(s,next,"partial",n->n==third.at)&&pending.equals(gson.toJson(s)));
+        check(w.gather(s,next,"partial",n->false)&&s.collect("partial","final")&&s.valid());
+        check(s.wood==0&&s.stone==0&&s.held(2)==0&&s.held(3)==0);
+        System.out.println("Exact-stock reroute: other claims, both lock directions, partial failure, reload and single collection PASS");
     }
     private static void autoRouting(){
         var sim=new Expanse();

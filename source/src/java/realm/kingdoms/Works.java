@@ -462,9 +462,14 @@ public final class Works {
     private boolean blockedDoor(long at,LivingEntity carrier){
         return Provision.gate(world,carrier,BlockPos.of(at))==null;
     }
+    private void missingDepot(Order o,BlockPos site){
+        var old=BlockPos.of(o.from);
+        var why=o.from==0?DEPOT:f.deposits.held(o.from)||realm.blocked(o.ticket())?HELD:
+            !Watch.loaded(world,old,2)?UNSEEN:DEPOT;
+        change(o,why,o.from==0?site:old);
+    }
     private void refund(Order o,LivingEntity worker){
         var site=o.draft().anchor();
-        if(worker==null){change(o,LABOUR,site);return;}
         if(f.deposits.stopped()){change(o,HELD,site);return;}
         var t=o.delegated&&o.site>Justice.FRONTIER?f.sim.town(o.site-Justice.FRONTIER):null;
         var local=t!=null&&t.occupier==0&&t.lord==0&&!t.fallen()&&!f.watch.court.stopped(t)?t.local:null;
@@ -486,8 +491,7 @@ public final class Works {
                     o.stone-=local.accept(3,o.stone,o.ticket()+" 退料");
                     returned(o,o.plan().stand,before);return;
                 }
-                var why=o.from==0?DEPOT:f.deposits.held(o.from)?HELD:!Watch.loaded(world,old,2)?UNSEEN:DEPOT;
-                change(o,why,o.from==0?site:old);return;
+                missingDepot(o,site);return;
             }
             if(a.house()!=0||a.owner()!=realm&&a.bay().site!=o.site){change(o,DEPOT,site);return;}
             o.from=a.bay().at;f.changed();
@@ -513,15 +517,18 @@ public final class Works {
             var helper=worker(o.crew.get(i));
             if(helper!=null&&available(helper))Life.assign(helper,plan.stand,140);
         }
+        if((o.phase==Phase.RESERVED||o.phase==Phase.RETURNING)&&
+            (first==null||!available(first)||!Life.fit(first))){
+            change(o,LABOUR,site);return;
+        }
         if(o.phase==Phase.RETURNING){
             refund(o,first);return;
         }
         if(o.phase==Phase.RESERVED){
-            if(first==null){change(o,LABOUR,site);return;}
             var check=plots.inspect(d,o);
             if(!check.ok()){change(o,check.reason,check.pos);return;}
             var at=Provision.depot(world,0,site,o.ticket(),first);
-            if(at==null){change(o,DEPOT,o.from==0?site:BlockPos.of(o.from));return;}
+            if(at==null){missingDepot(o,site);return;}
             o.from=at.asLong();
             if(!arrive(o,first,at))return;
             if(!(first instanceof Mob mob)||!Provision.arrived(world,mob,at)){change(o,ROUTE,at);return;}

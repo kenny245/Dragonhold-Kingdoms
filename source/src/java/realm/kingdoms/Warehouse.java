@@ -308,22 +308,22 @@ final class Warehouse {
         }
         return changed;
     }
-    /** Consolidate just enough unreserved stock from sibling unlocked bays into
-     * dest so an authorized construction order can bind and collect cleanly. */
+    /** Move an order's own allocation and any free stock into its new bay.
+     * Validate every item before moving any, then bind the existing ticket. */
     boolean gather(Stores owner,Bay dest,String ticket,java.util.function.LongPredicate locked){
         int[] need=owner.reservedBatch(ticket);
         if(need==null||owner.blocked(ticket)||dest==null||dest.closed()||locked.test(dest.at)||!bays.contains(dest))return false;
-        if(owner.canCollect(ticket,dest))return false;
+        if(owner.heldSource(ticket,locked)||owner.canCollect(ticket,dest))return false;
         var main=primary();
         int[] miss=new int[3];
         for(int item=BREAD;item<=ROCK;item++){
-            int req=need[item-1]+owner.bound(dest.at,item);
+            int req=need[item-1]+owner.bound(dest.at,item,ticket);
             if(req>capacity(item))return false;
             int deficit=req-at(owner,dest,item);
             if(deficit<=0)continue;
             int pullable=0;
             for(var b:bays)if(b!=dest&&!b.closed()&&!locked.test(b.at))
-                pullable+=Math.max(0,at(owner,b,item)-owner.bound(b.at,item));
+                pullable+=Math.max(0,at(owner,b,item)-owner.bound(b.at,item,ticket));
             if(pullable<deficit)return false;
             miss[item-1]=deficit;
         }
@@ -333,22 +333,22 @@ final class Warehouse {
             if(deficit<=0)continue;
             if(dest==main){
                 for(var b:bays)if(b!=main&&!b.closed()&&!locked.test(b.at)&&deficit>0){
-                    int n=Math.min(deficit,Math.max(0,b.bins[item]-owner.bound(b.at,item)));
+                    int n=Math.min(deficit,Math.max(0,b.bins[item]-owner.bound(b.at,item,ticket)));
                     b.bins[item]-=n;deficit-=n;
                 }
             }else{
                 if(main!=null&&!locked.test(main.at)){
-                    int fromMain=Math.min(deficit,Math.max(0,at(owner,main,item)-owner.bound(main.at,item)));
+                    int fromMain=Math.min(deficit,Math.max(0,at(owner,main,item)-owner.bound(main.at,item,ticket)));
                     dest.bins[item]+=fromMain;deficit-=fromMain;
                 }
                 for(var b:bays)if(b!=main&&b!=dest&&!b.closed()&&!locked.test(b.at)&&deficit>0){
-                    int n=Math.min(deficit,Math.max(0,b.bins[item]-owner.bound(b.at,item)));
+                    int n=Math.min(deficit,Math.max(0,b.bins[item]-owner.bound(b.at,item,ticket)));
                     b.bins[item]-=n;dest.bins[item]+=n;deficit-=n;
                 }
             }
             moved=true;
         }
-        return moved;
+        return moved&&owner.bind(ticket,dest);
     }
     /** Route wheat from non-mill bays to mill-adjacent bays and keep mill bays
      * balanced so bakers always have 3 wheat per loaf. Total wheat is conserved. */

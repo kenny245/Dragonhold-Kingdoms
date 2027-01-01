@@ -263,6 +263,28 @@ final class BuildingChecks {
         }
         say("Succession: read-only foreign/rebel orders, immediate PAUSED and DENIED clearance PASS");
     }
+    void sleepingGate(Order job,boolean open){
+        var bed=depot.south(4);var foot=bed.south();
+        s.ok(s.w.isEmptyBlock(bed)&&s.w.isEmptyBlock(foot),"clear bed for gate check");
+        var pillow=Blocks.ORANGE_BED.defaultBlockState();
+        try{
+            s.w.setBlock(foot,pillow,Masonry.FLAGS);
+            s.w.setBlock(bed,pillow.setValue(net.minecraft.world.level.block.BedBlock.PART,
+                net.minecraft.world.level.block.state.properties.BedPart.HEAD),Masonry.FLAGS);
+            long original=job.from;
+            worker.startSleeping(bed);
+            run(80);
+            boolean visible=Provision.gate(s.w,worker,depot)!=null;
+            say("Sleeping gate eye="+worker.getEyeHeight()+" expected="+open+" actual="+visible+
+                " sourceChanged="+(job.from!=original)+" reason="+job.why);
+            s.ok(worker.isSleeping()&&visible==open&&job.from==original&&job.phase==Phase.RESERVED&&
+                job.why==LABOUR&&r.held(3)==6,"sleep cannot redirect a batch or change standing visibility");
+        }finally{
+            if(worker.isSleeping())worker.stopSleeping();
+            s.w.setBlock(bed,Blocks.AIR.defaultBlockState(),Masonry.FLAGS);
+            s.w.setBlock(foot,Blocks.AIR.defaultBlockState(),Masonry.FLAGS);
+        }
+    }
     void coveredReturn(Order o,boolean corridor){
         var lid=depot.above();
         var other=depot.east(8);
@@ -297,11 +319,27 @@ final class BuildingChecks {
                 var next=sign(o.draft());
                 s.ok(next.from==depot.asLong()&&r.held(3)==6,"reserve six at the nearer warehouse");
                 s.w.setBlock(lid,Blocks.STONE.defaultBlockState(),2);
-                run(20);
+                sleepingGate(next,false);
+                arrive(other.north());run(60);
                 s.ok(next.phase==Phase.LOADED&&next.from==other.asLong()&&next.stone==6&&r.held(3)==0&&
                     r.warehouse.at(r,bay,3)==0,"pickup changes depots before collection without a second pledge");
                 s.ok(b.cancel(next)==OK,"return the second batch");run(60);
                 s.ok(next.phase==Phase.CANCELLED&&r.warehouse.at(r,bay,3)==6,"the same six returned once");
+
+                // Leave exactly one order's worth in the original store.
+                s.w.setBlock(lid,Blocks.AIR.defaultBlockState(),2);
+                int away=r.stone-6;
+                s.ok(r.warehouse.take(r,bay,3,6,"empty alternate",false)==6&&
+                    r.issue(0,0,away-6,"hold spare fixture materials")&&r.physical(3)==6,"no free stone");
+                var last=sign(o.draft());
+                s.ok(last.from==depot.asLong()&&r.stone==0&&r.held(3)==6,"last six bound before closure");
+                s.w.setBlock(lid,Blocks.STONE.defaultBlockState(),2);run(60);
+                say("Exact stock reroute "+last.phase+"/"+last.why+" free="+r.stone+" held="+r.held(3)+" cargo="+last.stone);
+                s.ok(last.phase==Phase.LOADED&&last.from==other.asLong()&&last.stone==6&&r.physical(3)==0&&r.valid(),
+                    "last six follow their own order");
+                s.ok(b.cancel(last)==OK,"bring back the last six");run(60);
+                s.ok(last.phase==Phase.CANCELLED&&r.stone==6&&r.held(3)==0&&r.accept(3,away,"restore spare fixture materials")==away,
+                    "all fixture stone restored after one return");
             }
         }finally{
             for(var wall:screens)s.w.setBlock(wall,Blocks.AIR.defaultBlockState(),2);
@@ -337,7 +375,8 @@ final class BuildingChecks {
                     stand.getZ()+.5,0,0);worker.setOnGround(true);
                 s.ok(Provision.arrived(s.w,worker,depot),"visible depot on "+surface);
                 var o=sign(plan(Kind.ROAD,-24,1,0));
-                run(10);
+                if(height==1){sleepingGate(o,true);arrive(stand);run(60);}
+                else run(10);
                 say("Gate on "+surface+" height="+height+" pickup="+o.phase+"/"+o.why);
                 s.ok(o.phase==Phase.LOADED&&o.stone==6&&r.stone==rock-6,"physical collection on "+surface);
                 if(surface==Blocks.DIRT_PATH){successionStatus(o);s.tableTime(s.w.getGameTime()+1);}
@@ -348,6 +387,12 @@ final class BuildingChecks {
             }
             for(var p:old.keySet())s.w.setBlock(p,Blocks.STONE.defaultBlockState(),2);
             s.ok(Provision.gate(s.w,worker,depot)==null,"no access through a solid wall");
+            var draft=plan(Kind.ROAD,-24,1,0);
+            var quote=new BuildingWire.Query(4401,0,BuildingWire.Action.PREVIEW,0,0,0,draft);
+            long revision=r.revision();
+            var refused=b.desk.handle(s.hero,quote);
+            s.ok(refused.result()==DEPOT&&refused.proof()==0&&b.sign(s.hero,draft)==DEPOT&&r.revision()==revision,
+                "a sealed store gives no signing proof and no phantom reservation");
         }finally{
             old.forEach((p,state)->s.w.setBlock(p,state,2));
             arrive(depot.north());
