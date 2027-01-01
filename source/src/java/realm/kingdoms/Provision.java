@@ -420,33 +420,46 @@ public final class Provision {
         return trip>0&&signable(a,p)==trip&&unload(a.f(),a.f().sim.realms[0],a.bay().at,trip,p.getScoreboardName());
     }
 
-    static BlockPos depot(ServerLevel w,int house,BlockPos from){
-        var f=Watch.border(w);
-        if(f==null||house<0||house>=8)return null;
+    private static boolean inRange(double distance,BlockPos origin,BlockPos pos){
+        return distance<=144*144&&Math.abs(pos.getY()-origin.getY())<=24;
+    }
+    static BlockPos depot(ServerLevel w,int house,Works.Draft draft){
         // The preview has no assigned carrier yet. Its caller and a
         // working adult share the same standing eye height.
-        var viewer=f.watch.court.player(f.watch.court.book.ruler);
-        if(viewer==null)return null;
-        var a=closest(f,f.sim.realms[house],from,0,false,at->gate(w,viewer,BlockPos.of(at))==null);
-        return a==null?null:a.pos();
+        return depot(w,house,draft,null,null);
     }
-    static BlockPos depot(ServerLevel w,int house,BlockPos from,String ticket,LivingEntity carrier){
+    static BlockPos depot(ServerLevel w,int house,Works.Draft draft,String ticket,LivingEntity carrier){
         var f=Watch.border(w);
         if(f==null||house<0||house>=8)return null;
         var owner=f.sim.realms[house];
-        if(owner.blocked(ticket)||owner.heldSource(ticket,f.deposits::held))return null;
+        boolean preview=ticket==null;
+        if(preview)carrier=f.watch.court.player(f.watch.court.book.ruler);
+        if(carrier==null||!preview&&(owner.blocked(ticket)||owner.heldSource(ticket,f.deposits::held)))return null;
+        var need=preview?new int[]{0,draft.wood(),draft.stone()}:owner.reservedBatch(ticket);
+        if(need==null)return null;
+        var from=draft.anchor();
         Bay nearest=null,fallback=null;
         double best=Double.POSITIVE_INFINITY,second=Double.POSITIVE_INFINITY;
         for(var bay:owner.warehouse.bays){
             var pos=BlockPos.of(bay.at);
             double distance=pos.distSqr(from);
-            if(distance>=best||bay.closed()||f.deposits.held(bay.at)||!Watch.loaded(w,pos,2)||
+            if(distance>=best||bay.closed()||f.deposits.held(bay.at))continue;
+            // Existing saves may already have an authorized remote pickup.
+            // Keep it eligible, but never create a new out-of-range binding.
+            if(!inRange(distance,from,pos)&&!owner.boundTo(ticket,bay.at))continue;
+            var place=f.watch.court.map.sites.get(bay.site);
+            if(place==null||place.house()!=owner.stewardId()||!Watch.loaded(w,pos,2)||
                 !w.getBlockState(pos).is(Mint.GRANARY.get())||f.watch.court.response.unsafe(pos))continue;
-            boolean stocked=owner.canCollect(ticket,bay);
+            boolean stocked=owner.stocked(bay,need,ticket);
             if(!stocked&&(house!=0||distance>=second))continue;
             if(gate(w,carrier,pos)==null)continue;
             if(stocked){nearest=bay;best=distance;}
             else{fallback=bay;second=distance;}
+        }
+        if(preview){
+            if(nearest!=null)return BlockPos.of(nearest.at);
+            return fallback!=null&&owner.warehouse.canGather(owner,fallback,need,f.deposits::held)?
+                BlockPos.of(fallback.at):null;
         }
         if(nearest!=null){
             if(!owner.bind(ticket,nearest))return null;
@@ -481,7 +494,7 @@ public final class Provision {
                         pos.equals(new BlockPos(-21,71,22)))&&item!=BREAD)continue;
             }
             double distance=pos.distSqr(origin);
-            if(distance>=cost||distance>144*144||Math.abs(pos.getY()-origin.getY())>24||!Watch.loaded(f.world,pos,1))continue;
+            if(distance>=cost||!inRange(distance,origin,pos)||!Watch.loaded(f.world,pos,1))continue;
             if(item!=0&&(needsRoom?owner.warehouse.room(owner,b,item):owner.warehouse.available(owner,b,item))<=0)continue;
             if(!f.world.getBlockState(pos).is(Mint.GRANARY.get())||f.watch.court.response.unsafe(pos))continue;
             var place=f.watch.court.map.sites.get(b.site);

@@ -306,10 +306,26 @@ public final class StoresChecks {
         System.out.println("14 towns and 120 watches: no duplicate transfer receipts, real work and net moves retained");
     }
     private static void reroutePledge(){
+        var frozen=new Expanse.Stores();
+        var sealed=frozen.warehouse.add(0,66L);
+        var open=frozen.warehouse.add(0,67L);
+        check(frozen.warehouse.put(frozen,sealed,3,6,"only stone")==6);
+        frozen.warehouse.protect(frozen,sealed,1);
+        check(frozen.valid()&&frozen.stone==0&&frozen.held(3)==6&&frozen.physical(3)==6&&
+            frozen.warehouse.at(frozen,open,3)==0&&!frozen.reserve("build/42",0,0,6));
+        check(!frozen.warehouse.canGather(frozen,open,new int[]{0,0,6},at->at==sealed.at));
+        var limits=new Expanse.Stores();
+        for(int item=1;item<=3;item++)check(limits.room(item)<=Warehouse.capacity(item));
+        System.out.println("Protected six: free="+frozen.stone+" held="+frozen.held(3)+
+            "; account caps "+limits.room(2)+"/"+limits.room(3)+" fit bays "+Warehouse.capacity(2)+"/"+Warehouse.capacity(3));
         var s=new Expanse.Stores();
         var w=s.warehouse;
         var main=w.add(0,71L);var next=w.add(0,72L);var third=w.add(0,73L);
         check(w.put(s,main,2,12,"timber")==12&&w.put(s,main,3,10,"stone")==10);
+        var expected=new int[]{0,10,8};
+        var untouched=new Gson().toJson(s);
+        check(w.canGather(s,next,expected,n->false)&&!w.canGather(s,next,expected,n->n==main.at));
+        check(!w.canGather(s,next,expected,n->n==next.at)&&new Gson().toJson(s).equals(untouched));
         check(s.reserve("other",0,2,2)&&s.bind("other",main));
         check(s.reserve("move",0,10,8)&&s.bind("move",main)&&s.wood==0&&s.stone==0);
         var gson=new Gson();

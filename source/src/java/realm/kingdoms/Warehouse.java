@@ -308,25 +308,34 @@ final class Warehouse {
         }
         return changed;
     }
-    /** Move an order's own allocation and any free stock into its new bay.
-     * Validate every item before moving any, then bind the existing ticket. */
-    boolean gather(Stores owner,Bay dest,String ticket,java.util.function.LongPredicate locked){
-        int[] need=owner.reservedBatch(ticket);
-        if(need==null||owner.blocked(ticket)||dest==null||dest.closed()||locked.test(dest.at)||!bays.contains(dest))return false;
-        if(owner.heldSource(ticket,locked)||owner.canCollect(ticket,dest))return false;
-        var main=primary();
+    // A quote must be able to check the same sources without reserving,
+    // moving materials or appending a receipt.
+    boolean canGather(Stores owner,Bay dest,int[] need,java.util.function.LongPredicate locked){
+        return shortages(owner,dest,need,null,locked)!=null;
+    }
+    private int[] shortages(Stores owner,Bay dest,int[] need,String ticket,java.util.function.LongPredicate locked){
+        if(need==null||dest==null||dest.closed()||locked.test(dest.at)||!bays.contains(dest))return null;
+        if(ticket!=null&&(owner.blocked(ticket)||owner.heldSource(ticket,locked)))return null;
         int[] miss=new int[3];
         for(int item=BREAD;item<=ROCK;item++){
             int req=need[item-1]+owner.bound(dest.at,item,ticket);
-            if(req>capacity(item))return false;
+            if(req>capacity(item))return null;
             int deficit=req-at(owner,dest,item);
             if(deficit<=0)continue;
             int pullable=0;
             for(var b:bays)if(b!=dest&&!b.closed()&&!locked.test(b.at))
                 pullable+=Math.max(0,at(owner,b,item)-owner.bound(b.at,item,ticket));
-            if(pullable<deficit)return false;
+            if(pullable<deficit)return null;
             miss[item-1]=deficit;
         }
+        return miss;
+    }
+    /** Move an order's own allocation and any free stock into its new bay.
+     * Validate every item before moving any, then bind the existing ticket. */
+    boolean gather(Stores owner,Bay dest,String ticket,java.util.function.LongPredicate locked){
+        var miss=shortages(owner,dest,owner.reservedBatch(ticket),ticket,locked);
+        if(miss==null)return false;
+        var main=primary();
         boolean moved=false;
         for(int item=BREAD;item<=ROCK;item++){
             int deficit=miss[item-1];

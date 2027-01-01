@@ -312,7 +312,7 @@ public final class Works {
         if(WarAlarm.closed(f.watch,area)||f.watch.court.response.sealed(area))return new Check(DANGER,d.anchor());
         if(book.next>1_000_000||book.orders.size()>=256)return new Check(CAPACITY,d.anchor());
         if(realm.wood<d.wood()||realm.stone<d.stone())return new Check(STOCK,d.anchor());
-        if(Provision.depot(world,0,d.anchor())==null)return new Check(DEPOT,d.anchor());
+        if(Provision.depot(world,0,d)==null)return new Check(DEPOT,d.anchor());
         return new Check(candidates(d).size()<d.hands?LABOUR:OK,d.anchor());
     }
     Reason sign(ServerPlayer p,Draft d){return sign(p,d,false);}
@@ -330,7 +330,7 @@ public final class Works {
         var foreman=worker(o.crew.get(0));
         if(foreman==null||!plots.permitted(o.plan().parts.get(0),foreman)){release(o,false);return PROTECTED;}
         if(!realm.reserve(o.ticket(),0,d.wood(),d.stone())){release(o,false);return STOCK;}
-        var depot=Provision.depot(world,0,d.anchor(),o.ticket(),foreman);
+        var depot=Provision.depot(world,0,d,o.ticket(),foreman);
         if(depot==null){realm.release(o.ticket());release(o,false);return DEPOT;}
         o.from=depot.asLong();book.next++;
         if(local)f.manager.commissioned(site,d.kind());
@@ -527,7 +527,7 @@ public final class Works {
         if(o.phase==Phase.RESERVED){
             var check=plots.inspect(d,o);
             if(!check.ok()){change(o,check.reason,check.pos);return;}
-            var at=Provision.depot(world,0,site,o.ticket(),first);
+            var at=Provision.depot(world,0,d,o.ticket(),first);
             if(at==null){missingDepot(o,site);return;}
             o.from=at.asLong();
             if(!arrive(o,first,at))return;

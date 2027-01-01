@@ -241,7 +241,7 @@ final class BuildingDesk {
         var o=selected;var d=o==null?q.draft():o.draft();
         var r=works.realm;
         var depot=allowed&&(o==null||o.from==0)&&!d.kind().town()&&Math.abs((long)d.x())<16_384&&Math.abs((long)d.z())<16_384?
-            Provision.depot(f.world,0,d.anchor()):null;
+            Provision.depot(f.world,0,d):null;
         if(o!=null&&result==OK&&o.why!=OK)problem=BlockPos.of(o.block);
         Reason hold=o==null?OK:o.report(f.world.getGameTime());
         // A readable order can still be outside the ruler's authority.

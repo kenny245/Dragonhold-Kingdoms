@@ -461,11 +461,14 @@ public final class Expanse {
             return true;
         }
         boolean canCollect(String ticket,Warehouse.Bay bay){
-            int[] need=reserved.get(ticket);
-            if(need==null||blocked(ticket)||bay==null||bay.closed()||!warehouse.bays.contains(bay))return false;
+            return !blocked(ticket)&&stocked(bay,reserved.get(ticket),ticket);
+        }
+        boolean stocked(Warehouse.Bay bay,int[] need,String ticket){
+            if(need==null||bay==null||bay.closed()||!warehouse.bays.contains(bay))return false;
             for(int i=1;i<=3;i++)if(need[i-1]+bound(bay.at,i,ticket)>warehouse.at(this,bay,i))return false;
             return true;
         }
+        boolean boundTo(String ticket,long at){return ticket!=null&&Objects.equals(collection.get(ticket),at);}
         boolean heldSource(String ticket,java.util.function.LongPredicate locked){
             var source=collection.get(ticket);
             return source!=null&&locked.test(source);

@@ -363,6 +363,33 @@ final class BuildingChecks {
         }
         int timber=r.wood,rock=r.stone;
         try{
+            // A nearer empty bay is a fallback, not the quoted pickup when
+            // a stocked depot already meets the same accessibility checks.
+            var empty=depot.west(8);
+            s.ok(s.w.isEmptyBlock(empty)&&Provision.register(s.w,0,empty),"near empty store");
+            try{
+                var d=plan(Kind.ROAD,-24,1,0);
+                s.ok(d.anchor().distSqr(empty)<d.anchor().distSqr(depot),"second bay is closer");
+                var query=new BuildingWire.Query(4400,0,BuildingWire.Action.PREVIEW,0,0,0,d);
+                long revision=r.revision();
+                var quote=b.desk.handle(s.hero,query);
+                s.ok(quote.proof()!=0&&r.revision()==revision,"read-only stock quote");
+                var signed=sign(d);
+                say("Pickup preview="+quote.depot()+" bound="+BlockPos.of(signed.from)+" empty="+empty);
+                s.ok(quote.depot().equals(depot)&&signed.from==quote.depot().asLong(),"quote the actual stocked depot");
+                s.ok(b.cancel(signed)==OK&&r.stone==rock,"release once");
+                var source=r.warehouse.primary();
+                var closer=r.warehouse.find(empty.asLong());
+                s.ok(r.warehouse.take(r,source,3,6,"move to near store",false)==6&&
+                    r.warehouse.put(r,closer,3,6,"supply near store")==6,"two stocked stores");
+                var fresh=b.desk.handle(s.hero,query);
+                s.ok(fresh.depot().equals(empty)&&fresh.proof()!=0,"prefer the nearer of two stocked stores");
+                s.ok(r.warehouse.take(r,closer,3,6,"return fixture stock",false)==6&&
+                    r.warehouse.put(r,source,3,6,"restore main store")==6,"restore the same stock");
+            }finally{
+                s.ok(Provision.retire(s.w,0,empty,true),"retire preview depot");
+                s.w.removeBlock(empty,false);
+            }
             for(var surface:List.of(Blocks.DIRT_PATH,Blocks.FARMLAND,Blocks.STONE,Blocks.COBBLESTONE)){
                 int height=surface==Blocks.STONE?-1:surface==Blocks.COBBLESTONE?1:0;
                 for(var p:old.keySet()){
