@@ -5,7 +5,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BlockTags;
-import net.minecraft.util.Mth;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.pathfinder.Path;
@@ -28,7 +27,7 @@ final class Streets {
         {-162,-19},{-120,-25},{112,-17},{137,-17},{-248,124},{-275,95},{-228,156}
     };
     void release(Human h){
-        h.day.centering=0;
+        h.day.centering=0;h.day.handoff=null;
         var who=h.day.spot;
         if(who==null)return;
         var stay=seats.get(who);
@@ -87,6 +86,13 @@ final class Streets {
     void clearStep(Watch w,Human h,Building plan,AABB cell){
         long now=w.world.getGameTime();
         if(!ready(h,now)||!Watch.loaded(w.world,h.blockPosition(),2))return;
+        // A newly hired worker can already be in the footprint. Enter the
+        // assignment before moving, or the next routine change cancels it.
+        switch(h.day.action){
+            case WALK,WORK -> h.day.set(w,h,Temper.Act.BUILD,now);
+            case BUILD,REST,EAT -> {}
+            default -> {return;}
+        }
         var front=plan.origin.rotation().rotate(Direction.SOUTH);
         var nav=h.getNavigation();
         var origin=Provision.standingCell(h);
@@ -95,15 +101,12 @@ final class Streets {
         var here=workPoint(w,h,plan,cell,origin,now);
         if(here!=null&&Provision.moveWithin(w.world,h,here,.76)){
             nav.stop();reserve(h,origin,now);
-            // MoveControl turns at most 90 degrees before moving. Face
-            // into the cell first so a backward step cannot slide sideways.
-            float yaw=(float)Math.toDegrees(Math.atan2(h.getX()-here.x,here.z-h.getZ()));
-            if(Math.abs(Mth.wrapDegrees(yaw-h.getYRot()))>90)
-                h.setYRot(Mth.approachDegrees(h.getYRot(),yaw,90));
-            h.day.centering=8;
+            h.day.handoff=null;h.day.centering=8;
             h.day.stepDirection=0;h.day.routeAt=now+20;return;
         }
-        if(!Watch.loaded(w.world,h.blockPosition(),40))return;
+        // A resting or eating worker can make room in place, without
+        // abandoning a meal or starting a new route.
+        if(h.day.action!=Temper.Act.BUILD||!Watch.loaded(w.world,h.blockPosition(),40))return;
         // One cardinal step, including the one-block dip allowed by the
         // blueprint. Never route through a spectator to reach a free cell.
         var sides=new Direction[]{front,front.getClockWise(),front.getCounterClockWise(),front.getOpposite()};
@@ -126,11 +129,16 @@ final class Streets {
             }
         }
     }
-    // MoveControl consumes a request in one tick. Finish only the reserved
+    // MoveControl consumes a request in one tick. Finish only the remaining
     // fraction of a cell, with a fresh sweep each tick and no path request.
     boolean finishStep(Watch w,Human h,long now){
+        if(h.day.coarse||!h.getNavigation().isDone())return false;
+        var depot=h.day.handoff;
+        if(depot!=null)return h.day.action==Temper.Act.BUILD&&h.person.assigned==depot.asLong()&&
+            !Provision.arrived(w.world,h,depot)&&Provision.center(w.world,h,depot);
+        if(h.day.action!=Temper.Act.BUILD&&h.day.action!=Temper.Act.REST&&h.day.action!=Temper.Act.EAT)return false;
         var at=h.day.spot;
-        if(at==null||h.day.coarse||!h.getNavigation().isDone()||!at.equals(Provision.standingCell(h)))return false;
+        if(at==null||!at.equals(Provision.standingCell(h)))return false;
         var point=workStand(w,h,at,now);
         return point!=null&&point.distanceToSqr(h.position())>.14*.14&&Provision.moveWithin(w.world,h,point,.76);
     }
@@ -246,7 +254,9 @@ final class Streets {
             }
             trip.pendingExit=false;
         }
-        if(depot&&Provision.center(w.world,h,aim))return true;
+        if(depot&&Provision.center(w.world,h,aim)){
+            h.day.handoff=aim;h.day.centering=8;return true;
+        }
         // Skip stand enumeration on a saturated tick. A depot request
         // is charged only when Provision actually calls the pathfinder.
         if(!(depot?available(now):permit(now)))return false;

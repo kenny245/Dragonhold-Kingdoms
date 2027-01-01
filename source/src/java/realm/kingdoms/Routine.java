@@ -15,7 +15,7 @@ import static realm.kingdoms.Temper.Act.*;
  * an interruption, but an old path or a seat reservation never does. */
 final class Routine {
     Temper.Act action=WALK, interrupted=WALK;
-    BlockPos spot, danger, inn;
+    BlockPos spot, danger, inn, handoff;
     HaulPath haul;
     int trip, eating, stepDirection, centering;
     long next, began, routeAt, safeAfter, askAfter, visitUntil, sleepAfter;
@@ -252,9 +252,13 @@ final class Routine {
     void step(Watch w,Human h,long now){
         if(w.frontier!=null&&w.frontier.alarms.shelter(h,now))return;
         if(centering>0){
-            if(action!=BUILD||h.person.sentUntil<=now||h.isSleeping()||visitor!=null||now<safeAfter||
+            if(h.person.sentUntil<=now||h.isSleeping()||visitor!=null||now<safeAfter||
                 h.person.body.startled||h.getTarget()!=null||!w.streets.finishStep(w,h,now))centering=0;
             else centering--;
+            if(centering==0){
+                handoff=null;
+                if(action!=BUILD)w.streets.release(h);
+            }
         }
         if(now<next)return;
         if(h.resident())h.person.account.role=Harvest.role(h);

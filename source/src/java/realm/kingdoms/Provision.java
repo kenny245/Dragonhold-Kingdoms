@@ -1,6 +1,7 @@
 package realm.kingdoms;
 
 import java.util.*;
+import net.minecraft.util.Mth;
 import net.minecraft.core.*;
 import net.minecraft.server.level.*;
 import net.minecraft.world.entity.*;
@@ -660,6 +661,11 @@ public final class Provision {
         var body=v.getBoundingBox();
         var sweep=body.expandTowards(delta.x,Math.max(0,delta.y),delta.z);
         if(!room(w,v,sweep)||delta.y<0&&!room(w,v,body.move(delta)))return false;
+        // MoveControl turns at most 90 degrees before moving. Turn toward
+        // the checked segment first so the first impulse cannot go sideways.
+        float yaw=(float)Math.toDegrees(Math.atan2(-delta.x,delta.z));
+        if(Math.abs(Mth.wrapDegrees(yaw-v.getYRot()))>90)
+            v.setYRot(Mth.approachDegrees(v.getYRot(),yaw,90));
         v.getMoveControl().setWantedPosition(at.x,at.y,at.z,speed);
         return true;
     }

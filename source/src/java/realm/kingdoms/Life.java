@@ -326,6 +326,7 @@ final class Life {
         var w=Watch.court(e.level()).watch;
         h.person.sentUntil=h.person.assigned=0;h.day.haul=null;
         if(h.day.action==Temper.Act.BUILD)h.day.stop(w,h);
+        else if(h.day.centering>0)w.streets.release(h);
         w.book.setDirty();
     }
     private static void beginWatch(Watch w,Human h){
