@@ -594,10 +594,7 @@ public final class Provision {
         var floor=w.getBlockState(feet.below());
         if(floor.is(Mint.GRANARY.get()))return null;
         boolean low=floor.is(Blocks.FARMLAND)||floor.is(Blocks.DIRT_PATH);
-        if(low){
-            if(!w.getBlockState(feet).getCollisionShape(w,feet).isEmpty()||
-                !w.getBlockState(feet.above()).getCollisionShape(w,feet.above()).isEmpty())return null;
-        }else if(!Watch.clear(w,feet))return null;
+        if(!(low?Watch.clearSpace(w,feet):Watch.clear(w,feet)))return null;
         var at=Vec3.atBottomCenterOf(feet).add(0,low?-.0625:0,0);
         // The farthest level approach is two cells away, with the target
         // centre half a block plus one sixteenth above a path or field.
@@ -611,10 +608,17 @@ public final class Provision {
         if(target.distSqr(feet)>5||Math.abs(feet.getY()-target.getY())>1||!Watch.loaded(w,target,3))return false;
         var at=stand(w,v,target,feet);
         if(at==null||at.distanceToSqr(v.position())<1.0E-6)return false;
-        var sweep=v.getBoundingBox().expandTowards(at.subtract(v.position()));
-        if(!w.noCollision(v,sweep)||!w.isUnobstructed(v,net.minecraft.world.phys.shapes.Shapes.create(sweep)))return false;
+        // A full block may still support the trailing edge over a path.
+        // Keep that edge at its current height until it clears the lip.
+        var delta=at.subtract(v.position());
+        var body=v.getBoundingBox();
+        var sweep=body.expandTowards(delta.x,Math.max(0,delta.y),delta.z);
+        if(!room(w,v,sweep)||delta.y<0&&!room(w,v,body.move(delta)))return false;
         v.getMoveControl().setWantedPosition(at.x,at.y,at.z,.85);
         return true;
+    }
+    private static boolean room(ServerLevel w,Mob v,AABB box){
+        return w.noCollision(v,box)&&w.isUnobstructed(v,net.minecraft.world.phys.shapes.Shapes.create(box));
     }
     // Builders inspect the same visible stands before accepting a partial path.
     static Path approach(ServerLevel w,Mob v,BlockPos target,Streets budget){

@@ -286,8 +286,12 @@ final class Life {
     static boolean assign(LivingEntity e,BlockPos at,int ticks){
         return dispatch(e,at,ticks,false);
     }
-    static void standBy(Human carrier,int ticks){
-        dispatch(carrier,carrier.blockPosition(),ticks,true);
+    static void keepCargo(Human carrier,int ticks,boolean paused){
+        var who=carrier.person;
+        // A delayed work slice should not turn a live delivery into a
+        // stop order. Only a pause or a lapsed assignment needs a hold.
+        var at=paused||who.sentUntil<=carrier.level().getGameTime()?carrier.blockPosition():BlockPos.of(who.assigned);
+        dispatch(carrier,at,ticks,true);
     }
     private static boolean dispatch(LivingEntity e,BlockPos at,int ticks,boolean waiting){
         if(ticks<=0)return false;
@@ -301,11 +305,11 @@ final class Life {
         if(!waiting&&WarAlarm.closed(w,who.site))return false;
         if(who.sentUntil<=e.level().getGameTime()||who.assigned!=at.asLong())Provision.abandon(w.frontier,h);
         if(who.assigned!=at.asLong()){
-            // A paused batch keeps its owner without interrupting a meal,
-            // sleep or a retreat that took precedence over construction.
-            if(!waiting||!h.isSleeping()&&switch(h.day.action){
+            // Both pause and resume respect an ongoing meal, sleep or retreat.
+            if(!h.isSleeping()&&switch(h.day.action){
                 case BUILD,WORK,WALK -> true;
-                default -> false;
+                case EAT,SLEEP,REST,COVER -> false;
+                default -> !waiting;
             }){
                 h.day.stop(w,h);h.day.next=0;
             }

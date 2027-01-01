@@ -217,6 +217,9 @@ public final class Watch {
     static boolean clear(BlockGetter w,BlockPos p){
         var b=w.getBlockState(p.below());
         if(b.is(BlockTags.LEAVES)||b.is(Blocks.MAGMA_BLOCK)||b.is(Blocks.CACTUS)||!b.isFaceSturdy(w,p.below(),Direction.UP))return false;
+        return clearSpace(w,p);
+    }
+    static boolean clearSpace(BlockGetter w,BlockPos p){
         for(int i=0;i<2;i++){
             var q=p.above(i);var s=w.getBlockState(q);
             if(!s.getFluidState().isEmpty()||!s.getCollisionShape(w,q).isEmpty()||s.is(Blocks.TRIPWIRE)||s.is(BlockTags.FIRE)||

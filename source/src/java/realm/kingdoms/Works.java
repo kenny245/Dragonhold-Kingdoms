@@ -353,7 +353,7 @@ public final class Works {
     // for a site to reload. Leave a healthy, active dispatch alone.
     private void keepCarrier(Order o){
         if(!o.carrying()||o.crew.isEmpty()||!(worker(o.crew.get(0)) instanceof Human h))return;
-        if(o.paused||h.person.sentUntil<=world.getGameTime()+40)Life.standBy(h,140);
+        if(o.paused||h.person.sentUntil<=world.getGameTime()+40)Life.keepCargo(h,140,o.paused);
     }
     Reason pause(Order o,boolean value){
         if(!o.schedulable())return STALE;

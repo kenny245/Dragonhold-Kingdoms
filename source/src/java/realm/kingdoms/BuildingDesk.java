@@ -65,6 +65,10 @@ final class BuildingDesk {
         }
         return OK;
     }
+    private void stamp(ServerPlayer p,Order o){
+        o.seal=Parley.seal(f.watch.court,o.site);
+        o.signer=p.getUUID();
+    }
     private Reason submit(ServerPlayer p,Query q,Order o){
         if(q.action()==Action.DISTRICT){
             DistrictPermit.issue(works,p,q.draft(),q.value());return OK;
@@ -82,10 +86,16 @@ final class BuildingDesk {
             case PAUSE,RESUME->works.pause(o,q.action()==Action.PAUSE);
             case RETIRE->works.retire(o);
             case REMOVE->works.remove(o);
-            case CANCEL->works.cancel(o);
+            case CANCEL->{
+                var result=works.cancel(o);
+                // The current ruler just authorized the return. The old
+                // signer's seal must not block that trip after succession.
+                if(result==OK&&o.phase==Phase.RETURNING)stamp(p,o);
+                yield result;
+            }
             case PRIORITY->{o.priority=q.value();o.revision++;f.changed();yield OK;}
             case ADOPT->{
-                o.seal=Parley.seal(f.watch.court,o.site);o.signer=p.getUUID();o.paused=false;o.revision++;f.changed();yield OK;
+                stamp(p,o);o.paused=false;o.revision++;f.changed();yield OK;
             }
             default->STALE;
         };

@@ -215,6 +215,17 @@ final class BuildingChecks {
         }finally{wire.release();}
         say("BLD-04/UI-08 47-byte draft, no remote grant, stale revision, swapped plan, close, single receipt");
     }
+    void cancelAfterSuccession(Order o){
+        o.signer=new UUID(0,o.id);o.seal^=1;
+        s.ok(!b.authority(o)&&o.wood+o.stone>0,"former seal with remaining cargo");
+        var cancel=new BuildingWire.Query(2200+o.id,0,BuildingWire.Action.CANCEL,o.id,o.site,0,o.draft());
+        var quote=b.desk.handle(s.hero,cancel);
+        s.ok(quote.result()==OK&&quote.proof()!=0,"successor can authorize a refund");
+        var signed=cancel.signed(quote.proof());
+        var result=b.desk.handle(s.hero,signed);
+        s.ok(result.signed()&&o.phase==Phase.RETURNING&&b.authority(o)&&b.desk.handle(s.hero,signed)==result,
+            "one authorized cancellation also permits the return trip");
+    }
     void blockedCrew(){
         var d=new Draft(Kind.GRANARY,X,Y,Z,0,2,100,0);
         int wood=r.wood,stone=r.stone;
@@ -235,7 +246,8 @@ final class BuildingChecks {
             long now=s.w.getGameTime();
             s.ok(o.why==ANIMAL&&o.cursor==0&&o.crew.size()==2&&worker.person.sentUntil>now&&
                 helper.person.sentUntil>now&&helper.person.assigned==spot.asLong(),"both leases survive a blocked first worker");
-            s.ok(b.cancel(o)==OK&&o.crew.equals(List.of(worker.getUUID())),"release assistant only");
+            cancelAfterSuccession(o);
+            s.ok(o.crew.equals(List.of(worker.getUUID())),"release assistant only");
             // An older order could have recruited an assistant on its return.
             o.crew.add(helper.getUUID());
             s.ok(Life.assign(helper,spot,140),"old multi-worker return");
@@ -312,6 +324,15 @@ final class BuildingChecks {
         arrive(depot.north());run(60);
         s.ok(o.phase==Phase.LOADED&&r.physical(2)==32&&o.wood==16,"at depot, no remote construction "+o.phase+"/"+o.why);
         var carrier=worker.getUUID();var stop=worker.position();
+        var target=o.plan().stand;
+        s.ok(Life.assign(worker,target,140),"active carrier heading to site");
+        var route=new HaulPath(s.w,worker.blockPosition(),target);
+        worker.day.haul=route;
+        long due=(s.w.getGameTime()/40+1)*40;
+        s.tableTime(due);worker.person.sentUntil=due+10;
+        b.step(due);
+        s.ok(worker.person.sentUntil>due+40&&worker.person.assigned==target.asLong()&&worker.day.haul==route,
+            "renew live cargo without resetting the active leg");
         s.ok(b.pause(o,true)==OK,"pause dispatch");
         for(int i=0;i<320;i++){
             long now=s.w.getGameTime()+1;s.tableTime(now);s.w.tickNonPassenger(worker);b.step(now);
@@ -329,6 +350,10 @@ final class BuildingChecks {
         s.ok(worker.getNavigation().getPath()==mealPath&&!worker.getNavigation().isDone(),"renewal leaves meal route intact");
         worker.getNavigation().stop();worker.day.eating=3;arrive(depot.north(3));run(40);
         s.ok(worker.day.eating==3&&o.wood==16&&o.stone==8,"renewal does not interrupt a bite or move cargo");
+        s.ok(b.pause(o,false)==OK,"resume while having a meal");
+        run(45);
+        s.ok(worker.day.eating==3&&worker.person.assigned==target.asLong(),"changing the destination preserves an active meal");
+        s.ok(b.pause(o,true)==OK,"rest after the meal");
         var bed=depot.north(5);var foot=bed.south();
         s.ok(s.w.isEmptyBlock(bed)&&s.w.isEmptyBlock(foot),"empty fixture bed space");
         var pillow=Blocks.ORANGE_BED.defaultBlockState();
@@ -622,7 +647,7 @@ final class BuildingChecks {
         var blocked=board.request(s.hero,MilitaryWire.Request.view(7100,false,0,h.getId()));
         s.ok(blocked.draft()&&board.request(s.hero,draftGuard(blocked,h)).result()==Army.State.BUSY&&!h.guard(),
             "military desk also respects a live cargo assignment");
-        s.ok(b.cancel(o)==OK,"recall a just-loaded carrier");
+        cancelAfterSuccession(o);
         run(20);
         s.ok(o.phase==Phase.CANCELLED&&o.crew.isEmpty()&&who.sentUntil==0,"hand back cargo before enlistment");
         page=step(s,page,Act.ENLIST,Reply.ENLIST);
