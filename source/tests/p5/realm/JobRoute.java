@@ -4,8 +4,10 @@ import java.nio.file.*;
 import java.util.*;
 import net.minecraft.core.BlockPos;
 import net.minecraft.nbt.*;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.entity.*;
+import net.minecraft.world.level.pathfinder.WalkNodeEvaluator;
 import net.minecraft.world.level.storage.ServerLevelData;
 import static realm.kingdoms.ForgeCheck.*;
 
@@ -32,7 +34,11 @@ final class JobRoute {
         var f=t.f;int home=f.sim.capital(0);var r=f.sim.realms[0];
         ok(who.site==home&&start.distSqr(d.anchor())<170*170&&from.distSqr(d.anchor())<=144*144,"district bounds");
         t.warm(d.anchor(),151);
-        ok(w.getBlockState(from).is(Mint.GRANARY.get())&&Watch.clear(w,start),"preserved depot and worker floor "+start);
+        var floor=w.getBlockState(start.below());
+        boolean rail=floor.is(BlockTags.FENCES)||floor.is(BlockTags.WALLS);
+        double y=WalkNodeEvaluator.getFloorLevel(w,start);
+        ok(w.getBlockState(from).is(Mint.GRANARY.get())&&
+            (Watch.clear(w,start)||rail&&y==start.getY()+.5),"preserved depot and worker floor "+start);
         r.warehouse.add(home,from.asLong());
         var guest=d.anchor().south(6);
         t.king.moveTo(guest.getX()+.5,guest.getY(),guest.getZ()+.5,0,0);
@@ -43,25 +49,36 @@ final class JobRoute {
         var at=new ChunkPos(d.anchor());
         for(int x=at.x-10;x<=at.x+10;x++)for(int z=at.z-10;z<=at.z+10;z++)em.updateChunkStatus(new ChunkPos(x,z),Visibility.TICKING);
         var h=Human.create(w);
-        h.setUUID(who.id);h.moveTo(start.getX()+.5,start.getY(),start.getZ()+.5,0,0);
+        h.setUUID(who.id);h.moveTo(start.getX()+.5,y,start.getZ()+.5,0,0);
+        ok(w.noCollision(h),"worker fits the saved floor");
         ok(w.addFreshEntity(h),"new isolated carrier");
         var citizen=t.watch.book.people.register(h.getUUID(),"fixture/worker",home,w.getGameTime());
         ok(citizen!=null&&Life.join(t.watch,h),"worker assignment");
         h.setOnGround(true);
         var works=f.buildings;var check=works.validate(t.king,d);
+        if(rail){
+            var point=new HaulPath(w,start,from).descent(t.watch,start,32);
+            ok(point!=null&&point.getY()>=start.getY()-1,"short search: first reach the stair landing");
+            var leg=h.getNavigation().createPath(point,0,32);
+            ok(leg!=null&&leg.canReach()&&leg.getNodeCount()>1,"real short path to the stair landing");
+            h.getNavigation().stop();
+        }
         int wood=r.wood,stone=r.stone;
         ok(check.ok()&&works.sign(t.king,d)==Works.Reason.OK,"real permission "+check);
         var o=works.book.orders.get(0);
         int loaded=w.getChunkSource().getLoadedChunksCount();
         int requests=t.watch.streets.paths;
-        int pickup=0,arrival=0;boolean fetching=false,delivery=false;
+        int pickup=0,arrival=0;boolean fetching=false,delivery=false,recorded=false;
         long[] times=new long[7200];
         long maximum=0;int peak=0,count=0;
         for(int tick=1;tick<=times.length;tick++){
             var data=(ServerLevelData)w.getLevelData();long now=w.getGameTime()+1;
             data.setGameTime(now);t.clock.setInt(w.getServer(),(int)now);
             long then=System.nanoTime();
+            var previous=h.position();
             w.tickNonPassenger(h);works.step(now);
+            ok(h.position().distanceToSqr(previous)<4,"no teleport to the basement or depot");
+            if(o.active())ok(o.crew.size()==1&&o.crew.get(0).equals(who.id),"original worker retained");
             long duration=System.nanoTime()-then;
             times[count++]=duration;
             if(duration>maximum){maximum=duration;peak=tick;}
@@ -70,14 +87,24 @@ final class JobRoute {
             if(o.report(now)==Works.Reason.FETCHING||o.report(now)==Works.Reason.IN_TRANSIT)
                 ok(!o.blocked(now)&&o.blocked(now+80),"motion must expire without another observed step");
             if(o.phase==Works.Phase.LOADED&&pickup==0){
-                pickup=tick;ok(Provision.arrived(w,h,from),"physical pickup");
+                pickup=tick;ok(Provision.arrived(w,h,from)&&o.wood==d.wood()&&o.stone==d.stone(),"physical pickup");
             }
             if(o.phase==Works.Phase.WORKING&&arrival==0){
                 arrival=tick;ok(o.plan().stand.distToCenterSqr(h.position())<=10,"reached site");
             }
+            if(rail&&arrival!=0&&guest.equals(o.plan().stand))
+                ok(!h.getBoundingBox().inflate(.2,0,.2).intersects(t.king.getBoundingBox()),"no push through the visitor");
+            if(o.why==Works.Reason.ANIMAL&&!recorded){
+                var part=o.plan().parts.get(o.cursor);
+                info("pending cell="+part.pos()+" step="+part.state()+" worker="+h.position()+
+                    " stand="+o.plan().stand+" guest="+t.king.position()+" overlapping="+
+                    w.getEntities(h,new net.minecraft.world.phys.AABB(o.plan().stand)).stream()
+                        .map(v->v.getType().toShortString()).toList());
+                recorded=true;
+            }
             if(tick%250==0||tick==1||tick==pickup||tick==arrival){
                 var path=h.getNavigation().getPath();
-                info("journey "+tick+" "+o.phase+"/"+o.why+" pos="+h.blockPosition()+" "+h.day.action+
+                info("journey "+tick+" "+o.phase+"/"+o.why+" pos="+h.position()+" "+h.day.action+
                     " coarse="+h.day.coarse+" path="+(path==null?"none":path.getEndNode()+" done="+path.isDone()));
             }
             if(o.phase==Works.Phase.OPEN)break;

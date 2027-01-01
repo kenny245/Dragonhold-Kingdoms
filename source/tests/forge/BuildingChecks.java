@@ -298,6 +298,26 @@ final class BuildingChecks {
         }
         say("Step occupancy "+stair+" worker="+worker.position()+" after walking "+o.why+" cursor="+o.cursor);
         s.ok(o.cursor>27&&s.w.getBlockState(stair).is(Blocks.COBBLESTONE_STAIRS),"worker vacates own stair");
+        for(int i=0;i<10&&o.cursor<30;i++)run(5);
+        var center=o.plan().parts.get(30).pos();var stand=o.plan().stand;
+        s.ok(o.cursor==30&&center.equals(stand.north()),"reach central step");
+        var spectator=EntityType.COW.create(s.w);
+        spectator.moveTo(stand.getX()+.5,stand.getY(),stand.getZ()+.5,0,0);
+        var stationary=spectator.position();
+        worker.getNavigation().stop();worker.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
+        arrive(center);
+        s.ok(s.w.addFreshEntity(spectator),"occupied work stand");
+        run(15);
+        s.ok(o.why==ANIMAL&&o.cursor==30&&s.w.isEmptyBlock(center),"keep the central step clear");
+        for(int i=0;i<240&&o.cursor<34;i++){
+            long now=s.w.getGameTime()+1;s.tableTime(now);s.w.tickNonPassenger(worker);b.step(now);
+            s.ok(!worker.getBoundingBox().inflate(.2,0,.2).intersects(spectator.getBoundingBox()),
+                "the approach must not push the bystander");
+        }
+        s.ok(o.cursor>=34&&s.w.getBlockState(center).is(Blocks.COBBLESTONE_STAIRS)&&
+            spectator.isAlive()&&spectator.position().equals(stationary)&&worker.person.assigned==stand.asLong()&&
+            !stand.equals(worker.day.spot),"worker sidesteps an occupied stand without reassigning the job");
+        spectator.discard();
     }
     void controlledArrival(Order o){
         var at=o.plan().stand;
@@ -580,6 +600,33 @@ final class BuildingChecks {
         s.ok(!point.equals(end)&&point.getY()==Y+31&&s.w.getBlockState(point.below()).is(Blocks.STONE)&&
             s.w.getChunkSource().getLoadedChunksCount()<=before,"loaded dry waypoint uses local ground "+point);
     }
+    void stairHints(){
+        var old=s.watch.chart.sites;
+        int chunks=s.w.getChunkSource().getLoadedChunksCount();
+        var city=new Site(5,0,0,0,0,1,1,true);
+        var marker=CityPlan.of(city).points.stream().filter(p->p.kind().equals("door")&&p.phase()==0)
+            .findFirst().orElseThrow();
+        var door=new BlockPos(X,Y+14,Z);
+        var offset=door.subtract(marker.feet(city));
+        var lot=new Site(5,0,offset.getX(),offset.getY(),offset.getZ(),1,1,true);
+        s.watch.chart.sites=List.of(lot);
+        try{
+            var landing=door.above(6).north(5);var start=landing.east(6);var depot=door.east(56);
+            var stone=Blocks.STONE.defaultBlockState();
+            var stair=Blocks.OAK_STAIRS.defaultBlockState();
+            s.w.setBlock(door.below(),stone,2);s.w.setBlock(landing.below(),stone,2);
+            s.w.setBlock(landing.south().below(),stair,2);
+            s.ok(door.equals(new HaulPath(s.w,start,depot).descent(s.watch,start,32)),"an isolated stair is not a flight");
+            s.w.setBlock(landing.south(2).below(2),stair,2);
+            var trip=new HaulPath(s.w,start,depot);
+            s.ok(door.equals(trip.descent(s.watch,start,64))&&landing.equals(trip.descent(s.watch,start,32))&&
+                door.equals(trip.descent(s.watch,landing,32)),"shorter view uses the landing, then the street");
+            s.ok(trip.descent(s.watch,door,32)==null,"no detour from street level");
+            s.w.setBlock(door,stone,2);
+            s.ok(trip.descent(s.watch,start,64)==null&&s.w.getChunkSource().getLoadedChunksCount()<=chunks,
+                "a newly blocked exit is not a shortcut and the survey loads no terrain");
+        }finally{s.watch.chart.sites=old;}
+    }
     void earlyDeath(){
         var h=worker;
         s.ok(Life.managed(h),"resident before loss of tracking");
@@ -599,7 +646,7 @@ final class BuildingChecks {
         var n=Register.read(tag);s.ok(n.orders.size()==x.b.book.orders.size(),"retained orders");
         var raw=tag.getByteArray("Construction");raw[0]=0;tag.putByteArray("Construction",raw);
         try{Register.read(tag);throw new AssertionError("damaged projects accepted");}catch(RuntimeException expected){}
-        x.waypoints();x.earlyDeath();
+        x.waypoints();x.stairHints();x.earlyDeath();
         say("P5 crownWorks PASS checks="+s.checks);
     }
 }

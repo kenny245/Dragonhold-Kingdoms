@@ -524,7 +524,7 @@ public final class Works {
                         for(var member:o.crew)if(worker(member) instanceof Human h&&
                             h.getBoundingBox().intersects(cell)&&h.person.assigned==plan.stand.asLong()&&
                             h.getNavigation().isDone()&&!h.isSleeping())
-                            f.watch.streets.walk(f.watch,h,plan.stand,.76,0);
+                            f.watch.streets.clearStep(f.watch,h,plan,cell);
                     }
                     change(o,why,part.pos());return;
                 }

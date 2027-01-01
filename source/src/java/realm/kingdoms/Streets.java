@@ -2,9 +2,14 @@ package realm.kingdoms;
 
 import java.util.*;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.pathfinder.Path;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.shapes.Shapes;
 
 /** Local destinations for people who are actually present. No chunk tickets.
  * Only one visitor claims a standing place. Path requests are staggered. */
@@ -47,6 +52,27 @@ final class Streets {
             h.day.routeAt=now;walk(w,h,next,.8,0);break;
         }
     }
+    // The usual stand can be occupied by a spectator. Walk the builder
+    // clear of the next block without changing the job or pushing the visitor.
+    void clearStep(Watch w,Human h,Building plan,AABB cell){
+        long now=w.world.getGameTime();
+        if(h.day.coarse||now<h.day.routeAt)return;
+        var front=plan.origin.rotation().rotate(Direction.SOUTH);
+        // One cardinal step at a time. A path to a free neighbouring
+        // stand can otherwise route straight through the occupied one.
+        for(var dir:new Direction[]{front,front.getClockWise(),front.getCounterClockWise()}){
+            var at=h.blockPosition().relative(dir);
+            if(at.distSqr(plan.stand)>4||!floor(w.world,at)||!free(h,at,now)||w.court.response.unsafe(at))continue;
+            var box=h.getBoundingBox().move(at.getX()+.5-h.getX(),at.getY()-h.getY(),at.getZ()+.5-h.getZ());
+            // Include vanilla's horizontal push radius, even if the two
+            // collision boxes at rest would just miss each other.
+            if(box.intersects(cell)||!w.world.noCollision(h,box)||
+                !w.world.isUnobstructed(h,Shapes.create(box.inflate(.2,0,.2))))continue;
+            // A finished identical path is otherwise reused as already done.
+            h.getNavigation().stop();
+            walk(w,h,at,.76,0);return;
+        }
+    }
     private boolean permit(long now){
         if(now!=tick){
             routes=0;tick=now;
@@ -72,7 +98,7 @@ final class Streets {
             double d=person.distanceToSqr(x,y,z);
             if(d>=distance||d<.01||!floor(world,to)||!world.getWorldBorder().isWithinBounds(to))continue;
             var box=person.getBoundingBox().move(x-person.getX(),y-person.getY(),z-person.getZ());
-            if(!world.noCollision(person,box)||!world.isUnobstructed(person,net.minecraft.world.phys.shapes.Shapes.create(box)))continue;
+            if(!world.noCollision(person,box)||!world.isUnobstructed(person,Shapes.create(box)))continue;
             best=to;distance=d;
         }
         if(best==null)return false;
@@ -110,6 +136,25 @@ final class Streets {
         }
         return null;
     }
+    private Path haulLeg(Watch w,Human h,BlockPos origin,int reach,long now){
+        var nav=h.getNavigation();var trip=h.day.haul;
+        int range=Watch.loaded(w.world,origin,72)?64:32;
+        var path=nav.createPath(trip.next(origin),reach,range);
+        if(path!=null&&path.canReach())return path;
+        var end=path==null||path.getEndNode()==null?null:path.getEndNode().asBlockPos();
+        if(end==null||end.getY()>=origin.getY()){
+            var exit=trip.descent(w,origin,range);
+            if(exit!=null&&free(h,exit,now)&&!w.court.response.unsafe(exit)&&permit(now)){
+                var leg=nav.createPath(exit,0,range);
+                if(leg!=null&&leg.canReach()&&leg.getNodeCount()>1)return leg;
+            }
+        }
+        // A partial leg can be useful, but three nodes can also double
+        // back to the same fence post at a different height.
+        if(end==null||end.atY(origin.getY()).equals(origin))return null;
+        var support=w.world.getBlockState(end.below());
+        return support.is(BlockTags.FENCES)||support.is(BlockTags.WALLS)?null:path;
+    }
     /** Search only loaded feet next to a desk, bed, or public destination.
      * A failed route returns control to the next decision, never teleports. */
     boolean walk(Watch w,Human h,BlockPos aim,double speed,int reach){
@@ -126,16 +171,13 @@ final class Streets {
             // Give the vanilla navigator the real destination. A straight
             // 21-block projection from an upstairs room can end in mid-air.
             // Its bounded search may return a partial, walkable leg.
-            var nav=h.getNavigation();
-            int range=Watch.loaded(w.world,origin,72)?64:32;
             if(h.day.haul==null||!h.day.haul.destination.equals(aim))h.day.haul=new HaulPath(w.world,origin,aim);
-            var target=h.day.haul.next(origin);
-            var path=nav.createPath(target,reach,range);
+            var path=haulLeg(w,h,origin,reach,now);
             if(path==null||path.getNodeCount()<2||path.getEndNode()==null){
                 h.day.haul.skip();return false;
             }
             var landing=path.getEndNode().asBlockPos();
-            if(!free(h,landing,now)||w.court.response.unsafe(landing)||!nav.moveTo(path,speed))return false;
+            if(!free(h,landing,now)||w.court.response.unsafe(landing)||!h.getNavigation().moveTo(path,speed))return false;
             return reserve(h,landing,now);
         }
         if(distance>23)aim=BlockPos.containing(origin.getX()+(aim.getX()-origin.getX())*21/distance,

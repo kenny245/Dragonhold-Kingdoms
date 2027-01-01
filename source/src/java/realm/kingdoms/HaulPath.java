@@ -4,15 +4,62 @@ import java.util.*;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.block.StairBlock;
+import net.minecraft.world.level.block.state.properties.Half;
 import net.minecraft.world.level.levelgen.Heightmap;
 
-/** Optional shore hints for one active construction trip. A chunk centre
- * and its crossing only suggest direction. Vanilla validates every step. */
+/** Optional street exits and shore hints for one active construction trip.
+ * Vanilla validates every step. */
 final class HaulPath {
     private record Hop(int x,int z,int cost,int estimate,Hop prior){}
     private static final int MAX_CHUNKS=96;
     final BlockPos destination;
     private final Deque<BlockPos> route=new ArrayDeque<>();
+    private BlockPos exit,landing;
+    private boolean surveyed;
+
+    // An upstairs partial path can finish on a balcony directly above a
+    // perfectly usable street. The shore hints below cannot distinguish floors.
+    BlockPos descent(Watch w,BlockPos feet,int range){
+        if(feet.getY()-destination.getY()<3)return null;
+        if(!surveyed){
+            surveyed=true;
+            var site=w.chart.nearest(feet.getX(),feet.getZ());
+            if(site==null||!site.districts()||site.d2(feet.getX(),feet.getZ())>2L*site.envelope()*site.envelope())return null;
+            double best=24*24;
+            for(var p:CityPlan.of(site).points){
+                if(!p.kind().equals("door")||p.phase()!=0)continue;
+                var at=p.feet(site);
+                double distance=at.distSqr(feet);
+                if(distance>=best||feet.getY()-at.getY()<3||!Streets.floor(w.world,at))continue;
+                exit=at;best=distance;
+            }
+        }
+        if(exit==null||feet.getY()-exit.getY()<3||exit.distSqr(feet)>24*24||!Streets.floor(w.world,exit))return null;
+        if(range>32)return exit;
+        if(landing==null)landing=topOfFlight(w.world,feet,exit);
+        if(landing.distSqr(feet)<=4)landing=exit;
+        return landing;
+    }
+    // At the edge of the loaded area the shorter search may stop one
+    // storey above the door. Look once for a two-step run, not a chair.
+    private static BlockPos topOfFlight(ServerLevel w,BlockPos feet,BlockPos door){
+        if(!Watch.loaded(w,door,14))return door;
+        BlockPos best=door;double distance=32*32;
+        var upper=door.atY(feet.getY());
+        for(var p:BlockPos.betweenClosed(upper.offset(-12,-2,-12),upper.offset(12,-1,12))){
+            var stair=w.getBlockState(p);
+            if(!(stair.getBlock() instanceof StairBlock)||stair.getValue(StairBlock.HALF)!=Half.BOTTOM)continue;
+            var up=stair.getValue(StairBlock.FACING);
+            var lower=w.getBlockState(p.relative(up.getOpposite()).below());
+            if(!(lower.getBlock() instanceof StairBlock)||lower.getValue(StairBlock.FACING)!=up||
+                lower.getValue(StairBlock.HALF)!=Half.BOTTOM)continue;
+            var top=p.relative(up).above();
+            double d=top.distSqr(feet);
+            if(d<distance&&Streets.floor(w,top)){best=top;distance=d;}
+        }
+        return best;
+    }
     private static int dryY(ServerLevel w,int x,int z){
         var chunk=w.getChunkSource().getChunkNow(x>>4,z>>4);
         if(chunk==null)return Integer.MIN_VALUE;
