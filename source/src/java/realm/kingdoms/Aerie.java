@@ -3,12 +3,14 @@ package realm.kingdoms;
 import java.nio.charset.StandardCharsets;
 import java.util.UUID;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.util.Mth;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.*;
 import net.minecraft.sounds.*;
 import net.minecraft.world.entity.*;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.*;
 import net.minecraftforge.common.MinecraftForge;
@@ -48,6 +50,14 @@ public final class Aerie {
     }
     public static boolean knight(Entity e){
         return e instanceof Human h&&h.slot<0&&h.getPersistentData().getBoolean(RIDER);
+    }
+    /** Local render offset only. Never sent to the server or used to decide a hit. */
+    public interface Saddle {
+        void dragonhold$mouth(Vec3 offset);
+    }
+    public static boolean ridden(TamableAnimal mount){
+        return mount.getFirstPassenger() instanceof Human rider&&rider.guard()&&
+            rider.getUUID().equals(mount.getOwnerUUID());
     }
     boolean current(LivingEntity body){
         return body instanceof Human h&&h.house()>0&&h.house()<8&&flights[h.house()]!=null&&flights[h.house()].rider==body;
@@ -136,7 +146,12 @@ public final class Aerie {
                 if(pair==null)flights[h]=pair=launch(h,g,enemy,now);
                 if(pair!=null)pair.target=enemy;
             }
-            if(pair!=null)pair.engage(h,g,now);
+            if(pair!=null)try{
+                pair.engage(h,now);
+            }catch(ReflectiveOperationException|LinkageError incompatible){
+                com.mojang.logging.LogUtils.getLogger().warn("Incompatible dragon controls. Aeries suspended.",incompatible);
+                guarded=false;withdraw(h);
+            }
         }
         checkedDay=day;
     }
@@ -177,16 +192,22 @@ public final class Aerie {
         // The military roll is bounded even at a crowded market. Do not scan
         // the whole entity volume or mistake a nearby civilian for an army.
         double best=84*84;
-        LivingEntity target=null;
+        var pair=flights[house];
+        LivingEntity target=null,sheltered=null;
         for(var unit:f.watch.active.values()){
             if(!unit.isAlive()||!unit.isAddedToWorld()||unit.level()!=w||!unit.guard())continue;
             int other=unit.house();
             if(opponent>=0&&opponent!=other||!f.sim.combatants(house,other))continue;
             double d=center.distToCenterSqr(unit.position());
-            if(d<best&&f.watch.nearby(unit.blockPosition(),96)){
-                target=unit;best=d;
-            }
+            boolean locked=pair!=null&&pair.aiming==unit;
+            if(d>=84*84||!locked&&d>=best||!f.watch.nearby(unit.blockPosition(),96))continue;
+            // A closer marcher must not reset a valid wind-up every ten
+            // ticks. A soldier under cover cannot shield a second column.
+            if(locked)return unit;
+            if(pair!=null&&pair.screened==unit){sheltered=unit;continue;}
+            target=unit;best=d;
         }
+        if(target==null&&sheltered!=null)return sheltered;
         if(target==null&&opponent<=0&&f.sim.combatants(house,0))
             for(var p:w.players())if(banner(p)==0&&center.distToCenterSqr(p.position())<best)return p;
         return target;
@@ -224,32 +245,39 @@ public final class Aerie {
         mount.setTame(true);mount.setOwnerUUID(riderId);mount.setNoAi(true);mount.setNoGravity(true);
         mount.setCustomName(Component.translatable("entity.dragonkingdoms.guardian_dragon"));
         mount.moveTo(p.getX()+.5,p.getY(),p.getZ()+.5,0,0);
+        DragonRide ride;
         try{
-            var c=mount.getClass();
-            c.getMethod("growDragon",int.class).invoke(mount,60);
-            c.getMethod("setAgingDisabled",boolean.class).invoke(mount,true);
-            c.getMethod("setHunger",int.class).invoke(mount,100);
-            c.getMethod("setFlying",boolean.class).invoke(mount,true);
+            ride=new DragonRide(mount,g.kind);
         }catch(ReflectiveOperationException|LinkageError incompatible){
             com.mojang.logging.LogUtils.getLogger().warn("Incompatible dragon mount. Aeries suspended.",incompatible);
             mount.discard();guarded=false;return null;
         }
         mount.refreshDimensions();
         mount.setHealth((float)(mount.getMaxHealth()*g.vitality));
+        var flight=new Flight(mount,rider,ride,enemy,now);
         if(!w.noCollision(mount)||!w.addFreshEntity(mount)||!w.addFreshEntity(rider)||
             !rider.startRiding(mount,true)||mount.getControllingPassenger()!=rider){
             rider.discard();mount.discard();return null;
         }
-        return new Flight(mount,rider,now);
+        if(ride.roar!=null)w.playSound(null,p,ride.roar,SoundSource.HOSTILE,1.3f,1);
+        return flight;
     }
 
     private final class Flight {
         final TamableAnimal mount;
         final Human rider;
-        LivingEntity target;
-        long strike,probe;
+        final DragonRide ride;
+        LivingEntity target,aiming,screened;
+        long nextRun,started,probe;
+        float heading,tilt,gaze;
+        Vec3 velocity=Vec3.ZERO;
         int roof;
-        Flight(TamableAnimal mount,Human rider,long now){this.mount=mount;this.rider=rider;strike=now+30;}
+        Flight(TamableAnimal mount,Human rider,DragonRide ride,LivingEntity enemy,long now){
+            this.mount=mount;this.rider=rider;this.ride=ride;
+            target=enemy;heading=bearing();nextRun=now+6;
+            gaze=elevation(target.position().subtract(mount.position()));
+            face(mount,heading);face(rider,heading);
+        }
         boolean intact(){return !mount.isRemoved()&&!rider.isRemoved()&&rider.getVehicle()==mount;}
         double health(LivingEntity unit){
             if(unit.getRemovalReason()==Entity.RemovalReason.KILLED||unit.isDeadOrDying()||
@@ -262,41 +290,88 @@ public final class Aerie {
             g.vitality=drake;g.knight=soldier;g.lost=drake==0||soldier==0;
             f.changed();
         }
-        void engage(int house,Guardian g,long now){
-            if(!target.isAlive()||target.level()!=w||!f.sim.combatants(house,banner(target)))return;
-            double angle=now*.023+house;
-            var orbit=target.position().add(12*Math.cos(angle),15+2*Math.sin(angle*.7),12*Math.sin(angle));
+        private float bearing(){
+            return (float)Math.toDegrees(Math.atan2(mount.getX()-target.getX(),target.getZ()-mount.getZ()));
+        }
+        private float elevation(Vec3 delta){
+            return (float)Math.toDegrees(Math.atan2(-delta.y,Math.max(1,delta.horizontalDistance())));
+        }
+        private boolean fly(int house,long now)throws ReflectiveOperationException{
+            // Bank past the target between runs. Slow down and turn into the
+            // approach before breathing, instead of sliding around it broadside.
+            var delta=target.position().subtract(mount.position());
+            double distance=delta.horizontalDistance();
+            float look=bearing();
+            boolean approach=aiming!=null||now>=nextRun;
+            float bank=approach?0:(float)Mth.clamp((25-distance)*9,0,140);
+            heading=Mth.approachDegrees(heading,look+(house%2==0?bank:-bank),10);
+            double speed=approach?Mth.clamp((distance-11)*.075,0,.45):.48;
+            double radians=Math.toRadians(heading);
+            var forward=new Vec3(-Math.sin(radians),0,Math.cos(radians));
             if(now>=probe){
                 probe=now+8;
-                roof=Math.max(clearance(mount.blockPosition()),clearance(BlockPos.containing(orbit)));
-                if(roof+10>=w.getMaxBuildHeight()){withdraw(house);return;}
+                var ahead=mount.position().add(forward.scale(5));
+                roof=Math.max(clearance(mount.blockPosition()),clearance(BlockPos.containing(ahead)));
             }
-            var delta=orbit.add(0,Math.max(0,roof-orbit.y),0).subtract(mount.position());
-            if(delta.lengthSqr()>64*64){withdraw(house);return;}
-            // With NoAI, vanilla travel does not integrate velocity. Move through
-            // the normal block-collision path and let the saddle follow immediately.
-            var move=mount.getY()+.1<roof?new Vec3(0,Math.min(.52,roof-mount.getY()),0):
-                delta.normalize().scale(Math.min(.52,delta.length()*.15));
+            double altitude=Math.max(roof,target.getY()+(approach?12:18));
+            if(altitude+10>=w.getMaxBuildHeight()||delta.lengthSqr()>64*64)return false;
+            double climb=Mth.clamp((altitude-mount.getY())*.18,-.34,.42);
+            velocity=velocity.lerp(forward.scale(speed).add(0,climb,0),.28);
+            if(mount.getY()+.1<roof)velocity=new Vec3(0,Math.min(.52,roof-mount.getY()),0);
+            if(velocity.lengthSqr()>.52*.52)velocity=velocity.normalize().scale(.52);
+            // NoAI suppresses vanilla travel. Integrate exactly once, keeping
+            // normal collision checks and the native rider attachment.
             mount.setDeltaMovement(Vec3.ZERO);
-            if(w.getWorldBorder().isWithinBounds(mount.getBoundingBox().move(move)))mount.move(MoverType.SELF,move);
-            float yaw=(float)Math.toDegrees(Math.atan2(mount.getX()-target.getX(),target.getZ()-mount.getZ()));
-            mount.setYRot(yaw);mount.setYBodyRot(yaw);mount.setYHeadRot(yaw);
-            rider.setYRot(yaw);rider.setYBodyRot(yaw);rider.setYHeadRot(yaw);
+            if(w.getWorldBorder().isWithinBounds(mount.getBoundingBox().move(velocity)))mount.move(MoverType.SELF,velocity);
+            // IAF copies the controlling passenger's view into the dragon
+            // and separately animates the body pitch. Keep looking at the
+            // enemy on a climb instead of snapping the neck up and down.
+            gaze=Mth.approach(gaze,elevation(delta),3);
+            float pitch=approach?gaze:(float)Math.toDegrees(Math.atan2(-velocity.y,.48));
+            tilt=Mth.approach(tilt,Mth.clamp(pitch,-28,34),2.6f);
+            float neck=Mth.approachDegrees(heading,look,30);
+            face(mount,neck);face(rider,neck);
+            ride.pose(approach&&velocity.horizontalDistance()<.12&&Math.abs(climb)<.16,tilt);
             mount.positionRider(rider);
-            // A ray and direct combat damage replace destructive elemental projectiles.
-            if(now<strike||mount.distanceToSqr(target)>40*40)return;
-            strike=now+50;
-            var from=mount.getEyePosition();var beam=target.getEyePosition().subtract(from);
-            if(!Watch.loaded(w,BlockPos.containing(from.add(beam.scale(.5))),22)||!mount.hasLineOfSight(target))return;
-            var particle=switch(g.kind){
-                case 1->ParticleTypes.FLAME;case 2->ParticleTypes.SNOWFLAKE;default->ParticleTypes.ELECTRIC_SPARK;
-            };
-            for(int i=0;i<14;i++){
-                var point=from.add(beam.scale(i/14.0));
-                w.sendParticles(particle,point.x,point.y,point.z,2,.11,.11,.11,.01);
+            return true;
+        }
+        private void face(LivingEntity body,float neck){
+            body.setYRot(heading);body.setYBodyRot(heading);body.setYHeadRot(neck);body.setXRot(gaze);
+        }
+        private void cease()throws ReflectiveOperationException{
+            if(aiming!=null){ride.end();aiming=null;}
+        }
+        private boolean clear(Vec3 mouth,Vec3 to){
+            return mouth.distanceToSqr(to)<=40*40&&Watch.loaded(w,BlockPos.containing(mouth.lerp(to,.5)),22)&&
+                w.clip(new ClipContext(mouth,to,ClipContext.Block.COLLIDER,ClipContext.Fluid.NONE,mount)).getType()==HitResult.Type.MISS;
+        }
+        void engage(int house,long now)throws ReflectiveOperationException{
+            if(!target.isAlive()||target.level()!=w||w.getEntity(target.getId())!=target||!f.sim.combatants(house,banner(target))){
+                cease();return;
             }
-            w.playSound(null,mount.blockPosition(),SoundEvents.ENDER_DRAGON_SHOOT,SoundSource.HOSTILE,.6f,1.2f);
-            target.hurt(w.damageSources().mobAttack(mount),6);
+            if(aiming!=target||now-started>=32)cease();
+            if(!fly(house,now)){withdraw(house);return;}
+            if(aiming==null&&now<nextRun)return;
+            if(mount.distanceToSqr(target)>40*40){cease();return;}
+            Vec3 mouth=ride.mouth(),to=target.getEyePosition();
+            if(!clear(mouth,to)){
+                // Keep circling for another angle instead of hovering over a
+                // roof forever. Losing sight cannot shorten the attack period.
+                screened=target;cease();nextRun=Math.max(nextRun,now+18);return;
+            }
+            if(aiming==null){
+                screened=null;aiming=target;started=now;nextRun=now+50;
+                ride.begin();
+            }
+            int age=(int)(now-started);
+            if(age<16)return;
+            if(Math.abs(Mth.wrapDegrees(heading-bearing()))>35){cease();return;}
+            if(age==16&&ride.exhale!=null)w.playSound(null,BlockPos.containing(mouth),ride.exhale,SoundSource.HOSTILE,1,1);
+            ride.stream(to,age);
+            if(age==24){
+                rider.swing(InteractionHand.MAIN_HAND,true);
+                target.hurt(ride.damage,6);
+            }
         }
     }
 }

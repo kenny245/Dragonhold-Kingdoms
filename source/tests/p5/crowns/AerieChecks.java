@@ -85,6 +85,77 @@ final class AerieChecks {
         if(raised)f.alarms.sample(key,H,true,SEAT,SEAT,f.world.getGameTime());
         else f.alarms.restored(key);
     }
+    // One isolated sortie per species. Track actual health, not just a
+    // counter in the controller. A truce interrupts the third breath.
+    private static void elements(Frontier f)throws Exception{
+        var w=f.world;var g=f.sim.realms[H].guardian;int original=g.kind;
+        var treaty=f.sim.diplomacy.pair(H,ENEMY);var relation=treaty.relation;
+        for(int kind=1;kind<=3;kind++){
+            g.kind=kind;
+            var guard=Human.create(w);guard.muster(ENEMY,Human.GUARD,125,SEAT,SEAT,true);
+            guard.setNoAi(true);ok(w.addFreshEntity(guard),"exposed guard");f.watch.active.put(guard.slot,guard);
+            alert(f,true);
+            for(int i=0;i<=10&&dragons(w).isEmpty();i++)step(f,1);
+            var mount=dragons(w).get(0);var rider=mount.getControllingPassenger();
+            var breathing=mount.getClass().getMethod("isBreathingFire");
+            String damage=List.of("","dragon_fire","dragon_ice","dragon_lightning").get(kind);
+            var hits=new ArrayList<Integer>();boolean attacking=false,rested=false;
+            for(int tick=1;tick<=140;tick++){
+                if(tick==125)treaty.relation=Diplomacy.Relation.TRUCE;
+                var last=mount.position();float hp=guard.getHealth();
+                w.tickNonPassenger(guard);step(f,1);
+                if(tick<125){
+                    ok(rider.getVehicle()==mount&&mount.isNoAi()&&mount.getTarget()==null&&
+                        last.distanceToSqr(mount.position())<=.521*.521,"one controlled flight step and native saddle");
+                    boolean exhaling=(boolean)breathing.invoke(mount);
+                    if(tick<30&&exhaling)attacking=true;
+                    if(tick>=40&&tick<50&&!exhaling)rested=true;
+                    if(tick==124)ok(exhaling,"third breath before truce");
+                }
+                if(guard.getHealth()<hp){
+                    hits.add(tick);
+                    var source=guard.getLastDamageSource();
+                    ok(source!=null&&source.getEntity()==mount&&source.getMsgId().equals(damage)&&
+                        hp-guard.getHealth()<=6.001,"one native hit from the active dragon: "+source);
+                }
+            }
+            System.out.println("CHECK "+damage+" hit ticks="+hits+" truce=125");
+            ok(attacking&&rested&&hits.equals(List.of(30,80))&&guard.isAlive()&&dragons(w).isEmpty()&&
+                rider.isRemoved()&&parts(w).isEmpty(),"two single hits, no delayed or friendly hit after peace");
+            alert(f,false);guard.discard();f.watch.active.remove(guard.slot);
+            treaty.relation=relation;
+        }
+        g.kind=original;
+    }
+    private static void cover(Frontier f){
+        var w=f.world;
+        var inside=Human.create(w);var outside=Human.create(w);
+        var street=SEAT.west(6);
+        inside.muster(ENEMY,Human.GUARD,125,SEAT,SEAT,true);
+        outside.muster(ENEMY,Human.GUARD,126,street,street,true);
+        var wall=Blocks.OAK_PLANKS.defaultBlockState();
+        var roof=BlockPos.betweenClosed(SEAT.offset(-3,3,-3),SEAT.offset(3,3,3));
+        for(var pos:roof){
+            ok(w.isEmptyBlock(pos),"clear before adding cover");
+            w.setBlock(pos,wall,Masonry.FLAGS);
+        }
+        for(var guard:List.of(inside,outside)){
+            guard.setNoAi(true);ok(w.addFreshEntity(guard),"two attackers");
+            f.watch.active.put(guard.slot,guard);
+        }
+        alert(f,true);step(f,100);
+        ok(inside.getHealth()==inside.getMaxHealth()&&outside.getHealth()<outside.getMaxHealth(),
+            "cover shields only the nearer guard: "+inside.getHealth()+"/"+outside.getHealth());
+        for(var pos:roof){
+            ok(w.getBlockState(pos)==wall,"roof survived the engagement");
+            w.setBlock(pos,Blocks.AIR.defaultBlockState(),Masonry.FLAGS);
+        }
+        alert(f,false);step(f,11);
+        for(var guard:List.of(inside,outside)){
+            guard.discard();f.watch.active.remove(guard.slot);
+        }
+        System.out.println("CHECK roof protected the nearer guard; a second exposed attacker was engaged");
+    }
     private static void pitchedBattle(Frontier f){
         var w=f.world;
         // Separate kingdom, rider and encounter. No capital warning this time.
@@ -187,6 +258,8 @@ final class AerieChecks {
             w.getGameRules().getRule(GameRules.RULE_DOMOBSPAWNING).set(true,w.getServer());
             ok(watch.wildEnabled(),"wartime fixture");
             witness.moveTo(SEAT.getX()+5,65,SEAT.getZ()+3,0,0);w.addNewPlayer(witness);
+            elements(f);
+            cover(f);
             var guard=Human.create(w);guard.muster(ENEMY,Human.GUARD,125,SEAT,SEAT,true);
             guard.setNoAi(true);ok(w.addFreshEntity(guard),"attacker");watch.active.put(guard.slot,guard);
             step(f,11);ok(dragons(w).isEmpty(),"ordinary skirmish cannot deploy");

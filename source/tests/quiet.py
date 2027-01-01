@@ -96,7 +96,7 @@ def launch(ice=False,phase='full',saved=None):
   # Test the exact optional manifest in a server JVM; eye textures are client-only.
   with zipfile.ZipFile(f) as launched:
    optional=json.loads(launched.read('dragonkingdoms.compat.mixins.json'))
-   assert optional['mixins']==['SurfaceSpacing','DragonSeat'] and optional['client']==['DragonEyes']
+   assert optional['mixins']==['SurfaceSpacing','DragonSeat'] and optional['client']==['DragonEyes','DragonJaw']
    assert optional['required'] is False and optional['plugin']=='realm.kingdoms.mixin.CompatMixinPlugin'
  if profile:terrain_mods(profile,mods)
  if ice:

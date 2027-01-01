@@ -252,7 +252,7 @@ def validate(jar):
         if fixtures.intersection(mixins['mixins']) or fixtures.intersection(compat['mixins']):raise ValueError('Test hook in production manifest')
         if set(mixins['mixins'])!={'CourtPrice','LocalGossip','TradeCheck','VillageSites','StreetCover','MilitaryVehicle'}:
             raise ValueError('Missing or misplaced runtime hooks')
-        if (compat['mixins']!=['SurfaceSpacing','DragonSeat'] or compat.get('client')!=['DragonEyes'] or
+        if (compat['mixins']!=['SurfaceSpacing','DragonSeat'] or compat.get('client')!=['DragonEyes','DragonJaw'] or
             compat.get('plugin')!='realm.kingdoms.mixin.CompatMixinPlugin'):
             raise ValueError('Invalid optional compatibility manifest')
         for hook in mixins['mixins']+compat['mixins']+compat['client']:

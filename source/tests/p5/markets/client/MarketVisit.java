@@ -139,10 +139,69 @@ public final class MarketVisit {
     }
     private static int attacking;
     private static volatile int dragon,knight;
+    // Sample the model that actually drew the mount. A disabled Tabula
+    // animator can leave the whole dragon rigid while flightCycle advances.
+    private static final DoubleSummaryStatistics wing=new DoubleSummaryStatistics(),
+        body=new DoubleSummaryStatistics(),jaw=new DoubleSummaryStatistics();
+    private static String model;
+    private static boolean breath,effect,shown;
+    private static int activeFrames;
+    private static double joint(Object mesh,String bone,String field)throws ReflectiveOperationException{
+        var part=mesh.getClass().getMethod("getCube",String.class).invoke(mesh,bone);
+        return part.getClass().getField(field).getFloat(part);
+    }
+    @SubscribeEvent public static void pose(net.minecraftforge.client.event.RenderLivingEvent.Post<?,?> e)
+            throws ReflectiveOperationException{
+        if(!FIELD||!ICE||phase<106||phase>110||e.getEntity().getId()!=dragon)return;
+        Object mesh=e.getRenderer().getModel();
+        model=mesh.getClass().getName();
+        wing.accept(joint(mesh,"armL1","rotateAngleZ"));
+        body.accept(joint(mesh,"BodyUpper","rotationPointY"));
+        jaw.accept(joint(mesh,"Jaw","rotateAngleX"));
+        var entity=e.getEntity();var kind=entity.getClass();
+        if((boolean)kind.getMethod("isBreathingFire").invoke(entity))breath=true;
+        if(kind.getSimpleName().equals("EntityLightningDragon"))
+            effect|=(boolean)kind.getMethod("hasLightningTarget").invoke(entity);
+        else effect|=kind.getField("burnParticleY").getDouble(entity)!=0;
+    }
+    private static Object field(Object obj,Class<?> owner,String name)throws ReflectiveOperationException{
+        var field=owner.getDeclaredField(name);field.setAccessible(true);return field.get(obj);
+    }
+    private static boolean stream()throws ReflectiveOperationException{
+        var drake=MC.level.getEntity(dragon);
+        if(drake.getClass().getSimpleName().equals("EntityLightningDragon")){
+            if(!(boolean)drake.getClass().getMethod("hasLightningTarget").invoke(drake))return false;
+            var renderer=MC.getEntityRenderDispatcher().getRenderer(drake);
+            var base=Class.forName("com.github.alexthe666.iceandfire.client.render.entity.RenderLightningDragon");
+            var arcs=field(renderer,base,"lightningRender");
+            var owners=(Map<?,?>)field(arcs,arcs.getClass(),"boltOwners");
+            for(Object owner:owners.values())if(!((Set<?>)field(owner,owner.getClass(),"bolts")).isEmpty())return true;
+            return false;
+        }
+        var engine=MC.particleEngine;
+        var particles=(Map<?,?>)field(engine,engine.getClass(),"f_107289_");
+        for(var group:particles.values())for(Object particle:(Queue<?>)group){
+            String name=particle.getClass().getSimpleName();
+            if(name.equals("ParticleDragonFlame")||name.equals("ParticleDragonFrost"))return true;
+        }
+        return false;
+    }
+    private static void checkMouth()throws ReflectiveOperationException{
+        var drake=MC.level.getEntity(dragon);
+        var base=Class.forName("com.github.alexthe666.iceandfire.entity.EntityDragonBase");
+        var offset=(net.minecraft.world.phys.Vec3)field(drake,base,"dragonhold$offset");
+        var point=(net.minecraft.world.phys.Vec3)base.getMethod("getHeadPosition").invoke(drake);
+        info("mouth offset="+offset+" native origin="+point);
+        ok(offset!=null&&offset.lengthSqr()>1&&point.distanceToSqr(drake.position().add(offset))<.0001,
+            "the native client effect follows the articulated head");
+    }
+    private static double span(DoubleSummaryStatistics values){return values.getMax()-values.getMin();}
     private static void defendPalace(ServerPlayer p){
         var f=Watch.border(p.serverLevel());var m=f.sim;
         var r=m.realms[1];var guardian=r.guardian;
         ok(guardian!=null&&!guardian.ready()&&!f.alarms.active(3),"early dynasty at peace in the capital");
+        // Select a species only in the fresh private fixture, before rearing.
+        guardian.kind=Integer.getInteger("dk.guardian",guardian.kind);
         // Time-compressed private fixture. Use the production care function,
         // fixed inventory and real flight. Never give a mature dragon directly.
         int before=r.grain,logs=r.wood,age=guardian.age;
@@ -234,6 +293,8 @@ public final class MarketVisit {
             var drake=MC.level.getEntity(dragon);var rider=MC.level.getEntity(knight);
             ok(drake!=null&&rider instanceof Human&&rider.getVehicle()==drake&&drake.getControllingPassenger()==rider,
                 "client sees the mounted rider in the saddle");
+            info("client saddle guard="+((Human)rider).guard()+" NoAI="+((net.minecraft.world.entity.Mob)drake).isNoAi()+
+                " animation disabled="+drake.getClass().getMethod("isAiDisabled").invoke(drake));
             shot("22-dragon-knight");
             MC.options.hideGui=true;
             server(p->{
@@ -254,8 +315,31 @@ public final class MarketVisit {
                 var mount=p.serverLevel().getEntity(dragon);
                 go(p,mount.blockPosition().offset(-10,10,0),-90,38,true);
             });next(109);
-        }else if(phase==109&&ticks>8){
+        }else if(phase==109&&ticks>36){
             shot("24-flight");
+            ok(!breath&&!effect,"no attack through the palace roof");
+            server(p->{
+                var f=Watch.border(p.serverLevel());
+                var enemy=f.watch.active.get(attacking);
+                // Other world generators can rotate this palace even on
+                // Northwind. Use the local approach and its matching view.
+                var city=f.watch.chart.sites.stream().filter(s->s.key()==3).findFirst().orElseThrow();
+                var street=standard.offset(city.dx(0,22),0,city.dz(0,22));
+                ok(!f.world.canSeeSky(enemy.blockPosition())&&f.world.canSeeSky(street)&&
+                    Watch.clear(f.world,street),"covered hall and open street");
+                enemy.moveTo(street.getX()+.5,street.getY(),street.getZ()+.5,0,0);
+                go(p,street.offset(city.dx(32,0),24,city.dz(32,0)),90+city.turn()*90,13,true);
+            });next(110);
+        }else if(phase==110){
+            if(!shown&&breath&&effect&&stream()&&++activeFrames>=7){
+                shot("25-breath");checkMouth();shown=true;
+            }
+            if(ticks<180)return true;
+            info("model="+model+" frames="+wing.getCount()+" wing="+span(wing)+" body="+span(body)+
+                " jaw="+span(jaw)+" breath="+breath+" effect="+effect+" stream="+shown);
+            ok(wing.getCount()>10&&span(wing)>.05&&span(body)>.05&&span(jaw)>.05,"actual wing, body and jaw movement");
+            ok(shown,"native breath and particles or lightning on the open street");
+            ok(MC.level.getEntity(knight).getVehicle()==MC.level.getEntity(dragon),"same saddle after the attack");
             server(p->{
                 var f=Watch.border(p.serverLevel());
                 var enemy=f.watch.active.remove(attacking);ok(enemy!=null,"surviving field unit");enemy.discard();

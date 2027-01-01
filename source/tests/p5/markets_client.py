@@ -68,10 +68,14 @@ def first_pack(starter,desk,snapshot):
 
 def run(delight,lang,tour=False,hmcl=None,founding=False,ice=False,dominion=False,siege=False,
         first=None,seed=None,snapshot=None,radius=32,interrupt=False,place_egg=False,
-        reference=None,measure=False,seat=5,tour_court=False,diagnose=False,steady=False,walk_to=None,remap_keys=False):
+        reference=None,measure=False,seat=5,tour_court=False,diagnose=False,steady=False,walk_to=None,remap_keys=False,
+        wyverns=None,guardian=None):
     original = reference or CACHE/q.JAR
-    if reference and hashlib.sha256(reference.read_bytes()).hexdigest()!='92b0c04472aff1270c9413a743eed1ec768b5126cebad88da06057a5c2ee24b9':
-        raise ValueError('Expected the official 1.5.1 reference JAR')
+    if reference:
+        expected=('dbfd685b2d33aa84034e3bd851ef5c404580d32d6599750a7d6da4fcf574e08e' if siege else
+                  '92b0c04472aff1270c9413a743eed1ec768b5126cebad88da06057a5c2ee24b9')
+        if hashlib.sha256(reference.read_bytes()).hexdigest()!=expected:
+            raise ValueError('Expected official 1.6.0 siege reference' if siege else 'Expected the official 1.5.1 reference JAR')
     home=CACHE/'market-visits';home.mkdir(parents=True,exist_ok=True)
     desk=Path(tempfile.mkdtemp(prefix='pack-' if hmcl else 'delight-' if delight else 'plain-',dir=home)).resolve()
     assert desk.parent==home.resolve()
@@ -104,6 +108,9 @@ def run(delight,lang,tour=False,hmcl=None,founding=False,ice=False,dominion=Fals
         for prefix in ('iceandfire-','citadel-'):
             source,=(INST/'mods').glob(prefix+'*.jar')
             shutil.copyfile(source,mods/source.name)
+        if wyverns:
+            with zipfile.ZipFile(wyverns) as z:assert b'triunewyverns' in z.read('META-INF/mods.toml')
+            shutil.copyfile(wyverns,mods/wyverns.name)
     if delight:
         with zipfile.ZipFile(delight) as z:assert b'farmersdelight' in z.read('META-INF/mods.toml')
         shutil.copyfile(delight,mods/delight.name)
@@ -147,6 +154,7 @@ def run(delight,lang,tour=False,hmcl=None,founding=False,ice=False,dominion=Fals
         if interrupt:args.append('-Ddk.interrupt=true')
         if place_egg:args.append('-Ddk.placeEgg=true')
     if siege:args.append('-Ddk.siege=true')
+    if guardian:args.append('-Ddk.guardian='+str(('fire','ice','lightning').index(guardian)+1))
     if dominion:args.append('-Ddk.dominion=true')
     if founding:args.append('-Ddk.founding=true')
     if ice or hmcl:args.append('-Ddk.ice=true')
@@ -198,13 +206,15 @@ if __name__=='__main__':
     parser.add_argument('--dominion',action='store_true',help='Survey, sign and construct a camp in a new 1.5 world')
     parser.add_argument('--founding',action='store_true',help='Choose Goldgrain, check a replay and reload the new charter')
     parser.add_argument('--ice',action='store_true',help='Include the isolated installation’s Ice and Fire and Citadel')
+    parser.add_argument('--wyverns',type=Path,help='Exercise the optional Triune Wyverns renderer in a siege')
+    parser.add_argument('--guardian',choices=['fire','ice','lightning'],help='Exercise this royal egg in a fresh siege')
     mode.add_argument('--first-pack',type=Path,help='New ruler/first trade, with dependencies from a pinned 1.5.0 or 1.5.1 pack')
     parser.add_argument('--seed',type=int,help='New survival map seed')
     parser.add_argument('--snapshot',type=Path,help='Read-only input. Copy a closed test world to a unique private directory')
     parser.add_argument('--radius',type=int,choices=range(2,33),default=32)
     parser.add_argument('--interrupt',action='store_true',help='Exit after signature, before receipt, and resume')
     parser.add_argument('--place-egg',action='store_true',help='After checking the reload, place a fresh ice egg and verify the owner tip')
-    parser.add_argument('--reference',type=Path,help='Run the same probe against the official 1.5.1 JAR')
+    parser.add_argument('--reference',type=Path,help='Compare against the official 1.5.1 court or 1.6.0 siege JAR')
     parser.add_argument('--measure',action='store_true',help='Record server tick samples for arrival, walking and a stationary court visit')
     parser.add_argument('--seat',type=int,choices=range(8),default=5,help='Country index, zero for the wilderness')
     parser.add_argument('--tour-court',action='store_true',help='Visit the court, civil works and delegation screens')
@@ -213,13 +223,16 @@ if __name__=='__main__':
     parser.add_argument('--walk-to',help='New test world only. Walk a surveyed route x,y,z;x,y,z and point at the last lot')
     parser.add_argument('--remap-keys',action='store_true',help='Exercise the HUD and court after rebinding the three configurable keys in the private instance')
     args=parser.parse_args()
+    royal=args.siege and args.ice and not (args.first_pack or args.hmcl or args.founding or args.dominion or args.tour)
+    if (args.wyverns or args.guardian) and not royal:
+        parser.error('Guardian options require --siege --ice without a pack or other scenario')
     if args.remap_keys and (not args.tour_court or args.reference or args.snapshot):
         parser.error('Rebinding requires a new candidate world and a court tour')
     if args.walk_to and (args.seed is None or args.reference or args.measure or args.tour_court or args.snapshot):
         parser.error('--walk-to requires a separate new world without other tours')
     if args.steady and not args.measure:parser.error('--steady requires --measure')
     if args.diagnose and not args.measure:parser.error('--diagnose requires --measure')
-    if (args.reference or args.measure or args.seat!=5 or args.tour_court) and not args.first_pack:
+    if (args.reference and not royal or args.measure or args.seat!=5 or args.tour_court) and not args.first_pack:
         parser.error('Court and comparison runs require the pinned pack')
     if args.reference and args.tour_court:
         parser.error('Only the new court has these controls')
@@ -230,4 +243,4 @@ if __name__=='__main__':
             parser.error('--first-pack needs either --seed or --snapshot, without other test modes')
     elif args.snapshot or args.seed is not None:
         parser.error('Use --first-pack with --seed or --snapshot')
-    run(args.delight,args.lang,args.tour,args.hmcl,args.founding,args.ice,args.dominion,args.siege,args.first_pack,args.seed,args.snapshot,args.radius,args.interrupt,args.place_egg,args.reference,args.measure,args.seat,args.tour_court,args.diagnose,args.steady,args.walk_to,args.remap_keys)
+    run(args.delight,args.lang,args.tour,args.hmcl,args.founding,args.ice,args.dominion,args.siege,args.first_pack,args.seed,args.snapshot,args.radius,args.interrupt,args.place_egg,args.reference,args.measure,args.seat,args.tour_court,args.diagnose,args.steady,args.walk_to,args.remap_keys,args.wyverns,args.guardian)
