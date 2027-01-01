@@ -368,6 +368,8 @@ final class BuildingChecks {
             var empty=depot.west(8);
             s.ok(s.w.isEmptyBlock(empty)&&Provision.register(s.w,0,empty),"near empty store");
             try{
+                // Start a new visit tick; the district tests used the previous read budget.
+                s.tableTime(s.w.getGameTime()+1);
                 var d=plan(Kind.ROAD,-24,1,0);
                 s.ok(d.anchor().distSqr(empty)<d.anchor().distSqr(depot),"second bay is closer");
                 var query=new BuildingWire.Query(4400,0,BuildingWire.Action.PREVIEW,0,0,0,d);
@@ -384,11 +386,28 @@ final class BuildingChecks {
                     r.warehouse.put(r,closer,3,6,"supply near store")==6,"two stocked stores");
                 var fresh=b.desk.handle(s.hero,query);
                 s.ok(fresh.depot().equals(empty)&&fresh.proof()!=0,"prefer the nearer of two stocked stores");
+                // Split the last six unclaimed stone across both stores.
+                s.ok(r.warehouse.take(r,closer,3,3,"split fixture stone",false)==3&&
+                    r.warehouse.put(r,source,3,3,"split fixture stone")==3&&
+                    r.reserve("other-order",0,0,rock-6)&&r.bind("other-order",source),"three free in each store");
+                var before=BookIO.JSON.toJson(r);
+                var split=b.desk.handle(s.hero,query);
+                s.ok(split.depot().equals(empty)&&split.proof()!=0&&before.equals(BookIO.JSON.toJson(r)),
+                    "a gathering preview moves no goods");
+                var request=BuildingWire.Query.build(query.id(),split.proof(),d,split.impact().conflict());
+                s.tableTime(s.w.getGameTime()+1);
+                var accepted=b.desk.handle(s.hero,request);
+                s.ok(accepted!=null,"confirmation produced a server response");
+                say("Split quote: conflict="+split.impact().conflict()+" result="+accepted.result()+
+                    " other="+r.bound(source.at,3)+" here="+r.warehouse.at(r,closer,3));
+                s.ok(accepted.signed()&&accepted.depot().equals(empty)&&r.warehouse.at(r,closer,3)==6&&
+                    r.bound(source.at,3)==rock-6,"confirmation gathers only this order's six");
+                s.ok(b.cancel(b.book.find(accepted.order()))==OK&&r.release("other-order"),"release split claims");
                 s.ok(r.warehouse.take(r,closer,3,6,"return fixture stock",false)==6&&
                     r.warehouse.put(r,source,3,6,"restore main store")==6,"restore the same stock");
-            }finally{
                 s.ok(Provision.retire(s.w,0,empty,true),"retire preview depot");
-                s.w.removeBlock(empty,false);
+            }finally{
+                if(r.warehouse.find(empty.asLong())==null)s.w.removeBlock(empty,false);
             }
             for(var surface:List.of(Blocks.DIRT_PATH,Blocks.FARMLAND,Blocks.STONE,Blocks.COBBLESTONE)){
                 int height=surface==Blocks.STONE?-1:surface==Blocks.COBBLESTONE?1:0;
@@ -420,6 +439,29 @@ final class BuildingChecks {
             var refused=b.desk.handle(s.hero,quote);
             s.ok(refused.result()==DEPOT&&refused.proof()==0&&b.sign(s.hero,draft)==DEPOT&&r.revision()==revision,
                 "a sealed store gives no signing proof and no phantom reservation");
+            var remote=depot.above(25);
+            var base=remote.below();
+            var step=base.north();
+            s.ok(s.w.isEmptyBlock(remote)&&s.w.isEmptyBlock(base)&&s.w.isEmptyBlock(step),"clear legacy platform");
+            try{
+                s.w.setBlock(base,Blocks.STONE.defaultBlockState(),2);
+                s.w.setBlock(step,Blocks.STONE.defaultBlockState(),2);
+                s.ok(Provision.register(s.w,0,remote)&&Provision.gate(s.w,worker,remote)!=null,"visible legacy shelf");
+                var high=r.warehouse.find(remote.asLong());
+                var main=r.warehouse.primary();
+                s.ok(r.warehouse.take(r,main,3,6,"establish legacy depot",false)==6&&
+                    r.warehouse.put(r,high,3,6,"establish legacy depot")==6,"stock the remote bay");
+                s.ok(Provision.depot(s.w,0,draft)==null,"no new pickup 25 blocks higher");
+                String legacy="build/legacy";
+                s.ok(r.reserve(legacy,0,0,6)&&r.bind(legacy,high)&&
+                    remote.equals(Provision.depot(s.w,0,draft,legacy,worker))&&r.release(legacy),"retain a pre-existing distant pickup");
+                s.ok(r.warehouse.take(r,high,3,6,"restore legacy depot",false)==6&&
+                    r.warehouse.put(r,main,3,6,"restore legacy depot")==6&&Provision.retire(s.w,0,remote,true),
+                    "retire emptied legacy bay");
+                say("Read-only split quote, six reserved in one bay, preserved out-of-range binding PASS");
+            }finally{
+                for(var pos:List.of(remote,base,step))s.w.removeBlock(pos,false);
+            }
         }finally{
             old.forEach((p,state)->s.w.setBlock(p,state,2));
             arrive(depot.north());
@@ -1093,6 +1135,40 @@ final class BuildingChecks {
             s.watch.chart.sites=prior;
         }
     }
+    void pathStep(){
+        var p=new Building(Kind.GRANARY,new BlockPos(X,Y+24,Z),0,false);
+        var at=p.stand.north();
+        var up=p.stand.above();
+        var pit=at.west().below(3);
+        var actor=Human.create(s.w);
+        var nav=actor.getNavigation();
+        var streets=s.watch.streets;
+        var blocks=List.of(at.below(),up.below(),pit);
+        for(var b:blocks)s.ok(s.w.isEmptyBlock(b),"open path test cells");
+        try{
+            s.w.setBlock(at.below(),Blocks.DIRT_PATH.defaultBlockState(),2);
+            s.w.setBlock(up.below(),Blocks.STONE.defaultBlockState(),2);
+            s.w.setBlock(pit,Blocks.STONE.defaultBlockState(),2);
+            actor.moveTo(at.getX()+.5,net.minecraft.world.level.pathfinder.WalkNodeEvaluator.getFloorLevel(s.w,at),at.getZ()+.5,0,0);
+            actor.setOnGround(true);
+            var direct=nav.createPath(up,0,32);
+            s.ok(actor.blockPosition().equals(at.below())&&direct!=null&&direct.canReach()&&direct.getNodeCount()==2,
+                "one directly reachable upper step from a 15/16 road");
+            var cell=new net.minecraft.world.phys.AABB(at);
+            nav.stop();s.tableTime(s.w.getGameTime()+1);
+            streets.clearStep(s.watch,actor,p,cell);
+            say("Path sidestep from "+actor.position()+" expected="+up+" chosen="+actor.day.spot);
+            s.ok(up.equals(actor.day.spot)&&!nav.isDone(),"a road worker can step up one block");
+            streets.release(actor);nav.stop();actor.day.routeAt=0;
+            s.w.setBlock(up.below(),Blocks.AIR.defaultBlockState(),2);
+            int budget=streets.paths;
+            streets.clearStep(s.watch,actor,p,cell);
+            s.ok(streets.paths==budget&&nav.isDone(),"a two-cell drop is not a sidestep");
+        }finally{
+            streets.release(actor);actor.discard();
+            for(var b:blocks)s.w.setBlock(b,Blocks.AIR.defaultBlockState(),2);
+        }
+    }
     void elevatedStreet(){
         var previous=s.watch.chart.sites;
         var city=new Site(5,0,0,0,0,1,1,true);
@@ -1171,7 +1247,7 @@ final class BuildingChecks {
         var n=Register.read(tag);s.ok(n.orders.size()==x.b.book.orders.size(),"retained orders");
         var raw=tag.getByteArray("Construction");raw[0]=0;tag.putByteArray("Construction",raw);
         try{Register.read(tag);throw new AssertionError("damaged projects accepted");}catch(RuntimeException expected){}
-        x.waypoints();x.stairHints();x.neighbouringDoors();x.elevatedStreet();x.earlyDeath();
+        x.waypoints();x.stairHints();x.neighbouringDoors();x.elevatedStreet();x.pathStep();x.earlyDeath();
         say("P5 crownWorks PASS checks="+s.checks);
     }
 }

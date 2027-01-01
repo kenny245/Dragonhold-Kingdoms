@@ -314,6 +314,12 @@ public final class StoresChecks {
         check(frozen.valid()&&frozen.stone==0&&frozen.held(3)==6&&frozen.physical(3)==6&&
             frozen.warehouse.at(frozen,open,3)==0&&!frozen.reserve("build/42",0,0,6));
         check(!frozen.warehouse.canGather(frozen,open,new int[]{0,0,6},at->at==sealed.at));
+        check(!frozen.warehouse.canGather(frozen,open,new int[]{0,0,6},at->false));
+        var old=new Expanse.Stores();
+        var guarded=old.warehouse.add(0,68L);
+        check(old.warehouse.put(old,guarded,3,6,"pledged stone")==6&&old.reserve("keep",0,0,6)&&old.bind("keep",guarded));
+        old.warehouse.protect(old,guarded,2);
+        check(old.release("keep")&&old.stone==0&&old.physical(3)==6&&old.held(3)==6&&old.valid());
         var limits=new Expanse.Stores();
         for(int item=1;item<=3;item++)check(limits.room(item)<=Warehouse.capacity(item));
         System.out.println("Protected six: free="+frozen.stone+" held="+frozen.held(3)+

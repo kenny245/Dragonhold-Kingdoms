@@ -188,6 +188,7 @@ final class StewardChecks {
         for(int x=-2;x<61;x++)for(int z=-4;z<=8;z++)
             t.w.setBlock(center.offset(x,-1,z),Blocks.GRASS_BLOCK.defaultBlockState(),2);
         var d=new Draft(Kind.HOME,work.getX(),work.getY(),work.getZ(),0,1,48,0);
+        ok(t.watch.court.player(t.watch.court.book.ruler)==t.king,"a present ruler asks for a depot");
         ok(b.plots.owner(d)==key&&Provision.depot(t.w,0,d)==null,"direct settlement beyond capital supply range");
         t.w.setBlock(center,Mint.GRANARY.get().defaultBlockState(),2);
         var local=town.local;var bay=local.warehouse.add(key,center.asLong());

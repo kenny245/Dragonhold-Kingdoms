@@ -451,7 +451,7 @@ public final class Provision {
             if(place==null||place.house()!=owner.stewardId()||!Watch.loaded(w,pos,2)||
                 !w.getBlockState(pos).is(Mint.GRANARY.get())||f.watch.court.response.unsafe(pos))continue;
             boolean stocked=owner.stocked(bay,need,ticket);
-            if(!stocked&&(house!=0||distance>=second))continue;
+            if(!stocked&&(nearest!=null||house!=0||distance>=second))continue;
             if(gate(w,carrier,pos)==null)continue;
             if(stocked){nearest=bay;best=distance;}
             else{fallback=bay;second=distance;}
@@ -605,7 +605,7 @@ public final class Provision {
     }
     // Match the grounded WalkNodeEvaluator start. On paths and farmland
     // blockPosition() is the supporting block, one cell below that start.
-    private static BlockPos standingCell(Mob v){
+    static BlockPos standingCell(Mob v){
         return BlockPos.containing(v.getX(),v.getY()+.5,v.getZ());
     }
     private static Vec3 standingPoint(ServerLevel w,BlockPos feet){

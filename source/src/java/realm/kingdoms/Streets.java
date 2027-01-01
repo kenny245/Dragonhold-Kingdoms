@@ -65,17 +65,19 @@ final class Streets {
         if(!ready(h,now)||!Watch.loaded(w.world,h.blockPosition(),40))return;
         var front=plan.origin.rotation().rotate(Direction.SOUTH);
         var nav=h.getNavigation();
+        var origin=Provision.standingCell(h);
         // One cardinal step, including the one-block dip allowed by the
         // blueprint. Never route through a spectator to reach a free cell.
         var sides=new Direction[]{front,front.getClockWise(),front.getCounterClockWise(),front.getOpposite()};
         for(int i=0;i<sides.length;i++){
             int index=(h.day.stepDirection+i)%sides.length;
-            var next=h.blockPosition().relative(sides[index]);
+            var next=origin.relative(sides[index]);
             for(int dy:new int[]{0,-1,1}){
                 var at=next.above(dy);
-                if(plan.stand.distToCenterSqr(at.getX()+.5,at.getY(),at.getZ()+.5)>Works.WORK_REACH_SQR||
-                    !floor(w.world,at)||!free(h,at,now)||w.court.response.unsafe(at))continue;
-                var box=h.getBoundingBox().move(at.getX()+.5-h.getX(),at.getY()-h.getY(),at.getZ()+.5-h.getZ());
+                if(!floor(w.world,at)||!free(h,at,now)||w.court.response.unsafe(at))continue;
+                double y=net.minecraft.world.level.pathfinder.WalkNodeEvaluator.getFloorLevel(w.world,at);
+                if(plan.stand.distToCenterSqr(at.getX()+.5,y,at.getZ()+.5)>Works.WORK_REACH_SQR)continue;
+                var box=h.getBoundingBox().move(at.getX()+.5-h.getX(),y-h.getY(),at.getZ()+.5-h.getZ());
                 if(box.intersects(cell)||!w.world.noCollision(h,box)||
                     !w.world.isUnobstructed(h,Shapes.create(box.inflate(.2,0,.2))))continue;
                 // Even with one request left per slice, do not keep
