@@ -1145,6 +1145,36 @@ final class BuildingChecks {
             var beside=divided.descent(s.watch,start,32);
             say("Dividing wall expected="+twin+" chosen="+beside);
             s.ok(twin.equals(beside),"the other entrance keeps the stair across a wall");
+            // Two wide flights in the first house must not use up both
+            // slots again when probing its neighbour.
+            before.forEach((p,state)->s.w.setBlock(p,state,2));before.clear();
+            var one=start.east(3);var two=one.south(4);
+            for(var at:List.of(door,other,one,one.east(),one.east(2),two,two.east(),c)){
+                for(int i=0;i<=(at.equals(door)||at.equals(other)?0:2);i++){
+                    var p=i==0?at.below():at.south(i).below(i);
+                    before.putIfAbsent(p,s.w.getBlockState(p));
+                    s.w.setBlock(p,(i==0?Blocks.STONE:Blocks.OAK_STAIRS).defaultBlockState(),2);
+                }
+            }
+            var wide=new HaulPath(s.w,start,start.east(60));
+            for(var missed:List.of(one,two,door)){
+                s.ok(missed.equals(wide.descent(s.watch,start,32)),"one attempt per wide flight");
+                wide.triedExit(false);
+            }
+            var chosen=wide.descent(s.watch,start,32);
+            say("Two wide flights: expected="+c+" next="+chosen);
+            s.ok(c.equals(chosen),"the second house keeps a slot for its own stairs");
+            // Divide the first flight. Both sides are now candidates for
+            // the same door, even though their centres are two cells apart.
+            for(var p:List.of(one.east(),one.east().above())){
+                before.putIfAbsent(p,s.w.getBlockState(p));
+                s.w.setBlock(p,Blocks.STONE.defaultBlockState(),2);
+            }
+            var near=start.north(2);
+            var split=new HaulPath(s.w,near,near.east(60));
+            s.ok(one.equals(split.descent(s.watch,near,32)),"nearest flight beside the wall");
+            split.triedExit(false);
+            s.ok(one.east(2).equals(split.descent(s.watch,near,32)),"same entrance keeps both sides of a wall");
         }finally{
             before.forEach((p,state)->s.w.setBlock(p,state,2));
             s.watch.chart.sites=prior;
@@ -1167,6 +1197,12 @@ final class BuildingChecks {
             say("Road doorway at "+h.position()+" chosen="+h.day.spot);
             s.ok(h.day.spot!=null&&h.day.spot.getY()==at.getY()&&!h.getNavigation().isDone(),
                 "leave a flat path doorway at the walking height");
+            var torch=at.above();
+            s.ok(s.w.isEmptyBlock(torch)&&s.w.isEmptyBlock(torch.south()),"space for path decoration");
+            tiles.add(torch);tiles.add(torch.south());
+            s.w.setBlock(torch.south(),Blocks.STONE.defaultBlockState(),2);
+            s.w.setBlock(torch,Blocks.WALL_TORCH.defaultBlockState(),2);
+            s.ok(s.w.getBlockState(torch).is(Blocks.WALL_TORCH)&&Streets.floor(s.w,at),"allow a wall light over a path");
             s.w.setBlock(at.below(),Blocks.OAK_FENCE.defaultBlockState(),2);
             h.moveTo(at.getX()+.5,at.getY()+.5,at.getZ()+.5,0,0);h.setOnGround(true);
             s.ok(at.equals(Streets.streetCell(s.watch,h)),"a tall rail does not shift the upper stair survey");

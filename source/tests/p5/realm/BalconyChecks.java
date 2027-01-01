@@ -299,20 +299,22 @@ final class BalconyChecks {
             for(var pos:plots)w.setBlock(pos,Blocks.AIR.defaultBlockState(),2);
         }
     }
-    private static void pocket(ForgeCheck t,Human h,BlockPos rail)throws Exception{
+    private static void pocket(ForgeCheck t,Human h,BlockPos rail,boolean edge)throws Exception{
         var w=t.w;var streets=t.watch.streets;
-        var plan=new Building(Works.Kind.GRANARY,rail.above(100),0,false);
+        var plan=new Building(Works.Kind.GRANARY,edge?rail.offset(-25,100,-6):rail.above(100),0,false);
         var entry=plan.stand.north();
+        ok(Watch.loaded(w,entry,9)&&Watch.loaded(w,entry,40)!=edge,"shelf at the expected loading margin");
         var cell=new net.minecraft.world.phys.AABB(entry);
         var places=List.of(entry.below(),plan.stand.below());
         for(var p:places)ok(w.isEmptyBlock(p),"empty temporary test shelf");
         var data=(ServerLevelData)w.getLevelData();
         var bad=new ArrayList<String>();
         try{
-            for(var block:List.of(Blocks.STONE,Blocks.DIRT_PATH))for(double offset:new double[]{0,.58,.74}){
+            for(var block:List.of(Blocks.STONE,Blocks.DIRT_PATH))for(double offset:new double[]{0,.501,.58,.74}){
+                if(edge&&offset==0)continue; // A whole step requires a path.
                 for(var p:places)w.setBlock(p,block.defaultBlockState(),2);
                 reset(t,h,entry);
-                h.moveTo(entry.getX()+.5,h.getY(),entry.getZ()+.5+offset,0,0);h.setOnGround(true);
+                h.moveTo(entry.getX()+.5,h.getY(),entry.getZ()+.5+offset,offset==.501?180:0,0);h.setOnGround(true);
                 ok(Life.assign(h,plan.stand,400)&&h.getBoundingBox().intersects(cell),"worker in the only blocked cell");
                 int ticks=0,searches=streets.paths;
                 while(ticks<240&&h.getBoundingBox().intersects(cell)){
@@ -320,8 +322,10 @@ final class BalconyChecks {
                     if(ticks%40==0&&h.getNavigation().isDone())streets.clearStep(t.watch,h,plan,cell);
                     w.tickNonPassenger(h);ticks++;
                 }
-                info("pocket "+block+" from="+offset+" ticks="+ticks+" pos="+h.position()+" tail="+(h.getBoundingBox().minZ-cell.maxZ));
-                if(h.getBoundingBox().intersects(cell)||offset>.5&&streets.paths!=searches)bad.add(block+"/"+offset);
+                info("pocket "+block+" from="+offset+" ticks="+ticks+" edge="+edge+" paths="+(streets.paths-searches)+" tail="+(h.getBoundingBox().minZ-cell.maxZ));
+                if(h.getBoundingBox().intersects(cell)||offset>.5&&(ticks>=40||streets.paths!=searches))bad.add(block+"/"+offset);
+                Life.release(h);
+                ok(h.day.centering==0,"release cancels the remaining fraction of the step");
             }
             ok(bad.isEmpty(),"clear the footprint with just one level stand: "+bad);
         }finally{
@@ -337,6 +341,7 @@ final class BalconyChecks {
         var pads=new ArrayList<BlockPos>();
         try{
             boundary(t,h,start,counter);
+            pocket(t,h,start,true);
             twoLegs(t,h,start);
             fetch(t,h,d,start,depot,counter,true,false);
             fetch(t,h,d,start,depot,counter,false,true);
@@ -354,7 +359,7 @@ final class BalconyChecks {
             }
             fetch(t,h,d,start,high,counter,false,false);
             contention(t,h,start,depot);
-            pocket(t,h,start);
+            pocket(t,h,start,false);
         }finally{
             reset(t,h,start);field.set(h.getNavigation(),counter.original);
             t.watch.frontier=t.f=original;

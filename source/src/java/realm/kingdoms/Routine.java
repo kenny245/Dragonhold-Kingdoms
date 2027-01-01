@@ -17,7 +17,7 @@ final class Routine {
     Temper.Act action=WALK, interrupted=WALK;
     BlockPos spot, danger, inn;
     HaulPath haul;
-    int trip, eating, stepDirection;
+    int trip, eating, stepDirection, centering;
     long next, began, routeAt, safeAfter, askAfter, visitUntil, sleepAfter;
     UUID visitor;
     Meeting meeting;
@@ -251,6 +251,11 @@ final class Routine {
     }
     void step(Watch w,Human h,long now){
         if(w.frontier!=null&&w.frontier.alarms.shelter(h,now))return;
+        if(centering>0){
+            if(action!=BUILD||h.person.sentUntil<=now||h.isSleeping()||visitor!=null||now<safeAfter||
+                h.person.body.startled||h.getTarget()!=null||!w.streets.finishStep(w,h,now))centering=0;
+            else centering--;
+        }
         if(now<next)return;
         if(h.resident())h.person.account.role=Harvest.role(h);
         if(Inspector.ENABLED)Observation.street(h,now);

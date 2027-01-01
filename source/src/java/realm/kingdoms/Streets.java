@@ -5,6 +5,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BlockTags;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.pathfinder.Path;
@@ -27,6 +28,7 @@ final class Streets {
         {-162,-19},{-120,-25},{112,-17},{137,-17},{-248,124},{-275,95},{-228,156}
     };
     void release(Human h){
+        h.day.centering=0;
         var who=h.day.spot;
         if(who==null)return;
         var stay=seats.get(who);
@@ -67,11 +69,14 @@ final class Streets {
         return !h.day.coarse&&now>=h.day.routeAt&&
             (!(h.getNavigation() instanceof Human.StreetNavigation nav)||nav.ready());
     }
-    private Vec3 workPoint(Watch w,Human h,Building plan,AABB cell,BlockPos at,long now){
+    private Vec3 workStand(Watch w,Human h,BlockPos at,long now){
         if(!floor(w.world,at)||!free(h,at,now)||w.court.response.unsafe(at))return null;
         double y=net.minecraft.world.level.pathfinder.WalkNodeEvaluator.getFloorLevel(w.world,at);
-        var pos=new Vec3(at.getX()+.5,y,at.getZ()+.5);
-        if(plan.stand.distToCenterSqr(pos)>Works.WORK_REACH_SQR)return null;
+        return new Vec3(at.getX()+.5,y,at.getZ()+.5);
+    }
+    private Vec3 workPoint(Watch w,Human h,Building plan,AABB cell,BlockPos at,long now){
+        var pos=workStand(w,h,at,now);
+        if(pos==null||plan.stand.distToCenterSqr(pos)>Works.WORK_REACH_SQR)return null;
         var box=h.getBoundingBox().move(pos.subtract(h.position()));
         if(box.intersects(cell)||!w.world.noCollision(h,box)||
             !w.world.isUnobstructed(h,Shapes.create(box.inflate(.2,0,.2))))return null;
@@ -81,7 +86,7 @@ final class Streets {
     // clear of the next block without changing the job or pushing the visitor.
     void clearStep(Watch w,Human h,Building plan,AABB cell){
         long now=w.world.getGameTime();
-        if(!ready(h,now)||!Watch.loaded(w.world,h.blockPosition(),40))return;
+        if(!ready(h,now)||!Watch.loaded(w.world,h.blockPosition(),2))return;
         var front=plan.origin.rotation().rotate(Direction.SOUTH);
         var nav=h.getNavigation();
         var origin=Provision.standingCell(h);
@@ -90,8 +95,15 @@ final class Streets {
         var here=workPoint(w,h,plan,cell,origin,now);
         if(here!=null&&Provision.moveWithin(w.world,h,here,.76)){
             nav.stop();reserve(h,origin,now);
+            // MoveControl turns at most 90 degrees before moving. Face
+            // into the cell first so a backward step cannot slide sideways.
+            float yaw=(float)Math.toDegrees(Math.atan2(h.getX()-here.x,here.z-h.getZ()));
+            if(Math.abs(Mth.wrapDegrees(yaw-h.getYRot()))>90)
+                h.setYRot(Mth.approachDegrees(h.getYRot(),yaw,90));
+            h.day.centering=8;
             h.day.stepDirection=0;h.day.routeAt=now+20;return;
         }
+        if(!Watch.loaded(w.world,h.blockPosition(),40))return;
         // One cardinal step, including the one-block dip allowed by the
         // blueprint. Never route through a spectator to reach a free cell.
         var sides=new Direction[]{front,front.getClockWise(),front.getCounterClockWise(),front.getOpposite()};
@@ -114,6 +126,14 @@ final class Streets {
             }
         }
     }
+    // MoveControl consumes a request in one tick. Finish only the reserved
+    // fraction of a cell, with a fresh sweep each tick and no path request.
+    boolean finishStep(Watch w,Human h,long now){
+        var at=h.day.spot;
+        if(at==null||h.day.coarse||!h.getNavigation().isDone()||!at.equals(Provision.standingCell(h)))return false;
+        var point=workStand(w,h,at,now);
+        return point!=null&&point.distanceToSqr(h.position())>.14*.14&&Provision.moveWithin(w.world,h,point,.76);
+    }
     private boolean available(long now){
         if(now!=tick){
             routes=0;tick=now;
@@ -130,7 +150,7 @@ final class Streets {
     static boolean floor(ServerLevel world,BlockPos p){
         if(!Watch.loaded(world,p,1))return false;
         if(Watch.clear(world,p))return true;
-        return world.getBlockState(p.below()).is(Blocks.DIRT_PATH)&&world.isEmptyBlock(p)&&world.isEmptyBlock(p.above());
+        return world.getBlockState(p.below()).is(Blocks.DIRT_PATH)&&Watch.clearSpace(world,p);
     }
     static boolean escapeWall(ServerLevel world,Human person){
         BlockPos at=person.blockPosition(),best=null;

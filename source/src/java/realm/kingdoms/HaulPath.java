@@ -2,6 +2,7 @@ package realm.kingdoms;
 
 import java.util.*;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.StairBlock;
@@ -78,12 +79,25 @@ final class HaulPath {
             if(top.distSqr(feet)<32*32&&Streets.floor(w,top))tops.add(top);
         }
         tops.sort(Comparator.comparingDouble(feet::distSqr));
+        var pending=new HashSet<>(tops);
+        var flight=new ArrayList<BlockPos>();
         BlockPos first=null;
         for(var top:tops){
-            // A failed top can be across a wall from the next door's
-            // staircase. Collapse adjacent tops only within this survey.
-            if(top.distSqr(feet)<=4||landings.containsKey(top)||first!=null&&first.distSqr(top)<=4)continue;
-            landings.put(top,door);
+            // Remember the entire width across door surveys. Nearby tops
+            // separated by a wall or on another floor remain independent.
+            if(!pending.remove(top))continue;
+            flight.clear();flight.add(top);
+            boolean skip=false;
+            for(int i=0;i<flight.size();i++){
+                var p=flight.get(i);
+                if(p.distSqr(feet)<=4||landings.containsKey(p))skip=true;
+                for(var side:Direction.Plane.HORIZONTAL){
+                    var adjacent=p.relative(side);
+                    if(pending.remove(adjacent))flight.add(adjacent);
+                }
+            }
+            if(skip)continue;
+            for(var p:flight)landings.put(p,door);
             if(first==null)first=top;
             else{exits.addFirst(top);break;}
         }
