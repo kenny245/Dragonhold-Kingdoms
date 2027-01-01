@@ -136,6 +136,7 @@ public final class Human extends HumanBase implements Uniform {
     }
     static final class StreetNavigation extends GroundPathNavigation {
         StreetNavigation(Human h,Level world){super(h,world);}
+        boolean ready(){return canUpdatePath();}
         @Override protected PathFinder createPathFinder(int limit){
             nodeEvaluator=new MarketLife.Walker();
             nodeEvaluator.setCanPassDoors(true);

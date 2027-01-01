@@ -89,7 +89,7 @@ final class BalconyChecks {
                 ok(paused&&o.phase==Works.Phase.WORKING&&o.cursor==0&&o.wood==d.wood()&&o.stone==d.stone()&&
                     o.plan().stand.distToCenterSqr(h.position())<=10,"entire consignment returned from the elevated depot");
             }
-            ok(meter.calls>0&&meter.calls<=t.watch.streets.paths-requests&&meter.calls<32,"searches accounted for");
+            ok(meter.calls>0&&meter.calls==t.watch.streets.paths-requests&&meter.calls<32,"searches accounted for");
             ok(w.getChunkSource().getLoadedChunksCount()==chunks,"loaded corridor only");
         }finally{
             if(obstruct)w.setBlock(door,before,2);

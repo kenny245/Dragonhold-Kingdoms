@@ -909,6 +909,13 @@ final class BuildingChecks {
             var nav=probe.getNavigation();
             s.tableTime(s.w.getGameTime()+1);
             int calls=s.watch.streets.paths;
+            probe.setOnGround(false);
+            var pending=probe.day.haul=new HaulPath(s.w,start,target);
+            pending.pendingExit=true;
+            s.ok(!s.watch.streets.haul(s.watch,probe,target,.76,false)&&
+                !s.watch.streets.walk(s.watch,probe,start.east(3),.76,0)&&probe.day.routeAt==0&&
+                pending.pendingExit&&s.watch.streets.paths==calls,"wait for ground without charging or dropping a leg");
+            probe.setOnGround(true);probe.day.haul=null;
             s.ok(!s.watch.streets.walk(s.watch,probe,start.above(8),.76,0)&&s.watch.streets.paths==calls,
                 "reject an unsupported street point without spending a search");
             probe.day.routeAt=0;

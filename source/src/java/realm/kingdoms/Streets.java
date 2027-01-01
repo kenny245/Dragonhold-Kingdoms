@@ -52,11 +52,17 @@ final class Streets {
             h.day.routeAt=now;walk(w,h,next,.8,0);break;
         }
     }
+    // A newly loaded mob can spend its first decision in the air. Vanilla
+    // will reject both legs without searching. Preserve the budget and exit.
+    private static boolean ready(Human h,long now){
+        return !h.day.coarse&&now>=h.day.routeAt&&
+            (!(h.getNavigation() instanceof Human.StreetNavigation nav)||nav.ready());
+    }
     // The usual stand can be occupied by a spectator. Walk the builder
     // clear of the next block without changing the job or pushing the visitor.
     void clearStep(Watch w,Human h,Building plan,AABB cell){
         long now=w.world.getGameTime();
-        if(h.day.coarse||now<h.day.routeAt||!Watch.loaded(w.world,h.blockPosition(),40))return;
+        if(!ready(h,now)||!Watch.loaded(w.world,h.blockPosition(),40))return;
         var front=plan.origin.rotation().rotate(Direction.SOUTH);
         var nav=h.getNavigation();
         // One cardinal step, including the one-block dip allowed by the
@@ -180,7 +186,7 @@ final class Streets {
     }
     boolean haul(Watch w,Human h,BlockPos aim,double speed,boolean depot){
         long now=w.world.getGameTime();
-        if(h.day.coarse||now<h.day.routeAt)return false;
+        if(!ready(h,now))return false;
         var origin=h.blockPosition();
         // Provision can still reach local stands with a smaller loaded margin.
         boolean local=Watch.loaded(w.world,origin,40);
@@ -226,7 +232,7 @@ final class Streets {
      * A failed route returns control to the next decision, never teleports. */
     boolean walk(Watch w,Human h,BlockPos aim,double speed,int reach){
         long now=w.world.getGameTime();
-        if(h.day.coarse||now<h.day.routeAt||!Watch.loaded(w.world,h.blockPosition(),40)||!available(now))return false;
+        if(!ready(h,now)||!Watch.loaded(w.world,h.blockPosition(),40)||!available(now))return false;
         h.day.routeAt=now+36+Math.floorMod(h.getId(),19);
         var origin=h.blockPosition();
         int salt=h.getUUID().hashCode()+h.day.trip++*31;
