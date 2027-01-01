@@ -487,6 +487,31 @@ final class BuildingChecks {
             long now=s.w.getGameTime();
             s.ok(o.why==ANIMAL&&o.cursor==0&&o.crew.size()==2&&worker.person.sentUntil>now&&
                 helper.person.sentUntil>now&&helper.person.assigned==spot.asLong(),"both leases survive a blocked first worker");
+            // The same order can still list a helper who failed renewal.
+            // Do not pull that resident out of a new job or a conversation.
+            cow.moveTo(block.getX()+6.5,Y,block.getZ()+.5,0,0);
+            helper.moveTo(block.getX()+.5,block.getY(),block.getZ()+.5,0,0);
+            helper.setOnGround(true);
+            helper.day.set(s.watch,helper,Temper.Act.WORK,now);
+            helper.setHealth(helper.getMaxHealth()*.4f);
+            helper.person.sentUntil=now;
+            int paths=s.watch.streets.paths;
+            run(45);
+            say("Expired helper "+helper.day.action+" order="+o.why+" paths="+(s.watch.streets.paths-paths));
+            s.ok(o.cursor==0&&o.why==ANIMAL&&helper.person.sentUntil<=s.w.getGameTime()&&
+                helper.day.action==Temper.Act.WORK&&helper.day.spot==null&&s.watch.streets.paths==paths,
+                "a stale work address cannot order a new sidestep");
+            helper.setHealth(helper.getMaxHealth());
+            helper.day.visitor=s.hero.getUUID();helper.day.visitUntil=s.w.getGameTime()+140;
+            run(45);
+            s.ok(helper.person.sentUntil>s.w.getGameTime()&&helper.day.action==Temper.Act.WORK&&helper.day.spot==null,
+                "a renewed dispatch still respects conversation");
+            helper.day.visitor=null;helper.day.safeAfter=s.w.getGameTime()+80;
+            run(45);
+            s.ok(helper.day.action==Temper.Act.WORK&&helper.day.spot==null&&s.watch.streets.paths==paths,
+                "an alarm takes precedence over a new sidestep");
+            helper.day.safeAfter=0;
+            helper.moveTo(spot.getX()+1.5,Y,spot.getZ()+.5,0,0);
             cancelAfterSuccession(o);
             s.ok(o.crew.equals(List.of(worker.getUUID())),"release assistant only");
             // An older order could have recruited an assistant on its return.

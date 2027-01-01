@@ -179,6 +179,23 @@ final class BalconyChecks {
                 " calls="+(t.watch.streets.paths-calls));
             ok(platform&&street&&door.distToCenterSqr(h.position())<=3,"follow landing with door, not gallery");
             ok(w.getChunkSource().getLoadedChunksCount()==initial,"no extra terrain for the second leg");
+            // A landing at an elevated depot can itself be the handover
+            // stand. A queued street leg must yield to the last fraction.
+            var counter=top.east(2);
+            ok(w.isEmptyBlock(counter)&&w.setBlock(counter,Mint.GRANARY.get().defaultBlockState(),2),"depot on upper gallery");
+            placed.add(counter);
+            reset(t,h,top);
+            h.moveTo(top.getX()+.06,top.getY(),top.getZ()+.94,0,0);h.setOnGround(true);
+            ok(Life.assign(h,counter,400)&&!Provision.arrived(w,h,counter),"upper depot just out of reach");
+            var trip=h.day.haul=new HaulPath(w,end,counter);
+            ok(top.equals(trip.descent(t.watch,end,32)),"survey reaches depot landing");
+            trip.triedExit(true);
+            ok(trip.pendingExit&&door.equals(trip.descent(t.watch,top,32)),"street leg queued");
+            int used=t.watch.streets.paths;
+            boolean moved=t.watch.streets.haul(t.watch,h,counter,.76,true);
+            info("upper depot pending="+trip.pendingExit+" handoff="+h.day.handoff+" paths="+(t.watch.streets.paths-used));
+            ok(moved&&counter.equals(h.day.handoff)&&!trip.pendingExit&&t.watch.streets.paths==used,
+                "finish handover instead of returning to street level");
         }finally{
             reset(t,h,rail);t.watch.chart.sites=old;
             for(var p:placed)w.setBlock(p,Blocks.AIR.defaultBlockState(),2);
@@ -279,9 +296,12 @@ final class BalconyChecks {
             ok(Life.assign(h,depot,400),"sight test assignment");
             ok(handover(t,h,depot,diagonal,meter,"screened path corner"),"walk within the cell until the depot is visible");
             reset(t,h,diagonal);
-            h.moveTo(diagonal.getX()+.08,h.getY(),diagonal.getZ()+.68,180,0);h.setOnGround(true);
+            h.moveTo(diagonal.getX()+.08,h.getY(),diagonal.getZ()+.68,67,0);h.setOnGround(true);
+            var inward=net.minecraft.world.phys.Vec3.atBottomCenterOf(diagonal).subtract(h.position()).normalize();
+            ok(h.getLookAngle().dot(inward)<-.95,"look away from the centre of the depot stand");
             ok(!Provision.arrived(w,h,depot)&&Life.assign(h,depot,400),"same corner facing away");
             ok(handover(t,h,depot,diagonal,meter,"turned corner"),"do not wait for another routine decision");
+            ok(h.day.centering>0&&depot.equals(h.day.handoff),"release while still approaching");
             Life.release(h);
             ok(h.day.centering==0&&h.day.handoff==null,"release stops depot adjustment");
             h.moveTo(diagonal.getX()+.08,h.getY(),diagonal.getZ()+.68,0,0);h.setOnGround(true);
@@ -342,7 +362,13 @@ final class BalconyChecks {
                 h.moveTo(entry.getX()+.5,h.getY(),entry.getZ()+1.001,180,0);h.setOnGround(true);
                 h.day.set(t.watch,h,act,w.getGameTime());
                 h.day.next=w.getGameTime()+15;
-                h.day.eating=act==Temper.Act.EAT?3:0;
+                boolean meal=act==Temper.Act.EAT;
+                var bread=net.minecraft.world.item.Items.BREAD;
+                int stock=h.getInventory().countItem(bread);
+                if(meal){
+                    if(stock==0)ok(h.getInventory().addItem(new net.minecraft.world.item.ItemStack(bread)).isEmpty(),"meal fixture");
+                    h.day.askAfter=0;h.day.next=w.getGameTime()+1;h.day.eating=1;
+                }
                 boolean resting=act==Temper.Act.REST||act==Temper.Act.EAT;
                 ok(Life.assign(h,plan.stand,400)&&h.getBoundingBox().intersects(cell),"fresh edge assignment");
                 int searches=streets.paths,ticks=0;
@@ -354,9 +380,14 @@ final class BalconyChecks {
                 info("clearance from="+act+" ticks="+ticks+" action="+h.day.action+" edge="+edge);
                 ok(!h.getBoundingBox().intersects(cell)&&streets.paths==searches,"one local step from "+act);
                 ok(h.day.action==(resting?act:Temper.Act.BUILD),"preserve rest or the new assignment");
+                ok(h.day.centering>0&&plan.stand.equals(h.day.spot),"occupied spot with a step in progress");
                 Life.release(h);
-                ok(h.day.centering==0&&h.day.spot==null&&h.day.eating==(act==Temper.Act.EAT?3:0),
+                ok(h.day.centering==0&&h.day.spot==null&&h.day.eating==(meal?2:0),
                     "release immediately without consuming a meal");
+                if(meal){
+                    ok(h.getInventory().countItem(bread)==Math.max(stock,1),"no extra meal during clearance");
+                    if(stock==0)h.getInventory().removeItemType(bread,1);
+                }
             }
         }finally{
             h.day.set(t.watch,h,Temper.Act.BUILD,w.getGameTime());

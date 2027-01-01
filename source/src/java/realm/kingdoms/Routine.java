@@ -249,11 +249,16 @@ final class Routine {
         int current=traits.rate(action,b,shift,night,false,0);
         return Temper.change(current,score,now-began)?best:action;
     }
+    // A work address can outlive its assignment. Apply the same interruption
+    // rules before the first step as on each subsequent tick.
+    boolean canAdjust(Human h,long now){
+        return h.person.sentUntil>now&&!h.isSleeping()&&visitor==null&&now>=safeAfter&&
+            !h.person.body.startled&&h.getTarget()==null;
+    }
     void step(Watch w,Human h,long now){
         if(w.frontier!=null&&w.frontier.alarms.shelter(h,now))return;
         if(centering>0){
-            if(h.person.sentUntil<=now||h.isSleeping()||visitor!=null||now<safeAfter||
-                h.person.body.startled||h.getTarget()!=null||!w.streets.finishStep(w,h,now))centering=0;
+            if(!canAdjust(h,now)||!w.streets.finishStep(w,h,now))centering=0;
             else centering--;
             if(centering==0){
                 handoff=null;

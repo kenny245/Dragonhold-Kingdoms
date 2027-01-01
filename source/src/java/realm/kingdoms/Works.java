@@ -567,7 +567,7 @@ public final class Works {
                             cell=cell.expandTowards(0,-1,0);
                         for(var member:o.crew)if(worker(member) instanceof Human h&&
                             h.getBoundingBox().intersects(cell)&&h.person.assigned==plan.stand.asLong()&&
-                            h.getNavigation().isDone()&&!h.isSleeping())
+                            h.getNavigation().isDone()&&h.day.canAdjust(h,world.getGameTime()))
                             f.watch.streets.clearStep(f.watch,h,plan,cell);
                     }
                     change(o,why,part.pos());return;

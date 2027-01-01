@@ -244,6 +244,12 @@ final class Streets {
         if(!local&&!depot)return false;
         if(h.day.haul==null||!h.day.haul.destination.equals(aim))h.day.haul=new HaulPath(w.world,origin,aim);
         var trip=h.day.haul;
+        // The upper landing may itself be a valid depot stand. Finish the
+        // local approach before spending another search on the street leg.
+        if(depot&&Provision.center(w.world,h,aim)){
+            trip.pendingExit=false;
+            h.day.handoff=aim;h.day.centering=8;return true;
+        }
         int range=local&&Watch.loaded(w.world,origin,72)?64:32;
         if(trip.pendingExit&&local){
             if(!available(now))return false;
@@ -253,9 +259,6 @@ final class Streets {
                 return leaveBuilding(w,h,exit,range,speed,now);
             }
             trip.pendingExit=false;
-        }
-        if(depot&&Provision.center(w.world,h,aim)){
-            h.day.handoff=aim;h.day.centering=8;return true;
         }
         // Skip stand enumeration on a saturated tick. A depot request
         // is charged only when Provision actually calls the pathfinder.
