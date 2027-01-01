@@ -107,16 +107,6 @@ final class Plots {
             }
         return true;
     }
-    BlockPos gate(BlockPos at,LivingEntity carrier){
-        // A high entrance looks down through the top of the depot. Even
-        // with clear footing a lid can screen the only possible approach.
-        for(int dy:new int[]{0,-1,1})for(var direction:Direction.Plane.HORIZONTAL){
-            var stand=at.relative(direction).above(dy);
-            var feet=Provision.standingPoint(w,stand);
-            if(feet!=null&&(dy!=1||Granary.visible(w,carrier,feet.add(0,carrier.getEyeHeight(),0),at)))return stand;
-        }
-        return null;
-    }
     private static boolean road(BlockState s){
         return s.is(DIRT_PATH)||s.is(BlockTags.RAILS)||s.is(STONE_BRICKS)||s.is(COBBLESTONE)||s.is(GRAVEL);
     }

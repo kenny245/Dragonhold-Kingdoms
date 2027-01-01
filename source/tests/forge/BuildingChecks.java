@@ -250,26 +250,61 @@ final class BuildingChecks {
             var receipt=b.desk.handle(s.hero,adopt.signed(preview.proof()));
             s.ok(receipt.signed()&&receipt.hold()==OK&&!receipt.paused()&&b.authority(o)&&
                 b.desk.handle(s.hero,list).hold()==OK,"adoption clears only the stale hold immediately");
+            s.tableTime(s.w.getGameTime()+1);
+            x.m.govern(72,true);
+            try{
+                b.change(o,DENIED,o.draft().anchor());
+                s.ok(b.desk.handle(s.hero,list).result()==DENIED,"the current seal does not bypass a revolt");
+            }finally{x.m.govern(72,false);}
+            var restored=b.desk.handle(s.hero,list);
+            s.ok(restored.result()==OK&&restored.hold()==OK&&b.desk.handle(s.hero,adopt).proof()==0&&
+                o.why==DENIED,"recover controls before the next work slice without mutating the order");
+            b.change(o,OK,o.draft().anchor());
         }
         say("Succession: read-only foreign/rebel orders, immediate PAUSED and DENIED clearance PASS");
     }
-    void coveredReturn(Order o){
+    void coveredReturn(Order o,boolean corridor){
         var lid=depot.above();
         var other=depot.east(8);
         s.ok(s.w.isEmptyBlock(lid)&&s.w.isEmptyBlock(other),"clear depot test cells");
         s.ok(Provision.register(s.w,0,other),"alternate receiving depot");
         var bay=r.warehouse.find(other.asLong());
+        var screens=new ArrayList<BlockPos>();
         try{
             s.w.setBlock(lid,Blocks.STONE.defaultBlockState(),2);
             s.ok(!Granary.visible(s.w,worker,depot),"the embedded counter is screened from above");
+            if(corridor){
+                s.ok(Granary.visible(s.w,worker,net.minecraft.world.phys.Vec3.atBottomCenterOf(depot.north(2))
+                    .add(0,worker.getEyeHeight(),0),depot),"visible shelf from the second row");
+                var second=Provision.gate(s.w,worker,depot);
+                say("Level lid eye="+worker.getEyeHeight()+" first visible stand="+second);
+                s.ok(second!=null&&second.distSqr(depot)==4,"allow an unobstructed second row");
+                for(var side:net.minecraft.core.Direction.Plane.HORIZONTAL)for(int h=0;h<=2;h++){
+                    var wall=depot.relative(side,2).above(h);
+                    s.ok(s.w.isEmptyBlock(wall),"unused test corridor cell");
+                    screens.add(wall);s.w.setBlock(wall,Blocks.STONE.defaultBlockState(),2);
+                }
+            }
             cancelAfterSuccession(o);run(60);
             say("Covered return "+o.phase+"/"+o.why+" destination="+BlockPos.of(o.from)+" alternate="+other);
             s.ok(o.phase==Phase.RETURNING&&o.from==other.asLong()&&o.stone==6&&
-                o.crew.equals(List.of(worker.getUUID()))&&b.plots.gate(depot,worker)==null,"redirect the same physical batch");
+                o.crew.equals(List.of(worker.getUUID()))&&Provision.gate(s.w,worker,depot)==null,"redirect the same physical batch");
             arrive(other.north());run(60);
             s.ok(o.phase==Phase.CANCELLED&&o.stone==0&&r.warehouse.at(r,bay,3)==6,
                 "refund once at the second depot");
+            if(corridor){
+                s.w.setBlock(lid,Blocks.AIR.defaultBlockState(),2);
+                var next=sign(o.draft());
+                s.ok(next.from==depot.asLong()&&r.held(3)==6,"reserve six at the nearer warehouse");
+                s.w.setBlock(lid,Blocks.STONE.defaultBlockState(),2);
+                run(20);
+                s.ok(next.phase==Phase.LOADED&&next.from==other.asLong()&&next.stone==6&&r.held(3)==0&&
+                    r.warehouse.at(r,bay,3)==0,"pickup changes depots before collection without a second pledge");
+                s.ok(b.cancel(next)==OK,"return the second batch");run(60);
+                s.ok(next.phase==Phase.CANCELLED&&r.warehouse.at(r,bay,3)==6,"the same six returned once");
+            }
         }finally{
+            for(var wall:screens)s.w.setBlock(wall,Blocks.AIR.defaultBlockState(),2);
             s.w.setBlock(lid,Blocks.AIR.defaultBlockState(),2);
             int received=r.warehouse.at(r,bay,3);
             if(received>0){
@@ -306,13 +341,13 @@ final class BuildingChecks {
                 say("Gate on "+surface+" height="+height+" pickup="+o.phase+"/"+o.why);
                 s.ok(o.phase==Phase.LOADED&&o.stone==6&&r.stone==rock-6,"physical collection on "+surface);
                 if(surface==Blocks.DIRT_PATH){successionStatus(o);s.tableTime(s.w.getGameTime()+1);}
-                if(height==1)coveredReturn(o);
+                if(height==1||surface==Blocks.DIRT_PATH)coveredReturn(o,height==0);
                 else{cancelAfterSuccession(o);run(20);}
                 s.ok(o.phase==Phase.CANCELLED&&r.wood==timber&&r.stone==rock&&r.held(3)==0,
                     "complete return on "+surface);
             }
             for(var p:old.keySet())s.w.setBlock(p,Blocks.STONE.defaultBlockState(),2);
-            s.ok(b.plots.gate(depot,worker)==null,"no access through a solid wall");
+            s.ok(Provision.gate(s.w,worker,depot)==null,"no access through a solid wall");
         }finally{
             old.forEach((p,state)->s.w.setBlock(p,state,2));
             arrive(depot.north());
@@ -715,7 +750,7 @@ final class BuildingChecks {
     void threshold(){
         // Three blocks from the shelf, two from the gate: the old build
         // approach could stop here without meeting the depot's reach test.
-        var gate=b.plots.gate(depot,worker);
+        var gate=Provision.gate(s.w,worker,depot);
         var offset=gate.subtract(depot);
         arrive(depot.offset(offset.getX()*3,0,offset.getZ()*3));
         s.ok(gate.distToCenterSqr(worker.position())<=5&&!Provision.arrived(s.w,worker,depot),"outside depot reach but close to gate");

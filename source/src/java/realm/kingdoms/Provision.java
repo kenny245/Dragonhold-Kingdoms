@@ -426,28 +426,25 @@ public final class Provision {
         var a=closest(f,f.sim.realms[house],from,0,false,0);
         return a==null?null:a.pos();
     }
-    static BlockPos depot(ServerLevel w,int house,BlockPos from,String ticket){
+    static BlockPos depot(ServerLevel w,int house,BlockPos from,String ticket,LivingEntity carrier){
         var f=Watch.border(w);
         if(f==null||house<0||house>=8)return null;
         var owner=f.sim.realms[house];
-        Bay nearest=null;
+        Bay nearest=null,fallback=null;
+        double best=Double.POSITIVE_INFINITY,second=Double.POSITIVE_INFINITY;
         for(var bay:owner.warehouse.bays){
             var pos=BlockPos.of(bay.at);
-            if(f.deposits.held(bay.at)||!Watch.loaded(w,pos,1)||!w.getBlockState(pos).is(Mint.GRANARY.get())||
-                    !owner.canCollect(ticket,bay)||f.watch.court.response.unsafe(pos))continue;
-            if(nearest==null||pos.distSqr(from)<BlockPos.of(nearest.at).distSqr(from))nearest=bay;
+            double distance=pos.distSqr(from);
+            if(distance>=best||bay.closed()||f.deposits.held(bay.at)||!Watch.loaded(w,pos,2)||
+                !w.getBlockState(pos).is(Mint.GRANARY.get())||f.watch.court.response.unsafe(pos))continue;
+            boolean stocked=owner.canCollect(ticket,bay);
+            if(!stocked&&(house!=0||distance>=second))continue;
+            if(gate(w,carrier,pos)==null)continue;
+            if(stocked){nearest=bay;best=distance;}
+            else{fallback=bay;second=distance;}
         }
-        if(nearest==null&&house==0){
-            Bay fallback=null;
-            for(var bay:owner.warehouse.bays){
-                var pos=BlockPos.of(bay.at);
-                if(bay.closed()||f.deposits.held(bay.at)||!Watch.loaded(w,pos,1)||
-                        !w.getBlockState(pos).is(Mint.GRANARY.get())||f.watch.court.response.unsafe(pos))continue;
-                if(fallback==null||pos.distSqr(from)<BlockPos.of(fallback.at).distSqr(from))fallback=bay;
-            }
-            if(fallback!=null&&owner.warehouse.gather(owner,fallback,ticket,f.deposits::held)&&owner.canCollect(ticket,fallback))
-                nearest=fallback;
-        }
+        if(nearest==null&&fallback!=null&&owner.warehouse.gather(owner,fallback,ticket,f.deposits::held))
+            nearest=fallback;
         if(nearest==null||!owner.bind(ticket,nearest))return null;
         f.ledger.setDirty();
         return BlockPos.of(nearest.at);
@@ -459,7 +456,7 @@ public final class Provision {
         Granary.Address best=null;
         double cost=Double.MAX_VALUE;
         for(var b:owner.warehouse.bays){
-            if(b.closed()||f.deposits.held(b.at)||avoid.test(b.at))continue;
+            if(b.closed()||f.deposits.held(b.at))continue;
             var pos=BlockPos.of(b.at);
             // Branch stores in the signed mine and timber stands are for
             // that work area. A blocked farmhouse is no reason to send a
@@ -480,7 +477,7 @@ public final class Provision {
             if(item!=0&&(needsRoom?owner.warehouse.room(owner,b,item):owner.warehouse.available(owner,b,item))<=0)continue;
             if(!f.world.getBlockState(pos).is(Mint.GRANARY.get())||f.watch.court.response.unsafe(pos))continue;
             var place=f.watch.court.map.sites.get(b.site);
-            if(place==null||owner instanceof Expanse.Realm r&&place.house()!=r.stewardId())continue;
+            if(place==null||owner instanceof Expanse.Realm r&&place.house()!=r.stewardId()||avoid.test(b.at))continue;
             best=new Granary.Address(f,owner,b,place.house());cost=distance;
         }
         return best;
@@ -590,20 +587,40 @@ public final class Provision {
     private static BlockPos standingCell(Mob v){
         return BlockPos.containing(v.getX(),v.getY()+.5,v.getZ());
     }
-    static Vec3 standingPoint(ServerLevel w,BlockPos feet){
+    private static Vec3 standingPoint(ServerLevel w,BlockPos feet){
         var floor=w.getBlockState(feet.below());
         if(floor.is(Mint.GRANARY.get()))return null;
         boolean low=floor.is(Blocks.FARMLAND)||floor.is(Blocks.DIRT_PATH);
         if(!(low?Watch.clearSpace(w,feet):Watch.clear(w,feet)))return null;
         return Vec3.atBottomCenterOf(feet).add(0,low?-.0625:0,0);
     }
-    private static Vec3 stand(ServerLevel w,Mob v,BlockPos target,BlockPos feet){
+    private static Vec3 stand(ServerLevel w,LivingEntity v,BlockPos target,BlockPos feet){
         var at=standingPoint(w,feet);
         if(at==null)return null;
         // The farthest level approach is two cells away, with the target
         // centre half a block plus one sixteenth above a path or field.
         if(target.distToCenterSqr(at)>4+.5625*.5625||!Granary.visible(w,v,at.add(0,v.getEyeHeight(),0),target))return null;
         return at;
+    }
+    // Depot selection and navigation must agree about all visible stands.
+    // Under a low ceiling the first row can be blind but the second usable.
+    private static final List<BlockPos> APPROACHES=approaches();
+    private static List<BlockPos> approaches(){
+        var offsets=new ArrayList<BlockPos>();
+        for(int dy:new int[]{0,-1,1})for(int dx=-2;dx<=2;dx++)for(int dz=-2;dz<=2;dz++){
+            if(dx==0&&dz==0&&dy!=0||dx*dx+dz*dz>4)continue;
+            offsets.add(new BlockPos(dx,dy,dz));
+        }
+        offsets.sort(Comparator.comparingDouble(p->p.distSqr(BlockPos.ZERO)));
+        return List.copyOf(offsets);
+    }
+    static BlockPos gate(ServerLevel w,LivingEntity carrier,BlockPos depot){
+        if(!Watch.loaded(w,depot,2))return null;
+        for(var offset:APPROACHES){
+            var feet=depot.offset(offset);
+            if(stand(w,carrier,depot,feet)!=null)return feet;
+        }
+        return null;
     }
     // A path ends at a cell, but the actual delivery uses eye sight and
     // physical distance. Walk the remaining fraction within that cell.
@@ -642,9 +659,8 @@ public final class Provision {
         // Search *standing positions* with a line of sight to the work.
         var stands=new LinkedHashSet<BlockPos>();
         var current=standingCell(v);
-        for(int dy:new int[]{0,-1,1})for(int dx=-2;dx<=2;dx++)for(int dz=-2;dz<=2;dz++){
-            if(dx==0&&dz==0&&dy!=0||dx*dx+dz*dz>5)continue;
-            var feet=target.offset(dx,dy,dz);
+        for(var offset:APPROACHES){
+            var feet=target.offset(offset);
             if(!feet.equals(current)&&stand(w,v,target,feet)!=null)stands.add(feet);
         }
         if(stands.isEmpty()||budget!=null&&!budget.permit(w.getGameTime()))return null;

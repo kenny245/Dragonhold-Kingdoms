@@ -249,9 +249,11 @@ final class BuildingDesk {
         if(o!=null&&!o.closed()){
             boolean succession=o.phase.adoptable()&&!works.stamped(o);
             if(succession)hold=DENIED;
+            // Authority may have returned before the next work slice.
+            // A prior denial cannot revoke the current ruler's controls.
+            else if(hold==DENIED&&result==OK&&works.authority(o))hold=o.paused?PAUSED:OK;
             if(q.action()==Action.LIST){
                 if(result==OK&&!works.ownsPlot(o))result=OUTSIDE;
-                else if(result==OK&&hold==DENIED&&!succession)result=DENIED;
                 if(result!=OK)problem=d.anchor();
             }
         }

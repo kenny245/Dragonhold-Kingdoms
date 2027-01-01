@@ -330,7 +330,7 @@ public final class Works {
         var foreman=worker(o.crew.get(0));
         if(foreman==null||!plots.permitted(o.plan().parts.get(0),foreman)){release(o,false);return PROTECTED;}
         if(!realm.reserve(o.ticket(),0,d.wood(),d.stone())){release(o,false);return STOCK;}
-        var depot=Provision.depot(world,0,d.anchor(),o.ticket());
+        var depot=Provision.depot(world,0,d.anchor(),o.ticket(),foreman);
         if(depot==null){realm.release(o.ticket());release(o,false);return DEPOT;}
         o.from=depot.asLong();book.next++;
         if(local)f.manager.commissioned(site,d.kind());
@@ -460,8 +460,7 @@ public final class Works {
         release(o,false);phase(o,Phase.CANCELLED);
     }
     private boolean blockedDoor(long at,LivingEntity carrier){
-        var pos=BlockPos.of(at);
-        return !Watch.loaded(world,pos,2)||plots.gate(pos,carrier)==null;
+        return Provision.gate(world,carrier,BlockPos.of(at))==null;
     }
     private void refund(Order o,LivingEntity worker){
         var site=o.draft().anchor();
@@ -490,7 +489,7 @@ public final class Works {
                 var why=o.from==0?DEPOT:f.deposits.held(o.from)?HELD:!Watch.loaded(world,old,2)?UNSEEN:DEPOT;
                 change(o,why,o.from==0?site:old);return;
             }
-            if(a.house()!=0||a.owner()!=realm&&a.bay().site!=o.site){change(o,DENIED,site);return;}
+            if(a.house()!=0||a.owner()!=realm&&a.bay().site!=o.site){change(o,DEPOT,site);return;}
             o.from=a.bay().at;f.changed();
         }
         var at=a.pos();
@@ -521,11 +520,9 @@ public final class Works {
             if(first==null){change(o,LABOUR,site);return;}
             var check=plots.inspect(d,o);
             if(!check.ok()){change(o,check.reason,check.pos);return;}
-            var at=Provision.depot(world,0,site,o.ticket());
-            if(at==null){change(o,DEPOT,site);return;}
+            var at=Provision.depot(world,0,site,o.ticket(),first);
+            if(at==null){change(o,DEPOT,o.from==0?site:BlockPos.of(o.from));return;}
             o.from=at.asLong();
-            var gate=plots.gate(at,first);
-            if(gate==null){change(o,DEPOT,at);return;}
             if(!arrive(o,first,at))return;
             if(!(first instanceof Mob mob)||!Provision.arrived(world,mob,at)){change(o,ROUTE,at);return;}
             if(!realm.collect(o.ticket(),"领料")){change(o,HELD,at);return;}
