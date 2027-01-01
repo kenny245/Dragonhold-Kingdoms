@@ -7,6 +7,7 @@ import net.minecraft.world.entity.*;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.npc.*;
 import net.minecraft.world.level.block.*;
+import net.minecraft.world.level.pathfinder.Path;
 import net.minecraft.world.phys.*;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.event.level.ChunkEvent;
@@ -580,15 +581,21 @@ public final class Provision {
     static boolean walk(ServerLevel w,Mob v,BlockPos target){
         var nav=v.getNavigation();
         if(!nav.isDone()&&nav.getPath()!=null&&nav.getPath().getTarget().distSqr(target)<=7)return true;
+        var path=approach(w,v,target);
+        return path!=null&&path.getNodeCount()>1&&nav.moveTo(path,.85);
+    }
+    // Builders inspect the same visible stands before accepting a partial path.
+    static Path approach(ServerLevel w,Mob v,BlockPos target){
+        var nav=v.getNavigation();
         int margin=(int)v.getAttributeValue(Attributes.FOLLOW_RANGE)+8;
-        if(!Watch.loaded(w,target,2))return false;
+        if(!Watch.loaded(w,target,2))return null;
         boolean full=Watch.loaded(w,v.blockPosition(),margin);
         // Actors near a simulation border often still have a complete local
         // corridor. Bound the pathfinding search itself to loaded chunks.
         int range=Math.min(24,margin-8);
         if(!full){
             while(range>=8&&!Watch.loaded(w,v.blockPosition(),range+8))range-=8;
-            if(range<8)return false;
+            if(range<8)return null;
         }
         // A solid target makes GroundPathNavigation search upward to the
         // first air block (often the roof, or the surface above a mine).
@@ -610,14 +617,10 @@ public final class Provision {
             if(target.distToCenterSqr(stand)>4.30||!Granary.visible(w,v,stand.add(0,v.getEyeHeight(),0),target))continue;
             stands.add(feet);
         }
-        if(stands.isEmpty())return false;
-        if(full){
-            var path=nav.createPath(stands,0);
-            return path!=null&&path.getNodeCount()>1&&nav.moveTo(path,.85);
-        }
+        if(stands.isEmpty())return null;
+        if(full)return nav.createPath(stands,0);
         var nearest=stands.stream().min(Comparator.comparingDouble(p->p.distToCenterSqr(v.position()))).orElseThrow();
-        var path=nav.createPath(nearest,0,range);
-        return path!=null&&path.getNodeCount()>1&&nav.moveTo(path,.85);
+        return nav.createPath(nearest,0,range);
     }
     static boolean work(ServerLevel w,Human v){
         var f=Watch.border(w);

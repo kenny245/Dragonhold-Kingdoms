@@ -12,7 +12,7 @@ ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT/'tests'))
 import quiet as q
 
-def run(seed,starter,links,job):
+def run(seed,starter,links,job,balcony=False):
     q.QA = q.CACHE/'realm-checks'
     q.QA.mkdir(parents=True, exist_ok=True)
     libs = q.setup()
@@ -36,6 +36,7 @@ def run(seed,starter,links,job):
             if origin.parent.parent.parent!=visits or not (origin.parent.parent/'sandbox').is_file():
                 raise ValueError('Expected a closed graphical fixture under market-visits')
             folder=work/'route';folder.mkdir()
+            if balcony:(folder/'balcony').touch()
             source=origin/'data'
             for name in ('dragonkingdoms.dat','dragonkingdoms_frontier.dat','dragonkingdoms_continent/plan.dat'):
                 data=(source/name).resolve(strict=True)
@@ -88,8 +89,10 @@ if __name__ == '__main__':
     parser.add_argument('--starter',type=Path,help='Check the public starter plan and convoy endpoints without loading a player')
     parser.add_argument('--links-only',action='store_true',help='Only test a purchase followed by two kinds of depot withdrawal')
     parser.add_argument('--job',type=Path,help='Replay the final reserved civic order on a copy of the test terrain')
+    parser.add_argument('--balcony',action='store_true',help='Exercise the Jadeport rail fixture with shifted depots, obstruction and contention')
     args=parser.parse_args()
     if args.job and (args.links_only or args.seed is not None or args.starter):parser.error('Use a single source for the job')
+    if args.balcony and not args.job:parser.error('--balcony requires the closed Jadeport --job fixture')
     if args.seed is not None and args.starter:parser.error('Choose a fresh survey or the starter')
     if args.links_only and (args.starter or args.seed is not None):parser.error('Use a separate realm for receipts')
-    run(args.seed,args.starter,args.links_only,args.job)
+    run(args.seed,args.starter,args.links_only,args.job,args.balcony)

@@ -75,6 +75,7 @@ public final class Works {
         Draft draft(){return new Draft(kind,x,y,z,turn,hands,budget,parent);}
         Building plan(){if(building==null)building=draft().plan();return building;}
         boolean active(){return !closed()&&phase!=Phase.OPEN&&phase!=Phase.DRAFT;}
+        boolean carrying(){return phase==Phase.LOADED||phase==Phase.RETURNING&&from!=0;}
         boolean closed(){return phase==Phase.CANCELLED||phase==Phase.REMOVED;}
         String ticket(){return "build/"+id;}
         boolean valid(){
@@ -192,8 +193,9 @@ public final class Works {
         return o.phase==Phase.RETURNING&&o.from==0&&worker instanceof Human h&&h.person.body.sleepy;
     }
     private int hire(Order o,List<LivingEntity> candidates){
+        int needed=o.phase==Phase.RETURNING?1:o.hands;
         for(var v:candidates){
-            if(o.crew.size()>=o.hands)break;
+            if(o.crew.size()>=needed)break;
             if(occupied(v.getUUID())||!available(v)||restingBeforePickup(o,v))continue;
             if(Life.assign(v,o.plan().stand,140))o.crew.add(v.getUUID());
         }
@@ -341,10 +343,19 @@ public final class Works {
         }else{release(o,false);phase(o,Phase.CANCELLED);}
         return OK;
     }
+    // Keep physical cargo with its holder. The normal short dispatch expires
+    // while a job is paused, so renew it without sending anyone to the depot.
+    private void standBy(Order o){
+        if(o.carrying()&&!o.crew.isEmpty()&&worker(o.crew.get(0)) instanceof Human h)
+            Life.assign(h,h.blockPosition(),140);
+    }
     Reason pause(Order o,boolean value){
         if(!o.active()||o.phase==Phase.LOST)return STALE;
         o.paused=value;o.revision++;
-        if(value)release(o,o.phase==Phase.LOADED||o.phase==Phase.RETURNING);
+        if(value){
+            release(o,o.carrying());
+            standBy(o);
+        }
         change(o,value?PAUSED:OK,o.draft().anchor());return OK;
     }
     Reason retire(Order o){
@@ -364,7 +375,7 @@ public final class Works {
     }
     void death(LivingEntity v){
         for(var o:book.orders)if(o.crew.contains(v.getUUID())){
-            boolean cargo=v.getUUID().equals(o.crew.get(0))&&(o.phase==Phase.LOADED||o.phase==Phase.RETURNING&&o.from!=0);
+            boolean cargo=v.getUUID().equals(o.crew.get(0))&&o.carrying();
             o.crew.remove(v.getUUID());o.revision++;
             if(cargo){
                 if(o.wood>0)v.spawnAtLocation(new ItemStack(Items.OAK_LOG,o.wood));
@@ -377,6 +388,7 @@ public final class Works {
     void step(long tick){
         DistrictPermit.step(this,tick);
         if(tick%5!=0||book.orders.isEmpty())return;
+        if(tick%40==0)for(var o:book.orders)if(o.paused)standBy(o);
         if(tick%40==0)for(var o:book.orders)if(o.phase==Phase.DRAFT&&o.why==UNSEEN){
             var d=o.draft();
             if(!Watch.loaded(world,d.anchor(),d.kind.town()?36:9))continue;
@@ -473,12 +485,16 @@ public final class Works {
     }
     private void progress(Order o,long tick){
         var d=o.draft();var plan=o.plan();var site=d.anchor();
-        boolean carrying=o.phase==Phase.LOADED||o.phase==Phase.RETURNING&&o.from!=0;
+        boolean carrying=o.carrying();
         o.crew.removeIf(id->!(carrying&&id.equals(o.crew.get(0)))&&worker(id)==null);
         if(!o.crew.isEmpty()&&restingBeforePickup(o,worker(o.crew.get(0))))release(o,false);
-        if(o.crew.isEmpty()||o.crew.size()<o.hands&&tick%100==0)hire(o,candidates(d));
+        if(o.crew.isEmpty()||o.phase!=Phase.RETURNING&&o.crew.size()<o.hands&&tick%100==0)hire(o,candidates(d));
         if(o.crew.isEmpty()){change(o,LABOUR,site);return;}
         var first=worker(o.crew.get(0));
+        if(o.phase!=Phase.WORKING)for(int i=1;i<o.crew.size();i++){
+            var helper=worker(o.crew.get(i));
+            if(helper!=null&&available(helper))Life.assign(helper,plan.stand,140);
+        }
         if(o.phase==Phase.RETURNING){
             refund(o,first);return;
         }
@@ -508,9 +524,13 @@ public final class Works {
         }
         if(o.phase!=Phase.WORKING)return;
         int previous=o.cursor;
-        for(var id:List.copyOf(o.crew)){
+        // Renew everyone before a single obstructed block can end this slice.
+        var builders=new ArrayList<LivingEntity>(o.crew.size());
+        for(var id:o.crew){
             var v=worker(id);
-            if(v==null||!available(v)||!Life.assign(v,plan.stand,140)||!near(v,plan.stand))continue;
+            if(v!=null&&available(v)&&Life.assign(v,plan.stand,140)&&near(v,plan.stand))builders.add(v);
+        }
+        for(var v:builders){
             if(o.cursor<plan.parts.size()){
                 var part=plan.parts.get(o.cursor);
                 var why=plots.place(o,part,v);

@@ -15,38 +15,44 @@ final class HaulPath {
     private static final int MAX_CHUNKS=96;
     final BlockPos destination;
     private final Deque<BlockPos> route=new ArrayDeque<>();
-    private BlockPos exit,landing;
-    private boolean surveyed;
+    private final Deque<BlockPos> exits=new ArrayDeque<>();
+    private BlockPos surveyed;
+    private long rescan;
+    private int searchRange;
+    boolean pendingExit;
 
-    // An upstairs partial path can finish on a balcony directly above a
-    // perfectly usable street. The shore hints below cannot distinguish floors.
+    // An upstairs worker may need to descend even to reach a higher depot.
+    // Refresh negative results, and keep alternatives for a door behind a wall.
     BlockPos descent(Watch w,BlockPos feet,int range){
-        if(feet.getY()-destination.getY()<3)return null;
-        if(!surveyed){
-            surveyed=true;
+        long now=w.world.getGameTime();
+        if(surveyed==null||range!=searchRange||Math.abs(surveyed.getY()-feet.getY())>=3||
+            surveyed.distSqr(feet)>24*24||exits.isEmpty()&&now>=rescan){
+            exits.clear();surveyed=feet;searchRange=range;rescan=now+100;
             var site=w.chart.nearest(feet.getX(),feet.getZ());
             if(site==null||!site.districts()||site.d2(feet.getX(),feet.getZ())>2L*site.envelope()*site.envelope())return null;
-            double best=24*24;
+            var doors=new ArrayList<BlockPos>();
             for(var p:CityPlan.of(site).points){
                 if(!p.kind().equals("door")||p.phase()!=0)continue;
                 var at=p.feet(site);
-                double distance=at.distSqr(feet);
-                if(distance>=best||feet.getY()-at.getY()<3||!Streets.floor(w.world,at))continue;
-                exit=at;best=distance;
+                if(feet.getY()-at.getY()>=3&&at.distSqr(feet)<24*24&&Streets.floor(w.world,at))doors.add(at);
             }
+            doors.sort(Comparator.comparingDouble(feet::distSqr));
+            if(range==32&&!doors.isEmpty())stairs(w.world,feet,doors.get(0));
+            for(int i=0;i<Math.min(3,doors.size());i++)exits.add(doors.get(i));
         }
-        if(exit==null||feet.getY()-exit.getY()<3||exit.distSqr(feet)>24*24||!Streets.floor(w.world,exit))return null;
-        if(range>32)return exit;
-        if(landing==null)landing=topOfFlight(w.world,feet,exit);
-        if(landing.distSqr(feet)<=4)landing=exit;
-        return landing;
+        while(!exits.isEmpty()){
+            var at=exits.peek();
+            if(at.distSqr(feet)>4&&at.distSqr(feet)<32*32&&Streets.floor(w.world,at))return at;
+            exits.remove();
+        }
+        return null;
     }
-    // At the edge of the loaded area the shorter search may stop one
-    // storey above the door. Look once for a two-step run, not a chair.
-    private static BlockPos topOfFlight(ServerLevel w,BlockPos feet,BlockPos door){
-        if(!Watch.loaded(w,door,14))return door;
-        BlockPos best=door;double distance=32*32;
+    // On a short search use an upper landing first. Two parallel runs
+    // can share a landing, so do not send a worker back across the stairs.
+    private void stairs(ServerLevel w,BlockPos feet,BlockPos door){
+        if(!Watch.loaded(w,door,14))return;
         var upper=door.atY(feet.getY());
+        var tops=new ArrayList<BlockPos>();
         for(var p:BlockPos.betweenClosed(upper.offset(-12,-2,-12),upper.offset(12,-1,12))){
             var stair=w.getBlockState(p);
             if(!(stair.getBlock() instanceof StairBlock)||stair.getValue(StairBlock.HALF)!=Half.BOTTOM)continue;
@@ -55,10 +61,18 @@ final class HaulPath {
             if(!(lower.getBlock() instanceof StairBlock)||lower.getValue(StairBlock.FACING)!=up||
                 lower.getValue(StairBlock.HALF)!=Half.BOTTOM)continue;
             var top=p.relative(up).above();
-            double d=top.distSqr(feet);
-            if(d<distance&&Streets.floor(w,top)){best=top;distance=d;}
+            if(top.distSqr(feet)<32*32&&Streets.floor(w,top))tops.add(top);
         }
-        return best;
+        tops.sort(Comparator.comparingDouble(feet::distSqr));
+        for(int i=0;i<Math.min(2,tops.size());i++)exits.add(tops.get(i));
+    }
+    void busyExit(){
+        if(exits.size()>1)exits.addLast(exits.removeFirst());
+    }
+    void triedExit(boolean reachable){
+        exits.poll();
+        if(reachable)while(!exits.isEmpty()&&surveyed.getY()-exits.peek().getY()<3)exits.remove();
+        pendingExit=!reachable&&!exits.isEmpty();
     }
     private static int dryY(ServerLevel w,int x,int z){
         var chunk=w.getChunkSource().getChunkNow(x>>4,z>>4);
@@ -73,6 +87,7 @@ final class HaulPath {
     }
     HaulPath(ServerLevel w,BlockPos start,BlockPos end){
         destination=end;
+        if(start.distSqr(end)<=23*23)return;
         int dx=end.getX()-start.getX(),dz=end.getZ()-start.getZ();
         int n=Math.max(3,Math.min(32,Math.max(Math.abs(dx),Math.abs(dz))/6));
         int missing=0;

@@ -17,7 +17,7 @@ final class Routine {
     Temper.Act action=WALK, interrupted=WALK;
     BlockPos spot, danger, inn;
     HaulPath haul;
-    int trip, eating;
+    int trip, eating, stepDirection;
     long next, began, routeAt, safeAfter, askAfter, visitUntil, sleepAfter;
     UUID visitor;
     Meeting meeting;
@@ -111,7 +111,7 @@ final class Routine {
     void stop(Watch w,Human h){
         w.streets.release(h);
         h.getNavigation().stop();
-        eating=0;routeAt=0;
+        eating=stepDirection=0;routeAt=0;
     }
     void set(Watch w,Human h,Temper.Act nextAction,long now){
         if(action==nextAction)return;
@@ -321,9 +321,9 @@ final class Routine {
                 if(h.getNavigation().isDone()){
                     // Use the very same reach and sight test as collection.
                     // Being close to a neighbouring gate is not a delivery.
-                    if(distance<=400&&Watch.loaded(w.world,at,2)&&w.world.getBlockState(at).is(Mint.GRANARY.get())){
-                        if(!Provision.arrived(w.world,h,at))Provision.walk(w.world,h,at);
-                    }else if(distance>5)w.streets.walk(w,h,at,speed,1);
+                    boolean depot=distance<=400&&Watch.loaded(w.world,at,2)&&w.world.getBlockState(at).is(Mint.GRANARY.get());
+                    if(depot ? !Provision.arrived(w.world,h,at) : distance>5)
+                        w.streets.haul(w,h,at,speed,depot);
                 }
             }
             case WORK -> {

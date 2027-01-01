@@ -56,21 +56,33 @@ final class Streets {
     // clear of the next block without changing the job or pushing the visitor.
     void clearStep(Watch w,Human h,Building plan,AABB cell){
         long now=w.world.getGameTime();
-        if(h.day.coarse||now<h.day.routeAt)return;
+        if(h.day.coarse||now<h.day.routeAt||!Watch.loaded(w.world,h.blockPosition(),40))return;
         var front=plan.origin.rotation().rotate(Direction.SOUTH);
-        // One cardinal step at a time. A path to a free neighbouring
-        // stand can otherwise route straight through the occupied one.
-        for(var dir:new Direction[]{front,front.getClockWise(),front.getCounterClockWise()}){
-            var at=h.blockPosition().relative(dir);
-            if(at.distSqr(plan.stand)>4||!floor(w.world,at)||!free(h,at,now)||w.court.response.unsafe(at))continue;
-            var box=h.getBoundingBox().move(at.getX()+.5-h.getX(),at.getY()-h.getY(),at.getZ()+.5-h.getZ());
-            // Include vanilla's horizontal push radius, even if the two
-            // collision boxes at rest would just miss each other.
-            if(box.intersects(cell)||!w.world.noCollision(h,box)||
-                !w.world.isUnobstructed(h,Shapes.create(box.inflate(.2,0,.2))))continue;
-            // A finished identical path is otherwise reused as already done.
-            h.getNavigation().stop();
-            walk(w,h,at,.76,0);return;
+        var nav=h.getNavigation();
+        // One cardinal step, including the one-block dip allowed by the
+        // blueprint. Never route through a spectator to reach a free cell.
+        var sides=new Direction[]{front,front.getClockWise(),front.getCounterClockWise(),front.getOpposite()};
+        for(int i=0;i<sides.length;i++){
+            int index=(h.day.stepDirection+i)%sides.length;
+            var next=h.blockPosition().relative(sides[index]);
+            for(int dy:new int[]{0,-1,1}){
+                var at=next.above(dy);
+                if(plan.stand.distToCenterSqr(at.getX()+.5,at.getY(),at.getZ()+.5)>10||
+                    !floor(w.world,at)||!free(h,at,now)||w.court.response.unsafe(at))continue;
+                var box=h.getBoundingBox().move(at.getX()+.5-h.getX(),at.getY()-h.getY(),at.getZ()+.5-h.getZ());
+                if(box.intersects(cell)||!w.world.noCollision(h,box)||
+                    !w.world.isUnobstructed(h,Shapes.create(box.inflate(.2,0,.2))))continue;
+                // Even with one request left per slice, do not keep
+                // spending it on the first unreachable neighbour.
+                if(!permit(now)){h.day.stepDirection=index;return;}
+                var step=nav.createPath(at,0,32);
+                if(step==null||!step.canReach()||step.getNodeCount()>2)continue;
+                // Discard an identical finished path only when its replacement is ready.
+                nav.stop();
+                if(!nav.moveTo(step,.76))continue;
+                h.day.stepDirection=0;
+                reserve(h,at,now);h.day.routeAt=now+20;return;
+            }
         }
     }
     private boolean permit(long now){
@@ -136,24 +148,68 @@ final class Streets {
         }
         return null;
     }
-    private Path haulLeg(Watch w,Human h,BlockPos origin,int reach,long now){
-        var nav=h.getNavigation();var trip=h.day.haul;
-        int range=Watch.loaded(w.world,origin,72)?64:32;
-        var path=nav.createPath(trip.next(origin),reach,range);
-        if(path!=null&&path.canReach())return path;
-        var end=path==null||path.getEndNode()==null?null:path.getEndNode().asBlockPos();
-        if(end==null||end.getY()>=origin.getY()){
-            var exit=trip.descent(w,origin,range);
-            if(exit!=null&&free(h,exit,now)&&!w.court.response.unsafe(exit)&&permit(now)){
-                var leg=nav.createPath(exit,0,range);
-                if(leg!=null&&leg.canReach()&&leg.getNodeCount()>1)return leg;
-            }
+    // The next leg can be an exit, a shore crossing or the real destination.
+    // Only a final work stand takes a long reservation.
+    private boolean follow(Watch w,Human h,Path path,double speed,boolean stay,long now){
+        if(path==null||path.getNodeCount()<2||path.getEndNode()==null)return false;
+        var end=path.getEndNode().asBlockPos();
+        if(w.court.response.unsafe(end)||!free(h,end,now))return false;
+        var nav=h.getNavigation();
+        if(nav.isDone())nav.stop();
+        if(!nav.moveTo(path,speed))return false;
+        release(h);
+        return !stay||reserve(h,end,now);
+    }
+    private boolean leaveBuilding(Watch w,Human h,BlockPos exit,int range,double speed,long now){
+        var trip=h.day.haul;
+        // Retry the exit before doing another primary search. Even one
+        // available request per tick is enough to make progress.
+        trip.pendingExit=true;
+        if(!free(h,exit,now)||w.court.response.unsafe(exit)){
+            trip.busyExit();return false;
         }
-        // A partial leg can be useful, but three nodes can also double
-        // back to the same fence post at a different height.
-        if(end==null||end.atY(origin.getY()).equals(origin))return null;
-        var support=w.world.getBlockState(end.below());
-        return support.is(BlockTags.FENCES)||support.is(BlockTags.WALLS)?null:path;
+        if(!permit(now))return false;
+        var leg=h.getNavigation().createPath(exit,0,range);
+        boolean moved=leg!=null&&leg.canReach()&&follow(w,h,leg,speed,false,now);
+        trip.triedExit(moved);
+        return moved;
+    }
+    boolean haul(Watch w,Human h,BlockPos aim,double speed,boolean depot){
+        long now=w.world.getGameTime();
+        if(h.day.coarse||now<h.day.routeAt)return false;
+        var origin=h.blockPosition();
+        // Provision can still reach local stands with a smaller loaded margin.
+        boolean local=Watch.loaded(w.world,origin,40);
+        if(!local&&!depot)return false;
+        if(h.day.haul==null||!h.day.haul.destination.equals(aim))h.day.haul=new HaulPath(w.world,origin,aim);
+        var trip=h.day.haul;
+        int range=local&&Watch.loaded(w.world,origin,72)?64:32;
+        if(trip.pendingExit&&local){
+            var exit=trip.descent(w,origin,range);
+            if(exit!=null){
+                h.day.routeAt=now+20;
+                return leaveBuilding(w,h,exit,range,speed,now);
+            }
+            trip.pendingExit=false;
+        }
+        if(!permit(now))return false;
+        h.day.routeAt=now+36+Math.floorMod(h.getId(),19);
+        var via=depot?aim:trip.next(origin);
+        var path=depot?Provision.approach(w.world,h,aim):h.getNavigation().createPath(via,1,range);
+        if(path!=null&&path.canReach())return follow(w,h,path,depot ? .85 : speed,!depot&&via.equals(aim),now);
+        var end=path==null||path.getEndNode()==null?null:path.getEndNode().asBlockPos();
+        boolean stalled=end==null||end.atY(origin.getY()).equals(origin);
+        if(!stalled){
+            var support=w.world.getBlockState(end.below());
+            stalled=support.is(BlockTags.FENCES)||support.is(BlockTags.WALLS);
+        }
+        if(local&&(stalled||end.getY()>=origin.getY()-1)){
+            var exit=trip.descent(w,origin,range);
+            if(exit!=null)return leaveBuilding(w,h,exit,range,speed,now);
+        }
+        if(!stalled)return follow(w,h,path,speed,false,now);
+        if(!via.equals(aim))trip.skip();
+        return false;
     }
     /** Search only loaded feet next to a desk, bed, or public destination.
      * A failed route returns control to the next decision, never teleports. */
@@ -167,19 +223,6 @@ final class Streets {
         if(stroll&&(salt&3)!=0)aim=plaza(w,h,salt);
         if(aim==null)aim=origin;
         double distance=Math.sqrt(origin.distSqr(aim));
-        if(!stroll&&distance>23&&h.person!=null&&h.person.sentUntil>now&&h.person.assigned==aim.asLong()){
-            // Give the vanilla navigator the real destination. A straight
-            // 21-block projection from an upstairs room can end in mid-air.
-            // Its bounded search may return a partial, walkable leg.
-            if(h.day.haul==null||!h.day.haul.destination.equals(aim))h.day.haul=new HaulPath(w.world,origin,aim);
-            var path=haulLeg(w,h,origin,reach,now);
-            if(path==null||path.getNodeCount()<2||path.getEndNode()==null){
-                h.day.haul.skip();return false;
-            }
-            var landing=path.getEndNode().asBlockPos();
-            if(!free(h,landing,now)||w.court.response.unsafe(landing)||!h.getNavigation().moveTo(path,speed))return false;
-            return reserve(h,landing,now);
-        }
         if(distance>23)aim=BlockPos.containing(origin.getX()+(aim.getX()-origin.getX())*21/distance,
             origin.getY(),origin.getZ()+(aim.getZ()-origin.getZ())*21/distance);
         BlockPos failed=null;

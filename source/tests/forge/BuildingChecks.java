@@ -215,6 +215,44 @@ final class BuildingChecks {
         }finally{wire.release();}
         say("BLD-04/UI-08 47-byte draft, no remote grant, stale revision, swapped plan, close, single receipt");
     }
+    void blockedCrew(){
+        var d=new Draft(Kind.GRANARY,X,Y,Z,0,2,100,0);
+        int wood=r.wood,stone=r.stone;
+        var helper=ParleyChecks.resident(s,2,1,10);
+        var cow=EntityType.COW.create(s.w);
+        try{
+            helper.moveTo(depot.getX()-2.5,Y,depot.getZ()+.5,0,0);
+            s.ok(Life.managed(helper)&&s.w.getEntity(helper.getUUID())==helper,"tracked second resident");
+            arrive(depot.north());var o=sign(d);
+            s.ok(o.crew.equals(List.of(worker.getUUID(),helper.getUUID())),"dispatch two named workers");
+            run(10);s.ok(o.phase==Phase.LOADED,"single carrier");
+            var spot=o.plan().stand;arrive(spot);
+            helper.moveTo(spot.getX()+1.5,Y,spot.getZ()+.5,0,0);
+            var block=o.plan().parts.get(0).pos();
+            cow.moveTo(block.getX()+.5,Y,block.getZ()+.5,0,0);
+            s.ok(s.w.addFreshEntity(cow),"block first part");
+            run(320);
+            long now=s.w.getGameTime();
+            s.ok(o.why==ANIMAL&&o.cursor==0&&o.crew.size()==2&&worker.person.sentUntil>now&&
+                helper.person.sentUntil>now&&helper.person.assigned==spot.asLong(),"both leases survive a blocked first worker");
+            s.ok(b.cancel(o)==OK&&o.crew.equals(List.of(worker.getUUID())),"release assistant only");
+            // Fill the shared ledger while the batch is outside. Free space
+            // for only three stone and verify the exact unreturned tail.
+            r.accept(2,r.room(2),"fixture timber");r.accept(3,r.room(3)-3,"fixture stone");
+            run(20);arrive(depot.north());run(320);
+            s.ok(o.phase==Phase.RETURNING&&o.why==SHORT&&o.wood==16&&o.stone==5&&
+                r.room(2)==0&&r.room(3)==0&&o.crew.equals(List.of(worker.getUUID()))&&
+                helper.person.sentUntil<=s.w.getGameTime(),"one carrier, partial return, repeated attempts do not duplicate");
+            s.ok(b.pause(o,true)==OK,"suspend the loaded return");run(240);
+            s.ok(worker.person.sentUntil>s.w.getGameTime()&&o.wood==16&&o.stone==5&&b.pause(o,false)==OK,"keep return in custody");
+            s.ok(r.issue(0,16,5,"make room"),"legitimate consumption");run(80);
+            s.ok(o.phase==Phase.CANCELLED&&o.wood+o.stone==0&&r.room(2)==0&&r.room(3)==0&&
+                b.cancel(o)==STALE,"one final refund");
+            s.ok(r.issue(0,r.wood-wood,r.stone-stone,"remove fixture stock")&&r.held(2)+r.held(3)==0,
+                "starting ledger restored");
+            say("Two-worker lease, paused return and capacity-limited refund PASS");
+        }finally{cow.discard();helper.discard();}
+    }
     void placement()throws Exception{
         for(var k:Kind.values())if(!k.town())for(int face=0;face<4;face++){
             var plan=new Building(k,new BlockPos(-16,65,-31),face,false);
@@ -243,6 +281,15 @@ final class BuildingChecks {
         s.ok(o.phase==Phase.RESERVED&&r.physical(2)==48,"no remote loading");
         arrive(depot.north());run(60);
         s.ok(o.phase==Phase.LOADED&&r.physical(2)==32&&o.wood==16,"at depot, no remote construction "+o.phase+"/"+o.why);
+        var carrier=worker.getUUID();var stop=worker.position();
+        s.ok(b.pause(o,true)==OK,"pause dispatch");
+        for(int i=0;i<320;i++){
+            long now=s.w.getGameTime()+1;s.tableTime(now);s.w.tickNonPassenger(worker);b.step(now);
+        }
+        s.ok(o.paused&&o.phase==Phase.LOADED&&o.crew.equals(List.of(carrier))&&o.wood==16&&o.stone==8&&
+            worker.person.sentUntil>s.w.getGameTime()&&worker.position().distanceToSqr(stop)<1&&
+            worker.getNavigation().isDone(),"pause keeps the carrier and the batch at rest beyond the original lease");
+        s.ok(b.pause(o,false)==OK,"resume dispatch");
         arrive(o.plan().stand);run(45);
         s.ok(o.phase==Phase.WORKING,"arrived");
         var next=o.plan().parts.get(o.cursor).pos();int cursor=o.cursor;
@@ -345,12 +392,23 @@ final class BuildingChecks {
         int i=0;
         for(var k:kinds){
             var d=plan(k,-20+13*(i%4),i<4?16:-19,i%4);i++;
+            // The right-hand stair needs one legal dirt footing. A visitor
+            // will occupy the usual stand after the left stair is in place.
+            var pad=d.plan().origin.at(1,-1,5);
+            if(k==Kind.GRANARY){
+                s.w.setBlock(pad.below(),Blocks.DIRT.defaultBlockState(),2);
+                s.w.setBlock(pad,Blocks.AIR.defaultBlockState(),2);
+            }
             arrive(depot.north());var o=sign(d);run(10);
             s.ok(o.phase==Phase.LOADED,"physical withdrawal "+k+" "+o.why);
             controlledArrival(o);run(60);int cursor=o.cursor;
             s.ok(b.pause(o,true)==OK,"pause");run(100);
             s.ok(o.cursor==cursor&&b.pause(o,false)==OK,"paused cursor");
-            if(k==Kind.GRANARY){resumeCrew(o);clearOwnApproach(o);}
+            if(k==Kind.GRANARY){
+                s.ok((o.footings&o.plan().bit(pad.above()))!=0,"validated shallow footing");
+                resumeCrew(o);clearOwnApproach(o);
+                s.ok(s.w.getBlockState(pad).is(Blocks.DIRT),"right stair gained its footing only after the worker stepped clear");
+            }
             run(1500);
             s.ok(o.phase==Phase.OPEN&&Works.facilities(s.w,0,k).size()==1,"commissioned "+k+" "+o.phase+"/"+o.why+" "+
                 o.cursor+" "+BlockPos.of(o.block)+" visible="+(s.w.getEntity(worker.getUUID())==worker)+
@@ -610,8 +668,11 @@ final class BuildingChecks {
         var offset=door.subtract(marker.feet(city));
         var lot=new Site(5,0,offset.getX(),offset.getY(),offset.getZ(),1,1,true);
         s.watch.chart.sites=List.of(lot);
+        var landing=door.above(6).north(5);var start=landing.east(6);var depot=door.east(56);
+        var before=new HashMap<BlockPos,net.minecraft.world.level.block.state.BlockState>();
+        for(var p:List.of(door,door.below(),landing.below(),landing.south().below(),landing.south(2).below(2)))
+            before.put(p,s.w.getBlockState(p));
         try{
-            var landing=door.above(6).north(5);var start=landing.east(6);var depot=door.east(56);
             var stone=Blocks.STONE.defaultBlockState();
             var stair=Blocks.OAK_STAIRS.defaultBlockState();
             s.w.setBlock(door.below(),stone,2);s.w.setBlock(landing.below(),stone,2);
@@ -622,10 +683,20 @@ final class BuildingChecks {
             s.ok(door.equals(trip.descent(s.watch,start,64))&&landing.equals(trip.descent(s.watch,start,32))&&
                 door.equals(trip.descent(s.watch,landing,32)),"shorter view uses the landing, then the street");
             s.ok(trip.descent(s.watch,door,32)==null,"no detour from street level");
+            s.ok(door.equals(new HaulPath(s.w,start,depot.above(5)).descent(s.watch,start,64)),
+                "a high depot can still require a lower exit");
             s.w.setBlock(door,stone,2);
             s.ok(trip.descent(s.watch,start,64)==null&&s.w.getChunkSource().getLoadedChunksCount()<=chunks,
                 "a newly blocked exit is not a shortcut and the survey loads no terrain");
-        }finally{s.watch.chart.sites=old;}
+            var blocked=new HaulPath(s.w,start,depot);
+            s.ok(blocked.descent(s.watch,start,64)==null,"door closed on first search");
+            s.w.setBlock(door,Blocks.AIR.defaultBlockState(),2);
+            s.tableTime(s.w.getGameTime()+160);
+            s.ok(door.equals(blocked.descent(s.watch,start,64)),"the same trip recovers after a door reopens");
+        }finally{
+            before.forEach((p,state)->s.w.setBlock(p,state,2));
+            s.watch.chart.sites=old;
+        }
     }
     void earlyDeath(){
         var h=worker;
@@ -641,7 +712,7 @@ final class BuildingChecks {
         say("Visibility handoff, early death, obsolete lease and elevated dry waypoints PASS");
     }
     static void run(Scenario s)throws Exception{
-        var x=new BuildingChecks(s);x.signatures();x.preview();x.districts();x.placement();x.facilities();x.reports();x.walk();x.threshold();x.newOccupant();
+        var x=new BuildingChecks(s);x.signatures();x.preview();x.districts();x.blockedCrew();x.placement();x.facilities();x.reports();x.walk();x.threshold();x.newOccupant();
         var tag=x.b.f.ledger.save(new CompoundTag());
         var n=Register.read(tag);s.ok(n.orders.size()==x.b.book.orders.size(),"retained orders");
         var raw=tag.getByteArray("Construction");raw[0]=0;tag.putByteArray("Construction",raw);

@@ -33,7 +33,12 @@ final class JobRoute {
         t.watch.chart.sites=List.copyOf(places);t.newRealm();
         var f=t.f;int home=f.sim.capital(0);var r=f.sim.realms[0];
         ok(who.site==home&&start.distSqr(d.anchor())<170*170&&from.distSqr(d.anchor())<=144*144,"district bounds");
-        t.warm(d.anchor(),151);
+        boolean balcony=Files.exists(folder.resolve("balcony"));
+        if(balcony){
+            ok(start.equals(new BlockPos(3625,71,6499))&&d.anchor().equals(new BlockPos(3592,66,6553))&&
+                from.equals(new BlockPos(3659,64,6457)),"expected the recorded Jadeport job");
+            t.warm(start.offset(25,-5,11),82);
+        }else t.warm(d.anchor(),151);
         var floor=w.getBlockState(start.below());
         boolean rail=floor.is(BlockTags.FENCES)||floor.is(BlockTags.WALLS);
         double y=WalkNodeEvaluator.getFloorLevel(w,start);
@@ -55,6 +60,7 @@ final class JobRoute {
         var citizen=t.watch.book.people.register(h.getUUID(),"fixture/worker",home,w.getGameTime());
         ok(citizen!=null&&Life.join(t.watch,h),"worker assignment");
         h.setOnGround(true);
+        if(balcony)BalconyChecks.run(t,h,d,start,from);
         var works=f.buildings;var check=works.validate(t.king,d);
         if(rail){
             var point=new HaulPath(w,start,from).descent(t.watch,start,32);
