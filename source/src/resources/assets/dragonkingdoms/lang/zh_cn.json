@@ -582,6 +582,7 @@
   "dragonkingdoms.works.priority": "调整顺序",
   "dragonkingdoms.works.cancel": "撤回这项工程",
   "dragonkingdoms.works.adopt": "接管",
+  "dragonkingdoms.works.adopt_or_cancel": "接管会继续施工。也可直接撤回，退还余料。",
   "dragonkingdoms.works.no_town": "名下还没有边镇。等开拓出新镇后，就能在这里安排自治或亲政。",
   "dragonkingdoms.works.current": "当前 %s · 余额 %s",
   "dragonkingdoms.works.policy.0": "完全自治",

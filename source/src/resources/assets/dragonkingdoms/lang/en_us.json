@@ -582,6 +582,7 @@
   "dragonkingdoms.works.priority": "Priority",
   "dragonkingdoms.works.cancel": "Cancel Project",
   "dragonkingdoms.works.adopt": "Take over",
+  "dragonkingdoms.works.adopt_or_cancel": "Take over to resume work, or cancel to return unused materials.",
   "dragonkingdoms.works.no_town": "No border towns yet. Once you found a new town, manage its autonomy here.",
   "dragonkingdoms.works.current": "%s · %s remaining",
   "dragonkingdoms.works.policy.0": "Full",

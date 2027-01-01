@@ -26,7 +26,12 @@ public final class Works {
         public boolean town(){return ordinal()>=FARM.ordinal();}
         public int purpose(){return town()?ordinal()-FARM.ordinal()+1:0;}
     }
-    public enum Phase { DRAFT,RESERVED,LOADED,WORKING,OPEN,RETURNING,CANCELLED,LOST,REMOVING,REMOVED }
+    public enum Phase {
+        DRAFT,RESERVED,LOADED,WORKING,OPEN,RETURNING,CANCELLED,LOST,REMOVING,REMOVED;
+        public boolean cancellable(){return this==DRAFT||this==RESERVED||this==LOADED||this==WORKING||this==LOST;}
+        public boolean schedulable(){return this==RESERVED||this==LOADED||this==WORKING||this==RETURNING||this==REMOVING;}
+        public boolean adoptable(){return schedulable()||this==OPEN;}
+    }
     public enum Reason {
         OK,DENIED,STALE,UNSEEN,OUTSIDE,CONTEST,PROTECTED,PRIVATE,GROUND,WATER,SLOPE,ROAD,CROP,ANIMAL,
         DANGER,OCCUPIED,BUDGET,STOCK,DEPOT,LABOUR,ROUTE,DELIVERY,CHANGED,IN_USE,PAUSED,SURVEY,WITHDRAWN,
@@ -75,9 +80,7 @@ public final class Works {
         int district(Expanse sim){return site==0?sim.capital(0):site;}
         Draft draft(){return new Draft(kind,x,y,z,turn,hands,budget,parent);}
         Building plan(){if(building==null)building=draft().plan();return building;}
-        boolean active(){return !closed()&&phase!=Phase.OPEN&&phase!=Phase.DRAFT;}
-        boolean schedulable(){return active()&&phase!=Phase.LOST;}
-        boolean adoptable(){return schedulable()||phase==Phase.OPEN;}
+        boolean active(){return phase.schedulable()||phase==Phase.LOST;}
         boolean carrying(){return phase==Phase.LOADED||phase==Phase.RETURNING&&from!=0;}
         boolean closed(){return phase==Phase.CANCELLED||phase==Phase.REMOVED;}
         String ticket(){return "build/"+id;}
@@ -341,7 +344,7 @@ public final class Works {
             (o.kind.town()||o.site==plots.owner(o.draft()))&&o.seal==Parley.seal(f.watch.court,o.site);
     }
     Reason cancel(Order o){
-        if(o==null||o.closed()||o.phase==Phase.OPEN||o.phase==Phase.RETURNING||o.phase==Phase.REMOVING)return STALE;
+        if(o==null||!o.phase.cancellable())return STALE;
         if(o.phase==Phase.RESERVED)realm.release(o.ticket());
         o.paused=false;
         if(o.wood!=0||o.stone!=0){
@@ -356,7 +359,7 @@ public final class Works {
         if(o.paused||h.person.sentUntil<=world.getGameTime()+40)Life.keepCargo(h,140,o.paused);
     }
     Reason pause(Order o,boolean value){
-        if(!o.schedulable())return STALE;
+        if(!o.phase.schedulable())return STALE;
         o.paused=value;o.revision++;
         if(value){
             release(o,o.carrying());
@@ -415,7 +418,7 @@ public final class Works {
         for(int priority=ordinary?0:2;priority>=0&&available>0;priority--)for(int i=0;i<size&&available>0;i++){
             var o=book.orders.get((start+i)%size);
             if(f.manager.owns(o))continue;
-            if(!ordinary&&o.priority!=priority||!o.schedulable()||o.paused)continue;
+            if(!ordinary&&o.priority!=priority||!o.phase.schedulable()||o.paused)continue;
             if(o.why!=OK&&tick-o.at<40)continue;
             if(!authority(o)){change(o,DENIED,o.draft().anchor());continue;}
             var site=o.draft().anchor();

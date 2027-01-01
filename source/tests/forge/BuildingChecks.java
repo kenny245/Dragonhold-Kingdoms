@@ -226,6 +226,41 @@ final class BuildingChecks {
         s.ok(result.signed()&&o.phase==Phase.RETURNING&&b.authority(o)&&b.desk.handle(s.hero,signed)==result,
             "one authorized cancellation also permits the return trip");
     }
+    void depotLevels(){
+        var old=new HashMap<BlockPos,net.minecraft.world.level.block.state.BlockState>();
+        for(var side:net.minecraft.core.Direction.Plane.HORIZONTAL)for(int y=-2;y<=2;y++){
+            var p=depot.relative(side).above(y);
+            s.ok(s.w.getBlockEntity(p)==null,"plain terrain around the test depot");
+            old.put(p,s.w.getBlockState(p));
+        }
+        int timber=r.wood,rock=r.stone;
+        try{
+            for(var surface:List.of(Blocks.DIRT_PATH,Blocks.FARMLAND,Blocks.STONE,Blocks.COBBLESTONE)){
+                int height=surface==Blocks.STONE?-1:surface==Blocks.COBBLESTONE?1:0;
+                for(var p:old.keySet()){
+                    int dy=p.getY()-depot.getY()-height;
+                    var block=dy< -1?Blocks.STONE:dy==-1?surface:Blocks.AIR;
+                    s.w.setBlock(p,block.defaultBlockState(),2);
+                }
+                var stand=depot.north().above(height);
+                worker.moveTo(stand.getX()+.5,net.minecraft.world.level.pathfinder.WalkNodeEvaluator.getFloorLevel(s.w,stand),
+                    stand.getZ()+.5,0,0);worker.setOnGround(true);
+                s.ok(Provision.arrived(s.w,worker,depot),"visible depot on "+surface);
+                var o=sign(plan(Kind.ROAD,-24,1,0));
+                run(10);
+                say("Gate on "+surface+" height="+height+" pickup="+o.phase+"/"+o.why);
+                s.ok(o.phase==Phase.LOADED&&o.stone==6&&r.stone==rock-6,"physical collection on "+surface);
+                cancelAfterSuccession(o);run(20);
+                s.ok(o.phase==Phase.CANCELLED&&r.wood==timber&&r.stone==rock&&r.held(3)==0,
+                    "complete return on "+surface);
+            }
+            for(var p:old.keySet())s.w.setBlock(p,Blocks.STONE.defaultBlockState(),2);
+            s.ok(b.plots.gate(depot)==null,"no access through a solid wall");
+        }finally{
+            old.forEach((p,state)->s.w.setBlock(p,state,2));
+            arrive(depot.north());
+        }
+    }
     void blockedCrew(){
         var d=new Draft(Kind.GRANARY,X,Y,Z,0,2,100,0);
         int wood=r.wood,stone=r.stone;
@@ -957,7 +992,7 @@ final class BuildingChecks {
         say("Visibility handoff, early death, obsolete lease and elevated dry waypoints PASS");
     }
     static void run(Scenario s)throws Exception{
-        var x=new BuildingChecks(s);x.signatures();x.preview();x.districts();x.blockedCrew();x.placement();x.facilities();x.reports();x.walk();x.threshold();x.newOccupant();
+        var x=new BuildingChecks(s);x.signatures();x.preview();x.districts();x.depotLevels();x.blockedCrew();x.placement();x.facilities();x.reports();x.walk();x.threshold();x.newOccupant();
         var tag=x.b.f.ledger.save(new CompoundTag());
         var n=Register.read(tag);s.ok(n.orders.size()==x.b.book.orders.size(),"retained orders");
         var raw=tag.getByteArray("Construction");raw[0]=0;tag.putByteArray("Construction",raw);

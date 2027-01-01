@@ -590,12 +590,16 @@ public final class Provision {
     private static BlockPos standingCell(Mob v){
         return BlockPos.containing(v.getX(),v.getY()+.5,v.getZ());
     }
-    private static Vec3 stand(ServerLevel w,Mob v,BlockPos target,BlockPos feet){
+    static Vec3 standingPoint(ServerLevel w,BlockPos feet){
         var floor=w.getBlockState(feet.below());
         if(floor.is(Mint.GRANARY.get()))return null;
         boolean low=floor.is(Blocks.FARMLAND)||floor.is(Blocks.DIRT_PATH);
         if(!(low?Watch.clearSpace(w,feet):Watch.clear(w,feet)))return null;
-        var at=Vec3.atBottomCenterOf(feet).add(0,low?-.0625:0,0);
+        return Vec3.atBottomCenterOf(feet).add(0,low?-.0625:0,0);
+    }
+    private static Vec3 stand(ServerLevel w,Mob v,BlockPos target,BlockPos feet){
+        var at=standingPoint(w,feet);
+        if(at==null)return null;
         // The farthest level approach is two cells away, with the target
         // centre half a block plus one sixteenth above a path or field.
         if(target.distToCenterSqr(at)>4+.5625*.5625||!Granary.visible(w,v,at.add(0,v.getEyeHeight(),0),target))return null;

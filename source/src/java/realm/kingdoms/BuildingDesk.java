@@ -49,13 +49,13 @@ final class BuildingDesk {
             if(q.action()!=Action.ADOPT&&q.action()!=Action.CANCEL&&
                 (!o.signer.equals(f.watch.court.book.ruler)||o.seal!=Parley.seal(f.watch.court,o.site)))return DENIED;
             return switch(q.action()){
-                case PAUSE->o.schedulable()&&!o.paused?OK:STALE;
-                case RESUME->o.schedulable()&&o.paused?OK:STALE;
-                case PRIORITY->o.schedulable()&&q.value()<=2?OK:STALE;
-                case CANCEL->o.phase==Phase.OPEN||o.phase==Phase.REMOVING||o.phase==Phase.RETURNING?STALE:OK;
+                case PAUSE->o.phase.schedulable()&&!o.paused?OK:STALE;
+                case RESUME->o.phase.schedulable()&&o.paused?OK:STALE;
+                case PRIORITY->o.phase.schedulable()&&q.value()<=2?OK:STALE;
+                case CANCEL->o.phase.cancellable()?OK:STALE;
                 case RETIRE->works.plots.vacant(o);
                 case REMOVE->o.phase==Phase.OPEN?works.plots.removable(o).reason():STALE;
-                case ADOPT->o.adoptable()?OK:STALE;
+                case ADOPT->o.phase.adoptable()?OK:STALE;
                 default->STALE;
             };
         }
@@ -242,7 +242,7 @@ final class BuildingDesk {
             Provision.depot(f.world,0,d.anchor()):null;
         if(o!=null&&result==OK&&o.why!=OK)problem=BlockPos.of(o.block);
         Reason hold=o==null?OK:o.report(f.world.getGameTime());
-        if(o!=null&&o.adoptable()&&
+        if(o!=null&&o.phase.adoptable()&&
             (!o.signer.equals(f.watch.court.book.ruler)||o.seal!=Parley.seal(f.watch.court,o.site)))hold=DENIED;
         if(allowed&&o!=null&&o.closed()&&o.delegated){
             if(f.manager.rebuildable(o))hold=REBUILDABLE;

@@ -292,6 +292,8 @@ public final class Planner extends PaperScreen {
             if(page.result()==Reason.OCCUPIED&&page.order()>0)return "#"+page.order()+" "+label(page.result())+" "+page.problem().toShortString();
             return (entrance?tr("entry_blocked"):label(page.result()))+"  "+page.problem().toShortString();
         }
+        if(tab==2&&page.hold()==Reason.DENIED&&page.phase().adoptable()&&page.phase().cancellable())
+            return tr("adopt_or_cancel");
         if(page.order()>0)return label(page.hold())+(page.hold()==Reason.OK?"":"  "+page.problem().toShortString());
         return label(page.result());
     }
@@ -474,10 +476,9 @@ public final class Planner extends PaperScreen {
             }
             return;
         }
-        if(page.hold()==Reason.DENIED){
-            button(g,315,201,210,tr("adopt"),()->request(Action.ADOPT,0));return;
-        }
-        if(phase==Phase.DRAFT){
+        if(page.hold()==Reason.DENIED&&phase.adoptable()){
+            button(g,315,201,210,tr("adopt"),()->request(Action.ADOPT,0));
+        }else if(phase==Phase.DRAFT){
             button(g,315,201,210,tr("edit"),()->reopen(false));
         }else if(phase==Phase.OPEN){
             if(draft.parent()==0&&draft.kind()!=Kind.ROAD)button(g,315,201,210,tr("expand"),()->reopen(true));
@@ -487,11 +488,11 @@ public final class Planner extends PaperScreen {
             button(g,315,201,101,tr(page.paused()?"resume":"pause"),()->request(page.paused()?Action.RESUME:Action.PAUSE,0));
             button(g,420,201,105,tr("priority"),()->request(Action.PRIORITY,(page.priority()+1)%3));
             button(g,315,232,210,tr("retire"),()->request(Action.RETIRE,0));return;
-        }else if(phase!=Phase.CANCELLED&&phase!=Phase.REMOVED&&phase!=Phase.LOST){
+        }else if(phase.schedulable()){
             button(g,315,201,101,tr(page.paused()?"resume":"pause"),()->request(page.paused()?Action.RESUME:Action.PAUSE,0));
             button(g,420,201,105,tr("priority"),()->request(Action.PRIORITY,(page.priority()+1)%3));
         }
-        if(phase!=Phase.CANCELLED&&phase!=Phase.REMOVED&&phase!=Phase.RETURNING&&phase!=Phase.REMOVING)
+        if(phase.cancellable())
             button(g,315,232,101,tr("cancel"),()->request(Action.CANCEL,0));
     }
     private void policy(GuiGraphics g){

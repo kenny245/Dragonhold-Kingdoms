@@ -108,9 +108,11 @@ final class Plots {
         return true;
     }
     BlockPos gate(BlockPos at){
-        for(var direction:Direction.Plane.HORIZONTAL){
-            var stand=at.relative(direction);
-            if(Watch.clear(w,stand))return stand;
+        // Prefer a level entrance but allow the same one-step changes
+        // as the carrier. The actual handover still checks sight and reach.
+        for(int dy:new int[]{0,-1,1})for(var direction:Direction.Plane.HORIZONTAL){
+            var stand=at.relative(direction).above(dy);
+            if(Provision.standingPoint(w,stand)!=null)return stand;
         }
         return null;
     }
