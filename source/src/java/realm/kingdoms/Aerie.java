@@ -105,7 +105,7 @@ public final class Aerie {
                 part.getPersistentData().putBoolean(MOUNT,true);
                 part.getPersistentData().putUUID(PARENT,id);
             }
-        }catch(ReflectiveOperationException|LinkageError incompatible){
+        }catch(ReflectiveOperationException|ClassCastException|LinkageError incompatible){
             if(guarded)com.mojang.logging.LogUtils.getLogger().warn("Incompatible dragon parts. Aeries suspended.",incompatible);
             guarded=false;
         }

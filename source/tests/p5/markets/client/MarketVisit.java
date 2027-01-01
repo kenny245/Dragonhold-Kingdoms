@@ -21,6 +21,7 @@ import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
+import realm.kingdoms.client.DragonBreath;
 import realm.kingdoms.client.TradeScreen;
 
 /** Only loaded from the private test JAR. No OS input, personal profile or player save. */
@@ -146,7 +147,7 @@ public final class MarketVisit {
     private static final DoubleSummaryStatistics wing=new DoubleSummaryStatistics(),
         body=new DoubleSummaryStatistics(),jaw=new DoubleSummaryStatistics();
     private static String model;
-    private static boolean breath,effect,shown;
+    private static boolean breath,effect,shown,checkedPose;
     private static int activeFrames,streetSamples,streetLocks;
     private static void sampleTarget(ServerPlayer p){
         var f=Watch.border(p.serverLevel());
@@ -163,7 +164,8 @@ public final class MarketVisit {
         var part=mesh.getClass().getMethod("getCube",String.class).invoke(mesh,bone);
         return part.getClass().getField(field).getFloat(part);
     }
-    @SubscribeEvent public static void pose(net.minecraftforge.client.event.RenderLivingEvent.Post<?,?> e)
+    @SubscribeEvent(priority=net.minecraftforge.eventbus.api.EventPriority.LOWEST)
+    public static void pose(net.minecraftforge.client.event.RenderLivingEvent.Post<?,?> e)
             throws ReflectiveOperationException{
         if(!FIELD||!ICE||phase<106||phase>110||e.getEntity().getId()!=dragon)return;
         Object mesh=e.getRenderer().getModel();
@@ -176,6 +178,23 @@ public final class MarketVisit {
         if(kind.getSimpleName().equals("EntityLightningDragon"))
             effect|=(boolean)kind.getMethod("hasLightningTarget").invoke(entity);
         else effect|=kind.getField("burnParticleY").getDouble(entity)!=0;
+        if(shown&&!checkedPose){
+            var base=Class.forName("com.github.alexthe666.iceandfire.entity.EntityDragonBase");
+            var valid=(net.minecraft.world.phys.Vec3)field(entity,base,"dragonhold$offset");
+            ok(valid!=null,"a valid sample before the fallback probe");
+            // Exercise the optional correction on a separate pose stack.
+            // Restore the sampled mouth before rendering the lightning layer.
+            try{
+                for(float scale:new float[]{0,64}){
+                    var extra=new com.mojang.blaze3d.vertex.PoseStack();
+                    extra.last().pose().set(e.getPoseStack().last().pose()).scale(scale);
+                    DragonBreath.capture(entity,extra);DragonBreath.finish(e);
+                    ok(field(entity,base,"dragonhold$offset")==null&&
+                        (int)field(null,DragonBreath.class,"pending")==-1,"invalid model scale falls back and clears the frame");
+                }
+                checkedPose=true;
+            }finally{((Aerie.Saddle)entity).dragonhold$mouth(valid);}
+        }
     }
     private static Object field(Object obj,Class<?> owner,String name)throws ReflectiveOperationException{
         var field=owner.getDeclaredField(name);field.setAccessible(true);return field.get(obj);
@@ -360,7 +379,7 @@ public final class MarketVisit {
             info("model="+model+" frames="+wing.getCount()+" wing="+span(wing)+" body="+span(body)+
                 " jaw="+span(jaw)+" breath="+breath+" effect="+effect+" stream="+shown);
             ok(wing.getCount()>10&&span(wing)>.05&&span(body)>.05&&span(jaw)>.05,"actual wing, body and jaw movement");
-            ok(shown,"native breath and particles or lightning on the open street");
+            ok(shown&&checkedPose,"native breath and safe model fallback on the open street");
             info("two covered soldiers retained, exposed target sampled="+streetSamples+" locked="+streetLocks);
             ok(streetSamples>0&&streetLocks>0,"the exposed soldier was actually targeted");
             ok(MC.level.getEntity(knight).getVehicle()==MC.level.getEntity(dragon),"same saddle after the attack");

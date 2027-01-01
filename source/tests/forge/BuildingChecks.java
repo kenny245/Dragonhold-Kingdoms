@@ -236,6 +236,9 @@ final class BuildingChecks {
             s.ok(o.why==ANIMAL&&o.cursor==0&&o.crew.size()==2&&worker.person.sentUntil>now&&
                 helper.person.sentUntil>now&&helper.person.assigned==spot.asLong(),"both leases survive a blocked first worker");
             s.ok(b.cancel(o)==OK&&o.crew.equals(List.of(worker.getUUID())),"release assistant only");
+            // An older order could have recruited an assistant on its return.
+            o.crew.add(helper.getUUID());
+            s.ok(Life.assign(helper,spot,140),"old multi-worker return");
             // Fill the shared ledger while the batch is outside. Free space
             // for only three stone and verify the exact unreturned tail.
             r.accept(2,r.room(2),"fixture timber");r.accept(3,r.room(3)-3,"fixture stone");
@@ -243,9 +246,19 @@ final class BuildingChecks {
             s.ok(o.phase==Phase.RETURNING&&o.why==SHORT&&o.wood==16&&o.stone==5&&
                 r.room(2)==0&&r.room(3)==0&&o.crew.equals(List.of(worker.getUUID()))&&
                 helper.person.sentUntil<=s.w.getGameTime(),"one carrier, partial return, repeated attempts do not duplicate");
+            int revision=o.revision;
+            s.ok(r.issue(0,0,2,"partial space"),"partial capacity restored");run(80);
+            s.ok(o.why==SHORT&&o.stone==3&&o.revision>revision,"second partial return refreshes the receipt");
+            revision=o.revision;run(80);
+            s.ok(o.stone==3&&o.revision==revision,"unchanged retries do not churn revisions");
+            var courier=o.crew.remove(0);
+            s.ok(o.valid(),"readable legacy order lacking a return identity");
+            run(80);
+            s.ok(o.why==HELD&&o.crew.isEmpty()&&o.wood==16&&o.stone==3,"do not transfer an orphaned batch");
+            o.crew.add(courier);
             s.ok(b.pause(o,true)==OK,"suspend the loaded return");run(240);
-            s.ok(worker.person.sentUntil>s.w.getGameTime()&&o.wood==16&&o.stone==5&&b.pause(o,false)==OK,"keep return in custody");
-            s.ok(r.issue(0,16,5,"make room"),"legitimate consumption");run(80);
+            s.ok(worker.person.sentUntil>s.w.getGameTime()&&o.wood==16&&o.stone==3&&b.pause(o,false)==OK,"keep return in custody");
+            s.ok(r.issue(0,16,3,"make room"),"legitimate consumption");run(80);
             s.ok(o.phase==Phase.CANCELLED&&o.wood+o.stone==0&&r.room(2)==0&&r.room(3)==0&&
                 b.cancel(o)==STALE,"one final refund");
             s.ok(r.issue(0,r.wood-wood,r.stone-stone,"remove fixture stock")&&r.held(2)+r.held(3)==0,
@@ -354,17 +367,25 @@ final class BuildingChecks {
         worker.getNavigation().stop();worker.setDeltaMovement(net.minecraft.world.phys.Vec3.ZERO);
         arrive(center);
         s.ok(s.w.addFreshEntity(spectator),"occupied work stand");
+        var neighbour=EntityType.COW.create(s.w);
+        neighbour.moveTo(stand.getX()+1.5,stand.getY(),stand.getZ()+.5,0,0);
+        s.ok(s.w.addFreshEntity(neighbour),"second stand occupied");
         run(15);
         s.ok(o.why==ANIMAL&&o.cursor==30&&s.w.isEmptyBlock(center),"keep the central step clear");
+        boolean wide=false;
         for(int i=0;i<240&&o.cursor<34;i++){
             long now=s.w.getGameTime()+1;s.tableTime(now);s.w.tickNonPassenger(worker);b.step(now);
+            if(o.cursor==33&&stand.distToCenterSqr(worker.position())>5)wide=true;
+            var path=worker.getNavigation().getPath();
+            if(wide&&o.cursor==33)s.ok(path==null||path.isDone()||!path.getTarget().equals(stand),
+                "do not recall a worker from a legal outside stand before placement");
             s.ok(!worker.getBoundingBox().inflate(.2,0,.2).intersects(spectator.getBoundingBox()),
                 "the approach must not push the bystander");
         }
-        s.ok(o.cursor>=34&&s.w.getBlockState(center).is(Blocks.COBBLESTONE_STAIRS)&&
+        s.ok(wide&&o.cursor>=34&&s.w.getBlockState(center).is(Blocks.COBBLESTONE_STAIRS)&&
             spectator.isAlive()&&spectator.position().equals(stationary)&&worker.person.assigned==stand.asLong()&&
             !stand.equals(worker.day.spot),"worker sidesteps an occupied stand without reassigning the job");
-        spectator.discard();
+        spectator.discard();neighbour.discard();
     }
     void controlledArrival(Order o){
         var at=o.plan().stand;
@@ -418,6 +439,8 @@ final class BuildingChecks {
                 var slot=Granary.at(x.f,facility);
                 s.ok(slot!=null&&slot.count(Warehouse.WHEAT)==0,"empty real store");
                 s.ok(slot.store().put(r,slot.bay(),Warehouse.WHEAT,4,"test delivery")==4&&slot.count(Warehouse.WHEAT)==4,"branch delivery");
+                s.ok(b.plots.removable(o).reason()==ANIMAL,"the outer work position is still inside the demolition perimeter");
+                arrive(o.plan().stand);
                 s.ok(b.plots.removable(o).reason()==IN_USE,"cannot dismantle stocked depot");
             }
             if(k==Kind.MILL)s.ok(r.warehouse.mills.contains(facility.asLong()),"mill active");
@@ -698,6 +721,85 @@ final class BuildingChecks {
             s.watch.chart.sites=old;
         }
     }
+    void neighbouringDoors(){
+        var prior=s.watch.chart.sites;
+        var city=new Site(5,0,0,0,0,0,1,true);
+        var marks=CityPlan.of(city).points;
+        var first=marks.stream().filter(p->p.id().equals("inlayer")&&p.kind().equals("door")).findFirst().orElseThrow();
+        var second=marks.stream().filter(p->p.id().equals("weavers")&&p.kind().equals("door")).findFirst().orElseThrow();
+        var door=new BlockPos(X,Y+22,Z);var move=door.subtract(first.feet(city));
+        var site=new Site(5,0,move.getX(),move.getY(),move.getZ(),0,1,true);
+        var other=second.feet(site);var start=door.above(6).east(5);
+        var a=door.above(6).south(5);var b=a.west(4);var c=other.above(6).south(5);
+        var before=new HashMap<BlockPos,net.minecraft.world.level.block.state.BlockState>();
+        s.watch.chart.sites=List.of(site);
+        try{
+            for(var at:List.of(door,other,a,a.east(),b,c)){
+                before.put(at.below(),s.w.getBlockState(at.below()));
+                s.w.setBlock(at.below(),Blocks.STONE.defaultBlockState(),2);
+                if(at.equals(door)||at.equals(other))continue;
+                for(int n=1;n<=2;n++){
+                    var stair=at.south(n).below(n);
+                    before.put(stair,s.w.getBlockState(stair));
+                    s.w.setBlock(stair,Blocks.OAK_STAIRS.defaultBlockState(),2);
+                }
+            }
+            var trip=new HaulPath(s.w,start,start.east(60));
+            s.ok(a.east().equals(trip.descent(s.watch,start,32)),"nearest side of the wide stair");
+            trip.busyExit();
+            s.ok(b.equals(trip.descent(s.watch,start,32)),"a wide stair cannot crowd out a different stair");
+            trip.triedExit(false);
+            s.ok(door.equals(trip.descent(s.watch,start,32)),"try the nearest door");
+            trip.triedExit(false);
+            s.ok(c.equals(trip.descent(s.watch,start,32)),"search around the other entrance too");
+            trip.triedExit(true);
+            s.ok(other.equals(trip.descent(s.watch,c,32)),"descend from the second landing");
+            trip.triedExit(false);
+            s.ok(trip.descent(s.watch,c,32)==null,"no stale rotated landing remains after a successful leg");
+        }finally{
+            before.forEach((p,state)->s.w.setBlock(p,state,2));
+            s.watch.chart.sites=prior;
+        }
+    }
+    void elevatedStreet(){
+        var previous=s.watch.chart.sites;
+        var city=new Site(5,0,0,0,0,1,1,true);
+        var mark=CityPlan.of(city).points.stream().filter(p->p.kind().equals("door")&&p.phase()==0)
+            .findFirst().orElseThrow();
+        var door=new BlockPos(X,Y+45,Z);var delta=door.subtract(mark.feet(city));
+        var top=door.above(6).north(7);var start=top.east(6);var target=start.east(80);
+        var probe=Human.create(s.w);
+        var placed=new ArrayList<BlockPos>();
+        s.watch.chart.sites=List.of(new Site(5,0,delta.getX(),delta.getY(),delta.getZ(),1,1,true));
+        try{
+            placed.add(door.below());
+            for(int i=0;i<6;i++)placed.add(door.north(i+1).above(i));
+            for(int i=0;i<=86;i++)placed.add(top.east(i).below());
+            for(int i=0;i<placed.size();i++){
+                var p=placed.get(i);
+                s.ok(s.w.isEmptyBlock(p),"clear elevated test road");
+                var block=i>0&&i<=6?Blocks.OAK_STAIRS:Blocks.STONE;
+                s.w.setBlock(p,block.defaultBlockState(),2);
+            }
+            probe.moveTo(start.getX()+.5,start.getY(),start.getZ()+.5,0,0);probe.setOnGround(true);
+            var nav=probe.getNavigation();
+            int range=Watch.loaded(s.w,start,72)?64:32;
+            s.ok(Watch.loaded(s.w,start,40),"loaded test street");
+            var down=nav.createPath(door,0,range);
+            var ahead=nav.createPath(target,1,range);
+            s.ok(down!=null&&down.canReach()&&ahead!=null&&!ahead.canReach()&&
+                ahead.getEndNode().x>start.getX()+12,"a reachable low door beside an open upper road");
+            nav.stop();s.tableTime(s.w.getGameTime()+1);
+            s.ok(s.watch.streets.haul(s.watch,probe,target,.76,false),"start elevated leg");
+            var path=nav.getPath();
+            say("Elevated road range="+range+" direct="+ahead.getEndNode()+" chosen="+path.getEndNode());
+            s.ok(path.getEndNode().asBlockPos().equals(ahead.getEndNode().asBlockPos()),
+                "a useful upper leg must not detour via the lower street");
+        }finally{
+            probe.discard();s.watch.chart.sites=previous;
+            for(var p:placed)s.w.setBlock(p,Blocks.AIR.defaultBlockState(),2);
+        }
+    }
     void earlyDeath(){
         var h=worker;
         s.ok(Life.managed(h),"resident before loss of tracking");
@@ -717,7 +819,7 @@ final class BuildingChecks {
         var n=Register.read(tag);s.ok(n.orders.size()==x.b.book.orders.size(),"retained orders");
         var raw=tag.getByteArray("Construction");raw[0]=0;tag.putByteArray("Construction",raw);
         try{Register.read(tag);throw new AssertionError("damaged projects accepted");}catch(RuntimeException expected){}
-        x.waypoints();x.stairHints();x.earlyDeath();
+        x.waypoints();x.stairHints();x.neighbouringDoors();x.elevatedStreet();x.earlyDeath();
         say("P5 crownWorks PASS checks="+s.checks);
     }
 }

@@ -65,6 +65,30 @@ final class BalconyChecks {
             ok(o.phase==Works.Phase.LOADED&&Provision.arrived(w,h,depot)&&(!narrow||expanded),"physical pickup");
             ok(realm.wood+o.wood==wood&&realm.stone+o.stone==stone&&o.wood==d.wood()&&o.stone==d.stone()&&
                 realm.held(2)+realm.held(3)==0,"no second charge, no residual pledge");
+            if(start.getY()-depot.getY()<3){
+                int elapsed=0;boolean paused=false;
+                while(o.phase==Works.Phase.LOADED&&elapsed++<3200){
+                    long now=w.getGameTime()+1;data.setGameTime(now);t.clock.setInt(w.getServer(),(int)now);
+                    var pos=h.position();w.tickNonPassenger(h);works.step(now);
+                    ok(pos.distanceToSqr(h.position())<4&&o.crew.equals(List.of(h.getUUID())),"walk high return");
+                    if(!paused&&elapsed>120&&o.phase==Works.Phase.LOADED&&!h.getNavigation().isDone()&&
+                        h.onGround()&&Streets.floor(w,h.blockPosition())&&pos.distanceToSqr(h.position())>.0025){
+                        var stop=h.position();
+                        ok(works.pause(o,true)==Works.Reason.OK&&h.getNavigation().isDone(),"stop mid-leg");
+                        for(int i=0;i<180;i++){
+                            data.setGameTime(++now);t.clock.setInt(w.getServer(),(int)now);
+                            w.tickNonPassenger(h);works.step(now);
+                            ok(h.position().distanceToSqr(stop)<1&&o.crew.equals(List.of(h.getUUID()))&&
+                                o.wood==d.wood()&&o.stone==d.stone(),"stay with cargo while paused");
+                        }
+                        ok(h.person.sentUntil>now&&works.pause(o,false)==Works.Reason.OK,"resume same carrier");
+                        paused=true;
+                    }
+                }
+                info("elevated return ticks="+elapsed+" phase="+o.phase+" feet="+h.position());
+                ok(paused&&o.phase==Works.Phase.WORKING&&o.cursor==0&&o.wood==d.wood()&&o.stone==d.stone()&&
+                    o.plan().stand.distToCenterSqr(h.position())<=10,"entire consignment returned from the elevated depot");
+            }
             ok(meter.calls>0&&meter.calls<=t.watch.streets.paths-requests&&meter.calls<32,"searches accounted for");
             ok(w.getChunkSource().getLoadedChunksCount()==chunks,"loaded corridor only");
         }finally{

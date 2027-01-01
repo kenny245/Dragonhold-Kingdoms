@@ -322,7 +322,9 @@ final class Routine {
                     // Use the very same reach and sight test as collection.
                     // Being close to a neighbouring gate is not a delivery.
                     boolean depot=distance<=400&&Watch.loaded(w.world,at,2)&&w.world.getBlockState(at).is(Mint.GRANARY.get());
-                    if(depot ? !Provision.arrived(w.world,h,at) : distance>5)
+                    // A worker who just stepped clear must not be recalled
+                    // before Works retries the occupied cell.
+                    if(depot ? !Provision.arrived(w.world,h,at) : distance>Works.WORK_REACH_SQR)
                         w.streets.haul(w,h,at,speed,depot);
                 }
             }

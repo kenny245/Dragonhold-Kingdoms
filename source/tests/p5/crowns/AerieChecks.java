@@ -204,8 +204,12 @@ final class AerieChecks {
             later=invader(f,126,SEAT.east(9));
             step(f,11);
             ok(field(flight,"aiming")==witness,"new arrivals cannot reset an authorized wind-up");
-            System.out.println("CHECK sovereign selected despite cover, lock retained during roster refresh");
+            witness.setGameMode(GameType.CREATIVE);step(f,1);
+            ok(!Court.actual(witness)&&field(flight,"aiming")!=witness&&field(flight,"target")==later,
+                "immediately release an ineligible sovereign");
+            System.out.println("CHECK sovereign selected despite cover, lock retained until eligibility ends");
         }finally{
+            witness.setGameMode(GameType.SURVIVAL);
             dismiss(f,inside,later);
             for(var p:roof)f.world.setBlock(p,Blocks.AIR.defaultBlockState(),Masonry.FLAGS);
             treaty.relation=prior;treaty.revision=revision;treaty.declaration=declared;
@@ -213,6 +217,15 @@ final class AerieChecks {
     }
     private static void manoeuvres(Frontier f)throws Exception{
         var w=f.world;
+        var first=invader(f,125,SEAT);
+        deploy(f);step(f,30);
+        ok(first.getHealth()<first.getMaxHealth(),"first attack connected");
+        var next=invader(f,126,SEAT.east(3));
+        first.discard();f.watch.active.remove(first.slot);
+        int elapsed=0;
+        while(elapsed<85&&next.getHealth()==next.getMaxHealth()){step(f,1);elapsed++;}
+        ok(elapsed>=50&&next.getHealth()<next.getMaxHealth(),"no second hit during recovery after retargeting");
+        dismiss(f,next);
         var near=invader(f,125,SEAT);var far=invader(f,126,SEAT.east(62));
         int chunks=w.getChunkSource().getLoadedChunksCount();
         var flight=deploy(f);var mount=(TamableAnimal)field(flight,"mount");var rider=mount.getControllingPassenger();

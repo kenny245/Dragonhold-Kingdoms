@@ -16,6 +16,7 @@ import static realm.kingdoms.Works.Reason.*;
  * sliced over already loaded sites. Workers only account for steps actually
  * performed at the depot or on site. A paused order never moves its anchor. */
 public final class Works {
+    static final int WORK_REACH_SQR=10;
     public enum Kind {
         HOME(14,8),GRANARY(16,8),MILL(18,10),BARRACKS(24,16),MARKET(12,6),SMITH(18,14),ROAD(0,6),
         CROFT(12,5),WOODLOT(10,8),QUARRY(16,12),
@@ -88,6 +89,9 @@ public final class Works {
             if((phase==Phase.DRAFT||phase==Phase.RESERVED||phase==Phase.CANCELLED||phase==Phase.REMOVED||
                 phase==Phase.OPEN||phase==Phase.LOST)&&(wood!=0||stone!=0))return false;
             if(phase==Phase.OPEN&&cursor!=plan().parts.size()||phase==Phase.RESERVED&&cursor!=0)return false;
+            // Older readers accepted a return without a recorded courier.
+            // Preserve the save. progress() holds that batch rather than
+            // inventing a replacement owner for cargo already in transit.
             return !active()?crew.isEmpty():phase!=Phase.LOADED||!crew.isEmpty();
         }
     }
@@ -425,7 +429,7 @@ public final class Works {
         }
     }
     private static boolean near(LivingEntity v,BlockPos where){
-        return where.distToCenterSqr(v.position())<=10;
+        return where.distToCenterSqr(v.position())<=WORK_REACH_SQR;
     }
     private boolean arrive(Order o,LivingEntity v,BlockPos destination){
         if(v==null||!available(v)||!Life.assign(v,destination,140)){change(o,LABOUR,destination);return false;}
@@ -440,7 +444,10 @@ public final class Works {
         }
         return true;
     }
-    private void returned(Order o,BlockPos at){
+    private void returned(Order o,BlockPos at,int before){
+        // Two partial deliveries can have the same address and SHORT
+        // reason. A changed balance still invalidates the previous receipt.
+        if(o.wood+o.stone!=before){o.revision++;f.changed();}
         if(o.wood+o.stone>0){change(o,SHORT,at);return;}
         release(o,false);phase(o,Phase.CANCELLED);
     }
@@ -454,6 +461,7 @@ public final class Works {
         var t=o.delegated&&o.site>Justice.FRONTIER?f.sim.town(o.site-Justice.FRONTIER):null;
         var local=t!=null&&t.occupier==0&&t.lord==0&&!t.fallen()&&!f.watch.court.stopped(t)?t.local:null;
         if(o.from==0&&!arrive(o,worker,o.plan().stand))return;
+        int before=o.wood+o.stone;
         // A carried batch belongs to its carrier. A lost, locked or
         // inaccessible receiving bay can change the address, never the batch.
         var old=BlockPos.of(o.from);
@@ -468,7 +476,7 @@ public final class Works {
                     // handover at the signed worksite into its founding stores.
                     o.wood-=local.accept(2,o.wood,o.ticket()+" 退料");
                     o.stone-=local.accept(3,o.stone,o.ticket()+" 退料");
-                    returned(o,o.plan().stand);return;
+                    returned(o,o.plan().stand,before);return;
                 }
                 var why=o.from==0?DEPOT:f.deposits.held(o.from)?HELD:!Watch.loaded(world,old,2)?UNSEEN:DEPOT;
                 change(o,why,o.from==0?site:old);return;
@@ -481,11 +489,13 @@ public final class Works {
         if(!(worker instanceof Mob mob)||!Provision.arrived(world,mob,at)){change(o,ROUTE,at);return;}
         o.wood-=a.store().put(a.owner(),a.bay(),2,o.wood,o.ticket()+" 退料");
         o.stone-=a.store().put(a.owner(),a.bay(),3,o.stone,o.ticket()+" 退料");
-        returned(o,at);
+        returned(o,at,before);
     }
     private void progress(Order o,long tick){
         var d=o.draft();var plan=o.plan();var site=d.anchor();
         boolean carrying=o.carrying();
+        if(carrying&&o.crew.isEmpty()){change(o,HELD,site);return;}
+        if(o.phase==Phase.RETURNING&&o.crew.size()>1)release(o,true);
         o.crew.removeIf(id->!(carrying&&id.equals(o.crew.get(0)))&&worker(id)==null);
         if(!o.crew.isEmpty()&&restingBeforePickup(o,worker(o.crew.get(0))))release(o,false);
         if(o.crew.isEmpty()||o.phase!=Phase.RETURNING&&o.crew.size()<o.hands&&tick%100==0)hire(o,candidates(d));

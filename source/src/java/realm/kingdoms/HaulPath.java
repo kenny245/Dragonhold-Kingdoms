@@ -16,6 +16,8 @@ final class HaulPath {
     final BlockPos destination;
     private final Deque<BlockPos> route=new ArrayDeque<>();
     private final Deque<BlockPos> exits=new ArrayDeque<>();
+    private List<BlockPos> stairSurveys;
+    private List<BlockPos> landings;
     private BlockPos surveyed;
     private long rescan;
     private int searchRange;
@@ -27,7 +29,8 @@ final class HaulPath {
         long now=w.world.getGameTime();
         if(surveyed==null||range!=searchRange||Math.abs(surveyed.getY()-feet.getY())>=3||
             surveyed.distSqr(feet)>24*24||exits.isEmpty()&&now>=rescan){
-            exits.clear();surveyed=feet;searchRange=range;rescan=now+100;
+            exits.clear();stairSurveys=landings=null;
+            surveyed=feet;searchRange=range;rescan=now+100;
             var site=w.chart.nearest(feet.getX(),feet.getZ());
             if(site==null||!site.districts()||site.d2(feet.getX(),feet.getZ())>2L*site.envelope()*site.envelope())return null;
             var doors=new ArrayList<BlockPos>();
@@ -37,13 +40,24 @@ final class HaulPath {
                 if(feet.getY()-at.getY()>=3&&at.distSqr(feet)<24*24&&Streets.floor(w.world,at))doors.add(at);
             }
             doors.sort(Comparator.comparingDouble(feet::distSqr));
-            if(range==32&&!doors.isEmpty())stairs(w.world,feet,doors.get(0));
             for(int i=0;i<Math.min(3,doors.size());i++)exits.add(doors.get(i));
+            if(range==32&&!exits.isEmpty()){
+                stairSurveys=new ArrayList<>(exits);
+                landings=new ArrayList<>(6);
+            }
         }
         while(!exits.isEmpty()){
             var at=exits.peek();
-            if(at.distSqr(feet)>4&&at.distSqr(feet)<32*32&&Streets.floor(w.world,at))return at;
-            exits.remove();
+            if(at.distSqr(feet)<=4||at.distSqr(feet)>=32*32||!Streets.floor(w.world,at)){
+                exits.remove();continue;
+            }
+            // Survey one entrance at a time. The nearest one may belong
+            // to the next house and be separated by a party wall.
+            if(stairSurveys!=null&&stairSurveys.remove(at)){
+                stairs(w.world,feet,at);
+                continue;
+            }
+            return at;
         }
         return null;
     }
@@ -64,14 +78,26 @@ final class HaulPath {
             if(top.distSqr(feet)<32*32&&Streets.floor(w,top))tops.add(top);
         }
         tops.sort(Comparator.comparingDouble(feet::distSqr));
-        for(int i=0;i<Math.min(2,tops.size());i++)exits.add(tops.get(i));
+        int before=landings.size();
+        for(var top:tops){
+            if(top.distSqr(feet)<=4||landings.stream().anyMatch(p->p.distSqr(top)<=4))continue;
+            landings.add(top);
+            if(landings.size()==before+2)break;
+        }
+        for(int i=landings.size()-1;i>=before;i--)exits.addFirst(landings.get(i));
     }
     void busyExit(){
         if(exits.size()>1)exits.addLast(exits.removeFirst());
+        // A new route may open even while the old door stays occupied.
+        pendingExit=false;
     }
     void triedExit(boolean reachable){
         exits.poll();
-        if(reachable)while(!exits.isEmpty()&&surveyed.getY()-exits.peek().getY()<3)exits.remove();
+        if(reachable){
+            // A rotated queue can also have old platforms at the back.
+            exits.removeIf(p->surveyed.getY()-p.getY()<3);
+            stairSurveys=landings=null;
+        }
         pendingExit=!reachable&&!exits.isEmpty();
     }
     private static int dryY(ServerLevel w,int x,int z){

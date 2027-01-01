@@ -67,7 +67,7 @@ final class Streets {
             var next=h.blockPosition().relative(sides[index]);
             for(int dy:new int[]{0,-1,1}){
                 var at=next.above(dy);
-                if(plan.stand.distToCenterSqr(at.getX()+.5,at.getY(),at.getZ()+.5)>10||
+                if(plan.stand.distToCenterSqr(at.getX()+.5,at.getY(),at.getZ()+.5)>Works.WORK_REACH_SQR||
                     !floor(w.world,at)||!free(h,at,now)||w.court.response.unsafe(at))continue;
                 var box=h.getBoundingBox().move(at.getX()+.5-h.getX(),at.getY()-h.getY(),at.getZ()+.5-h.getZ());
                 if(box.intersects(cell)||!w.world.noCollision(h,box)||
@@ -203,7 +203,10 @@ final class Streets {
             var support=w.world.getBlockState(end.below());
             stalled=support.is(BlockTags.FENCES)||support.is(BlockTags.WALLS);
         }
-        if(local&&(stalled||end.getY()>=origin.getY()-1)){
+        // The far end of a perfectly open elevated street may just be
+        // outside the search radius. Never replace real progress with a door.
+        boolean advances=!stalled&&end.distSqr(origin)>=4&&end.distSqr(via)<origin.distSqr(via);
+        if(local&&!advances&&(stalled||end.getY()>=origin.getY()-1)){
             var exit=trip.descent(w,origin,range);
             if(exit!=null)return leaveBuilding(w,h,exit,range,speed,now);
         }
